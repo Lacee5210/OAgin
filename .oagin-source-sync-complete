@@ -11,3 +11,4 @@ workflow_retry=fteqw-disable-gnutls-backend-1
 workflow_retry=fteqw-readelf-symlink-path-fix-1
 workflow_retry=fteqw-readelf-escape-test-fix-2
 workflow_retry=arm64-eleven-engine-build-main-14-commits-after-gzdoom-filemode-failure
+workflow_retry=defer-libcxx-collision-check-until-all-runtimes-verified
