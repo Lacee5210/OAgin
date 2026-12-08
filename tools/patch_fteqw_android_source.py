@@ -48,6 +48,14 @@ def main() -> int:
         "return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);",
         "pass Android Vulkan system extension count",
     )
+    # sys_droid.c owns this ANativeWindow global and updates/acquires/releases it
+    # as Java surfaces change. gl_viddroid.c must only consume that shared symbol.
+    replace_once(
+        android_gl,
+        "ANativeWindow *sys_nativewindow;",
+        "extern ANativeWindow *sys_nativewindow;",
+        "avoid duplicate Android native-window global definition",
+    )
     replace_once(
         android_gl,
         "void GLVID_SetCaption(const const char *caption)",
@@ -61,6 +69,10 @@ def main() -> int:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
     if "return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);" not in gl_text:
         raise SystemExit("FTEQW Android Vulkan extension-count patch did not persist.")
+    if "extern ANativeWindow *sys_nativewindow;" not in gl_text:
+        raise SystemExit("FTEQW Android native-window external declaration is missing.")
+    if "\\nANativeWindow *sys_nativewindow;" in gl_text:
+        raise SystemExit("FTEQW Android native-window global is still defined twice.")
     if "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);" in gl_text:
         raise SystemExit("Old FTEQW Android Vulkan initializer remains.")
     print("PASS: FTEQW Android GLES declarations and Vulkan API call patched.")
