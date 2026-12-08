@@ -28,6 +28,13 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"', builder)
         self.assertIn('bash "$ROOT/scripts/import_xash3d_sdl_java.sh"', builder)
 
+    def test_shared_cxx_unifier_uses_one_pinned_runtime_and_checks_abi_imports(self):
+        helper = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
+        self.assertIn("sysroot/usr/lib/aarch64-linux-android/libc++_shared.so", helper)
+        self.assertIn("dynamic_symbols(library, readelf)", helper)
+        self.assertIn("__cxa_thread_atexit_impl", helper)
+        self.assertIn('hashes["libc++_shared.so"] = common_hash', helper)
+
     def test_shared_cxx_unification_runs_before_native_matrix_audit(self):
         builder = (ROOT / "scripts/build_all_arm64_runtimes.sh").read_text(encoding="utf-8")
         self.assertIn("python3 tools/unify_android_cxx_runtime.py --ndk", builder)
