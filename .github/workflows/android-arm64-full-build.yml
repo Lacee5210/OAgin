@@ -50,7 +50,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
 
       - name: Install host build tools
         shell: bash
@@ -79,7 +78,9 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.android-sdk}}"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          set +o pipefail
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
           sdkmanager --sdk_root="$SDK_ROOT" --install \
             'platforms;android-35' \
             'platforms;android-36' \
