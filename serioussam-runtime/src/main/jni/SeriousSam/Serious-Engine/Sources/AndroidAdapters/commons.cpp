@@ -12,10 +12,8 @@ int64_t getTimeNsec() {
     return (int64_t) now.tv_sec * 1000000000LL + now.tv_nsec;
 }
 
-unsigned int _rotl(unsigned int value, int shift) {
-    return value << shift | value >> (32 - shift);
-}
-
+// _rotl is already defined inline for the engine ULONG type in Engine/Base/Types.h.
+// Keep one canonical implementation shared by all translation units.
 char *strupr(char *s) {
     char *p = s;
     while (*p = toupper(*p)) p++;
