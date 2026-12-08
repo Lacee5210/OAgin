@@ -22,9 +22,9 @@ fi
 [[ -f "$ARCHIVE" ]] || { echo "Retained FTEQW source archive missing: $ARCHIVE" >&2; exit 2; }
 
 if [[ -n "${OAGIN_FTEQW_SOURCE_DIR:-}" ]]; then
-  OAGIN_FTEQW_ARCHIVE="$ARCHIVE" OAGIN_FTEQW_SOURCE_DIR="$SOURCE_DIR" ./scripts/import_fteqw_runtime.sh
+  OAGIN_FTEQW_ARCHIVE="$ARCHIVE" OAGIN_FTEQW_SOURCE_DIR="$SOURCE_DIR" bash "$ROOT/scripts/import_fteqw_runtime.sh"
 else
-  ./scripts/import_fteqw_runtime.sh
+  bash "$ROOT/scripts/import_fteqw_runtime.sh"
 fi
 [[ -f "$SOURCE_DIR/CMakeLists.txt" ]] || { echo "FTEQW source tree not found: $SOURCE_DIR" >&2; exit 3; }
 
@@ -85,4 +85,4 @@ BUILT_LIBRARY="$(find "$BUILD_DIR" -type f -name 'libftedroid.so' -print -quit)"
 [[ -n "$BUILT_LIBRARY" ]] || { echo "CMake completed but libftedroid.so was not produced." >&2; exit 5; }
 install -m 0644 "$BUILT_LIBRARY" "$MODULE/src/main/jniLibs/arm64-v8a/libftedroid.so"
 
-ANDROID_NDK_HOME="$NDK" ./scripts/verify_fteqw_runtime.sh
+ANDROID_NDK_HOME="$NDK" bash "$ROOT/scripts/verify_fteqw_runtime.sh"
