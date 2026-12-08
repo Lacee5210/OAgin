@@ -37,12 +37,17 @@ fail() {
 
 [[ -f "$LIB" ]] || fail "missing $LIB"
 [[ -f "$MANIFEST" ]] || fail "missing runtime provenance manifest"
-if [[ -n "$NDK" ]]; then
-  READELF="$(find "$NDK/toolchains/llvm/prebuilt" -type f -name 'llvm-readelf*' -print -quit 2>/dev/null || true)"
-else
+READELF=""
+if [[ -n "$NDK" && -d "$NDK/toolchains/llvm/prebuilt" ]]; then
+  # The NDK commonly ships llvm-readelf as a symlink to llvm; include both
+  # regular files and symlinks when resolving the tool.
+  READELF="$(find "$NDK/toolchains/llvm/prebuilt" \\( -type f -o -type l \\) -name 'llvm-readelf*' -print -quit 2>/dev/null || true)"
+fi
+# Fall back to the host binutils readelf; it can inspect AArch64 Android ELF files.
+if [[ -z "$READELF" || ! -x "$READELF" ]]; then
   READELF="$(command -v llvm-readelf || command -v readelf || true)"
 fi
-[[ -n "$READELF" && -x "$READELF" ]] || fail "llvm-readelf/readelf not found (set ANDROID_NDK_HOME)"
+[[ -n "$READELF" && -x "$READELF" ]] || fail "llvm-readelf/readelf not found (checked NDK and PATH)"
 
 python3 - "$LIB" "$READELF" <<'PY'
 from pathlib import Path
