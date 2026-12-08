@@ -1,0 +1,53 @@
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class FteqwAndroidSourcePatchTests(unittest.TestCase):
+    def test_patch_is_idempotent_and_updates_android_gl_and_vulkan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = pathlib.Path(temporary)
+            (source / "engine/gl").mkdir(parents=True)
+            (source / "CMakeLists.txt").write_text(
+                "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
+                "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n",
+                encoding="utf-8",
+            )
+            (source / "engine/gl/gl_viddroid.c").write_text(
+                "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);\n"
+                "void GLVID_SetCaption(const const char *caption)\n",
+                encoding="utf-8",
+            )
+            patcher = ROOT / "tools/patch_fteqw_android_source.py"
+            for _ in range(2):
+                result = subprocess.run(
+                    ["python3", str(patcher), str(source)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+            cmake = (source / "CMakeLists.txt").read_text(encoding="utf-8")
+            gl = (source / "engine/gl/gl_viddroid.c").read_text(encoding="utf-8")
+            self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
+            self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
+            self.assertIn("void GLVID_SetCaption(const char *caption)", gl)
+            self.assertNotIn("return VK_Init(info, extnames, VKVID_CreateSurface, NULL);", gl)
+
+    def test_unknown_upstream_layout_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = pathlib.Path(temporary)
+            (source / "engine/gl").mkdir(parents=True)
+            (source / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8")
+            (source / "engine/gl/gl_viddroid.c").write_text("/* unknown upstream source */\n", encoding="utf-8")
+            result = subprocess.run(
+                ["python3", str(ROOT / "tools/patch_fteqw_android_source.py"), str(source)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("patch anchor not found", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
