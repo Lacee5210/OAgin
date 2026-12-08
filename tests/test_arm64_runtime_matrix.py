@@ -84,6 +84,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('for name, owners in sorted(declared_owners.items())', source)
         self.assertIn('CONFLICT declared native basename', source)
         self.assertIn('native-library basename collisions in declared inventories', source)
+        self.assertIn('declared_ready.setdefault(library, []).append(completed and aligned and abi)', source)
+        self.assertIn('DEFER libc++_shared.so declaration identity check until all owning runtimes are verified', source)
 
     def test_strict_matrix_audit_fails_until_all_eleven_engines_have_binaries(self):
         result = subprocess.run(
