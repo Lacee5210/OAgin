@@ -5,14 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/**'
-      - '*-runtime/**'
-      - 'third_party/**'
-      - 'scripts/**'
-      - 'tools/**'
-      - 'tests/**'
-      - 'settings.gradle'
-      - 'gradle/**'
+      - '.oagin-source-sync-complete'
 
 permissions:
   contents: read
