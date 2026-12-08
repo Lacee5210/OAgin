@@ -1,0 +1,38 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class NativePackagingOrchestrationTests(unittest.TestCase):
+    def test_gzdoom_import_defers_prebuilt_verification_until_rebuild(self):
+        importer = (ROOT / "scripts/import_gzdoom_runtime.sh").read_text(encoding="utf-8")
+        builder = (ROOT / "scripts/build_gzdoom_native.sh").read_text(encoding="utf-8")
+        self.assertIn("Final verification is deferred", importer)
+        self.assertNotIn('"$ROOT/scripts/verify_gzdoom_runtime.sh"', importer)
+        self.assertIn('bash "$ROOT/scripts/prepare_gzdoom_native_build.sh"', builder)
+        self.assertIn('bash "$ROOT/scripts/verify_gzdoom_runtime.sh"', builder)
+
+    def test_gzdoom_manifest_declares_shared_cxx_runtime(self):
+        manifest = (ROOT / "gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json").read_text(encoding="utf-8")
+        importer = (ROOT / "scripts/import_gzdoom_runtime.sh").read_text(encoding="utf-8")
+        verifier = (ROOT / "scripts/verify_gzdoom_runtime.sh").read_text(encoding="utf-8")
+        self.assertIn("libc++_shared.so", manifest)
+        self.assertIn("libc++_shared.so", importer)
+        self.assertIn("libc++_shared.so", verifier)
+
+    def test_xash3d_helper_scripts_are_invoked_through_bash(self):
+        builder = (ROOT / "scripts/build_xash3d_upstream_android.sh").read_text(encoding="utf-8")
+        self.assertIn('bash "$ROOT/scripts/verify_xash3d_source.sh"', builder)
+        self.assertIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$TMP"', builder)
+        self.assertIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"', builder)
+        self.assertIn('bash "$ROOT/scripts/import_xash3d_sdl_java.sh"', builder)
+
+    def test_shared_cxx_unification_runs_before_native_matrix_audit(self):
+        builder = (ROOT / "scripts/build_all_arm64_runtimes.sh").read_text(encoding="utf-8")
+        self.assertIn("python3 tools/unify_android_cxx_runtime.py --ndk", builder)
+        self.assertLess(builder.index("tools/unify_android_cxx_runtime.py"), builder.index("verify_arm64_runtime_matrix.py --require-all"))
+
+
+if __name__ == "__main__":
+    unittest.main()
