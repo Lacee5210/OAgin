@@ -174,7 +174,10 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn('nativeLibrarySha256', verifier)
         self.assertIn('nativeBuildAbi', verifier)
         self.assertIn('libSDL2.so leaked into APK', verifier)
-        self.assertIn('verify_chocolate_doom_apk.py', (ROOT / '.github/workflows/android-build.yml').read_text())
+        workflow = (ROOT / '.github/workflows/android-arm64-full-build.yml').read_text()
+        aggregate = (ROOT / 'scripts/build_all_arm64_runtimes.sh').read_text()
+        self.assertIn('build_oagin_all_arm64.sh', workflow)
+        self.assertIn('verify_chocolate_doom_apk.py', aggregate)
 
     def test_android_build_requires_sdl_legacy_cpufeatures_source_explicitly(self):
         build = (ROOT / 'scripts/build_chocolate_doom_android_arm64.sh').read_text()
