@@ -94,12 +94,12 @@ def main() -> int:
         raise SystemExit(f"NDK llvm-readelf is missing: {readelf}")
 
     header = run(readelf, "-h", str(runtime))
-    if not re.search(r"Class:\\s+ELF64", header) or not re.search(r"Data:\\s+2's complement, little endian", header) or not re.search(r"Machine:\\s+AArch64", header):
+    if not re.search(r"Class:\s+ELF64", header) or not re.search(r"Data:\s+2's complement, little endian", header) or not re.search(r"Machine:\s+AArch64", header):
         raise SystemExit("Selected NDK libc++_shared.so is not little-endian ELF64/AArch64.")
-    if not re.search(r"Type:\\s+DYN", header):
+    if not re.search(r"Type:\s+DYN", header):
         raise SystemExit("Selected NDK libc++_shared.so is not ET_DYN.")
     phdrs = run(readelf, "-lW", str(runtime))
-    load_lines = [line for line in phdrs.splitlines() if re.match(r"\\s*LOAD\\s", line)]
+    load_lines = [line for line in phdrs.splitlines() if re.match(r"\s*LOAD\s", line)]
     if not load_lines:
         raise SystemExit("Selected NDK libc++_shared.so has no PT_LOAD segments.")
     for line in load_lines:
@@ -112,7 +112,7 @@ def main() -> int:
             raise SystemExit(f"Common NDK libc++_shared.so is not 16 KB aligned: {align:#x}")
 
     dynamic = run(readelf, "-d", str(runtime))
-    soname = re.search(r"SONAME.*\\[([^]]+)\\]", dynamic)
+    soname = re.search(r"SONAME.*\[([^]]+)\]", dynamic)
     if not soname or soname.group(1) != "libc++_shared.so":
         raise SystemExit("Selected NDK C++ runtime must declare DT_SONAME libc++_shared.so.")
     common_hash = sha256(runtime)
@@ -150,7 +150,7 @@ def main() -> int:
             if library.name == "libc++_shared.so":
                 continue
             lib_dynamic = run(readelf, "-d", str(library))
-            needed = set(re.findall(r"Shared library: \\[([^]]+)\\]", lib_dynamic))
+            needed = set(re.findall(r"Shared library: \[([^]]+)\]", lib_dynamic))
             if "libc++_shared.so" in needed:
                 needs_shared_cxx = True
                 _, undefined = dynamic_symbols(library, readelf)
@@ -176,7 +176,7 @@ def main() -> int:
             hashes = {}
         hashes["libc++_shared.so"] = common_hash
         manifest["nativeLibrarySha256"] = hashes
-        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         changed.append((engine, target))
 
     print(f"Common NDK C++ runtime: {runtime}")
