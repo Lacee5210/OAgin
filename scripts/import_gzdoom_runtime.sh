@@ -233,7 +233,7 @@ data = {
     "upstreamRepository": sys.argv[2],
     "upstreamCommit": sys.argv[3],
     "oaginModuleMinSdk": 29,
-    "nativeLibrariesExpected": ["libhidapi.so", "libsaffal.so", "libopenal.so", "libzmusic_uz.so", "libtouchcontrols.so", "libGZDM.so", "libuzdoom.so"],
+    "nativeLibrariesExpected": ["libhidapi.so", "libsaffal.so", "libopenal.so", "libzmusic_uz.so", "libtouchcontrols.so", "libGZDM.so", "libuzdoom.so", "libc++_shared.so"],
     "sdlSoname": "libGZDM.so",
     "sdlLoadLibraryName": "GZDM",
     "sdlJavaPackage": "com.oagin.gzdoom.sdl",
