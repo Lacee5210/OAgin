@@ -53,7 +53,7 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
 
     def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
         verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")
-        self.assertIn(r"\\( -type f -o -type l \\)", verifier)
+        self.assertIn(r"\( -type f -o -type l \)", verifier)
         self.assertIn("command -v llvm-readelf || command -v readelf", verifier)
         self.assertIn("checked NDK and PATH", verifier)
 
