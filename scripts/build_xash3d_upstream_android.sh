@@ -41,6 +41,50 @@ find "$DEST" -maxdepth 1 -type f -name '*.so' -delete
 rm -f "$PROVENANCE"
 rm -rf "$ROOT/xash3d-runtime/src/main/java/org/libsdl/app"
 
+# The pinned upstream Android Gradle sourceSet compiles SDLActivity.java directly.
+# Ensure that source tree exists before :app:assembleDebug; configure-ninja.py's
+# best-effort clone runs too late on some clean runners / empty pre-created paths.
+SDL_SOURCE="$SOURCE/3rdparty/SDL"
+SDL_EXPECTED_COMMIT="98d1f3a45aae568ccd6ed5fec179330f47d4d356"
+SDL_TAG="release-2.32.8"
+if [[ -e "$SDL_SOURCE" && ! -d "$SDL_SOURCE/.git" && ! -f "$SDL_SOURCE/.git" ]]; then
+  echo "SDL source path exists without Git metadata: $SDL_SOURCE" >&2
+  echo "Refusing to overwrite an unverified source directory." >&2
+  exit 1
+fi
+if [[ ! -e "$SDL_SOURCE" ]]; then
+  mkdir -p "$(dirname "$SDL_SOURCE")"
+  git clone --filter=blob:none --depth 1 --branch "$SDL_TAG" \
+    https://github.com/libsdl-org/SDL.git "$SDL_SOURCE"
+fi
+SDL_REMOTE="$(git -C "$SDL_SOURCE" remote get-url origin)"
+SDL_REMOTE="${SDL_REMOTE%.git}"
+[[ "$SDL_REMOTE" == "https://github.com/libsdl-org/SDL" ]] || {
+  echo "Unexpected SDL source remote: $SDL_REMOTE" >&2
+  exit 1
+}
+git -C "$SDL_SOURCE" diff --quiet HEAD -- || {
+  echo "SDL source has tracked local modifications; refusing an unreviewed Android build." >&2
+  exit 1
+}
+git -C "$SDL_SOURCE" diff --cached --quiet || {
+  echo "SDL source has staged local modifications; refusing an unreviewed Android build." >&2
+  exit 1
+}
+git -C "$SDL_SOURCE" fetch --depth 1 origin \
+  "+refs/tags/$SDL_TAG:refs/tags/$SDL_TAG"
+SDL_ACTUAL_COMMIT="$(git -C "$SDL_SOURCE" rev-parse "refs/tags/$SDL_TAG^{commit}")"
+[[ "$SDL_ACTUAL_COMMIT" == "$SDL_EXPECTED_COMMIT" ]] || {
+  echo "SDL $SDL_TAG commit mismatch: expected $SDL_EXPECTED_COMMIT, found $SDL_ACTUAL_COMMIT." >&2
+  exit 1
+}
+git -C "$SDL_SOURCE" checkout --detach "$SDL_EXPECTED_COMMIT"
+[[ -s "$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app/SDLActivity.java" ]] || {
+  echo "Pinned SDL Android SDLActivity.java is missing; refusing the Xash3D Gradle build." >&2
+  exit 1
+}
+echo "PASS: SDL $SDL_TAG ($SDL_EXPECTED_COMMIT) Android Java sources are ready for Xash3D Gradle."
+
 pushd "$SOURCE/android" >/dev/null
 bash ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
 popd >/dev/null
