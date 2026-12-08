@@ -91,6 +91,10 @@ export ANDROID_NDK_HOME="$NDK_OPENJK"
 export ANDROID_NDK_ROOT="$NDK_OPENJK"
 bash tools/build_yamagi_android_arm64.sh
 
+printf '\n[post-build] Unify Android libc++_shared.so across all native runtime modules\n'
+oagin_ndk_init "$NDK_XASH"
+python3 tools/unify_android_cxx_runtime.py --ndk "$NDK_XASH" --readelf "$OAGIN_NDK_READELF"
+
 printf '\n[pre-package] Verify all eleven runtime manifests, ARM64 ELF files, 16 KB segments and SONAME uniqueness\n'
 python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
