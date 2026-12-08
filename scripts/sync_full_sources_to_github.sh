@@ -247,7 +247,18 @@ for dir in "${REQUIRED_DIRS[@]}"; do
   [[ -d "$CLONE_DIR/$dir" ]] || fail "Final check failed: $dir/"
 done
 [[ -f "$CLONE_DIR/.github/workflows/android-arm64-full-build.yml" ]] || fail "Full ARM64 build workflow is missing."
-git -C "$CLONE_DIR" lfs ls-files | grep -q 'gradle/distributions/gradle-9.6.0-bin.zip' || fail "Gradle LFS object is not registered."
+# Verify the actual committed Git LFS pointer and its .gitattributes rule.
+# git lfs ls-files can be empty in a clone with smudge disabled, even when the
+# committed GitHub LFS pointer is valid. Validate the remote pointer directly.
+GRADLE_PATH="gradle/distributions/gradle-9.6.0-bin.zip"
+GRADLE_SHA256="bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01"
+GRADLE_SIZE="140681093"
+GRADLE_ATTR="$(git -C "$CLONE_DIR" check-attr filter -- "$GRADLE_PATH")"
+[[ "$GRADLE_ATTR" == *": filter: lfs"* ]] || fail "Gradle distribution is not assigned to Git LFS by .gitattributes."
+GRADLE_POINTER="$(git -C "$CLONE_DIR" show "FETCH_HEAD:$GRADLE_PATH" 2>/dev/null)" || fail "Gradle LFS pointer is missing from the fetched remote commit."
+printf '%s\\n' "$GRADLE_POINTER" | grep -Fqx 'version https://git-lfs.github.com/spec/v1' || fail "Gradle LFS pointer header is invalid."
+printf '%s\\n' "$GRADLE_POINTER" | grep -Fqx "oid sha256:$GRADLE_SHA256" || fail "Gradle LFS pointer SHA-256 does not match the official distribution."
+printf '%s\\n' "$GRADLE_POINTER" | grep -Fqx "size $GRADLE_SIZE" || fail "Gradle LFS pointer size does not match the official distribution."
 
 info "Verifying the remote tree paths..."
 REMOTE_PATHS="$TMP_ROOT/remote-paths.txt"
