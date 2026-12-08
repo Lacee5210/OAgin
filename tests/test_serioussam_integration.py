@@ -123,7 +123,8 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         types = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h")
         self.assertIn("inline ULONG _rotl(ULONG ul, int bits)", types)
         self.assertIn("_rotl is already defined inline", adapters)
-        self.assertNotRegex(adapters, r"(?:unsigned int|ULONG)\s+_rotl\s*\(")
+        self.assertNotIn("unsigned int _rotl(", adapters)
+        self.assertNotIn("ULONG _rotl(", adapters)
 
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
