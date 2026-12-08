@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.oagin-source-sync-complete'
+      - '.github/workflows/android-arm64-full-build.yml'
 
 permissions:
   contents: read
