@@ -5,7 +5,7 @@ The currently connected `main` branch is only a partial upload. The complete, ha
 ## One-time source restoration
 
 1. Extract `OAgin-0.5.27-source.zip` and all three `OAgin-0.5.27-engine-sources-part*.zip` files into the same parent directory. Their common root must be `OAgin-0.5.27/`.
-2. Run the provided `sync_oagin_full_sources_to_github.sh` from the extracted root. It verifies every archive in `third_party/SOURCE_ARCHIVE_MANIFEST.json`, clones the private repository using GitHub CLI authentication, preserves GitHub-managed Actions/LFS files, synchronizes the complete project and pushes the result.
+2. Run the provided `sync_oagin_full_sources_to_github.sh` from the extracted root. The current uploader splits the source into approximately 16 MiB batches, tracks the 17 pinned source archives and files larger than 30 MiB in Git LFS, and pushes every batch as a separate commit. This avoids a single very large HTTP pack timing out. It retries failed pushes and is safe to rerun: previously pushed batches are not uploaded again. It verifies every archive in `third_party/SOURCE_ARCHIVE_MANIFEST.json`, clones the private repository using GitHub CLI authentication, and preserves GitHub-managed Actions/LFS files.
 3. The synchronization script does not copy local signing keys, credentials, build caches, `.git`, `.github`, `.gitattributes`, or the GitHub-pinned Gradle wrapper configuration. It does not delete remote-only files.
 
 Required host packages on Arch Linux:
@@ -16,7 +16,7 @@ Authenticate once with `gh auth login` and `gh auth setup-git`.
 
 ## Automatic Android build
 
-The workflow `.github/workflows/android-arm64-full-build.yml` is triggered by source changes on `main` or can be started manually from the Actions page.
+The workflow `.github/workflows/android-arm64-full-build.yml` is triggered only after the uploader pushes the final `.oagin-source-sync-complete` marker, or it can be started manually from the Actions page. Intermediate source batches do not trigger a premature build.
 
 It provisions JDK 21, Android SDK Platforms 35/36, Build-Tools 36.0.0, SDK CMake 3.22.1 and the exact NDK revisions r27c, r28c and r29 required by the engine build scripts. It checks out the Gradle 9.6.0 distribution from the repository's Git LFS object and verifies the SHA-256.
 
