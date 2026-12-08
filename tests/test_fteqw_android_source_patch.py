@@ -50,6 +50,13 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             self.assertIn("void GLVID_SetCaption(const char *caption)", gl)
             self.assertNotIn("return VK_Init(info, extnames, VKVID_CreateSurface, NULL);", gl)
 
+
+    def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
+        verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")
+        self.assertIn("( -type f -o -type l )", verifier)
+        self.assertIn("command -v llvm-readelf || command -v readelf", verifier)
+        self.assertIn("checked NDK and PATH", verifier)
+
     def test_unknown_upstream_layout_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = pathlib.Path(temporary)
