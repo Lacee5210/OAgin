@@ -1,0 +1,104 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.library'
+}
+
+def sdl2Source = file('src/main/jni/SDL2')
+def gl4esSource = file('src/main/jni/gl4es')
+def openJkSource = file('src/main/jni/OpenJK')
+def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
+def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
+def rawSourceRevision = openJkManifest.sourceRevision.toString()
+def sourceRevisionLabel = rawSourceRevision.startsWith('archive-sha256:')
+        ? "archive-${rawSourceRevision.substring('archive-sha256:'.length()).take(12)}"
+        : rawSourceRevision.replaceAll('[^A-Za-z0-9._-]', '_').take(24)
+if (!sourceRevisionLabel) { throw new GradleException('OpenJK sourceRevision is missing from the runtime manifest') }
+
+def getBashExecutable() {
+    def executable = 'bash'
+    if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')) {
+        def gitBash = 'C:\\Program Files\\Git\\bin\\bash.exe'
+        if (new File(gitBash).exists()) {
+            return gitBash
+        }
+        def path = System.getenv("PATH")
+        if (path != null) {
+            for (def p : path.split(File.pathSeparator)) {
+                def f = new File(p, 'bash.exe')
+                if (f.exists()) {
+                    return f.absolutePath
+                }
+            }
+        }
+    }
+    return executable
+}
+
+def bootstrapOpenJk = tasks.register('bootstrapOpenJkAndroidDependencies', Exec) {
+    group = 'openjk'
+    description = 'Downloads checksum-pinned SDL2 and the GL4ES Android compatibility source.'
+    workingDir rootProject.projectDir
+    
+    def bashPath = getBashExecutable()
+    commandLine bashPath, bootstrapScript.absolutePath
+    
+    // On Windows, the Exec task might fail to find 'bash' if it's not absolute
+    doFirst {
+        println "Starting bootstrap using: ${bashPath}"
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn bootstrapOpenJk }
+tasks.configureEach { task ->
+    if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
+        task.dependsOn bootstrapOpenJk
+    }
+}
+
+android {
+    namespace 'com.oagin.openjk.sdl'
+    compileSdk 36
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        minSdk 29
+        consumerProguardFiles 'consumer-rules.pro'
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_shared',
+                        "-DOAGIN_SDL2_SOURCE_DIR=${sdl2Source.absolutePath}",
+                        "-DOAGIN_GL4ES_SOURCE_DIR=${gl4esSource.absolutePath}",
+                        "-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}",
+                        '-DNOX11=ON', '-DGBM=OFF', '-DEGL_WRAPPER=OFF', '-DUSE_ANDROID_LOG=ON', '-DGLX_STUBS=ON'
+                cppFlags '-std=c++11'
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = ['src/main/assets']
+            java.srcDirs = ['src/main/java']
+            res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('src/main/jni/OpenJK/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging = false }
+    }
+}

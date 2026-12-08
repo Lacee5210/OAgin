@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 1,
+  "project": "OAgin",
+  "release": "0.5.26",
+  "sdkRoot": "/mnt/data/oagin_work/android-sdk",
+  "readelf": "/usr/bin/readelf",
+  "runtimeCount": 11,
+  "verifiedRuntimeCount": 1,
+  "runtimes": [
+    {
+      "module": "chocolate-doom-runtime",
+      "name": "Chocolate Doom Android native runtime",
+      "ndkRequired": "27.2.12479018",
+      "expected": [
+        "libCDSL.so",
+        "libcdoom.so",
+        "libcheretic.so",
+        "libchexen.so",
+        "libcstrife.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "dhewm3-runtime",
+      "name": "dhewm3 Android ARM64 offline single-player runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libD3SL.so",
+        "libdhewm3.so",
+        "libdhewm3roe.so",
+        "libc++_shared.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "fteqw-runtime",
+      "name": "FTEQW Android native runtime",
+      "ndkRequired": "27.2.12479018",
+      "expected": [
+        "libftedroid.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "gzdoom-runtime",
+      "name": "UZDoom Android port (GZDoom-derived)",
+      "ndkRequired": "27.2.12479018",
+      "expected": [
+        "libhidapi.so",
+        "libsaffal.so",
+        "libopenal.so",
+        "libzmusic_uz.so",
+        "libtouchcontrols.so",
+        "libGZDM.so",
+        "libuzdoom.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "ioquake3-runtime",
+      "name": "ioquake3 Android ARM64 runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libQ3SL.so",
+        "libioquake3.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "openjk-runtime",
+      "name": "OpenJK Android native runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libGL.so",
+        "libOJK2.so",
+        "libc++_shared.so",
+        "libjagame.so",
+        "libjospgame.so",
+        "libopenjk_sp.so",
+        "libopenjo_sp.so",
+        "librdjosp-vanilla.so",
+        "librdsp-vanilla.so"
+      ],
+      "actual": [
+        "libGL.so",
+        "libOJK2.so",
+        "libc++_shared.so",
+        "libjagame.so",
+        "libjospgame.so",
+        "libopenjk_sp.so",
+        "libopenjo_sp.so",
+        "librdjosp-vanilla.so",
+        "librdsp-vanilla.so"
+      ],
+      "attested": true,
+      "verified": true,
+      "issues": []
+    },
+    {
+      "module": "quakespasm-runtime",
+      "name": "QuakeSpasm Android native runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libQS2S.so",
+        "libquakespasm.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "serioussam-runtime",
+      "name": "Serious Sam Classic: The Second Encounter OAgin Android runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libSeriousSamOagin.so",
+        "libc++_shared.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "uhexen2-runtime",
+      "name": "Hammer of Thyrion Hexen II Android runtime",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libH2SL.so",
+        "libuhexen2.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "xash3d-runtime",
+      "name": "Xash3D FWGS Android native runtime",
+      "ndkRequired": "29.0.14206865",
+      "expected": [
+        "libXSH2.so",
+        "libxash.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "nativeBuildAbi is not arm64-v8a",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    },
+    {
+      "module": "yamagi-runtime",
+      "name": "Yamagi Quake II",
+      "ndkRequired": "28.2.13676358",
+      "expected": [
+        "libYQ2S.so",
+        "libyquake2.so",
+        "libref_gles3.so",
+        "libgame.so"
+      ],
+      "actual": [],
+      "attested": false,
+      "verified": false,
+      "issues": [
+        "nativeBuildCompleted is not true",
+        "native16kAligned is not true",
+        "nativeLibrariesPackaged differs from nativeLibrariesExpected"
+      ]
+    }
+  ],
+  "sdkChecks": [
+    {
+      "name": "SDK Platform 35",
+      "path": "/mnt/data/oagin_work/android-sdk/platforms/android-35/android.jar",
+      "present": false,
+      "required": true
+    },
+    {
+      "name": "SDK Platform 36",
+      "path": "/mnt/data/oagin_work/android-sdk/platforms/android-36/android.jar",
+      "present": true,
+      "required": true
+    },
+    {
+      "name": "Build-Tools 36.0.0",
+      "path": "/mnt/data/oagin_work/android-sdk/build-tools/36.0.0/aapt2",
+      "present": true,
+      "required": true
+    },
+    {
+      "name": "Platform-Tools adb",
+      "path": "/mnt/data/oagin_work/android-sdk/platform-tools/adb",
+      "present": true,
+      "required": true
+    },
+    {
+      "name": "SDK CMake 3.22.1",
+      "path": "/mnt/data/oagin_work/android-sdk/cmake/3.22.1/bin/cmake",
+      "present": false,
+      "required": true
+    },
+    {
+      "name": "Android NDK 27.2.12479018",
+      "path": "/mnt/data/oagin_work/android-sdk/ndk/27.2.12479018/source.properties",
+      "present": false,
+      "required": true
+    },
+    {
+      "name": "Android NDK 28.2.13676358",
+      "path": "/mnt/data/oagin_work/android-sdk/ndk/28.2.13676358/source.properties",
+      "present": false,
+      "required": true
+    },
+    {
+      "name": "Android NDK 29.0.14206865",
+      "path": "/mnt/data/oagin_work/android-sdk/ndk/29.0.14206865/source.properties",
+      "present": false,
+      "required": true
+    }
+  ],
+  "sourceArchives": [
+    {
+      "file": "OpenJK-master.zip",
+      "role": "Jedi Outcast / Jedi Academy single-player engine source",
+      "sizeBytes": 16664559,
+      "expectedSha256": "f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295",
+      "actualSha256": "f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295",
+      "verified": true
+    },
+    {
+      "file": "xash3d-fwgs-master.zip",
+      "role": "GoldSrc engine source",
+      "sizeBytes": 13191383,
+      "expectedSha256": "060740d6590206b835b37127d656df278d81bab09c07b3e3ea236b968785b422",
+      "actualSha256": "060740d6590206b835b37127d656df278d81bab09c07b3e3ea236b968785b422",
+      "verified": true
+    },
+    {
+      "file": "gzdoom-master.zip",
+      "role": "GZDoom engine source",
+      "sizeBytes": 39031116,
+      "expectedSha256": "094384c08e291ffd5f3a77981ea5531283f9138f2d073de02f050c8a685f61ef",
+      "actualSha256": "094384c08e291ffd5f3a77981ea5531283f9138f2d073de02f050c8a685f61ef",
+      "verified": true
+    },
+    {
+      "file": "UZDoom-trunk.zip",
+      "role": "UZDoom engine source",
+      "sizeBytes": 76900158,
+      "expectedSha256": "2f1eec17bd741d9d693cf0365caf48b4d79536842a79eecd8141df609b06b947",
+      "actualSha256": "2f1eec17bd741d9d693cf0365caf48b4d79536842a79eecd8141df609b06b947",
+      "verified": true
+    },
+    {
+      "file": "iortcw-master.zip",
+      "role": "Return to Castle Wolfenstein source",
+      "sizeBytes": 37432166,
+      "expectedSha256": "3d562383dc8962b466304c2a20ae2ec747d7c99b3fbed81d18eb4089a2a9331a",
+      "actualSha256": "3d562383dc8962b466304c2a20ae2ec747d7c99b3fbed81d18eb4089a2a9331a",
+      "verified": true
+    },
+    {
+      "file": "openarena-engine-master.zip",
+      "role": "OpenArena engine source",
+      "sizeBytes": 7554589,
+      "expectedSha256": "fa7a3c15bd5fced72ece685c1fce6178fe4ccba1383494cd000c361d1f064c49",
+      "actualSha256": "fa7a3c15bd5fced72ece685c1fce6178fe4ccba1383494cd000c361d1f064c49",
+      "verified": true
+    },
+    {
+      "file": "thedarkmod.2.14.src.zip",
+      "role": "The Dark Mod source",
+      "sizeBytes": 48301076,
+      "expectedSha256": "ec0d8b70305474f2fe11e8eb768110e0707b04eae852eb1e9ab3434c13267b2d",
+      "actualSha256": "ec0d8b70305474f2fe11e8eb768110e0707b04eae852eb1e9ab3434c13267b2d",
+      "verified": true
+    },
+    {
+      "file": "openq4-0.14.1-android-dependency-sources.zip",
+      "role": "OpenQ4 Android dependency sources",
+      "sizeBytes": 19473749,
+      "expectedSha256": "509af7c29a74674845798754bd0bdce9867260657099b2f9c969e76bbf7f3207",
+      "actualSha256": "509af7c29a74674845798754bd0bdce9867260657099b2f9c969e76bbf7f3207",
+      "verified": true
+    },
+    {
+      "file": "chocolate-doom-master.zip",
+      "role": "Chocolate Doom source",
+      "sizeBytes": 2692046,
+      "expectedSha256": "28103163063ff1485a91321136cb57dd8ee4455c750f8e75eeb00566825bca96",
+      "actualSha256": "28103163063ff1485a91321136cb57dd8ee4455c750f8e75eeb00566825bca96",
+      "verified": true
+    },
+    {
+      "file": "dhewm3-master.zip",
+      "role": "dhewm3 source",
+      "sizeBytes": 9904727,
+      "expectedSha256": "cf8bc8f502b5d6a9ed86e63bb5cb71b8eb273002b84e201ab1b6f703ce720600",
+      "actualSha256": "cf8bc8f502b5d6a9ed86e63bb5cb71b8eb273002b84e201ab1b6f703ce720600",
+      "verified": true
+    },
+    {
+      "file": "fteqw-master.zip",
+      "role": "FTEQW source",
+      "sizeBytes": 7973205,
+      "expectedSha256": "f3a743e8ad36e8b692a2fc3e2083afc9bc3e47a6c0a3d37179a2a8a3042f90e5",
+      "actualSha256": "f3a743e8ad36e8b692a2fc3e2083afc9bc3e47a6c0a3d37179a2a8a3042f90e5",
+      "verified": true
+    },
+    {
+      "file": "ioq3-main.zip",
+      "role": "ioquake3 source",
+      "sizeBytes": 8380389,
+      "expectedSha256": "18c8e7dcd42d1d4c31189020fcd0a4178ffbee9bb43c322cdc8d8f2cbc0e0023",
+      "actualSha256": "18c8e7dcd42d1d4c31189020fcd0a4178ffbee9bb43c322cdc8d8f2cbc0e0023",
+      "verified": true
+    },
+    {
+      "file": "quake2-8.70.zip",
+      "role": "Yamagi Quake II source",
+      "sizeBytes": 3058005,
+      "expectedSha256": "f1d7168b82f95f2f33c6ae935dad0b476bf9b9f54eb63947a5dbdd5e1b1732a5",
+      "actualSha256": "f1d7168b82f95f2f33c6ae935dad0b476bf9b9f54eb63947a5dbdd5e1b1732a5",
+      "verified": true
+    },
+    {
+      "file": "quakespasm-master.zip",
+      "role": "QuakeSpasm source",
+      "sizeBytes": 11951354,
+      "expectedSha256": "17f52bc708d4c5cf4c7caabb2a53e3711b2ef74fdd0cdfa0eed1daa73844c4a4",
+      "actualSha256": "17f52bc708d4c5cf4c7caabb2a53e3711b2ef74fdd0cdfa0eed1daa73844c4a4",
+      "verified": true
+    },
+    {
+      "file": "uhexen2-master.zip",
+      "role": "uHexen2 / Hammer of Thyrion source",
+      "sizeBytes": 20180613,
+      "expectedSha256": "4fd8f9e632d69df6cd39d7777d4122af7ceec61f2d309b6bad8c2bb8bda2cb71",
+      "actualSha256": "4fd8f9e632d69df6cd39d7777d4122af7ceec61f2d309b6bad8c2bb8bda2cb71",
+      "verified": true
+    },
+    {
+      "file": "SDL2-2.32.10.tar.gz",
+      "role": "SDL2 dependency source",
+      "sizeBytes": 7630262,
+      "expectedSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+      "actualSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+      "verified": true
+    },
+    {
+      "file": "openal-soft-1.25.2.tar.gz",
+      "role": "OpenAL Soft dependency source",
+      "sizeBytes": 1407972,
+      "expectedSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
+      "actualSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
+      "verified": true
+    }
+  ],
+  "sourceArchiveIssues": [],
+  "additionalCandidates": [
+    {
+      "name": "Quake 4 / OpenQ4",
+      "state": "dependency-source-only",
+      "detail": "The retained ZIP contains SDL3 and OpenAL Soft source dependencies, not the OpenQ4/Quake 4 engine source. No Quake 4 ARM64 runtime can be built from it."
+    },
+    {
+      "name": "Return to Castle Wolfenstein / iortcw",
+      "state": "source-only",
+      "detail": "The iortcw source ZIP is retained, but no OAgin Android Activity/JNI/native Android port module or ARM64 ELF output is present."
+    },
+    {
+      "name": "The Dark Mod",
+      "state": "source-only",
+      "detail": "The source ZIP is retained, but there is no Android platform layer/runtime module or ARM64 ELF output."
+    },
+    {
+      "name": "OpenArena engine fork",
+      "state": "covered-by-ioquake3-profile",
+      "detail": "The OpenArena game profile currently runs through the ioquake3 runtime; the separate OpenArena engine source is retained for review, not built as a second runtime."
+    },
+    {
+      "name": "Wolfenstein 3D original DOS source",
+      "state": "excluded-license",
+      "detail": "The uploaded source snapshot has restrictive license terms and is excluded from the release package and runtime catalog."
+    }
+  ]
+}
