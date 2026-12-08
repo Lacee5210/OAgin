@@ -33,8 +33,11 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             gl = (source / "engine/gl/gl_viddroid.c").read_text(encoding="utf-8")
             self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
             self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
-            self.assertIn("extern ANativeWindow *sys_nativewindow;", gl)
-            self.assertNotIn("\\nANativeWindow *sys_nativewindow;", gl)
+            declarations = [
+                line.strip() for line in gl.splitlines()
+                if line.strip().endswith("ANativeWindow *sys_nativewindow;")
+            ]
+            self.assertEqual(declarations, ["extern ANativeWindow *sys_nativewindow;"])
             self.assertIn("void GLVID_SetCaption(const char *caption)", gl)
             self.assertNotIn("return VK_Init(info, extnames, VKVID_CreateSurface, NULL);", gl)
 
