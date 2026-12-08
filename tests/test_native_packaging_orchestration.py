@@ -24,6 +24,8 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
     def test_xash3d_helper_scripts_are_invoked_through_bash(self):
         builder = (ROOT / "scripts/build_xash3d_upstream_android.sh").read_text(encoding="utf-8")
         self.assertIn('bash "$ROOT/scripts/verify_xash3d_source.sh"', builder)
+        self.assertIn('export ANDROID_NDK_ROOT="$SDK/ndk/$NDK_VERSION"', builder)
+        self.assertLess(builder.index('export ANDROID_NDK_ROOT="$SDK/ndk/$NDK_VERSION"'), builder.index('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"'))
         self.assertNotIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$TMP"', builder)
         self.assertIn('cp "$TMP"/*.so "$DEST"/', builder)
         self.assertIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"', builder)
