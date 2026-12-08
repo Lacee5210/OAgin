@@ -142,8 +142,8 @@ jobs:
           test -s "$ANDROID_SDK_ROOT/ndk/27.2.12479018/source.properties"
           test -s "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
           test -s "$ANDROID_SDK_ROOT/ndk/29.0.14206865/source.properties"
-          git lfs ls-files | grep 'gradle/distributions/gradle-9.6.0-bin.zip'
-          sha256sum gradle/distributions/gradle-9.6.0-bin.zip
+          test -s gradle/distributions/gradle-9.6.0-bin.zip
+          echo "bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01  gradle/distributions/gradle-9.6.0-bin.zip" | sha256sum --check -
 
       - name: Build all eleven ARM64 engines and assemble the debug APK
         shell: bash
