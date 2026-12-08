@@ -44,8 +44,8 @@ def main() -> int:
     # Android ftedroid omitted FTE_SERVER_FILES, leaving local-server symbols unresolved.
     replace_once(
         cmake,
-        "ADD_LIBRARY(ftedroid MODULE\\n\\t\\t\\t${FTE_ARCH_FILES}\\n\\t\\t\\t${FTE_COMMON_FILES}\\n\\t\\t\\t${FTE_CLIENT_FILES}\\n\\t\\t)",
-        "ADD_LIBRARY(ftedroid MODULE\\n\\t\\t\\t${FTE_ARCH_FILES}\\n\\t\\t\\t${FTE_COMMON_FILES}\\n\\t\\t\\t${FTE_CLIENT_FILES}\\n\\t\\t\\t${FTE_SERVER_FILES}\\n\\t\\t)",
+        "ADD_LIBRARY(ftedroid MODULE\n\t\t\t${FTE_ARCH_FILES}\n\t\t\t${FTE_COMMON_FILES}\n\t\t\t${FTE_CLIENT_FILES}\n\t\t)",
+        "ADD_LIBRARY(ftedroid MODULE\n\t\t\t${FTE_ARCH_FILES}\n\t\t\t${FTE_COMMON_FILES}\n\t\t\t${FTE_CLIENT_FILES}\n\t\t\t${FTE_SERVER_FILES}\n\t\t)",
         "include integrated FTEQW server sources in Android shared engine",
     )
     # Current vkrenderer.h requires an explicit count of system instance
