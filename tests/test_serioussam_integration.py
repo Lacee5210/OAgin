@@ -1,0 +1,171 @@
+from __future__ import annotations
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SeriousSamIntegrationTests(unittest.TestCase):
+    def read(self, rel: str) -> str:
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def test_module_is_included_and_linked_into_app(self):
+        self.assertIn(":serioussam-runtime", self.read("settings.gradle"))
+        self.assertIn("implementation project(':serioussam-runtime')", self.read("app/build.gradle"))
+        self.assertIn("versionCode 35", self.read("app/build.gradle"))
+        self.assertIn("versionName '0.5.27'", self.read("app/build.gradle"))
+
+    def test_engine_registry_uses_runtime_adapter_not_metadata_descriptor(self):
+        source = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        self.assertIn("new SeriousSamRuntimeAdapter()", source)
+        self.assertNotRegex(source, r'descriptor\("serioussam"')
+
+    def test_adapter_is_initialized_and_status_is_shown(self):
+        source = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("SeriousSamRuntimeAdapter.initialize(getApplicationContext())", source)
+        self.assertIn("launchSeriousSamProfile(launchGameId, launchProfileId)", source)
+        self.assertIn("SeriousSamRuntimeStatus", source)
+        self.assertIn("Serious Sam Classic: The Second Encounter", source)
+
+    def test_complete_gro_inventory_is_declared(self):
+        spec = self.read("app/src/main/java/com/oagin/app/engine/serioussam/SeriousSamRuntimeSpec.java")
+        expected = ["SE1_00.gro", "SE1_00_Extra.gro", "SE1_00_ExtraTools.gro", "SE1_00_Levels.gro",
+                    "SE1_00_Logo.gro", "SE1_00_Music.gro", "1_04_patch.gro", "1_07_tools.gro"]
+        for name in expected:
+            self.assertIn('"' + name + '"', spec)
+        self.assertEqual(spec.count('".gro"'), 0)
+
+    def test_runtime_manifest_is_fail_closed_and_does_not_bundle_game_data(self):
+        path = ROOT / "serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertFalse(data["nativeBuildCompleted"])
+        self.assertFalse(data["native16kAligned"])
+        self.assertFalse(data["commercialGameDataBundled"])
+        self.assertEqual(data["nativeBuildAbi"], "arm64-v8a")
+        self.assertEqual(data["jniPackage"], "com.oagin.serioussam")
+        self.assertEqual(set(data["nativeLibrariesExpected"]), {"libSeriousSamOagin.so", "libc++_shared.so"})
+
+    def test_no_commercial_game_archives_or_private_signing_keys_in_module(self):
+        module = ROOT / "serioussam-runtime"
+        forbidden = [p for p in module.rglob("*") if p.is_file() and p.suffix.lower() in {".gro", ".jks", ".keystore", ".p12"}]
+        self.assertEqual(forbidden, [])
+
+    def test_release_workspace_excludes_commercial_gro_and_private_signing_keys(self):
+        forbidden_extensions = {".gro", ".jks", ".keystore", ".p12"}
+        forbidden = [p for p in ROOT.rglob("*") if p.is_file() and p.suffix.lower() in forbidden_extensions]
+        self.assertEqual(forbidden, [])
+        self.assertFalse((ROOT / "third_party/serious-sam-source").exists())
+
+    def test_surface_lifecycle_releases_native_window_references_and_does_not_exit_app_process(self):
+        native = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/AndroidBindings/bindings.cpp")
+        self.assertIn("ANativeWindow_acquire(window)", native)
+        self.assertIn("ANativeWindow_release(window)", native)
+        self.assertIn("ANativeWindow_release(previous)", native)
+        self.assertIn("g_javaWM->DetachCurrentThread()", native)
+        self.assertNotIn("exit(0)", native)
+
+    def test_activity_back_and_destroy_request_engine_quit_before_finishing(self):
+        activity = self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/SeriousSamActivity.java")
+        surface = self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/SeriousSamSurface.java")
+        events = self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/NativeEvents.java")
+        self.assertIn("@Override public void onBackPressed()", activity)
+        self.assertIn('if (event.getAction() == KeyEvent.ACTION_UP) requestEngineQuit();', activity)
+        self.assertIn("requestEngineQuit();", activity[activity.index("@Override protected void onDestroy()") :])
+        self.assertIn('activity.executeShell("Quit();");', surface)
+        self.assertIn("activity.markNativeEngineExited();", events)
+        self.assertIn("private volatile boolean nativeEngineExited", activity)
+        self.assertIn("private boolean nativeQuitRequested", activity)
+
+    def test_serioussam_jni_namespace_is_consistent(self):
+        native = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/AndroidBindings/bindings.cpp")
+        java = self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/SeriousSamSurface.java")
+        activity = self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/SeriousSamActivity.java")
+        self.assertIn('com/oagin/serioussam/NativeEvents', native)
+        self.assertIn('GetStaticMethodID(g_NativeEvents, "requestExit", "()V")', native)
+        self.assertIn('public static void requestExit()', self.read("serioussam-runtime/src/main/java/com/oagin/serioussam/NativeEvents.java"))
+        self.assertNotIn('exit(0)', native)
+        self.assertIn('return nullptr;', native)
+        for method in ["nInitialize", "nSetSurface", "nOnStart", "nOnStop"]:
+            self.assertIn("Java_com_oagin_serioussam_SeriousSamSurface_" + method, native)
+            self.assertIn("native void " + method, java)
+        for method in ["setAxisValue", "shiftAxisValue", "nDispatchKeyEvent", "nShellExecute", "nConfirmEditText", "nCancelEditText"]:
+            self.assertIn("Java_com_oagin_serioussam_SeriousSamActivity_" + method, native)
+            self.assertIn("native void " + method, activity)
+
+    def test_lp64_port_keeps_serialized_scalars_32_bit(self):
+        base = "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h"
+        header = self.read(base)
+        adapters = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/AndroidAdapters/android-adapters.h")
+        self.assertIn("typedef std::int32_t       SLONG", header)
+        self.assertIn("typedef std::uint32_t      ULONG", header)
+        self.assertIn("typedef std::int32_t INDEX", header)
+        self.assertIn("sizeof(INDEX) == 4", header)
+        self.assertIn("sizeof(void *) == 8", adapters)
+        self.assertNotIn("sizeof(void *) == 4", adapters)
+
+    def test_pointer_values_are_not_stored_in_32_bit_engine_scalars(self):
+        base = "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine"
+        files = [
+            "Base/Lists.cpp", "Templates/BSP.cpp", "Templates/BSP.h", "Math/ObjectSector.cpp",
+            "Math/Object3D_CSG.cpp", "Sound/SoundObject.cpp", "Sound/SoundObject.h",
+            "Entities/Entity.cpp", "Entities/Entity.h", "Network/SessionState.cpp", "Network/SessionState.h",
+        ]
+        joined = "\n".join(self.read(f"{base}/{item}") for item in files)
+        self.assertIn("std::uintptr_t", joined)
+        self.assertNotRegex(joined, r"reinterpret_cast\s*<\s*ULONG\s*>")
+        self.assertNotRegex(joined, r"\(ULONG\)\s*&")
+        self.assertIn("std::map<BSPNode", joined)
+
+    def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
+        script = self.read("scripts/build_serioussam_android_arm64.sh")
+        self.assertIn("28.2.13676358", script)
+        self.assertIn("ANDROID_ABI=arm64-v8a", script)
+        self.assertIn("STATIC_LINKING=ON", script)
+        self.assertIn("-z,max-page-size=16384", script)
+        self.assertIn("verify_serioussam_runtime.py", script)
+
+    def test_gro_importer_validates_zip_entries_and_rejects_traversal(self):
+        plan = self.read("app/src/main/java/com/oagin/app/engine/serioussam/SeriousSamLaunchPlan.java")
+        self.assertIn("new ZipFile(file)", plan)
+        self.assertIn('"..".equals(part)', plan)
+        self.assertIn("200_000", plan)
+        self.assertIn("MAX_GRO_EXPANDED_BYTES", plan)
+        self.assertIn("MAX_GRO_ENTRIES", plan)
+        self.assertIn("normalizedNames", plan)
+        self.assertIn("MAX_GRO_EXPANDED_BYTES - expandedBytes", plan)
+        self.assertIn("Data/ resource tree", plan)
+
+    def test_runtime_library_audit_checks_jni_and_native_dependencies(self):
+        verifier = self.read("scripts/verify_serioussam_runtime.py")
+        self.assertIn("JNI_OnLoad", verifier)
+        self.assertIn("DT_NEEDED", verifier)
+        self.assertIn("AArch64", verifier)
+        self.assertIn("0x4000", verifier)
+        self.assertIn("--attest", verifier)
+
+    def test_runtime_matrix_and_all_engine_build_include_serioussam(self):
+        matrix = self.read("scripts/verify_arm64_runtime_matrix.py")
+        build = self.read("scripts/build_all_arm64_runtimes.sh")
+        self.assertIn('"Serious Sam"', matrix)
+        self.assertIn('"serioussam-runtime"', matrix)
+        self.assertIn("[7/11] Serious Sam", build)
+        self.assertIn("verify_serioussam_apk.py", build)
+
+    def test_gro_asset_copy_uses_profile_private_home(self):
+        installer = self.read("app/src/main/java/com/oagin/app/engine/serioussam/SeriousSamRuntimeInstaller.java")
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/serioussam/SeriousSamRuntimeAdapter.java")
+        self.assertIn("copyAtomic(source, new File(plan.homeDirectory", installer)
+        self.assertIn("Scripts/Menu", installer)
+        self.assertIn("Scripts/NetSettings", installer)
+        self.assertIn("EXTRA_HOME_DIRECTORY", adapter)
+
+    def test_cmake_7z_extraction_uses_autodetection_not_gzip_flag(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/cmake/unpack.cmake")
+        self.assertIn("-E tar xvf", source)
+        self.assertNotIn("-E tar xzf", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
