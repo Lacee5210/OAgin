@@ -303,8 +303,19 @@ def main() -> int:
         # libc++_shared may be shared only when byte-identical; all other duplicate
         # basenames are unsafe because Android packages one path per ABI.
         hashes = {item[2] for item in owners}
-        if name == "libc++_shared.so" and len(hashes) == 1:
-            continue
+        if name == "libc++_shared.so":
+            declared_owner_names = declared_owners.get(name, [])
+            ready = declared_ready.get(name, [])
+            # Native engine builds initially contain their own pinned libc++ copy.
+            # The post-build unifier deliberately replaces those copies with one
+            # common NDK runtime, but it runs only after every engine is built.
+            # Defer this one binary collision check until every declared owner is
+            # ARM64/16 KB verified; after that, byte identity remains mandatory.
+            if len(ready) != len(declared_owner_names) or not all(ready):
+                print("DEFER libc++_shared.so binary collision check until all owning runtimes are verified and unified")
+                continue
+            if len(hashes) == 1:
+                continue
         if name not in collision_names:
             detail = ", ".join(f"{engine}={digest[:12]}" for engine, _, digest in owners)
             print(f"CONFLICT native basename {name}: {detail}")
