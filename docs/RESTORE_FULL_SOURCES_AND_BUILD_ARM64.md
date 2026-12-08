@@ -1,27 +1,42 @@
-# OAgin 0.5.27 — restoring the full source tree and building ARM64
+# OAgin 0.5.27 — full source restoration and Android ARM64 build
 
-The currently connected `main` branch is only a partial upload. The complete, hash-verified 0.5.27 project and engine-source archives must first be synchronized into this repository from the extracted full source directory.
+## Source restoration status (2026-12-08)
 
-## One-time source restoration
+The complete OAgin 0.5.27 source tree has been synchronized to the private `main` branch in incremental commits after the original single-pack push returned HTTP 408.
 
-1. Extract `OAgin-0.5.27-source.zip` and all three `OAgin-0.5.27-engine-sources-part*.zip` files into the same parent directory. Their common root must be `OAgin-0.5.27/`.
-2. Run the provided `sync_oagin_full_sources_to_github.sh` from the extracted root. The current uploader splits the source into approximately 16 MiB batches, tracks the 17 pinned source archives and files larger than 30 MiB in Git LFS, and pushes every batch as a separate commit. This avoids a single very large HTTP pack timing out. It retries failed pushes and is safe to rerun: previously pushed batches are not uploaded again. It verifies every archive in `third_party/SOURCE_ARCHIVE_MANIFEST.json`, clones the private repository using GitHub CLI authentication, and preserves GitHub-managed Actions/LFS files.
-3. The synchronization script does not copy local signing keys, credentials, build caches, `.git`, `.github`, `.gitattributes`, or the GitHub-pinned Gradle wrapper configuration. It does not delete remote-only files.
+Verified from the GitHub API:
+- All eleven native runtime directories are present.
+- The `third_party/` source manifest and all 17 source archives are present.
+- All 17 archive Git LFS pointers match the manifest's exact SHA-256 and size.
+- Gradle 9.6.0 is present as a Git LFS pointer with SHA-256 `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01` and size 140,681,093 bytes.
+- The GitHub Actions source-sync/build workflows are present.
 
-Required host packages on Arch Linux:
+The earlier sync-script error `Gradle LFS object is not registered` was a false negative caused by relying on `git lfs ls-files` in a clone with LFS smudging disabled. The check is now fixed to validate the committed LFS pointer, .gitattributes filter rule, exact OID and size. The full build workflow now verifies the materialized Gradle ZIP bytes with sha256sum.
 
-`sudo pacman -S --needed git git-lfs github-cli rsync python`
+## Android build environment
 
-Authenticate once with `gh auth login` and `gh auth setup-git`.
+The full ARM64 Actions workflow provisions JDK 21, Android SDK Platforms 35/36, Build-Tools 36.0.0, SDK CMake 3.22.1 and the pinned NDK revisions:
+- 27.2.12479018
+- 28.2.13676358
+- 29.0.14206865
 
-## Automatic Android build
+Upstream build inputs are pinned to GZDoom Android commit `d207c89484b8b8a1a801073c82a5121d1a42a6b5` and Xash3D FWGS commit `12203a90b8e913bc354cb4785c4c87af8f4b5f8f`. Xash3D submodules are initialized recursively. GL4ES is pinned by `openjk-runtime/src/main/assets/openjk/native-dependencies.json`.
 
-The workflow `.github/workflows/android-arm64-full-build.yml` is triggered only after the uploader pushes the final `.oagin-source-sync-complete` marker, or it can be started manually from the Actions page. Intermediate source batches do not trigger a premature build.
+## Full build workflow
 
-It provisions JDK 21, Android SDK Platforms 35/36, Build-Tools 36.0.0, SDK CMake 3.22.1 and the exact NDK revisions r27c, r28c and r29 required by the engine build scripts. It checks out the Gradle 9.6.0 distribution from the repository's Git LFS object and verifies the SHA-256.
+Workflow: `.github/workflows/android-arm64-full-build.yml`
 
-Upstream build inputs are pinned to GZDoom Android commit `d207c89484b8b8a1a801073c82a5121d1a42a6b5` and Xash3D FWGS commit `12203a90b8e913bc354cb4785c4c87af8f4b5f8f`; Xash3D submodules are initialized recursively. GL4ES is pinned separately by `openjk-runtime/src/main/assets/openjk/native-dependencies.json`.
+It can be run manually from GitHub Actions. It also triggers when the final `.oagin-source-sync-complete` marker is pushed to `main`; intermediate source batches do not trigger premature builds.
 
-The workflow runs the Python regression suite, verifies the Android toolchain, builds the full 11-runtime matrix and assembles the combined debug APK. It uploads the APK only if the complete native matrix and APK verification steps succeed. On failure it uploads any available runtime libraries and the final diagnostic matrix.
+The workflow runs the Python regression suite and source archive hashes, verifies the Android toolchain, builds the full 11-runtime matrix, assembles the combined debug APK and checks:
+- ELF64 / AArch64 / ET_DYN format;
+- engine-specific SONAME and dependency closure;
+- 16 KB PT_LOAD alignment;
+- unique native library names and SDL JNI namespaces;
+- APK contents and 16 KB APK alignment.
 
-An Actions workflow being present is not proof of a successful build. Native completion is established only by a successful workflow run, all runtime manifests passing `verify_arm64_runtime_matrix.py --require-all`, the APK verifier, and the 16 KB APK alignment verifier. Physical-device testing remains a separate requirement.
+The APK is uploaded as a GitHub Actions artifact only after all checks pass. On failure, diagnostics and any available native outputs are uploaded.
+
+## Completion criteria
+
+A workflow file being present is not proof of a successful build. Native completion is established only by a successful GitHub Actions run, all runtime manifests passing `verify_arm64_runtime_matrix.py --require-all`, the APK verifier and the 16 KB alignment verifier. Physical Android device testing remains a separate requirement.
