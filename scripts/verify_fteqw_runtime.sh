@@ -41,7 +41,7 @@ READELF=""
 if [[ -n "$NDK" && -d "$NDK/toolchains/llvm/prebuilt" ]]; then
   # The NDK commonly ships llvm-readelf as a symlink to llvm; include both
   # regular files and symlinks when resolving the tool.
-  READELF="$(find "$NDK/toolchains/llvm/prebuilt" \\( -type f -o -type l \\) -name 'llvm-readelf*' -print -quit 2>/dev/null || true)"
+  READELF="$(find "$NDK/toolchains/llvm/prebuilt" \( -type f -o -type l \) -name 'llvm-readelf*' -print -quit 2>/dev/null || true)"
 fi
 # Fall back to the host binutils readelf; it can inspect AArch64 Android ELF files.
 if [[ -z "$READELF" || ! -x "$READELF" ]]; then
