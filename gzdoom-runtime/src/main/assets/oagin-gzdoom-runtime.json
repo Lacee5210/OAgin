@@ -11,7 +11,8 @@
     "libzmusic_uz.so",
     "libtouchcontrols.so",
     "libGZDM.so",
-    "libuzdoom.so"
+    "libuzdoom.so",
+    "libc++_shared.so"
   ],
   "nativeLibrariesPackaged": [],
   "engineAssets": [
