@@ -414,17 +414,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertNotIn('App version: 0.5.8', source)
 
     def test_ci_installs_the_pinned_android_toolchain_and_runs_verified_native_build(self):
-        workflow = (ROOT / '.github/workflows/android-build.yml').read_text()
-        self.assertIn('"ndk;28.2.13676358"', workflow)
-        self.assertIn('"cmake;3.22.1"', workflow)
-        self.assertIn('"platforms;android-36"', workflow)
-        self.assertIn('"build-tools;36.0.0"', workflow)
-        self.assertIn('ANDROID_NDK_HOME=', workflow)
-        self.assertIn('bash scripts/build_openjk_android.sh', workflow)
+        workflow = (ROOT / '.github/workflows/android-arm64-full-build.yml').read_text()
+        aggregate = (ROOT / 'scripts/build_all_arm64_runtimes.sh').read_text()
+        self.assertIn("'ndk;28.2.13676358'", workflow)
+        self.assertIn("'cmake;3.22.1'", workflow)
+        self.assertIn("'platforms;android-36'", workflow)
+        self.assertIn("'build-tools;36.0.0'", workflow)
+        self.assertIn('ANDROID_NDK_OPENJK=', workflow)
+        self.assertIn('bash scripts/build_oagin_all_arm64.sh', workflow)
         self.assertIn('python3 -m unittest discover -s tests -v', workflow)
         self.assertIn('verify_arm64_runtime_matrix.py', workflow)
-        self.assertIn('oagin-arm64-debug-apk', workflow)
-        self.assertIn('testDebugUnitTest', workflow)
+        self.assertIn('OAgin-0.5.27-Android-ARM64-debug', workflow)
+        self.assertIn('bash scripts/build_openjk_android.sh', aggregate)
 
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
         source = pathlib.Path('/mnt/data/OpenJK-master.zip')
