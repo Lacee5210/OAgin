@@ -49,8 +49,8 @@ def main() -> int:
 
     # Re-run the exact source and ELF verifiers used by the build orchestration.
     env = dict(os.environ, XASH3D_SOURCE_DIR=str(source))
-    subprocess.run([str(ROOT / "scripts/verify_xash3d_source.sh")], env=env, check=True)
-    subprocess.run([str(ROOT / "scripts/verify_xash3d_native.sh"), str(libs)], check=True)
+    subprocess.run(["bash", str(ROOT / "scripts/verify_xash3d_source.sh")], env=env, check=True)
+    subprocess.run(["bash", str(ROOT / "scripts/verify_xash3d_native.sh"), str(libs)], check=True)
 
     sdl = source / "3rdparty/SDL"
     sdl_activity = ROOT / "xash3d-runtime/src/main/java/org/libsdl/app/SDLActivity.java"
