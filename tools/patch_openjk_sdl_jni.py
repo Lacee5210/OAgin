@@ -36,7 +36,14 @@ def patch_file(source: Path) -> None:
         patched = patched.replace(UPSTREAM_PATH, OAGIN_PATH)
     if UPSTREAM_PREFIX in patched or UPSTREAM_PATH in patched:
         raise SystemExit("SDL2 JNI source still contains upstream package identifiers.")
-    if f"#define SDL_JAVA_PREFIX {OAGIN_PREFIX}" not in patched:
+    # Upstream SDL aligns macro values with several spaces; compare tokens,
+    # not a single literal whitespace layout.
+    prefix_macros = [
+        line.split()
+        for line in patched.splitlines()
+        if line.lstrip().startswith("#define SDL_JAVA_PREFIX")
+    ]
+    if len(prefix_macros) != 1 or prefix_macros[0][:3] != ["#define", "SDL_JAVA_PREFIX", OAGIN_PREFIX]:
         raise SystemExit("SDL2 JNI prefix macro does not match the relocated Java package.")
     for java_class in REQUIRED_CLASSES:
         if f'"{OAGIN_PATH}{java_class}"' not in patched:
