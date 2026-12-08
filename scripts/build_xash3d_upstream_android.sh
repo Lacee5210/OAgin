@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 : "${XASH3D_SOURCE_DIR:?Set XASH3D_SOURCE_DIR to a full recursive Xash3D FWGS Git checkout}"
 SOURCE="$(cd "$XASH3D_SOURCE_DIR" && pwd)"
-"$ROOT/scripts/verify_xash3d_source.sh"
+bash "$ROOT/scripts/verify_xash3d_source.sh"
 NDK_VERSION="$(sed -n 's/^[[:space:]]*ndkVersion[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$SOURCE/android/app/build.gradle.kts" | head -n1)"
 [[ -n "$NDK_VERSION" ]] || { echo "Could not read upstream ndkVersion." >&2; exit 1; }
 
@@ -72,15 +72,15 @@ with zipfile.ZipFile(apk) as z:
 print('Extracted', len(names), 'ARM64 native library files.')
 PY
 python3 "$ROOT/tools/namespace_sdl_elf.py" "$TMP" --alias libXSH2.so
-"$ROOT/scripts/verify_xash3d_native.sh" "$TMP"
+bash "$ROOT/scripts/verify_xash3d_native.sh" "$TMP"
 mkdir -p "$DEST"
 find "$DEST" -maxdepth 1 -type f -name '*.so' -delete
 cp "$TMP"/*.so "$DEST"/
-"$ROOT/scripts/verify_xash3d_native.sh" "$DEST"
+bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"
 
 # SDL Java sources are compiled into OAgin's runtime module; the upstream app's
 # launcher UI, resources and preferences are deliberately not copied.
-"$ROOT/scripts/import_xash3d_sdl_java.sh"
+bash "$ROOT/scripts/import_xash3d_sdl_java.sh"
 
 python3 "$ROOT/scripts/write_xash3d_provenance.py" \
   --source "$SOURCE" \
