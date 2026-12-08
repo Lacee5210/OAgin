@@ -116,7 +116,8 @@ with zipfile.ZipFile(apk) as z:
 print('Extracted', len(names), 'ARM64 native library files.')
 PY
 python3 "$ROOT/tools/namespace_sdl_elf.py" "$TMP" --alias libXSH2.so
-bash "$ROOT/scripts/verify_xash3d_native.sh" "$TMP"
+# Keep the extracted ARM64 files in the runtime module before verification so
+# a failed dependency audit still uploads the exact ELF files for diagnosis.
 mkdir -p "$DEST"
 find "$DEST" -maxdepth 1 -type f -name '*.so' -delete
 cp "$TMP"/*.so "$DEST"/
