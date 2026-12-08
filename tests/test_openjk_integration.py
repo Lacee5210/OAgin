@@ -256,7 +256,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
             tmp = pathlib.Path(tmp)
             source = tmp / 'SDL_android.c'
             source.write_text(
-                '#define SDL_JAVA_PREFIX org_libsdl_app\n'
+                '#define SDL_JAVA_PREFIX                               org_libsdl_app\n'
                 'register_methods(env, \"org/libsdl/app/SDLActivity\", a, 1);\n'
                 'register_methods(env, \"org/libsdl/app/SDLInputConnection\", a, 1);\n'
                 'register_methods(env, \"org/libsdl/app/SDLAudioManager\", a, 1);\n'
@@ -266,7 +266,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
             for _ in range(2):
                 subprocess.run(['python3', str(script), '--source', str(source)], check=True, capture_output=True, text=True)
             output = source.read_text(encoding='utf-8')
-            self.assertIn('#define SDL_JAVA_PREFIX com_oagin_openjk_sdl', output)
+            prefix_line = next(line for line in output.splitlines() if line.lstrip().startswith('#define SDL_JAVA_PREFIX'))
+            self.assertEqual(prefix_line.split()[:3], ['#define', 'SDL_JAVA_PREFIX', 'com_oagin_openjk_sdl'])
             self.assertIn('com/oagin/openjk/sdl/SDLActivity', output)
             self.assertNotIn('org/libsdl/app', output)
             source.write_text('/* unknown SDL source */\n', encoding='utf-8')
