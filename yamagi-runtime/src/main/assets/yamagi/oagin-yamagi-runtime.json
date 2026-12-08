@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "engine": "Yamagi Quake II",
+  "upstreamVersion": "8.70",
+  "sourceArchiveSha256": "f1d7168b82f95f2f33c6ae935dad0b476bf9b9f54eb63947a5dbdd5e1b1732a5",
+  "sdlVersion": "2.32.10",
+  "sdlSourceArchiveSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+  "sdlSoname": "libYQ2S.so",
+  "sdlLoadLibraryName": "YQ2S",
+  "sdlJavaPackage": "com.oagin.yamagi.sdl",
+  "sdlJavaJniNamespaceRelocated": true,
+  "sourceCmakePatched": true,
+  "androidGles3RendererConfigured": true,
+  "renderer": "GLES3",
+  "nativeBuildAbi": "arm64-v8a",
+  "nativeBuildCompleted": false,
+  "native16kAligned": false,
+  "androidApi29BuildVerified": false,
+  "nativeLibrariesExpected": [
+    "libYQ2S.so",
+    "libyquake2.so",
+    "libref_gles3.so",
+    "libgame.so"
+  ],
+  "nativeLibrarySha256": {},
+  "commercialGameDataBundled": false,
+  "externalModsEnabled": false,
+  "androidDeviceSmokeTested": false,
+  "buildNotes": "Android source integration and GLES3 CMake configuration are prepared. No Android ARM64 native build has been run in this workspace; all four-library, AArch64 and 16 KB attestations remain false, and the app blocks launch.",
+  "nativeLibrariesPackagedVerified": false,
+  "nativeLibrariesPackaged": []
+}
