@@ -1,0 +1,439 @@
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class OpenJkIntegrationTests(unittest.TestCase):
+    def test_both_jedi_titles_are_catalogued_to_openjk(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
+
+    def test_runtime_module_is_included_and_activity_is_private(self):
+        settings = (ROOT / 'settings.gradle').read_text()
+        self.assertIn("':openjk-runtime'", settings)
+        manifest = (ROOT / 'openjk-runtime/src/main/AndroidManifest.xml').read_text()
+        self.assertIn('com.oagin.openjk.OpenJkActivity', manifest)
+        self.assertIn('com.oagin.openjk.OpenJkSdlActivity', manifest)
+        self.assertIn('android:exported="false"', manifest)
+        self.assertIn('android:process=":openjk"', manifest)
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('validate(getIntent())', gate)
+        self.assertLess(gate.index('validate(getIntent())'), gate.index('startActivity(nativeHost)'))
+        self.assertIn('extends SDLActivity', host)
+
+    def test_runtime_is_fail_closed_until_native_port_is_attested(self):
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        self.assertTrue(manifest['nativeBuildCompleted'])
+        self.assertTrue(manifest['native16kAligned'])
+        self.assertTrue(manifest['androidActivityImported'])
+        self.assertFalse(manifest['androidSdlHostVerified'])
+        self.assertFalse(manifest['commercialGameDataBundled'])
+        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
+
+    def test_launch_contract_has_separate_single_player_variants_and_disables_mods(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
+        self.assertIn('"jko"', spec)
+        self.assertIn('"jka"', spec)
+        self.assertIn('"jk2-sp"', spec)
+        self.assertIn('"jka-sp"', spec)
+        self.assertIn('archive mods are disabled', plan)
+        self.assertIn('validatePk3(assets0)', plan)
+
+    def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            project = tmp / 'project'
+            (project / 'openjk-runtime/src/main/assets/openjk').mkdir(parents=True)
+            (project / 'scripts').mkdir()
+            manifest = {
+                'schemaVersion': 1, 'nativeBuildCompleted': True, 'native16kAligned': True,
+                'nativeBuildAbi': 'arm64-v8a', 'nativeLibrariesExpected': ['libopenjk_android.so'],
+                'nativeLibrariesPackaged': ['libopenjk_android.so'], 'nativeLibrarySha256': {'libopenjk_android.so': 'a' * 64}
+            }
+            manifest_path = project / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json'
+            manifest_path.write_text(json.dumps(manifest))
+            script = project / 'scripts/verify_openjk_native.sh'
+            script.write_bytes((ROOT / 'scripts/verify_openjk_native.sh').read_bytes())
+            env = dict(os.environ)
+            env.pop('OPENJK_SOURCE_DIR', None)
+            result = subprocess.run(['bash', str(script)], cwd=project, env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            after = json.loads(manifest_path.read_text())
+            self.assertFalse(after['nativeBuildCompleted'])
+            self.assertFalse(after['native16kAligned'])
+            self.assertEqual(after['nativeLibrariesPackaged'], [])
+
+    def test_native_build_contract_contains_both_game_variants_and_gl4es_resolver(self):
+        source = ROOT / 'openjk-runtime/src/main/jni/OpenJK'
+        root_cmake = (source / 'CMakeLists.txt').read_text()
+        engine_cmake = (source / 'code/CMakeLists.txt').read_text()
+        renderer_cmake = (source / 'code/rd-vanilla/CMakeLists.txt').read_text()
+        sys_main = (source / 'shared/sys/sys_main.cpp').read_text()
+        window = (source / 'shared/sdl/sdl_window.cpp').read_text()
+        self.assertIn('set(BuildJK2SPEngine ON CACHE BOOL "" FORCE)', root_cmake)
+        self.assertIn('set(BuildSPEngine ON CACHE BOOL "" FORCE)', root_cmake)
+        self.assertIn('set(SPEngine "openjk_sp")', root_cmake)
+        self.assertIn('set(JK2SPEngine "openjo_sp")', root_cmake)
+        self.assertIn('add_library(${ProjectName} SHARED ${SPEngineFiles})', engine_cmake)
+        self.assertIn('OAGIN_GL4ES_SOURCE_DIR', renderer_cmake)
+        self.assertIn('Sys_LoadAndroidNativeLibrary', sys_main)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER', window)
+        loader = sys_main[sys_main.index('void *Sys_LoadDll( const char *name'):sys_main.index('#if defined(MACOS_X) && !defined(_JK2EXE)')]
+        self.assertLess(loader.index('COM_CompareExtension( name, ".pk3" )'),
+                        loader.index('OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL'))
+
+    def test_pinned_source_identity_replaces_unknown_git_tag_for_archive_builds(self):
+        root_cmake = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY', root_cmake)
+        self.assertIn('OAGIN_OPENJK_SOURCE_REVISION', root_cmake)
+        self.assertIn('ERROR_QUIET)', root_cmake)
+        self.assertIn("new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))", gradle)
+        self.assertIn('archive-${rawSourceRevision.substring', gradle)
+        self.assertIn('"-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}"', gradle)
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        self.assertIn("#define GIT_TAG \"archive-f68fcd6815f4\"", verifier)
+
+    def test_native_build_script_fails_closed_and_verifies_before_apk(self):
+        script = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        self.assertIn('Pinned Android NDK $NDK_VERSION_REQUIRED was not found', script)
+        self.assertIn('externalNativeBuildDebug', script)
+        self.assertIn('verify_openjk_native.sh', script)
+        self.assertIn('assembleDebug', script)
+        self.assertIn('verify_openjk_apk.sh', script)
+        self.assertLess(script.index('verify_openjk_native.sh'), script.index('assembleDebug'))
+
+    def test_runtime_native_inventory_is_complete_and_not_attested_early(self):
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        expected = {
+            'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so'
+        }
+        self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
+        self.assertTrue(manifest['nativeBuildCompleted'])
+        self.assertTrue(manifest['native16kAligned'])
+        self.assertTrue(manifest['androidActivityImported'])
+        self.assertFalse(manifest['androidSdlHostVerified'])
+        self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+
+    def test_native_dependency_bootstrap_preserves_gl4es_commit_lock(self):
+        script = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        self.assertIn('LOCKED_GL4ES_COMMIT', script)
+        self.assertIn('git clone --filter=blob:none --no-checkout', script)
+        self.assertLess(script.index('native-dependencies.json is invalid or incomplete'), script.index('curl --fail --location'))
+        self.assertIn('checked-out GL4ES commit differs', script)
+        self.assertIn('git -C "$GL4ES_DIR" checkout --detach "$LOCKED_GL4ES_COMMIT"', script)
+
+
+    def test_sdl_host_preloads_the_correct_engine_and_dynamic_modules_per_game(self):
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        self.assertIn('new String[] {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"}', host)
+        self.assertIn('new String[] {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"}', host)
+        self.assertIn('System.mapLibraryName(libraries[libraries.length - 1])', host)
+        for library in ('libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so',
+                        'libopenjk_sp.so', 'libjospgame.so', 'librdjosp-vanilla.so',
+                        'libopenjo_sp.so', 'libc++_shared.so'):
+            self.assertIn('"' + library + '"', spec)
+
+    def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
+        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('void releaseAll()', controls)
+        self.assertIn('if (touchControls != null) touchControls.releaseAll();', host)
+        self.assertLess(host.index('touchControls.releaseAll();'), host.index('super.onPause();'))
+
+    def test_running_single_task_native_session_rejects_engine_replacement(self):
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        manifest = (ROOT / 'openjk-runtime/src/main/AndroidManifest.xml').read_text()
+        self.assertIn('android:launchMode="singleTask"', manifest)
+        self.assertIn('protected void onNewIntent(Intent intent)', host)
+        self.assertIn('Toast.LENGTH_LONG', host)
+        self.assertIn('Új játék vagy profil indítása előtt zárd be', host)
+
+    def test_touch_fire_and_menu_tap_release_sdl_primary_button_state(self):
+        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        self.assertIn('private int primaryMousePressCount;', controls)
+        self.assertIn('SDLActivity.onNativeMouse(1, MotionEvent.ACTION_DOWN', controls)
+        self.assertIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP', controls)
+        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
+        self.assertIn('if (role == ROLE_FIRE) mouseButton(false, x, y);', controls)
+        self.assertRegex(controls, r'mouseButton\(true, x, y\);\s*mouseButton\(false, x, y\);')
+        self.assertNotIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE', controls)
+
+    def test_multitouch_key_ownership_prevents_early_key_release(self):
+        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        self.assertIn('Map<Integer, Set<Integer>> keyPointerOwners', controls)
+        self.assertIn('owners.add(pointerId) && owners.size() == 1', controls)
+        self.assertIn('owners.remove(pointerId) && owners.isEmpty()', controls)
+        self.assertIn('releasePointerKeys(id);', controls)
+
+    def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
+        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        self.assertIn('private int primaryMousePressCount;', controls)
+        self.assertIn('if (primaryMousePressCount == 1)', controls)
+        self.assertIn('if (primaryMousePressCount == 0)', controls)
+        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
+
+    def test_virtual_joystick_has_a_single_pointer_owner(self):
+        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        self.assertIn('private int stickPointerId = -1;', controls)
+        self.assertIn('if (stickPointerId == -1) stickPointerId = id;', controls)
+        self.assertIn('else role = ROLE_IGNORED;', controls)
+        self.assertIn('if (id == stickPointerId) stickPointerId = -1;', controls)
+
+    def test_app_gradle_disables_unused_builtin_kotlin_with_agp9_module_dsl(self):
+        gradle = (ROOT / 'app/build.gradle').read_text()
+        self.assertIn('enableKotlin = false', gradle)
+        self.assertIn("id 'com.android.application' version '9.1.1'", (ROOT / 'build.gradle').read_text())
+        self.assertIn("ndkVersion '28.2.13676358'", gradle)
+
+    def test_sdl_android_java_and_resource_sources_are_wired_into_gradle(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        self.assertIn("src/main/java", gradle)
+        self.assertIn("android-project/app/src/main/res", gradle)
+        self.assertIn("import_openjk_sdl_java.py", bootstrap)
+        self.assertIn("com.oagin.openjk.sdl", bootstrap)
+        self.assertIn("SDL_RES=", bootstrap)
+        self.assertIn("SDL2 Android resources are not in the Android source set", bootstrap)
+        self.assertIn('patch_openjk_sdl_jni.py', bootstrap)
+        self.assertIn('com_oagin_openjk_sdl', bootstrap)
+
+
+    def test_openjk_sdl_package_isolated_from_xash_placeholder(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        activity = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        runtime_spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        self.assertIn("namespace 'com.oagin.openjk.sdl'", gradle)
+        self.assertNotIn('src/main/jni/SDL2/android-project/app/src/main/java', gradle)
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('com.oagin.openjk.sdl.SDLActivity', host)
+        self.assertIn('com.oagin.openjk.sdl.SDLActivity', runtime_spec)
+        self.assertIn('com.oagin.openjk.OpenJkSdlActivity', runtime_spec)
+        self.assertTrue((ROOT / 'xash3d-runtime/src/main/java/org/libsdl/app/SDLActivity.java').is_file())
+
+    def test_sdl_java_importer_relocates_package_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            source = tmp / 'sdl-java'
+            source.mkdir()
+            for i in range(8):
+                class_name = 'SDLActivity' if i == 0 else f'SDLFixture{i}'
+                body = ('public class SDLActivity { public static native void nativeSetenv(String k, String v); '
+                        'public static void onNativeMouse(int b, int a, float x, float y, boolean r) {} '
+                        'protected String[] getLibraries() { return new String[0]; } }' if i == 0 else f'class {class_name} {{}}')
+                (source / f'{class_name}.java').write_text(f'package org.libsdl.app;\n{body}\n', encoding='utf-8')
+            destination = tmp / 'output/com/oagin/openjk/sdl'
+            importer = ROOT / 'tools/import_openjk_sdl_java.py'
+            for _ in range(2):
+                subprocess.run(['python3', str(importer), '--source', str(source), '--destination', str(destination)], check=True, capture_output=True, text=True)
+            imported = (destination / 'SDLActivity.java').read_text(encoding='utf-8')
+            self.assertIn('package com.oagin.openjk.sdl;', imported)
+            self.assertNotIn('org.libsdl.app', imported)
+            self.assertEqual(len(list(destination.glob('*.java'))), 8)
+
+    def test_sdl_native_jni_registration_is_relocated_with_java_package(self):
+        patcher = (ROOT / 'tools/patch_openjk_sdl_jni.py').read_text()
+        bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        self.assertIn('org_libsdl_app', patcher)
+        self.assertIn('com_oagin_openjk_sdl', patcher)
+        self.assertIn('patch_openjk_sdl_jni.py', bootstrap)
+        self.assertIn("SDL_JAVA_PREFIX com_oagin_openjk_sdl", bootstrap)
+
+    def test_sdl_jni_patch_is_idempotent_and_fails_on_unknown_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            source = tmp / 'SDL_android.c'
+            source.write_text(
+                '#define SDL_JAVA_PREFIX org_libsdl_app\n'
+                'register_methods(env, \"org/libsdl/app/SDLActivity\", a, 1);\n'
+                'register_methods(env, \"org/libsdl/app/SDLInputConnection\", a, 1);\n'
+                'register_methods(env, \"org/libsdl/app/SDLAudioManager\", a, 1);\n'
+                'register_methods(env, \"org/libsdl/app/SDLControllerManager\", a, 1);\n',
+                encoding='utf-8')
+            script = ROOT / 'tools/patch_openjk_sdl_jni.py'
+            for _ in range(2):
+                subprocess.run(['python3', str(script), '--source', str(source)], check=True, capture_output=True, text=True)
+            output = source.read_text(encoding='utf-8')
+            self.assertIn('#define SDL_JAVA_PREFIX com_oagin_openjk_sdl', output)
+            self.assertIn('com/oagin/openjk/sdl/SDLActivity', output)
+            self.assertNotIn('org/libsdl/app', output)
+            source.write_text('/* unknown SDL source */\n', encoding='utf-8')
+            result = subprocess.run(['python3', str(script), '--source', str(source)], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_sdl_main_library_resolves_with_modern_uncompressed_packaging(self):
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn('useLegacyPackaging = false', gradle)
+        self.assertIn('getMainSharedObject()', host)
+        self.assertIn('System.mapLibraryName(libraries[libraries.length - 1])', host)
+        self.assertIn('extracted.isFile() ? extracted.getAbsolutePath() : soname', host)
+
+    def test_clean_source_patcher_applies_module_soname_fallback(self):
+        patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
+        engine_source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
+        self.assertIn('Sys_LoadLibrary(libraryName)', patcher)
+        self.assertIn('Android renderer module SONAME fallback', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK', patcher)
+        self.assertIn('if (!library) library = Sys_LoadLibrary(libraryName);', engine_source)
+
+    def test_sp_game_loader_has_uncompressed_apk_soname_fallback(self):
+        source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
+        start = source.index('void *Sys_LoadSPGameDll(')
+        end = source.index('void *Sys_LoadGameDll(', start)
+        body = source[start:end]
+        lookup = body.index('Sys_LoadDllFromPaths(')
+        fallback = body.index('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK')
+        self.assertIn('Sys_LoadAndroidNativeLibrary(filename)', body)
+        self.assertLess(lookup, fallback)
+        self.assertLess(fallback, body.index('if ( !libHandle )\n\t\t\treturn NULL;', fallback))
+
+    def test_clean_upstream_zip_patcher_injects_sp_game_soname_fallback_idempotently(self):
+        archive = pathlib.Path('/mnt/data/OpenJK-master.zip')
+        if not archive.is_file():
+            self.skipTest('Uploaded OpenJK archive is not mounted in this environment.')
+        required = (
+            'CMakeLists.txt', 'code/CMakeLists.txt', 'code/rd-vanilla/CMakeLists.txt',
+            'code/game/CMakeLists.txt', 'codeJK2/game/CMakeLists.txt',
+            'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
+            'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / 'OpenJK-master'
+            with zipfile.ZipFile(archive) as source_zip:
+                for relative in required:
+                    member = 'OpenJK-master/' + relative
+                    (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                    (root / relative).write_bytes(source_zip.read(member))
+            patcher = ROOT / 'tools/patch_openjk_android.py'
+            for _ in range(2):
+                subprocess.run(['python3', str(patcher), '--source', str(root)],
+                               check=True, text=True, capture_output=True)
+            source = (root / 'shared/sys/sys_main.cpp').read_text()
+            start = source.index('void *Sys_LoadSPGameDll(')
+            end = source.index('void *Sys_LoadGameDll(', start)
+            body = source[start:end]
+            self.assertEqual(body.count('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'), 1)
+            self.assertIn('Sys_LoadAndroidNativeLibrary(filename)', body)
+            loader = source[source.index('void *Sys_LoadDll( const char *name'):source.index('#if defined(MACOS_X) && !defined(_JK2EXE)')]
+            self.assertLess(loader.index('COM_CompareExtension( name, ".pk3" )'),
+                            loader.index('OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL'))
+            cmake = (root / 'CMakeLists.txt').read_text()
+            self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY', cmake)
+            self.assertIn('using pinned OpenJK source identity', cmake)
+
+    def test_gl4es_android_build_disables_gbm_kmsdrm_path(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        self.assertIn("'-DGBM=OFF'", gradle)
+        self.assertNotIn("'-DGBM=ON'", gradle)
+        self.assertIn('if((NOT GBM) OR PANDORA)', verifier)
+        self.assertIn('Android must not enable the GBM/KMSDRM pkg-config dependency path', verifier)
+        self.assertIn('-DGBM=OFF', verifier)
+
+    def test_native_dependency_lock_pins_gl4es_release_and_sdl_hash(self):
+        lock = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/native-dependencies.json').read_text())
+        self.assertEqual(lock['gl4es']['tag'], 'v1.1.6')
+        self.assertEqual(lock['gl4es']['commit'], 'c9895df34cd466c23bc60c2bd3db3d87e98fcbe7')
+        self.assertEqual(lock['sdl2']['version'], '2.32.10')
+        bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        self.assertIn('refusing an unpinned GL4ES checkout', bootstrap)
+        self.assertIn('checked-out GL4ES commit differs from native-dependencies.json', bootstrap)
+
+    def test_apk_verifier_checks_relocated_sdl_activity_and_both_hosts(self):
+        verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
+        self.assertIn("b'Lcom/oagin/openjk/OpenJkActivity;'", verifier)
+        self.assertIn("b'Lcom/oagin/openjk/OpenJkSdlActivity;'", verifier)
+        self.assertIn("b'Lcom/oagin/openjk/sdl/SDLActivity;'", verifier)
+        self.assertNotIn("b'Lorg/libsdl/app/SDLActivity;'", verifier)
+
+    def test_readiness_inspector_checks_sdk_bundled_cmake_version(self):
+        inspector = (ROOT / 'scripts/inspect_openjk_android_readiness.py').read_text()
+        self.assertIn('def has_android_cmake_3_22', inspector)
+        self.assertIn('Path(sdk) / "cmake" / "3.22.1" / "bin" / "cmake"', inspector)
+        self.assertIn("Gradle's externalNativeBuild resolves the version from the Android SDK", inspector)
+        self.assertIn('has_sdk_platform_36', inspector)
+        self.assertIn('has_sdk_build_tools_36', inspector)
+        self.assertIn('has_java_17_or_newer', inspector)
+        self.assertIn('"cmake_3_22_available": has_android_cmake_3_22(sdk)', inspector)
+
+    def test_native_verifier_requires_the_same_module_soname_fallback(self):
+        verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+        self.assertIn("'if (!library) library = Sys_LoadLibrary(libraryName);'", verifier)
+        self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'", verifier)
+        self.assertIn("'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);'", verifier)
+
+    def test_android_ndk_version_is_pinned_consistently_across_modules_and_build_script(self):
+        required = "28.2.13676358"
+        app_gradle = (ROOT / 'app/build.gradle').read_text()
+        runtime_gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        build_script = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        inspector = (ROOT / 'scripts/inspect_openjk_android_readiness.py').read_text()
+        self.assertIn(f"ndkVersion '{required}'", app_gradle)
+        self.assertIn(f"ndkVersion '{required}'", runtime_gradle)
+        self.assertIn(f'NDK_VERSION_REQUIRED="{required}"', build_script)
+        self.assertIn('This project pins Android NDK', build_script)
+        self.assertIn('The NDK environment variable must point to the SDK-pinned directory', build_script)
+        self.assertIn('android_ndk_path_matches_gradle_sdk_selection', inspector)
+        self.assertIn('platforms/android-36/android.jar', build_script)
+        self.assertIn('build-tools/36.0.0/aapt2', build_script)
+        self.assertIn('cmake/3.22.1/bin/cmake', build_script)
+        self.assertIn('Java 17 or newer', build_script)
+        self.assertIn(f'PINNED_NDK_VERSION = "{required}"', inspector)
+
+    def test_agp_and_gradle_wrapper_versions_are_compatible(self):
+        root_gradle = (ROOT / 'build.gradle').read_text()
+        wrapper = (ROOT / 'gradle/wrapper/gradle-wrapper.properties').read_text()
+        self.assertIn("version '9.1.1'", root_gradle)
+        self.assertIn('gradle-9.6.0-bin.zip', wrapper)
+        self.assertIn('distributionSha256Sum=', wrapper)
+
+    def test_release_version_is_bumped_for_native_port_source(self):
+        gradle = (ROOT / 'app/build.gradle').read_text()
+        self.assertIn('versionCode 35', gradle)
+        self.assertIn("versionName '0.5.27'", gradle)
+
+
+    def test_launcher_and_about_labels_match_current_app_version(self):
+        source = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.27', source)
+        self.assertIn('App version: 0.5.27', source)
+        self.assertNotIn('v0.5.8', source)
+        self.assertNotIn('App version: 0.5.8', source)
+
+    def test_ci_installs_the_pinned_android_toolchain_and_runs_verified_native_build(self):
+        workflow = (ROOT / '.github/workflows/android-build.yml').read_text()
+        self.assertIn('"ndk;28.2.13676358"', workflow)
+        self.assertIn('"cmake;3.22.1"', workflow)
+        self.assertIn('"platforms;android-36"', workflow)
+        self.assertIn('"build-tools;36.0.0"', workflow)
+        self.assertIn('ANDROID_NDK_HOME=', workflow)
+        self.assertIn('bash scripts/build_openjk_android.sh', workflow)
+        self.assertIn('python3 -m unittest discover -s tests -v', workflow)
+        self.assertIn('verify_arm64_runtime_matrix.py', workflow)
+        self.assertIn('oagin-arm64-debug-apk', workflow)
+        self.assertIn('testDebugUnitTest', workflow)
+
+    def test_uploaded_openjk_archive_hash_matches_provenance(self):
+        source = pathlib.Path('/mnt/data/OpenJK-master.zip')
+        if not source.exists():
+            self.skipTest('Uploaded OpenJK archive is not mounted in this environment.')
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        self.assertEqual(digest, manifest['sourceArchiveSha256'])
+
+
+if __name__ == '__main__':
+    unittest.main()

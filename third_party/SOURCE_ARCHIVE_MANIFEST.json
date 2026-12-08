@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "release": "OAgin 0.5.27",
+  "archives": [
+    {
+      "file": "OpenJK-master.zip",
+      "sizeBytes": 16664559,
+      "sha256": "f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295",
+      "role": "Jedi Outcast / Jedi Academy single-player engine source",
+      "notes": "OpenJK source; native libraries are separately prebuilt in openjk-runtime. The Android source port still requires NDK build verification."
+    },
+    {
+      "file": "xash3d-fwgs-master.zip",
+      "sizeBytes": 13191383,
+      "sha256": "060740d6590206b835b37127d656df278d81bab09c07b3e3ea236b968785b422",
+      "role": "GoldSrc engine source",
+      "notes": "ZIP snapshot; recursive submodules and Git metadata are absent, so it cannot replace the required recursive Git checkout."
+    },
+    {
+      "file": "gzdoom-master.zip",
+      "sizeBytes": 39031116,
+      "sha256": "094384c08e291ffd5f3a77981ea5531283f9138f2d073de02f050c8a685f61ef",
+      "role": "GZDoom engine source",
+      "notes": "Upstream desktop source snapshot. The current Android integration uses a separate Android port checkout."
+    },
+    {
+      "file": "UZDoom-trunk.zip",
+      "sizeBytes": 76900158,
+      "sha256": "2f1eec17bd741d9d693cf0365caf48b4d79536842a79eecd8141df609b06b947",
+      "role": "UZDoom engine source",
+      "notes": "Upstream source snapshot. Android-looking Gradle files are only a vendored FluidSynth test app, not the game runtime."
+    },
+    {
+      "file": "iortcw-master.zip",
+      "sizeBytes": 37432166,
+      "sha256": "3d562383dc8962b466304c2a20ae2ec747d7c99b3fbed81d18eb4089a2a9331a",
+      "role": "Return to Castle Wolfenstein source",
+      "notes": "Desktop SDL2 source; no Android application/JNI glue is included. Separate Android port is not implemented."
+    },
+    {
+      "file": "openarena-engine-master.zip",
+      "sizeBytes": 7554589,
+      "sha256": "fa7a3c15bd5fced72ece685c1fce6178fe4ccba1383494cd000c361d1f064c49",
+      "role": "OpenArena engine source",
+      "notes": "OpenArena-compatible engine source. The current OAgin OpenArena profile uses the ioquake3 runtime instead."
+    },
+    {
+      "file": "thedarkmod.2.14.src.zip",
+      "sizeBytes": 48301076,
+      "sha256": "ec0d8b70305474f2fe11e8eb768110e0707b04eae852eb1e9ab3434c13267b2d",
+      "role": "The Dark Mod source",
+      "notes": "Standalone id Tech 4-derived source; no Android platform layer/runtime is included."
+    },
+    {
+      "file": "openq4-0.14.1-android-dependency-sources.zip",
+      "sizeBytes": 19473749,
+      "sha256": "509af7c29a74674845798754bd0bdce9867260657099b2f9c969e76bbf7f3207",
+      "role": "OpenQ4 Android dependency sources",
+      "notes": "Contains SDL3 3.4.18 and OpenAL Soft source dependencies only; does not contain the OpenQ4 / Quake 4 engine source tree."
+    },
+    {
+      "file": "chocolate-doom-master.zip",
+      "sizeBytes": 2692046,
+      "sha256": "28103163063ff1485a91321136cb57dd8ee4455c750f8e75eeb00566825bca96",
+      "role": "Chocolate Doom source",
+      "notes": "Source used by chocolate-doom-runtime."
+    },
+    {
+      "file": "dhewm3-master.zip",
+      "sizeBytes": 9904727,
+      "sha256": "cf8bc8f502b5d6a9ed86e63bb5cb71b8eb273002b84e201ab1b6f703ce720600",
+      "role": "dhewm3 source",
+      "notes": "Source used by dhewm3-runtime."
+    },
+    {
+      "file": "fteqw-master.zip",
+      "sizeBytes": 7973205,
+      "sha256": "f3a743e8ad36e8b692a2fc3e2083afc9bc3e47a6c0a3d37179a2a8a3042f90e5",
+      "role": "FTEQW source",
+      "notes": "Source used by fteqw-runtime."
+    },
+    {
+      "file": "ioq3-main.zip",
+      "sizeBytes": 8380389,
+      "sha256": "18c8e7dcd42d1d4c31189020fcd0a4178ffbee9bb43c322cdc8d8f2cbc0e0023",
+      "role": "ioquake3 source",
+      "notes": "Source used by ioquake3-runtime."
+    },
+    {
+      "file": "quake2-8.70.zip",
+      "sizeBytes": 3058005,
+      "sha256": "f1d7168b82f95f2f33c6ae935dad0b476bf9b9f54eb63947a5dbdd5e1b1732a5",
+      "role": "Yamagi Quake II source",
+      "notes": "Source used by yamagi-runtime."
+    },
+    {
+      "file": "quakespasm-master.zip",
+      "sizeBytes": 11951354,
+      "sha256": "17f52bc708d4c5cf4c7caabb2a53e3711b2ef74fdd0cdfa0eed1daa73844c4a4",
+      "role": "QuakeSpasm source",
+      "notes": "Source used by quakespasm-runtime."
+    },
+    {
+      "file": "uhexen2-master.zip",
+      "sizeBytes": 20180613,
+      "sha256": "4fd8f9e632d69df6cd39d7777d4122af7ceec61f2d309b6bad8c2bb8bda2cb71",
+      "role": "uHexen2 / Hammer of Thyrion source",
+      "notes": "Source used by uhexen2-runtime."
+    },
+    {
+      "file": "SDL2-2.32.10.tar.gz",
+      "sizeBytes": 7630262,
+      "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+      "role": "SDL2 dependency source",
+      "notes": "Pinned SDL2 source used by several SDL-based runtimes."
+    },
+    {
+      "file": "openal-soft-1.25.2.tar.gz",
+      "sizeBytes": 1407972,
+      "sha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
+      "role": "OpenAL Soft dependency source",
+      "notes": "Pinned OpenAL Soft source for native audio builds."
+    }
+  ],
+  "excluded": [
+    {
+      "file": "wolf3d-master.zip",
+      "reason": "The uploaded original DOS source contains a restrictive LICENCE.DOC that does not permit redistribution. It is intentionally excluded from the release and runtime catalog."
+    },
+    {
+      "file": "Serious-Sam-Android-master.zip",
+      "reason": "The raw upload contains commercial game data and a private signing key. A reviewed, curated source subset is retained under serioussam-runtime instead."
+    },
+    {
+      "file": "freedoom-master.zip",
+      "reason": "Freedoom is game data, not a separate engine runtime; it is not required to build the engine."
+    }
+  ]
+}
