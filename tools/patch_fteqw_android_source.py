@@ -69,10 +69,12 @@ def main() -> int:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
     if "return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);" not in gl_text:
         raise SystemExit("FTEQW Android Vulkan extension-count patch did not persist.")
-    if "extern ANativeWindow *sys_nativewindow;" not in gl_text:
-        raise SystemExit("FTEQW Android native-window external declaration is missing.")
-    if "\\nANativeWindow *sys_nativewindow;" in gl_text:
-        raise SystemExit("FTEQW Android native-window global is still defined twice.")
+    window_declarations = [
+        line.strip() for line in gl_text.splitlines()
+        if line.strip().endswith("ANativeWindow *sys_nativewindow;")
+    ]
+    if window_declarations != ["extern ANativeWindow *sys_nativewindow;"]:
+        raise SystemExit("FTEQW Android renderer must contain exactly one extern sys_nativewindow declaration.")
     if "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);" in gl_text:
         raise SystemExit("Old FTEQW Android Vulkan initializer remains.")
     print("PASS: FTEQW Android GLES declarations and Vulkan API call patched.")
