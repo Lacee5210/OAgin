@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIBDIR="${1:-$ROOT/xash3d-runtime/src/main/jniLibs/arm64-v8a}"
 python3 - "$LIBDIR" <<'PY'
-import os, re, struct, sys
+import json, os, re, struct, sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
@@ -14,6 +14,8 @@ system_libraries = {
     "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libOpenSLES.so", "libvulkan.so",
     "libjnigraphics.so", "libaaudio.so", "libnativewindow.so", "libmediandk.so",
     "libcamera2ndk.so", "libsync.so", "libatomic.so", "libunwind.so",
+    # Android system STL stub: basic C++ ABI new/delete, not GNU libstdc++.
+    "libstdc++.so",
 }
 if not root.is_dir():
     raise SystemExit(f"Native library directory does not exist: {root}")
@@ -145,6 +147,24 @@ for path in files:
 
 if "libXSH2.so" not in all_needed.get("libxash.so", []):
     raise SystemExit("libxash.so does not declare DT_NEEDED on the unique libXSH2.so runtime.")
+
+# libstdc++.so is Android's legacy system-STL stub (basic C++ ABI only),
+# not GNU's full libstdc++.so and not an APK-bundled runtime. Only accept it
+# when the selected NDK explicitly lists it as a platform system library that
+# exists no later than OAgin's Android 10 / API 29 minimum.
+if any("libstdc++.so" in dependencies for dependencies in all_needed.values()):
+    ndk_root = Path(os.environ.get("ANDROID_NDK_ROOT") or os.environ.get("ANDROID_NDK_HOME") or "")
+    system_libs_file = ndk_root / "meta" / "system_libs.json"
+    if not system_libs_file.is_file():
+        raise SystemExit("libstdc++.so is referenced but the selected NDK has no meta/system_libs.json; refusing an unverified system dependency.")
+    try:
+        system_libs = json.loads(system_libs_file.read_text(encoding="utf-8"))
+        introduced_api = int(system_libs["libstdc++.so"])
+    except (OSError, ValueError, TypeError, KeyError):
+        raise SystemExit("Selected NDK does not attest libstdc++.so as an Android system library.")
+    if introduced_api > 29:
+        raise SystemExit(f"Android system libstdc++.so first appears at API {introduced_api}, above Xash3D minSdk 29.")
+    print(f"PASS libstdc++.so: Android system-STL stub is provided from API {introduced_api}; no APK copy is required.")
 
 for owner, dependencies in all_needed.items():
     unresolved = sorted({dep for dep in dependencies if dep not in names and dep not in system_libraries})
