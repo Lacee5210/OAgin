@@ -2,6 +2,9 @@ name: Vendor Gradle distribution
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/vendor-gradle.yml'
 
 permissions:
   contents: write
