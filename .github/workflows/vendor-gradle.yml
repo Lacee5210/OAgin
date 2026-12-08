@@ -1,0 +1,51 @@
+name: Vendor Gradle distribution
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor-gradle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+
+      - name: Install Git LFS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs
+          git lfs install
+
+      - name: Download official Gradle 9.6.0 from GitHub Releases
+        env:
+          GRADLE_SHA256: bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
+        run: |
+          set -euo pipefail
+          mkdir -p gradle/distributions
+          archive="gradle/distributions/gradle-9.6.0-bin.zip"
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://github.com/gradle/gradle-distributions/releases/download/v9.6.0/gradle-9.6.0-bin.zip" \
+            --output "$archive"
+          echo "${GRADLE_SHA256}  ${archive}" | sha256sum --check -
+          unzip -t "$archive" >/dev/null
+
+      - name: Store distribution in Git LFS and push
+        run: |
+          set -euo pipefail
+          git lfs track "gradle/distributions/gradle-9.6.0-bin.zip"
+          git add .gitattributes gradle/distributions/gradle-9.6.0-bin.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Gradle distribution already present and unchanged."
+            exit 0
+          fi
+          git commit -m "Vendor verified Gradle 9.6.0 distribution via Git LFS"
+          git push origin HEAD:main
+          git lfs ls-files
