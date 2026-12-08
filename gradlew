@@ -2,21 +2,35 @@
 set -eu
 VERSION="9.6.0"
 EXPECTED_SHA256="bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01"
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BASE="${GRADLE_USER_HOME:-$HOME/.gradle}/oagin-gradle-${VERSION}"
 DIST="$BASE/gradle-${VERSION}"
 BIN="$DIST/bin/gradle"
+REPO_ARCHIVE="$SCRIPT_DIR/gradle/distributions/gradle-${VERSION}-bin.zip"
 if [ ! -x "$BIN" ]; then
   mkdir -p "$BASE"
   ARCHIVE="$BASE/gradle-${VERSION}-bin.zip"
-  URL="https://services.gradle.org/distributions/gradle-${VERSION}-bin.zip"
-  echo "OAgin: downloading Gradle ${VERSION}..."
-  if command -v curl >/dev/null 2>&1; then
-    curl -fL "$URL" -o "$ARCHIVE"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -O "$ARCHIVE" "$URL"
+  if [ -f "$REPO_ARCHIVE" ]; then
+    echo "OAgin: using the repository Gradle ${VERSION} distribution..."
+    if head -n 1 "$REPO_ARCHIVE" 2>/dev/null | grep -q '^version https://git-lfs.github.com/spec/v1$'; then
+      if ! command -v git >/dev/null 2>&1 || ! git -C "$SCRIPT_DIR" lfs version >/dev/null 2>&1; then
+        echo "The Gradle archive is a Git LFS pointer. Install git-lfs and authenticate to GitHub, then run: git lfs pull" >&2
+        exit 1
+      fi
+      git -C "$SCRIPT_DIR" lfs pull --include="gradle/distributions/gradle-${VERSION}-bin.zip" --exclude=""
+    fi
+    cp "$REPO_ARCHIVE" "$ARCHIVE"
   else
-    echo "curl or wget is required to download Gradle." >&2
-    exit 1
+    URL="https://github.com/gradle/gradle-distributions/releases/download/v${VERSION}/gradle-${VERSION}-bin.zip"
+    echo "OAgin: bundled Gradle not present; downloading the official GitHub release..."
+    if command -v curl >/dev/null 2>&1; then
+      curl --fail --location --retry 3 "$URL" -o "$ARCHIVE"
+    elif command -v wget >/dev/null 2>&1; then
+      wget -O "$ARCHIVE" "$URL"
+    else
+      echo "curl or wget is required to download Gradle." >&2
+      exit 1
+    fi
   fi
   if command -v sha256sum >/dev/null 2>&1; then
     ACTUAL_SHA256=$(sha256sum "$ARCHIVE" | awk '{print $1}')
