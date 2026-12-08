@@ -82,7 +82,7 @@ SYSTEM_LIBRARIES = {
     "libatomic.so", "libbinder_ndk.so", "libc.so", "libdl.so", "libm.so",
     "liblog.so", "libz.so", "libGLESv3.so", "libOpenMAXAL.so",
     "libOpenSLES.so", "libatomic.so", "libunwind.so", "libbinder_ndk.so",
-    "libamidi.so", "libneuralnetworks.so",
+    "libamidi.so", "libneuralnetworks.so", "libstdc++.so",
 }
 SDL_ALIASES = {
     "GZDoom": ("libGZDM.so", "GZDM", "com.oagin.gzdoom.sdl"),
