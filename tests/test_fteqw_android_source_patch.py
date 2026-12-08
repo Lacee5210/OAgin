@@ -38,6 +38,7 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             cmake = (source / "CMakeLists.txt").read_text(encoding="utf-8")
             gl = (source / "engine/gl/gl_viddroid.c").read_text(encoding="utf-8")
             self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
+            self.assertIn("NO_GNUTLS", cmake)
             android_target = cmake.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
             self.assertIn("${FTE_SERVER_FILES}", android_target)
             self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
