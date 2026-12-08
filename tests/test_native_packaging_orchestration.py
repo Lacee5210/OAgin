@@ -28,6 +28,28 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"', builder)
         self.assertIn('bash "$ROOT/scripts/import_xash3d_sdl_java.sh"', builder)
 
+    def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
+        import subprocess
+        import sys
+
+        python_helper = ROOT / "tools/unify_android_cxx_runtime.py"
+        result = subprocess.run(
+            [sys.executable, "-m", "py_compile", str(python_helper)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for shell_file in (
+            "scripts/import_gzdoom_runtime.sh",
+            "scripts/build_gzdoom_native.sh",
+            "scripts/build_xash3d_upstream_android.sh",
+            "scripts/build_all_arm64_runtimes.sh",
+        ):
+            result = subprocess.run(
+                ["bash", "-n", str(ROOT / shell_file)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, f"{shell_file}: {result.stderr}")
+
     def test_shared_cxx_unifier_uses_one_pinned_runtime_and_checks_abi_imports(self):
         helper = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
         self.assertIn("sysroot/usr/lib/aarch64-linux-android/libc++_shared.so", helper)
