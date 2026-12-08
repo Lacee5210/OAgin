@@ -16,3 +16,4 @@ workflow_retry=xash3d-pinned-sdl-android-java-bootstrap-and-libcxx-collision-def
 workflow_retry=xash3d-android-system-stl-metadata-validation-and-diagnostics-1
 workflow_retry=xash3d-ndk-metadata-path-and-test-sync-1
 workflow_retry=xash3d-provenance-bash-execution-fix-1
+workflow_retry=serioussam-rotl-duplicate-and-chocolate-cxx-runtime-unification-1
