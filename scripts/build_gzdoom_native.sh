@@ -36,7 +36,7 @@ p.write_text(json.dumps(data, indent=2) + "\n")
 PYINVALIDATE
 fi
 
-"$ROOT/scripts/prepare_gzdoom_native_build.sh"
+bash "$ROOT/scripts/prepare_gzdoom_native_build.sh"
 UPSTREAM_LIBS="$SOURCE/doom/src/main/libs"
 DEST="$ROOT/gzdoom-runtime/src/main/jniLibs"
 # Delete stale products before invoking upstream build so a failed or incomplete build
@@ -54,7 +54,7 @@ rm -rf "$DEST"
 mkdir -p "$DEST/arm64-v8a"
 cp -a "$UPSTREAM_LIBS/arm64-v8a/." "$DEST/arm64-v8a/"
 python3 "$ROOT/tools/namespace_sdl_elf.py" "$DEST/arm64-v8a" --alias libGZDM.so
-"$ROOT/scripts/verify_gzdoom_runtime.sh"
+bash "$ROOT/scripts/verify_gzdoom_runtime.sh"
 
 MANIFEST="$ROOT/gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"
 if [[ -f "$MANIFEST" ]]; then
