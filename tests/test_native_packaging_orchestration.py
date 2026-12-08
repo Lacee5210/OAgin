@@ -32,6 +32,13 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertLess(builder.index('cp "$TMP"/*.so "$DEST"/'), builder.index('bash "$ROOT/scripts/verify_xash3d_native.sh" "$DEST"'))
         self.assertIn('bash "$ROOT/scripts/import_xash3d_sdl_java.sh"', builder)
 
+    def test_xash3d_provenance_invokes_verifiers_through_bash(self):
+        provenance = (ROOT / "scripts/write_xash3d_provenance.py").read_text(encoding="utf-8")
+        self.assertIn('subprocess.run(["bash", str(ROOT / "scripts/verify_xash3d_source.sh")]', provenance)
+        self.assertIn('subprocess.run(["bash", str(ROOT / "scripts/verify_xash3d_native.sh"), str(libs)]', provenance)
+        self.assertNotIn('subprocess.run([str(ROOT / "scripts/verify_xash3d_source.sh")]', provenance)
+        self.assertNotIn('subprocess.run([str(ROOT / "scripts/verify_xash3d_native.sh")]', provenance)
+
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
         import sys
