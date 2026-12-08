@@ -31,6 +31,8 @@ INSTALLED_NDK_REVISION="$(sed -n 's/^Pkg.Revision *= *//p' "$SDK/ndk/$NDK_VERSIO
   echo "NDK version mismatch: expected $NDK_VERSION, found ${INSTALLED_NDK_REVISION:-unknown}." >&2
   exit 2
 }
+# The native dependency verifier uses this exact pinned NDK to attest platform stubs.
+export ANDROID_NDK_ROOT="$SDK/ndk/$NDK_VERSION"
 
 # Invalidate any previous native-success attestation before changing runtime artifacts.
 # This script only imports native libraries; it does not generate a trusted provenance manifest.
