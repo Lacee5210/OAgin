@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIBDIR="$ROOT/gzdoom-runtime/src/main/jniLibs/arm64-v8a"
 ASSETDIR="$ROOT/gzdoom-runtime/src/main/assets"
 MANIFEST="$ASSETDIR/oagin-gzdoom-runtime.json"
-REQUIRED=(libhidapi.so libsaffal.so libopenal.so libzmusic_uz.so libtouchcontrols.so libGZDM.so libuzdoom.so)
+REQUIRED=(libhidapi.so libsaffal.so libopenal.so libzmusic_uz.so libtouchcontrols.so libGZDM.so libuzdoom.so libc++_shared.so)
 READELF="$(command -v llvm-readelf || command -v readelf || true)"
 
 # Any failed verification must invalidate a previous successful marker. Otherwise a failed
