@@ -6,3 +6,4 @@ verified_gradle_lfs_sha256=bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c362
 workflow_retry=fteqw-bash-helper-fix-1
 workflow_retry=fteqw-gles-vulkan-api-fix-1
 workflow_retry=fteqw-single-native-window-definition-fix-1
+workflow_retry=fteqw-add-integrated-server-sources-1
