@@ -36,7 +36,7 @@ def main() -> int:
     replace_once(
         cmake,
         "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)",
-        "IF(OpenGL_FOUND OR ANDROID)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)",
+        "IF(OpenGL_FOUND OR ANDROID)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\nIF(ANDROID)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)\nENDIF()",
         "enable GLQUAKE for Android GLES",
     )
 
@@ -75,6 +75,8 @@ def main() -> int:
     gl_text = android_gl.read_text(encoding="utf-8")
     if "IF(OpenGL_FOUND OR ANDROID)" not in cmake_text:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
+    if "SET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)" not in cmake_text:
+        raise SystemExit("FTEQW Android NO_GNUTLS definition is missing.")
     android_target = cmake_text.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
     if "${FTE_SERVER_FILES}" not in android_target:
         raise SystemExit("FTEQW Android target still omits FTE_SERVER_FILES.")
