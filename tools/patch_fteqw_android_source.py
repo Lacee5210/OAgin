@@ -40,6 +40,14 @@ def main() -> int:
         "enable GLQUAKE for Android GLES",
     )
 
+    # The upstream desktop fteqw target links both client and server sources.
+    # Android ftedroid omitted FTE_SERVER_FILES, leaving local-server symbols unresolved.
+    replace_once(
+        cmake,
+        "ADD_LIBRARY(ftedroid MODULE\\n\\t\\t\\t${FTE_ARCH_FILES}\\n\\t\\t\\t${FTE_COMMON_FILES}\\n\\t\\t\\t${FTE_CLIENT_FILES}\\n\\t\\t)",
+        "ADD_LIBRARY(ftedroid MODULE\\n\\t\\t\\t${FTE_ARCH_FILES}\\n\\t\\t\\t${FTE_COMMON_FILES}\\n\\t\\t\\t${FTE_CLIENT_FILES}\\n\\t\\t\\t${FTE_SERVER_FILES}\\n\\t\\t)",
+        "include integrated FTEQW server sources in Android shared engine",
+    )
     # Current vkrenderer.h requires an explicit count of system instance
     # extensions. FTEQW's Android surface creates exactly one extension.
     replace_once(
@@ -67,6 +75,9 @@ def main() -> int:
     gl_text = android_gl.read_text(encoding="utf-8")
     if "IF(OpenGL_FOUND OR ANDROID)" not in cmake_text:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
+    android_target = cmake_text.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
+    if "${FTE_SERVER_FILES}" not in android_target:
+        raise SystemExit("FTEQW Android target still omits FTE_SERVER_FILES.")
     if "return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);" not in gl_text:
         raise SystemExit("FTEQW Android Vulkan extension-count patch did not persist.")
     window_declarations = [
