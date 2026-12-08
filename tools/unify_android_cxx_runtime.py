@@ -72,6 +72,9 @@ def dynamic_symbols(path: Path, readelf: str) -> tuple[set[str], set[str]]:
 
 def cxx_abi_symbol(name: str) -> bool:
     base = name.split("@", 1)[0]
+    # These three entry points are provided by Android bionic libc, not libc++.
+    if base in {"__cxa_atexit", "__cxa_finalize", "__cxa_thread_atexit_impl"}:
+        return False
     return base.startswith(CXX_SYMBOL_PREFIXES)
 
 
@@ -79,7 +82,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ndk", required=True, help="Pinned NDK root used for the common C++ runtime (use the newest project NDK).")
     parser.add_argument("--readelf", help="NDK llvm-readelf path; defaults to the selected NDK host tool.")
+    parser.add_argument("--root", type=Path, default=ROOT, help="OAgin project root (defaults to this script's parent project).")
     args = parser.parse_args()
+    project_root = args.root.resolve(strict=True)
     ndk = Path(args.ndk).resolve(strict=True)
     host = {"Linux": "linux-x86_64", "Darwin": "darwin-x86_64", "Windows": "windows-x86_64"}.get(platform.system())
     if not host:
@@ -123,8 +128,8 @@ def main() -> int:
     changed: list[tuple[str, Path]] = []
     skipped: list[str] = []
     for engine, (module, manifest_rel) in MODULES.items():
-        libdir = ROOT / module / "src/main/jniLibs/arm64-v8a"
-        manifest_path = ROOT / module / manifest_rel
+        libdir = project_root / module / "src/main/jniLibs/arm64-v8a"
+        manifest_path = project_root / module / manifest_rel
         if not libdir.is_dir() or not manifest_path.is_file():
             raise SystemExit(f"{engine}: native library directory or provenance manifest is missing.")
         files = sorted(path for path in libdir.glob("*.so") if path.is_file() and not path.is_symlink())
