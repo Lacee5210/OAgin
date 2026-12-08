@@ -171,6 +171,7 @@ def main() -> int:
     all_libs: dict[str, list[tuple[str, Path, str]]] = {}
     declared_owners: dict[str, list[str]] = {}
     declared_hashes: dict[str, list[tuple[str, str | None]]] = {}
+    declared_ready: dict[str, list[bool]] = {}
 
     for engine, spec in ENGINES.items():
         module = spec["module"]
@@ -186,6 +187,9 @@ def main() -> int:
         if manifest is None:
             failures.append("runtime provenance manifest missing or invalid")
             manifest = {}
+        completed = manifest.get("nativeBuildCompleted") is True
+        aligned = manifest.get("native16kAligned") is True
+        abi = manifest.get("nativeBuildAbi") == "arm64-v8a"
         expected = manifest.get("nativeLibrariesExpected", [])
         packaged = manifest.get("nativeLibrariesPackaged", [])
         actual_paths = sorted(libdir.glob("*.so")) if libdir.is_dir() else []
@@ -202,6 +206,7 @@ def main() -> int:
         for library in expected:
             declared_owners.setdefault(library, []).append(engine)
             declared_hashes.setdefault(library, []).append((engine, manifest_hashes.get(library)))
+            declared_ready.setdefault(library, []).append(completed and aligned and abi)
 
         if engine in SDL_ALIASES:
             alias, loader_name, java_package = SDL_ALIASES[engine]
@@ -216,9 +221,6 @@ def main() -> int:
             if "libSDL2.so" in expected:
                 failures.append("legacy duplicate libSDL2.so is forbidden; use the engine-specific SDL SONAME")
 
-        completed = manifest.get("nativeBuildCompleted") is True
-        aligned = manifest.get("native16kAligned") is True
-        abi = manifest.get("nativeBuildAbi") == "arm64-v8a"
         if not completed:
             failures.append("nativeBuildCompleted is not true")
         if not aligned:
@@ -278,8 +280,16 @@ def main() -> int:
         if len(owners) < 2:
             continue
         hashes = [digest for _, digest in declared_hashes.get(name, [])]
-        # The C++ runtime may be shared only when every engine records the same
-        # concrete SHA-256. Missing hashes are not evidence of binary identity.
+        # Before native builds complete, module manifests can legitimately describe
+        # different upstream/prebuilt libc++ copies. The post-build unifier replaces
+        # these with one pinned NDK runtime and attests the same SHA-256 in every
+        # dependent manifest. Defer only this declaration-level check until every
+        # owner has independently passed its ARM64 and 16 KB verification.
+        ready = declared_ready.get(name, [])
+        if name == "libc++_shared.so" and len(ready) == len(owners) and not all(ready):
+            print("DEFER libc++_shared.so declaration identity check until all owning runtimes are verified")
+            continue
+        # Once all owners are verified, missing hashes are not evidence of binary identity.
         if (name == "libc++_shared.so" and len(hashes) == len(owners)
                 and all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes)
                 and len(set(hashes)) == 1):
