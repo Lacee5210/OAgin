@@ -252,8 +252,8 @@ PYJSON
 
 echo "Imported upstream Java/JNI sources and engine support assets from commit $COMMIT."
 if (( PREBUILT_COUNT > 0 )); then
-  echo "Imported $PREBUILT_COUNT prebuilt ARM64 native libraries; verifying ELF architecture, dependencies and 16 KB alignment now."
-  "$ROOT/scripts/verify_gzdoom_runtime.sh"
+  echo "Imported $PREBUILT_COUNT upstream ARM64 prebuilts as source/build inputs."
+  echo "Final verification is deferred until scripts/build_gzdoom_native.sh rebuilds the native libraries and applies the engine-specific libGZDM.so SONAME."
 else
   echo "No prebuilt ARM64 libraries were present. Run scripts/build_gzdoom_native.sh with Android NDK r27."
 fi
