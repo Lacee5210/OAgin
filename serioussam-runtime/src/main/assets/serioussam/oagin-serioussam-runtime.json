@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "runtime": "Serious Sam Classic: The Second Encounter OAgin Android runtime",
+  "upstreamRepository": "https://github.com/aarcangeli/Serious-Sam-Android",
+  "upstreamEngine": "Serious Engine 1",
+  "upstreamVersion": "1.10 / Android wrapper snapshot",
+  "sourceArchive": "Serious-Sam-Android-master.zip (curated source; no game data or signing key)",
+  "sourceArchiveSha256": "24f35054cbb5fec0c5041bec953ddddbb34f6623276705684c902de98ffbc3ea",
+  "oaginPort": "LP64-safe 32-bit serialized scalars, uintptr_t pointer identities, JNI namespace relocation, single shared native entrypoint",
+  "nativeBuildCompleted": false,
+  "nativeBuildMethod": "oagin-serioussam-cmake-static-linking",
+  "nativeBuildAbi": "arm64-v8a",
+  "native16kAligned": false,
+  "androidApi29Verified": false,
+  "androidDeviceSmokeTested": false,
+  "jniPackage": "com.oagin.serioussam",
+  "nativeLibrariesExpected": [
+    "libSeriousSamOagin.so",
+    "libc++_shared.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {
+    "libc++_shared.so": "ab4e6c71b96b851de45a8a9bd86369e7dbc2130a44b3b4520564be94847910f2"
+  },
+  "gameDataFilesRequired": [
+    "SE1_00.gro",
+    "SE1_00_Extra.gro",
+    "SE1_00_ExtraTools.gro",
+    "SE1_00_Levels.gro",
+    "SE1_00_Logo.gro",
+    "SE1_00_Music.gro",
+    "1_04_patch.gro",
+    "1_07_tools.gro"
+  ],
+  "commercialGameDataBundled": false,
+  "touchControlsIncluded": true,
+  "renderer": "OpenGL ES 2 via Android NativeWindow",
+  "minimumAndroidApi": 29
+}
