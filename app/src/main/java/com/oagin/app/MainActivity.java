@@ -1,0 +1,2404 @@
+package com.oagin.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.os.Build;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.oagin.app.catalog.GameCatalog;
+import com.oagin.app.catalog.GameDefinition;
+import com.oagin.app.catalog.GameDetectionResult;
+import com.oagin.app.engine.EngineAdapter;
+import com.oagin.app.engine.EngineDescriptor;
+import com.oagin.app.engine.EngineLaunchRequest;
+import com.oagin.app.engine.EngineNotAvailableException;
+import com.oagin.app.engine.EngineRegistry;
+import com.oagin.app.engine.gzdoom.GzdoomRuntimeAdapter;
+import com.oagin.app.engine.gzdoom.GzdoomRuntimeStatus;
+import com.oagin.app.engine.fteqw.FteqwLaunchPlan;
+import com.oagin.app.engine.fteqw.FteqwRuntimeAdapter;
+import com.oagin.app.engine.xash3d.Xash3dLaunchPlan;
+import com.oagin.app.engine.xash3d.Xash3dRuntimeAdapter;
+import com.oagin.app.engine.openjk.OpenJkLaunchPlan;
+import com.oagin.app.engine.openjk.OpenJkRuntimeAdapter;
+import com.oagin.app.engine.openjk.OpenJkRuntimeStatus;
+import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeAdapter;
+import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeStatus;
+import com.oagin.app.engine.uhexen2.UHexen2RuntimeAdapter;
+import com.oagin.app.engine.uhexen2.UHexen2RuntimeStatus;
+import com.oagin.app.engine.serioussam.SeriousSamRuntimeAdapter;
+import com.oagin.app.engine.serioussam.SeriousSamRuntimeStatus;
+import com.oagin.app.engine.quakespasm.QuakeSpasmRuntimeAdapter;
+import com.oagin.app.engine.quakespasm.QuakeSpasmRuntimeStatus;
+import com.oagin.app.engine.quakespasm.QuakeSpasmRuntimeSpec;
+import com.oagin.app.engine.ioquake3.Ioquake3RuntimeAdapter;
+import com.oagin.app.engine.ioquake3.Ioquake3RuntimeSpec;
+import com.oagin.app.engine.ioquake3.Ioquake3RuntimeStatus;
+import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
+import com.oagin.app.engine.dhewm3.Dhewm3RuntimeStatus;
+import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
+import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
+import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
+import com.oagin.app.engine.fteqw.FteqwRuntimeStatus;
+import com.oagin.app.mods.ModRepository;
+import com.oagin.app.mods.ModFileInspector;
+import com.oagin.app.mods.LaunchReadinessAnalyzer;
+import com.oagin.app.storage.StorageRepository;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+    private static final int REQ_GAME_TREE = 1001;
+    private static final int REQ_DATA_FILES = 1002;
+    private static final int REQ_MOD_FILES = 1003;
+    private static final int REQ_PROFILE_EXPORT = 1004;
+    private static final int REQ_PROFILE_IMPORT = 1005;
+    private static final int REQ_MOD_RELINK = 1006;
+    private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
+
+    private static final int BG = 0xFF101318;
+    private static final int PANEL = 0xFF191F27;
+    private static final int PANEL_ALT = 0xFF222A35;
+    private static final int TEXT = 0xFFF1F3F5;
+    private static final int MUTED = 0xFF9BA6B2;
+    private static final int ORANGE = 0xFFFF8800;
+    private static final int GREEN = 0xFF54C78A;
+    private static final int RED = 0xFFFF7474;
+
+    private LinearLayout root;
+    private LinearLayout content;
+    private String currentTab = "library";
+    private String selectedGameId = "doom2";
+    private String selectedEngineId = "gzdoom";
+    private String selectedProfileId;
+    private String pendingProfileId;
+    private String pendingExportProfileJson;
+    private String pendingRelinkProfileId;
+    private String pendingRelinkModId;
+    private Map<String, String> detectedGames = Collections.emptyMap();
+    private Map<String, GameDetectionResult> detectionResults = Collections.emptyMap();
+    private List<StorageRepository.FileEntry> scannedFiles = new ArrayList<>();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private StorageRepository storage;
+    private ModRepository mods;
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        } else {
+            // setDecorFitsSystemWindows() is API 30+. Use the equivalent legacy layout flags on Android 10.
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+        GzdoomRuntimeAdapter.initialize(getApplicationContext());
+        FteqwRuntimeAdapter.initialize(getApplicationContext());
+        Xash3dRuntimeAdapter.initialize(getApplicationContext());
+        OpenJkRuntimeAdapter.initialize(getApplicationContext());
+        ChocolateDoomRuntimeAdapter.initialize(getApplicationContext());
+        UHexen2RuntimeAdapter.initialize(getApplicationContext());
+        SeriousSamRuntimeAdapter.initialize(getApplicationContext());
+        QuakeSpasmRuntimeAdapter.initialize(getApplicationContext());
+        Ioquake3RuntimeAdapter.initialize(getApplicationContext());
+        Dhewm3RuntimeAdapter.initialize(getApplicationContext());
+        YamagiRuntimeAdapter.initialize(getApplicationContext());
+        storage = new StorageRepository(this);
+        mods = new ModRepository(this);
+        buildShell();
+        refreshLibrary(false);
+    }
+
+    private void buildShell() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(18), dp(16), dp(18), dp(8));
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int topInset;
+            int bottomInset;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+                topInset = bars.top;
+                bottomInset = bars.bottom;
+            } else {
+                topInset = insets.getSystemWindowInsetTop();
+                bottomInset = insets.getSystemWindowInsetBottom();
+            }
+            root.setPadding(dp(18), dp(16) + topInset, dp(18), dp(8) + bottomInset);
+            return insets;
+        });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        TextView brand = text("OAgin", 29, ORANGE, true);
+        header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.27", 10, MUTED, true);
+        header.addView(version);
+        root.addView(header);
+
+        TextView tagline = text("Classic engines. Your games. Your mods.", 12, MUTED, false);
+        LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-1, -2);
+        tagLp.topMargin = dp(3);
+        root.addView(tagline, tagLp);
+
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(content);
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, 0, 1);
+        scrollLp.topMargin = dp(16);
+        root.addView(scroll, scrollLp);
+
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(0, dp(8), 0, dp(4));
+        nav.addView(navButton("LIBRARY", "library"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.addView(navButton("MODS", "mods"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.addView(navButton("SETTINGS", "settings"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(nav);
+        setContentView(root);
+        renderTab();
+    }
+
+    private Button navButton(String label, String tab) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(11);
+        b.setAllCaps(false);
+        b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
+        b.setBackgroundColor(BG);
+        b.setOnClickListener(v -> { currentTab = tab; renderTab(); });
+        return b;
+    }
+
+    private void renderTab() {
+        if (content == null) return;
+        content.removeAllViews();
+        if ("mods".equals(currentTab)) renderMods();
+        else if ("settings".equals(currentTab)) renderSettings();
+        else renderLibrary();
+        refreshNavColors();
+    }
+
+    private void refreshNavColors() {
+        // Navigation buttons are rebuilt with the active state when the page changes.
+        View nav = root.getChildAt(root.getChildCount() - 1);
+        if (nav instanceof LinearLayout) {
+            LinearLayout row = (LinearLayout) nav;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                Button b = (Button) row.getChildAt(i);
+                String tab = i == 0 ? "library" : (i == 1 ? "mods" : "settings");
+                b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
+            }
+        }
+    }
+
+    private void renderLibrary() {
+        addTitle("Game library", "Import a game folder or selected data files. OAgin never bundles commercial game assets.");
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button folder = button("IMPORT GAME FOLDER", true);
+        folder.setOnClickListener(v -> chooseGameFolder());
+        Button files = button("IMPORT FILES", false);
+        files.setOnClickListener(v -> chooseDataFiles());
+        actions.addView(folder, new LinearLayout.LayoutParams(0, dp(48), 1));
+        LinearLayout.LayoutParams filesLp = new LinearLayout.LayoutParams(0, dp(48), 1);
+        filesLp.leftMargin = dp(8);
+        actions.addView(files, filesLp);
+        content.addView(actions);
+
+        LinearLayout status = card();
+        Uri tree = storage.getTree();
+        status.addView(text(tree == null ? "NO GAME DATA FOLDER SELECTED" : "DATA FOLDER CONNECTED", 11,
+                tree == null ? MUTED : GREEN, true));
+        status.addView(text(tree == null ? "Choose the folder containing your legally obtained game files." : "Tap Scan to refresh the detected game data.", 12, MUTED, false));
+        Button scan = button("SCAN LIBRARY", false);
+        scan.setOnClickListener(v -> refreshLibrary(true));
+        LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(-1, dp(42));
+        scanLp.topMargin = dp(10);
+        status.addView(scan, scanLp);
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
+        statusLp.topMargin = dp(12);
+        content.addView(status, statusLp);
+
+        addSectionLabel("SUPPORTED GAMES & DATA PACKS");
+        for (GameDefinition game : GameCatalog.all()) {
+            GameDetectionResult detection = detectionResults.get(game.id);
+            boolean found = detectedGames.containsKey(game.id);
+            boolean ambiguous = detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS;
+            EngineAdapter engine = EngineRegistry.get(game.engineId);
+            LinearLayout item = card();
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.addView(text(game.title, 16, TEXT, true));
+            left.addView(text(game.family + "  ·  " + engine.displayName()
+                    + (game.engineIds.size() > 1 ? " + " + (game.engineIds.size() - 1) + " engine option(s)" : ""), 11, MUTED, false));
+            row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView badge = text(found ? "DATA FOUND" : (ambiguous ? "AMBIGUOUS" : "NOT IMPORTED"), 9,
+                    found ? GREEN : (ambiguous ? ORANGE : MUTED), true);
+            row.addView(badge);
+            item.addView(row);
+            TextView runtime = text(engine.isRuntimeBundled() ? "Android runtime available" : "Runtime pending · " + engine.id(), 11, MUTED, false);
+            LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
+            runtimeLp.topMargin = dp(7);
+            item.addView(runtime, runtimeLp);
+            if (ambiguous && detection != null) {
+                TextView note = text(detection.note, 10, ORANGE, false);
+                LinearLayout.LayoutParams noteLp = new LinearLayout.LayoutParams(-1, -2);
+                noteLp.topMargin = dp(4);
+                item.addView(note, noteLp);
+            }
+            item.setOnClickListener(v -> showGameDetails(game));
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+            itemLp.topMargin = dp(8);
+            content.addView(item, itemLp);
+        }
+        if (detectedGames.isEmpty()) {
+            TextView hint = text("No supported game data detected yet. Import a game folder to begin.", 12, MUTED, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = dp(10);
+            content.addView(hint, lp);
+        }
+    }
+
+    private void renderMods() {
+        addTitle("Mod manager", "Choose an engine per profile, then import compatible add-ons and manage their load order.");
+        List<GameDefinition> games = GameCatalog.all();
+        List<String> labels = new ArrayList<>();
+        for (GameDefinition game : games) labels.add(game.title);
+        Spinner gameSpinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        gameSpinner.setAdapter(adapter);
+        int selected = 0;
+        for (int i = 0; i < games.size(); i++) if (games.get(i).id.equals(selectedGameId)) selected = i;
+        gameSpinner.setSelection(selected);
+        content.addView(gameSpinner, new LinearLayout.LayoutParams(-1, dp(48)));
+        gameSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                String next = games.get(position).id;
+                if (!next.equals(selectedGameId)) { selectedGameId = next; selectedEngineId = null; selectedProfileId = null; renderTab(); }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+
+        JSONArray profiles = mods.profilesForGame(selectedGameId);
+        JSONObject selectedProfile = selectedProfileId == null ? null : mods.profile(selectedProfileId);
+        if (selectedProfile == null || !selectedGameId.equals(selectedProfile.optString("gameId"))) {
+            selectedProfile = profiles.optJSONObject(0);
+            selectedProfileId = selectedProfile == null ? null : selectedProfile.optString("id");
+        }
+
+        GameDefinition activeGame = GameCatalog.byId(selectedGameId);
+        selectedEngineId = selectedProfile == null
+                ? (selectedEngineId == null ? activeGame.engineId : selectedEngineId)
+                : selectedProfile.optString("engineId", activeGame.engineId);
+        if (!activeGame.supportsEngine(selectedEngineId)) selectedEngineId = activeGame.engineId;
+
+        addSectionLabel("ENGINE FOR THIS PROFILE");
+        List<String> engineLabels = new ArrayList<>();
+        for (String engineId : activeGame.engineIds) {
+            EngineAdapter option = EngineRegistry.get(engineId);
+            engineLabels.add(option == null ? engineId : option.displayName());
+        }
+        Spinner engineSpinner = new Spinner(this);
+        ArrayAdapter<String> engineAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, engineLabels);
+        engineAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        engineSpinner.setAdapter(engineAdapter);
+        int selectedEngineIndex = activeGame.engineIds.indexOf(selectedEngineId);
+        engineSpinner.setSelection(Math.max(0, selectedEngineIndex));
+        content.addView(engineSpinner, new LinearLayout.LayoutParams(-1, dp(48)));
+        engineSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                String nextEngine = activeGame.engineIds.get(position);
+                if (!nextEngine.equals(selectedEngineId)) {
+                    selectedEngineId = nextEngine;
+                    if (selectedProfileId != null) {
+                        try { mods.setProfileEngine(selectedProfileId, selectedEngineId); }
+                        catch (JSONException e) { toast("Could not save the selected engine."); }
+                    }
+                    renderTab();
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+
+        addEngineCompatibilityCard(activeGame, EngineRegistry.get(selectedEngineId), selectedProfile);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        Button newProfile = button("NEW PROFILE", true);
+        newProfile.setOnClickListener(v -> createProfileDialog());
+        controls.addView(newProfile, new LinearLayout.LayoutParams(0, dp(44), 1));
+        Button choose = button("CHOOSE PROFILE", false);
+        choose.setOnClickListener(v -> chooseProfileDialog());
+        LinearLayout.LayoutParams chooseLp = new LinearLayout.LayoutParams(0, dp(44), 1);
+        chooseLp.leftMargin = dp(8);
+        controls.addView(choose, chooseLp);
+        LinearLayout.LayoutParams controlsLp = new LinearLayout.LayoutParams(-1, -2);
+        controlsLp.topMargin = dp(10);
+        content.addView(controls, controlsLp);
+        Button importProfile = button("IMPORT PROFILE BACKUP", false);
+        importProfile.setOnClickListener(v -> chooseProfileImport());
+        LinearLayout.LayoutParams importProfileLp = new LinearLayout.LayoutParams(-1, dp(42));
+        importProfileLp.topMargin = dp(8);
+        content.addView(importProfile, importProfileLp);
+
+        if (selectedProfile == null) {
+            LinearLayout empty = card();
+            empty.addView(text("No mod profile for this game", 16, TEXT, true));
+            empty.addView(text("Create a profile to build a reusable mod setup. Original mod files stay in their selected locations.", 12, MUTED, false));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12); content.addView(empty, lp);
+            return;
+        }
+
+        LinearLayout profileCard = card();
+        profileCard.addView(text(selectedProfile.optString("name", "Default profile"), 17, ORANGE, true));
+        JSONArray profileMods = selectedProfile.optJSONArray("mods");
+        EngineAdapter profileEngine = EngineRegistry.get(selectedEngineId);
+        profileCard.addView(text(activeGame.title + "  ·  " + (profileEngine == null ? selectedEngineId : profileEngine.displayName())
+                + "  ·  " + (profileMods == null ? 0 : profileMods.length()) + " mod(s)", 11, MUTED, false));
+        Button addMods = button("ADD MOD FILES", true);
+        addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
+        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
+        if (profileEngine instanceof YamagiRuntimeAdapter) {
+            YamagiRuntimeStatus runtimeStatus = ((YamagiRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchYamagiProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Yamagi Quake II ARM64 GLES3 runtime passed native checks. Quake II PAK files are staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Yamagi Quake II runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+            profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
+        } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
+            Ioquake3RuntimeStatus runtimeStatus = ((Ioquake3RuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchIoquake3Profile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("ioquake3 ARM64 GLES2 runtime passed native checks. Quake III PK3 archives and QVMs are staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("ioquake3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+            profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof Dhewm3RuntimeAdapter) {
+            Dhewm3RuntimeStatus runtimeStatus = ((Dhewm3RuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchDhewm3Profile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("dhewm3 offline ARM64 runtime passed native checks. The complete PK4 set is staged privately; multiplayer and external mods are disabled.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("dhewm3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+            profileCard.addView(text("This build is single-player/offline only. Network transport is compiled out due to upstream multiplayer security concerns.", 10, MUTED, false));
+        } else if (profileEngine instanceof QuakeSpasmRuntimeAdapter) {
+            QuakeSpasmRuntimeStatus runtimeStatus = ((QuakeSpasmRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchQuakeSpasmProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("QuakeSpasm ARM64 and GL4ES runtime passed native checks. Quake PAK files are staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("QuakeSpasm runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+            profileCard.addView(text("External profile mods are disabled until QuakeSpasm's Android mod search-path handling is verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof GzdoomRuntimeAdapter) {
+            GzdoomRuntimeStatus runtimeStatus = ((GzdoomRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchGzdoomProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("GZDoom ARM64 runtime passed the package checks. The game will start in a separate SDL process.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("GZDoom runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "missing runtime components" : runtimeStatus.blockers.get(0)), 10, RED, false));
+            }
+        } else if (profileEngine instanceof FteqwRuntimeAdapter) {
+            FteqwRuntimeStatus runtimeStatus = ((FteqwRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchFteqwProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("FTEQW ARM64 runtime passed package checks. Original game archives are staged privately before the native Activity starts.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("FTEQW runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "native runtime has not been built and verified" : runtimeStatus.blockers.get(0)), 10, RED, false));
+            }
+        } else if (profileEngine instanceof Xash3dRuntimeAdapter) {
+            Xash3dRuntimeStatus runtimeStatus = ((Xash3dRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchXash3dProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Xash3D ARM64 runtime passed package checks. GoldSrc game folders are staged privately before the SDL Activity starts.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Xash3D runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+            }
+        } else if (profileEngine instanceof OpenJkRuntimeAdapter) {
+            OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchOpenJkProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("OpenJK ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("OpenJK runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+            }
+        } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
+            ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchChocolateDoomProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Chocolate Doom ARM64 runtime passed its provenance and native-library checks. The selected IWAD and add-ons are staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Chocolate Doom runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+            }
+        } else if (profileEngine instanceof UHexen2RuntimeAdapter) {
+            UHexen2RuntimeStatus runtimeStatus = ((UHexen2RuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchUHexen2Profile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("uHexen2 ARM64 runtime passed its native package checks. Hexen II PAKs are validated and copied to the profile data directory.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("uHexen2 runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+            }
+        } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
+            SeriousSamRuntimeStatus runtimeStatus = ((SeriousSamRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchSeriousSamProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Serious Sam ARM64 runtime passed its native checks. All eight GRO packages are validated and staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Serious Sam runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+        }
+        Button exportProfile = button("EXPORT PORTABLE PROFILE", false);
+        exportProfile.setOnClickListener(v -> beginProfileExport(selectedProfileId));
+        LinearLayout.LayoutParams exportLp = new LinearLayout.LayoutParams(-1, dp(42)); exportLp.topMargin = dp(7); profileCard.addView(exportProfile, exportLp);
+        profileCard.addView(text("Profile backup stores engine choice, add-on order and enabled state. Mod files are not copied; they must be relinked after transfer.", 10, MUTED, false));
+        LinearLayout.LayoutParams profileLp = new LinearLayout.LayoutParams(-1, -2); profileLp.topMargin = dp(12); content.addView(profileCard, profileLp);
+
+        addSectionLabel("LOAD ORDER · TOP TO BOTTOM");
+        JSONArray modList = selectedProfile.optJSONArray("mods");
+        if (modList == null || modList.length() == 0) {
+            content.addView(text("No mods added. Add WAD, PK3, PAK, PK4 or other engine-specific files.", 12, MUTED, false));
+        } else {
+            for (int i = 0; i < modList.length(); i++) {
+                JSONObject mod = modList.optJSONObject(i);
+                if (mod == null) continue;
+                final String modId = mod.optString("id");
+                LinearLayout row = card();
+                LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL);
+                CheckBox enabled = new CheckBox(this);
+                enabled.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{ORANGE, MUTED}));
+                enabled.setChecked(mod.optBoolean("enabled", true));
+                enabled.setText(mod.optString("name")); enabled.setTextColor(TEXT); enabled.setTextSize(13);
+                enabled.setOnCheckedChangeListener((button, checked) -> {
+                    try { mods.setEnabled(selectedProfileId, modId, checked); } catch (JSONException ignored) { }
+                });
+                top.addView(enabled, new LinearLayout.LayoutParams(0, -2, 1));
+                Button up = tinyButton("↑"); up.setOnClickListener(v -> changeModOrder(modId, -1));
+                Button down = tinyButton("↓"); down.setOnClickListener(v -> changeModOrder(modId, 1));
+                Button remove = tinyButton("×"); remove.setTextColor(RED); remove.setOnClickListener(v -> removeMod(modId));
+                top.addView(up); top.addView(down); top.addView(remove);
+                row.addView(top);
+                String ext = mod.optString("extension", "file");
+                String validation = mod.optString("validation", "NOT_CHECKED");
+                String format = mod.optString("format", ext.toUpperCase(java.util.Locale.ROOT));
+                String validationMessage = mod.optString("validationMessage", "");
+                int validationColor = "VERIFIED_HEADER".equals(validation) ? GREEN
+                        : ("FORMAT_ONLY".equals(validation) ? ORANGE : MUTED);
+                row.addView(text(format + "  ·  " + (mod.optBoolean("enabled", true) ? "Enabled" : "Disabled")
+                        + "  ·  " + validation.replace('_', ' '), 10, validationColor, false));
+                if (!validationMessage.isEmpty()) {
+                    LinearLayout.LayoutParams detailLp = new LinearLayout.LayoutParams(-1, -2);
+                    detailLp.topMargin = dp(3);
+                    row.addView(text(validationMessage, 10, MUTED, false), detailLp);
+                }
+                if (mod.optString("uri", "").isEmpty()) {
+                    Button linkSource = button("LINK SOURCE FILE", false);
+                    linkSource.setOnClickListener(v -> chooseModRelink(selectedProfileId, modId));
+                    LinearLayout.LayoutParams linkLp = new LinearLayout.LayoutParams(-1, dp(38));
+                    linkLp.topMargin = dp(7);
+                    row.addView(linkSource, linkLp);
+                }
+                LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2); rowLp.topMargin = dp(7); content.addView(row, rowLp);
+            }
+        }
+        Button delete = button("DELETE THIS PROFILE", false);
+        delete.setTextColor(RED);
+        delete.setOnClickListener(v -> deleteProfileDialog());
+        LinearLayout.LayoutParams deleteLp = new LinearLayout.LayoutParams(-1, dp(42)); deleteLp.topMargin = dp(14); content.addView(delete, deleteLp);
+        content.addView(text("Note: load order and file metadata are stored. Runtime loading requires an installed and verified Android native engine. Engine families without a bundled runtime remain unavailable.", 11, MUTED, false));
+    }
+
+    private void addEngineCompatibilityCard(GameDefinition game, EngineAdapter engine, JSONObject profile) {
+        LinearLayout status = card();
+        status.addView(text("ENGINE & PRE-LAUNCH AUDIT", 11, ORANGE, true));
+
+        List<LaunchReadinessAnalyzer.ModItem> items = new ArrayList<>();
+        JSONArray profileMods = profile == null ? null : profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod == null) continue;
+                String name = mod.optString("name", "");
+                items.add(new LaunchReadinessAnalyzer.ModItem(
+                        mod.optString("id", ""),
+                        name,
+                        mod.optString("extension", ModFileInspector.extensionOf(name)),
+                        mod.optBoolean("enabled", true),
+                        mod.optString("validation", "NOT_CHECKED"),
+                        mod.optString("uri", ""),
+                        mod.optInt("loadOrder", i)));
+            }
+        }
+
+        GameDetectionResult gameData = detectionResults.get(game.id);
+        LaunchReadinessAnalyzer.Report report = LaunchReadinessAnalyzer.analyze(game, engine, gameData, items);
+        int headlineColor = report.canLaunch() ? GREEN : RED;
+        status.addView(text(report.headline(), 13, headlineColor, true));
+        status.addView(text("Game data signature: " + (gameData == null ? "not scanned" : gameData.status.name())
+                + "  ·  Enabled add-ons: " + report.enabledMods
+                + "  ·  Extension-compatible: " + report.extensionCompatibleMods, 11, TEXT, false));
+        status.addView(text("Blockers: " + report.count(LaunchReadinessAnalyzer.Severity.BLOCKER)
+                + "  ·  Warnings: " + report.count(LaunchReadinessAnalyzer.Severity.WARNING)
+                + "  ·  Info: " + report.count(LaunchReadinessAnalyzer.Severity.INFO), 10, MUTED, false));
+
+        int shown = 0;
+        for (LaunchReadinessAnalyzer.Issue issue : report.issues) {
+            if (issue.severity == LaunchReadinessAnalyzer.Severity.INFO || shown >= 3) continue;
+            int color = issue.severity == LaunchReadinessAnalyzer.Severity.BLOCKER ? RED : ORANGE;
+            LinearLayout.LayoutParams issueLp = new LinearLayout.LayoutParams(-1, -2);
+            issueLp.topMargin = dp(5);
+            status.addView(text("• " + issue.message, 10, color, false), issueLp);
+            shown++;
+        }
+        Button details = button("VIEW ALL CHECKS", false);
+        details.setOnClickListener(v -> showReadinessReport(game, engine, report));
+        LinearLayout.LayoutParams detailsLp = new LinearLayout.LayoutParams(-1, dp(40));
+        detailsLp.topMargin = dp(9);
+        status.addView(details, detailsLp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        content.addView(status, lp);
+    }
+
+    private void showReadinessReport(GameDefinition game, EngineAdapter engine,
+                                     LaunchReadinessAnalyzer.Report report) {
+        StringBuilder message = new StringBuilder();
+        message.append(report.headline()).append("\n\n");
+        message.append("Game: ").append(game == null ? "Unknown" : game.title).append('\n');
+        message.append("Engine: ").append(engine == null ? "Not registered" : engine.displayName()).append('\n');
+        message.append("Enabled add-ons: ").append(report.enabledMods).append('\n');
+        message.append("Extension-compatible: ").append(report.extensionCompatibleMods).append("\n\n");
+        for (LaunchReadinessAnalyzer.Issue issue : report.issues) {
+            String label = issue.severity == LaunchReadinessAnalyzer.Severity.BLOCKER ? "[BLOCKER] "
+                    : issue.severity == LaunchReadinessAnalyzer.Severity.WARNING ? "[WARNING] " : "[INFO] ";
+            message.append(label).append(issue.message).append("\n\n");
+        }
+        message.append("This is a metadata and file-header preflight only. It does not launch the game or guarantee mod compatibility.");
+        new AlertDialog.Builder(this).setTitle("OAgin · Launch readiness")
+                .setMessage(message.toString()).setPositiveButton("CLOSE", null).show();
+    }
+
+
+    private void launchGzdoomProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected game profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof GzdoomRuntimeAdapter)) {
+            toast("This profile is not assigned to the GZDoom runtime.");
+            return;
+        }
+        GzdoomRuntimeStatus runtimeStatus = ((GzdoomRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("GZDoom runtime is not installed. See Settings for the missing components.");
+            return;
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No unambiguous IWAD signature was detected. Import the game data and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected IWAD source cannot be opened. Re-import the game data file.");
+            return;
+        }
+
+        JSONArray profileMods = profile.optJSONArray("mods");
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        stageEntries.add(new StorageRepository.FileEntry(gameSource.name, "game/iwad.wad", gameSource.uri, false));
+        List<String> stagedModPaths = new ArrayList<>();
+        if (profileMods != null) {
+            int modIndex = 0;
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod == null || !mod.optBoolean("enabled", true)) continue;
+                String uriValue = mod.optString("uri", "");
+                String name = mod.optString("name", "");
+                String extension = mod.optString("extension", ModFileInspector.extensionOf(name)).toLowerCase(java.util.Locale.ROOT);
+                if (uriValue.isEmpty() || name.isEmpty() || !adapter.supportsModExtension(extension)) {
+                    toast("An active mod is missing its source or uses an unsupported file type: " + name);
+                    return;
+                }
+                String relative = String.format(java.util.Locale.ROOT, "mods/mod_%03d.%s", modIndex++, extension);
+                try {
+                    Uri sourceUri = Uri.parse(uriValue);
+                    stageEntries.add(new StorageRepository.FileEntry(name, relative, sourceUri, false));
+                    stagedModPaths.add(relative);
+                } catch (RuntimeException e) {
+                    toast("An active mod has an invalid Android file reference: " + name);
+                    return;
+                }
+            }
+        }
+
+        toast("Preparing game data and active mods for GZDoom…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                // Reuse a profile-specific path so GZDoom saves/configuration in user_files survive launches.
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "gzdoom", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
+                List<java.io.File> stagedMods = new ArrayList<>();
+                for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
+                EngineLaunchRequest request = new EngineLaunchRequest("gzdoom", game.id, session, primaryWad,
+                        stagedMods, profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("GZDoom SDL activity started. Watch for the game screen or an engine error.");
+                else toast("GZDoom launch failed: " + launchFailure);
+            });
+        });
+    }
+
+
+    private void launchChocolateDoomProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected game profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof ChocolateDoomRuntimeAdapter)) {
+            toast("This profile is not assigned to the Chocolate Doom runtime.");
+            return;
+        }
+        ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Chocolate Doom runtime is not built and verified. See Settings for the missing components.");
+            return;
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No matching Doom-family IWAD was detected. Import the game data and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected IWAD source cannot be opened. Re-import the game data file.");
+            return;
+        }
+
+        JSONArray profileMods = profile.optJSONArray("mods");
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        stageEntries.add(new StorageRepository.FileEntry(gameSource.name, "game/iwad.wad", gameSource.uri, false));
+        List<String> stagedModPaths = new ArrayList<>();
+        if (profileMods != null) {
+            int modIndex = 0;
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod == null || !mod.optBoolean("enabled", true)) continue;
+                String uriValue = mod.optString("uri", "");
+                String name = mod.optString("name", "");
+                String extension = mod.optString("extension", ModFileInspector.extensionOf(name)).toLowerCase(java.util.Locale.ROOT);
+                if (uriValue.isEmpty() || name.isEmpty() || !adapter.supportsModExtension(extension)) {
+                    toast("An active Chocolate Doom add-on is missing its source or uses an unsupported file type: " + name);
+                    return;
+                }
+                String relative = String.format(java.util.Locale.ROOT, "mods/mod_%03d.%s", modIndex++, extension);
+                try {
+                    stageEntries.add(new StorageRepository.FileEntry(name, relative, Uri.parse(uriValue), false));
+                    stagedModPaths.add(relative);
+                } catch (RuntimeException e) {
+                    toast("An active add-on has an invalid Android file reference: " + name);
+                    return;
+                }
+            }
+        }
+
+        toast("Preparing Chocolate Doom game data and add-ons…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "chocolate-doom", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
+                List<java.io.File> stagedMods = new ArrayList<>();
+                for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
+                EngineLaunchRequest request = new EngineLaunchRequest("chocolate-doom", game.id, session, primaryWad,
+                        stagedMods, profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("Chocolate Doom SDL Activity started. Watch for the game screen or an engine error.");
+                else toast("Chocolate Doom launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchUHexen2Profile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Hexen II profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof UHexen2RuntimeAdapter)) {
+            toast("This profile is not assigned to the uHexen2 runtime.");
+            return;
+        }
+        UHexen2RuntimeStatus runtimeStatus = ((UHexen2RuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("uHexen2 ARM64 runtime is not built and verified: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("uHexen2 archive add-ons are disabled until directory-based mod support is verified.");
+                    return;
+                }
+            }
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Hexen II package signature was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Hexen II package cannot be opened. Re-import the game data folder.");
+            return;
+        }
+
+        boolean portals = "hexen2-portals".equals(game.id);
+        String selectedDirectory = portals ? "portals" : "data1";
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
+        if (sourcePrefix == null) {
+            toast("The Hexen II package must remain beneath a named installation root with data1/ and portals/ folders.");
+            return;
+        }
+        String prefixLower = sourcePrefix.toLowerCase(java.util.Locale.ROOT);
+        java.util.Map<String, StorageRepository.FileEntry> staged = new java.util.LinkedHashMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null) continue;
+            String lower = relative.toLowerCase(java.util.Locale.ROOT);
+            if (!lower.startsWith(prefixLower)) continue;
+            String suffix = lower.substring(prefixLower.length());
+            String target = null;
+            if ("data1/pak0.pak".equals(suffix)) target = "game-incoming/data1/pak0.pak";
+            else if ("data1/pak1.pak".equals(suffix)) target = "game-incoming/data1/pak1.pak";
+            else if (portals && "portals/pak3.pak".equals(suffix)) target = "game-incoming/portals/pak3.pak";
+            if (target != null && !staged.containsKey(target)) {
+                staged.put(target, new StorageRepository.FileEntry(entry.name, target, entry.uri, false));
+            }
+        }
+        if (!staged.containsKey("game-incoming/data1/pak0.pak")
+                || !staged.containsKey("game-incoming/data1/pak1.pak")
+                || (portals && !staged.containsKey("game-incoming/portals/pak3.pak"))) {
+            toast(portals
+                    ? "Portal of Praevus requires data1/pak0.pak, data1/pak1.pak and portals/pak3.pak from the same installation."
+                    : "Registered Hexen II requires both data1/pak0.pak and data1/pak1.pak.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>(staged.values());
+        toast("Preparing Hexen II game data…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "uhexen2", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File pak0 = new java.io.File(session, "game-incoming/data1/pak0.pak");
+                java.io.File primary = portals ? new java.io.File(session, "game-incoming/portals/pak3.pak") : pak0;
+                java.io.File base = portals ? pak0 : null;
+                EngineLaunchRequest request = new EngineLaunchRequest("uhexen2", game.id, session, primary, base,
+                        Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                // The adapter has copied the validated packs into uhexen2-data; remove transient imports.
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("uHexen2 SDL Activity started. Watch for the Hexen II screen or an engine error.");
+                else toast("uHexen2 launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchSeriousSamProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Serious Sam profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof SeriousSamRuntimeAdapter)) {
+            toast("This profile is not assigned to the Serious Sam runtime.");
+            return;
+        }
+        SeriousSamRuntimeStatus runtimeStatus = ((SeriousSamRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Serious Sam ARM64 runtime is not built and verified. See Settings for the missing components.");
+            return;
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Serious Sam Second Encounter GRO package was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry marker = findMatchedGameFile(detection);
+        if (marker == null || marker.uri == null) {
+            toast("The detected Serious Sam package cannot be opened. Re-import the game data folder.");
+            return;
+        }
+        String markerPath = normalizeGamePath(marker.relativePath, marker.name);
+        int slash = markerPath == null ? -1 : markerPath.lastIndexOf('/');
+        String sourcePrefix = slash < 0 ? "" : markerPath.substring(0, slash + 1);
+        if (markerPath == null || !marker.name.equalsIgnoreCase("SE1_00.gro")) {
+            toast("The detected Serious Sam marker file is not SE1_00.gro.");
+            return;
+        }
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.LinkedHashMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            for (String required : com.oagin.app.engine.serioussam.SeriousSamRuntimeSpec.REQUIRED_GAME_FILES) {
+                if (required.equalsIgnoreCase(suffix)) found.put(required, entry);
+            }
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (String required : com.oagin.app.engine.serioussam.SeriousSamRuntimeSpec.REQUIRED_GAME_FILES) {
+            StorageRepository.FileEntry entry = found.get(required);
+            if (entry == null) {
+                toast("Serious Sam install is incomplete. Missing " + required + ". Import all eight GRO files from one installation.");
+                return;
+            }
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + required, entry.uri, false));
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("Serious Sam profile add-ons are not supported by the current Android port. Disable them before launch.");
+                    return;
+                }
+            }
+        }
+        toast("Validating and preparing Serious Sam game archives…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "serioussam", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File primary = new java.io.File(session, "game-incoming/SE1_00.gro");
+                adapter.launch(new EngineLaunchRequest("serioussam", game.id, session, primary,
+                        Collections.emptyList(), profile.optString("name", "Default")));
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("Serious Sam Android Activity started. Watch for the game screen or an engine error.");
+                else toast("Serious Sam launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchFteqwProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected game profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof FteqwRuntimeAdapter)) {
+            toast("This profile is not assigned to the FTEQW runtime.");
+            return;
+        }
+        FteqwRuntimeStatus runtimeStatus = ((FteqwRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("FTEQW runtime is not installed or has not passed verification. See Settings.");
+            return;
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No unambiguous FTEQW game-data signature was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected FTEQW package cannot be opened. Re-import the game data folder.");
+            return;
+        }
+
+        FteqwLaunchPlan plan;
+        try { plan = FteqwLaunchPlan.forGame(game.id); }
+        catch (IOException e) { toast("FTEQW does not support this game: " + safeError(e.getMessage())); return; }
+        String primaryRelative = plan.primaryPackageRelativePath;
+        String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, plan.primaryGameDirectory);
+        if (sourcePrefix == null) {
+            toast("The detected FTEQW package is not inside its expected game directory.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        java.util.Set<String> stagedRelativePaths = new java.util.HashSet<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String targetRelative = remapFteqwGamePath(suffix, plan.dataDirectories);
+            if (targetRelative == null) continue;
+            String staged = "game-incoming/" + targetRelative;
+            if (stagedRelativePaths.add(staged)) {
+                stageEntries.add(new StorageRepository.FileEntry(entry.name, staged, entry.uri, false));
+            }
+        }
+        if (!stagedRelativePaths.contains("game-incoming/" + primaryRelative)) {
+            toast("The primary game package could not be included in the private FTEQW staging set.");
+            return;
+        }
+
+        JSONArray profileMods = profile.optJSONArray("mods");
+        List<String> stagedModPaths = new ArrayList<>();
+        if (profileMods != null) {
+            int modIndex = 0;
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod == null || !mod.optBoolean("enabled", true)) continue;
+                String uriValue = mod.optString("uri", "");
+                String name = mod.optString("name", "");
+                String extension = mod.optString("extension", ModFileInspector.extensionOf(name)).toLowerCase(java.util.Locale.ROOT);
+                if (uriValue.isEmpty() || name.isEmpty() || !adapter.supportsModExtension(extension)) {
+                    toast("An active FTEQW mod is missing its source or uses an unsupported archive type: " + name);
+                    return;
+                }
+                String relative = String.format(java.util.Locale.ROOT, "mods/mod_%03d.%s", modIndex++, extension);
+                try {
+                    stageEntries.add(new StorageRepository.FileEntry(name, relative, Uri.parse(uriValue), false));
+                    stagedModPaths.add(relative);
+                } catch (RuntimeException e) {
+                    toast("An active mod has an invalid Android file reference: " + name);
+                    return;
+                }
+            }
+        }
+
+        toast("Preparing FTEQW game data and active mods…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "fteqw", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File primary = new java.io.File(session, "game-incoming/" + primaryRelative);
+                java.io.File base = null;
+                if (plan.requiresBaseGame) {
+                    base = new java.io.File(session, "game-incoming/" + plan.baseGameDirectories.get(0) + "/pak0.pak");
+                }
+                List<java.io.File> stagedMods = new ArrayList<>();
+                for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
+                EngineLaunchRequest request = new EngineLaunchRequest("fteqw", game.id, session, primary, base,
+                        stagedMods, profile.optString("name", "Default"));
+                adapter.launch(request);
+                // Incoming copies are temporary; the persistent fteqw-data directory retains the imported game files.
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("FTEQW native Activity started. Watch for the game screen or an engine error.");
+                else toast("FTEQW launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchOpenJkProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Jedi Knight profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof OpenJkRuntimeAdapter)) {
+            toast("This profile is not assigned to OpenJK.");
+            return;
+        }
+        OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("OpenJK runtime is not installed or verified: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("OpenJK add-on loading is disabled until the Android fs_game/profile bridge is verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No unambiguous Jedi game-data signature was detected. Import the full GameData folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected Jedi assets0.pk3 cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
+        if (sourcePrefix == null) {
+            toast("The detected Jedi package must be directly inside the game's base/ directory.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length < 2 || !"base".equalsIgnoreCase(parts[0])) continue;
+            boolean unsafe = false;
+            for (String part : parts) {
+                if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
+            }
+            if (unsafe) continue;
+            StringBuilder safeSuffix = new StringBuilder("base");
+            for (int i = 1; i < parts.length; i++) safeSuffix.append('/').append(parts[i]);
+            String stagedPath = "game-incoming/" + safeSuffix;
+            if (seen.add(stagedPath)) {
+                stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
+            }
+        }
+        if (!seen.contains("game-incoming/base/assets0.pk3")) {
+            toast("The required base/assets0.pk3 could not be included in the private staging set.");
+            return;
+        }
+
+        toast("Preparing Jedi Knight game data for OpenJK…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "openjk", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File gameRoot = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(gameRoot, "base/assets0.pk3");
+                EngineLaunchRequest request = new EngineLaunchRequest("openjk", game.id, gameRoot,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("OpenJK Android Activity started. Watch for the game screen or an engine error.");
+                else toast("OpenJK launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private static String xashGameDirectoryName(String gameId) {
+        if ("half-life".equals(gameId)) return "valve";
+        if ("half-life-opfor".equals(gameId)) return "gearbox";
+        if ("half-life-blueshift".equals(gameId)) return "bshift";
+        return null;
+    }
+
+    private void launchIoquake3Profile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Quake III profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof Ioquake3RuntimeAdapter)) {
+            toast("This profile is not assigned to ioquake3.");
+            return;
+        }
+        Ioquake3RuntimeStatus runtimeStatus = ((Ioquake3RuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("ioquake3 runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External ioquake3 mods are not supported by this runtime profile. Disable them before launch.");
+                    return;
+                }
+            }
+        }
+        String selectedDirectory = Ioquake3RuntimeSpec.selectedPackageDirectory(gameId);
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (selectedDirectory == null || detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Quake III PK3 signature was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Quake III PK3 cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
+        if (sourcePrefix == null) {
+            toast("The detected PK3 is not directly inside its expected Quake III game directory.");
+            return;
+        }
+
+        List<String> allowedDirs = new ArrayList<>();
+        if ("openarena".equals(gameId)) {
+            allowedDirs.add("baseoa");
+        } else {
+            allowedDirs.add("baseq3");
+            if ("quake3-team-arena".equals(gameId)) allowedDirs.add("missionpack");
+        }
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length != 2 || parts[0].isEmpty() || parts[1].isEmpty()) continue;
+            String folder = parts[0].toLowerCase(java.util.Locale.ROOT);
+            if (!allowedDirs.contains(folder) || !parts[1].toLowerCase(java.util.Locale.ROOT).endsWith(".pk3")) continue;
+            String key = folder + "/" + parts[1].toLowerCase(java.util.Locale.ROOT);
+            if (found.put(key, entry) != null) {
+                toast("Duplicate or case-colliding ioquake3 PK3 package detected: " + key);
+                return;
+            }
+        }
+        String primaryRelative = selectedDirectory + "/pak0.pk3";
+        if (!found.containsKey(primaryRelative)) {
+            toast("The selected ioquake3 installation is missing " + primaryRelative + ".");
+            return;
+        }
+        if ("quake3-team-arena".equals(gameId) && !found.containsKey("baseq3/pak0.pk3")) {
+            toast("Team Arena requires the original Quake III baseq3/pak0.pk3 package.");
+            return;
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (java.util.Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
+            StorageRepository.FileEntry entry = item.getValue();
+            String path = item.getKey();
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
+        }
+        toast("Preparing Quake III PK3 archives for ioquake3…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "ioquake3", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, primaryRelative);
+                java.io.File baseGame = "quake3-team-arena".equals(game.id)
+                        ? new java.io.File(incoming, "baseq3/pak0.pk3") : null;
+                EngineLaunchRequest request = new EngineLaunchRequest("ioquake3", game.id, incoming,
+                        primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("ioquake3 native Activity started. Watch for the game screen or an engine error.");
+                else toast("ioquake3 launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchDhewm3Profile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected DOOM 3 profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof Dhewm3RuntimeAdapter)) {
+            toast("This profile is not assigned to dhewm3.");
+            return;
+        }
+        Dhewm3RuntimeStatus runtimeStatus = ((Dhewm3RuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("dhewm3 runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External dhewm3 mods are disabled for the offline-only Android runtime.");
+                    return;
+                }
+            }
+        }
+        boolean roe = "doom3-roe".equals(gameId);
+        String selectedDirectory = roe ? "d3xp" : "base";
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No DOOM 3 PK4 signature was detected. Import the full 1.3.1 game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected DOOM 3 PK4 cannot be opened. Re-import the complete game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
+        if (sourcePrefix == null) {
+            toast("The detected PK4 is not directly inside its expected DOOM 3 data directory.");
+            return;
+        }
+        java.util.Set<String> required = new java.util.LinkedHashSet<>();
+        for (int i = 0; i <= 8; i++) required.add(String.format(java.util.Locale.ROOT, "base/pak%03d.pk4", i));
+        if (roe) {
+            required.add("d3xp/pak000.pk4");
+            required.add("d3xp/pak001.pk4");
+        }
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length != 2 || parts[0].isEmpty() || parts[1].isEmpty()) continue;
+            String key = parts[0].toLowerCase(java.util.Locale.ROOT) + "/" + parts[1].toLowerCase(java.util.Locale.ROOT);
+            if (!required.contains(key)) continue;
+            if (found.put(key, entry) != null) {
+                toast("Duplicate or case-colliding DOOM 3 PK4 package detected: " + key);
+                return;
+            }
+        }
+        for (String key : required) {
+            if (!found.containsKey(key)) {
+                toast("The selected installation is incomplete. Missing required package: " + key);
+                return;
+            }
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (String key : required) {
+            StorageRepository.FileEntry entry = found.get(key);
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + key, entry.uri, false));
+        }
+        toast("Preparing DOOM 3 PK4 archives for dhewm3 offline play…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "dhewm3", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, roe ? "d3xp/pak000.pk4" : "base/pak000.pk4");
+                java.io.File baseGame = roe ? new java.io.File(incoming, "base/pak000.pk4") : null;
+                EngineLaunchRequest request = new EngineLaunchRequest("dhewm3", game.id, incoming,
+                        primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("dhewm3 offline single-player Activity started.");
+                else toast("dhewm3 launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchQuakeSpasmProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Quake profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof QuakeSpasmRuntimeAdapter)) {
+            toast("This profile is not assigned to QuakeSpasm.");
+            return;
+        }
+        QuakeSpasmRuntimeStatus runtimeStatus = ((QuakeSpasmRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("QuakeSpasm runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("QuakeSpasm external mods are not supported by this runtime profile. Disable them before launch.");
+                    return;
+                }
+            }
+        }
+        String selectedDirectory = QuakeSpasmRuntimeSpec.gameDirectory(gameId);
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (selectedDirectory == null || detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Quake PAK signature was detected. Import the complete Quake game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Quake PAK cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
+        if (sourcePrefix == null) {
+            toast("The detected PAK is not directly inside its expected Quake game directory.");
+            return;
+        }
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.LinkedHashMap<>();
+        java.util.Set<String> allowed = new java.util.HashSet<>();
+        allowed.add("id1/pak0.pak");
+        allowed.add("id1/pak1.pak");
+        if (!"quake1".equals(gameId)) allowed.add(selectedDirectory + "/pak0.pak");
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length()).toLowerCase(java.util.Locale.ROOT);
+            if (!allowed.contains(suffix)) continue;
+            if (found.put(suffix, entry) != null) {
+                toast("Duplicate or case-colliding Quake package detected: " + suffix);
+                return;
+            }
+        }
+        if (!found.containsKey("id1/pak0.pak")) {
+            toast("Quake base data is incomplete: id1/pak0.pak is required.");
+            return;
+        }
+        if (!"quake1".equals(gameId) && !found.containsKey("id1/pak1.pak")) {
+            toast("The selected Quake mission pack requires the original id1/pak1.pak file.");
+            return;
+        }
+        String selectedPak = "quake1".equals(gameId) ? "id1/pak0.pak" : selectedDirectory + "/pak0.pak";
+        if (!found.containsKey(selectedPak)) {
+            toast("The selected Quake mission-pack PAK could not be staged: " + selectedPak);
+            return;
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (String path : allowed) {
+            StorageRepository.FileEntry entry = found.get(path);
+            if (entry != null) stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
+        }
+        toast("Preparing Quake PAK archives for QuakeSpasm…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "quakespasm", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, selectedPak);
+                java.io.File basePak0 = new java.io.File(incoming, "id1/pak0.pak");
+                EngineLaunchRequest request = new EngineLaunchRequest("quakespasm", game.id, session, primary,
+                        "quake1".equals(game.id) ? null : basePak0, Collections.emptyList(),
+                        profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("QuakeSpasm native Activity started. Watch for the game screen or an engine error.");
+                else toast("QuakeSpasm launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchYamagiProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Quake II profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof YamagiRuntimeAdapter)) {
+            toast("This profile is not assigned to Yamagi Quake II.");
+            return;
+        }
+        YamagiRuntimeStatus runtimeStatus = ((YamagiRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Yamagi Quake II runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External Yamagi mods are not supported by this runtime profile. Disable them before launch.");
+                    return;
+                }
+            }
+        }
+        String selectedDirectory = com.oagin.app.engine.yamagi.YamagiRuntimeSpec.selectedDirectory(gameId);
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (selectedDirectory == null || detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Quake II PAK signature was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Quake II PAK cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
+        if (sourcePrefix == null) {
+            toast("The detected PAK is not directly inside its expected Quake II game directory.");
+            return;
+        }
+
+        java.util.Set<String> allowed = new java.util.LinkedHashSet<>();
+        allowed.add("baseq2/pak0.pak");
+        allowed.add("baseq2/pak1.pak");
+        allowed.add("baseq2/pak2.pak");
+        allowed.add(selectedDirectory + "/pak0.pak");
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length()).toLowerCase(java.util.Locale.ROOT);
+            if (!allowed.contains(suffix)) continue;
+            if (found.put(suffix, entry) != null) {
+                toast("Duplicate or case-colliding Quake II package detected: " + suffix);
+                return;
+            }
+        }
+        for (String required : allowed) {
+            if (!found.containsKey(required)) {
+                toast("The selected Quake II installation is missing " + required + ".");
+                return;
+            }
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (String path : allowed) {
+            StorageRepository.FileEntry entry = found.get(path);
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
+        }
+        toast("Preparing Quake II PAK archives for Yamagi…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "yamagi", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, selectedDirectory + "/pak0.pak");
+                java.io.File basePak0 = new java.io.File(incoming, "baseq2/pak0.pak");
+                EngineLaunchRequest request = new EngineLaunchRequest("yamagi", game.id, incoming, primary,
+                        "quake2".equals(game.id) ? null : basePak0, Collections.emptyList(),
+                        profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("Yamagi Quake II native Activity started.");
+                else toast("Yamagi launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private void launchXash3dProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected GoldSrc game profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof Xash3dRuntimeAdapter)) {
+            toast("This profile is not assigned to Xash3D.");
+            return;
+        }
+        Xash3dRuntimeStatus runtimeStatus = ((Xash3dRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Xash3D runtime is not installed or verified: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("GoldSrc mods require a game/mod directory import. Archive-only profile mods are not supported yet.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No GoldSrc game-data signature was detected. Import the complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected GoldSrc package cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String gameDirectoryName = xashGameDirectoryName(game.id);
+        String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, gameDirectoryName);
+        if (sourcePrefix == null) {
+            toast("The detected package is not directly inside its expected GoldSrc game directory.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length < 2 || !("valve".equalsIgnoreCase(parts[0])
+                    || "gearbox".equalsIgnoreCase(parts[0]) || "bshift".equalsIgnoreCase(parts[0]))) continue;
+            boolean unsafe = false;
+            for (String part : parts) if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
+            if (unsafe) continue;
+            String stagedPath = "game-incoming/" + suffix;
+            if (seen.add(stagedPath)) stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
+        }
+        String requiredPackage = "game-incoming/" + gameDirectoryName + "/pak0.pak";
+        if (!seen.contains(requiredPackage)) {
+            toast("The primary GoldSrc PAK could not be included in the private staging set.");
+            return;
+        }
+
+        toast("Preparing GoldSrc game data for Xash3D…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "xash3d", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File gameRoot = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(gameRoot, gameDirectoryName + "/pak0.pak");
+                EngineLaunchRequest request = new EngineLaunchRequest("xash3d", game.id, gameRoot,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("Xash3D native Activity started. Watch for the game screen or an engine error.");
+                else toast("Xash3D launch failed: " + launchFailure);
+            });
+        });
+    }
+
+    private static String normalizeGamePath(String relativePath, String fallbackName) {
+        String value = relativePath == null || relativePath.trim().isEmpty() ? fallbackName : relativePath;
+        if (value == null) return null;
+        return value.replace('\\', '/').replaceAll("^/+", "");
+    }
+
+    private static String prefixBeforeDirectory(String path, String targetDirectory) {
+        if (path == null || targetDirectory == null) return null;
+        String[] parts = path.split("/", -1);
+        // The detected PAK must be directly inside the expected game folder. Use the
+        // nearest/leaf folder, not an earlier parent that happens to share its name.
+        if (parts.length < 2 || !parts[parts.length - 2].equalsIgnoreCase(targetDirectory)) return null;
+        for (String part : parts) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) return null;
+        }
+        StringBuilder prefix = new StringBuilder();
+        for (int i = 0; i < parts.length - 2; i++) prefix.append(parts[i]).append('/');
+        return prefix.toString();
+    }
+
+    private static String remapFteqwGamePath(String suffix, List<String> allowedDirectories) {
+        if (suffix == null || suffix.isEmpty()) return null;
+        String[] parts = suffix.split("/", -1);
+        if (parts.length < 2) return null;
+        for (String part : parts) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part)
+                    || part.indexOf('\\') >= 0 || part.indexOf(':') >= 0) return null;
+        }
+        for (String allowed : allowedDirectories) {
+            if (parts[0].equalsIgnoreCase(allowed)) {
+                StringBuilder result = new StringBuilder(allowed);
+                for (int j = 1; j < parts.length; j++) result.append('/').append(parts[j]);
+                return result.toString();
+            }
+        }
+        return null;
+    }
+
+    private StorageRepository.FileEntry findMatchedGameFile(GameDetectionResult detection) {
+        for (String matched : detection.matchedFiles) {
+            for (StorageRepository.FileEntry entry : scannedFiles) {
+                if (entry == null || entry.directory) continue;
+                String candidate = entry.relativePath == null || entry.relativePath.isEmpty() ? entry.name : entry.relativePath;
+                if (candidate != null && candidate.equalsIgnoreCase(matched)) return entry;
+            }
+        }
+        return null;
+    }
+
+    private void renderSettings() {
+        addTitle("Settings", "OAgin runtime, storage and compatibility information.");
+        LinearLayout about = card();
+        about.addView(text("PLATFORM REQUIREMENTS", 11, ORANGE, true));
+        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.27", 13, TEXT, false));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8); content.addView(about, lp);
+
+        LinearLayout storageCard = card();
+        storageCard.addView(text("GAME DATA STORAGE", 11, ORANGE, true));
+        Uri tree = storage.getTree();
+        storageCard.addView(text(tree == null ? "No folder selected" : tree.toString(), 11, MUTED, false));
+        Button change = button("SELECT / CHANGE GAME FOLDER", true);
+        change.setOnClickListener(v -> chooseGameFolder());
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, dp(44)); clp.topMargin = dp(10); storageCard.addView(change, clp);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2); slp.topMargin = dp(10); content.addView(storageCard, slp);
+
+        LinearLayout runtime = card();
+        runtime.addView(text("ENGINE INTEGRATION STATUS", 11, ORANGE, true));
+        runtime.addView(text("GZDoom, FTEQW, Xash3D, OpenJK, Chocolate Doom, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi Quake II have engine-specific Android adapters. dhewm3 uses a unique SDL2 SONAME/JNI namespace, static GL4ES over GLES2 and static OpenAL Soft; networking is compiled out, so the profile is offline single-player only. Its ARM64 libraries remain blocked until the pinned NDK build passes ELF and dependency verification.", 12, TEXT, false));
+        EngineAdapter ioquake3 = EngineRegistry.get("ioquake3");
+        if (ioquake3 instanceof Ioquake3RuntimeAdapter) {
+            Ioquake3RuntimeStatus ioqStatus = ((Ioquake3RuntimeAdapter) ioquake3).status();
+            runtime.addView(text("ioquake3 / Quake III Arena / Team Arena / OpenArena · " + (ioqStatus.ready ? "READY" : "SOURCE INTEGRATED / ANDROID ARM64 BUILD PENDING"),
+                    13, ioqStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : ioqStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : ioqStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter dhewm3 = EngineRegistry.get("dhewm3");
+        if (dhewm3 instanceof Dhewm3RuntimeAdapter) {
+            Dhewm3RuntimeStatus doom3Status = ((Dhewm3RuntimeAdapter) dhewm3).status();
+            runtime.addView(text("dhewm3 / DOOM 3 / Resurrection of Evil · " + (doom3Status.ready ? "READY" : "SOURCE INTEGRATED / OFFLINE ARM64 BUILD PENDING"),
+                    13, doom3Status.ready ? GREEN : ORANGE, true));
+            for (String blocker : doom3Status.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : doom3Status.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter quakespasm = EngineRegistry.get("quakespasm");
+        if (quakespasm instanceof QuakeSpasmRuntimeAdapter) {
+            QuakeSpasmRuntimeStatus quakeStatus = ((QuakeSpasmRuntimeAdapter) quakespasm).status();
+            runtime.addView(text("QuakeSpasm · " + (quakeStatus.ready ? "READY" : "SOURCE INTEGRATED / GL4ES AND ARM64 BUILD PENDING"),
+                    13, quakeStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : quakeStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : quakeStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter gzdoom = EngineRegistry.get("gzdoom");
+        if (gzdoom instanceof GzdoomRuntimeAdapter) {
+            GzdoomRuntimeStatus gzStatus = ((GzdoomRuntimeAdapter) gzdoom).status();
+            runtime.addView(text("GZDoom · " + (gzStatus.ready ? "READY" : "NOT INSTALLED"), 13, gzStatus.ready ? GREEN : RED, true));
+            for (String blocker : gzStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : gzStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter xash = EngineRegistry.get("xash3d");
+        if (xash instanceof Xash3dRuntimeAdapter) {
+            Xash3dRuntimeStatus xashStatus = ((Xash3dRuntimeAdapter) xash).status();
+            runtime.addView(text("Xash3D FWGS · " + (xashStatus.ready ? "READY" : "PREPARED / BLOCKED"), 13, xashStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : xashStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : xashStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter fteqw = EngineRegistry.get("fteqw");
+        if (fteqw instanceof FteqwRuntimeAdapter) {
+            FteqwRuntimeStatus fteStatus = ((FteqwRuntimeAdapter) fteqw).status();
+            runtime.addView(text("FTEQW · " + (fteStatus.ready ? "READY" : "NOT INSTALLED / NOT VERIFIED"), 13, fteStatus.ready ? GREEN : RED, true));
+            for (String blocker : fteStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : fteStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter chocolate = EngineRegistry.get("chocolate-doom");
+        if (chocolate instanceof ChocolateDoomRuntimeAdapter) {
+            ChocolateDoomRuntimeStatus chocolateStatus = ((ChocolateDoomRuntimeAdapter) chocolate).status();
+            runtime.addView(text("Chocolate Doom · " + (chocolateStatus.ready ? "READY" : "SOURCE INTEGRATED / ARM64 BUILD PENDING"),
+                    13, chocolateStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : chocolateStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : chocolateStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter uhexen2 = EngineRegistry.get("uhexen2");
+        if (uhexen2 instanceof UHexen2RuntimeAdapter) {
+            UHexen2RuntimeStatus uhexStatus = ((UHexen2RuntimeAdapter) uhexen2).status();
+            runtime.addView(text("uHexen2 / Hammer of Thyrion · " + (uhexStatus.ready ? "READY" : "SOURCE INTEGRATED / SDL2 AND ARM64 BUILD PENDING"),
+                    13, uhexStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : uhexStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : uhexStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter seriousSam = EngineRegistry.get("serioussam");
+        if (seriousSam instanceof SeriousSamRuntimeAdapter) {
+            SeriousSamRuntimeStatus seriousStatus = ((SeriousSamRuntimeAdapter) seriousSam).status();
+            runtime.addView(text("Serious Sam Classic: The Second Encounter · " + (seriousStatus.ready ? "READY" : "SOURCE INTEGRATED / LP64 AND ARM64 BUILD PENDING"),
+                    13, seriousStatus.ready ? GREEN : ORANGE, true));
+            for (String blocker : seriousStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : seriousStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter openjk = EngineRegistry.get("openjk");
+        if (openjk instanceof OpenJkRuntimeAdapter) {
+            OpenJkRuntimeStatus openjkStatus = ((OpenJkRuntimeAdapter) openjk).status();
+            String openjkLabel = !openjkStatus.ready ? "SOURCE INTEGRATED / NATIVE PORT PENDING"
+                    : openjkStatus.androidSdlHostVerified ? "READY · DEVICE TESTED" : "NATIVE BUILD VERIFIED / DEVICE TEST PENDING";
+            runtime.addView(text("OpenJK · " + openjkLabel, 13,
+                    openjkStatus.ready && openjkStatus.androidSdlHostVerified ? GREEN : ORANGE, true));
+            for (String blocker : openjkStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : openjkStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        runtime.addView(text("Other engine families remain catalogued but are not runtime-enabled in this release.", 11, MUTED, false));
+        for (EngineAdapter adapter : EngineRegistry.all().values()) {
+            if (!(adapter instanceof EngineDescriptor)) continue;
+            EngineDescriptor descriptor = (EngineDescriptor) adapter;
+            LinearLayout engineRow = new LinearLayout(this);
+            engineRow.setOrientation(LinearLayout.VERTICAL);
+            engineRow.setPadding(0, dp(8), 0, dp(3));
+            engineRow.addView(text(descriptor.displayName(), 12, TEXT, true));
+            engineRow.addView(text(descriptor.license() + "  ·  Android API " + descriptor.minimumAndroidApi() + "+  ·  Runtime pending", 10, MUTED, false));
+            runtime.addView(engineRow);
+        }
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2); rlp.topMargin = dp(10); content.addView(runtime, rlp);
+
+        LinearLayout legal = card();
+        legal.addView(text("CONTENT & LICENSING", 11, ORANGE, true));
+        legal.addView(text("OAgin does not include commercial game data. Import only game files you are entitled to use. Each engine and mod may have separate source-code, redistribution and asset licensing terms.", 12, MUTED, false));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2); llp.topMargin = dp(10); content.addView(legal, llp);
+    }
+
+    private void addTitle(String title, String subtitle) {
+        content.addView(text(title, 23, TEXT, true));
+        TextView sub = text(subtitle, 12, MUTED, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(4); lp.bottomMargin = dp(12); content.addView(sub, lp);
+    }
+    private void addSectionLabel(String label) {
+        TextView t = text(label, 10, ORANGE, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(18); lp.bottomMargin = dp(7); content.addView(t, lp);
+    }
+    private LinearLayout card() {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(13), dp(12), dp(13), dp(12));
+        box.setBackground(round(PANEL, 14)); return box;
+    }
+    private TextView text(String value, float size, int color, boolean bold) {
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
+    }
+    private Button button(String label, boolean primary) {
+        Button b = new Button(this); b.setText(label); b.setTextSize(10); b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? BG : TEXT);
+        b.setBackground(round(primary ? ORANGE : PANEL_ALT, 11)); return b;
+    }
+    private Button tinyButton(String label) {
+        Button b = new Button(this); b.setText(label); b.setTextSize(16); b.setMinWidth(dp(35)); b.setMinimumWidth(dp(35));
+        b.setPadding(0, 0, 0, 0); b.setTextColor(TEXT); b.setBackground(round(PANEL_ALT, 8)); return b;
+    }
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+    }
+    private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private void chooseGameFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQ_GAME_TREE);
+    }
+    private void chooseDataFiles() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*"); intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQ_DATA_FILES);
+    }
+    private void chooseModFiles(String profileId) {
+        pendingProfileId = profileId;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE); intent.setType("*/*"); intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQ_MOD_FILES);
+    }
+
+    private void chooseModRelink(String profileId, String modId) {
+        pendingRelinkProfileId = profileId;
+        pendingRelinkModId = modId;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQ_MOD_RELINK);
+    }
+
+    private void chooseProfileImport() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent, REQ_PROFILE_IMPORT);
+    }
+
+    private void beginProfileExport(String profileId) {
+        try {
+            pendingExportProfileJson = mods.exportProfile(profileId);
+            JSONObject profile = mods.profile(profileId);
+            String profileName = profile == null ? "profile" : profile.optString("name", "profile");
+            String safeName = profileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safeName.isEmpty()) safeName = "profile";
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, "OAgin_" + safeName + ".oagin-profile.json");
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(intent, REQ_PROFILE_EXPORT);
+        } catch (JSONException e) {
+            pendingExportProfileJson = null;
+            toast("Profile export failed: " + safeError(e.getMessage()));
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null) {
+            if (requestCode == REQ_PROFILE_EXPORT) pendingExportProfileJson = null;
+            if (requestCode == REQ_MOD_RELINK) { pendingRelinkProfileId = null; pendingRelinkModId = null; }
+            return;
+        }
+        if (requestCode == REQ_GAME_TREE && data.getData() != null) {
+            Uri uri = data.getData();
+            if (!persistReadPermission(uri, data.getFlags())) {
+                toast("Folder was not saved: Android did not grant persistent read access.");
+                return;
+            }
+            storage.saveTree(uri);
+            refreshLibrary(true);
+        } else if (requestCode == REQ_DATA_FILES) {
+            List<Uri> uris = collectUris(data);
+            int saved = 0;
+            for (Uri uri : uris) {
+                if (persistReadPermission(uri, data.getFlags())) {
+                    storage.addManualFile(uri);
+                    saved++;
+                }
+            }
+            final int savedCount = saved;
+            refreshLibrary(false);
+            toast("Saved " + savedCount + " of " + uris.size() + " selected file references.");
+        } else if (requestCode == REQ_MOD_FILES) {
+            List<Uri> uris = collectUris(data);
+            final String profileId = pendingProfileId;
+            final String gameId = selectedGameId;
+            GameDefinition selectedDefinition = GameCatalog.byId(gameId);
+            JSONObject activeProfile = mods.profile(profileId);
+            String profileEngineId = activeProfile == null ? selectedDefinition.engineId
+                    : activeProfile.optString("engineId", selectedDefinition.engineId);
+            if (!selectedDefinition.supportsEngine(profileEngineId)) profileEngineId = selectedDefinition.engineId;
+            EngineAdapter engine = EngineRegistry.get(profileEngineId);
+            final List<String> supportedExtensions = engine == null ? Collections.emptyList() : engine.supportedModExtensions();
+            final int permissionFlags = data.getFlags();
+            toast("Checking selected mod files…");
+            executor.execute(() -> {
+                int accepted = 0;
+                int rejected = 0;
+                for (Uri uri : uris) {
+                    if (!persistReadPermission(uri, permissionFlags)) {
+                        rejected++;
+                        continue;
+                    }
+                    StorageRepository.FileEntry entry = storage.describeFile(uri);
+                    ModFileInspector.Inspection inspection = ModFileInspector.inspect(getContentResolver(), uri, entry.name, supportedExtensions);
+                    if (inspection.isAccepted()) {
+                        try {
+                            if (mods.addMod(profileId, entry.name, uri, inspection)) accepted++;
+                            else rejected++;
+                        } catch (JSONException e) { rejected++; }
+                    } else {
+                        rejected++;
+                    }
+                }
+                final int acceptedCount = accepted;
+                final int rejectedCount = rejected;
+                runOnUiThread(() -> {
+                    selectedProfileId = profileId;
+                    renderTab();
+                    toast("Mod import: " + acceptedCount + " accepted, " + rejectedCount + " rejected.");
+                });
+            });
+        } else if (requestCode == REQ_PROFILE_EXPORT && data.getData() != null) {
+            Uri destination = data.getData();
+            String json = pendingExportProfileJson;
+            pendingExportProfileJson = null;
+            executor.execute(() -> {
+                String outcome;
+                try (OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                    if (out == null) throw new IOException("Android could not open the destination document.");
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                    outcome = "Profile backup exported. Source mod files were not copied.";
+                } catch (Exception e) {
+                    outcome = "Profile export failed: " + safeError(e.getMessage());
+                }
+                final String message = outcome;
+                runOnUiThread(() -> toast(message));
+            });
+        } else if (requestCode == REQ_PROFILE_IMPORT && data.getData() != null) {
+            Uri source = data.getData();
+            toast("Reading profile backup…");
+            executor.execute(() -> {
+                JSONObject imported = null;
+                String error = null;
+                try {
+                    String json = readTextDocument(source, MAX_PROFILE_FILE_BYTES);
+                    imported = mods.importProfile(json);
+                } catch (Exception e) {
+                    error = safeError(e.getMessage());
+                }
+                final JSONObject result = imported;
+                final String failure = error;
+                runOnUiThread(() -> {
+                    if (result == null) {
+                        toast("Profile import failed: " + (failure == null ? "Unknown error" : failure));
+                        return;
+                    }
+                    selectedGameId = result.optString("gameId", "doom2");
+                    selectedProfileId = result.optString("id", null);
+                    selectedEngineId = result.optString("engineId", "");
+                    currentTab = "mods";
+                    renderTab();
+                    toast("Profile imported. Relink each mod source before using it.");
+                });
+            });
+        } else if (requestCode == REQ_MOD_RELINK && data.getData() != null) {
+            Uri source = data.getData();
+            String profileId = pendingRelinkProfileId;
+            String modId = pendingRelinkModId;
+            pendingRelinkProfileId = null;
+            pendingRelinkModId = null;
+            JSONObject profile = mods.profile(profileId);
+            String gameId = profile == null ? null : profile.optString("gameId", "");
+            GameDefinition game = GameCatalog.byId(gameId);
+            String engineId = profile == null ? "" : profile.optString("engineId", game == null ? "" : game.engineId);
+            EngineAdapter engine = EngineRegistry.get(engineId);
+            List<String> supported = engine == null ? Collections.emptyList() : engine.supportedModExtensions();
+            final int permissionFlags = data.getFlags();
+            executor.execute(() -> {
+                String message;
+                try {
+                    if (!persistReadPermission(source, permissionFlags)) {
+                        throw new IOException("Android did not grant persistent read access to this file.");
+                    }
+                    StorageRepository.FileEntry entry = storage.describeFile(source);
+                    ModFileInspector.Inspection inspection = ModFileInspector.inspect(getContentResolver(), source, entry.name, supported);
+                    if (!inspection.isAccepted()) {
+                        message = "Source file rejected: " + inspection.message;
+                    } else if (!mods.linkModSource(profileId, modId, source, inspection)) {
+                        message = "Source not linked: filename, extension, recorded size or duplicate-source check failed.";
+                    } else {
+                        message = "Mod source linked and inspected.";
+                    }
+                } catch (Exception e) {
+                    message = "Source link failed: " + safeError(e.getMessage());
+                }
+                final String resultMessage = message;
+                runOnUiThread(() -> { selectedProfileId = profileId; renderTab(); toast(resultMessage); });
+            });
+        }
+    }
+
+    private boolean persistReadPermission(Uri uri, int resultFlags) {
+        if (uri == null || (resultFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) return false;
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return true;
+        } catch (SecurityException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private String readTextDocument(Uri uri, int maxBytes) throws IOException {
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new IOException("Android could not open the selected profile file.");
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count == 0) continue;
+                total += count;
+                if (total > maxBytes) throw new IOException("Profile file exceeds the 1 MB safety limit.");
+                output.write(buffer, 0, count);
+            }
+            try {
+                return StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(output.toByteArray())).toString();
+            } catch (CharacterCodingException e) {
+                throw new IOException("Profile file is not valid UTF-8.", e);
+            }
+        }
+    }
+
+    private static String safeError(String value) {
+        if (value == null || value.trim().isEmpty()) return "operation could not be completed";
+        String clean = value.replaceAll("[\r\n\t]", " ").trim();
+        return clean.length() > 180 ? clean.substring(0, 180) : clean;
+    }
+
+    private List<Uri> collectUris(Intent data) {
+        List<Uri> uris = new ArrayList<>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                Uri uri = data.getClipData().getItemAt(i).getUri(); if (uri != null) uris.add(uri);
+            }
+        } else if (data.getData() != null) uris.add(data.getData());
+        return uris;
+    }
+
+    private void refreshLibrary(boolean showToast) {
+        if (showToast) toast("Scanning game data…");
+        executor.execute(() -> {
+            List<StorageRepository.FileEntry> files = new ArrayList<>();
+            try { files.addAll(storage.scanSavedTree()); } catch (Exception ignored) { }
+            files.addAll(storage.getManualFiles());
+            List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files);
+            Map<String, String> detected = GameCatalog.detect(files);
+            Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
+            for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
+            runOnUiThread(() -> {
+                scannedFiles = files;
+                detectedGames = detected;
+                detectionResults = byId;
+                if ("library".equals(currentTab)) renderTab();
+                if (showToast) toast("Scan complete: " + detectedGames.size() + " game data set(s) detected.");
+            });
+        });
+    }
+
+    private void showGameDetails(GameDefinition game) {
+        boolean found = detectedGames.containsKey(game.id);
+        EngineAdapter engine = EngineRegistry.get(game.engineId);
+        String path = detectedGames.get(game.id);
+        GameDetectionResult detection = detectionResults.get(game.id);
+        String dataStatus = found ? "Signature found (" + path + ")" :
+                (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
+        boolean runtimeAvailable = engine.isRuntimeBundled();
+        String runtimeLabel = runtimeAvailable ? "Available" : ("fteqw".equals(engine.id()) || "gzdoom".equals(engine.id())
+                ? "Integration present; runtime verification pending" : (("serioussam".equals(engine.id()) || "quakespasm".equals(engine.id()))
+                ? "Source integrated; Android ARM64 runtime build pending" : "Not yet integrated"));
+        String message = game.description + "\n\nData: " + dataStatus
+                + "\nEngine: " + engine.displayName() + "\nRuntime: " + runtimeLabel
+                + "\n\n" + (detection == null ? "No scan result." : detection.note)
+                + "\n\nFilename detection is only a preliminary check. The engine must still validate game assets at launch.";
+        new AlertDialog.Builder(this).setTitle(game.title).setMessage(message)
+                .setPositiveButton("MOD PROFILES", (d, w) -> { selectedGameId = game.id; selectedProfileId = null; currentTab = "mods"; renderTab(); })
+                .setNeutralButton("RUNTIME INFO", (d, w) -> {
+                    if (runtimeAvailable) toast("Runtime is installed and passed its readiness checks.");
+                    else if ("fteqw".equals(engine.id())) {
+                        FteqwRuntimeStatus status = ((FteqwRuntimeAdapter) engine).status();
+                        toast("FTEQW is integrated but blocked: " + status.summary());
+                    } else if ("gzdoom".equals(engine.id())) {
+                        toast("GZDoom integration is present but its native runtime has not passed verification.");
+                    } else if ("xash3d".equals(engine.id())) {
+                        toast("Xash3D runtime is not ready: " + ((Xash3dRuntimeAdapter) engine).status().summary());
+                    } else if ("openjk".equals(engine.id())) {
+                        toast("OpenJK Android port is not ready: " + ((OpenJkRuntimeAdapter) engine).status().summary());
+                    } else if ("serioussam".equals(engine.id())) {
+                        toast("Serious Sam runtime is integrated but not ready: " + ((SeriousSamRuntimeAdapter) engine).status().summary());
+                    } else if ("quakespasm".equals(engine.id())) {
+                        toast("QuakeSpasm runtime is integrated but not ready: " + ((QuakeSpasmRuntimeAdapter) engine).status().summary());
+                    } else toast("This engine's Android runtime has not been integrated yet.");
+                }).setNegativeButton("CLOSE", null).show();
+    }
+
+    private void createProfileDialog() {
+        EditText input = new EditText(this); input.setSingleLine(true); input.setHint("Profile name"); input.setText("Default");
+        new AlertDialog.Builder(this).setTitle("Create mod profile").setView(input)
+                .setPositiveButton("CREATE", (d, w) -> {
+                    try { JSONObject profile = mods.createProfile(selectedGameId, input.getText().toString().trim().isEmpty() ? "Default" : input.getText().toString().trim(), selectedEngineId);
+                        selectedProfileId = profile.optString("id"); renderTab();
+                    } catch (JSONException e) { toast("Could not create profile."); }
+                }).setNegativeButton("CANCEL", null).show();
+    }
+    private void chooseProfileDialog() {
+        JSONArray profiles = mods.profilesForGame(selectedGameId);
+        if (profiles.length() == 0) { toast("There are no profiles for this game yet."); return; }
+        String[] names = new String[profiles.length()]; String[] ids = new String[profiles.length()];
+        for (int i = 0; i < profiles.length(); i++) { JSONObject p = profiles.optJSONObject(i); names[i] = p.optString("name"); ids[i] = p.optString("id"); }
+        new AlertDialog.Builder(this).setTitle("Choose profile").setItems(names, (d, which) -> {
+            selectedProfileId = ids[which];
+            JSONObject chosen = mods.profile(selectedProfileId);
+            selectedEngineId = chosen == null ? GameCatalog.byId(selectedGameId).engineId
+                    : chosen.optString("engineId", GameCatalog.byId(selectedGameId).engineId);
+            renderTab();
+        }).show();
+    }
+    private void changeModOrder(String modId, int delta) {
+        try { mods.move(selectedProfileId, modId, delta); renderTab(); } catch (JSONException e) { toast("Could not reorder mod."); }
+    }
+    private void removeMod(String modId) {
+        try { mods.removeMod(selectedProfileId, modId); renderTab(); } catch (JSONException e) { toast("Could not remove mod."); }
+    }
+    private void deleteProfileDialog() {
+        new AlertDialog.Builder(this).setTitle("Delete profile?").setMessage("The profile and its load-order settings will be removed. Original mod files will not be deleted.")
+                .setPositiveButton("DELETE", (d, w) -> { try { mods.deleteProfile(selectedProfileId); selectedProfileId = null; renderTab(); } catch (JSONException e) { toast("Could not delete profile."); } })
+                .setNegativeButton("CANCEL", null).show();
+    }
+
+    private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+    @Override protected void onDestroy() { executor.shutdownNow(); super.onDestroy(); }
+}
