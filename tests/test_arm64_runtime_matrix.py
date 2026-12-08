@@ -97,6 +97,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             source,
         )
         self.assertIn('if len(hashes) == 1:', source)
+        self.assertIn('"libstdc++.so"', source)
 
     def test_strict_matrix_audit_fails_until_all_eleven_engines_have_binaries(self):
         result = subprocess.run(
@@ -239,7 +240,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('return len(loads), decoded_needed, decoded_sonames', verifier)
         self.assertIn('DT_SONAME mismatch', verifier)
         self.assertIn('libXSH2.so', verifier)
+        self.assertIn('"libstdc++.so"', verifier)
+        self.assertIn('meta/system_libs.json', verifier)
+        self.assertIn('Android system-STL stub', verifier)
         self.assertIn('"XSH2"', importer)
+        self.assertLess(build.index('cp "$TMP"/*.so "$DEST"/'), build.index('verify_xash3d_native.sh" "$DEST"'))
 
     def test_gzdoom_import_pipeline_relocates_sdl_java_and_jni_packages(self):
         script = (ROOT / 'scripts/import_gzdoom_runtime.sh').read_text()
