@@ -15,11 +15,11 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
                 "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
                 "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n"
                 "IF(ANDROID)\n"
-                "\tADD_LIBRARY(ftedroid MODULE\n"
-                "\t\t${FTE_ARCH_FILES}\n"
-                "\t\t${FTE_COMMON_FILES}\n"
-                "\t\t${FTE_CLIENT_FILES}\n"
-                "\t)\nENDIF()\n",
+                "\t\tADD_LIBRARY(ftedroid MODULE\n"
+                "\t\t\t${FTE_ARCH_FILES}\n"
+                "\t\t\t${FTE_COMMON_FILES}\n"
+                "\t\t\t${FTE_CLIENT_FILES}\n"
+                "\t\t)\nENDIF()\n",
                 encoding="utf-8",
             )
             (source / "engine/gl/gl_viddroid.c").write_text(
