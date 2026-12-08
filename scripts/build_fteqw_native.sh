@@ -28,6 +28,9 @@ else
 fi
 [[ -f "$SOURCE_DIR/CMakeLists.txt" ]] || { echo "FTEQW source tree not found: $SOURCE_DIR" >&2; exit 3; }
 
+# Patch only the temporary extracted source tree; fail closed if upstream drifted.
+python3 "$ROOT/tools/patch_fteqw_android_source.py" "$SOURCE_DIR"
+
 # Every new native build starts unverified. No launch adapter may consume a stale .so/manifest state.
 python3 - "$MODULE/src/main/assets/fte/oagin-fteqw-runtime.json" <<'PY'
 import json, pathlib, sys
