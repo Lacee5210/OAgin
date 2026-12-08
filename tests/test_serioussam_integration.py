@@ -118,6 +118,13 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotRegex(joined, r"\(ULONG\)\s*&")
         self.assertIn("std::map<BSPNode", joined)
 
+    def test_android_adapter_uses_the_canonical_engine_rotl_implementation(self):
+        adapters = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/AndroidAdapters/commons.cpp")
+        types = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h")
+        self.assertIn("inline ULONG _rotl(ULONG ul, int bits)", types)
+        self.assertIn("_rotl is already defined inline", adapters)
+        self.assertNotRegex(adapters, r"(?:unsigned int|ULONG)\\s+_rotl\\s*\\(")
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
