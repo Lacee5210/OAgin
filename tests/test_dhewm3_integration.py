@@ -102,6 +102,15 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn('EXPECTED_NDK="28.2.13676358"', builder)
         self.assertIn('"-Wl,-z,max-page-size=16384"', patcher)
 
+    def test_android_gl_headers_define_bc7_token_without_claiming_support(self):
+        patcher = self.read("scripts/prepare_dhewm3_source.py")
+        self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", patcher)
+        self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", patcher)
+        self.assertIn("bptcTextureCompressionAvailable capability", patcher)
+        image = self.read("https://github.com/dhewm/dhewm3/neo/renderer/Image_load.cpp") if False else ""
+
+        ))
+
     def test_network_stub_has_no_socket_or_dns_implementation(self):
         manifest = json.loads(self.read("dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"))
         self.assertTrue(manifest["networkingCompiledOut"])
