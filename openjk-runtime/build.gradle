@@ -128,9 +128,12 @@ def verifyOpenJkCxxRuntimeIdentity = tasks.register('verifyOpenJkCxxRuntimeIdent
         if (builtCopies.isEmpty()) {
             throw new GradleException('OpenJK CMake did not emit its expected arm64-v8a libc++_shared.so.')
         }
-        String attestedHash = attested.bytes.digest('SHA-256').encodeHex().toString()
+        def sha256 = { File input ->
+            java.security.MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString()
+        }
+        String attestedHash = sha256(attested)
         builtCopies.each { File built ->
-            String builtHash = built.bytes.digest('SHA-256').encodeHex().toString()
+            String builtHash = sha256(built)
             if (builtHash != attestedHash) {
                 throw new GradleException(
                     "OpenJK CMake libc++_shared.so differs from the attested shared runtime: ${built}; " +
