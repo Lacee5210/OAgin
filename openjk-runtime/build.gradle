@@ -101,50 +101,61 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = false
-            // SDL2 and GL4ES are built as CMake targets for OpenJK linking,
-            // while their pinned JNI copies are the attested APK payloads.
-            // The common libc++ binary is emitted by CMake and also supplied by
-            // the JNI attestation. A pre-merge task verifies their SHA-256 values
-            // are identical before this narrowly scoped pickFirst is allowed.
-            // Keep the entire attested OpenJK runtime inventory as the packaged copy; the CMake outputs are build inputs.\n            pickFirsts += openJkManifest.nativeLibrariesExpected.collect { name -> "**/${name}" }
+            // CMake also emits the same OpenJK SONAMEs that are supplied by the
+            // provenance-verified JNI bundle. Keep the attested copies only after
+            // the pre-merge task proves every duplicate is byte-identical.
+            pickFirsts += openJkManifest.nativeLibrariesExpected.collect { name -> "**/${name}" }
         }
     }
 }
 
 
-// The combined package injects one pinned NDK libc++_shared.so into every runtime.
-// OpenJK also receives the CMake toolchain's copy because ANDROID_STL=c++_shared.
-// Verify byte identity before AGP merges these two inputs; never hide an ABI mismatch.
-def verifyOpenJkCxxRuntimeIdentity = tasks.register('verifyOpenJkCxxRuntimeIdentity') {
+// Verify every OpenJK CMake output that shares a SONAME with the attested JNI
+// inventory. This prevents pickFirst from hiding a real native binary mismatch.
+def verifyOpenJkAttestedNativeLibraryIdentity = tasks.register('verifyOpenJkAttestedNativeLibraryIdentity') {
     dependsOn tasks.matching { task -> task.name.startsWith('buildCMakeDebug') }
     doLast {
-        File attested = file('src/main/jniLibs/arm64-v8a/libc++_shared.so')
-        if (!attested.isFile()) {
-            throw new GradleException("Attested OpenJK libc++_shared.so is missing: ${attested}")
+        File attestedDir = file('src/main/jniLibs/arm64-v8a')
+        if (!attestedDir.isDirectory()) {
+            throw new GradleException("Attested OpenJK JNI directory is missing: ${attestedDir}")
         }
-        def builtCopies = fileTree("${buildDir}/intermediates/cxx/Debug").matching {
-            include '**/obj/arm64-v8a/libc++_shared.so'
-        }.files.sort { it.absolutePath }
-        if (builtCopies.isEmpty()) {
-            throw new GradleException('OpenJK CMake did not emit its expected arm64-v8a libc++_shared.so.')
+        def expected = (openJkManifest.nativeLibrariesExpected as List).collect { it.toString() }.toSet()
+        def builtFiles = fileTree("${buildDir}/intermediates/cxx/Debug").matching {
+            include '**/obj/arm64-v8a/*.so'
+        }.files
+        if (builtFiles.isEmpty()) {
+            throw new GradleException('OpenJK CMake emitted no arm64-v8a native libraries.')
         }
+        def builtByName = builtFiles.groupBy { it.name }
         def sha256 = { File input ->
             java.security.MessageDigest.getInstance('SHA-256').digest(input.bytes).encodeHex().toString()
         }
-        String attestedHash = sha256(attested)
-        builtCopies.each { File built ->
-            String builtHash = sha256(built)
-            if (builtHash != attestedHash) {
-                throw new GradleException(
-                    "OpenJK CMake libc++_shared.so differs from the attested shared runtime: ${built}; " +
-                    "CMake=${builtHash}, attested=${attestedHash}. Use the same pinned NDK."
-                )
+        def missingBuiltCopies = expected.findAll { name -> !(builtByName[name] ?: []).size() }
+        if (!missingBuiltCopies.isEmpty()) {
+            throw new GradleException(
+                "OpenJK CMake did not emit all manifest-declared native libraries: ${missingBuiltCopies.sort().join(', ')}"
+            )
+        }
+        expected.each { String name ->
+            File attested = new File(attestedDir, name)
+            if (!attested.isFile()) {
+                throw new GradleException("Attested OpenJK native library is missing: ${attested}")
+            }
+            String attestedHash = sha256(attested)
+            (builtByName[name] ?: []).each { File built ->
+                String builtHash = sha256(built)
+                if (builtHash != attestedHash) {
+                    throw new GradleException(
+                        "OpenJK CMake ${name} differs from its manifest-backed JNI copy: ${built}; " +
+                        "CMake=${builtHash}, attested=${attestedHash}. Do not merge ambiguous native binaries."
+                    )
+                }
+                println "PASS: OpenJK CMake/JNI ${name} SHA-256 match: ${attestedHash}"
             }
         }
-        println "PASS: OpenJK CMake and attested libc++_shared.so SHA-256 match: ${attestedHash}"
     }
 }
 
 tasks.matching { it.name == 'mergeDebugNativeLibs' }.configureEach {
-    dependsOn verifyOpenJkCxxRuntimeIdentity
+    dependsOn verifyOpenJkAttestedNativeLibraryIdentity
 }
