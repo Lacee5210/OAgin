@@ -233,6 +233,17 @@ endif()'''
     text = text.replace(target_defs_anchor, target_defs_replacement, 1)
     cmake.write_text(text, encoding="utf-8")
 
+    # The upstream D3XP translation unit uses AASFileManager from the compiler
+    # subsystem but unlike the base-game Game_local.cpp omits its declaration
+    # header. The Android monolithic Resurrection of Evil target is not GAME_DLL,
+    # so include the manager definition explicitly for this hard-linked build.
+    d3xp_game_local = source / "neo/d3xp/Game_local.cpp"
+    replace_once(
+        d3xp_game_local,
+        '#include "Game_local.h"',
+        '#include "Game_local.h"\\n#ifndef GAME_DLL\\n#include "tools/compilers/aas/AASFileManager.h"\\n#endif',
+    )
+
     qgl = source / "neo/renderer/qgl.h"
     qtext = qgl.read_text(encoding="utf-8")
     old = '''#ifdef D3_SDL3
