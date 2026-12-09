@@ -51,7 +51,20 @@ bash scripts/build_xash3d_upstream_android.sh
 printf '\n[4/11] OpenJK ARM64 build (pinned NDK 28.2.13676358)\n'
 export ANDROID_NDK_HOME="$NDK_OPENJK"
 export ANDROID_NDK_ROOT="$NDK_OPENJK"
+# OpenJK has the largest C++ translation units in this matrix. Limit its
+# Gradle/CMake fan-out to two workers to reduce peak compiler memory use.
+export CMAKE_BUILD_PARALLEL_LEVEL=2
+export MAKEFLAGS=-j2
+export JOBS=2
+export OAGIN_BUILD_JOBS=2
+export OAGIN_GRADLE_MAX_WORKERS=2
 OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
+# Restore the normal four-worker setting for the remaining engine builds.
+export CMAKE_BUILD_PARALLEL_LEVEL=4
+export MAKEFLAGS=-j4
+export JOBS=4
+export OAGIN_BUILD_JOBS=4
+export OAGIN_GRADLE_MAX_WORKERS=4
 
 printf '\n[5/11] Chocolate Doom / Heretic / Hexen / Strife ARM64 build (SDL2 SONAME libCDSL.so)\n'
 export ANDROID_NDK_HOME="$NDK_R27"
