@@ -464,6 +464,16 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("ClampUp( NormFloatToByte(fGlare), ULONG(255))", source)
         self.assertNotIn("ClampUp( NormFloatToByte(fGlare), 255UL)", source)
 
+    def test_graphics_library_hue_and_direct3d_clamps_use_fixed_width_bounds(self):
+        gfx = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/GfxLibrary.cpp")
+        self.assertIn("Clamp( SLONG((gfx_iHueShift+shd_iHueShift)*255/359), SLONG(0), SLONG(255))", gfx)
+        self.assertIn("Clamp( SLONG((gfx_iHueShift+tex_iHueShift)*255/359), SLONG(0), SLONG(255))", gfx)
+        d3d = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Gfx_Direct3D.cpp")
+        self.assertIn("Clamp( slSize, SLONG(64), SLONG(4096))", d3d)
+        self.assertIn("ClampUp( ctVertices, INDEX(65535))", d3d)
+        self.assertIn("ClampUp( ctIndices, INDEX(65535))", d3d)
+        self.assertIn("Clamp( d3d_iVertexRangeTreshold, INDEX(0), INDEX(9999))", d3d)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
