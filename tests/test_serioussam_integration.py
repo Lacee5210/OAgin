@@ -365,7 +365,7 @@ class SeriousSamIntegrationTests(unittest.TestCase):
             "ClampUp( _slAB, SLONG(127))",
         ):
             self.assertIn(marker, source)
-        self.assertEqual(source.count("SLONG(255))"), 6)
+        self.assertEqual(source.count("ClampUp((colMdlSpec.gfxcol.ub."), 6)
         for legacy in ("0L, 255L", "_slAR, 127L", "_slAG, 127L", "_slAB, 127L", ">> 8, 255L"):
             self.assertNotIn(legacy, source)
 
