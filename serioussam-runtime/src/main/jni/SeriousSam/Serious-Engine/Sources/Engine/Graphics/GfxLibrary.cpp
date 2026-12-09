@@ -788,7 +788,7 @@ extern void UncacheShadows(void)
   gfx_iHueShift    = Clamp(   gfx_iHueShift, INDEX(0), INDEX(359)); 
   shd_iHueShift    = Clamp(   shd_iHueShift, INDEX(0), INDEX(359)); 
   _slShdSaturation = (SLONG)( gfx_fSaturation*shd_fSaturation*256.0f);
-  _slShdHueShift   = Clamp(  (gfx_iHueShift+shd_iHueShift)*255L/359L, 0L, 255L);
+  _slShdHueShift   = Clamp( SLONG((gfx_iHueShift+shd_iHueShift)*255/359), SLONG(0), SLONG(255));
           
   CListHead &lhOriginal = _pGfx->gl_lhCachedShadows;
   // while there is some shadow in main list
@@ -826,7 +826,7 @@ extern void ReloadTextures(void)
   gfx_iHueShift    = Clamp( gfx_iHueShift, INDEX(0), INDEX(359)); 
   tex_iHueShift    = Clamp( tex_iHueShift, INDEX(0), INDEX(359)); 
   _slTexSaturation = (SLONG)( gfx_fSaturation*tex_fSaturation*256.0f);
-  _slTexHueShift   = Clamp(  (gfx_iHueShift+tex_iHueShift)*255L/359L, 0L, 255L);
+  _slTexHueShift   = Clamp( SLONG((gfx_iHueShift+tex_iHueShift)*255/359), SLONG(0), SLONG(255));
 
   // update texture settings
   UpdateTextureSettings();
