@@ -339,6 +339,10 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
     main = source / "neo/sys/linux/main.cpp"
     mtext = main.read_text(encoding="utf-8")
     replace_once(main, '#include "sys/platform.h"', '#include "sys/platform.h"\n#if defined(ANDROID) || defined(__ANDROID__)\n#include <SDL_system.h>\nextern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);\n#endif')
+    # replace_once writes the source file; refresh the in-memory copy before
+    # applying the save-path and entry-point edits, or the final write would
+    # overwrite the new SDL_system include with the stale pre-patch contents.
+    mtext = main.read_text(encoding="utf-8")
     old_save = '''static void SetSavePath()
 {
 	const char* s = getenv("XDG_DATA_HOME");
@@ -464,7 +468,8 @@ def main() -> int:
     if ('extern "C" int SDL_main' not in main_text
             or "SDL_AndroidGetInternalStoragePath" not in main_text
             or 'extern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);' not in main_text
-            or "#include <SDL_system.h>" not in main_text):
+            or "#include <SDL_system.h>" not in main_text
+            or "#if defined(ANDROID) || defined(__ANDROID__)" not in main_text):
         raise RuntimeError("dhewm3 Android SDL_main/save-path/SDL_system include patch is incomplete.")
     if not (source_root / "neo/sys/oagin/android_net_disabled.cpp").is_file():
         raise RuntimeError("Offline network stub is missing.")
