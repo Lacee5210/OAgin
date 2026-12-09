@@ -365,7 +365,10 @@ class SeriousSamIntegrationTests(unittest.TestCase):
             "ClampUp( _slAB, SLONG(127))",
         ):
             self.assertIn(marker, source)
-        self.assertEqual(source.count("ClampUp((colMdlSpec.gfxcol.ub."), 6)
+        specular_clamps = [line for line in source.splitlines() if "ClampUp(" in line and "colMdlSpec.gfxcol.ub." in line]
+        self.assertEqual(len(specular_clamps), 9)
+        for line in specular_clamps:
+            self.assertIn("SLONG(255)", line)
         for legacy in ("0L, 255L", "_slAR, 127L", "_slAG, 127L", "_slAB, 127L", ">> 8, 255L"):
             self.assertNotIn(legacy, source)
 
