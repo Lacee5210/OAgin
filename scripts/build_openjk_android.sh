@@ -43,11 +43,26 @@ cd "$ROOT"
 echo "[OpenJK] Bootstrapping checksum/pin-verified SDL2 and GL4ES sources..."
 bash scripts/bootstrap_openjk_android_dependencies.sh
 
-GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-4}"
+GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 [[ "$GRADLE_WORKERS" =~ ^[1-8]$ ]] || fail "OAGIN_GRADLE_MAX_WORKERS must be an integer from 1 to 8."
 
+# Keep the complete native-build output: the OpenJK compiler stream can be
+# very large, and a truncated Actions log hides the actual terminating error.
+OPENJK_BUILD_LOG="${OAGIN_OPENJK_BUILD_LOG:-$ROOT/openjk-native-build.log}"
+rm -f "$OPENJK_BUILD_LOG"
 echo "[OpenJK] Building ARM64 single-player engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
-bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug
+if bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug >"$OPENJK_BUILD_LOG" 2>&1; then
+  echo "PASS: OpenJK Gradle/CMake native build completed."
+  tail -n 35 "$OPENJK_BUILD_LOG"
+else
+  build_status=$?
+  echo "ERROR: OpenJK Gradle/CMake native build failed with exit code $build_status." >&2
+  echo "---- OpenJK compiler/linker diagnostics ----" >&2
+  grep -nE '(^|[[:space:]])(fatal )?error:|FAILED:|undefined reference|ld\.lld:|CMake Error|ninja: build stopped|BUILD FAILED|FAILURE: Build failed' "$OPENJK_BUILD_LOG" | tail -n 80 >&2 || true
+  echo "---- Last 160 OpenJK build-log lines ----" >&2
+  tail -n 160 "$OPENJK_BUILD_LOG" >&2
+  exit "$build_status"
+fi
 
 EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
