@@ -314,6 +314,15 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("Clamp( _pubDrawBuffer[pixLoc] +iHeight, INDEX(0), INDEX(255))", source)
         self.assertNotIn("Clamp( _pubDrawBuffer[pixLoc] +iHeight, 0L, 255L)", source)
 
+    def test_sound_decoder_and_mixer_clamps_use_slong_bounds(self):
+        base = "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Sound/"
+        decoder = self.read(base + "SoundDecoder.cpp")
+        self.assertIn("ClampDn(pogg->ogg_slSize-slCurrentPos, SLONG(0))", decoder)
+        self.assertNotIn("ClampDn(pogg->ogg_slSize-slCurrentPos, 0L)", decoder)
+        mixer = self.read(base + "SoundMixer.cpp")
+        self.assertIn("Clamp( slSample, SLONG(-0x7FFF), SLONG(0x7FFF))", mixer)
+        self.assertNotIn("Clamp( slSample, -0x7FFFL, +0x7FFFL)", mixer)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
