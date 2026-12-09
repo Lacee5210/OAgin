@@ -434,6 +434,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         ):
             self.assertIn(marker, server)
 
+    def test_fixint_constructors_avoid_lp64_duplicate_overloads(self):
+        header = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Math/FixInt.h")
+        self.assertIn("#include <type_traits>", header)
+        self.assertIn("std::is_same<T, signed int>::value && !std::is_same<T, SLONG>::value", header)
+        self.assertIn("std::is_same<T, unsigned int>::value && !std::is_same<T, ULONG>::value", header)
+        self.assertNotIn("FixInt<iInt, iFrac>(signed int si)", header)
+        self.assertNotIn("FixInt<iInt, iFrac>(unsigned int ui)", header)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
