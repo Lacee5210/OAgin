@@ -143,6 +143,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("ctAnims-1L", anim)
         self.assertNotIn("  0L, pOA0->oa_NumberOfFrames-1L", anim)
 
+
+    def test_console_clamps_use_explicit_32_bit_index_types(self):
+        console = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Console.cpp")
+        self.assertIn("Clamp(con_iLastLines, INDEX(0), INDEX(CONSOLE_MAXLASTLINES))", console)
+        self.assertIn("ClampUp(con_ctLinesPrinted+INDEX(1), con_ctLines)", console)
+        self.assertNotIn("0L, (INDEX)CONSOLE_MAXLASTLINES", console)
+        self.assertNotIn("con_ctLinesPrinted+1L", console)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
