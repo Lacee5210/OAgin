@@ -1,0 +1,299 @@
+name: OAgin Android ARM64 — isolated engine builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Build one engine, or the remaining seven pending engines
+        type: choice
+        required: true
+        default: all-pending
+        options:
+          - all-pending
+          - chocolate-doom
+          - uhexen2
+          - serioussam
+          - quakespasm
+          - ioquake3
+          - dhewm3
+          - yamagi
+  push:
+    branches: [main]
+    paths:
+      - '.oagin-build-engine-matrix'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oagin-arm64-isolated-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  select-engines:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: \${{ steps.select.outputs.matrix }}
+      package: \${{ steps.select.outputs.package }}
+    steps:
+      - name: Select isolated engine jobs
+        id: select
+        env:
+          ENGINE_CHOICE: \${{ github.event.inputs.engine || 'all-pending' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          engines = [
+              {"id":"chocolate-doom","ndk":"27.2.12479018","native_dir":"chocolate-doom-runtime/src/main/jniLibs/arm64-v8a","manifest":"chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json"},
+              {"id":"uhexen2","ndk":"28.2.13676358","native_dir":"uhexen2-runtime/src/main/jniLibs/arm64-v8a","manifest":"uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json"},
+              {"id":"serioussam","ndk":"28.2.13676358","native_dir":"serioussam-runtime/src/main/jniLibs/arm64-v8a","manifest":"serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json"},
+              {"id":"quakespasm","ndk":"28.2.13676358","native_dir":"quakespasm-runtime/src/main/jniLibs/arm64-v8a","manifest":"quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json"},
+              {"id":"ioquake3","ndk":"28.2.13676358","native_dir":"ioquake3-runtime/src/main/jniLibs/arm64-v8a","manifest":"ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json"},
+              {"id":"dhewm3","ndk":"28.2.13676358","native_dir":"dhewm3-runtime/src/main/jniLibs/arm64-v8a","manifest":"dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"},
+              {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"}
+          ]
+          choice = os.environ.get("ENGINE_CHOICE", "all-pending")
+          if choice == "all-pending":
+              selected = engines
+              package = "true"
+          else:
+              selected = [item for item in engines if item["id"] == choice]
+              if len(selected) != 1:
+                  raise SystemExit(f"Unsupported engine selection: {choice}")
+              package = "false"
+          print("matrix=" + json.dumps({"include": selected}, separators=(",", ":")))
+          print("package=" + package)
+          PY
+
+  build-engine:
+    name: Build \${{ matrix.id }} (ARM64)
+    needs: select-engines
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: \${{ fromJSON(needs.select-engines.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OAGIN_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      MAKEFLAGS: -j2
+      JOBS: 2
+      GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx3g
+
+    steps:
+      - name: Checkout complete source and Git LFS objects
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Reclaim unused hosted-runner disk space
+        shell: bash
+        run: |
+          set -euxo pipefail
+          df -h /
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf \
+            "$SDK_ROOT/ndk" \
+            "$SDK_ROOT/system-images" \
+            "$SDK_ROOT/emulator" \
+            "$SDK_ROOT/sources" \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/share/powershell \
+            /usr/share/swift
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          df -h /
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install only the selected engine host dependencies
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git git-lfs curl wget unzip zip p7zip-full \
+            ninja-build pkg-config python3-dev autoconf automake libtool gettext perl \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
+            libpulse-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
+            libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
+          python -m pip install --upgrade pip
+          python -m pip install 'cmake==3.31.6'
+          git lfs install
+          df -h /
+
+      - name: Install only this engine's Android NDK and required SDK platforms
+        shell: bash
+        env:
+          ENGINE_NDK: \${{ matrix.ndk }}
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-29' \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'platform-tools' \
+            "ndk;$ENGINE_NDK"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
+          df -h /
+
+      - name: Build exactly one native engine
+        shell: bash
+        env:
+          ENGINE_ID: \${{ matrix.id }}
+        run: |
+          set -o pipefail
+          bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
+
+      - name: Upload this engine's native libraries, provenance and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-ARM64-\${{ matrix.id }}
+          path: |
+            \${{ matrix.native_dir }}/*.so
+            \${{ matrix.manifest }}
+            engine-\${{ matrix.id }}-build.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  package-arm64-apk:
+    name: Assemble and verify combined ARM64 APK
+    needs: [select-engines, build-engine]
+    if: \${{ needs.select-engines.outputs.package == 'true' && needs.build-engine.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout complete source and Gradle LFS object
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Android packaging tools and one NDK for C++ runtime unification
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'platform-tools' \
+            'ndk;29.0.14206865'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Download four previously verified engine runtimes from run 24
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-0.5.27-ARM64-build-diagnostics
+          run-id: 48264162000
+          github-token: \${{ github.token }}
+          path: previous-engine-runtimes
+
+      - name: Download this run's seven isolated engine artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: OAgin-ARM64-*
+          path: .
+          merge-multiple: true
+
+      - name: Restore previously verified native runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a previous-engine-runtimes/. .
+          test -s fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so
+          test -s gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so
+          test -s xash3d-runtime/src/main/jniLibs/arm64-v8a/libxash.so
+          test -s openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so
+
+      - name: Unify libc++_shared.so and verify the complete eleven-engine matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          python3 scripts/verify_arm64_runtime_matrix.py --require-all
+
+      - name: Assemble the combined ARM64 debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+
+      - name: Verify APK, native engines, dependency closure and 16 KB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          python3 scripts/verify_oagin_arm64_apk.py "$APK"
+          bash scripts/verify_apk_16k.sh "$APK"
+          bash scripts/verify_openjk_apk.sh "$APK"
+          bash scripts/verify_fteqw_apk.sh "$APK"
+          bash scripts/verify_xash3d_apk.sh "$APK"
+          bash scripts/verify_gzdoom_runtime.sh
+          python3 scripts/verify_chocolate_doom_apk.py "$APK"
+          python3 scripts/verify_uhexen2_apk.py "$APK"
+          python3 scripts/verify_serioussam_apk.py "$APK"
+          python3 scripts/verify_quakespasm_native.py --directory quakespasm-runtime/src/main/jniLibs/arm64-v8a --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_quakespasm_apk.py "$APK" --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+
+      - name: Upload verified ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-0.5.27-Android-ARM64-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
