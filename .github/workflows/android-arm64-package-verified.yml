@@ -167,7 +167,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp -a previous-engine-runtimes/. .
+          # Restore only the four older runtime modules. The diagnostics archive
+          # also carries stale manifests for engines rebuilt in this workflow; a
+          # blanket copy would overwrite the fresh provenance downloaded above.
+          for module in fteqw-runtime gzdoom-runtime xash3d-runtime openjk-runtime; do
+            test -d "previous-engine-runtimes/$module" || { echo "Missing previous runtime: $module" >&2; exit 1; }
+            rm -rf "$module"
+            cp -a "previous-engine-runtimes/$module" "$module"
+          done
           for path in \
             fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
             gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
