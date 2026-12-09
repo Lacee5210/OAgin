@@ -201,6 +201,16 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("0L, 9999L", source)
         self.assertNotIn("-9L, +9L", source)
 
+    def test_fog_texture_clamps_use_fixed_width_index_and_slong_types(self):
+        fog = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Fog.cpp")
+        self.assertIn("Clamp( tex_iFogSize, INDEX(4), INDEX(8))", fog)
+        self.assertIn("ClampUp( _fog_fp.fp_iSizeH, INDEX(1)<<tex_iFogSize)", fog)
+        self.assertIn("ClampUp( _fog_fp.fp_iSizeL, INDEX(1)<<tex_iFogSize)", fog)
+        self.assertIn("Clamp( FloatToInt(fT), SLONG(0), SLONG(255))", fog)
+        self.assertNotIn("4L, 8L", fog)
+        self.assertNotIn("1L<<tex_iFogSize", fog)
+        self.assertNotIn("0L, 255L", fog)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
