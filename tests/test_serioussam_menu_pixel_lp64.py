@@ -90,6 +90,32 @@ class SeriousSamMenuPixelLP64Tests(unittest.TestCase):
             source,
         )
 
+    def test_serioussam_fps_limits_use_index_bounds(self) -> None:
+        source = (ROOT / (
+            "serioussam-runtime/src/main/jni/SeriousSam/"
+            "Serious-Engine/Sources/SeriousSam/SeriousSam.cpp"
+        )).read_text(encoding="utf-8")
+        self.assertIn(
+            "sam_iMaxFPSActive   = ClampDn( sam_iMaxFPSActive, INDEX(1));",
+            source,
+        )
+        self.assertIn(
+            "sam_iMaxFPSInactive = ClampDn( sam_iMaxFPSInactive, INDEX(1));",
+            source,
+        )
+        self.assertIn("iMaxFPS = ClampDn(iMaxFPS, INDEX(60));", source)
+
+    def test_variable_list_clamp_uses_index_bounds(self) -> None:
+        source = (ROOT / (
+            "serioussam-runtime/src/main/jni/SeriousSam/"
+            "Serious-Engine/Sources/SeriousSam/VarList.cpp"
+        )).read_text(encoding="utf-8")
+        self.assertIn(
+            "vs_iValue = Clamp(vs_iValue, INDEX(0), INDEX(vs_ctValues-INDEX(1)));",
+            source,
+        )
+        self.assertNotIn("vs_iValue = Clamp(vs_iValue, 0L, vs_ctValues-1L);", source)
+
 
 if __name__ == "__main__":
     unittest.main()
