@@ -12,14 +12,14 @@ permissions:
   actions: read
 
 concurrency:
-  group: oagin-arm64-package-verified-\${{ github.ref }}
+  group: oagin-arm64-package-verified-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   select-artifacts:
     runs-on: ubuntu-24.04
     outputs:
-      runs: \${{ steps.read.outputs.runs }}
+      runs: ${{ steps.read.outputs.runs }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           sudo rm -rf "$SDK_ROOT/ndk" "$SDK_ROOT/system-images" "$SDK_ROOT/emulator" "$SDK_ROOT/sources"
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/share/swift
           sudo apt-get clean
@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -96,63 +96,63 @@ jobs:
         with:
           name: OAgin-0.5.27-ARM64-build-diagnostics
           run-id: 48264162000
-          github-token: \${{ github.token }}
+          github-token: ${{ github.token }}
           path: previous-engine-runtimes
 
       - name: Restore Chocolate Doom
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-chocolate-doom
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).chocolate_doom }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).chocolate_doom }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore uHexen2
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-uhexen2
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).uhexen2 }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).uhexen2 }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore QuakeSpasm
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-quakespasm
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).quakespasm }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).quakespasm }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore ioquake3
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-ioquake3
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).ioquake3 }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).ioquake3 }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore Yamagi Quake II
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-yamagi
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).yamagi }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).yamagi }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore Serious Sam
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-serioussam
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).serioussam }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).serioussam }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore dhewm3
         uses: actions/download-artifact@v4
         with:
           name: OAgin-ARM64-dhewm3
-          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).dhewm3 }}
-          github-token: \${{ github.token }}
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).dhewm3 }}
+          github-token: ${{ github.token }}
           path: .
 
       - name: Restore previous engine payloads and check all native modules
