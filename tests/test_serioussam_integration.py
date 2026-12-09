@@ -347,6 +347,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("Clamp( snd_iInterface, 0L, 2L)", library)
         self.assertNotIn("Clamp( snd_iDevice, -1L, (INDEX)(sl.sl_ctWaveDevices-1))", library)
 
+    def test_entity_clear_to_default_handles_bool_index_alias_safely(self):
+        header = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Entities/EntityProperties.h")
+        self.assertIn("#include <type_traits>", header)
+        self.assertIn("std::is_same<T, BOOL>::value && !std::is_same<T, INDEX>::value", header)
+        self.assertIn("ClearToDefault(INDEX &i) { i = 0; }", header)
+        self.assertNotIn("ClearToDefault(BOOL &b)", header)
+        self.assertIn("ClearToDefault(T &b) { b = FALSE; }", header)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
