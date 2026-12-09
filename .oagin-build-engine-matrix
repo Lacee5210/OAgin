@@ -1,2 +1,2 @@
-engine=serioussam
-reason=fix-depthcheck-index-lp64
+engine=ioquake3
+reason=exclude-optional-mumble-link-for-android
