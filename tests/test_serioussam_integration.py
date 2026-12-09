@@ -391,6 +391,15 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         for legacy in ("0L, 255L", "0L, 3L", "0L, 5L", "0L, +6L", ", 255L)"):
             self.assertNotIn(legacy, layer + render + models)
 
+    def test_zlib_sizes_use_native_uLongf_without_pointer_aliasing(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Network/Compression.cpp")
+        self.assertIn("#include <limits>", source)
+        self.assertEqual(source.count("uLongf zDstSize = static_cast<uLongf>(slDstSize);"), 2)
+        self.assertEqual(source.count("&zDstSize"), 2)
+        self.assertEqual(source.count("static_cast<uLong>(slSrcSize)"), 2)
+        self.assertEqual(source.count("std::numeric_limits<SLONG>::max()"), 2)
+        self.assertNotIn("(ULONG *)&slDstSize", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
