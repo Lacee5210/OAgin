@@ -1,0 +1,217 @@
+name: OAgin Android ARM64 — package verified runtimes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.oagin-engine-artifact-runs.json'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: oagin-arm64-package-verified-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  select-artifacts:
+    runs-on: ubuntu-24.04
+    outputs:
+      runs: \${{ steps.read.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+      - name: Validate seven successful engine run IDs
+        id: read
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, pathlib
+          data = json.loads(pathlib.Path(".oagin-engine-artifact-runs.json").read_text())
+          keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3")
+          for key in keys:
+              if not isinstance(data.get(key), int) or data[key] <= 0:
+                  raise SystemExit(f"Missing successful run ID for {key}")
+          print("runs=" + json.dumps({key:data[key] for key in keys}, separators=(",",":")))
+          PY
+
+  package-arm64-apk:
+    name: Assemble and verify combined ARM64 APK
+    needs: select-artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout complete source and Gradle LFS object
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Reclaim unused hosted-runner disk space
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$SDK_ROOT/ndk" "$SDK_ROOT/system-images" "$SDK_ROOT/emulator" "$SDK_ROOT/sources"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/share/swift
+          sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
+          df -h /
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Android SDK packaging tools and NDK 29
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'ndk;29.0.14206865'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Restore previously verified FTEQW, GZDoom, Xash3D and OpenJK
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-0.5.27-ARM64-build-diagnostics
+          run-id: 48264162000
+          github-token: \${{ github.token }}
+          path: previous-engine-runtimes
+
+      - name: Restore Chocolate Doom
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-chocolate-doom
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).chocolate_doom }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore uHexen2
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-uhexen2
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).uhexen2 }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore QuakeSpasm
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-quakespasm
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).quakespasm }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore ioquake3
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-ioquake3
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).ioquake3 }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore Yamagi Quake II
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-yamagi
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).yamagi }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore Serious Sam
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-serioussam
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).serioussam }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore dhewm3
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-dhewm3
+          run-id: \${{ fromJSON(needs.select-artifacts.outputs.runs).dhewm3 }}
+          github-token: \${{ github.token }}
+          path: .
+
+      - name: Restore previous engine payloads and check all native modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a previous-engine-runtimes/. .
+          for path in \
+            fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
+            xash3d-runtime/src/main/jniLibs/arm64-v8a/libxash.so \
+            openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so \
+            chocolate-doom-runtime/src/main/jniLibs/arm64-v8a/libCDSL.so \
+            uhexen2-runtime/src/main/jniLibs/arm64-v8a/libH2SL.so \
+            quakespasm-runtime/src/main/jniLibs/arm64-v8a/libQS2S.so \
+            ioquake3-runtime/src/main/jniLibs/arm64-v8a/libQ3SL.so \
+            yamagi-runtime/src/main/jniLibs/arm64-v8a/libYQ2S.so \
+            serioussam-runtime/src/main/jniLibs/arm64-v8a/libSeriousSamOagin.so \
+            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so; do
+            test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
+          done
+
+      - name: Unify libc++ and verify full eleven-engine matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          python3 scripts/verify_arm64_runtime_matrix.py --require-all
+
+      - name: Assemble combined ARM64 debug APK
+        shell: bash
+        run: bash ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+
+      - name: Verify APK, engine manifests and 16 KB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_oagin_arm64_apk.py "$APK"
+          bash scripts/verify_apk_16k.sh "$APK"
+          bash scripts/verify_openjk_apk.sh "$APK"
+          bash scripts/verify_fteqw_apk.sh "$APK"
+          bash scripts/verify_xash3d_apk.sh "$APK"
+          bash scripts/verify_gzdoom_runtime.sh
+          python3 scripts/verify_chocolate_doom_apk.py "$APK"
+          python3 scripts/verify_uhexen2_apk.py "$APK"
+          python3 scripts/verify_serioussam_apk.py "$APK"
+          python3 scripts/verify_quakespasm_native.py --directory quakespasm-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
+          python3 scripts/verify_quakespasm_apk.py "$APK" --readelf "$READELF"
+          python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$READELF"
+          python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
+
+      - name: Upload verified ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-0.5.27-Android-ARM64-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
