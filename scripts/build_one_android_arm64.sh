@@ -84,7 +84,25 @@ PY
     bash "$ROOT/scripts/build_ioquake3_android_arm64.sh"
     ;;
   dhewm3)
-    GL4ES_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/gl4es" \
+    LOCK="$ROOT/openjk-runtime/src/main/assets/openjk/native-dependencies.json"
+    GL4ES_COMMIT="$(python3 - "$LOCK" <<'PY'
+import json, pathlib, re, sys
+lock = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+commit = lock.get("gl4es", {}).get("commit", "")
+if not isinstance(commit, str) or re.fullmatch(r"[0-9a-f]{40}", commit) is None:
+    raise SystemExit("Invalid GL4ES commit in the reviewed native-dependencies.json lock.")
+print(commit)
+PY
+)"
+    GL4ES_SOURCE="$ROOT/.cache/gl4es-dhewm3"
+    mkdir -p "$(dirname "$GL4ES_SOURCE")"
+    if [[ ! -d "$GL4ES_SOURCE/.git" ]]; then
+      rm -rf "$GL4ES_SOURCE"
+      git clone --filter=blob:none --no-checkout https://github.com/ptitSeb/gl4es.git "$GL4ES_SOURCE"
+    fi
+    git -C "$GL4ES_SOURCE" fetch --depth 1 origin "$GL4ES_COMMIT"
+    git -C "$GL4ES_SOURCE" checkout --detach "$GL4ES_COMMIT"
+    GL4ES_SOURCE_DIR="$GL4ES_SOURCE" \
       bash "$ROOT/scripts/build_dhewm3_android_arm64.sh"
     ;;
   yamagi)
