@@ -30,6 +30,7 @@ public:
     GD_NORMAL,
     GD_HARD,
     GD_EXTREME,
+    GD_NONE = -100, // sentinel for an unused high-score entry
   };
 
   INDEX sp_ctMaxPlayers;    // maximum number of players in game
