@@ -1,2 +1,2 @@
 engine=serioussam
-reason=retry-after-serioussam-gui-index-clamps
+reason=retry-after-GUI-regression-assertions-fix
