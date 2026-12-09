@@ -1,2 +1,2 @@
-engine=yamagi
-reason=start-yamagi-quake2-arm64-native-build
+engine=serioussam
+reason=retry-after-Windows-only-linker-pragma-guards
