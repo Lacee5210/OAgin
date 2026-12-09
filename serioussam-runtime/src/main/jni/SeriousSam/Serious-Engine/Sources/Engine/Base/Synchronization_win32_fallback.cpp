@@ -2,6 +2,8 @@
 #include "StdH.h"
 #include <Engine/Base/Synchronization_win32_fallback.h>
 #include <pthread.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include <stdio.h>
 
 struct HandlePrivate {
@@ -19,8 +21,9 @@ LONG InterlockedDecrement(LONG volatile *Addend) {
 }
 
 DWORD GetCurrentThreadId() {
-  static_assert(sizeof(pthread_t) == sizeof(DWORD), "");
-  return (DWORD) pthread_self();
+  // pthread_t is 64-bit on Android arm64 and must not be truncated to DWORD.
+  // The Linux kernel thread ID is the correct 32-bit Win32-compatible value.
+  return static_cast<DWORD>(syscall(SYS_gettid));
 }
 
 HANDLE CreateEvent(void *attr, BOOL bManualReset, BOOL initial, LPCSTR lpName) {
