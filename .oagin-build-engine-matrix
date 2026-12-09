@@ -1,2 +1,2 @@
 engine=serioussam
-reason=fix-shader-and-shadowmap-index-clamps
+reason=fix-stereo-and-texture-index-clamps
