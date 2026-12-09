@@ -209,6 +209,7 @@ jobs:
           name: OAgin-0.5.27-ARM64-build-diagnostics
           path: |
             arm64-runtime-matrix-final.txt
+            openjk-native-build.log
             **/src/main/jniLibs/arm64-v8a/*.so
             **/src/main/assets/**/oagin-*-runtime.json
           if-no-files-found: warn
