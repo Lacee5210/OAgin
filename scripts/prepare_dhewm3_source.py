@@ -211,15 +211,24 @@ if(ANDROID)
 	target_link_options(${DHEWM3BINARY} PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384" "-Wl,--no-undefined")
 endif()
 
-if(ANDROID AND D3XP)
-  # HARDLINK_GAME builds the expansion into the main shared library rather than
-  # the separate upstream d3xp module; retain the expansion's required defines.
-  target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)
-endif()
-
 if(MSVC'''
     if text.count(anchor) != 1: raise RuntimeError("CMake target-link insertion anchor changed.")
     text = text.replace(anchor, replacement, 1)
+    target_defs_anchor = '''if(HARDLINK_GAME)
+	set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "${TOOLS_DEFINES}")
+	target_include_directories(${DHEWM3BINARY} PRIVATE ${game_includes})
+else()
+	set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "__DOOM_DLL__;${TOOLS_DEFINES}")
+endif()'''
+    target_defs_replacement = target_defs_anchor + '''
+
+if(ANDROID AND D3XP)
+  # Apply after upstream HARDLINK_GAME properties, which overwrite earlier target definitions.
+  target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)
+endif()'''
+    if text.count(target_defs_anchor) != 1:
+        raise RuntimeError("CMake hardlink compile-definition insertion anchor changed.")
+    text = text.replace(target_defs_anchor, target_defs_replacement, 1)
     cmake.write_text(text, encoding="utf-8")
 
     qgl = source / "neo/renderer/qgl.h"
