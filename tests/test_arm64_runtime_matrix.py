@@ -65,7 +65,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 source = (ROOT / workflow).read_text(encoding='utf-8')
                 self.assertNotIn('cp -a previous-engine-runtimes/. .', source)
-                self.assertIn('def restore_previous_runtime()', source)
+                self.assertIn('restore_previous_runtime() {', source)
                 self.assertIn('rm -rf "$current/src/main/jniLibs/arm64-v8a"', source)
                 self.assertIn('cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"', source)
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
