@@ -76,6 +76,20 @@ class SeriousSamMenuPixelLP64Tests(unittest.TestCase):
             source,
         )
 
+    def test_video_setup_preference_clamp_uses_index_bounds(self) -> None:
+        source = (ROOT / (
+            "serioussam-runtime/src/main/jni/SeriousSam/"
+            "Serious-Engine/Sources/SeriousSam/GLSettings.cpp"
+        )).read_text(encoding="utf-8")
+        self.assertIn(
+            "sam_iVideoSetup = Clamp( sam_iVideoSetup, INDEX(0), INDEX(3));",
+            source,
+        )
+        self.assertNotIn(
+            "sam_iVideoSetup = Clamp( sam_iVideoSetup, 0L, 3L);",
+            source,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
