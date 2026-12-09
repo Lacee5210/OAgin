@@ -129,7 +129,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertIn("pickFirsts += ['**/libGL.so', '**/libOJK2.so', '**/libc++_shared.so']", gradle)
+        self.assertIn("pickFirsts += openJkManifest.nativeLibrariesExpected.collect", gradle)
+        self.assertIn("name -> \"**/${name}\"", gradle)
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
         self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
         for library in ('libGL.so', 'libOJK2.so', 'libc++_shared.so'):
             with self.subTest(library=library):
