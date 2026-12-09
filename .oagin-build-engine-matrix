@@ -1,2 +1,2 @@
-engine=serioussam
-reason=fix-drawport-renderscene-index-clamps
+engine=ioquake3
+reason=fix-multiconfig-output-path
