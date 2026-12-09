@@ -18,6 +18,7 @@ data["nativeBuildCompleted"] = False
 data["native16kAligned"] = False
 data["nativeBuildAbi"] = ""
 data["nativeLibrariesPackaged"] = []
+data["nativeLibrarySha256"] = {}
 path.write_text(json.dumps(data, indent=2) + "\n")
 PYINVALIDATE
 fi
@@ -123,14 +124,27 @@ else
 fi
 
 python3 - "$MANIFEST" "$aligned" "${ALL_LIBS[@]}" <<'PY'
-import json, pathlib, sys
+import hashlib, json, pathlib, sys
 p = pathlib.Path(sys.argv[1])
 data = json.loads(p.read_text())
 verified = (sys.argv[2] == "true")
+library_paths = [pathlib.Path(item) for item in sys.argv[3:]]
+library_names = sorted(item.name for item in library_paths)
+hashes = {
+    item.name: hashlib.sha256(item.read_bytes()).hexdigest()
+    for item in library_paths
+} if verified else {}
+expected = sorted(data.get("nativeLibrariesExpected", []))
+if verified and sorted(hashes) != expected:
+    raise SystemExit(
+        "ERROR: GZDoom SHA-256 inventory does not cover every native library "
+        f"(expected={expected}, actual={sorted(hashes)})."
+    )
 data["native16kAligned"] = verified
 data["nativeBuildCompleted"] = verified
 data["nativeBuildAbi"] = "arm64-v8a" if verified else ""
-data["nativeLibrariesPackaged"] = sorted(pathlib.Path(item).name for item in sys.argv[3:]) if verified else []
+data["nativeLibrariesPackaged"] = library_names if verified else []
+data["nativeLibrarySha256"] = hashes
 p.write_text(json.dumps(data, indent=2) + "\n")
 PY
 if [[ "$aligned" != "true" ]]; then exit 8; fi
