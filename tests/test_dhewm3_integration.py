@@ -107,9 +107,6 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", patcher)
         self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", patcher)
         self.assertIn("bptcTextureCompressionAvailable capability", patcher)
-        image = self.read("https://github.com/dhewm/dhewm3/neo/renderer/Image_load.cpp") if False else ""
-
-        ))
 
     def test_network_stub_has_no_socket_or_dns_implementation(self):
         manifest = json.loads(self.read("dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"))
