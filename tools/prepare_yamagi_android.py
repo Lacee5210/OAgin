@@ -170,7 +170,7 @@ endif() # NOT ANDROID
 if(ANDROID)
 \tset_target_properties(game PROPERTIES PREFIX "lib" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 \t\tRUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release)
-\ttarget_link_options(game PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+\ttarget_link_options(game PRIVATE "-Wl,-soname,libgame.so" "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 endif()''', 1)
 
     # Move game module outside baseq2 on Android; runtime host loads it from nativeLibraryDir.
@@ -213,7 +213,7 @@ target_include_directories(ref_gles3 PRIVATE ${CMAKE_SOURCE_DIR}/src/client/refr
 if(ANDROID)
 \tset_target_properties(ref_gles3 PROPERTIES PREFIX "lib" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release
 \t\tRUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/release)
-\ttarget_link_options(ref_gles3 PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
+\ttarget_link_options(ref_gles3 PRIVATE "-Wl,-soname,libref_gles3.so" "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 endif()
 target_include_directories(ref_gles3 PRIVATE ${CMAKE_SOURCE_DIR}/src/client/refresh/gl3/glad-gles3/include)'''
     if text.count(anchor) != 1:
