@@ -65,13 +65,19 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 source = (ROOT / workflow).read_text(encoding='utf-8')
                 self.assertNotIn('cp -a previous-engine-runtimes/. .', source)
-                self.assertIn(
-                    'for module in fteqw-runtime gzdoom-runtime xash3d-runtime openjk-runtime; do',
-                    source,
-                )
-                self.assertIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-                for module in ('fteqw-runtime', 'gzdoom-runtime', 'xash3d-runtime', 'openjk-runtime'):
-                    self.assertIn(module, source)
+                self.assertIn('def restore_previous_runtime()', source)
+                self.assertIn('rm -rf "$current/src/main/jniLibs/arm64-v8a"', source)
+                self.assertIn('cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"', source)
+                self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
+                self.assertNotIn('rm -rf "$module"', source)
+                self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
+                for manifest in (
+                    'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
+                    'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
+                    'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                    'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
+                ):
+                    self.assertIn(f'restore_previous_runtime {manifest}', source)
 
     def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
         result = subprocess.run(
