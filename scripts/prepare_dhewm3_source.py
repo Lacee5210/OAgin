@@ -267,8 +267,8 @@ if(MSVC'''
     model_md3 = source / "neo/renderer/Model_md3.cpp"
     replace_once(
         model_md3,
-        "        if ( sizeof(md3Triangle_t::indexes[0]) != sizeof(silInfo.indexes[0]) ) {",
-        "        if ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {",
+        "		if ( sizeof(md3Triangle_t::indexes[0]) != sizeof(silInfo.indexes[0]) ) {",
+        "		if ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {",
     )
 
     glimp = source / "neo/sys/glimp.cpp"
