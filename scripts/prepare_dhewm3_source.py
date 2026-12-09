@@ -99,6 +99,18 @@ def replace_once(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+def patch_openal_soft(source: Path) -> None:
+    # NDK 28.2's libc++ range-adaptor operator| fails to instantiate for this
+    # std::span-derived FlexArray. Use its explicit data()/size() iterators;
+    # this has identical fill semantics and does not change the audio backend.
+    auxeffectslot = source / "al/auxeffectslot.cpp"
+    replace_once(
+        auxeffectslot,
+        "    std::ranges::fill(*newarray | std::views::drop(newcount), nullptr);",
+        "    std::fill(newarray->data() + newcount, newarray->data() + newarray->size(), nullptr);",
+    )
+
+
 def patch_upstream(source: Path) -> None:
     cmake = source / "neo/CMakeLists.txt"
     text = cmake.read_text(encoding="utf-8")
@@ -352,6 +364,7 @@ def main() -> int:
     openal = safe_tar(OPENAL_ARCHIVE, work / "deps/openal")
     if sdl.name != "SDL2-2.32.10" or openal.name != "openal-soft-1.25.2":
         raise RuntimeError("Pinned SDL or OpenAL Soft source directory version differs.")
+    patch_openal_soft(openal)
     patch_upstream(source_root)
 
     java_root = sdl / "android-project/app/src/main/java"
