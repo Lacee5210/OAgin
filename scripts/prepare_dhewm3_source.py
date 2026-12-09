@@ -227,6 +227,12 @@ if(MSVC'''
   // OAgin: GL4ES exposes desktop OpenGL headers while translating calls to GLES2.
   #include <GL/gl.h>
   #include <GL/glext.h>
+  // The token is part of desktop GL 4.2 / EXT_texture_compression_bptc.
+  // GLES headers may omit it; the engine still gates BC7 use on the runtime
+  // bptcTextureCompressionAvailable capability before uploading compressed data.
+  #ifndef GL_COMPRESSED_RGBA_BPTC_UNORM
+    #define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C
+  #endif
 #elif defined(D3_SDL3)
   #include <SDL3/SDL_opengl.h>
 #else // SDL1.2 or SDL2
