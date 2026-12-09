@@ -138,7 +138,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
             manifest['nativeLibrarySha256']['libGL.so'],
         )
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
-        self.assertIn('digest != hashes[library]', verifier)
+        self.assertIn('hashes[library] != digest', verifier)
 
     def test_native_dependency_bootstrap_preserves_gl4es_commit_lock(self):
         script = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
