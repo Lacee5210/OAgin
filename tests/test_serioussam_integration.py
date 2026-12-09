@@ -295,13 +295,19 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         for legacy in ("0L, 4L", "5L, 11L", "5L,  9L", "-6L, +6L", "0L, 10L", "4L, 8L"):
             self.assertNotIn(legacy, texture)
 
-    def test_animated_texture_handles_use_pointer_union_member_on_lp64(self):
+    def test_animated_texture_handles_use_distinct_pointer_field_on_lp64(self):
         texture = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.cpp")
-        self.assertEqual(texture.count("td_pulObjects["), 4)
+        self.assertEqual(texture.count("td_pulObjects["), 6)
         self.assertNotIn("((ULONG*)td_ulObject)[", texture)
+        self.assertIn("ulTexObject = td_pulObjects[iFrameNo]", texture)
+        self.assertIn("gfxSetTexture( td_pulObjects[iFr], td_tpLocal)", texture)
+        self.assertIn("(td_ctFrames>1 && td_pulObjects==NULL)", texture)
+        self.assertIn("td_pulObjects = NULL;", texture)
+        self.assertIn("td_ulObject = NONE;", texture)
         header = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.h")
         self.assertIn("ULONG *td_pulObjects;", header)
         self.assertIn("ULONG  td_ulObject;", header)
+        self.assertNotIn("union {", header[header.index("td_ulProbeObject"):header.index("td_pulFrames")])
 
     def test_texture_effects_fire_pixel_clamp_uses_index_bounds(self):
         source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/TextureEffects.cpp")
