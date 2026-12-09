@@ -18,7 +18,7 @@ EXPECTED = {
 }
 ALLOWED_NEEDED = {
     "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libEGL.so",
-    "libGLESv3.so", "libz.so", "libYQ2S.so", "libOpenSLES.so", "libvulkan.so",
+    "libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so", "libz.so", "libYQ2S.so", "libOpenSLES.so", "libvulkan.so",
     "libmediandk.so", "libjnigraphics.so", "libcamera2ndk.so", "libaaudio.so",
     "libnativewindow.so", "libsync.so", "libc++_shared.so",
 }
