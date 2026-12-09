@@ -247,6 +247,9 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("Clamp( iLevel, INDEX(0), _pGfx->gl_iMaxTessellationLevel)", source)
         self.assertNotIn("iMagTex, 0L, 2L", source)
         self.assertNotIn("iMinTex, 1L, 2L", source)
+        self.assertIn("#include <stdint.h>", source)
+        self.assertIn("reinterpret_cast<const void *>(static_cast<uintptr_t>(offset))", source)
+        self.assertNotIn("(void *) offset", source)
 
     def test_graphics_texture_filter_clamp_uses_index_bounds(self):
         source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Graphics.cpp")
