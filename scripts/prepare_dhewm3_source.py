@@ -205,6 +205,7 @@ else()
 endif() # ANDROID shared-library vs desktop executable
 
 if(ANDROID)
+	target_include_directories(${DHEWM3BINARY} PRIVATE "${GL4ES_SOURCE_DIR}/include")
 	target_link_libraries(${DHEWM3BINARY} GL)
 	target_compile_definitions(${DHEWM3BINARY} PRIVATE OAGIN_ANDROID_OFFLINE_ONLY=1)
 	target_link_options(${DHEWM3BINARY} PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384" "-Wl,--no-undefined")
@@ -408,7 +409,7 @@ def main() -> int:
     cmake_text = (source_root / "neo/CMakeLists.txt").read_text(encoding="utf-8")
     glimp_text = (source_root / "neo/sys/glimp.cpp").read_text(encoding="utf-8")
     main_text = (source_root / "neo/sys/linux/main.cpp").read_text(encoding="utf-8")
-    if not all(marker in cmake_text for marker in ("android_net_disabled.cpp", "add_library(${DHEWM3BINARY} SHARED", "OAGIN_OPENAL_SOURCE_DIR", "OAGIN_SDL_SOURCE_DIR")):
+    if not all(marker in cmake_text for marker in ("android_net_disabled.cpp", "add_library(${DHEWM3BINARY} SHARED", "OAGIN_OPENAL_SOURCE_DIR", "OAGIN_SDL_SOURCE_DIR", 'target_include_directories(${DHEWM3BINARY} PRIVATE "${GL4ES_SOURCE_DIR}/include")')):
         raise RuntimeError("dhewm3 CMake Android source preparation did not complete all required patches.")
     if not all(marker in glimp_text for marker in ("initialize_gl4es()", "close_gl4es()", "SDL_GL_CONTEXT_PROFILE_ES")):
         raise RuntimeError("dhewm3 GL4ES/GLES2 renderer patch is incomplete.")
