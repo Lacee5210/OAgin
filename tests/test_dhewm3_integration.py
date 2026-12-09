@@ -104,7 +104,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("ANDROID_PLATFORM=android-29", builder)
         self.assertIn('EXPECTED_NDK="28.2.13676358"', builder)
         self.assertIn('"-Wl,-z,max-page-size=16384"', patcher)
-        self.assertIn("if(ANDROID AND D3XP)", patcher)
+        self.assertIn("if(D3XP)", patcher)
+        self.assertNotIn("if(ANDROID AND D3XP)", patcher)
         self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", patcher)
 
     def test_android_gl_debug_callback_matches_gles_userdata_pointer_type(self):
@@ -152,9 +153,10 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertIn("const GLchar *message, void *userParam )", renderer_init_text)
             self.assertNotIn("const GLchar *message, const void *userParam )", renderer_init_text)
             cmake_android = (pathlib.Path(temp) / "source/dhewm3-master/neo/CMakeLists.txt").read_text(encoding="utf-8")
-            self.assertIn("if(ANDROID AND D3XP)", cmake_android)
+            self.assertIn("if(D3XP)", cmake_android)
+            self.assertNotIn("if(ANDROID AND D3XP)", cmake_android)
             self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", cmake_android)
-            d3xp_definitions = cmake_android.index("if(ANDROID AND D3XP)")
+            d3xp_definitions = cmake_android.index("if(D3XP)")
             hardlink_definitions = cmake_android.index(
                 'set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "${TOOLS_DEFINES}")'
             )
