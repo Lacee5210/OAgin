@@ -944,7 +944,7 @@ void CRenderer::RenderLensFlares(void)
       FLOAT fCenterFactor = (1-fOfCenterFadeFactor);
       FLOAT fGlare = lft.lft_fGlareIntensity*fIntensity
                    * (exp(1.0f/(1.0f+fGlearCompression*fCenterFactor*fCenterFactor)) -1.0f) / (exp(1.0f)-1.0f);
-      ULONG ulGlareA = ClampUp( NormFloatToByte(fGlare), 255UL);
+      ULONG ulGlareA = ClampUp( NormFloatToByte(fGlare), ULONG(255));
       // if there is any relevant glare
       if( ulGlareA>1) {
         // calculate glare color
