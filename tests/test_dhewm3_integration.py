@@ -93,6 +93,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("def patch_openal_soft(source: Path)", patcher)
         self.assertIn("newarray->data() + newcount", patcher)
         self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", patcher)
+        self.assertIn("# applying the save-path and entry-point edits", patcher)
+        self.assertIn('mtext = main.read_text(encoding="utf-8")', patcher)
         for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "target_include_directories(${DHEWM3BINARY} PRIVATE \"${GL4ES_SOURCE_DIR}/include\")", "initialize_gl4es()"):
             self.assertIn(marker, patcher)
         self.assertIn("set(LIBTYPE STATIC", cmake)
