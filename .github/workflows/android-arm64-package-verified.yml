@@ -167,14 +167,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Restore only the four older runtime modules. The diagnostics archive
-          # also carries stale manifests for engines rebuilt in this workflow; a
-          # blanket copy would overwrite the fresh provenance downloaded above.
-          for module in fteqw-runtime gzdoom-runtime xash3d-runtime openjk-runtime; do
-            test -d "previous-engine-runtimes/$module" || { echo "Missing previous runtime: $module" >&2; exit 1; }
-            rm -rf "$module"
-            cp -a "previous-engine-runtimes/$module" "$module"
-          done
+          # Restore only verified native payloads and their matching manifests.
+          # Preserve the current module's build.gradle, Java/Kotlin and C++ source tree.
+          restore_previous_runtime() {
+            local module="$1"
+            local manifest="$2"
+            local previous="previous-engine-runtimes/$module"
+            local current="$module"
+            test -d "$previous/src/main/jniLibs/arm64-v8a" || {
+              echo "Missing previous native payload: $module" >&2; exit 1;
+            }
+            test -s "$previous/$manifest" || {
+              echo "Missing previous provenance manifest: $module/$manifest" >&2; exit 1;
+            }
+            mkdir -p "$current/src/main/jniLibs"
+            rm -rf "$current/src/main/jniLibs/arm64-v8a"
+            cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"
+            mkdir -p "$(dirname "$current/$manifest")"
+            cp -f "$previous/$manifest" "$current/$manifest"
+          }
+          restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json
+          restore_previous_runtime gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json
+          restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
+          restore_previous_runtime openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json
           for path in \
             fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
             gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
