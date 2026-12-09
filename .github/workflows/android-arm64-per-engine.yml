@@ -257,9 +257,9 @@ jobs:
             'platforms;android-36' \
             'build-tools;36.0.0' \
             'platform-tools' \
-            'ndk;29.0.14206865'
-          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+            'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Download four previously verified engine runtimes from run 24
         uses: actions/download-artifact@v4
@@ -312,7 +312,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NDK="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+          NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
           python3 scripts/verify_arm64_runtime_matrix.py --require-all
