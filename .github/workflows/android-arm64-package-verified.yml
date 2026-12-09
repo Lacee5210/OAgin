@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: oagin-arm64-package-verified-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   select-artifacts:
