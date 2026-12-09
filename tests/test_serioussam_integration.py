@@ -459,6 +459,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("_cmiComm.Client_Init_t(ULONG(0));", source)
         self.assertNotIn("_cmiComm.Client_Init_t(0UL);", source)
 
+    def test_render_models_glare_clamp_uses_ulong_bound(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Rendering/RenderModels.cpp")
+        self.assertIn("ClampUp( NormFloatToByte(fGlare), ULONG(255))", source)
+        self.assertNotIn("ClampUp( NormFloatToByte(fGlare), 255UL)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
