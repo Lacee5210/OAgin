@@ -40,6 +40,25 @@ class SeriousSamMenuPixelLP64Tests(unittest.TestCase):
             source,
         )
 
+    def test_network_start_menu_clamps_use_index_bounds(self) -> None:
+        source = (ROOT / (
+            "serioussam-runtime/src/main/jni/SeriousSam/"
+            "Serious-Engine/Sources/SeriousSam/GUI/Menus/MNetworkStart.cpp"
+        )).read_text(encoding="utf-8")
+        self.assertIn(
+            'gm_mgGameType.mg_iSelected = Clamp(_pShell->GetINDEX('
+            '"gam_iStartMode"), INDEX(0), '
+            'INDEX(ctGameTypeRadioTexts - INDEX(1)));',
+            source,
+        )
+        self.assertIn(
+            'gm_mgWaitAllPlayers.mg_iSelected = Clamp(_pShell->GetINDEX('
+            '"gam_bWaitAllPlayers"), INDEX(0), INDEX(1));',
+            source,
+        )
+        self.assertNotIn('"gam_iStartMode"), 0L, ctGameTypeRadioTexts - 1L', source)
+        self.assertNotIn('"gam_bWaitAllPlayers"), 0L, 1L', source)
+
 
 if __name__ == "__main__":
     unittest.main()
