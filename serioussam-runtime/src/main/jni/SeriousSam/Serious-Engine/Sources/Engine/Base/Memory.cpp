@@ -37,13 +37,15 @@ typedef int (__cdecl * _PNH)( size_t );
 /*_CRTIMP _PNH __cdecl _query_new_handler( void );
 _CRTIMP _PNH __cdecl _set_new_handler( _PNH );*/
 
-#ifndef NDEBUG
-// include this for debug version of operator new
-#pragma comment (lib, "msvcrtd.lib")
-#endif
+#if defined(_WIN32)
+  #ifndef NDEBUG
+    // include this for debug version of operator new
+    #pragma comment (lib, "msvcrtd.lib")
+  #endif
 
-// include user32 library (because of message box)
-#pragma comment (lib, "user32.lib")
+  // include user32 library (because of message box)
+  #pragma comment (lib, "user32.lib")
+#endif
 
 // if not enough memory
 int NewHandler(size_t size)
