@@ -45,6 +45,26 @@ def patch_cmake() -> None:
     cmake = YAMAGI / "CMakeLists.txt"
     text = cmake.read_text(encoding="utf-8")
     if "OAGIN_YAMAGI_ANDROID_BEGIN" in text:
+        # The source tree already has the main OAgin Android port. Apply any
+        # subsequent idempotent hardening updates instead of returning early.
+        soname_updates = (
+            (
+                'target_link_options(game PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")',
+                'target_link_options(game PRIVATE "-Wl,-soname,libgame.so" "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")',
+                "libgame.so",
+            ),
+            (
+                'target_link_options(ref_gles3 PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")',
+                'target_link_options(ref_gles3 PRIVATE "-Wl,-soname,libref_gles3.so" "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")',
+                "libref_gles3.so",
+            ),
+        )
+        for old, new, marker in soname_updates:
+            if old in text:
+                text = text.replace(old, new, 1)
+            if new not in text:
+                raise SystemExit(f"Yamagi Android SONAME hardening anchor missing: {marker}")
+        cmake.write_text(text, encoding="utf-8")
         return
 
     old_sdl = '''if (SDL3_SUPPORT)
