@@ -275,6 +275,26 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("sm_iFirstCachedMipLevel-1L", shadow)
         self.assertNotIn("Clamp( shd_iStaticSize, 5L, 8L)", shadow)
 
+    def test_stereo_and_texture_clamps_use_fixed_width_index_bounds(self):
+        base = "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/"
+        stereo = self.read(base + "Stereo.cpp")
+        self.assertIn("Clamp( gfx_iStereoOffset, INDEX(-100), INDEX(100))", stereo)
+        self.assertNotIn("-100L, +100L", stereo)
+        texture = self.read(base + "Texture.cpp")
+        expected = (
+            "Clamp( iTC, INDEX(0), INDEX(4))",
+            "Clamp( tex_iNormalSize,    INDEX(5), INDEX(11))",
+            "Clamp( tex_iAnimationSize, INDEX(5), INDEX(9))",
+            "Clamp( tex_iFiltering, INDEX(-6), INDEX(6))",
+            "Clamp( tex_iDithering, INDEX(0), INDEX(10))",
+            "Clamp( tex_iEffectSize, INDEX(4), INDEX(8))",
+            "Clamp( tex_iEffectFiltering, INDEX(-6), INDEX(6))",
+        )
+        for marker in expected:
+            self.assertIn(marker, texture)
+        for legacy in ("0L, 4L", "5L, 11L", "5L,  9L", "-6L, +6L", "0L, 10L", "4L, 8L"):
+            self.assertNotIn(legacy, texture)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
