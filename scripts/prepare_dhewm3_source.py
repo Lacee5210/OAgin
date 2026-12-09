@@ -222,8 +222,10 @@ else()
 endif()'''
     target_defs_replacement = target_defs_anchor + '''
 
-if(ANDROID AND D3XP)
-  # Apply after upstream HARDLINK_GAME properties, which overwrite earlier target definitions.
+if(D3XP)
+  # The D3XP hard-linked core compiles neo/d3xp/Game_local.cpp, whose interface
+  # implementations are guarded by _D3XP. Apply after upstream target properties
+  # so the Resurrection of Evil core cannot become an abstract idGameLocal.
   target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)
 endif()'''
     if text.count(target_defs_anchor) != 1:
