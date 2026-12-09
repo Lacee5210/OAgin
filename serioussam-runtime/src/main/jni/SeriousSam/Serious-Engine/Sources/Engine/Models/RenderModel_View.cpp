@@ -3268,9 +3268,9 @@ specMipLoop:
     const COLOR colS = AdjustColor( rm.rm_pmdModelData->md_colSpecular, _slTexHueShift, _slTexSaturation);
     colMdlSpec.gfxcol.ul.abgr  = ByteSwap(colS);
     colMdlSpec.AttenuateRGB( (rm.rm_colBlend&CT_AMASK)>>CT_ASHIFT);
-    colMdlSpec.gfxcol.ub.r = ClampUp( (colMdlSpec.gfxcol.ub.r *_slLR)>>8, 255L);
-    colMdlSpec.gfxcol.ub.g = ClampUp( (colMdlSpec.gfxcol.ub.g *_slLG)>>8, 255L);
-    colMdlSpec.gfxcol.ub.b = ClampUp( (colMdlSpec.gfxcol.ub.b *_slLB)>>8, 255L);
+    colMdlSpec.gfxcol.ub.r = ClampUp( (colMdlSpec.gfxcol.ub.r *_slLR)>>8, SLONG(255));
+    colMdlSpec.gfxcol.ub.g = ClampUp( (colMdlSpec.gfxcol.ub.g *_slLG)>>8, SLONG(255));
+    colMdlSpec.gfxcol.ub.b = ClampUp( (colMdlSpec.gfxcol.ub.b *_slLB)>>8, SLONG(255));
 
     // for each specular surface in current mip model
 #if not(ARRAYBUFFER_OPT)
