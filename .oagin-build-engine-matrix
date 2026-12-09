@@ -1,2 +1,2 @@
 engine=serioussam
-reason=retry-after-entitiesmp-hud-particle-lp64-fixes
+reason=retry-after-player-render-flags-pointer-width-fix
