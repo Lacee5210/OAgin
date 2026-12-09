@@ -65,10 +65,11 @@ public:
   ULONG td_ulInternalFormat;    // format in which texture will be uploaded
   CTimerValue td_tvLastDrawn;   // timer for probing
   ULONG td_ulProbeObject;
-  union {
-    ULONG  td_ulObject;
-    ULONG *td_pulObjects;
-  };
+  // Keep the single-texture GL name and animated texture-name array
+  // separate. They cannot share a union on LP64: ULONG is 32-bit while
+  // td_pulObjects is a 64-bit pointer on Android ARM64.
+  ULONG  td_ulObject;
+  ULONG *td_pulObjects;
   ULONG *td_pulFrames;          // all frames with their mip-maps and private palettes
   UBYTE *td_pubBuffer1, *td_pubBuffer2;       // buffers for effect textures
   PIX td_pixBufferWidth, td_pixBufferHeight;  // effect buffer dimensions
