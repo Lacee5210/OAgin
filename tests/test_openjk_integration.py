@@ -132,7 +132,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("pickFirsts += openJkManifest.nativeLibrariesExpected.collect", gradle)
         self.assertIn("name -> \"**/${name}\"", gradle)
         self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
-        self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
+        self.assertIn('provenance-verified JNI bundle', gradle)
         for library in manifest['nativeLibrariesExpected']:
             with self.subTest(library=library):
                 binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
