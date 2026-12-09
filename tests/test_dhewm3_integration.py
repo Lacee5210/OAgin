@@ -91,6 +91,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         cmake = self.read("dhewm3-runtime/src/main/cpp/oagin_android_dependencies.cmake")
         builder = self.read("scripts/build_dhewm3_android_arm64.sh")
         for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "initialize_gl4es()"):
+        self.assertIn("def patch_openal_soft(source: Path)", patcher)
+        self.assertIn("newarray->data() + newcount", patcher)
             self.assertIn(marker, patcher)
         self.assertIn("set(LIBTYPE STATIC", cmake)
         self.assertIn("set(STATICLIB ON", cmake)
@@ -109,6 +111,10 @@ class Dhewm3IntegrationTests(unittest.TestCase):
                                      "--work-dir", temp, "--verify-only"],
                                     cwd=ROOT, text=True, capture_output=True, timeout=90)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            openal_aux = pathlib.Path(temp) / "deps/openal/openal-soft-1.25.2/al/auxeffectslot.cpp"
+            openal_text = openal_aux.read_text(encoding="utf-8")
+            self.assertIn("std::fill(newarray->data() + newcount, newarray->data() + newarray->size(), nullptr);", openal_text)
+            self.assertNotIn("std::ranges::fill(*newarray | std::views::drop(newcount)", openal_text)
             stub = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/oagin/android_net_disabled.cpp"
             text = stub.read_text(encoding="utf-8")
             self.assertIn("Sys_InitNetworking(void) { }", text)
