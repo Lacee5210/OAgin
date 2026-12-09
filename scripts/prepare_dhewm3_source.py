@@ -241,6 +241,26 @@ if(MSVC'''
     if qtext.count(old) != 1: raise RuntimeError("qgl.h OpenGL include anchor changed.")
     qgl.write_text(qtext.replace(old, new), encoding="utf-8")
 
+    # Image_load.cpp uses the unsuffixed BPTC token but does not include qgl.h.
+    # Define the enum token in this translation unit as well. This is only a
+    # compile-time declaration: runtime uploads remain gated by the upstream
+    # bptcTextureCompressionAvailable capability check.
+    image_load = source / "neo/renderer/Image_load.cpp"
+    image_load_text = image_load.read_text(encoding="utf-8")
+    image_anchor = '#include "renderer/Image.h"'
+    image_replacement = '''#include "renderer/Image.h"
+
+#if defined(__ANDROID__) && !defined(GL_COMPRESSED_RGBA_BPTC_UNORM)
+  #ifdef GL_COMPRESSED_RGBA_BPTC_UNORM_ARB
+    #define GL_COMPRESSED_RGBA_BPTC_UNORM GL_COMPRESSED_RGBA_BPTC_UNORM_ARB
+  #else
+    #define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C
+  #endif
+#endif'''
+    if image_load_text.count(image_anchor) != 1:
+        raise RuntimeError("Image_load.cpp BPTC compatibility patch anchor changed.")
+    image_load.write_text(image_load_text.replace(image_anchor, image_replacement, 1), encoding="utf-8")
+
     glimp = source / "neo/sys/glimp.cpp"
     gtext = glimp.read_text(encoding="utf-8")
     gtext = gtext.replace('#include "sys/sys_sdl.h"', '#include "sys/sys_sdl.h"\n#ifdef __ANDROID__\n#include <gl4esinit.h>\n#endif', 1)
