@@ -189,6 +189,18 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("0L", fog)
         self.assertNotIn("1L", fog)
 
+    def test_drawport_renderscene_clamps_use_fixed_width_types(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/DrawPort_RenderScene.cpp")
+        for channel in ("R", "G", "B"):
+            self.assertIn(f"ClampUp( ((ULONG)ub{channel})<<1, static_cast<ULONG>(255))", source)
+        self.assertIn("Clamp( ogl_iMaxBurstSize, INDEX(0), INDEX(9999))", source)
+        self.assertIn("Clamp( d3d_iMaxBurstSize, INDEX(0), INDEX(9999))", source)
+        self.assertIn("Clamp( wld_iDetailRemovingBias, INDEX(-9), INDEX(9))", source)
+        self.assertIn("Clamp( gap_iUseTextureUnits, INDEX(1), ctMaxUsableTexUnits)", source)
+        self.assertNotIn("255UL", source)
+        self.assertNotIn("0L, 9999L", source)
+        self.assertNotIn("-9L, +9L", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
