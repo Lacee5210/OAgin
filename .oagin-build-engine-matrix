@@ -1,2 +1,2 @@
-engine=serioussam
-reason=fix-fog-texture-clamp-types
+engine=dhewm3
+reason=patch-both-openal-thread-guards
