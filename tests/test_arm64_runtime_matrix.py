@@ -57,6 +57,22 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             path = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
             self.assertTrue(path.is_file(), library)
 
+    def test_apk_packaging_restores_only_previous_runtime_payloads_without_overwriting_fresh_manifests(self):
+        for workflow in (
+            '.github/workflows/android-arm64-per-engine.yml',
+            '.github/workflows/android-arm64-package-verified.yml',
+        ):
+            with self.subTest(workflow=workflow):
+                source = (ROOT / workflow).read_text(encoding='utf-8')
+                self.assertNotIn('cp -a previous-engine-runtimes/. .', source)
+                self.assertIn(
+                    'for module in fteqw-runtime gzdoom-runtime xash3d-runtime openjk-runtime; do',
+                    source,
+                )
+                self.assertIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
+                for module in ('fteqw-runtime', 'gzdoom-runtime', 'xash3d-runtime', 'openjk-runtime'):
+                    self.assertIn(module, source)
+
     def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
