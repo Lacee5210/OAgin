@@ -1,2 +1,2 @@
 engine=serioussam
-reason=retry-after-GUI-regression-assertions-fix
+reason=retry-after-highscore-enum-sentinel-fix
