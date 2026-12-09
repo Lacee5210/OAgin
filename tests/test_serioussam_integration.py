@@ -248,6 +248,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("iMagTex, 0L, 2L", source)
         self.assertNotIn("iMinTex, 1L, 2L", source)
 
+    def test_graphics_texture_filter_clamp_uses_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Graphics.cpp")
+        self.assertIn("iFilter = Clamp( iFilter, INDEX(-6), INDEX(6));", source)
+        self.assertNotIn("iFilter = Clamp( iFilter, -6L, 6L);", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
