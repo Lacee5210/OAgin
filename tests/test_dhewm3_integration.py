@@ -154,6 +154,15 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             cmake_android = (pathlib.Path(temp) / "source/dhewm3-master/neo/CMakeLists.txt").read_text(encoding="utf-8")
             self.assertIn("if(ANDROID AND D3XP)", cmake_android)
             self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", cmake_android)
+            d3xp_definitions = cmake_android.index("if(ANDROID AND D3XP)")
+            hardlink_definitions = cmake_android.index(
+                'set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "${TOOLS_DEFINES}")'
+            )
+            roe_fallback_definitions = cmake_android.index(
+                'set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "__DOOM_DLL__;${TOOLS_DEFINES}")'
+            )
+            self.assertGreater(d3xp_definitions, hardlink_definitions)
+            self.assertGreater(d3xp_definitions, roe_fallback_definitions)
             main_cpp = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/linux/main.cpp"
             main_cpp_text = main_cpp.read_text(encoding="utf-8")
             self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", main_cpp_text)
