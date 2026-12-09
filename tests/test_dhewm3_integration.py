@@ -104,6 +104,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("ANDROID_PLATFORM=android-29", builder)
         self.assertIn('EXPECTED_NDK="28.2.13676358"', builder)
         self.assertIn('"-Wl,-z,max-page-size=16384"', patcher)
+        self.assertIn("if(ANDROID AND D3XP)", patcher)
+        self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", patcher)
 
     def test_android_gl_debug_callback_matches_gles_userdata_pointer_type(self):
         patcher = self.read("scripts/prepare_dhewm3_source.py")
@@ -149,6 +151,9 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertIn('R_CheckExtension( "GL_ARB_texture_compression_bptc" )', renderer_init_text)
             self.assertIn("const GLchar *message, void *userParam )", renderer_init_text)
             self.assertNotIn("const GLchar *message, const void *userParam )", renderer_init_text)
+            cmake_android = (pathlib.Path(temp) / "source/dhewm3-master/neo/CMakeLists.txt").read_text(encoding="utf-8")
+            self.assertIn("if(ANDROID AND D3XP)", cmake_android)
+            self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", cmake_android)
             main_cpp = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/linux/main.cpp"
             main_cpp_text = main_cpp.read_text(encoding="utf-8")
             self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", main_cpp_text)
