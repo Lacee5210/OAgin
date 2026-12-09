@@ -133,7 +133,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("name -> \"**/${name}\"", gradle)
         self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
         self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
-        for library in ('libGL.so', 'libOJK2.so', 'libc++_shared.so'):
+        for library in manifest['nativeLibrariesExpected']:
             with self.subTest(library=library):
                 binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
                 self.assertIn(library, manifest['nativeLibrariesExpected'])
@@ -151,6 +151,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("dependsOn tasks.matching { task -> task.name.startsWith('buildCMakeDebug') }", gradle)
         self.assertIn("tasks.matching { it.name == 'mergeDebugNativeLibs' }.configureEach", gradle)
         self.assertIn("MessageDigest.getInstance('SHA-256')", gradle)
+        self.assertIn("openJkManifest.nativeLibrariesExpected.collect", gradle)
+        self.assertIn("expected.each { String name ->", gradle)
+        self.assertIn("builtByName[name]", gradle)
+        self.assertIn("missingBuiltCopies", gradle)
         self.assertIn("builtHash != attestedHash", gradle)
         self.assertIn("'ndk;28.2.13676358'", workflow)
         self.assertIn("NDK=\"$ANDROID_SDK_ROOT/ndk/28.2.13676358\"", workflow)
