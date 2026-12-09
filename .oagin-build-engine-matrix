@@ -1,2 +1,2 @@
 engine=serioussam
-reason=fix-graphics-texture-filter-index-clamp
+reason=retry-after-index-clamp-type-correction
