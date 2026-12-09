@@ -140,7 +140,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertIn('R_CheckExtension( "GL_ARB_texture_compression_bptc" )', renderer_init_text)
             model_md3 = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/Model_md3.cpp"
             model_md3_text = model_md3.read_text(encoding="utf-8")
-            self.assertIn("sizeof(int) != sizeof(silInfo.indexes[0])", model_md3_text)
+            self.assertIn("\\t\\tif ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {", model_md3_text)
             self.assertNotIn("sizeof(md3Triangle_t::indexes[0])", model_md3_text)
             stub = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/oagin/android_net_disabled.cpp"
             text = stub.read_text(encoding="utf-8")
