@@ -126,6 +126,23 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("unsigned int _rotl(", adapters)
         self.assertNotIn("ULONG _rotl(", adapters)
 
+    def test_lp64_stream_operators_do_not_duplicate_bool_and_slong(self):
+        stream = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Stream.h")
+        self.assertIn("operator>>(SLONG &sl)", stream)
+        self.assertIn("operator<<(const SLONG &sl)", stream)
+        self.assertNotIn("operator>>(BOOL", stream)
+        self.assertNotIn("operator<<(const BOOL", stream)
+        self.assertIn("BOOL aliases the 32-bit SLONG type on Android", stream)
+
+    def test_animation_clamp_arguments_use_matching_32_bit_types(self):
+        anim = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Anim.cpp")
+        self.assertIn("ClampUp(aoOther.ao_iCurrentAnim, ctAnims-INDEX(1))", anim)
+        self.assertIn("ClampUp(aoOther.ao_iLastAnim, ctAnims-INDEX(1))", anim)
+        self.assertIn("Clamp(SLONG(fFrameNow), SLONG(0), SLONG(pOA0->oa_NumberOfFrames-1))", anim)
+        self.assertIn("Clamp(iFrameNext, INDEX(0), INDEX(pOA0->oa_NumberOfFrames-1))", anim)
+        self.assertNotIn("ctAnims-1L", anim)
+        self.assertNotIn("  0L, pOA0->oa_NumberOfFrames-1L", anim)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
