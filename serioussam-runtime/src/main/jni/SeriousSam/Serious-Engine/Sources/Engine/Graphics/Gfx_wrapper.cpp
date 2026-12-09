@@ -20,6 +20,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 
 #include <Engine/Graphics/GfxProfile.h>
 #include <Engine/Base/Statistics_Internal.h>
+#include <stdint.h>
 
 //#include <d3dx8math.h>
 //#pragma comment(lib, "d3dx8.lib")
@@ -937,7 +938,7 @@ void gfxDisableVertexAttribArray(ULONG index) {
 }
 
 void gfxVertexAttribPointer(ULONG attribPointer, ULONG size, ULONG stride, ULONG offset) {
-  glVertexAttribPointer(attribPointer, size, GL_FLOAT, GL_FALSE, stride, (void *) offset);
+  glVertexAttribPointer(attribPointer, size, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<const void *>(static_cast<uintptr_t>(offset)));
   gles_adapter::syncError();
 }
 
