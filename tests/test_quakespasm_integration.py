@@ -108,6 +108,8 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         self.assertIn('set(STATICLIB ON', cmake)
         self.assertIn('set(NOEGL ON', cmake)
         self.assertIn('set(NO_INIT_CONSTRUCTOR ON', cmake)
+        self.assertIn('list(TRANSFORM QUAKESPASM_SOURCES PREPEND "${QUAKE_DIR}/")', cmake)
+        self.assertLess(cmake.index('list(TRANSFORM QUAKESPASM_SOURCES PREPEND'), cmake.index('add_library(quakespasm SHARED'))
         self.assertIn('add_library(quakespasm SHARED', cmake)
         self.assertIn('target_link_libraries(quakespasm PRIVATE', cmake)
         self.assertIn('-Wl,-z,max-page-size=16384', cmake)
