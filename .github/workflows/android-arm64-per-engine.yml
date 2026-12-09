@@ -128,6 +128,14 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Run project regression suite before native compilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q app scripts tools tests
+          python3 -m unittest discover -s tests -v
+          find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
       - name: Install only the selected engine host dependencies
         shell: bash
         run: |
