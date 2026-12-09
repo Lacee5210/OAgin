@@ -99,6 +99,11 @@ android {
     }
 
     packaging {
-        jniLibs { useLegacyPackaging = false }
+        jniLibs {
+            useLegacyPackaging = false
+            // GL4ES is also built as a CMake target for OpenJK renderer linking.
+            // Keep the attested, pinned jniLibs binary as the single packaged SONAME.
+            pickFirsts += ['**/libGL.so']
+        }
     }
 }
