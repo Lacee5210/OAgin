@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN_ACTIVITY = ROOT / "app/src/main/java/com/oagin/app/MainActivity.java"
+
+
+class MainActivityRuntimeInfoTests(unittest.TestCase):
+    def test_runtime_info_routes_every_integrated_engine_adapter(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        helper_start = source.index("private String runtimeStatusMessage(EngineAdapter engine)")
+        helper_end = source.index("\n    private void showGameDetails", helper_start)
+        helper = source[helper_start:helper_end]
+        for adapter in (
+            "GzdoomRuntimeAdapter",
+            "FteqwRuntimeAdapter",
+            "Xash3dRuntimeAdapter",
+            "OpenJkRuntimeAdapter",
+            "ChocolateDoomRuntimeAdapter",
+            "UHexen2RuntimeAdapter",
+            "SeriousSamRuntimeAdapter",
+            "QuakeSpasmRuntimeAdapter",
+            "Ioquake3RuntimeAdapter",
+            "Dhewm3RuntimeAdapter",
+            "YamagiRuntimeAdapter",
+        ):
+            with self.subTest(adapter=adapter):
+                self.assertIn(f"instanceof {adapter}", helper)
+                self.assertIn("status().summary()", helper)
+
+    def test_catalogue_only_engines_are_not_reported_as_unintegrated_adapters(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("engine instanceof EngineDescriptor", source)
+        self.assertIn("Catalogued only; Android runtime is not integrated", source)
+        self.assertIn("Engine adapter integrated; ARM64 runtime verification pending", source)
+
+    def test_game_details_and_runtime_info_button_share_the_same_status_source(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(engine)', source)
+        self.assertIn('.setNeutralButton("RUNTIME INFO", (d, w) -> toast(runtimeStatusMessage(engine)))', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
