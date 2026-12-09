@@ -42,7 +42,18 @@ class SeriousSamWindowsLinkerPragmaTests(unittest.TestCase):
             "Serious-Engine/Sources/Engine/Light/LayerMixer.cpp"
         )).read_text(encoding="utf-8")
         start = source.index("void SwapEndianess(T &var)")
-        end = source.index("\\n}", start) + 2
+        open_brace = source.index("{", start)
+        depth = 0
+        end = None
+        for position in range(open_brace, len(source)):
+            if source[position] == "{":
+                depth += 1
+            elif source[position] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = position + 1
+                    break
+        self.assertIsNotNone(end, "SwapEndianess function has no closing brace")
         body = source[start:end]
         self.assertIn(
             "const unsigned char tmpByte = varArray[sizeof(var) - 1 - i];",
