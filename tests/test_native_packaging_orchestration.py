@@ -21,6 +21,18 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("libc++_shared.so", importer)
         self.assertIn("libc++_shared.so", verifier)
 
+    def test_gzdoom_verifier_attests_each_library_hash_before_apk_assembly(self):
+        verifier = (ROOT / "scripts/verify_gzdoom_runtime.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        self.assertIn('data["nativeLibrarySha256"] = {}', verifier)
+        self.assertIn("hashlib.sha256(item.read_bytes()).hexdigest()", verifier)
+        self.assertIn('data["nativeLibrarySha256"] = hashes', verifier)
+        self.assertIn("sorted(hashes) != expected", verifier)
+        prebuild = workflow.index("name: Attest GZDoom native library hashes before APK merge")
+        assemble = workflow.index("name: Assemble combined ARM64 debug APK")
+        self.assertLess(prebuild, assemble)
+        self.assertIn("run: bash scripts/verify_gzdoom_runtime.sh", workflow[prebuild:assemble])
+
     def test_xash3d_helper_scripts_are_invoked_through_bash(self):
         builder = (ROOT / "scripts/build_xash3d_upstream_android.sh").read_text(encoding="utf-8")
         self.assertIn('bash "$ROOT/scripts/verify_xash3d_source.sh"', builder)
