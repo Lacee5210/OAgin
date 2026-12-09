@@ -36,6 +36,21 @@ class SeriousSamWindowsLinkerPragmaTests(unittest.TestCase):
         )
         self.assertIn(expected, source)
 
+    def test_endian_byte_swap_does_not_depend_on_hidden_std_swap(self) -> None:
+        source = (ROOT / (
+            "serioussam-runtime/src/main/jni/SeriousSam/"
+            "Serious-Engine/Sources/Engine/Light/LayerMixer.cpp"
+        )).read_text(encoding="utf-8")
+        start = source.index("void SwapEndianess(T &var)")
+        end = source.index("\\n}", start) + 2
+        body = source[start:end]
+        self.assertIn(
+            "const unsigned char tmpByte = varArray[sizeof(var) - 1 - i];",
+            body,
+        )
+        self.assertIn("varArray[i] = tmpByte;", body)
+        self.assertNotIn("std::swap", body)
+
 
 if __name__ == "__main__":
     unittest.main()
