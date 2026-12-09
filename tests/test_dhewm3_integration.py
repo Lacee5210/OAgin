@@ -115,6 +115,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             openal_text = openal_aux.read_text(encoding="utf-8")
             self.assertIn("std::fill(newarray->data() + newcount, newarray->data() + newarray->size(), nullptr);", openal_text)
             self.assertNotIn("std::ranges::fill(*newarray | std::views::drop(newcount)", openal_text)
+            openal_threads = (pathlib.Path(temp) / "deps/openal/openal-soft-1.25.2/common/althreads.h").read_text(encoding="utf-8")
+            self.assertIn("#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)", openal_threads)
             stub = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/oagin/android_net_disabled.cpp"
             text = stub.read_text(encoding="utf-8")
             self.assertIn("Sys_InitNetworking(void) { }", text)
