@@ -131,7 +131,7 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
     # entry so the POSIX shm_open implementation is not compiled on Android.
     client_text = client.read_text(encoding="utf-8")
     list_start = client_text.find("set(CLIENT_SOURCES")
-    list_end = client_text.find("\\n)", list_start)
+    list_end = client_text.find("\n)", list_start)
     if list_start < 0 or list_end < 0:
         raise RuntimeError("ioquake3 CLIENT_SOURCES block not found; refusing to alter Mumble sources.")
     list_end += 2
