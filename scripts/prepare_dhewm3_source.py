@@ -261,6 +261,16 @@ if(MSVC'''
         raise RuntimeError("Image_load.cpp BPTC compatibility patch anchor changed.")
     image_load.write_text(image_load_text.replace(image_anchor, image_replacement, 1), encoding="utf-8")
 
+    # A member array cannot be named through the type in sizeof (Clang rejects
+    # md3Triangle_t::indexes[0]). md3Triangle_t declares its elements as int,
+    # so sizeof(int) is the same compile-time comparison and is valid C++11.
+    model_md3 = source / "neo/renderer/Model_md3.cpp"
+    replace_once(
+        model_md3,
+        "        if ( sizeof(md3Triangle_t::indexes[0]) != sizeof(silInfo.indexes[0]) ) {",
+        "        if ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {",
+    )
+
     glimp = source / "neo/sys/glimp.cpp"
     gtext = glimp.read_text(encoding="utf-8")
     gtext = gtext.replace('#include "sys/sys_sdl.h"', '#include "sys/sys_sdl.h"\n#ifdef __ANDROID__\n#include <gl4esinit.h>\n#endif', 1)
@@ -437,6 +447,7 @@ def main() -> int:
     main_text = (source_root / "neo/sys/linux/main.cpp").read_text(encoding="utf-8")
     image_load_text = (source_root / "neo/renderer/Image_load.cpp").read_text(encoding="utf-8")
     renderer_init_text = (source_root / "neo/renderer/RenderSystem_init.cpp").read_text(encoding="utf-8")
+    model_md3_text = (source_root / "neo/renderer/Model_md3.cpp").read_text(encoding="utf-8")
     if not all(marker in cmake_text for marker in ("android_net_disabled.cpp", "add_library(${DHEWM3BINARY} SHARED", "OAGIN_OPENAL_SOURCE_DIR", "OAGIN_SDL_SOURCE_DIR", 'target_include_directories(${DHEWM3BINARY} PRIVATE "${GL4ES_SOURCE_DIR}/include")')):
         raise RuntimeError("dhewm3 CMake Android source preparation did not complete all required patches.")
     if not all(marker in glimp_text for marker in ("initialize_gl4es()", "close_gl4es()", "SDL_GL_CONTEXT_PROFILE_ES")):
@@ -454,8 +465,12 @@ def main() -> int:
         raise RuntimeError("Android Image_load.cpp BC7 enum fallback or runtime capability guard is incomplete.")
     if 'R_CheckExtension( "GL_ARB_texture_compression_bptc" )' not in renderer_init_text:
         raise RuntimeError("dhewm3 BC7 runtime extension detection changed; refusing unsafe fallback.")
+    if "sizeof(int) != sizeof(silInfo.indexes[0])" not in model_md3_text:
+        raise RuntimeError("dhewm3 Model_md3.cpp C++11 member-size comparison patch is missing.")
+    if "sizeof(md3Triangle_t::indexes[0])" in model_md3_text:
+        raise RuntimeError("dhewm3 Model_md3.cpp still uses the invalid non-static member-size expression.")
     if args.verify_only:
-        print("PASS: dhewm3 1.5.5, SDL2 2.32.10 and OpenAL Soft 1.25.2 pinned sources verified; Android CMake, SDL JNI, GLES2/GL4ES, BC7 enum fallback with runtime capability gating, app storage and offline network patches applied.")
+        print("PASS: dhewm3 1.5.5, SDL2 2.32.10 and OpenAL Soft 1.25.2 pinned sources verified; Android CMake, SDL JNI, GLES2/GL4ES, BC7 enum fallback with runtime capability gating, MD3 C++11 sizeof fix, app storage and offline network patches applied.")
     else:
         print(f"Prepared source: {source_root}\nSDL source: {sdl}\nOpenAL Soft source: {openal}")
     return 0
