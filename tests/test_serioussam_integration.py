@@ -400,6 +400,25 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertEqual(source.count("std::numeric_limits<SLONG>::max()"), 2)
         self.assertNotIn("(ULONG *)&slDstSize", source)
 
+    def test_terrain_and_ska_clamps_use_native_index_and_slong_bounds(self):
+        terrain = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Terrain/Terrain.cpp")
+        self.assertIn("ClampDn(iNewWidth-iOldWidth,INDEX(0))", terrain)
+        self.assertIn("ClampDn(iOldWidth-iNewWidth,INDEX(0))", terrain)
+        self.assertIn("ClampDn( ptdSrc->GetPixWidth() /iTiling, PIX(1))", terrain)
+        self.assertIn("Clamp(psi->si_pixShadowU,PIX(0),GetShadingMapWidth()-PIX(2))", terrain)
+        editing = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Terrain/TerrainEditing.cpp")
+        self.assertIn("Clamp(rcExtract.rc_iLeft   , INDEX(0), ptrTerrain->tr_pixHeightMapWidth)", editing)
+        self.assertEqual(editing.count("Clamp(pixY,PIX(0),pixMaxHeight-PIX(1))"), 3)
+        self.assertEqual(editing.count("Clamp(pixX,PIX(0),pixMaxWidth-PIX(1))"), 3)
+        terrain_misc = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Terrain/TerrainMisc.cpp")
+        self.assertEqual(terrain_misc.count("SLONG(255))"), 6)
+        self.assertEqual(terrain_misc.count("SLONG(127))"), 3)
+        ska_model = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Ska/ModelInstance.cpp")
+        self.assertEqual(ska_model.count("Clamp(iCollisionBox, INDEX(0), mi_cbAABox.Count()-INDEX(1))"), 2)
+        ska_render = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Ska/RMRender.cpp")
+        self.assertIn("ClampUp(iCurentFrame+INDEX(1),an.an_iFrames-INDEX(1))", ska_render)
+        self.assertIn("ClampUp(iPosFrameIndex+INDEX(1),be.be_apPos.Count()-INDEX(1))", ska_render)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
