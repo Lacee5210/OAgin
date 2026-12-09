@@ -126,6 +126,20 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
 
+    def test_gradle_picks_the_attested_gl4es_library_when_cmake_emits_the_same_soname(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        gl4es_binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so'
+        self.assertIn("pickFirsts += ['**/libGL.so']", gradle)
+        self.assertIn('Keep the attested, pinned jniLibs binary as the single packaged SONAME.', gradle)
+        self.assertIn('libGL.so', manifest['nativeLibrariesExpected'])
+        self.assertEqual(
+            hashlib.sha256(gl4es_binary.read_bytes()).hexdigest(),
+            manifest['nativeLibrarySha256']['libGL.so'],
+        )
+        verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
+        self.assertIn('digest != hashes[library]', verifier)
+
     def test_native_dependency_bootstrap_preserves_gl4es_commit_lock(self):
         script = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
         self.assertIn('LOCKED_GL4ES_COMMIT', script)
