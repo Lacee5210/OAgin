@@ -653,5 +653,12 @@ class SeriousSamIntegrationTests(unittest.TestCase):
             self.assertNotIn(legacy, server_list)
         self.assertNotIn("Clamp(mg_iSelected, 0L, mg_ctTexts - 1L)", trigger)
 
+
+    def test_high_score_difficulty_sentinel_switches_on_integer(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/SeriousSam/GUI/Components/MGHighScore.cpp")
+        self.assertIn("switch ((INDEX)_pGame->gm_ahseHighScores[i].hse_gdDifficulty)", source)
+        self.assertIn("case -100:", source)
+        self.assertNotIn("case (CSessionProperties::GameDifficulty) - 100:", source)
+
 if __name__ == "__main__":
     unittest.main()
