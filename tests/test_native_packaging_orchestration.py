@@ -39,6 +39,21 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertNotIn('subprocess.run([str(ROOT / "scripts/verify_xash3d_source.sh")]', provenance)
         self.assertNotIn('subprocess.run([str(ROOT / "scripts/verify_xash3d_native.sh")]', provenance)
 
+    def test_verified_package_workflow_does_not_overlay_stale_runtime_manifests(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        self.assertNotIn("cp -a previous-engine-runtimes/. .", workflow)
+        restore_step = workflow.split(
+            "name: Restore previous engine payloads and check all native modules", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', restore_step)
+        for module, manifest in (
+            ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
+            ("gzdoom-runtime", "src/main/assets/oagin-gzdoom-runtime.json"),
+            ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
+            ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
+        ):
+            self.assertIn(f"restore_previous_runtime {module} {manifest}", restore_step)
+
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
         import sys
