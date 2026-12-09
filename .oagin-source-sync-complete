@@ -18,3 +18,4 @@ workflow_retry=xash3d-ndk-metadata-path-and-test-sync-1
 workflow_retry=xash3d-provenance-bash-execution-fix-1
 workflow_retry=serioussam-rotl-duplicate-and-chocolate-cxx-runtime-unification-1
 workflow_retry=serioussam-rotl-literal-regression-test-and-arm64-rebuild-1
+workflow_retry=serioussam-lp64-stream-bool-and-index-clamp-fix-1
