@@ -88,6 +88,8 @@ class Ioquake3IntegrationTests(unittest.TestCase):
             self.assertIn('${CLIENT_LIBRARY_SOURCES}', client_cmake)
             self.assertIn("${SOURCE_DIR}/client/libmumblelink.c", client_cmake)
             self.assertIn('add_library(${CLIENT_BINARY} SHARED', (source / 'cmake/client.cmake').read_text())
+            for config in ('DEBUG', 'RELEASE', 'RELWITHDEBINFO', 'MINSIZEREL'):
+                self.assertIn(f'LIBRARY_OUTPUT_DIRECTORY_{config} "${{OAGIN_NATIVE_OUTPUT_DIR}}"', client_cmake)
             self.assertIn('OUTPUT_NAME "Q3SL"', (source / 'cmake/libraries/sdl.cmake').read_text())
             self.assertIn('SDL_GL_CONTEXT_PROFILE_ES', (sdl / 'include/SDL_video.h').read_text())
             self.assertIn('com_oagin_ioquake3_sdl', (sdl / 'src/core/android/SDL_android.c').read_text())
