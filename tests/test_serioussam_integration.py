@@ -526,6 +526,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         for legacy in ("ClampDn(0L, ctMessages-", "Clamp(_iWantedFirstMessageOnScreen, 0L", "_pixSizeJ*2L", "_vpixMouse(1), 0L", "_vpixMouse(2), 0L"):
             self.assertNotIn(legacy, source)
 
+    def test_console_scroll_clamps_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/GameMP/Console.cpp")
+        self.assertEqual(source.count("ClampDn( con_iFirstLine, INDEX(1))"), 2)
+        self.assertNotIn("ClampDn( con_iFirstLine, 1L)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
