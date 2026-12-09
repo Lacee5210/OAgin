@@ -419,6 +419,21 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("ClampUp(iCurentFrame+INDEX(1),an.an_iFrames-INDEX(1))", ska_render)
         self.assertIn("ClampUp(iPosFrameIndex+INDEX(1),be.be_apPos.Count()-INDEX(1))", ska_render)
 
+    def test_network_module_clamps_use_index_bounds(self):
+        player = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Network/PlayerSource.cpp")
+        self.assertIn("Clamp(cli_iSendBehind, INDEX(0), INDEX(3))", player)
+        server = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Network/Server.cpp")
+        for marker in (
+            "Clamp(ctMinBytes, INDEX(0), INDEX(1000))",
+            "Clamp(ctMaxBytes, INDEX(0), INDEX(1000))",
+            "ClampDn(INDEX(srv_fServerStep), INDEX(1))",
+            "ClampDn(net_iVIPReserve-GetVIPPlayersCount(), INDEX(0))",
+            "ClampDn(net_iVIPReserve-GetVIPClientsCount(), INDEX(0))",
+            "ClampDn(ctMaxAllowedPlayers-ctMaxAllowedVIPPlayers, INDEX(0))",
+            "ClampDn(ctMaxAllowedClients-ctMaxAllowedVIPClients, INDEX(0))",
+        ):
+            self.assertIn(marker, server)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
