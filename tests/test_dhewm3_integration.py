@@ -102,6 +102,12 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn('EXPECTED_NDK="28.2.13676358"', builder)
         self.assertIn('"-Wl,-z,max-page-size=16384"', patcher)
 
+    def test_android_gl_debug_callback_matches_gles_userdata_pointer_type(self):
+        patcher = self.read("scripts/prepare_dhewm3_source.py")
+        self.assertIn('renderer_init = source / "neo/renderer/RenderSystem_init.cpp"', patcher)
+        self.assertIn('"              const GLchar *message, const void *userParam )"', patcher)
+        self.assertIn('"              const GLchar *message, void *userParam )"', patcher)
+
     def test_android_gl_headers_define_bc7_token_without_claiming_support(self):
         patcher = self.read("scripts/prepare_dhewm3_source.py")
         self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", patcher)
@@ -138,6 +144,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             renderer_init = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/RenderSystem_init.cpp"
             renderer_init_text = renderer_init.read_text(encoding="utf-8")
             self.assertIn('R_CheckExtension( "GL_ARB_texture_compression_bptc" )', renderer_init_text)
+            self.assertIn("const GLchar *message, void *userParam )", renderer_init_text)
+            self.assertNotIn("const GLchar *message, const void *userParam )", renderer_init_text)
             model_md3 = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/Model_md3.cpp"
             model_md3_text = model_md3.read_text(encoding="utf-8")
             self.assertIn("\t\tif ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {", model_md3_text)
