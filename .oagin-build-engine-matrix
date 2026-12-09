@@ -1,2 +1,2 @@
-engine=serioussam
-reason=fix-lp64-clamp-literal
+engine=quakespasm
+reason=fix-cmake-source-paths
