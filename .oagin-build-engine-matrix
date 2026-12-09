@@ -1,2 +1,3 @@
 engine=dhewm3
-reason=retry-after-AASFileManager-include-and-D3XP-test-fixes
+reason=retry-after-explicit-default-visible-SDL-main-export
+revision=2
