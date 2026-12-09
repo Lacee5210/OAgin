@@ -149,6 +149,13 @@ public class GameCatalogTest {
         assertTrue(openjk.supportedModExtensions().isEmpty());
     }
 
+    @Test public void seriousSamDescriptionDoesNotReportTheNativeBuildAsPending() {
+        GameDefinition seriousSam = GameCatalog.byId("serioussam-se2");
+        assertTrue(seriousSam.description.contains("all eight GRO packages"));
+        assertTrue(seriousSam.description.contains("bundled ARM64 manifest"));
+        assertFalse(seriousSam.description.toLowerCase().contains("pending"));
+    }
+
     @Test public void registersSeriousSamAsSourceOnlyAndDoesNotClaimRuntimeReady() {
         List<StorageRepository.FileEntry> files = Arrays.asList(
                 new StorageRepository.FileEntry("SE1_00.gro", "Serious Sam/SE1_00.gro", null, false));
