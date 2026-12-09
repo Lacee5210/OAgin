@@ -124,6 +124,10 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             openal_threads = (pathlib.Path(temp) / "deps/openal/openal-soft-1.25.2/common/althreads.h").read_text(encoding="utf-8")
             self.assertIn("#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)", openal_threads)
             self.assertEqual(openal_threads.count("#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)"), 2)
+            qgl = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/qgl.h"
+            qgl_text = qgl.read_text(encoding="utf-8")
+            self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", qgl_text)
+            self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", qgl_text)
             stub = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/oagin/android_net_disabled.cpp"
             text = stub.read_text(encoding="utf-8")
             self.assertIn("Sys_InitNetworking(void) { }", text)
