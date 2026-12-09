@@ -309,6 +309,20 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("ULONG  td_ulObject;", header)
         self.assertNotIn("union {", header[header.index("td_ulProbeObject"):header.index("td_pulFrames")])
 
+    def test_animated_texture_storage_separates_handle_and_pointer_on_lp64(self):
+        header = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.h")
+        self.assertIn("ULONG  td_ulObject;", header)
+        self.assertIn("ULONG *td_pulObjects;", header)
+        self.assertNotIn("union {", header[header.index("td_ulProbeObject"):header.index("td_pulFrames")])
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.cpp")
+        self.assertNotIn("((ULONG*)td_ulObject)", source)
+        self.assertIn("td_pulObjects[iFrameNo]", source)
+        self.assertIn("td_pulObjects[iFr]", source)
+        self.assertIn("if((td_ctFrames>1 && td_pulObjects==NULL)", source)
+        self.assertIn("(td_ctFrames<=1 && td_ulObject==NONE)", source)
+        self.assertIn("td_pulObjects = NULL;", source)
+        self.assertIn("td_ulObject = NONE;", source)
+
     def test_texture_effects_fire_pixel_clamp_uses_index_bounds(self):
         source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/TextureEffects.cpp")
         self.assertIn("Clamp( _pubDrawBuffer[pixLoc] +iHeight, INDEX(0), INDEX(255))", source)
