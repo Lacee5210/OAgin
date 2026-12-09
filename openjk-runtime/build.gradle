@@ -106,7 +106,7 @@ android {
             // The common libc++ binary is emitted by CMake and also supplied by
             // the JNI attestation. A pre-merge task verifies their SHA-256 values
             // are identical before this narrowly scoped pickFirst is allowed.
-            pickFirsts += ['**/libGL.so', '**/libOJK2.so', '**/libc++_shared.so']
+            // Keep the entire attested OpenJK runtime inventory as the packaged copy; the CMake outputs are build inputs.\n            pickFirsts += openJkManifest.nativeLibrariesExpected.collect { name -> "**/${name}" }
         }
     }
 }
