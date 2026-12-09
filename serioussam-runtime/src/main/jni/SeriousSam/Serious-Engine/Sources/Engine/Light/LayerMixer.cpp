@@ -1345,9 +1345,12 @@ static INDEX GetDither(void)
 
 template<typename T>
 void SwapEndianess(T &var) {
-  char *varArray = reinterpret_cast<char *>(&var);
-  for (long i = 0; i < static_cast<long>(sizeof(var) / 2); i++)
-    std::swap(varArray[sizeof(var) - 1 - i], varArray[i]);
+  unsigned char *varArray = reinterpret_cast<unsigned char *>(&var);
+  for (long i = 0; i < static_cast<long>(sizeof(var) / 2); i++) {
+    const unsigned char tmpByte = varArray[sizeof(var) - 1 - i];
+    varArray[sizeof(var) - 1 - i] = varArray[i];
+    varArray[i] = tmpByte;
+  }
 }
 
 // mix one mip-map
