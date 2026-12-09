@@ -217,6 +217,37 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertEqual(source.count("Clamp( ogl_iTBufferEffect, INDEX(0), INDEX(2))"), 2)
         self.assertNotIn("Clamp( ogl_iTBufferEffect, 0L, 2L)", source)
 
+    def test_graphics_library_numeric_clamps_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/GfxLibrary.cpp")
+        expected = (
+            "Clamp( ogl_iTBufferEffect, INDEX(0), INDEX(2))",
+            "Clamp(   gfx_iHueShift, INDEX(0), INDEX(359))",
+            "Clamp(   shd_iHueShift, INDEX(0), INDEX(359))",
+            "Clamp( mdl_bFineQuality, INDEX(0), INDEX(1))",
+            "Clamp( gap_iDithering, INDEX(0), INDEX(2))",
+            "Clamp( gap_iSwapInterval, INDEX(0), INDEX(4))",
+            "Clamp( gap_iOptimizeClipping, INDEX(0), INDEX(2))",
+            "Clamp( gfx_iProbeSize, INDEX(1), INDEX(16384))",
+            "Clamp( gfx_iLevels, INDEX(2), INDEX(256))",
+            "ClampUp( iVal, INDEX(0xFF00))",
+        )
+        for marker in expected:
+            self.assertIn(marker, source)
+        self.assertNotIn("ogl_iTBufferEffect, 0L, 2L", source)
+        self.assertNotIn("gfx_iHueShift, 0L, 359L", source)
+        self.assertNotIn("mdl_bFineQuality, 0L, 1L", source)
+        self.assertNotIn("gfx_iLevels, 2L", source)
+
+    def test_graphics_wrapper_texture_limits_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Gfx_wrapper.cpp")
+        self.assertEqual(source.count("Clamp( iMagTex, INDEX(0), INDEX(2))"), 2)
+        self.assertEqual(source.count("Clamp( iMinTex, INDEX(1), INDEX(2))"), 2)
+        self.assertEqual(source.count("Clamp( iMinMip, INDEX(0), INDEX(2))"), 2)
+        self.assertIn("Clamp( iAnisotropyDegree, INDEX(1), _pGfx->gl_iMaxTextureAnisotropy)", source)
+        self.assertIn("Clamp( iLevel, INDEX(0), _pGfx->gl_iMaxTessellationLevel)", source)
+        self.assertNotIn("iMagTex, 0L, 2L", source)
+        self.assertNotIn("iMinTex, 1L, 2L", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
