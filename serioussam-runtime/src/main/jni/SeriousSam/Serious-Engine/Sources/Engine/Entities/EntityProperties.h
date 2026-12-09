@@ -15,6 +15,8 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 
 #ifndef SE_INCL_ENTITYPROPERTIES_H
 #define SE_INCL_ENTITYPROPERTIES_H
+
+#include <type_traits>
 #ifdef PRAGMA_ONCE
   #pragma once
 #endif
@@ -270,7 +272,11 @@ public:
 
 inline ENGINE_API void ClearToDefault(FLOAT &f) { f = 0.0f; };
 inline ENGINE_API void ClearToDefault(INDEX &i) { i = 0; };
-inline ENGINE_API void ClearToDefault(BOOL &b) { b = FALSE; };
+// BOOL may be an alias of INDEX on fixed-width Android/Unix builds.
+template<typename T>
+inline typename std::enable_if<
+    std::is_same<T, BOOL>::value && !std::is_same<T, INDEX>::value
+>::type ClearToDefault(T &b) { b = FALSE; };
 inline ENGINE_API void ClearToDefault(CEntityPointer &pen) { pen = NULL; };
 inline ENGINE_API void ClearToDefault(CTString &str) { str = ""; };
 inline ENGINE_API void ClearToDefault(FLOATplane3D &pl) { pl = FLOATplane3D(FLOAT3D(0,1,0), 0); };
