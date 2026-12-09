@@ -156,7 +156,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertIn("if(D3XP)", cmake_android)
             self.assertNotIn("if(ANDROID AND D3XP)", cmake_android)
             self.assertIn("target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)", cmake_android)
-            d3xp_definitions = cmake_android.index("if(D3XP)")
+            d3xp_definitions = cmake_android.rindex("if(D3XP)")
             hardlink_definitions = cmake_android.index(
                 'set_target_properties(${DHEWM3BINARY} PROPERTIES COMPILE_DEFINITIONS "${TOOLS_DEFINES}")'
             )
