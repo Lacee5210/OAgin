@@ -512,6 +512,20 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("renderFlags & static_cast<std::uintptr_t>(GRV_SHOWEXTRAS)", source)
         self.assertNotIn("ULONG(pvUserData)", source)
 
+    def test_computer_game_mp_clamps_use_fixed_width_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/GameMP/Computer.cpp")
+        for marker in (
+            "ClampDn(INDEX(0), ctMessages-_ctMessagesOnScreen)",
+            "Clamp(_iWantedFirstMessageOnScreen, INDEX(0), iMaxFirst)",
+            "_iWantedFirstMessageOnScreen+_ctMessagesOnScreen-INDEX(1)",
+            "Max(_pixSizeI, _pixSizeJ*PIX(2))",
+            "Clamp(_vpixMouse(1), PIX(0), dpComp.GetWidth())",
+            "Clamp(_vpixMouse(2), PIX(0), dpComp.GetHeight())",
+        ):
+            self.assertIn(marker, source)
+        for legacy in ("ClampDn(0L, ctMessages-", "Clamp(_iWantedFirstMessageOnScreen, 0L", "_pixSizeJ*2L", "_vpixMouse(1), 0L", "_vpixMouse(2), 0L"):
+            self.assertNotIn(legacy, source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
