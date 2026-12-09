@@ -125,6 +125,13 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
     sdl_cmake.write_text(anchor + android_branch + legacy_branch + "\nendif()\n\n" + common_anchor + common_tail, encoding="utf-8")
 
     client = source / "cmake/client.cmake"
+    # ioquake3 lists libmumblelink.c in CLIENT_SOURCES unconditionally, even
+    # though its own CMake file also adds it under USE_MUMBLE. Android OAgin
+    # builds are offline-only and pass -DUSE_MUMBLE=OFF; remove the unconditional
+    # entry so the POSIX shm_open implementation is not compiled on Android.
+    replace_once(client,
+        "    ${SOURCE_DIR}/client/libmumblelink.c\\n",
+        "")
     replace_once(client,
         "add_executable(${CLIENT_BINARY} ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})",
         '''if(ANDROID)\n    add_library(${CLIENT_BINARY} SHARED ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\n    set_target_properties(${CLIENT_BINARY} PROPERTIES\n        PREFIX "lib" OUTPUT_NAME "ioquake3" SUFFIX ".so"\n        POSITION_INDEPENDENT_CODE ON)\nelse()\n    add_executable(${CLIENT_BINARY} ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\nendif()''')
