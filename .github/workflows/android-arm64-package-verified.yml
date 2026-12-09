@@ -80,7 +80,7 @@ jobs:
           python3 -m unittest discover -s tests -v
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
-      - name: Install Android SDK packaging tools and NDK 29
+      - name: Install Android SDK packaging tools and NDK 28.2
         shell: bash
         run: |
           set -euxo pipefail
