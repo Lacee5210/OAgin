@@ -211,6 +211,12 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("1L<<tex_iFogSize", fog)
         self.assertNotIn("0L, 255L", fog)
 
+    def test_opengl_texture_unit_and_tbuffer_clamps_use_index_types(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Gfx_OpenGL.cpp")
+        self.assertIn("Min( INDEX(GFX_MAXTEXUNITS), gl_ctRealTextureUnits)", source)
+        self.assertEqual(source.count("Clamp( ogl_iTBufferEffect, INDEX(0), INDEX(2))"), 2)
+        self.assertNotIn("Clamp( ogl_iTBufferEffect, 0L, 2L)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
