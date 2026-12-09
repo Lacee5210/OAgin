@@ -23,9 +23,12 @@ jobs:
     env:
       OAGIN_GZDOOM_COMMIT: d207c89484b8b8a1a801073c82a5121d1a42a6b5
       OAGIN_XASH3D_COMMIT: 12203a90b8e913bc354cb4785c4c87af8f4b5f8f
-      CMAKE_BUILD_PARALLEL_LEVEL: 2
-      MAKEFLAGS: -j2
-      GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx4g
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+      MAKEFLAGS: -j4
+      JOBS: 4
+      OAGIN_BUILD_JOBS: 4
+      OAGIN_GRADLE_MAX_WORKERS: 4
+      GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=4 -Dorg.gradle.jvmargs=-Xmx4g
 
     steps:
       - name: Checkout the complete source including the Gradle LFS object
