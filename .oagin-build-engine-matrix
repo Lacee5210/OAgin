@@ -1,2 +1,2 @@
-engine=ioquake3
-reason=exclude-optional-mumble-link-for-android
+engine=serioussam
+reason=fix-drawport-fog-lp64
