@@ -164,6 +164,31 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("Clamp( gap_iOptimizeDepthReads, INDEX(0), INDEX(2))", depth)
         self.assertNotIn("0L, 2L", depth)
 
+    def test_drawport_clamps_and_blending_alpha_use_fixed_width_types(self):
+        drawport = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/DrawPort.cpp")
+        self.assertEqual(drawport.count("Clamp( ogl_iFinish, INDEX(0), INDEX(3))"), 2)
+        self.assertEqual(drawport.count("Clamp( d3d_iFinish, INDEX(0), INDEX(3))"), 2)
+        self.assertIn("Clamp( (INDEX)(chrCurrent-'0'), INDEX(0), INDEX(9))", drawport)
+        self.assertIn("ClampUp( dp_ulBlendingA, static_cast<ULONG>(255))", drawport)
+        self.assertNotIn("0L, 3L", drawport)
+        self.assertNotIn("255UL", drawport)
+
+    def test_drawport_raster_pointer_crc_preserves_full_lp64_pointer(self):
+        drawport = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/DrawPort.cpp")
+        self.assertIn("#include <cstdint>", drawport)
+        self.assertIn("const std::uintptr_t rasterAddress = reinterpret_cast<std::uintptr_t>(dp_Raster);", drawport)
+        self.assertIn("#if UINTPTR_MAX > UINT32_MAX", drawport)
+        self.assertIn("rasterAddress >> 32", drawport)
+        self.assertNotIn("(ULONG)dp_Raster", drawport)
+
+    def test_fog_pixel_clamps_use_fixed_width_pix_bounds(self):
+        fog = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Fog_internal.h")
+        self.assertIn("Clamp( pixT, PIX(0), _fog_pixSizeH-PIX(1))", fog)
+        self.assertIn("_fog_pixSizeL-PIX(1)", fog)
+        self.assertIn("_haze_pixSize-PIX(1)", fog)
+        self.assertNotIn("0L", fog)
+        self.assertNotIn("1L", fog)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
