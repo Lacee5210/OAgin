@@ -1,2 +1,2 @@
-engine=serioussam
-reason=fix-graphics-filter-and-gl-pointer-offset
+engine=dhewm3
+reason=fix-gles-bc7-bptc-token
