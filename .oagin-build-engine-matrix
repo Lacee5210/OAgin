@@ -1,2 +1,2 @@
-engine=dhewm3
-reason=patch-both-openal-thread-guards
+engine=serioussam
+reason=fix-opengl-index-clamps
