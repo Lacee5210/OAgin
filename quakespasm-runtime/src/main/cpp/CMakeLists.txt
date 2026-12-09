@@ -90,6 +90,12 @@ foreach(source IN LISTS QUAKESPASM_SOURCES)
     endif()
 endforeach()
 
+# Validate source names relative to the upstream Quake directory above, then
+# pass absolute paths to add_library. CMake otherwise resolves bare names
+# against this Android wrapper's current directory and misses files such as
+# Quake/strlcat.c even though the upstream source is present.
+list(TRANSFORM QUAKESPASM_SOURCES PREPEND "${QUAKE_DIR}/")
+
 add_library(quakespasm SHARED ${QUAKESPASM_SOURCES})
 target_include_directories(quakespasm PRIVATE
     "${QUAKE_DIR}"
