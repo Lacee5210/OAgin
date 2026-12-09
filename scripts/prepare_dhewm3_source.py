@@ -271,6 +271,15 @@ if(MSVC'''
         "		if ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {",
     )
 
+    # Android GLES headers expose GLDEBUGPROCARB with a non-const user pointer.
+    # Match the API callback typedef; the callback does not mutate userParam.
+    renderer_init = source / "neo/renderer/RenderSystem_init.cpp"
+    replace_once(
+        renderer_init,
+        "              const GLchar *message, const void *userParam )",
+        "              const GLchar *message, void *userParam )",
+    )
+
     glimp = source / "neo/sys/glimp.cpp"
     gtext = glimp.read_text(encoding="utf-8")
     gtext = gtext.replace('#include "sys/sys_sdl.h"', '#include "sys/sys_sdl.h"\n#ifdef __ANDROID__\n#include <gl4esinit.h>\n#endif', 1)
@@ -465,6 +474,10 @@ def main() -> int:
         raise RuntimeError("Android Image_load.cpp BC7 enum fallback or runtime capability guard is incomplete.")
     if 'R_CheckExtension( "GL_ARB_texture_compression_bptc" )' not in renderer_init_text:
         raise RuntimeError("dhewm3 BC7 runtime extension detection changed; refusing unsafe fallback.")
+    if "const GLchar *message, void *userParam )" not in renderer_init_text:
+        raise RuntimeError("dhewm3 Android GL debug callback does not match the GLES callback typedef.")
+    if "const GLchar *message, const void *userParam )" in renderer_init_text:
+        raise RuntimeError("dhewm3 Android GL debug callback still uses an incompatible const user pointer.")
     if "sizeof(int) != sizeof(silInfo.indexes[0])" not in model_md3_text:
         raise RuntimeError("dhewm3 Model_md3.cpp C++11 member-size comparison patch is missing.")
     if "sizeof(md3Triangle_t::indexes[0])" in model_md3_text:
