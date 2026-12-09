@@ -43,6 +43,21 @@ class AndroidBuilderEnvironmentTests(unittest.TestCase):
         self.assertIn("OAGIN_GZDOOM_COMMIT", text)
         self.assertIn("build_all_arm64_runtimes.sh", text)
 
+    def test_ci_build_parallelism_matches_four_core_runner(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-full-build.yml").read_text(encoding="utf-8")
+        openjk = (ROOT / "scripts/build_openjk_android.sh").read_text(encoding="utf-8")
+        for required in (
+            "CMAKE_BUILD_PARALLEL_LEVEL: 4",
+            "MAKEFLAGS: -j4",
+            "JOBS: 4",
+            "OAGIN_BUILD_JOBS: 4",
+            "OAGIN_GRADLE_MAX_WORKERS: 4",
+            "-Dorg.gradle.workers.max=4",
+        ):
+            self.assertIn(required, workflow)
+        self.assertIn('GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-4}"', openjk)
+        self.assertIn('--max-workers="$GRADLE_WORKERS"', openjk)
+
     def test_bootstrap_dry_run_is_non_destructive_and_lists_required_packages(self):
         result = subprocess.run(
             ["bash", str(ROOT / "scripts/bootstrap_android_builder_linux.sh"), "--dry-run"],
