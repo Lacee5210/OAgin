@@ -151,6 +151,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("0L, (INDEX)CONSOLE_MAXLASTLINES", console)
         self.assertNotIn("con_ctLinesPrinted+1L", console)
 
+    def test_color_gamma_clamp_uses_ulong_limit_on_lp64(self):
+        color = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Color.cpp")
+        self.assertEqual(color.count("static_cast<ULONG>(255)"), 3)
+        self.assertNotRegex(color, r"ClampUp\\([^;]*255UL")
+        self.assertIn("typedef std::uint32_t      ULONG", self.read(
+            "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h"
+        ))
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
