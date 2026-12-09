@@ -154,7 +154,7 @@ class SeriousSamIntegrationTests(unittest.TestCase):
     def test_color_gamma_clamp_uses_ulong_limit_on_lp64(self):
         color = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Color.cpp")
         self.assertEqual(color.count("static_cast<ULONG>(255)"), 3)
-        self.assertNotRegex(color, r"ClampUp\\([^;]*255UL")
+        self.assertNotIn("255UL", color)
         self.assertIn("typedef std::uint32_t      ULONG", self.read(
             "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h"
         ))
