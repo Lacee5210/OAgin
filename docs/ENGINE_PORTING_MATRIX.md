@@ -110,3 +110,8 @@ The OAgin module supports Quake III Arena (`baseq3`), Team Arena (`missionpack`)
 The launch plan validates PK3 central directories, QVM files, entry count/expanded-size limits, path traversal, duplicate and case-colliding paths. Team Arena also requires the base Quake III package and its missionpack QVM. Game packages are profile-private and commercial data is not bundled. External mods remain disabled.
 
 The host Linux Release CMake build and 10-case JVM launch-plan/security harness passed. The resulting host executable is x86-64 Linux. Android SDK Platform 36 and NDK `28.2.13676358` are absent; no Android ARM64 `.so`, APK or physical-device test was generated. See [`IOQUAKE3_ANDROID_RUNTIME.md`](IOQUAKE3_ANDROID_RUNTIME.md) and [`VALIDATION_0.5.21.md`](VALIDATION_0.5.21.md).
+
+
+## Return to Castle Wolfenstein Android candidate
+
+The supplied iortcw source snapshot is desktop-oriented, but a separate GPL-3.0 Android ARM64 reference port (3DRTCW) provides an SDL2/GL4ES/CMake single-player implementation and pinned upstream revisions. It is not a drop-in OAgin module: all SDL/JNI and native SONAMEs must be isolated, PK3 data must be staged privately, and the 16 KB / dependency / combined-APK checks must be added. No OAgin RTCW runtime is registered or playable yet. See [RTCW_ANDROID_PORT_ANALYSIS.md](RTCW_ANDROID_PORT_ANALYSIS.md).
