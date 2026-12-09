@@ -161,7 +161,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         aggregate = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
         self.assertIn("def verifyOpenJkCxxRuntimeIdentity", gradle)
-        self.assertIn("include \"**/obj/arm64-v8a/libc++_shared.so\"", gradle)
+        self.assertIn('include "**/obj/arm64-v8a/${name}"', gradle)
         self.assertIn("builtHash != attestedHash", gradle)
         self.assertIn("tasks.matching { it.name == 'mergeDebugNativeLibs' }.configureEach", gradle)
         self.assertNotIn("expected.each { String name ->", gradle)
