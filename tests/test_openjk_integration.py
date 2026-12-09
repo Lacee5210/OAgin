@@ -126,17 +126,19 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
 
-    def test_gradle_picks_the_attested_gl4es_library_when_cmake_emits_the_same_soname(self):
+    def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        gl4es_binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so'
-        self.assertIn("pickFirsts += ['**/libGL.so']", gradle)
-        self.assertIn('Keep the attested, pinned jniLibs binary as the single packaged SONAME.', gradle)
-        self.assertIn('libGL.so', manifest['nativeLibrariesExpected'])
-        self.assertEqual(
-            hashlib.sha256(gl4es_binary.read_bytes()).hexdigest(),
-            manifest['nativeLibrarySha256']['libGL.so'],
-        )
+        self.assertIn("pickFirsts += ['**/libGL.so', '**/libOJK2.so']", gradle)
+        self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
+        for library in ('libGL.so', 'libOJK2.so'):
+            with self.subTest(library=library):
+                binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
+                self.assertIn(library, manifest['nativeLibrariesExpected'])
+                self.assertEqual(
+                    hashlib.sha256(binary.read_bytes()).hexdigest(),
+                    manifest['nativeLibrarySha256'][library],
+                )
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
 
