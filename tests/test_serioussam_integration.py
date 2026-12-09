@@ -295,6 +295,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         for legacy in ("0L, 4L", "5L, 11L", "5L,  9L", "-6L, +6L", "0L, 10L", "4L, 8L"):
             self.assertNotIn(legacy, texture)
 
+    def test_animated_texture_handles_use_pointer_union_member_on_lp64(self):
+        texture = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.cpp")
+        self.assertEqual(texture.count("td_pulObjects["), 4)
+        self.assertNotIn("((ULONG*)td_ulObject)[", texture)
+        header = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Texture.h")
+        self.assertIn("ULONG *td_pulObjects;", header)
+        self.assertIn("ULONG  td_ulObject;", header)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
