@@ -338,7 +338,7 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
 
     main = source / "neo/sys/linux/main.cpp"
     mtext = main.read_text(encoding="utf-8")
-    mtext = mtext.replace('#include <signal.h>', '#include <signal.h>\n#ifdef __ANDROID__\n#include <SDL_system.h>\n#endif', 1)
+    replace_once(main, '#include "sys/platform.h"', '#include "sys/platform.h"\n#ifdef __ANDROID__\n#include <SDL_system.h>\n#endif')
     old_save = '''static void SetSavePath()
 {
 	const char* s = getenv("XDG_DATA_HOME");
@@ -461,8 +461,10 @@ def main() -> int:
         raise RuntimeError("dhewm3 CMake Android source preparation did not complete all required patches.")
     if not all(marker in glimp_text for marker in ("initialize_gl4es()", "close_gl4es()", "SDL_GL_CONTEXT_PROFILE_ES")):
         raise RuntimeError("dhewm3 GL4ES/GLES2 renderer patch is incomplete.")
-    if 'extern "C" int SDL_main' not in main_text or "SDL_AndroidGetInternalStoragePath" not in main_text:
-        raise RuntimeError("dhewm3 Android SDL_main/save-path patch is incomplete.")
+    if ('extern "C" int SDL_main' not in main_text
+            or "SDL_AndroidGetInternalStoragePath" not in main_text
+            or "#include <SDL_system.h>" not in main_text):
+        raise RuntimeError("dhewm3 Android SDL_main/save-path/SDL_system include patch is incomplete.")
     if not (source_root / "neo/sys/oagin/android_net_disabled.cpp").is_file():
         raise RuntimeError("Offline network stub is missing.")
     if not all(marker in image_load_text for marker in (
