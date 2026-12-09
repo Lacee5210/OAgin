@@ -109,6 +109,15 @@ def patch_openal_soft(source: Path) -> None:
         "    std::ranges::fill(*newarray | std::views::drop(newcount), nullptr);",
         "    std::fill(newarray->data() + newcount, newarray->data() + newarray->size(), nullptr);",
     )
+    # Android's NDK exposes <threads.h>, but its C11 TSS interface is not
+    # consistently usable from this C++20 build. OpenAL's pthread fallback is
+    # fully supported by Bionic and already implemented by this upstream header.
+    threads_header = source / "common/althreads.h"
+    replace_once(
+        threads_header,
+        "#elif defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)",
+        "#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)",
+    )
 
 
 def patch_upstream(source: Path) -> None:
