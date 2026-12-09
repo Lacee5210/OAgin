@@ -1,0 +1,56 @@
+name: OAgin Python regression suite
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/**"
+      - "scripts/**"
+      - "tools/**"
+      - ".github/workflows/python-regressions.yml"
+  pull_request:
+    paths:
+      - "tests/**"
+      - "scripts/**"
+      - "tools/**"
+      - ".github/workflows/python-regressions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-python-regressions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression-tests:
+    name: Python and packaging regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java for JVM harness tests
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Run complete Python regression suite
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Check OAgin shell script syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
