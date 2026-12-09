@@ -159,6 +159,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
             "serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Types.h"
         ))
 
+    def test_depth_check_clamp_uses_index_bounds_on_lp64(self):
+        depth = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/DepthCheck.cpp")
+        self.assertIn("Clamp( gap_iOptimizeDepthReads, INDEX(0), INDEX(2))", depth)
+        self.assertNotIn("0L, 2L", depth)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
