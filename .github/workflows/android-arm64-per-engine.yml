@@ -27,7 +27,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: oagin-arm64-isolated-${{ github.ref }}
+  group: oagin-arm64-isolated-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +40,8 @@ jobs:
       - name: Select isolated engine jobs
         id: select
         env:
-          ENGINE_CHOICE: ${{ github.event.inputs.engine || 'all-pending' }}
+          ENGINE_CHOICE: ${{ github.event.inputs.engine || '' }}
+          EVENT_PAYLOAD: ${{ toJSON(github.event) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -55,7 +56,13 @@ jobs:
               {"id":"dhewm3","ndk":"28.2.13676358","native_dir":"dhewm3-runtime/src/main/jniLibs/arm64-v8a","manifest":"dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"},
               {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"}
           ]
-          choice = os.environ.get("ENGINE_CHOICE", "all-pending")
+          choice = os.environ.get("ENGINE_CHOICE", "").strip()
+          if not choice:
+              event = json.loads(os.environ["EVENT_PAYLOAD"])
+              message = event.get("head_commit", {}).get("message", "")
+              import re
+              match = re.search(r"\\[engine:([a-z0-9-]+)\\]", message)
+              choice = match.group(1) if match else "all-pending"
           if choice == "all-pending":
               selected = engines
               package = "true"
