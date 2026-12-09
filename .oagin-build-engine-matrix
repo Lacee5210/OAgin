@@ -1,2 +1,2 @@
 engine=serioussam
-reason=fix-opengl-index-clamps
+reason=fix-gfxlibrary-and-wrapper-index-clamps
