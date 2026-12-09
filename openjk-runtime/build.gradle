@@ -103,8 +103,45 @@ android {
             useLegacyPackaging = false
             // SDL2 and GL4ES are built as CMake targets for OpenJK linking,
             // while their pinned JNI copies are the attested APK payloads.
-            // Keep those provenance-verified binaries as the packaged SONAMEs.
-            pickFirsts += ['**/libGL.so', '**/libOJK2.so']
+            // The common libc++ binary is emitted by CMake and also supplied by
+            // the JNI attestation. A pre-merge task verifies their SHA-256 values
+            // are identical before this narrowly scoped pickFirst is allowed.
+            pickFirsts += ['**/libGL.so', '**/libOJK2.so', '**/libc++_shared.so']
         }
     }
+}
+
+
+// The combined package injects one pinned NDK libc++_shared.so into every runtime.
+// OpenJK also receives the CMake toolchain's copy because ANDROID_STL=c++_shared.
+// Verify byte identity before AGP merges these two inputs; never hide an ABI mismatch.
+def verifyOpenJkCxxRuntimeIdentity = tasks.register('verifyOpenJkCxxRuntimeIdentity') {
+    dependsOn tasks.matching { task -> task.name.startsWith('buildCMakeDebug') }
+    doLast {
+        File attested = file('src/main/jniLibs/arm64-v8a/libc++_shared.so')
+        if (!attested.isFile()) {
+            throw new GradleException("Attested OpenJK libc++_shared.so is missing: ${attested}")
+        }
+        def builtCopies = fileTree("${buildDir}/intermediates/cxx/Debug").matching {
+            include '**/obj/arm64-v8a/libc++_shared.so'
+        }.files.sort { it.absolutePath }
+        if (builtCopies.isEmpty()) {
+            throw new GradleException('OpenJK CMake did not emit its expected arm64-v8a libc++_shared.so.')
+        }
+        String attestedHash = attested.bytes.digest('SHA-256').encodeHex().toString()
+        builtCopies.each { File built ->
+            String builtHash = built.bytes.digest('SHA-256').encodeHex().toString()
+            if (builtHash != attestedHash) {
+                throw new GradleException(
+                    "OpenJK CMake libc++_shared.so differs from the attested shared runtime: ${built}; " +
+                    "CMake=${builtHash}, attested=${attestedHash}. Use the same pinned NDK."
+                )
+            }
+        }
+        println "PASS: OpenJK CMake and attested libc++_shared.so SHA-256 match: ${attestedHash}"
+    }
+}
+
+tasks.matching { it.name == 'mergeDebugNativeLibs' }.configureEach {
+    dependsOn verifyOpenJkCxxRuntimeIdentity
 }
