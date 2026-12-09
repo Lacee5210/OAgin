@@ -303,6 +303,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("ULONG *td_pulObjects;", header)
         self.assertIn("ULONG  td_ulObject;", header)
 
+    def test_texture_effects_fire_pixel_clamp_uses_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/TextureEffects.cpp")
+        self.assertIn("Clamp( _pubDrawBuffer[pixLoc] +iHeight, INDEX(0), INDEX(255))", source)
+        self.assertNotIn("Clamp( _pubDrawBuffer[pixLoc] +iHeight, 0L, 255L)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
