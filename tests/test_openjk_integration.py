@@ -129,7 +129,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertIn("pickFirsts += ['**/libGL.so', '**/libOJK2.so']", gradle)
+        self.assertIn("pickFirsts += ['**/libGL.so', '**/libOJK2.so', '**/libc++_shared.so']", gradle)
         self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
         for library in ('libGL.so', 'libOJK2.so'):
             with self.subTest(library=library):
@@ -141,6 +141,21 @@ class OpenJkIntegrationTests(unittest.TestCase):
                 )
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
+
+    def test_openjk_cmake_cxx_runtime_must_match_attested_jni_copy(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        aggregate = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
+        self.assertIn("dependsOn tasks.matching { task -> task.name.startsWith('buildCMakeDebug') }", gradle)
+        self.assertIn("tasks.matching { it.name == 'mergeDebugNativeLibs' }.configureEach", gradle)
+        self.assertIn("MessageDigest.getInstance('SHA-256')", gradle)
+        self.assertIn("builtHash != attestedHash", gradle)
+        self.assertIn("'ndk;28.2.13676358'", workflow)
+        self.assertIn("NDK=\"$ANDROID_SDK_ROOT/ndk/28.2.13676358\"", workflow)
+        self.assertIn("'ndk;28.2.13676358'", aggregate)
+        self.assertIn("NDK=\"$ANDROID_SDK_ROOT/ndk/28.2.13676358\"", aggregate)
+        self.assertNotIn("ndk;29.0.14206865", workflow)
+        self.assertNotIn("ndk;29.0.14206865", aggregate)
 
     def test_native_dependency_bootstrap_preserves_gl4es_commit_lock(self):
         script = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
