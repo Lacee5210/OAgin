@@ -442,6 +442,18 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("FixInt<iInt, iFrac>(signed int si)", header)
         self.assertNotIn("FixInt<iInt, iFrac>(unsigned int ui)", header)
 
+    def test_brush_shadow_and_input_clamps_use_native_bounds(self):
+        shadows = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Brushes/BrushShadows.cpp")
+        self.assertIn("ClampDn( pixSizeU>>iMipAdj, PIX(1))", shadows)
+        self.assertIn("ClampDn( pixSizeV>>iMipAdj, PIX(1))", shadows)
+        self.assertEqual(shadows.count("sm_pixPolygonSizeU+PIX(16)"), 3)
+        self.assertEqual(shadows.count("sm_pixPolygonSizeV+PIX(16)"), 3)
+        self.assertIn("Clamp( shd_iForceFlats, INDEX(0), INDEX(2))", shadows)
+        for channel in ("slR", "slG", "slB"):
+            self.assertIn(f"Clamp( {channel}, SLONG(0), SLONG(255))", shadows)
+        input_source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Input.cpp")
+        self.assertIn("Clamp( inp_i2ndMousePort, INDEX(0), INDEX(4))", input_source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
