@@ -322,6 +322,16 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         mixer = self.read(base + "SoundMixer.cpp")
         self.assertIn("Clamp( slSample, SLONG(-0x7FFF), SLONG(0x7FFF))", mixer)
         self.assertNotIn("Clamp( slSample, -0x7FFFL, +0x7FFFL)", mixer)
+        library = self.read(base + "SoundLibrary.cpp")
+        for marker in (
+            "Clamp( snd_iDevice, INDEX(-1), INDEX(15))",
+            "Clamp( snd_iInterface, INDEX(0), INDEX(2))",
+            "Clamp( snd_iDevice, INDEX(-1), (INDEX)(sl.sl_ctWaveDevices-1))",
+        ):
+            self.assertIn(marker, library)
+        self.assertNotIn("Clamp( snd_iDevice, -1L, 15L)", library)
+        self.assertNotIn("Clamp( snd_iInterface, 0L, 2L)", library)
+        self.assertNotIn("Clamp( snd_iDevice, -1L, (INDEX)(sl.sl_ctWaveDevices-1))", library)
 
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
