@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - '.oagin-source-sync-complete'
-      - '.github/workflows/android-arm64-full-build.yml'
 
 permissions:
   contents: read
@@ -17,7 +16,8 @@ concurrency:
 
 jobs:
   build-all-engines:
-    name: Build and verify all native engines
+    if: ${{ false }} # Superseded by isolated per-engine ARM64 jobs.
+    name: Legacy aggregate build (disabled)
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
