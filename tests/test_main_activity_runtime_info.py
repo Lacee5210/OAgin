@@ -35,6 +35,8 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn("engine instanceof EngineDescriptor", source)
         self.assertIn("Catalogued only; Android runtime is not integrated", source)
         self.assertIn("Engine adapter integrated; ARM64 runtime verification pending", source)
+        self.assertIn("Catalogued only · Android runtime not integrated", source)
+        self.assertIn("Android runtime verified and available", source)
 
     def test_game_details_and_runtime_info_button_share_the_same_status_source(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
