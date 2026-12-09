@@ -19,6 +19,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Network/Compression.h>
 #include <Engine/Base/Synchronization.h>
 #include <Engine/zlib/zlib.h>
+#include <limits>
 
 extern CTCriticalSection zip_csLock; // critical section for access to zlib functions
 
@@ -425,14 +426,18 @@ int ZEXPORT compress (dest, destLen, source, sourceLen)
     */
 
   CTSingleLock slZip(&zip_csLock, TRUE);
+  if (slSrcSize < 0 || slDstSize < 0) return FALSE;
+  uLongf zDstSize = static_cast<uLongf>(slDstSize);
+  const uLong zSrcSize = static_cast<uLong>(slSrcSize);
   int iResult = compress(
-    (UBYTE *)pvDst, (ULONG *)&slDstSize,
-    (const UBYTE *)pvSrc, (ULONG)slSrcSize);
-  if (iResult==Z_OK) {
-    return TRUE;
-  } else {
+    (Bytef *)pvDst, &zDstSize,
+    (const Bytef *)pvSrc, zSrcSize);
+  if (iResult != Z_OK ||
+      zDstSize > static_cast<uLongf>(std::numeric_limits<SLONG>::max())) {
     return FALSE;
   }
+  slDstSize = static_cast<SLONG>(zDstSize);
+  return TRUE;
 }
 
 // on entry, slDstSize holds maximum size of output buffer,
@@ -449,13 +454,17 @@ int ZEXPORT uncompress (dest, destLen, source, sourceLen)
     */
 
   CTSingleLock slZip(&zip_csLock, TRUE);
+  if (slSrcSize < 0 || slDstSize < 0) return FALSE;
+  uLongf zDstSize = static_cast<uLongf>(slDstSize);
+  const uLong zSrcSize = static_cast<uLong>(slSrcSize);
   int iResult = uncompress(
-    (UBYTE *)pvDst, (ULONG *)&slDstSize,
-    (const UBYTE *)pvSrc, (ULONG)slSrcSize);
+    (Bytef *)pvDst, &zDstSize,
+    (const Bytef *)pvSrc, zSrcSize);
 
-  if (iResult==Z_OK) {
-    return TRUE;
-  } else {
+  if (iResult != Z_OK ||
+      zDstSize > static_cast<uLongf>(std::numeric_limits<SLONG>::max())) {
     return FALSE;
   }
+  slDstSize = static_cast<SLONG>(zDstSize);
+  return TRUE;
 }
