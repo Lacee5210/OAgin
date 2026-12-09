@@ -256,6 +256,25 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("iFilter = Clamp( iFilter, INDEX(-6), INDEX(6));", source)
         self.assertNotIn("iFilter = Clamp( iFilter, -6L, 6L);", source)
 
+    def test_shader_lighting_clamps_use_slong_bounds(self):
+        shader = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/Shader.cpp")
+        self.assertEqual(shader.count("ClampUp(slar,SLONG(127))"), 2)
+        self.assertEqual(shader.count("ClampUp(slag,SLONG(127))"), 2)
+        self.assertEqual(shader.count("ClampUp(slab,SLONG(127))"), 2)
+        for channel in ("r", "g", "b"):
+            self.assertEqual(shader.count(f"ub.{channel} * ("), 2)
+        self.assertEqual(shader.count(",SLONG(255))"), 6)
+        self.assertNotIn("127L", shader)
+        self.assertNotIn(",255L)", shader)
+
+    def test_shadow_map_mip_clamps_use_index_bounds(self):
+        shadow = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Graphics/ShadowMap.cpp")
+        self.assertIn("Min( sm_iLastMipLevel, sm_iFirstCachedMipLevel-INDEX(1))", shadow)
+        self.assertIn("Max( shd_iStaticSize-INDEX(2), INDEX(5))", shadow)
+        self.assertIn("Clamp( shd_iStaticSize, INDEX(5), INDEX(8))", shadow)
+        self.assertNotIn("sm_iFirstCachedMipLevel-1L", shadow)
+        self.assertNotIn("Clamp( shd_iStaticSize, 5L, 8L)", shadow)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
