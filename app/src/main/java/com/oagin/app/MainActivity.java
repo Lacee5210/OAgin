@@ -286,7 +286,10 @@ public class MainActivity extends Activity {
                     found ? GREEN : (ambiguous ? ORANGE : MUTED), true);
             row.addView(badge);
             item.addView(row);
-            TextView runtime = text(engine.isRuntimeBundled() ? "Android runtime available" : "Runtime pending · " + engine.id(), 11, MUTED, false);
+            String runtimeLabel = engine.isRuntimeBundled() ? "Android runtime verified and available"
+                    : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
+                    : "Engine adapter integrated · ARM64 runtime verification pending");
+            TextView runtime = text(runtimeLabel, 11, MUTED, false);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
             item.addView(runtime, runtimeLp);
