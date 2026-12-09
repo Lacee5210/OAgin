@@ -81,6 +81,11 @@ class Ioquake3IntegrationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             source = pathlib.Path(temporary) / 'work/source/ioq3-main'
             sdl = pathlib.Path(temporary) / 'work/deps/SDL2-2.32.10'
+            client_cmake = (source / 'cmake/client.cmake').read_text()
+            client_sources = client_cmake.split('set(CLIENT_SOURCES', 1)[1].split(')', 1)[0]
+            self.assertNotIn('${SOURCE_DIR}/client/libmumblelink.c', client_sources)
+            self.assertIn('if(USE_MUMBLE)', client_cmake)
+            self.assertIn('${CLIENT_LIBRARY_SOURCES}', client_cmake)
             self.assertIn('add_library(${CLIENT_BINARY} SHARED', (source / 'cmake/client.cmake').read_text())
             self.assertIn('OUTPUT_NAME "Q3SL"', (source / 'cmake/libraries/sdl.cmake').read_text())
             self.assertIn('SDL_GL_CONTEXT_PROFILE_ES', (sdl / 'include/SDL_video.h').read_text())
