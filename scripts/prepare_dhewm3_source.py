@@ -435,6 +435,8 @@ def main() -> int:
     cmake_text = (source_root / "neo/CMakeLists.txt").read_text(encoding="utf-8")
     glimp_text = (source_root / "neo/sys/glimp.cpp").read_text(encoding="utf-8")
     main_text = (source_root / "neo/sys/linux/main.cpp").read_text(encoding="utf-8")
+    image_load_text = (source_root / "neo/renderer/Image_load.cpp").read_text(encoding="utf-8")
+    renderer_init_text = (source_root / "neo/renderer/RenderSystem_init.cpp").read_text(encoding="utf-8")
     if not all(marker in cmake_text for marker in ("android_net_disabled.cpp", "add_library(${DHEWM3BINARY} SHARED", "OAGIN_OPENAL_SOURCE_DIR", "OAGIN_SDL_SOURCE_DIR", 'target_include_directories(${DHEWM3BINARY} PRIVATE "${GL4ES_SOURCE_DIR}/include")')):
         raise RuntimeError("dhewm3 CMake Android source preparation did not complete all required patches.")
     if not all(marker in glimp_text for marker in ("initialize_gl4es()", "close_gl4es()", "SDL_GL_CONTEXT_PROFILE_ES")):
@@ -443,8 +445,17 @@ def main() -> int:
         raise RuntimeError("dhewm3 Android SDL_main/save-path patch is incomplete.")
     if not (source_root / "neo/sys/oagin/android_net_disabled.cpp").is_file():
         raise RuntimeError("Offline network stub is missing.")
+    if not all(marker in image_load_text for marker in (
+        "#if defined(__ANDROID__) && !defined(GL_COMPRESSED_RGBA_BPTC_UNORM)",
+        "#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C",
+        "if ( isBC7 && !glConfig.bptcTextureCompressionAvailable )",
+        "glConfig.bptcTextureCompressionAvailable",
+    )):
+        raise RuntimeError("Android Image_load.cpp BC7 enum fallback or runtime capability guard is incomplete.")
+    if 'R_CheckExtension( "GL_ARB_texture_compression_bptc" )' not in renderer_init_text:
+        raise RuntimeError("dhewm3 BC7 runtime extension detection changed; refusing unsafe fallback.")
     if args.verify_only:
-        print("PASS: dhewm3 1.5.5, SDL2 2.32.10 and OpenAL Soft 1.25.2 pinned sources verified; Android CMake, SDL JNI, GLES2/GL4ES, app storage and offline network patches applied.")
+        print("PASS: dhewm3 1.5.5, SDL2 2.32.10 and OpenAL Soft 1.25.2 pinned sources verified; Android CMake, SDL JNI, GLES2/GL4ES, BC7 enum fallback with runtime capability gating, app storage and offline network patches applied.")
     else:
         print(f"Prepared source: {source_root}\nSDL source: {sdl}\nOpenAL Soft source: {openal}")
     return 0
