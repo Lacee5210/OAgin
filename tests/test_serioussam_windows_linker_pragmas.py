@@ -16,8 +16,11 @@ class SeriousSamWindowsLinkerPragmaTests(unittest.TestCase):
         expected = (
             '#if defined(_WIN32)\n'
             '  #ifndef NDEBUG\n'
+            '    // include this for debug version of operator new\n'
             '    #pragma comment (lib, "msvcrtd.lib")\n'
             '  #endif\n'
+            '\n'
+            '  // include user32 library (because of message box)\n'
             '  #pragma comment (lib, "user32.lib")\n'
             '#endif'
         )
