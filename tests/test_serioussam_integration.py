@@ -454,6 +454,11 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         input_source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Input.cpp")
         self.assertIn("Clamp( inp_i2ndMousePort, INDEX(0), INDEX(4))", input_source)
 
+    def test_session_state_selects_numeric_client_init_overload(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Network/SessionState.cpp")
+        self.assertIn("_cmiComm.Client_Init_t(ULONG(0));", source)
+        self.assertNotIn("_cmiComm.Client_Init_t(0UL);", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
