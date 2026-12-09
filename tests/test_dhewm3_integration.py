@@ -168,6 +168,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             main_cpp = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/linux/main.cpp"
             main_cpp_text = main_cpp.read_text(encoding="utf-8")
             self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", main_cpp_text)
+            self.assertIn('extern "C" __attribute__((visibility("default"), used)) int SDL_main', main_cpp_text)
             self.assertIn("#include <SDL_system.h>", main_cpp_text)
             self.assertIn('extern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);', main_cpp_text)
             self.assertIn("SDL_AndroidGetInternalStoragePath()", main_cpp_text)
