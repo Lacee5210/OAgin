@@ -241,7 +241,7 @@ endif()'''
     replace_once(
         d3xp_game_local,
         '#include "Game_local.h"',
-        '#include "Game_local.h"\\n#ifndef GAME_DLL\\n#include "tools/compilers/aas/AASFileManager.h"\\n#endif',
+        '#include "Game_local.h"\n#ifndef GAME_DLL\n#include "tools/compilers/aas/AASFileManager.h"\n#endif',
     )
 
     qgl = source / "neo/renderer/qgl.h"
