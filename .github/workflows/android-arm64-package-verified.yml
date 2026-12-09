@@ -214,6 +214,10 @@ jobs:
           python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
           python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
+      - name: Attest GZDoom native library hashes before APK merge
+        shell: bash
+        run: bash scripts/verify_gzdoom_runtime.sh
+
       - name: Assemble combined ARM64 debug APK
         shell: bash
         run: bash ./gradlew --no-daemon --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true :app:assembleDebug
