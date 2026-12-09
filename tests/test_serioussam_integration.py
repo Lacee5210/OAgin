@@ -642,7 +642,15 @@ class SeriousSamIntegrationTests(unittest.TestCase):
 
         self.assertNotIn("ClampDn(box.Size()(1) / (pdp->dp_pixTextCharSpacing + pdp->dp_FontData->fd_pixCharWidth), 1L)", button)
         self.assertNotIn("Clamp(mg_iCursorPos, 0L, ctFullLen)", edit)
-        self.assertNotRegex(server_list, r"\\b(?:Clamp|ClampDn|ClampUp)\\([^\\n]*\\b-?\\d+L")
+        for legacy in (
+            "Clamp(mg_iSelected, 0L, ClampDn(ctSessions - 1L, 0L))",
+            "Clamp(mg_iFirstOnScreen, 0L, ClampDn(ctSessions - mg_ctOnScreen, 0L))",
+            "ClampUp(mg_iSelected, ClampDn(ctSessions - mg_ctOnScreen - 1L, 0L))",
+            "ClampDn(mg_iSelected - mg_ctOnScreen + 1L, 0L)",
+            "Clamp(iWantedLine, 0L, ClampDn(ctSessions - mg_ctOnScreen, 0L))",
+            "Clamp(mg_iSelected, mg_iFirstOnScreen, mg_iFirstOnScreen + mg_ctOnScreen - 1L)",
+        ):
+            self.assertNotIn(legacy, server_list)
         self.assertNotIn("Clamp(mg_iSelected, 0L, mg_ctTexts - 1L)", trigger)
 
 if __name__ == "__main__":
