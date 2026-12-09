@@ -603,5 +603,22 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         ):
             self.assertNotIn(legacy, source)
 
+
+    def test_game_mp_session_property_clamps_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/GameMP/SessionProperties.cpp")
+        for marker in (
+            "Clamp(INDEX(gam_iStartMode), INDEX(-1), INDEX(2))",
+            "Clamp(INDEX(iDifficulty), INDEX(-1), INDEX(3))",
+            "Clamp( gam_iBlood, INDEX(0), INDEX(3))",
+        ):
+            self.assertIn(marker, source)
+        self.assertEqual(source.count("Clamp( gam_iBlood, INDEX(0), INDEX(3))"), 2)
+        for legacy in (
+            "Clamp(INDEX(gam_iStartMode), -1L, 2L)",
+            "Clamp(INDEX(iDifficulty), -1L, 3L)",
+            "Clamp( gam_iBlood, 0L, 3L)",
+        ):
+            self.assertNotIn(legacy, source)
+
 if __name__ == "__main__":
     unittest.main()
