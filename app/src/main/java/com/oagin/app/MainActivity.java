@@ -2329,6 +2329,22 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String runtimeStatusMessage(EngineAdapter engine) {
+        if (engine instanceof GzdoomRuntimeAdapter) return ((GzdoomRuntimeAdapter) engine).status().summary();
+        if (engine instanceof FteqwRuntimeAdapter) return ((FteqwRuntimeAdapter) engine).status().summary();
+        if (engine instanceof Xash3dRuntimeAdapter) return ((Xash3dRuntimeAdapter) engine).status().summary();
+        if (engine instanceof OpenJkRuntimeAdapter) return ((OpenJkRuntimeAdapter) engine).status().summary();
+        if (engine instanceof ChocolateDoomRuntimeAdapter) return ((ChocolateDoomRuntimeAdapter) engine).status().summary();
+        if (engine instanceof UHexen2RuntimeAdapter) return ((UHexen2RuntimeAdapter) engine).status().summary();
+        if (engine instanceof SeriousSamRuntimeAdapter) return ((SeriousSamRuntimeAdapter) engine).status().summary();
+        if (engine instanceof QuakeSpasmRuntimeAdapter) return ((QuakeSpasmRuntimeAdapter) engine).status().summary();
+        if (engine instanceof Ioquake3RuntimeAdapter) return ((Ioquake3RuntimeAdapter) engine).status().summary();
+        if (engine instanceof Dhewm3RuntimeAdapter) return ((Dhewm3RuntimeAdapter) engine).status().summary();
+        if (engine instanceof YamagiRuntimeAdapter) return ((YamagiRuntimeAdapter) engine).status().summary();
+        if (engine instanceof EngineDescriptor) return ((EngineDescriptor) engine).runtimeStatus();
+        return "No runtime status is registered for this engine.";
+    }
+
     private void showGameDetails(GameDefinition game) {
         boolean found = detectedGames.containsKey(game.id);
         EngineAdapter engine = EngineRegistry.get(game.engineId);
@@ -2337,32 +2353,19 @@ public class MainActivity extends Activity {
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
         boolean runtimeAvailable = engine.isRuntimeBundled();
-        String runtimeLabel = runtimeAvailable ? "Available" : ("fteqw".equals(engine.id()) || "gzdoom".equals(engine.id())
-                ? "Integration present; runtime verification pending" : (("serioussam".equals(engine.id()) || "quakespasm".equals(engine.id()))
-                ? "Source integrated; Android ARM64 runtime build pending" : "Not yet integrated"));
+        String runtimeLabel = runtimeAvailable ? "Available and verified"
+                : (engine instanceof EngineDescriptor
+                ? "Catalogued only; Android runtime is not integrated"
+                : "Engine adapter integrated; ARM64 runtime verification pending");
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engine.displayName() + "\nRuntime: " + runtimeLabel
+                + "\nRuntime details: " + runtimeStatusMessage(engine)
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nFilename detection is only a preliminary check. The engine must still validate game assets at launch.";
         new AlertDialog.Builder(this).setTitle(game.title).setMessage(message)
                 .setPositiveButton("MOD PROFILES", (d, w) -> { selectedGameId = game.id; selectedProfileId = null; currentTab = "mods"; renderTab(); })
-                .setNeutralButton("RUNTIME INFO", (d, w) -> {
-                    if (runtimeAvailable) toast("Runtime is installed and passed its readiness checks.");
-                    else if ("fteqw".equals(engine.id())) {
-                        FteqwRuntimeStatus status = ((FteqwRuntimeAdapter) engine).status();
-                        toast("FTEQW is integrated but blocked: " + status.summary());
-                    } else if ("gzdoom".equals(engine.id())) {
-                        toast("GZDoom integration is present but its native runtime has not passed verification.");
-                    } else if ("xash3d".equals(engine.id())) {
-                        toast("Xash3D runtime is not ready: " + ((Xash3dRuntimeAdapter) engine).status().summary());
-                    } else if ("openjk".equals(engine.id())) {
-                        toast("OpenJK Android port is not ready: " + ((OpenJkRuntimeAdapter) engine).status().summary());
-                    } else if ("serioussam".equals(engine.id())) {
-                        toast("Serious Sam runtime is integrated but not ready: " + ((SeriousSamRuntimeAdapter) engine).status().summary());
-                    } else if ("quakespasm".equals(engine.id())) {
-                        toast("QuakeSpasm runtime is integrated but not ready: " + ((QuakeSpasmRuntimeAdapter) engine).status().summary());
-                    } else toast("This engine's Android runtime has not been integrated yet.");
-                }).setNegativeButton("CLOSE", null).show();
+                .setNeutralButton("RUNTIME INFO", (d, w) -> toast(runtimeStatusMessage(engine)))
+                .setNegativeButton("CLOSE", null).show();
     }
 
     private void createProfileDialog() {
