@@ -37,7 +37,7 @@ public final class GameCatalog {
         games.add(game("half-life", "Half-Life", "GoldSrc", arr("xash3d"), "Original Half-Life valve game directory; original game data is required", arr("valve/pak0.pak"), XASH_MODS));
         games.add(game("half-life-opfor", "Half-Life: Opposing Force", "GoldSrc expansion", arr("xash3d"), "Opposing Force gearbox data; base Half-Life data is also required", arr("gearbox/pak0.pak"), XASH_MODS));
         games.add(game("half-life-blueshift", "Half-Life: Blue Shift", "GoldSrc expansion", arr("xash3d"), "Blue Shift bshift data; base Half-Life data is also required", arr("bshift/pak0.pak"), XASH_MODS));
-        games.add(game("serioussam-se2", "Serious Sam Classic: The Second Encounter", "Serious Engine 1", "serioussam", "Complete Second Encounter installation required: all eight GRO packages from one installation; ARM64 Android runtime build is pending", arr("SE1_00.gro"), Collections.emptyList()));
+        games.add(game("serioussam-se2", "Serious Sam Classic: The Second Encounter", "Serious Engine 1", "serioussam", "Complete Second Encounter installation required: all eight GRO packages from the same installation. Runtime readiness is checked against the bundled ARM64 manifest; original game data is not included.", arr("SE1_00.gro"), Collections.emptyList()));
         games.add(game("strife", "Strife", "Doom / id Tech 1", arr("gzdoom", "chocolate-doom"), "Strife data", arr("strife1.wad", "strife.wad"), DOOM_MODS));
         games.add(game("chex", "Chex Quest", "Doom / id Tech 1", arr("gzdoom"), "Chex Quest data", arr("chex.wad", "chexquest.wad", "chex3.wad"), DOOM_MODS));
         games.add(game("hacx", "Hacx", "Doom / id Tech 1", arr("gzdoom"), "Hacx standalone IWAD", arr("hacx.wad"), DOOM_MODS));
