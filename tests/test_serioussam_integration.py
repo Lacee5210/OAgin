@@ -474,6 +474,14 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertIn("ClampUp( ctIndices, INDEX(65535))", d3d)
         self.assertIn("Clamp( d3d_iVertexRangeTreshold, INDEX(0), INDEX(9999))", d3d)
 
+    def test_android_thread_id_fallback_uses_kernel_tid_without_pthread_truncation(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Base/Synchronization_win32_fallback.cpp")
+        self.assertIn("#include <sys/syscall.h>", source)
+        self.assertIn("#include <unistd.h>", source)
+        self.assertIn("syscall(SYS_gettid)", source)
+        self.assertNotIn("sizeof(pthread_t) == sizeof(DWORD)", source)
+        self.assertNotIn("(DWORD) pthread_self()", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
