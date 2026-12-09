@@ -482,6 +482,29 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("sizeof(pthread_t) == sizeof(DWORD)", source)
         self.assertNotIn("(DWORD) pthread_self()", source)
 
+    def test_entities_mp_hud_clamps_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/EntitiesMP/Common/HUD.cpp")
+        for marker in (
+            "Clamp( hud_iSortPlayers, INDEX(-1), INDEX(6))",
+            "Clamp( (INDEX)eKey, INDEX(0), INDEX(3))",
+            "ClampDn( (INDEX)ceil( penPlayer->GetHealth()), INDEX(0))",
+            "ClampDn( (INDEX)ceil( penPlayer->m_fArmor),    INDEX(0))",
+        ):
+            self.assertIn(marker, source)
+        for legacy in ("-1L, 6L", "0L, 3L", "penPlayer->GetHealth()), 0L", "penPlayer->m_fArmor),    0L"):
+            self.assertNotIn(legacy, source)
+
+    def test_entities_mp_particle_clamps_and_pointer_seeds_are_lp64_safe(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/EntitiesMP/Common/Particles.cpp")
+        self.assertIn("#include <cstdint>", source)
+        self.assertEqual(source.count("ClampUp(FloatToInt(fT*8192.0f), SLONG(8191))"), 2)
+        self.assertIn("ClampUp(FloatToInt(fT*2048.0f), SLONG(2047))", source)
+        self.assertEqual(source.count("reinterpret_cast<std::uintptr_t>(pvPos1)"), 2)
+        self.assertEqual(source.count("uPositionSeed % static_cast<std::uintptr_t>(CT_MAX_PARTICLES_TABLE)"), 2)
+        self.assertNotIn("ClampUp(FloatToInt(fT*8192.0f),8191L)", source)
+        self.assertNotIn("ClampUp(FloatToInt(fT*2048.0f),2047L)", source)
+        self.assertNotIn("INDEX(pvPos1)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
