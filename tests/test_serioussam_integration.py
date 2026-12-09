@@ -580,5 +580,28 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("-E tar xzf", source)
 
 
+
+    def test_game_mp_game_clamps_use_index_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/GameMP/Game.cpp")
+        for marker in (
+            "Clamp( dem_iProfileRate, INDEX(0), INDEX(60))",
+            "Clamp( hud_iStats, INDEX(0), INDEX(2))",
+            "Clamp(iCount, INDEX(1), INDEX(4))",
+            "Clamp(gam_iObserverConfig, INDEX(0), INDEX(4))",
+            "ClampDn(gam_iObserverOffset, INDEX(0))",
+            "ClampDn(ctObservers, INDEX(1))",
+        ):
+            self.assertIn(marker, source)
+        self.assertEqual(source.count("Clamp( dem_iProfileRate, INDEX(0), INDEX(60))"), 2)
+        for legacy in (
+            "Clamp( dem_iProfileRate, 0L, 60L)",
+            "Clamp( hud_iStats, 0L, 2L)",
+            "Clamp(iCount, 1L, 4L)",
+            "Clamp(gam_iObserverConfig, 0L, 4L)",
+            "ClampDn(gam_iObserverOffset, 0L)",
+            "ClampDn(ctObservers, 1L)",
+        ):
+            self.assertNotIn(legacy, source)
+
 if __name__ == "__main__":
     unittest.main()
