@@ -45,10 +45,10 @@ void CMGHighScore::Render(CDrawPort *pdp)
   strHighScores[0][5] = TRANS("Score");
 
   {for (INDEX i = 0; i<HIGHSCORE_COUNT; i++) {
-    switch (_pGame->gm_ahseHighScores[i].hse_gdDifficulty) {
+    switch ((INDEX)_pGame->gm_ahseHighScores[i].hse_gdDifficulty) {
     default:
       ASSERT(FALSE);
-    case (CSessionProperties::GameDifficulty) - 100:
+    case -100:
       strHighScores[i + 1][1] = "---";
       continue;
       break;
