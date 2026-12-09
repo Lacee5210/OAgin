@@ -15,6 +15,8 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 
 #ifndef SE_INCL_FIXINT_H
 #define SE_INCL_FIXINT_H
+
+#include <type_traits>
 #ifdef PRAGMA_ONCE
   #pragma once
 #endif
@@ -46,8 +48,14 @@ public:
   inline FixInt<iInt, iFrac>(UWORD uw) : slHolder((SLONG)(uw<<iFrac)) {};
   inline FixInt<iInt, iFrac>(SBYTE sb) : slHolder((SLONG)(sb<<iFrac)) {};
   inline FixInt<iInt, iFrac>(UBYTE ub) : slHolder((SLONG)(ub<<iFrac)) {};
-  inline FixInt<iInt, iFrac>(signed int si)   : slHolder((SLONG)(si<<iFrac)) {};
-  inline FixInt<iInt, iFrac>(unsigned int ui) : slHolder((SLONG)(ui<<iFrac)) {};
+  template<typename T>
+  inline FixInt<iInt, iFrac>(T si, typename std::enable_if<
+      std::is_same<T, signed int>::value && !std::is_same<T, SLONG>::value
+    >::type* = nullptr) : slHolder((SLONG)(si<<iFrac)) {};
+  template<typename T>
+  inline FixInt<iInt, iFrac>(T ui, typename std::enable_if<
+      std::is_same<T, unsigned int>::value && !std::is_same<T, ULONG>::value
+    >::type* = nullptr) : slHolder((SLONG)(ui<<iFrac)) {};
   /* Constructor from float. */
   inline FixInt<iInt, iFrac>(float f)  : slHolder((SLONG)(f*(1L<<iFrac))) {};
   inline FixInt<iInt, iFrac>(double f) : slHolder((SLONG)(f*(1L<<iFrac))) {};
