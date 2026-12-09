@@ -505,6 +505,13 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("ClampUp(FloatToInt(fT*2048.0f),2047L)", source)
         self.assertNotIn("INDEX(pvPos1)", source)
 
+    def test_player_render_callback_flags_preserve_pointer_width_on_lp64(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/EntitiesMP/Player.es")
+        self.assertIn("#include <cstdint>", source)
+        self.assertIn("const std::uintptr_t renderFlags = reinterpret_cast<std::uintptr_t>(pvUserData);", source)
+        self.assertIn("renderFlags & static_cast<std::uintptr_t>(GRV_SHOWEXTRAS)", source)
+        self.assertNotIn("ULONG(pvUserData)", source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
