@@ -1,0 +1,4 @@
+mode=all-pending
+previous_verified_run=48264162000
+build_isolation=one-engine-per-runner
+parallelism=1
