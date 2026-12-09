@@ -1437,25 +1437,26 @@ void CTextureData::Unbind(void)
   // reset mark
   td_tvLastDrawn = (__int64) 0;
 
-  // only if bound
-  if( td_ulObject==NONE) {
+  // Check the storage corresponding to the active texture mode. The
+  // animated object array is a real pointer on LP64 and is independent of
+  // the 32-bit single-texture GL name.
+  if((td_ctFrames>1 && td_pulObjects==NULL) ||
+     (td_ctFrames<=1 && td_ulObject==NONE)) {
     ASSERT( td_ulProbeObject==NONE);
     return;
   }
   // free frame number(s)
   if( td_ctFrames>1) { // animation
-    if( td_pulObjects == NULL) {
-      ASSERT( td_ulProbeObject==NONE);
-      return;
-    }
     for( INDEX iFrame=0; iFrame<td_ctFrames; iFrame++) gfxDeleteTexture( td_pulObjects[iFrame]);
     FreeMemory( td_pulObjects);
     td_pulObjects = NULL;
   } else { // single-frame
     gfxDeleteTexture(td_ulObject);
+    td_ulObject = NONE;
   }
   // delete probe texture, too
   gfxDeleteTexture(td_ulProbeObject);
+  td_ulProbeObject = NONE;
 }
 
 
