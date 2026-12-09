@@ -507,7 +507,7 @@ def main() -> int:
         raise RuntimeError("dhewm3 Model_md3.cpp C++11 member-size comparison patch is missing.")
     if "sizeof(md3Triangle_t::indexes[0])" in model_md3_text:
         raise RuntimeError("dhewm3 Model_md3.cpp still uses the invalid non-static member-size expression.")
-    if "if(ANDROID AND D3XP)" not in cmake_text or "target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)" not in cmake_text:
+    if "if(D3XP)" not in cmake_text or "target_compile_definitions(${DHEWM3BINARY} PRIVATE _D3XP CTF)" not in cmake_text:
         raise RuntimeError("dhewm3 Android Resurrection of Evil build is missing the upstream _D3XP/CTF compile definitions.")
     if args.verify_only:
         print("PASS: dhewm3 1.5.5, SDL2 2.32.10 and OpenAL Soft 1.25.2 pinned sources verified; Android CMake, SDL JNI, GLES2/GL4ES, BC7 enum fallback with runtime capability gating, MD3 C++11 sizeof fix, app storage and offline network patches applied.")
