@@ -1,2 +1,2 @@
 engine=serioussam
-reason=retry-after-highscore-enum-sentinel-fix
+reason=retry-after-GameMenu-INDEX-clamp-fix
