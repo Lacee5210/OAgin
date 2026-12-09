@@ -61,7 +61,7 @@ jobs:
               event = json.loads(os.environ["EVENT_PAYLOAD"])
               message = event.get("head_commit", {}).get("message", "")
               import re
-              match = re.search(r"\\[engine:([a-z0-9-]+)\\]", message)
+              match = re.search(r"\[engine:([a-z0-9-]+)\]", message)
               choice = match.group(1) if match else "all-pending"
           if choice == "all-pending":
               selected = engines
