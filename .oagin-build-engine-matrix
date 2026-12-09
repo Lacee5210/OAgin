@@ -1,2 +1,2 @@
-engine=ioquake3
-reason=fix-multiconfig-output-path
+engine=dhewm3
+reason=fix-openal-pthread-tss-api
