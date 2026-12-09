@@ -810,7 +810,7 @@ void CInput::EnableInput(HWND hwnd)
 
   // if required, try to enable 2nd mouse
   Shutdown2ndMouse();
-  inp_i2ndMousePort = Clamp( inp_i2ndMousePort, 0L, 4L);
+  inp_i2ndMousePort = Clamp( inp_i2ndMousePort, INDEX(0), INDEX(4));
   Startup2ndMouse(inp_i2ndMousePort);
 
   // clear button's buffer
