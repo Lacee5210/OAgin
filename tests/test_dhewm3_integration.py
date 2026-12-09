@@ -90,9 +90,9 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         patcher = self.read("scripts/prepare_dhewm3_source.py")
         cmake = self.read("dhewm3-runtime/src/main/cpp/oagin_android_dependencies.cmake")
         builder = self.read("scripts/build_dhewm3_android_arm64.sh")
-        for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "target_include_directories(${DHEWM3BINARY} PRIVATE \"${GL4ES_SOURCE_DIR}/include\")", "initialize_gl4es()"):
         self.assertIn("def patch_openal_soft(source: Path)", patcher)
         self.assertIn("newarray->data() + newcount", patcher)
+        for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "target_include_directories(${DHEWM3BINARY} PRIVATE \"${GL4ES_SOURCE_DIR}/include\")", "initialize_gl4es()"):
             self.assertIn(marker, patcher)
         self.assertIn("set(LIBTYPE STATIC", cmake)
         self.assertIn("set(STATICLIB ON", cmake)
@@ -106,6 +106,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         patcher = self.read("scripts/prepare_dhewm3_source.py")
         self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", patcher)
         self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", patcher)
+        self.assertIn('image_load = source / "neo/renderer/Image_load.cpp"', patcher)
+        self.assertIn("#if defined(__ANDROID__) && !defined(GL_COMPRESSED_RGBA_BPTC_UNORM)", patcher)
         self.assertIn("bptcTextureCompressionAvailable capability", patcher)
 
     def test_network_stub_has_no_socket_or_dns_implementation(self):
@@ -128,6 +130,14 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             qgl_text = qgl.read_text(encoding="utf-8")
             self.assertIn("#ifndef GL_COMPRESSED_RGBA_BPTC_UNORM", qgl_text)
             self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", qgl_text)
+            image_load = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/Image_load.cpp"
+            image_load_text = image_load.read_text(encoding="utf-8")
+            self.assertIn("#if defined(__ANDROID__) && !defined(GL_COMPRESSED_RGBA_BPTC_UNORM)", image_load_text)
+            self.assertIn("#define GL_COMPRESSED_RGBA_BPTC_UNORM 0x8E8C", image_load_text)
+            self.assertIn("if ( isBC7 && !glConfig.bptcTextureCompressionAvailable )", image_load_text)
+            renderer_init = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/RenderSystem_init.cpp"
+            renderer_init_text = renderer_init.read_text(encoding="utf-8")
+            self.assertIn('R_CheckExtension( "GL_ARB_texture_compression_bptc" )', renderer_init_text)
             stub = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/oagin/android_net_disabled.cpp"
             text = stub.read_text(encoding="utf-8")
             self.assertIn("Sys_InitNetworking(void) { }", text)
