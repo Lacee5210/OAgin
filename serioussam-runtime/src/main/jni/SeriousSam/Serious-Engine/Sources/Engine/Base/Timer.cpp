@@ -43,8 +43,10 @@ static inline __int64 ReadTSC(void)
 }
 
 
-// link with Win-MultiMedia
-#pragma comment(lib, "winmm.lib")
+// link with Win-MultiMedia only for native Windows builds
+#if defined(_WIN32)
+  #pragma comment(lib, "winmm.lib")
+#endif
 
 // current game time always valid for the currently active task
 CThreadLocal<TIME> _CurrentTickTimer;
