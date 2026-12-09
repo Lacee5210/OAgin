@@ -356,6 +356,19 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("(INDEX) it2.Current().mpv_ptv", model)
         self.assertNotIn("0L, md_acbCollisionBox.Count()-1L", model)
 
+    def test_render_model_view_clamps_use_slong_bounds(self):
+        source = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Models/RenderModel_View.cpp")
+        self.assertIn("Clamp( (SLONG)pswMipCol[iMipVx], SLONG(0), SLONG(255))", source)
+        for marker in (
+            "ClampUp( _slAR, SLONG(127))",
+            "ClampUp( _slAG, SLONG(127))",
+            "ClampUp( _slAB, SLONG(127))",
+        ):
+            self.assertIn(marker, source)
+        self.assertEqual(source.count("SLONG(255))"), 6)
+        for legacy in ("0L, 255L", "_slAR, 127L", "_slAG, 127L", "_slAB, 127L", ">> 8, 255L"):
+            self.assertNotIn(legacy, source)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
