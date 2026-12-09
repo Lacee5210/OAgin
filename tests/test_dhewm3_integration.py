@@ -92,6 +92,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         builder = self.read("scripts/build_dhewm3_android_arm64.sh")
         self.assertIn("def patch_openal_soft(source: Path)", patcher)
         self.assertIn("newarray->data() + newcount", patcher)
+        self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", patcher)
         for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "target_include_directories(${DHEWM3BINARY} PRIVATE \"${GL4ES_SOURCE_DIR}/include\")", "initialize_gl4es()"):
             self.assertIn(marker, patcher)
         self.assertIn("set(LIBTYPE STATIC", cmake)
@@ -148,6 +149,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertNotIn("const GLchar *message, const void *userParam )", renderer_init_text)
             main_cpp = pathlib.Path(temp) / "source/dhewm3-master/neo/sys/linux/main.cpp"
             main_cpp_text = main_cpp.read_text(encoding="utf-8")
+            self.assertIn("#if defined(ANDROID) || defined(__ANDROID__)", main_cpp_text)
             self.assertIn("#include <SDL_system.h>", main_cpp_text)
             self.assertIn('extern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);', main_cpp_text)
             self.assertIn("SDL_AndroidGetInternalStoragePath()", main_cpp_text)
