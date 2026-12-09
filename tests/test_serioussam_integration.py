@@ -620,5 +620,30 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         ):
             self.assertNotIn(legacy, source)
 
+
+    def test_serioussam_gui_component_clamps_use_index_bounds(self):
+        button = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/SeriousSam/GUI/Components/MGButton.cpp")
+        edit = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/SeriousSam/GUI/Components/MGEdit.cpp")
+        server_list = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/SeriousSam/GUI/Components/MGServerList.cpp")
+        trigger = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/SeriousSam/GUI/Components/MGTrigger.cpp")
+
+        self.assertIn("ClampDn(box.Size()(1) / (pdp->dp_pixTextCharSpacing + pdp->dp_FontData->fd_pixCharWidth), INDEX(1))", button)
+        self.assertIn("Clamp(mg_iCursorPos, INDEX(0), ctFullLen)", edit)
+        for marker in (
+            "Clamp(mg_iSelected, INDEX(0), ClampDn(ctSessions - INDEX(1), INDEX(0)))",
+            "Clamp(mg_iFirstOnScreen, INDEX(0), ClampDn(ctSessions - mg_ctOnScreen, INDEX(0)))",
+            "ClampUp(mg_iSelected, ClampDn(ctSessions - mg_ctOnScreen - INDEX(1), INDEX(0)))",
+            "ClampDn(mg_iSelected - mg_ctOnScreen + INDEX(1), INDEX(0))",
+            "Clamp(iWantedLine, INDEX(0), ClampDn(ctSessions - mg_ctOnScreen, INDEX(0)))",
+            "Clamp(mg_iSelected, mg_iFirstOnScreen, mg_iFirstOnScreen + mg_ctOnScreen - INDEX(1))",
+        ):
+            self.assertIn(marker, server_list)
+        self.assertIn("Clamp(mg_iSelected, INDEX(0), mg_ctTexts - INDEX(1))", trigger)
+
+        self.assertNotIn("ClampDn(box.Size()(1) / (pdp->dp_pixTextCharSpacing + pdp->dp_FontData->fd_pixCharWidth), 1L)", button)
+        self.assertNotIn("Clamp(mg_iCursorPos, 0L, ctFullLen)", edit)
+        self.assertNotRegex(server_list, r"\\b(?:Clamp|ClampDn|ClampUp)\\([^\\n]*\\b-?\\d+L")
+        self.assertNotIn("Clamp(mg_iSelected, 0L, mg_ctTexts - 1L)", trigger)
+
 if __name__ == "__main__":
     unittest.main()
