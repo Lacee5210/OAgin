@@ -1907,8 +1907,8 @@ static void MatchAnims(RenModel &rm)
         } else {
           if(f>an.an_iFrames) f = an.an_iFrames-1;
           iCurentFrame = INDEX(f);
-          iAnimFrame = ClampUp(iCurentFrame,an.an_iFrames-1L);
-          iNextAnimFrame = ClampUp(iCurentFrame+1L,an.an_iFrames-1L);
+          iAnimFrame = ClampUp(iCurentFrame,an.an_iFrames-INDEX(1));
+          iNextAnimFrame = ClampUp(iCurentFrame+INDEX(1),an.an_iFrames-INDEX(1));
         }
         
         // for each bone envelope
@@ -1942,7 +1942,7 @@ static void MatchAnims(RenModel &rm)
               if(bAnimLooping) {
                 iNextRotFrameIndex = (iRotFrameIndex+1) % be.be_arRot.Count();
               } else {
-                iNextRotFrameIndex = ClampUp(iRotFrameIndex+1L,be.be_arRot.Count() - 1L);
+                iNextRotFrameIndex = ClampUp(iRotFrameIndex+INDEX(1),be.be_arRot.Count() - INDEX(1));
               }
               
               iRotFrameNum = be.be_arRot[iRotFrameIndex].ar_iFrameNum;
@@ -1959,7 +1959,7 @@ static void MatchAnims(RenModel &rm)
               if(bAnimLooping) { 
                 iNextRotFrameIndex = (iRotFrameIndex+1L) % be.be_arRotOpt.Count();
               } else {
-                iNextRotFrameIndex = ClampUp(iRotFrameIndex+1L,be.be_arRotOpt.Count() - 1L);
+                iNextRotFrameIndex = ClampUp(iRotFrameIndex+INDEX(1),be.be_arRotOpt.Count() - INDEX(1));
               }
 
               AnimRotOpt &aroRot = be.be_arRotOpt[iRotFrameIndex];
@@ -2003,7 +2003,7 @@ static void MatchAnims(RenModel &rm)
             if(bAnimLooping) { 
               iNextPosFrameIndex = (iPosFrameIndex+1) % be.be_apPos.Count();
             } else {
-              iNextPosFrameIndex = ClampUp(iPosFrameIndex+1L,be.be_apPos.Count()-1L);
+              iNextPosFrameIndex = ClampUp(iPosFrameIndex+INDEX(1),be.be_apPos.Count()-INDEX(1));
             }
 
             INDEX iPosFrameNum = be.be_apPos[iPosFrameIndex].ap_iFrameNum;
