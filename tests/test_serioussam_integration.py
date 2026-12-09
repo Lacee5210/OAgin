@@ -372,6 +372,25 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         for legacy in ("0L, 255L", "_slAR, 127L", "_slAG, 127L", "_slAB, 127L", ">> 8, 255L"):
             self.assertNotIn(legacy, source)
 
+    def test_light_render_and_model_color_clamps_use_native_integer_bounds(self):
+        layer = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Light/LayerMixer.cpp")
+        self.assertIn(")+PIX(1)", layer)
+        self.assertIn("Clamp( shd_iDithering, INDEX(0), INDEX(5))", layer)
+        self.assertIn("Clamp( shd_iFiltering, INDEX(0), INDEX(6))", layer)
+        render = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Rendering/Render.cpp")
+        self.assertIn("Clamp( ogl_iFinish, INDEX(0), INDEX(3))", render)
+        self.assertIn("Clamp( d3d_iFinish, INDEX(0), INDEX(3))", render)
+        models = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Rendering/RenderModels.cpp")
+        self.assertEqual(models.count("SLONG(0), SLONG(255)"), 12)
+        glare_clamps = [line for line in models.splitlines() if "ClampUp( FloatToInt(fGlare" in line]
+        self.assertEqual(len(glare_clamps), 3)
+        for line in glare_clamps:
+            self.assertIn("SLONG(255)", line)
+        self.assertIn("Clamp( mdl_iShadowQuality, INDEX(0), INDEX(3))", models)
+        self.assertIn("Clamp( gfx_iLensFlareQuality, INDEX(0), INDEX(3))", models)
+        for legacy in ("0L, 255L", "0L, 3L", "0L, 5L", "0L, +6L", ", 255L)"):
+            self.assertNotIn(legacy, layer + render + models)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
