@@ -1,2 +1,2 @@
-engine=uhexen2
-reason=start-uhexen2-arm64-native-build
+engine=quakespasm
+reason=start-quakespasm-arm64-native-build
