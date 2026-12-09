@@ -1447,7 +1447,7 @@ BOOL CGame::StartProviderFromName(void)
 CHighScoreEntry::CHighScoreEntry(void)
 {
   hse_strPlayer = "";
-  hse_gdDifficulty = (CSessionProperties::GameDifficulty)-100;
+  hse_gdDifficulty = CSessionProperties::GD_NONE;
   hse_tmTime = -1.0f;
   hse_ctKills = -1;
   hse_ctScore = 0;
@@ -1504,7 +1504,7 @@ void CGame::UnpackHighScoreTable(SLONG slSize)
     CTFileStream strm;
     strm.Open_t(CTString("table.txt"));
     {for (INDEX i=0; i<HIGHSCORE_COUNT; i++) {
-      gm_ahseHighScores[i].hse_gdDifficulty = (CSessionProperties::GameDifficulty)-100;
+      gm_ahseHighScores[i].hse_gdDifficulty = CSessionProperties::GD_NONE;
     }}
     {for (INDEX i=0; i<HIGHSCORE_COUNT; i++) {
       CTString strLine;
