@@ -14,6 +14,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA. */
 
 #include "StdH.h"
+#include <cstdint>
 
 #include <Engine/Models/ModelObject.h>
 #include <Engine/Models/ModelData.h>
@@ -407,7 +408,7 @@ void CModelData::GetAllFramesBBox( FLOATaabbox3D &MaxBB)
 FLOAT3D CModelData::GetCollisionBoxMin(INDEX iCollisionBox)
 {
   md_acbCollisionBox.Lock();
-  INDEX iCollisionBoxClamped = Clamp(iCollisionBox, 0L, md_acbCollisionBox.Count()-1L);
+  INDEX iCollisionBoxClamped = Clamp(iCollisionBox, INDEX(0), md_acbCollisionBox.Count()-INDEX(1));
   FLOAT3D vMin = md_acbCollisionBox[ iCollisionBoxClamped].mcb_vCollisionBoxMin;
   md_acbCollisionBox.Unlock();
   return vMin;
@@ -416,7 +417,7 @@ FLOAT3D CModelData::GetCollisionBoxMin(INDEX iCollisionBox)
 FLOAT3D CModelData::GetCollisionBoxMax(INDEX iCollisionBox=0)
 {
   md_acbCollisionBox.Lock();
-  INDEX iCollisionBoxClamped = Clamp(iCollisionBox, 0L, md_acbCollisionBox.Count()-1L);
+  INDEX iCollisionBoxClamped = Clamp(iCollisionBox, INDEX(0), md_acbCollisionBox.Count()-INDEX(1));
   FLOAT3D vMax = md_acbCollisionBox[ iCollisionBoxClamped].mcb_vCollisionBoxMax;
   md_acbCollisionBox.Unlock();
   return vMax;
@@ -426,7 +427,7 @@ FLOAT3D CModelData::GetCollisionBoxMax(INDEX iCollisionBox=0)
 INDEX CModelData::GetCollisionBoxDimensionEquality(INDEX iCollisionBox=0)
 {
   md_acbCollisionBox.Lock();
-  iCollisionBox = Clamp(iCollisionBox, 0L, md_acbCollisionBox.Count()-1L);
+  iCollisionBox = Clamp(iCollisionBox, INDEX(0), md_acbCollisionBox.Count()-INDEX(1));
   INDEX iDimEq = md_acbCollisionBox[ iCollisionBox].mcb_iCollisionBoxDimensionEquality;
   md_acbCollisionBox.Unlock();
   return iDimEq;
@@ -481,8 +482,8 @@ ModelTextureVertex::ModelTextureVertex(void)
 //------------------------------------------ WRITE
 void ModelPolygonVertex::Write_t( CTStream *pFile)  // throw char *
 {
-  (*pFile) << (INDEX) mpv_ptvTransformedVertex;
-  (*pFile) << (INDEX) mpv_ptvTextureVertex;
+  (*pFile) << static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(mpv_ptvTransformedVertex));
+  (*pFile) << static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(mpv_ptvTextureVertex));
 }
 //------------------------------------------ READ
 void ModelPolygonVertex::Read_t( CTStream *pFile) // throw char *
@@ -490,9 +491,9 @@ void ModelPolygonVertex::Read_t( CTStream *pFile) // throw char *
   INDEX itmp;
 
   (*pFile) >> itmp;
-  mpv_ptvTransformedVertex = (struct TransformedVertexData *) itmp;
+  mpv_ptvTransformedVertex = reinterpret_cast<struct TransformedVertexData *>(static_cast<std::uintptr_t>(itmp));
   (*pFile) >> itmp;
-  mpv_ptvTextureVertex = (ModelTextureVertex *) itmp;
+  mpv_ptvTextureVertex = reinterpret_cast<ModelTextureVertex *>(static_cast<std::uintptr_t>(itmp));
 }
 //--------------------------------------------------------------------------------------------
 //------------------------------------------ WRITE
@@ -1035,14 +1036,14 @@ void CModelData::PtrsToIndices()
           if( it2.Current().mpv_ptvTransformedVertex == &md_TransformedVertices[ j])
             break;
         }
-        it2.Current().mpv_ptvTransformedVertex = (struct TransformedVertexData *) j;
+        it2.Current().mpv_ptvTransformedVertex = reinterpret_cast<struct TransformedVertexData *>(static_cast<std::uintptr_t>(j));
 
         for( j=0; j<md_MipInfos[ i].mmpi_TextureVertices.Count(); j++)
         {
           if( it2.Current().mpv_ptvTextureVertex == &md_MipInfos[ i].mmpi_TextureVertices[ j])
             break;
         }
-        it2.Current().mpv_ptvTextureVertex = (ModelTextureVertex *) j;
+        it2.Current().mpv_ptvTextureVertex = reinterpret_cast<ModelTextureVertex *>(static_cast<std::uintptr_t>(j));
       }
     }
   }
@@ -1063,9 +1064,9 @@ void CModelData::IndicesToPtrs()
       FOREACHINSTATICARRAY(it1.Current().mp_PolygonVertices, ModelPolygonVertex, it2)
       {
         struct ModelPolygonVertex * pMPV = &it2.Current();
-        j = (INDEX) it2.Current().mpv_ptvTransformedVertex;
+        j = static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(it2.Current().mpv_ptvTransformedVertex));
         it2.Current().mpv_ptvTransformedVertex = &md_TransformedVertices[ j];
-        j = (INDEX) it2.Current().mpv_ptvTextureVertex;
+        j = static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(it2.Current().mpv_ptvTextureVertex));
         it2.Current().mpv_ptvTextureVertex = &md_MipInfos[ i].mmpi_TextureVertices[ j];
       }
     }
