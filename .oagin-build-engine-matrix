@@ -1,2 +1,2 @@
 engine=serioussam
-reason=fix-stereo-and-texture-index-clamps
+reason=fix-stereo-texture-clamps-and-animation-pointer
