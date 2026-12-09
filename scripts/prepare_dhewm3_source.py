@@ -399,7 +399,7 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
     if mtext.count(old_save) != 1: raise RuntimeError("Doom3 save-path patch anchor changed.")
     mtext = mtext.replace(old_save, new_save, 1)
     old_main = 'int main(int argc, char **argv) {'
-    new_main = '#if defined(ANDROID) || defined(__ANDROID__)\nextern "C" int SDL_main(int argc, char **argv) {\n#else\nint main(int argc, char **argv) {\n#endif'
+    new_main = '#if defined(ANDROID) || defined(__ANDROID__)\nextern "C" __attribute__((visibility("default"), used)) int SDL_main(int argc, char **argv) {\n#else\nint main(int argc, char **argv) {\n#endif'
     if mtext.count(old_main) != 1: raise RuntimeError("Doom3 main entry point anchor changed.")
     mtext = mtext.replace(old_main, new_main, 1)
     main.write_text(mtext, encoding="utf-8")
@@ -493,7 +493,7 @@ def main() -> int:
         raise RuntimeError("dhewm3 CMake Android source preparation did not complete all required patches.")
     if not all(marker in glimp_text for marker in ("initialize_gl4es()", "close_gl4es()", "SDL_GL_CONTEXT_PROFILE_ES")):
         raise RuntimeError("dhewm3 GL4ES/GLES2 renderer patch is incomplete.")
-    if ('extern "C" int SDL_main' not in main_text
+    if ('extern "C" __attribute__((visibility("default"), used)) int SDL_main' not in main_text
             or "SDL_AndroidGetInternalStoragePath" not in main_text
             or 'extern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);' not in main_text
             or "#include <SDL_system.h>" not in main_text
