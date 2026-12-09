@@ -338,7 +338,7 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
 
     main = source / "neo/sys/linux/main.cpp"
     mtext = main.read_text(encoding="utf-8")
-    replace_once(main, '#include "sys/platform.h"', '#include "sys/platform.h"\n#ifdef __ANDROID__\n#include <SDL_system.h>\nextern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);\n#endif')
+    replace_once(main, '#include "sys/platform.h"', '#include "sys/platform.h"\n#if defined(ANDROID) || defined(__ANDROID__)\n#include <SDL_system.h>\nextern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);\n#endif')
     old_save = '''static void SetSavePath()
 {
 	const char* s = getenv("XDG_DATA_HOME");
@@ -349,7 +349,7 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
 }'''
     new_save = '''static void SetSavePath()
 {
-#ifdef __ANDROID__
+#if defined(ANDROID) || defined(__ANDROID__)
 	const char* s = SDL_AndroidGetInternalStoragePath();
 	if (!s || !*s) s = "/data/user/0";
 	D3_snprintfC99(save_path, sizeof(save_path), "%s/dhewm3", s);
@@ -367,7 +367,7 @@ static void OAGIN_GL4ES_GetDrawableSize(int *width, int *height) {
     if mtext.count(old_save) != 1: raise RuntimeError("Doom3 save-path patch anchor changed.")
     mtext = mtext.replace(old_save, new_save, 1)
     old_main = 'int main(int argc, char **argv) {'
-    new_main = '#ifdef __ANDROID__\nextern "C" int SDL_main(int argc, char **argv) {\n#else\nint main(int argc, char **argv) {\n#endif'
+    new_main = '#if defined(ANDROID) || defined(__ANDROID__)\nextern "C" int SDL_main(int argc, char **argv) {\n#else\nint main(int argc, char **argv) {\n#endif'
     if mtext.count(old_main) != 1: raise RuntimeError("Doom3 main entry point anchor changed.")
     mtext = mtext.replace(old_main, new_main, 1)
     main.write_text(mtext, encoding="utf-8")
