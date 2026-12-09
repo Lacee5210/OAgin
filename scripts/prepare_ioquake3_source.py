@@ -151,7 +151,7 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
         '''if(ANDROID)\n    add_library(${CLIENT_BINARY} SHARED ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\n    set_target_properties(${CLIENT_BINARY} PROPERTIES\n        PREFIX "lib" OUTPUT_NAME "ioquake3" SUFFIX ".so"\n        POSITION_INDEPENDENT_CODE ON)\nelse()\n    add_executable(${CLIENT_BINARY} ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\nendif()''')
     output_anchor = "set_output_dirs(${CLIENT_BINARY})"
     replace_once(client, output_anchor,
-        output_anchor + '''\nif(ANDROID)\n    set_target_properties(${CLIENT_BINARY} PROPERTIES\n        PREFIX "lib" OUTPUT_NAME "ioquake3" SUFFIX ".so"\n        LIBRARY_OUTPUT_DIRECTORY "${OAGIN_NATIVE_OUTPUT_DIR}"\n        POSITION_INDEPENDENT_CODE ON)\nendif()''')
+        output_anchor + '''\nif(ANDROID)\n    set_target_properties(${CLIENT_BINARY} PROPERTIES\n        PREFIX "lib" OUTPUT_NAME "ioquake3" SUFFIX ".so"\n        LIBRARY_OUTPUT_DIRECTORY "${OAGIN_NATIVE_OUTPUT_DIR}"\n        LIBRARY_OUTPUT_DIRECTORY_DEBUG "${OAGIN_NATIVE_OUTPUT_DIR}"\n        LIBRARY_OUTPUT_DIRECTORY_RELEASE "${OAGIN_NATIVE_OUTPUT_DIR}"\n        LIBRARY_OUTPUT_DIRECTORY_RELWITHDEBINFO "${OAGIN_NATIVE_OUTPUT_DIR}"\n        LIBRARY_OUTPUT_DIRECTORY_MINSIZEREL "${OAGIN_NATIVE_OUTPUT_DIR}"\n        POSITION_INDEPENDENT_CODE ON)\nendif()''')
 
     glimp = source / "code/sdl/sdl_glimp.c"
     replace_once(glimp,
