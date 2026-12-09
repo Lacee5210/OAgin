@@ -131,7 +131,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         self.assertIn("pickFirsts += ['**/libGL.so', '**/libOJK2.so', '**/libc++_shared.so']", gradle)
         self.assertIn('pinned JNI copies are the attested APK payloads.', gradle)
-        for library in ('libGL.so', 'libOJK2.so'):
+        for library in ('libGL.so', 'libOJK2.so', 'libc++_shared.so'):
             with self.subTest(library=library):
                 binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
                 self.assertIn(library, manifest['nativeLibrariesExpected'])
