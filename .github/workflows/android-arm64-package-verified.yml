@@ -216,7 +216,7 @@ jobs:
 
       - name: Assemble combined ARM64 debug APK
         shell: bash
-        run: bash ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+        run: bash ./gradlew --no-daemon --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true :app:assembleDebug
 
       - name: Verify APK, engine manifests and 16 KB alignment
         shell: bash
