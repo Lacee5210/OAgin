@@ -342,6 +342,20 @@ class SeriousSamIntegrationTests(unittest.TestCase):
         self.assertNotIn("ClearToDefault(BOOL &b)", header)
         self.assertIn("ClearToDefault(T &b) { b = FALSE; }", header)
 
+    def test_model_vertex_index_pointer_serialization_is_lp64_safe(self):
+        model = self.read("serioussam-runtime/src/main/jni/SeriousSam/Serious-Engine/Sources/Engine/Models/Model.cpp")
+        self.assertIn("#include <cstdint>", model)
+        self.assertIn("static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(mpv_ptvTransformedVertex))", model)
+        self.assertIn("static_cast<INDEX>(reinterpret_cast<std::uintptr_t>(mpv_ptvTextureVertex))", model)
+        self.assertIn("reinterpret_cast<struct TransformedVertexData *>(static_cast<std::uintptr_t>(itmp))", model)
+        self.assertIn("reinterpret_cast<ModelTextureVertex *>(static_cast<std::uintptr_t>(itmp))", model)
+        self.assertIn("reinterpret_cast<struct TransformedVertexData *>(static_cast<std::uintptr_t>(j))", model)
+        self.assertIn("reinterpret_cast<ModelTextureVertex *>(static_cast<std::uintptr_t>(j))", model)
+        self.assertNotIn("(INDEX) mpv_ptvTransformedVertex", model)
+        self.assertNotIn("(INDEX) mpv_ptvTextureVertex", model)
+        self.assertNotIn("(INDEX) it2.Current().mpv_ptv", model)
+        self.assertNotIn("0L, md_acbCollisionBox.Count()-1L", model)
+
     def test_build_uses_ndk_cmake_static_link_and_16k_alignment(self):
         script = self.read("scripts/build_serioussam_android_arm64.sh")
         self.assertIn("28.2.13676358", script)
