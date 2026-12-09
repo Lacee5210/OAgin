@@ -37,6 +37,12 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertFalse(manifest["commercialGameDataBundled"])
         self.assertFalse(manifest["externalModsEnabled"])
 
+    def test_activity_imports_android_view_for_touch_overlay(self):
+        activity = self.read("yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java")
+        self.assertIn("import android.view.View;", activity)
+        self.assertIn("private boolean handleLookTouch(View view, MotionEvent event)", activity)
+        self.assertIn("View lookArea = new View(this);", activity)
+
     def test_sdl_java_package_and_native_jni_prefix_are_engine_specific(self):
         java_root = ROOT / "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl"
         self.assertTrue((java_root / "SDLActivity.java").is_file())
