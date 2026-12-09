@@ -327,7 +327,7 @@ BOOL CGfxLibrary::SetupPixelFormat_OGL( HDC hdc, BOOL bReport/*=FALSE*/)
   pfd.cStencilBits = gap_iStencilBits;
 
   // must be required and works only in full screen via GDI functions
-  ogl_iTBufferEffect = Clamp( ogl_iTBufferEffect, 0L, 2L);
+  ogl_iTBufferEffect = Clamp( ogl_iTBufferEffect, INDEX(0), INDEX(2));
   if( ogl_iTBufferEffect>0 && pixResWidth>0 && pixResHeight>0)
   { // lets T-buffer ... :)
     //CPrintF( "TBuffer init...\n");
@@ -566,7 +566,7 @@ void CGfxLibrary::InitContext_OGL(void)
       pglActiveTextureARB       = (void (__stdcall*)(GLenum))eglGetProcAddress( "glActiveTextureARB");
       pglClientActiveTextureARB = (void (__stdcall*)(GLenum))eglGetProcAddress( "glClientActiveTextureARB");
       ASSERT( pglActiveTextureARB!=NULL && pglClientActiveTextureARB!=NULL);
-      gl_ctTextureUnits = Min( GFX_MAXTEXUNITS, gl_ctRealTextureUnits);
+      gl_ctTextureUnits = Min( INDEX(GFX_MAXTEXUNITS), gl_ctRealTextureUnits);
     } else {
       CPrintF( TRANS("  GL_TEXTURE_ENV_COMBINE extension missing - multi-texturing cannot be used.\n"));
     }
@@ -927,7 +927,7 @@ BOOL CGfxLibrary::SetCurrentViewport_OGL(CViewPort *pvp)
 extern void SetTBufferEffect( BOOL bEnable)
 {
   // adjust console vars
-  ogl_iTBufferEffect  = Clamp( ogl_iTBufferEffect, 0L, 2L);
+  ogl_iTBufferEffect  = Clamp( ogl_iTBufferEffect, INDEX(0), INDEX(2));
   ogl_iTBufferSamples = (1L) << FastLog2(ogl_iTBufferSamples);
   if( ogl_iTBufferSamples<2) ogl_iTBufferSamples = 4;
   // if supported
