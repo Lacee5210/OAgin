@@ -171,6 +171,10 @@ class Dhewm3IntegrationTests(unittest.TestCase):
             self.assertIn("#include <SDL_system.h>", main_cpp_text)
             self.assertIn('extern "C" DECLSPEC const char * SDLCALL SDL_AndroidGetInternalStoragePath(void);', main_cpp_text)
             self.assertIn("SDL_AndroidGetInternalStoragePath()", main_cpp_text)
+            d3xp_game_local = pathlib.Path(temp) / "source/dhewm3-master/neo/d3xp/Game_local.cpp"
+            d3xp_game_local_text = d3xp_game_local.read_text(encoding="utf-8")
+            self.assertIn('#include "tools/compilers/aas/AASFileManager.h"', d3xp_game_local_text)
+            self.assertIn("#ifndef GAME_DLL\\n#include \"tools/compilers/aas/AASFileManager.h\"\\n#endif", d3xp_game_local_text)
             model_md3 = pathlib.Path(temp) / "source/dhewm3-master/neo/renderer/Model_md3.cpp"
             model_md3_text = model_md3.read_text(encoding="utf-8")
             self.assertIn("\t\tif ( sizeof(int) != sizeof(silInfo.indexes[0]) ) {", model_md3_text)
