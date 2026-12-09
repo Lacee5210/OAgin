@@ -23,6 +23,7 @@ with this program; if not, write to the Free Software Foundation, Inc.,
 #include <Engine/Build.h>
 #include <Engine/Network/Network.h>
 #include <locale.h>
+#include <cstdint>
 
 #include "ModelsMP/Player/SeriousSam/Player.h"
 #include "ModelsMP/Player/SeriousSam/Body.h"
@@ -2631,7 +2632,8 @@ functions:
 
   void RenderGameView(CDrawPort *pdp, void *pvUserData)
   {
-    BOOL bShowExtras = (ULONG(pvUserData)&GRV_SHOWEXTRAS);
+    const std::uintptr_t renderFlags = reinterpret_cast<std::uintptr_t>(pvUserData);
+    BOOL bShowExtras = (renderFlags & static_cast<std::uintptr_t>(GRV_SHOWEXTRAS)) != 0;
     pdp->Unlock();
 
     // if not yet initialized
