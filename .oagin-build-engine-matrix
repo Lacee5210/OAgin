@@ -1,2 +1,2 @@
 engine=dhewm3
-reason=retry-after-Android-D3XP-CMake-definitions-fix-with-current-regression-tests
+reason=retry-after-D3XP-target-property-order-fix
