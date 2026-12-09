@@ -129,9 +129,23 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
     # though its own CMake file also adds it under USE_MUMBLE. Android OAgin
     # builds are offline-only and pass -DUSE_MUMBLE=OFF; remove the unconditional
     # entry so the POSIX shm_open implementation is not compiled on Android.
-    replace_once(client,
-        "    ${SOURCE_DIR}/client/libmumblelink.c\\n",
-        "")
+    client_text = client.read_text(encoding="utf-8")
+    list_start = client_text.find("set(CLIENT_SOURCES")
+    list_end = client_text.find("\\n)", list_start)
+    if list_start < 0 or list_end < 0:
+        raise RuntimeError("ioquake3 CLIENT_SOURCES block not found; refusing to alter Mumble sources.")
+    list_end += 2
+    source_block = client_text[list_start:list_end]
+    mumble_lines = [line for line in source_block.splitlines(keepends=True) if "libmumblelink.c" in line]
+    if len(mumble_lines) != 1:
+        raise RuntimeError(
+            "Expected one unconditional libmumblelink.c entry in CLIENT_SOURCES; "
+            f"found {len(mumble_lines)}. Refusing to modify the optional USE_MUMBLE branch."
+        )
+    patched_block = "".join(line for line in source_block.splitlines(keepends=True)
+                            if "libmumblelink.c" not in line)
+    client_text = client_text[:list_start] + patched_block + client_text[list_end:]
+    client.write_text(client_text, encoding="utf-8")
     replace_once(client,
         "add_executable(${CLIENT_BINARY} ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})",
         '''if(ANDROID)\n    add_library(${CLIENT_BINARY} SHARED ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\n    set_target_properties(${CLIENT_BINARY} PROPERTIES\n        PREFIX "lib" OUTPUT_NAME "ioquake3" SUFFIX ".so"\n        POSITION_INDEPENDENT_CODE ON)\nelse()\n    add_executable(${CLIENT_BINARY} ${CLIENT_EXECUTABLE_OPTIONS} ${CLIENT_BINARY_SOURCES})\nendif()''')
