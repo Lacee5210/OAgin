@@ -90,7 +90,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         patcher = self.read("scripts/prepare_dhewm3_source.py")
         cmake = self.read("dhewm3-runtime/src/main/cpp/oagin_android_dependencies.cmake")
         builder = self.read("scripts/build_dhewm3_android_arm64.sh")
-        for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "initialize_gl4es()"):
+        for marker in ("add_library(${DHEWM3BINARY} SHARED", "android_net_disabled.cpp", "OAGIN_SDL_SOURCE_DIR", "OAGIN_OPENAL_SOURCE_DIR", "target_include_directories(${DHEWM3BINARY} PRIVATE \"${GL4ES_SOURCE_DIR}/include\")", "initialize_gl4es()"):
         self.assertIn("def patch_openal_soft(source: Path)", patcher)
         self.assertIn("newarray->data() + newcount", patcher)
             self.assertIn(marker, patcher)
