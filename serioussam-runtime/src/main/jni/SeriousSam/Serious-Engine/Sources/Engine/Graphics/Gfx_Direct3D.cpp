@@ -168,7 +168,7 @@ static BOOL HasTextureFormat_D3D( D3DFORMAT d3dTextureFormat)
 // returns number of vertices based on vertex size and required size in memory (KB)
 extern INDEX VerticesFromSize_D3D( SLONG &slSize)
 {
-  slSize = Clamp( slSize, 64L, 4096L);
+  slSize = Clamp( slSize, SLONG(64), SLONG(4096));
   return (slSize*1024 / VTXSIZE);
 }
 
@@ -249,7 +249,7 @@ extern void SetupVertexArrays_D3D( INDEX ctVertices)
   ASSERT( ctVertices>=0);
 
   // do nothing if buffer is sufficient
-  ctVertices = ClampUp( ctVertices, 65535L); // need to clamp max vertices first
+  ctVertices = ClampUp( ctVertices, INDEX(65535)); // need to clamp max vertices first
   if( ctVertices!=0 && ctVertices<=_pGfx->gl_ctVertices) return;
 
   // determine SW or HW VP and NPatches usage (Truform) 
@@ -333,7 +333,7 @@ extern void SetupIndexArray_D3D( INDEX ctIndices)
   HRESULT hr;
   ASSERT( ctIndices>=0);
   // clamp max indices
-  ctIndices = ClampUp( ctIndices, 65535L);
+  ctIndices = ClampUp( ctIndices, INDEX(65535));
 
   // do nothing if buffer is sufficient
   if( ctIndices!=0 && ctIndices<=_pGfx->gl_ctIndices) return;
@@ -1191,7 +1191,7 @@ extern void DrawElements_D3D( INDEX ctIndices, INDEX *pidx)
   ASSERT( ctIndices>=3 && ((ctIndices/3)*3)==ctIndices);
   if( ctIndices<3) return;
   extern INDEX d3d_iVertexRangeTreshold;
-  d3d_iVertexRangeTreshold = Clamp( d3d_iVertexRangeTreshold, 0L, 9999L);
+  d3d_iVertexRangeTreshold = Clamp( d3d_iVertexRangeTreshold, INDEX(0), INDEX(9999));
 
   // eventually adjust size of index buffer
   const BOOL bHWTnL = _pGfx->gl_ulFlags & GLF_D3D_USINGHWTNL;
