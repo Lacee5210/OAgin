@@ -113,11 +113,20 @@ def patch_openal_soft(source: Path) -> None:
     # consistently usable from this C++20 build. OpenAL's pthread fallback is
     # fully supported by Bionic and already implemented by this upstream header.
     threads_header = source / "common/althreads.h"
-    replace_once(
-        threads_header,
-        "#elif defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)",
-        "#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)",
-    )
+    threads_text = threads_header.read_text(encoding="utf-8")
+    old_guard = "#elif defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)"
+    new_guard = "#elif defined(__ANDROID__) || defined(__STDC_NO_THREADS__) || !__has_include(<threads.h>)"
+    guard_count = threads_text.count(old_guard)
+    if guard_count == 2:
+        threads_text = threads_text.replace(old_guard, new_guard)
+    elif guard_count == 0 and threads_text.count(new_guard) == 2:
+        pass
+    else:
+        raise RuntimeError(
+            "OpenAL althreads.h platform guard layout changed; "
+            f"expected two original/patched guards, found {guard_count} original."
+        )
+    threads_header.write_text(threads_text, encoding="utf-8")
 
 
 def patch_upstream(source: Path) -> None:
