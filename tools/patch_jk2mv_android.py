@@ -28,6 +28,12 @@ def main():
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
+    # This project is nested under OpenJK: root-relative paths must refer to JK2MV itself.
+    root_text = root.read_text(encoding="utf-8")
+    if "OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS" not in root_text:
+        root_text = root_text.replace("${CMAKE_SOURCE_DIR}", "${CMAKE_CURRENT_SOURCE_DIR}")
+        root_text = "# OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS\n" + root_text
+        root.write_text(root_text, encoding="utf-8")
 
     replace_once(root,
         'option(BuildMVSDK "Whether to build and integrate the mvsdk modules" ON)\n',
@@ -297,9 +303,13 @@ endif()
         '\t}\n#endif\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
         "OAGIN_ANDROID_JK2MV_MODULE_LOAD_END")
 
+    replace_once(client,
+        '\tadd_executable(${MVDED} ${MVDEDFiles})\n',
+        '\tadd_executable(${MVDED} ${MVDEDFiles})\n\tif(ANDROID)\n\t\tset_property(TARGET ${MVDED} PROPERTY EXCLUDE_FROM_ALL TRUE)\n\tendif()\n',
+        "OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED")
     markers = [
-        (root, ["OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
-        (client, ["OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
+        (root, ["OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS", "OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
+        (client, ["OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED", "OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
         (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),
         (glheader, ["OAGIN_ANDROID_JK2MV_GL_HEADERS"]),
