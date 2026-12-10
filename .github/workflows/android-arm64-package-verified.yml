@@ -100,7 +100,7 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'ndk;28.2.13676358'
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -257,6 +257,23 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
+      - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
+
+      - name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$ANDROID_SDK_ROOT"
+          GZDOOM_NDK="$SDK_ROOT/ndk/27.2.12479018"
+          test -s "$GZDOOM_NDK/source.properties"
+          ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
+            bash scripts/build_gzdoom_native.sh
+
       - name: Unify libc++ and verify full eleven-engine matrix
         shell: bash
         run: |
@@ -264,19 +281,12 @@ jobs:
           NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          bash scripts/verify_gzdoom_runtime.sh
           python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
       - name: Attest complete ARM64 native-library SHA-256 inventories
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
-
-      - name: Import pinned GZDoom engine-only support assets
-        shell: bash
-        run: bash scripts/import_gzdoom_assets_only.sh
-
-      - name: Attest GZDoom native library hashes before APK merge
-        shell: bash
-        run: bash scripts/verify_gzdoom_runtime.sh
 
       - name: Assemble combined ARM64 debug APK
         shell: bash
