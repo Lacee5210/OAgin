@@ -357,7 +357,7 @@ endif()
         'void Sys_PlatformInit( int argc, char *argv[] )\n{\n#if !defined(__ANDROID__)\n\tint\t\tcrashfd[2];\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK")
     replace_once(platform, 'skip_crash:\n\tstruct sigaction act;\n',
-        'skip_crash:\n#endif\n\tstruct sigaction act;\n',
+        'skip_crash:\n#else\n\tcrashlogfd = -1;\n#endif\n\tstruct sigaction act;\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK_END")
     replace_once(platform,
         '\tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);\n',
@@ -369,6 +369,8 @@ endif()
 \t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_cgame.so");
 \telse if (!Q_stricmp(name, "ui"))
 \t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_ui.so");
+\telse if (!Q_stricmp(name, "jk2mvmenu"))
+\t\tCom_sprintf(filename, sizeof(filename), "libjk2mvmenu.so");
 \telse
 \t\treturn NULL;
 #else
@@ -378,8 +380,12 @@ endif()
     replace_once(platform,
         '\tif (!mvOverride) {\n\t\tpath = Cvar_VariableString("fs_basepath");\n',
         '''#if defined(__ANDROID__)
-\t// Android host preloads the native JK2MV menu module before SDL_main.
+\t// SDL host preloads each native VM module before entering SDL_main.
 \tlibHandle = dlopen(filename, RTLD_NOW);
+\tif (!libHandle) {
+\t\tCom_DPrintf("Loading module %s failed: %s\\n", filename, dlerror());
+\t\treturn NULL;
+\t}
 #else
 \tif (!mvOverride) {
 \t\tpath = Cvar_VariableString("fs_basepath");
