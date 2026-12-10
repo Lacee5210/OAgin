@@ -115,6 +115,78 @@ for file in Game.kt AppSettings.kt Utils.kt SingleMediaScanner.kt; do
     exit 5
   fi
 done
+
+# Replace the upstream GZDoom touch layer with OAgin's shared COD-style FPS HUD.
+# Keep the patch here (rather than only editing the generated file) so every clean
+# runtime import receives the same controls and per-engine key profile.
+GAME_KT="$RUNTIME/java/com/msa/freedoom/Game.kt"
+python3 - "$GAME_KT" <<'PYTOUCHHUD'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+s = s.replace(
+    "import android.os.Bundle\n",
+    "import android.os.Bundle\nimport android.view.KeyEvent\nimport android.view.ViewGroup\n"
+    "import com.oagin.touchcontrols.OaginTouchControlsView\n"
+)
+old_create = """    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+    }"""
+new_create = """    private var oaginTouchControls: OaginTouchControlsView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val config = OaginTouchControlsView.Config()
+        config.profileId = "gzdoom"
+        config.forwardKey = KeyEvent.KEYCODE_W
+        config.backwardKey = KeyEvent.KEYCODE_S
+        config.leftKey = KeyEvent.KEYCODE_A
+        config.rightKey = KeyEvent.KEYCODE_D
+        config.jumpKey = 0
+        config.useKey = KeyEvent.KEYCODE_SPACE
+        config.crouchKey = KeyEvent.KEYCODE_C
+        config.reloadKey = KeyEvent.KEYCODE_R
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE
+        config.fireMouseMask = 1
+        config.aimMouseMask = 2
+        config.sensitivity = 1.2f
+
+        oaginTouchControls = OaginTouchControlsView(this, config,
+            object : OaginTouchControlsView.InputSink {
+                override fun keyDown(keyCode: Int) { SDLActivity.onNativeKeyDown(keyCode) }
+                override fun keyUp(keyCode: Int) { SDLActivity.onNativeKeyUp(keyCode) }
+                override fun mouse(buttonState: Int, action: Int, x: Float, y: Float, relative: Boolean) {
+                    SDLActivity.onNativeMouse(buttonState, action, x, y, relative)
+                }
+            })
+        mLayout?.addView(oaginTouchControls, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    override fun onPause() {
+        oaginTouchControls?.releaseAll()
+        super.onPause()
+    }"""
+if old_create not in s:
+    raise SystemExit("ERROR: upstream Game.kt onCreate block changed; refusing a partial touch-control patch")
+s = s.replace(old_create, new_create)
+old_destroy = """    override fun onDestroy() {
+        super.onDestroy()"""
+new_destroy = """    override fun onDestroy() {
+        oaginTouchControls?.releaseAll()
+        oaginTouchControls = null
+        super.onDestroy()"""
+if old_destroy not in s:
+    raise SystemExit("ERROR: upstream Game.kt onDestroy block changed; refusing a partial touch-control patch")
+s = s.replace(old_destroy, new_destroy)
+if "OaginTouchControlsView" not in s or "oaginTouchControls?.releaseAll()" not in s:
+    raise SystemExit("ERROR: shared OAgin touch HUD patch did not apply")
+p.write_text(s, encoding="utf-8")
+print("PASS: GZDoom Android host patched to use the shared OAgin FPS touch HUD.")
+PYTOUCHHUD
+
 if [[ -d "$JAVA_SOURCE/com/opentouchgaming/saffal" ]]; then
   copy_tree "$JAVA_SOURCE/com/opentouchgaming/saffal" "$RUNTIME/java/com/opentouchgaming/saffal"
 fi
