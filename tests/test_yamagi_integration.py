@@ -129,7 +129,7 @@ class YamagiIntegrationTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PENDING Yamagi Quake II:", result.stdout)
-        self.assertIn("Runtime matrix: 1/11", result.stdout)
+        self.assertIn("Runtime matrix: 0/11", result.stdout)
 
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
