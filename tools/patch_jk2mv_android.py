@@ -238,8 +238,8 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_SDL")
 
     replace_once(client,
-        '\t# Project\n\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
-        '\t# Project\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
+        '\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
+        '\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
         "OAGIN_ANDROID_JK2MV_SHARED_CLIENT")
 
     replace_once(client,
