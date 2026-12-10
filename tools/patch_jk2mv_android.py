@@ -209,7 +209,7 @@ endif()
 \t\tset(MVMPLibraries ${MVMPLibraries} ${OPENAL_LIBRARY})
 \tendif()
 ''',
-        '''\t# OAGIN_ANDROID_JK2MV_SDL_AUDIO
+        '''\t# OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_AUDIO
 \tif(NOT ANDROID)
 \t\tif(UseInternalOpenAL)
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${LIBDir}/OpenAL/lib/${Architecture}/OpenAL32.lib)
@@ -223,7 +223,7 @@ endif()
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${OPENAL_LIBRARY})
 \t\tendif()
 \tendif()
-''', "OAGIN_ANDROID_JK2MV_SDL_AUDIO")
+''', "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_AUDIO")
 
     replace_once(client,
         '''\t# SDL2
@@ -257,7 +257,7 @@ endif()
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
 \t\tendif()
 \tendif()
-''', "OAGIN_ANDROID_JK2MV_SDL")
+''', "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY")
 
     replace_once(client,
         '\t# Project\n\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
@@ -346,7 +346,7 @@ endif()
 #include <SDL_main.h>
 #endif
 #endif
-''', "OAGIN_ANDROID_JK2MV_SDL_MAIN")
+''', "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_MAIN")
 
     replace_once(glheader, '#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
         '#elif defined(__ANDROID__)\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
@@ -397,8 +397,8 @@ endif()
 
     markers = [
         (root, ["OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
-        (client, ["OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
-        (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
+        (client, ["OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_AUDIO", "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
+        (entry, ["OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),
         (mvsdk_root, ["OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS", "OAGIN_ANDROID_JK2MV_OUTPUT_DIRS"]),
         (mvsdk_game, ["OAGIN_ANDROID_JK2MV_GAME_SONAME"]),
