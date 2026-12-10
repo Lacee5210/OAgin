@@ -28,17 +28,20 @@ with zipfile.ZipFile(apk_path) as apk:
     if descriptor_activity not in dex_data or descriptor_sdl not in dex_data:
         raise SystemExit('OAgin XashActivity or SDLActivity class is missing from DEX.')
 
-    packaged = sorted(n.rsplit('/', 1)[-1] for n in names if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
+    apk_native = sorted(n.rsplit('/', 1)[-1] for n in names if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
     expected = sorted(manifest.get('nativeLibrariesExpected', []))
     attested = sorted(manifest.get('nativeLibrariesPackaged', []))
-    if packaged != expected or packaged != attested:
-        raise SystemExit('APK native-library inventory differs from the verified provenance.')
-    if not {'libXSH2.so', 'libxash.so'}.issubset(packaged):
-        raise SystemExit('APK is missing required libXSH2.so or libxash.so.')
+    # This is one engine module inside a combined APK. The global OAgin APK verifier
+    # checks the exact eleven-engine inventory; this verifier checks only that every
+    # Xash3D library declared by its own provenance is present in that global inventory.
+    if not expected or len(expected) != len(set(expected)) or expected != attested or not set(expected).issubset(set(apk_native)):
+        raise SystemExit('APK is missing one or more Xash3D libraries declared by the verified provenance.')
+    if not {'libXSH2.so', 'libxash.so'}.issubset(expected):
+        raise SystemExit('Xash3D provenance is missing required libXSH2.so or libxash.so.')
     hashes = manifest.get('nativeLibrarySha256')
-    if not isinstance(hashes, dict) or sorted(hashes) != packaged:
-        raise SystemExit('APK provenance SHA-256 inventory is incomplete.')
-    for library in packaged:
+    if not isinstance(hashes, dict) or sorted(hashes) != expected:
+        raise SystemExit('Xash3D provenance SHA-256 inventory is incomplete.')
+    for library in expected:
         entry = 'lib/arm64-v8a/' + library
         actual = hashlib.sha256(apk.read(entry)).hexdigest()
         expected_hash = hashes.get(library, '')
