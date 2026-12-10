@@ -42,7 +42,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("Dhewm3RuntimeAdapter.initialize(getApplicationContext())", activity)
         self.assertIn("launchDhewm3Profile", activity)
-        self.assertIn("v0.5.27", activity)
+        self.assertIn("v0.5.28", activity)
 
     def test_launch_contract_contains_exact_pk4_inventory_and_offline_arguments(self):
         spec = self.read("app/src/main/java/com/oagin/app/engine/dhewm3/Dhewm3RuntimeSpec.java")
