@@ -10,6 +10,9 @@ on:
       - 'tests/**'
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
+      - 'openjk-runtime/**'
+      - 'scripts/**'
+      - 'tools/**'
       - 'app/build.gradle'
 
 permissions:
@@ -273,6 +276,14 @@ jobs:
           test -s "$GZDOOM_NDK/source.properties"
           ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
             bash scripts/build_gzdoom_native.sh
+
+      - name: Build and verify updated OpenJK SP and Jedi Academy MP ARM64 runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
 
       - name: Unify libc++ and verify full eleven-engine matrix
         shell: bash
