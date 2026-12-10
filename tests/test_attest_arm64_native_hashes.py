@@ -61,6 +61,11 @@ class AttestArm64NativeHashesTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "actual native files differ"):
             MODULE.attest_engine(manifest_path, library_dir)
 
+    def test_gradle_preserves_the_attested_common_libcxx_bytes(self):
+        app_gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
+        self.assertIn("pickFirsts += ['**/libc++_shared.so']", app_gradle)
+        self.assertIn("keepDebugSymbols += ['**/libc++_shared.so']", app_gradle)
+
     def test_package_workflow_attests_all_native_hashes_before_assets_and_apk(self):
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         matrix = workflow.index("python3 scripts/verify_arm64_runtime_matrix.py --require-all")
