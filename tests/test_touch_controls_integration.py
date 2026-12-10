@@ -46,6 +46,25 @@ class TouchControlsRegressionTests(unittest.TestCase):
         self.assertIn("getMotionListener().onGenericMotion(view, event)", SDL)
         self.assertIn("onNativeMouse(event.getButtonState(), action", SDL)
 
+    def test_physical_mouse_buttons_keep_sdl_down_up_and_button_mask_semantics(self):
+        self.assertIn("if (action == MotionEvent.ACTION_BUTTON_PRESS)", SDL)
+        self.assertIn("action = MotionEvent.ACTION_DOWN;", SDL)
+        self.assertIn("action = MotionEvent.ACTION_UP;", SDL)
+        self.assertIn("onNativeMouse(event.getButtonState(), action,", SDL)
+        self.assertIn("listener.getEventX(event)", SDL)
+        self.assertIn("listener.getEventY(event)", SDL)
+        self.assertIn("listener.inRelativeMode()", SDL)
+
+    def test_physical_mouse_is_forwarded_before_touch_gesture_classification(self):
+        handoff = "if (isPhysicalMouseSource(event.getSource()) && sink.mouseTouch(this, event))"
+        self.assertIn(handoff, TOUCH)
+        self.assertLess(TOUCH.index(handoff), TOUCH.index("int action = event.getActionMasked();"))
+
+    def test_openarena_generic_motion_is_consumed_by_the_sdl_listener(self):
+        self.assertIn("return SDLActivity.onNativeGenericMotionEvent(view, event);", IOQ3_INPUT)
+        self.assertIn("return getMotionListener().onGenericMotion(view, event);", SDL)
+        self.assertIn("if (sink.genericMotion(this, event)) return true;", TOUCH)
+
 
 if __name__ == "__main__":
     unittest.main()
