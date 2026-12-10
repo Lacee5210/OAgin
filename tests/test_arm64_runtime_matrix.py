@@ -52,9 +52,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertFalse(manifest['native16kAligned'])
         self.assertEqual(manifest['nativeBuildAbi'], '')
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 19)
         self.assertIn('libopenjk.so', manifest['nativeLibrariesExpected'])
         self.assertIn('libjampgame.so', manifest['nativeLibrariesExpected'])
+        self.assertIn('libjk2mvmp.so', manifest['nativeLibrariesExpected'])
+        self.assertIn('libjk2mv_game.so', manifest['nativeLibrariesExpected'])
         self.assertEqual(manifest['nativeLibrariesPackaged'], [])
         self.assertEqual(manifest['nativeLibrarySha256'], {})
 
