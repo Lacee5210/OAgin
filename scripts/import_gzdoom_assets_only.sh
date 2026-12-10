@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ASSET_DIR="$ROOT/gzdoom-runtime/src/main/assets"
 REPOSITORY="https://github.com/manuelsiuro/GZDoom-Android-2026"
+RAW_BASE="https://raw.githubusercontent.com/manuelsiuro/GZDoom-Android-2026"
 COMMIT="d207c89484b8b8a1a801073c82a5121d1a42a6b5"
 SOURCE_SUBDIR="doom/src/main/assets"
 TMP_DIR="$(mktemp -d)"
@@ -30,7 +31,7 @@ declare -A EXPECTED_SIZE=(
 
 mkdir -p "$TMP_DIR"
 for asset in uzdoom.pk3 uzdoom_game_support.pk3 lights.pk3 brightmaps.pk3 game_widescreen_gfx.pk3 gzdoom.sf2; do
-  url="$REPOSITORY/raw/$COMMIT/$SOURCE_SUBDIR/$asset"
+  url="$RAW_BASE/$COMMIT/$SOURCE_SUBDIR/$asset"
   target="$TMP_DIR/$asset"
   echo "Downloading pinned GZDoom engine asset: $asset"
   curl --fail --location --silent --show-error \
