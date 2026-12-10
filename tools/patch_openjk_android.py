@@ -49,13 +49,15 @@ def main() -> None:
     ap.add_argument("--source", required=True, type=Path)
     args = ap.parse_args()
     root = args.source.resolve()
+    wave_source = root / "codemp/mp3code/towave.c"
     required = [root / "CMakeLists.txt", root / "code/CMakeLists.txt",
                 root / "code/rd-vanilla/CMakeLists.txt", root / "code/game/CMakeLists.txt",
                 root / "codeJK2/game/CMakeLists.txt", root / "shared/sys/sys_main.cpp",
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
                 root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/game/CMakeLists.txt",
-                root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt"]
+                root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt",
+                wave_source]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not an OpenJK source tree; missing: " + ", ".join(missing))
@@ -256,6 +258,25 @@ endif()
 endif()
 ''', label)
 
+    # The legacy towave sample uses Linux OSS headers, which Android's NDK
+    # intentionally does not ship. This source is not required for Android audio.
+    replace_once(wave_source,
+        '''#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''',
+        '''// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_WAVE_OUTPUT
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''', "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_WAVE_OUTPUT")
+
     p = root / "codemp/rd-vanilla/qgl.h"
     replace_once(p, '''#elif defined( __linux__ )
 #\tinclude <GL/gl.h>
@@ -433,6 +454,7 @@ endif()
         "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
         "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
         "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
+        "Android OSS sample header guard": (wave_source, "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_WAVE_OUTPUT"),
     }
     for label, (path, needle) in checks.items():
         if needle not in path.read_text(encoding="utf-8"):
