@@ -15,6 +15,7 @@ MANIFESTS = {
     "FTEQW": "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json",
     "Xash3D": "xash3d-runtime/src/main/assets/xash/oagin-xash3d-runtime.json",
     "OpenJK": "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+    "Jedi Outcast MP": "openjk-runtime/src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json",
     "Chocolate Doom": "chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json",
     "uHexen2": "uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json",
     "Serious Sam": "serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json",
@@ -28,6 +29,7 @@ LIBRARY_DIRS = {
     "FTEQW": "fteqw-runtime/src/main/jniLibs/arm64-v8a",
     "Xash3D": "xash3d-runtime/src/main/jniLibs/arm64-v8a",
     "OpenJK": "openjk-runtime/src/main/jniLibs/arm64-v8a",
+    "Jedi Outcast MP": "openjk-runtime/src/main/jniLibs-jk2mv/arm64-v8a",
     "Chocolate Doom": "chocolate-doom-runtime/src/main/jniLibs/arm64-v8a",
     "uHexen2": "uhexen2-runtime/src/main/jniLibs/arm64-v8a",
     "Serious Sam": "serioussam-runtime/src/main/jniLibs/arm64-v8a",
@@ -35,6 +37,11 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+}
+
+
+ASSET_DIRS = {
+    "Jedi Outcast MP": "openjk-runtime/src/main/assets",
 }
 
 
@@ -97,7 +104,9 @@ def main() -> int:
         asset_hashes = manifest.get("engineAssetSha256", {})
         if not isinstance(asset_hashes, dict):
             fail(f"{engine} engineAssetSha256 inventory is malformed")
-        module_asset_root = ROOT / LIBRARY_DIRS[engine].replace("/jniLibs/arm64-v8a", "/assets")
+        module_asset_root = ROOT / ASSET_DIRS.get(
+            engine, LIBRARY_DIRS[engine].replace("/jniLibs/arm64-v8a", "/assets")
+        )
         for asset in asset_items:
             if not isinstance(asset, str) or not asset or asset.startswith("/") or ".." in Path(asset).parts:
                 fail(f"{engine} manifest contains an unsafe engine asset path: {asset!r}")
@@ -128,6 +137,9 @@ def main() -> int:
         for descriptor in required_gzdoom_classes:
             if descriptor not in dex_data:
                 fail("APK is missing the imported GZDoom Android host class: " + descriptor.decode("ascii"))
+        for symbol in (b"jk2mvmp", b"jk2mvmenu", b"jko-mp"):
+            if symbol not in dex_data:
+                fail("APK is missing Jedi Outcast Multiplayer routing symbol: " + symbol.decode("ascii"))
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]

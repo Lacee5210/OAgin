@@ -135,6 +135,14 @@ manifest = {
     "nativeLibrarySha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
     "runtimeAssetsExpected": sorted(assets),
     "runtimeAssetSha256": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in assets.items()},
+    "engineAssets": [
+        "openjk/jk2mv/base/assetsmv.pk3",
+        "openjk/jk2mv/base/assetsmv2.pk3",
+    ],
+    "engineAssetSha256": {
+        "openjk/jk2mv/base/" + name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for name, path in assets.items()
+    },
     "sdlSoname": "libOJK2.so",
     "sdlLoadLibraryNames": ["OJK2", "GL", "jk2mvmenu", "jk2mvmp"],
 }

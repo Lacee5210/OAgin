@@ -19,6 +19,7 @@ ENGINES = {
     "FTEQW": ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
     "Xash3D": ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
     "OpenJK": ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
+    "Jedi Outcast MP": ("openjk-runtime", "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json"),
     "Chocolate Doom": ("chocolate-doom-runtime", "src/main/assets/chocolate/oagin-chocolate-doom-runtime.json"),
     "uHexen2": ("uhexen2-runtime", "src/main/assets/uhexen2/oagin-uhexen2-runtime.json"),
     "Serious Sam": ("serioussam-runtime", "src/main/assets/serioussam/oagin-serioussam-runtime.json"),
@@ -26,6 +27,11 @@ ENGINES = {
     "ioquake3": ("ioquake3-runtime", "src/main/assets/ioquake3/oagin-ioquake3-runtime.json"),
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
+}
+
+
+LIBRARY_DIRS = {
+    "Jedi Outcast MP": "src/main/jniLibs-jk2mv/arm64-v8a",
 }
 
 
@@ -107,14 +113,14 @@ def main() -> int:
     for engine, (module, manifest_relative) in ENGINES.items():
         module_root = ROOT / module
         manifest_path = module_root / manifest_relative
-        library_dir = module_root / "src/main/jniLibs/arm64-v8a"
+        library_dir = module_root / LIBRARY_DIRS.get(engine, "src/main/jniLibs/arm64-v8a")
         try:
             hashes = attest_engine(manifest_path, library_dir)
         except RuntimeError as exc:
             print(f"FAIL {engine}: {exc}")
             return 1
         print(f"PASS {engine}: SHA-256 attested for {len(hashes)} ARM64 native libraries")
-    print("PASS: all eleven runtime manifests contain complete, exact native SHA-256 inventories.")
+    print(f"PASS: all {len(ENGINES)} runtime manifests contain complete, exact native SHA-256 inventories.")
     return 0
 
 

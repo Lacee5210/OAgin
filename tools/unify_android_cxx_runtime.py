@@ -24,6 +24,7 @@ MODULES = {
     "FTEQW": ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
     "Xash3D": ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
     "OpenJK": ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
+    "Jedi Outcast MP": ("openjk-runtime", "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json"),
     "Chocolate Doom": ("chocolate-doom-runtime", "src/main/assets/chocolate/oagin-chocolate-doom-runtime.json"),
     "uHexen2": ("uhexen2-runtime", "src/main/assets/uhexen2/oagin-uhexen2-runtime.json"),
     "Serious Sam": ("serioussam-runtime", "src/main/assets/serioussam/oagin-serioussam-runtime.json"),
@@ -32,6 +33,10 @@ MODULES = {
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
 }
+LIBRARY_DIRS = {
+    "Jedi Outcast MP": "src/main/jniLibs-jk2mv/arm64-v8a",
+}
+
 CXX_SYMBOL_PREFIXES = (
     "_ZNSt3__1", "_ZNKSt3__1", "_ZTVNSt3__1", "_ZTINSt3__1", "_ZTSNSt3__1", "_ZTTNSt3__1",
     "_ZN10__cxxabiv1", "_ZTVN10__cxxabiv1", "_ZTIN10__cxxabiv1", "_ZTSN10__cxxabiv1",
@@ -128,7 +133,7 @@ def main() -> int:
     changed: list[tuple[str, Path]] = []
     skipped: list[str] = []
     for engine, (module, manifest_rel) in MODULES.items():
-        libdir = project_root / module / "src/main/jniLibs/arm64-v8a"
+        libdir = project_root / module / LIBRARY_DIRS.get(engine, "src/main/jniLibs/arm64-v8a")
         manifest_path = project_root / module / manifest_rel
         if not libdir.is_dir() or not manifest_path.is_file():
             raise SystemExit(f"{engine}: native library directory or provenance manifest is missing.")

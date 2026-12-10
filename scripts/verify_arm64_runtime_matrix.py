@@ -38,6 +38,12 @@ ENGINES = {
         "manifest": "src/main/assets/openjk/oagin-openjk-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "Jedi Outcast MP": {
+        "module": "openjk-runtime",
+        "manifest": "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json",
+        "library_dir": "src/main/jniLibs-jk2mv/arm64-v8a",
+        "external_libraries": ["libOJK2.so", "libGL.so"],
+    },
     "Chocolate Doom": {
         "module": "chocolate-doom-runtime",
         "manifest": "src/main/assets/chocolate/oagin-chocolate-doom-runtime.json",
@@ -233,6 +239,11 @@ def main() -> int:
             failures.append("actual jniLibs inventory differs from nativeLibrariesPackaged")
 
         actual_names = {path.name for path in actual_paths}
+        external_libraries = set(spec.get("external_libraries", []))
+        shared_openjk_dir = ROOT / "openjk-runtime/src/main/jniLibs/arm64-v8a"
+        for external_library in sorted(external_libraries):
+            if not (shared_openjk_dir / external_library).is_file():
+                failures.append(f"required shared OpenJK dependency is missing: {external_library}")
         dynamic_records: dict[str, tuple[str | None, list[str]]] = {}
         for path in actual_paths:
             problems = inspect_elf(path, args.readelf)
@@ -245,7 +256,10 @@ def main() -> int:
                     failures.append(f"{path.name}: DT_SONAME is {soname}")
                 if "libSDL2.so" in needed:
                     failures.append(f"{path.name}: legacy DT_NEEDED libSDL2.so remains")
-                unresolved = sorted({dep for dep in needed if dep not in actual_names and dep not in SYSTEM_LIBRARIES})
+                unresolved = sorted({
+                    dep for dep in needed
+                    if dep not in actual_names and dep not in external_libraries and dep not in SYSTEM_LIBRARIES
+                })
                 if unresolved:
                     failures.append(f"{path.name}: unresolved DT_NEEDED {', '.join(unresolved)}")
             except subprocess.CalledProcessError as exc:
@@ -272,7 +286,7 @@ def main() -> int:
         print("FAIL: SDL SONAME declarations or Java/JNI packages are not unique")
         declared_conflict = True
     else:
-        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all eleven runtime modules)")
+        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all integrated SDL hosts)")
         declared_conflict = False
 
     collision_names: set[str] = set()
