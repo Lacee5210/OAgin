@@ -203,7 +203,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         spec = importlib.util.spec_from_file_location('oagin_jk2mv_host_tool_patcher', patcher_path)
         patcher = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(patcher)
-        upstream = 'if(BuildQVMs)' + chr(10) + '\\tadd_subdirectory("tools")' + chr(10) + 'endif()' + chr(10)
+        upstream = 'if(BuildQVMs)' + chr(10) + chr(9) + 'add_subdirectory("tools")' + chr(10) + 'endif()' + chr(10)
         with tempfile.TemporaryDirectory() as tmp:
             cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
             cmake_file.write_text(upstream)
