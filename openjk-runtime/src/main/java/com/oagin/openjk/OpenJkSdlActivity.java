@@ -26,11 +26,14 @@ public final class OpenJkSdlActivity extends SDLActivity {
         if ("jka".equals(gameId)) {
             return new String[] {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"};
         }
+        if ("jko-mp".equals(gameId)) {
+            return new String[] {"OJK2", "GL", "jk2mv_game", "jk2mv_cgame", "jk2mv_ui", "jk2mvmenu", "jk2mvmp"};
+        }
         if ("jka-mp".equals(gameId)) {
             return new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"};
         }
         // This is an internal, non-exported Activity; fail closed rather than loading the wrong engine.
-        throw new IllegalStateException("OpenJK SDL host requires a validated jko, jka or jka-mp launch request.");
+        throw new IllegalStateException("OpenJK SDL host requires a validated jko, jko-mp, jka or jka-mp launch request.");
     }
 
     /**
@@ -77,7 +80,8 @@ public final class OpenJkSdlActivity extends SDLActivity {
         SDLActivity.nativeSetenv("HOME", getFilesDir().getAbsolutePath());
 
         if (mLayout != null) {
-            touchControls = new OpenJkTouchControls(this, "jka-mp".equals(getIntent().getStringExtra(EXTRA_GAME_ID)));
+            String gameId = getIntent().getStringExtra(EXTRA_GAME_ID);
+            touchControls = new OpenJkTouchControls(this, "jka-mp".equals(gameId) || "jko-mp".equals(gameId));
             mLayout.addView(touchControls,
                     new android.widget.RelativeLayout.LayoutParams(
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
