@@ -108,11 +108,11 @@ printf '\n[post-build] Unify Android libc++_shared.so across all native runtime 
 oagin_ndk_init "$NDK_XASH"
 python3 tools/unify_android_cxx_runtime.py --ndk "$NDK_XASH" --readelf "$OAGIN_NDK_READELF"
 
-printf '\n[pre-package] Verify all eleven runtime manifests, ARM64 ELF files, 16 KB segments and SONAME uniqueness\n'
+printf '\n[pre-package] Verify all twelve runtime manifests, ARM64 ELF files, 16 KB segments and SONAME uniqueness\n'
 python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
 if [[ "${OAGIN_NATIVE_ONLY:-0}" == "1" ]]; then
-  echo "PASS: all eleven ARM64 native runtimes built and independently verified."
+  echo "PASS: all twelve ARM64 native runtimes built and independently verified."
   echo "NOTE: APK assembly was skipped because OAGIN_NATIVE_ONLY=1."
   exit 0
 fi
@@ -139,5 +139,5 @@ python3 scripts/verify_quakespasm_apk.py app/build/outputs/apk/debug/app-debug.a
 python3 scripts/verify_ioquake3_apk.py app/build/outputs/apk/debug/app-debug.apk --readelf "$READELF_OPENJK"
 python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF_OPENJK"
 
-echo "PASS: all eleven ARM64 runtimes built, independently verified, collision-free and packaged."
+echo "PASS: all twelve ARM64 runtimes built, independently verified, collision-free and packaged."
 echo "PENDING: physical-device testing remains required for renderer, audio, controls and suspend/resume."
