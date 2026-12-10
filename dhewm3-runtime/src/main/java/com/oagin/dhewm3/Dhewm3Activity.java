@@ -1,6 +1,7 @@
 package com.oagin.dhewm3;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 
 import com.oagin.dhewm3.sdl.SDLActivity;
@@ -59,16 +60,16 @@ public final class Dhewm3Activity extends SDLActivity {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
         config.profileId = isRoe() ? "dhewm3-roe" : "dhewm3";
-        config.forwardKey = 'w';
-        config.backwardKey = 's';
-        config.leftKey = 'a';
-        config.rightKey = 'd';
-        config.jumpKey = 32;
-        config.crouchKey = 'c';
-        config.reloadKey = 'r';
-        config.useKey = 'e';
-        config.sprintKey = 1073742049;
-        config.menuKey = 27;
+        config.forwardKey = KeyEvent.KEYCODE_W;
+        config.backwardKey = KeyEvent.KEYCODE_S;
+        config.leftKey = KeyEvent.KEYCODE_A;
+        config.rightKey = KeyEvent.KEYCODE_D;
+        config.jumpKey = KeyEvent.KEYCODE_SPACE;
+        config.crouchKey = KeyEvent.KEYCODE_C;
+        config.reloadKey = KeyEvent.KEYCODE_R;
+        config.useKey = KeyEvent.KEYCODE_E;
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.fireMouseMask = 1;
         config.aimMouseMask = 2;
         config.sensitivity = 1.1f;
