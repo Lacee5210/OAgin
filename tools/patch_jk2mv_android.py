@@ -37,10 +37,10 @@ def main():
     # stable; CMAKE_SOURCE_DIR otherwise points at OpenJK's top-level folder.
     root_text = root.read_text(encoding="utf-8")
     if "set(JK2MV_ROOT" not in root_text:
-        anchor = "cmake_minimum_required(VERSION 3.1...3.31)\\n"
+        anchor = "cmake_minimum_required(VERSION 3.1...3.31)\n"
         if anchor not in root_text:
             raise RuntimeError("JK2MV top-level CMake minimum-version anchor changed")
-        root_text = root_text.replace(anchor, anchor + 'set(JK2MV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")\\n', 1)
+        root_text = root_text.replace(anchor, anchor + 'set(JK2MV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")\n', 1)
         root.write_text(root_text, encoding="utf-8")
     for cmake_file in source.rglob("CMakeLists.txt"):
         try:
