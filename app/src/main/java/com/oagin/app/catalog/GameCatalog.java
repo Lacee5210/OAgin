@@ -124,6 +124,11 @@ public final class GameCatalog {
                 if (!matches.isEmpty()) ambiguous = true;
                 matches.clear();
             }
+            if ("jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,
+                    "assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3")) {
+                if (!matches.isEmpty()) ambiguous = true;
+                matches.clear();
+            }
             GameDetectionResult.Status status = !matches.isEmpty()
                     ? GameDetectionResult.Status.DETECTED
                     : (ambiguous ? GameDetectionResult.Status.AMBIGUOUS : GameDetectionResult.Status.NOT_DETECTED);
@@ -137,21 +142,21 @@ public final class GameCatalog {
 
 
 
-    private static boolean hasCompleteJediOutcastMpAssets(List<String> matches) {
+    private static boolean hasCompleteJediMpAssets(List<String> matches, String... requiredAssets) {
         String basePrefix = null;
         java.util.Set<String> found = new java.util.HashSet<>();
+        List<String> required = Arrays.asList(requiredAssets);
         for (String value : matches) {
-            String path = value == null ? "" : value.toLowerCase(Locale.ROOT).replace('\\\\', '/');
+            String path = value == null ? "" : value.toLowerCase(Locale.ROOT).replace('\\', '/');
             int marker = path.lastIndexOf("/base/");
             if (marker < 0) continue;
             String candidatePrefix = path.substring(0, marker + 6);
             String filename = path.substring(marker + 6);
-            if (!filename.equals("assets0.pk3") && !filename.equals("assets1.pk3")
-                    && !filename.equals("assets2.pk3") && !filename.equals("assets5.pk3")) continue;
+            if (!required.contains(filename)) continue;
             if (basePrefix == null) basePrefix = candidatePrefix;
             if (basePrefix.equals(candidatePrefix)) found.add(filename);
         }
-        return found.containsAll(Arrays.asList("assets0.pk3", "assets1.pk3", "assets2.pk3", "assets5.pk3"));
+        return found.containsAll(required);
     }
 
     private static boolean hasJediTitleContext(String path, String... candidates) {
@@ -180,7 +185,10 @@ public final class GameCatalog {
         if ("jko-mp".equals(gameId)) {
             return "Jedi Outcast Multiplayer needs all four original base assets (assets0, assets1, assets2 and assets5) in the same clearly named Jedi Knight II/Outcast installation.";
         }
-        if ("jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
+        if ("jka-mp".equals(gameId)) {
+            return "Jedi Academy Multiplayer needs assets0.pk3 through assets3.pk3 together in the same clearly named Jedi Academy installation.";
+        }
+        if ("jko".equals(gameId) || "jka".equals(gameId)) {
             return "Matching Jedi asset filename found, but Outcast and Academy share asset names. Keep the data under a clearly named 'Jedi Knight II'/'Outcast'/'jko' or 'Jedi Academy'/'jka' folder.";
         }
         if ("quake1-rogue".equals(gameId) || "quake2-rogue".equals(gameId)) {
