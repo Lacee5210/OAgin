@@ -459,9 +459,17 @@ static class NativeContentView extends android.view.View
 				keypress(0, true, keyCode, unicodeForKeyCode(keyCode));
 			}
 			@Override public void keyUp(int keyCode) { keypress(0, false, keyCode, 0); }
-			@Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
-				if (relative && action == MotionEvent.ACTION_MOVE) motion(0, 1, x, y, 0, 0);
-				else mousepress(0, buttonState);
+			private int currentMouseButtons;
+			@Override public void mouse(int buttonOrState, int action, float x, float y, boolean relative) {
+				if (relative && action == MotionEvent.ACTION_MOVE) {
+					motion(0, 1, x, y, 0, 0);
+					return;
+				}
+				if (action == MotionEvent.ACTION_DOWN) currentMouseButtons |= buttonOrState;
+				else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+					currentMouseButtons &= ~buttonOrState;
+				}
+				mousepress(0, currentMouseButtons);
 			}
 			@Override public void movement(float x, float y) {
 				axis(0, 0, x);
