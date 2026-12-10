@@ -356,12 +356,12 @@ jobs:
           from pathlib import Path
 
           gradle = Path("app/build.gradle").read_text(encoding="utf-8")
-          version = re.search(r"(?m)^\\s*versionName\\s+['\"]([^'\"]+)['\"]", gradle)
-          code = re.search(r"(?m)^\\s*versionCode\\s+(\\d+)", gradle)
+          version = re.search(r"(?m)^\s*versionName\s+['\"]([^'\"]+)['\"]", gradle)
+          code = re.search(r"(?m)^\s*versionCode\s+(\d+)", gradle)
           if not version or not code:
               raise SystemExit("Could not read app versionName/versionCode from app/build.gradle")
           version_name = version.group(1)
-          if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version_name):
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version_name):
               raise SystemExit(f"Unsafe or non-semantic app versionName: {version_name!r}")
 
           source = Path("app/build/outputs/apk/debug/app-debug.apk")
@@ -379,12 +379,12 @@ jobs:
               for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                   digest.update(chunk)
           checksum = output_dir / f"{apk_name}.sha256"
-          checksum.write_text(f"{digest.hexdigest()}  {apk_name}\\n", encoding="ascii")
+          checksum.write_text(f"{digest.hexdigest()}  {apk_name}\n", encoding="ascii")
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"version_name={version_name}\\n")
-              output.write(f"version_code={code.group(1)}\\n")
-              output.write(f"apk_name={apk_name}\\n")
+              output.write(f"version_name={version_name}\n")
+              output.write(f"version_code={code.group(1)}\n")
+              output.write(f"apk_name={apk_name}\n")
           print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
           PY
 
