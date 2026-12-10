@@ -288,8 +288,8 @@ endif()
     mvsdk_text = mvsdk_root.read_text(encoding="utf-8-sig")
     if "OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS" not in mvsdk_text:
         qvm_block = re.compile(
-            r'if\\(NOT InMV\\)\\s+option\\(BuildQVMs[^\\n]*\\)\\s+else\\(\\)\\s+'
-            r'set\\(BuildQVMs ON\\)\\s+endif\\(\\)'
+            r'if\(NOT InMV\)\s+option\(BuildQVMs[^\n]*\)\s+else\(\)\s+'
+            r'set\(BuildQVMs ON\)\s+endif\(\)'
         )
         qvm_replacement = """if(NOT InMV)
     option(BuildQVMs "Whether to create targets for building QVM files" ON)
