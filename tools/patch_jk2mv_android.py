@@ -83,7 +83,7 @@ if(ANDROID)
   set(ZLIB_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/zlib/include")
   set(MINIZIP_FOUND TRUE)
   set(MINIZIP_LIBRARIES bundled_minizip)
-  set(MINIZIP_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include")
+  set(MINIZIP_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include" "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include/minizip")
   set(JPEG_FOUND TRUE)
   set(JPEG_LIBRARIES bundled_libjpeg)
   set(JPEG_INCLUDE_DIR "${OAGIN_OPENJK_SOURCE_DIR}/lib/jpeg-9a/include")
@@ -94,6 +94,7 @@ if(ANDROID)
   include_directories(
     "${OAGIN_OPENJK_SOURCE_DIR}/lib/zlib/include"
     "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include"
+    "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include/minizip"
     "${OAGIN_OPENJK_SOURCE_DIR}/lib/jpeg-9a/include"
     "${OAGIN_OPENJK_SOURCE_DIR}/lib/libpng/include")
 else()
