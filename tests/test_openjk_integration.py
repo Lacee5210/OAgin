@@ -106,6 +106,38 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("tasks.register('bootstrapJk2MvAndroid', Exec)", gradle)
         self.assertIn('dependsOn bootstrapOpenJk', gradle)
 
+    def test_openjk_mp_vm_loader_patch_is_scoped_to_sys_load_game_dll(self):
+        patcher_path = ROOT / 'tools/patch_openjk_android.py'
+        spec = importlib.util.spec_from_file_location('oagin_openjk_patcher_vm_scope', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+
+        source_text = (
+            'void *Sys_LoadLegacyGameDll(const char *name) {\\n'
+            '    Com_sprintf(filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n'
+            '}\\n'
+            'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {\\n'
+            '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n'
+            '    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");\\n'
+            '}\\n')
+        self.assertIn('replace_once_after(p,', patcher_path.read_text())
+        self.assertIn('Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )', patcher_path.read_text())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / 'sys_main.cpp'
+            source.write_text(source_text)
+            patcher.replace_once_after(
+                source,
+                'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
+                '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n',
+                '// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD\\n#if defined(__ANDROID__)\\n    Com_sprintf(filename, sizeof(filename), "lib%s.so", name);\\n#else\\n    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n',
+                'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD')
+            patched = source.read_text()
+            legacy, mp = patched.split('void *Sys_LoadGameDll', 1)
+            self.assertNotIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', legacy)
+            self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', mp)
+            self.assertEqual(patched.count('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'), 1)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

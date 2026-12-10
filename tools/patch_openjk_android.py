@@ -44,6 +44,26 @@ def inject_before(path: Path, anchor: str, content: str, label: str) -> None:
     path.write_text(text.replace(anchor, content + anchor, 1), encoding="utf-8")
 
 
+def replace_once_after(path: Path, function_anchor: str, old: str, new: str, label: str) -> None:
+    """Replace an anchor only after a specific function signature.
+
+    Several OpenJK loader functions use the same filename formatting line.
+    An unscoped replacement can modify Sys_LoadLegacyGameDll instead of
+    Sys_LoadGameDll and leave the Android preprocessor block unbalanced.
+    """
+    text = path.read_text(encoding="utf-8")
+    if has_marker(text, label):
+        return
+    function_start = text.find(function_anchor)
+    if function_start < 0:
+        raise RuntimeError(f"function anchor not found ({label}): {path}")
+    replacement_at = text.find(old, function_start + len(function_anchor))
+    if replacement_at < 0:
+        raise RuntimeError(f"function-local upstream anchor not found ({label}): {path}")
+    text = text[:replacement_at] + new + text[replacement_at + len(old):]
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, type=Path)
@@ -297,7 +317,12 @@ endif()
 #else
 \tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
 '''
-    replace_once(p, mpLoadAnchor, mpLoadPatch, "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD")
+    replace_once_after(
+        p,
+        'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
+        mpLoadAnchor,
+        mpLoadPatch,
+        "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD")
     mpEndAnchor = '''\t*moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction( libHandle, "GetModuleAPI" );
 '''
     inject_before(p, mpEndAnchor, '''#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END: __ANDROID__ VM modules are preloaded by SONAME.
