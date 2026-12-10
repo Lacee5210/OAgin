@@ -59,8 +59,8 @@ final class Ioquake3TouchControls extends View {
     Ioquake3TouchControls(Context context) {
         super(context);
         density = getResources().getDisplayMetrics().density;
-        stickRadius = 56f * density;
-        buttonRadius = 23f * density;
+        stickRadius = 54f * density;
+        buttonRadius = 19f * density;
         setFocusable(false);
         setClickable(true);
         setBackgroundColor(0x00000000);
@@ -293,23 +293,25 @@ final class Ioquake3TouchControls extends View {
         }
     }
 
-    private float stickBaseX() { return Math.min(108f * density, getWidth() * 0.22f); }
+    private float stickBaseX() { return Math.min(104f * density, getWidth() * 0.22f); }
     private float stickBaseY() { return Math.max(getHeight() * 0.58f, getHeight() - 112f * density); }
 
-    private float fireX() { return getWidth() - 82f * density; }
-    private float fireY() { return clampButtonY(getHeight() - 108f * density); }
-    private float jumpX() { return getWidth() - 170f * density; }
-    private float jumpY() { return clampButtonY(getHeight() - 62f * density); }
-    private float useX() { return getWidth() - 258f * density; }
-    private float useY() { return clampButtonY(getHeight() - 108f * density); }
-    private float crouchX() { return getWidth() - 170f * density; }
-    private float crouchY() { return clampButtonY(getHeight() - 178f * density); }
-    private float nextWeaponX() { return getWidth() - 82f * density; }
-    private float nextWeaponY() { return clampButtonY(getHeight() - 205f * density); }
-    private float scoreX() { return getWidth() - 170f * density; }
-    private float scoreY() { return clampButtonY(getHeight() - 252f * density); }
-    private float menuX() { return getWidth() - 82f * density; }
-    private float menuY() { return clampButtonY(getHeight() - 280f * density); }
+    // Compact two-row action cluster: relative coordinates keep every button visible
+    // on short landscape phone screens as well as tablets.
+    private float fireX() { return getWidth() - 56f * density; }
+    private float fireY() { return clampButtonY(getHeight() - 54f * density); }
+    private float jumpX() { return getWidth() - 126f * density; }
+    private float jumpY() { return clampButtonY(getHeight() - 57f * density); }
+    private float useX() { return getWidth() - 200f * density; }
+    private float useY() { return clampButtonY(getHeight() - 57f * density); }
+    private float crouchX() { return getWidth() - 126f * density; }
+    private float crouchY() { return clampButtonY(getHeight() - 125f * density); }
+    private float nextWeaponX() { return getWidth() - 56f * density; }
+    private float nextWeaponY() { return clampButtonY(getHeight() - 128f * density); }
+    private float scoreX() { return getWidth() - 200f * density; }
+    private float scoreY() { return clampButtonY(getHeight() - 128f * density); }
+    private float menuX() { return getWidth() - 56f * density; }
+    private float menuY() { return clampButtonY(getHeight() - 195f * density); }
 
     private float clampButtonY(float y) {
         return Math.max(buttonRadius * 1.8f, Math.min(getHeight() - buttonRadius * 1.8f, y));
