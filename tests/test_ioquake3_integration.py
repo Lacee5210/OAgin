@@ -275,6 +275,10 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('touchControls = new Ioquake3TouchControls(this)', activity)
         self.assertIn('touchControls.releaseAll()', activity)
         self.assertNotIn('addKeyButton(row, "W"', activity)
+        self.assertIn('buttonRadius = 19f * density', controls)
+        self.assertIn('getHeight() - 54f * density', controls)
+        self.assertIn('getHeight() - 195f * density', controls)
+        self.assertIn('Compact two-row action cluster', controls)
 
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
