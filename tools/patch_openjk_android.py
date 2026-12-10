@@ -394,6 +394,23 @@ void *WIN_GL_GetProcAddress( const char *proc )
 
     # SDL2 Android requires the main TU to export SDL_main via SDL_main.h.
     # Ensure the patch has landed at the intended sites before returning.
+    # Keep Jedi Outcast MP as a separately compiled JK2MV client that reuses
+    # the exact SDL2/GL4ES and bundled dependency targets configured above.
+    cmake_root = root / "CMakeLists.txt"
+    cmake_text = cmake_root.read_text(encoding="utf-8")
+    jk2_marker = "OAGIN_ANDROID_JK2MV_SUBDIRECTORY"
+    if jk2_marker not in cmake_text:
+        cmake_text += """
+# OAGIN_ANDROID_JK2MV_SUBDIRECTORY
+if(ANDROID)
+  if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "OAgin requires the pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
+  endif()
+  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/oagin-jk2mv")
+endif()
+"""
+        cmake_root.write_text(cmake_text, encoding="utf-8")
+
     checks = {
         "top-level Android CMake options": (root / "CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_OPTIONS"),
         "Android engine shared-library target": (root / "code/CMakeLists.txt", "add_library(${ProjectName} SHARED ${SPEngineFiles})"),
