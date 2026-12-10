@@ -1,0 +1,98 @@
+name: OAgin — Jedi Outcast Multiplayer Android ARM64
+
+on:
+  push:
+    branches: [feat/jk2mv-android-arm64]
+    paths:
+      - '.github/workflows/jk2mv-android-arm64.yml'
+      - 'app/src/**'
+      - 'app/build.gradle'
+      - 'openjk-runtime/**'
+      - 'scripts/**'
+      - 'tools/**'
+      - 'tests/**'
+      - 'settings.gradle'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-jk2mv-android-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-jk2mv-android-arm64:
+    name: Configure, compile and verify JK2MV ARM64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout pinned project source
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Android SDK, CMake and pinned NDK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' \
+            'cmake;3.22.1' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Compile Python tests and check shell scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q scripts tools tests app
+          python3 -m unittest discover -s tests -v
+          find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+      - name: Verify the full OpenJK + JK2MV CMake target graph
+        shell: bash
+        run: bash scripts/verify_openjk_cmake_configure.sh
+
+      - name: Build all OpenJK and JK2MV ARM64 native modules
+        shell: bash
+        env:
+          OAGIN_SKIP_APK_BUILD: '1'
+          OAGIN_BUILD_JOBS: '2'
+          OAGIN_GRADLE_MAX_WORKERS: '2'
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: bash scripts/build_openjk_android.sh
+
+      - name: Upload compiled Jedi Outcast Multiplayer libraries and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oagin-jedi-outcast-multiplayer-arm64
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            openjk-runtime/src/main/jniLibs/arm64-v8a/libjk2mv*.so
+            openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt
+            openjk-native-build.log
