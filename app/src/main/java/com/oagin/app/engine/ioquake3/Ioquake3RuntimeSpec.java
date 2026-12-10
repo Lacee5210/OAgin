@@ -17,6 +17,9 @@ public final class Ioquake3RuntimeSpec {
     public static final String SDL_LOAD_LIBRARY_NAME = "Q3SL";
     public static final String SDL_JAVA_PACKAGE = "com.oagin.ioquake3.sdl";
     public static final String ENGINE_SONAME = "libioquake3.so";
+    public static final String ANDROID_SUPPORT_PACK_ASSET = "ioquake3/pak7-android.pk3";
+    public static final String ANDROID_SUPPORT_PACK_FILE = "pak7-android.pk3";
+    public static final String ANDROID_SUPPORT_PACK_SHA256 = "ebc5865e9f1251766f3d3a3c1daf68118467efd9b52d17a892e075f5bbdef0f9";
     public static final List<String> SUPPORTED_GAMES = Collections.unmodifiableList(Arrays.asList(
             "quake3", "quake3-team-arena", "openarena"));
     public static final List<String> REQUIRED_NATIVE_LIBRARIES = Collections.unmodifiableList(Arrays.asList(
