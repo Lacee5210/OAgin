@@ -503,17 +503,6 @@ endif()
 
 add_subdirectory(${MPDir})
 
-# OAGIN_ANDROID_JK2MV_SUBPROJECT
-# Build the independent Jedi Outcast multiplayer engine against OpenJK's
-# already-configured SDL2, GL4ES and bundled compression/image libraries.
-if(ANDROID)
-  set(OAGIN_OPENJK_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-  if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
-    message(FATAL_ERROR "OAgin Android requires pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
-  endif()
-  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/jk2mv-subproject")
-endif()
-
 if(BuildSymbolServer)
 	add_subdirectory("tools/WinSymbol")
 endif()
