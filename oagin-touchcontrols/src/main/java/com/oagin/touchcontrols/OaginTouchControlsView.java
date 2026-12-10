@@ -271,10 +271,10 @@ public final class OaginTouchControlsView extends View {
                 stickCenterY = y;
                 stickKnobX = x;
                 stickKnobY = y;
-            } else if (x >= getWidth() * 0.40f) {
-                role = ROLE_LOOK;
             } else {
-                role = ROLE_IGNORED;
+                // Anything outside the free left stick can still operate menus or
+                // act as a camera/look surface; do not make the HUD a dead touch layer.
+                role = ROLE_LOOK;
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
