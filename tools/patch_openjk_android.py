@@ -403,6 +403,7 @@ void *WIN_GL_GetProcAddress( const char *proc )
         cmake_text += """
 # OAGIN_ANDROID_JK2MV_SUBDIRECTORY
 if(ANDROID)
+  set(OAGIN_ANDROID TRUE CACHE BOOL "" FORCE)
   if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "OAgin requires the pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
   endif()
