@@ -11,7 +11,7 @@ import com.oagin.app.engine.EngineNotAvailableException;
 import java.io.IOException;
 import java.util.List;
 
-/** Fail-closed Android adapter for Jedi Outcast and Jedi Academy single-player. */
+/** Fail-closed Android adapter for Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP. */
 public final class OpenJkRuntimeAdapter implements EngineAdapter {
     private static volatile Context applicationContext;
 
