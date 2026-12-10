@@ -86,15 +86,14 @@ public final class SeriousSamActivity extends Activity {
             @Override public void keyDown(int keyCode) { nDispatchKeyEvent(keyCode, 1); }
             @Override public void keyUp(int keyCode) { nDispatchKeyEvent(keyCode, 0); }
 
-            @Override public void mouse(int buttonCode, int action, float x, float y, boolean relative) {
+            @Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
                 if (action == MotionEvent.ACTION_MOVE && relative) return;
-                int nextState = currentMouseButtons;
-                if (action == MotionEvent.ACTION_DOWN) nextState |= buttonCode;
-                else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) nextState &= ~buttonCode;
-                int changed = currentMouseButtons ^ nextState;
-                if ((changed & 1) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1, (nextState & 1) != 0 ? 1 : 0);
-                if ((changed & 2) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_L1, (nextState & 2) != 0 ? 1 : 0);
-                currentMouseButtons = nextState;
+                if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP
+                        && action != MotionEvent.ACTION_CANCEL) return;
+                int changed = currentMouseButtons ^ buttonState;
+                if ((changed & 1) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1, (buttonState & 1) != 0 ? 1 : 0);
+                if ((changed & 2) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_L1, (buttonState & 2) != 0 ? 1 : 0);
+                currentMouseButtons = buttonState;
             }
 
             @Override public void movement(float x, float y) {
