@@ -19,7 +19,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("implementation project(':yamagi-runtime')", self.read("app/build.gradle"))
         self.assertIn("new YamagiRuntimeAdapter()", self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java"))
         self.assertIn("'0.5.27'", self.read("app/build.gradle"))
-        self.assertIn("versionCode 35", self.read("app/build.gradle"))
+        self.assertIn("versionCode 36", self.read("app/build.gradle"))
 
     def test_source_archives_are_pinned_and_manifest_is_fail_closed(self):
         manifest = json.loads(self.read("yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"))
