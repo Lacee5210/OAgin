@@ -2,8 +2,6 @@ package com.oagin.app.engine.ioquake3;
 
 import android.content.Context;
 
-import org.json.JSONObject;
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
