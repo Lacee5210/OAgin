@@ -372,6 +372,10 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE', move_handler)
         self.assertIn('if (role == ROLE_BUTTON) pressButton(id, button, x, y)', shared)
         self.assertIn('if (state.role == ROLE_BUTTON) releaseButton(id, state.button, x, y)', shared)
+        self.assertIn('private int lookPointerId = -1;', shared)
+        self.assertIn('role = ROLE_IGNORED;', shared)
+        self.assertIn('sink.lookTouch(MotionEvent.ACTION_UP, x, y, 0f, 0f)', shared)
+        self.assertIn('lookPointerId = -1;', shared)
 
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
