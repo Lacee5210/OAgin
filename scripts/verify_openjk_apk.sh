@@ -41,6 +41,7 @@ with zipfile.ZipFile(apk) as zf:
         'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
         'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
         'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+        'libjk2mv_game.so', 'libjk2mv_cgame.so', 'libjk2mv_ui.so', 'libjk2mvmenu.so', 'libjk2mvmp.so',
         'libc++_shared.so',
     }
     if set(expected) != required_libs or any(not re.fullmatch(r'lib[A-Za-z0-9_+.-]+\.so', n) for n in expected):
@@ -49,6 +50,8 @@ with zipfile.ZipFile(apk) as zf:
                         if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
     if not set(expected).issubset(set(apk_native)):
         raise SystemExit('ERROR: APK is missing one or more verified OpenJK ARM64 native libraries.')
+    if 'assets/jk2mv/assetsmv.pk3' not in names:
+        raise SystemExit('ERROR: APK is missing the open-source JK2MV multiplayer assets package.')
     if any(n.startswith('lib/') and n.endswith('.so') and not n.startswith('lib/arm64-v8a/') for n in names):
         raise SystemExit('ERROR: unexpected non-ARM64 native ABI was packaged.')
     hashes = data.get('nativeLibrarySha256')
