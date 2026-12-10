@@ -18,6 +18,6 @@
             android:launchMode="singleTask"
             android:process=":openjk"
             android:screenOrientation="sensorLandscape"
-            android:windowSoftInputMode="adjustPan" />
+            android:windowSoftInputMode="stateAlwaysHidden|adjustNothing" />
     </application>
 </manifest>
