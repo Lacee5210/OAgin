@@ -163,3 +163,7 @@ if (!useVerifiedOpenJkJniLibs) {
         dependsOn verifyOpenJkCxxRuntimeIdentity
     }
 }
+
+dependencies {
+    implementation project(':oagin-touchcontrols')
+}
