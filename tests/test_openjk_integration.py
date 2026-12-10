@@ -98,7 +98,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
                     'OAGIN_ANDROID_JK2MV_ASSETS_ROOT')
             self.assertEqual(
                 cmake_file.read_text(),
-                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"')
+                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"\n')
 
         openjk_bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
