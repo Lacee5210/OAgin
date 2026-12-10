@@ -62,10 +62,36 @@ for path, markers in source_markers.items():
         if marker not in text:
             raise SystemExit(f'ERROR: OpenJK Android source patch is incomplete: {path.relative_to(source)}: {marker}')
 
+
+jk2mv = source.parent / 'JK2MV'
+jk2mv_markers = {
+    jk2mv / 'CMakeLists.txt': [
+        'OAGIN_ANDROID_JK2MV_OPTIONS',
+        'OAGIN_ANDROID_JK2MV_LIBRARIES',
+        'OAGIN_ANDROID_JK2MV_LINK_FLAGS',
+    ],
+    jk2mv / 'src/sys/sys_unix.cpp': [
+        'OAGIN_ANDROID_JK2MV_MODULE_SONAME',
+        'OAGIN_ANDROID_JK2MV_MODULE_LOAD',
+    ],
+    jk2mv / 'src/mvsdk/CMakeLists.txt': [
+        'OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS',
+        'OAGIN_ANDROID_JK2MV_OUTPUT_DIRS',
+    ],
+}
+for path, markers in jk2mv_markers.items():
+    if not path.is_file():
+        raise SystemExit('ERROR: pinned JK2MV source file is missing: ' + str(path))
+    text = path.read_text(encoding='utf-8', errors='replace')
+    for marker in markers:
+        if marker not in text:
+            raise SystemExit('ERROR: JK2MV Android patch is incomplete: ' + str(path) + ': ' + marker)
+
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
     'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
     'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+    'libjk2mv_game.so', 'libjk2mv_cgame.so', 'libjk2mv_ui.so', 'libjk2mvmenu.so', 'libjk2mvmp.so',
     'libc++_shared.so',
 }
 files = sorted(p for p in root.iterdir() if p.name.endswith('.so'))
