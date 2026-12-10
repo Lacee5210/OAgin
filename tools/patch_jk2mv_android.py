@@ -33,7 +33,8 @@ def main():
     platform = source / "src/sys/sys_unix.cpp"
     entry = source / "src/sys/sys_main.cpp"
     glheader = source / "src/renderer/qgl.h"
-    required = [root, client, platform, entry, glheader,
+    assets_cmake = source / "assets/CMakeLists.txt"
+    required = [root, client, platform, entry, glheader, assets_cmake,
                 source / "src/mvsdk/code/ui/CMakeLists.txt"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
@@ -44,6 +45,11 @@ def main():
         root_text = root_text.replace("${CMAKE_SOURCE_DIR}", "${CMAKE_CURRENT_SOURCE_DIR}")
         root_text = "# OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS\n" + root_text
         root.write_text(root_text, encoding="utf-8")
+
+    replace_once(assets_cmake,
+        'DIR "${CMAKE_SOURCE_DIR}/assets"',
+        'DIR "${CMAKE_CURRENT_SOURCE_DIR}"',
+        "OAGIN_ANDROID_JK2MV_ASSETS_ROOT")
 
     replace_once(root,
         'option(BuildMVSDK "Whether to build and integrate the mvsdk modules" ON)\n',
