@@ -29,6 +29,8 @@ public class OaginTouchControlsView extends View {
         /** Current pressed-button bit mask for every event; SDL derives changed buttons from transitions. */
         void mouse(int buttonState, int action, float x, float y, boolean relative);
         default void movement(float x, float y) { }
+        /** Optional lifecycle hook for engines with a dedicated touch-look path. */
+        default void lookTouch(int action, float x, float y, float dx, float dy) { }
     }
 
     /** Per-engine key mapping and per-profile HUD placement/tuning. Zero disables a control. */
