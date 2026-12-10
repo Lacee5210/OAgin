@@ -298,6 +298,10 @@ public class OaginTouchControlsView extends View {
                 stickCenterY = y;
                 stickKnobX = x;
                 stickKnobY = y;
+            } else if (isInStickZone(x, y)) {
+                // A second finger in the occupied movement zone must not become
+                // camera input while the primary thumb is steering.
+                role = ROLE_IGNORED;
             } else if (lookPointerId == -1) {
                 // Exactly one pointer owns camera look. Extra free-area fingers are
                 // ignored instead of injecting a second independent yaw/pitch stream.
