@@ -94,7 +94,7 @@ public final class SeriousSamActivity extends Activity {
             }
 
             @Override public void movement(float x, float y) {
-                if (!engineInitialized && surface == null) return;
+                if (!engineInitialized || nativeEngineExited) return;
                 setAxisValue(AXIS_MOVE_LR, x);
                 setAxisValue(AXIS_MOVE_FB, -y);
             }
@@ -167,7 +167,7 @@ public final class SeriousSamActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    void executeShell(String command) { if (engineInitialized) nShellExecute(command); }
+    void executeShell(String command) { if (engineInitialized && !nativeEngineExited) nShellExecute(command); }
     void confirmEditText(String text) { nConfirmEditText(text == null ? "" : text); }
     void cancelEditText() { nCancelEditText(); }
 
