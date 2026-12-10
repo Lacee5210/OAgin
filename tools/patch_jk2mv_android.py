@@ -305,9 +305,9 @@ endif()
     replace_once(mvsdk_root, "# Compiler defines / settings\n",
         '''# OAGIN_ANDROID_JK2MV_OUTPUT_DIRS
 if(ANDROID)
-    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
-    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
-    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
 endif()
 
 # Compiler defines / settings
@@ -315,14 +315,14 @@ endif()
 
     # Separate JK2MV module SONAMEs from the existing Jedi Academy modules.
     for module_path, target, output, label in [
-        (mvsdk_game, "\${MVGAME}", "jk2mv_game", "OAGIN_ANDROID_JK2MV_GAME_SONAME"),
-        (mvsdk_cgame, "\${MVCGAME}", "jk2mv_cgame", "OAGIN_ANDROID_JK2MV_CGAME_SONAME"),
-        (mvsdk_ui, "\${MVUI}", "jk2mv_ui", "OAGIN_ANDROID_JK2MV_UI_SONAME"),
+        (mvsdk_game, "${MVGAME}", "jk2mv_game", "OAGIN_ANDROID_JK2MV_GAME_SONAME"),
+        (mvsdk_cgame, "${MVCGAME}", "jk2mv_cgame", "OAGIN_ANDROID_JK2MV_CGAME_SONAME"),
+        (mvsdk_ui, "${MVUI}", "jk2mv_ui", "OAGIN_ANDROID_JK2MV_UI_SONAME"),
     ]:
         old_target_line = f'set_target_properties({target} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files\n'
         new_target_block = f'''if(ANDROID)
     set_target_properties({target} PROPERTIES OUTPUT_NAME "{output}" PREFIX "lib" SUFFIX ".so"
-        LIBRARY_OUTPUT_DIRECTORY "\${{CMAKE_BINARY_DIR}}/oagin-native-libs")
+        LIBRARY_OUTPUT_DIRECTORY "${{CMAKE_BINARY_DIR}}/oagin-native-libs")
 else()
     set_target_properties({target} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files
 endif()
@@ -331,11 +331,11 @@ endif()
 
     replace_once(client,
         '''\tif(BuildMVSDK)
-\t\tadd_dependencies(\${MVMP} assetsmv2)
+\t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 ''',
         '''\tif(BuildMVSDK AND NOT ANDROID)
-\t\tadd_dependencies(\${MVMP} assetsmv2)
+\t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 ''', "OAGIN_ANDROID_JK2MV_NO_HOST_QVM_ASSETS")
 
