@@ -152,6 +152,47 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
                             mp.index('*moduleAPI ='))
             self.assertEqual(patched.count('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'), 2)
 
+    def test_android_openjk_patch_excludes_linux_oss_headers_from_mp3_helper(self):
+        patcher_path = ROOT / 'tools/patch_openjk_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('root / "codemp/mp3code/towave.c"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_openjk_patcher_oss', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream_block = (
+            '#ifdef __linux__' + chr(10)
+            + '#include <sys/ioctl.h>' + chr(10)
+            + '#include <sys/soundcard.h>' + chr(10)
+            + '#include <fcntl.h>' + chr(10)
+            + '#include <errno.h>' + chr(10)
+            + '#endif' + chr(10)
+        )
+        android_block = (
+            '// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE' + chr(10)
+            + '#if defined(__linux__) && !defined(__ANDROID__)' + chr(10)
+            + '#include <sys/ioctl.h>' + chr(10)
+            + '#include <sys/soundcard.h>' + chr(10)
+            + '#include <fcntl.h>' + chr(10)
+            + '#include <errno.h>' + chr(10)
+            + '#endif' + chr(10)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / 'towave.c'
+            source.write_text('/* upstream towave helper */' + chr(10) + upstream_block)
+            patcher.replace_once(
+                source, upstream_block, android_block,
+                'OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE')
+            patched = source.read_text()
+            self.assertIn('#if defined(__linux__) && !defined(__ANDROID__)', patched)
+            self.assertIn('// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE', patched)
+            self.assertNotIn('#ifdef __linux__', patched)
+            patcher.replace_once(
+                source, upstream_block, android_block,
+                'OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE')
+            self.assertEqual(patched, source.read_text())
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

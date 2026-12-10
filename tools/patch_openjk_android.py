@@ -75,10 +75,30 @@ def main() -> None:
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
                 root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/game/CMakeLists.txt",
-                root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt"]
+                root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt",
+                root / "codemp/mp3code/towave.c"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not an OpenJK source tree; missing: " + ", ".join(missing))
+
+    # towave.c contains a legacy Linux OSS-only include block. Keep the
+    # shared MP3 decoder code, but exclude those desktop headers on Android;
+    # runtime audio is provided by the SDL2 Android host.
+    p = root / "codemp/mp3code/towave.c"
+    replace_once(p, '''#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''', '''// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''', "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE")
 
     p = root / "CMakeLists.txt"
     inject_after(p, 'project(${ProjectName})\n', f'''\n{MARKER}_ROOT\n# Android builds distinct SP and Jedi Academy MP shared-library targets hosted by SDLActivity.\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nif(ANDROID)\n  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${{CMAKE_BINARY_DIR}}/oagin-native-libs")\n  set(CMAKE_SHARED_LINKER_FLAGS "${{CMAKE_SHARED_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\n  set(CMAKE_MODULE_LINKER_FLAGS "${{CMAKE_MODULE_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_ROOT")
@@ -450,6 +470,7 @@ endif()
         "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
         "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
         "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
+        "Android excludes Linux OSS-only headers from the MP3 helper": (root / "codemp/mp3code/towave.c", "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE"),
         "Jedi Outcast MP JK2MV subproject": (root / "CMakeLists.txt", "OAGIN_ANDROID_JK2MV_SUBDIRECTORY"),
     }
     for label, (path, needle) in checks.items():
