@@ -66,6 +66,16 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
         self.assertIn('jka-mp', catalog)
 
+    def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
+        patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        self.assertIn('OAGIN_ANDROID_JK2MV_SUBDIRECTORY', patcher)
+        self.assertIn('add_subdirectory("\\${OAGIN_JK2MV_SOURCE_DIR}"', patcher)
+        self.assertIn('jk2mvmp', verifier)
+        self.assertIn('jk2mvmenu', verifier)
+        self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt', verifier)
+        self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt', verifier)
+
     def test_jedi_outcast_multiplayer_manifest_attests_shared_cxx_runtime(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
         builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
