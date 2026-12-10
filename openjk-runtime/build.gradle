@@ -9,6 +9,7 @@ def gl4esSource = file('src/main/jni/gl4es')
 def openJkSource = file('src/main/jni/OpenJK')
 def jk2MvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
+def bootstrapJk2MvScript = rootProject.file('scripts/bootstrap_jk2mv_android.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
 def sourceRevisionLabel = rawSourceRevision.startsWith('archive-sha256:')
@@ -50,10 +51,29 @@ def bootstrapOpenJk = tasks.register('bootstrapOpenJkAndroidDependencies', Exec)
     }
 }
 
-tasks.named('preBuild').configure { dependsOn bootstrapOpenJk }
+// JK2MV is a separate pinned upstream project and its MVSdk is a Git submodule.
+ // Ensure it is fetched, pinned, and Android-patched before CMake evaluates the
+ // OAGIN_JK2MV_SOURCE_DIR add_subdirectory() entry. Keep this in Gradle as well
+ // as the standalone CMake verification script so direct Android Studio builds
+ // cannot silently skip the multiplayer source dependency.
+def bootstrapJk2Mv = tasks.register('bootstrapJk2MvAndroid', Exec) {
+    group = 'openjk'
+    description = 'Fetches the pinned JK2MV and MVSdk sources and applies the OAgin Android port.'
+    dependsOn bootstrapOpenJk
+    workingDir rootProject.projectDir
+
+    def bashPath = getBashExecutable()
+    commandLine bashPath, bootstrapJk2MvScript.absolutePath
+
+    doFirst {
+        println "Starting JK2MV bootstrap using: ${bashPath}"
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn bootstrapOpenJk, bootstrapJk2Mv }
 tasks.configureEach { task ->
     if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
-        task.dependsOn bootstrapOpenJk
+        task.dependsOn bootstrapJk2Mv
     }
 }
 
