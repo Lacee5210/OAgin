@@ -14,8 +14,8 @@ class SeriousSamIntegrationTests(unittest.TestCase):
     def test_module_is_included_and_linked_into_app(self):
         self.assertIn(":serioussam-runtime", self.read("settings.gradle"))
         self.assertIn("implementation project(':serioussam-runtime')", self.read("app/build.gradle"))
-        self.assertIn("versionCode 35", self.read("app/build.gradle"))
-        self.assertIn("versionName '0.5.27'", self.read("app/build.gradle"))
+        self.assertIn("versionCode 36", self.read("app/build.gradle"))
+        self.assertIn("versionName '0.5.28'", self.read("app/build.gradle"))
 
     def test_engine_registry_uses_runtime_adapter_not_metadata_descriptor(self):
         source = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
