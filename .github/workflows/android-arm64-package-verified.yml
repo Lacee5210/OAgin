@@ -33,7 +33,8 @@ permissions:
 
 concurrency:
   group: oagin-arm64-package-verified-${{ github.ref }}
-  cancel-in-progress: true
+  # Let independent engine jobs finish and save their caches before queuing the latest commit.
+  cancel-in-progress: false
 
 jobs:
   select-artifacts:
