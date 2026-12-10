@@ -267,9 +267,10 @@ public class OaginTouchControlsView extends View {
     }
 
     private static boolean isPhysicalMouseSource(int source) {
-        return source == InputDevice.SOURCE_MOUSE
-                || source == (InputDevice.SOURCE_MOUSE | InputDevice.SOURCE_TOUCHSCREEN)
-                || source == InputDevice.SOURCE_MOUSE_RELATIVE;
+        // Input sources are bit fields. Exact equality misses devices that expose
+        // a mouse together with another source (for example touchscreen + mouse).
+        return (source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+                || (source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
@@ -526,6 +527,7 @@ public class OaginTouchControlsView extends View {
         pointers.clear();
         sink.movement(0f, 0f);
         stickPointerId = -1;
+        lookPointerId = -1;
         stickKnobX = stickKnobY = 0;
         invalidate();
     }

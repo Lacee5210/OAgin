@@ -937,13 +937,15 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
      * Forward physical mouse events delivered through View.onTouchEvent. Keep SDL's
      * button mask, relative coordinates and button-press/release action semantics.
      */
+    private static boolean isPhysicalMouseSource(int source) {
+        // Sources are bit fields; accept composite mouse devices as well.
+        return (source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+                || (source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
+    }
+
     public static boolean onNativeMouseTouchEvent(MotionEvent event) {
         int source = event.getSource();
-        if (source != InputDevice.SOURCE_MOUSE
-                && source != (InputDevice.SOURCE_MOUSE | InputDevice.SOURCE_TOUCHSCREEN)
-                && source != InputDevice.SOURCE_MOUSE_RELATIVE) {
-            return false;
-        }
+        if (!isPhysicalMouseSource(source)) return false;
 
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_BUTTON_PRESS) {
