@@ -323,6 +323,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         Log.v(TAG, "Model: " + Build.MODEL);
         Log.v(TAG, "onCreate()");
         super.onCreate(savedInstanceState);
+        // Keep the software keyboard closed during a game launch/focus hand-off.
+        // SDL's explicit showTextInput callback remains available for console/chat input.
+        getWindow().setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                        | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
 
         try {
             Thread.currentThread().setName("SDLActivity");
