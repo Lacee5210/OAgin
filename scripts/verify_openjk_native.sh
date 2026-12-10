@@ -33,7 +33,8 @@ manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
 source_markers = {
     source / 'CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_OPTIONS',
-        'OAGIN_ANDROID_NATIVE_PORT_DEPS', 'OAGIN_ANDROID_NATIVE_PORT_SDL_SONAME', 'openjk_sp', 'openjo_sp',
+        'OAGIN_ANDROID_NATIVE_PORT_DEPS', 'OAGIN_ANDROID_NATIVE_PORT_SDL_SONAME',
+        'OAGIN_ANDROID_JK2MV_SUBPROJECT', 'openjk_sp', 'openjo_sp',
     ],
     source / 'code/CMakeLists.txt': [
         'add_library(${ProjectName} SHARED ${SPEngineFiles})',
