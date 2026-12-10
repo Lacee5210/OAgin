@@ -349,7 +349,8 @@ endif()
 \t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 ''',
-        '''\tif(BuildMVSDK AND NOT ANDROID)
+        '''\t# OAGIN_ANDROID_JK2MV_NO_HOST_QVM_ASSETS
+\tif(BuildMVSDK AND NOT ANDROID)
 \t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 ''', "OAGIN_ANDROID_JK2MV_NO_HOST_QVM_ASSETS")
