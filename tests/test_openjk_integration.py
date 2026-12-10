@@ -130,7 +130,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
             patcher.replace_once_after(
                 source,
                 'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
-                '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n',
+                '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);' + chr(10),
                 '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
 #if defined(__ANDROID__)
     Com_sprintf(filename, sizeof(filename), "lib%s.so", name);
@@ -141,7 +141,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
             patcher.inject_before(
                 source,
                 '    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");',
-                '#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END\\n',
+                '#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END' + chr(10),
                 'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END')
             patched = source.read_text()
             legacy, mp = patched.split('void *Sys_LoadGameDll', 1)
