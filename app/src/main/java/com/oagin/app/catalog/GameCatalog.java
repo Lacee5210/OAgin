@@ -53,6 +53,9 @@ public final class GameCatalog {
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "openjk",
+                "JK2MV multiplayer client for Jedi Outcast 1.02, 1.03 and 1.04; base/assets0.pk3 is required",
+                arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk",
                 "Jedi Academy multiplayer data; base/assets0.pk3 through base/assets3.pk3 are required",
@@ -102,7 +105,7 @@ public final class GameCatalog {
                     }
                     continue;
                 }
-                if ("jko".equals(game.id) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
+                if (("jko".equals(game.id) || "jko-mp".equals(game.id)) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
                         "jedioutcast", "jediknightii", "jediknight2")) {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
