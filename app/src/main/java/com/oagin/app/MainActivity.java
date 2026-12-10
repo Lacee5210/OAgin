@@ -40,6 +40,8 @@ import com.oagin.app.engine.xash3d.Xash3dLaunchPlan;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkLaunchPlan;
 import com.oagin.app.engine.openjk.OpenJkRuntimeAdapter;
+import com.oagin.app.engine.jk2mv.Jk2MvRuntimeAdapter;
+import com.oagin.app.engine.jk2mv.Jk2MvRuntimeStatus;
 import com.oagin.app.engine.openjk.OpenJkRuntimeStatus;
 import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeAdapter;
 import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeStatus;
@@ -136,6 +138,7 @@ public class MainActivity extends Activity {
         FteqwRuntimeAdapter.initialize(getApplicationContext());
         Xash3dRuntimeAdapter.initialize(getApplicationContext());
         OpenJkRuntimeAdapter.initialize(getApplicationContext());
+        Jk2MvRuntimeAdapter.initialize(getApplicationContext());
         ChocolateDoomRuntimeAdapter.initialize(getApplicationContext());
         UHexen2RuntimeAdapter.initialize(getApplicationContext());
         SeriousSamRuntimeAdapter.initialize(getApplicationContext());
@@ -513,6 +516,20 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("Xash3D ARM64 runtime passed package checks. GoldSrc game folders are staged privately before the SDL Activity starts.", 10, GREEN, false));
             } else {
                 profileCard.addView(text("Xash3D runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+            }
+        } else if (profileEngine instanceof Jk2MvRuntimeAdapter) {
+            Jk2MvRuntimeStatus runtimeStatus = ((Jk2MvRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchJk2MvProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("JK2MV ARM64 client and menu modules passed package checks. Import the original Jedi Outcast assets0/1/2/5 packages; device multiplayer testing remains pending.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("JK2MV runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
             }
         } else if (profileEngine instanceof OpenJkRuntimeAdapter) {
             OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) profileEngine).status();
@@ -1313,6 +1330,112 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void launchJk2MvProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Jedi Outcast Multiplayer profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof Jk2MvRuntimeAdapter)) {
+            toast("This profile is not assigned to JK2MV.");
+            return;
+        }
+        Jk2MvRuntimeStatus runtimeStatus = ((Jk2MvRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("JK2MV runtime is not installed or verified: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("JK2MV add-ons remain disabled until its Android fs_game bridge is verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.size() < 4) {
+            toast("Jedi Outcast Multiplayer requires a complete assets0/1/2/5 set. Import the full Jedi Knight II game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+        if (gameSource == null || gameSource.uri == null) {
+            toast("The detected Jedi Outcast assets0.pk3 cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
+        if (sourcePrefix == null) {
+            toast("The detected Jedi Outcast package must be directly inside the game's base/ directory.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> seenNormalized = new java.util.HashSet<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length < 2 || !"base".equalsIgnoreCase(parts[0])) continue;
+            boolean unsafe = false;
+            for (String part : parts) {
+                if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
+            }
+            if (unsafe) continue;
+            StringBuilder safeSuffix = new StringBuilder("base");
+            for (int i = 1; i < parts.length; i++) safeSuffix.append('/').append(parts[i]);
+            String stagedPath = "game-incoming/" + safeSuffix;
+            if (seen.add(stagedPath)) {
+                seenNormalized.add(stagedPath.toLowerCase(java.util.Locale.ROOT));
+                stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
+            }
+        }
+        for (String required : com.oagin.app.engine.jk2mv.Jk2MvRuntimeSpec.REQUIRED_GAME_ASSETS) {
+            if (!seenNormalized.contains(("game-incoming/base/" + required).toLowerCase(java.util.Locale.ROOT))) {
+                toast("A required Jedi Outcast package is missing from the staging set: base/" + required);
+                return;
+            }
+        }
+
+        toast("Preparing Jedi Outcast Multiplayer game data for JK2MV…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "jk2mv", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File gameRoot = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(gameRoot, "base/assets0.pk3");
+                EngineLaunchRequest request = new EngineLaunchRequest("jk2mv", game.id, gameRoot,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+            } catch (Exception e) {
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
+                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) toast("JK2MV Android Activity started. Device gameplay is not yet attested.");
+                else toast("Jedi Outcast Multiplayer launch failed: " + launchFailure);
+            });
+        });
+    }
+
     private static String xashGameDirectoryName(String gameId) {
         if ("half-life".equals(gameId)) return "valve";
         if ("half-life-opfor".equals(gameId)) return "gearbox";
@@ -1998,6 +2121,16 @@ public class MainActivity extends Activity {
             for (String blocker : seriousStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
             for (String warning : seriousStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
         }
+        EngineAdapter jk2mv = EngineRegistry.get("jk2mv");
+        if (jk2mv instanceof Jk2MvRuntimeAdapter) {
+            Jk2MvRuntimeStatus jk2mvStatus = ((Jk2MvRuntimeAdapter) jk2mv).status();
+            String label = !jk2mvStatus.ready ? "SOURCE INTEGRATED / ARM64 NATIVE BUILD PENDING"
+                    : jk2mvStatus.androidSdlHostVerified ? "READY · DEVICE TESTED" : "NATIVE BUILD VERIFIED / DEVICE TEST PENDING";
+            runtime.addView(text("Jedi Outcast Multiplayer (JK2MV) · " + label, 13,
+                    jk2mvStatus.ready && jk2mvStatus.androidSdlHostVerified ? GREEN : ORANGE, true));
+            for (String blocker : jk2mvStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
+            for (String warning : jk2mvStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
         EngineAdapter openjk = EngineRegistry.get("openjk");
         if (openjk instanceof OpenJkRuntimeAdapter) {
             OpenJkRuntimeStatus openjkStatus = ((OpenJkRuntimeAdapter) openjk).status();
@@ -2337,6 +2470,7 @@ public class MainActivity extends Activity {
         if (engine instanceof FteqwRuntimeAdapter) return ((FteqwRuntimeAdapter) engine).status().summary();
         if (engine instanceof Xash3dRuntimeAdapter) return ((Xash3dRuntimeAdapter) engine).status().summary();
         if (engine instanceof OpenJkRuntimeAdapter) return ((OpenJkRuntimeAdapter) engine).status().summary();
+        if (engine instanceof Jk2MvRuntimeAdapter) return ((Jk2MvRuntimeAdapter) engine).status().summary();
         if (engine instanceof ChocolateDoomRuntimeAdapter) return ((ChocolateDoomRuntimeAdapter) engine).status().summary();
         if (engine instanceof UHexen2RuntimeAdapter) return ((UHexen2RuntimeAdapter) engine).status().summary();
         if (engine instanceof SeriousSamRuntimeAdapter) return ((SeriousSamRuntimeAdapter) engine).status().summary();
@@ -2452,6 +2586,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof FteqwRuntimeAdapter) launchFteqwProfile(game.id, profileId);
         else if (engine instanceof Xash3dRuntimeAdapter) launchXash3dProfile(game.id, profileId);
         else if (engine instanceof OpenJkRuntimeAdapter) launchOpenJkProfile(game.id, profileId);
+        else if (engine instanceof Jk2MvRuntimeAdapter) launchJk2MvProfile(game.id, profileId);
         else if (engine instanceof ChocolateDoomRuntimeAdapter) launchChocolateDoomProfile(game.id, profileId);
         else if (engine instanceof UHexen2RuntimeAdapter) launchUHexen2Profile(game.id, profileId);
         else if (engine instanceof SeriousSamRuntimeAdapter) launchSeriousSamProfile(game.id, profileId);
