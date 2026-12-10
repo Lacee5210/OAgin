@@ -183,13 +183,15 @@ public final class GzdoomRuntimeStatus {
     }
 
     private static boolean arrayMatchesAsSet(JSONArray array, List<String> expected) {
-        if (array == null || array.length() != expected.size()) return false;
-        java.util.HashSet<String> actual = new java.util.HashSet<>();
+        if (array == null) return false;
+        List<String> values = new ArrayList<>(array.length());
         for (int i = 0; i < array.length(); i++) {
             Object value = array.opt(i);
-            if (!(value instanceof String) || !actual.add((String) value)) return false;
+            if (!(value instanceof String)) return false;
+            values.add((String) value);
         }
-        return actual.equals(new java.util.HashSet<>(expected));
+        return GzdoomRuntimeSpec.isValidNativeLibraryInventory(values)
+                && new java.util.HashSet<>(expected).equals(new java.util.HashSet<>(GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES));
     }
 
     private static boolean isValidGameActivity(Context context) {
