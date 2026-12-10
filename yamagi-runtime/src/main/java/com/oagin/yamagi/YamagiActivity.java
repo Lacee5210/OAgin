@@ -1,27 +1,16 @@
 package com.oagin.yamagi;
 
 import android.os.Bundle;
-import android.view.Gravity;
-import android.view.MotionEvent;
-import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
+import com.oagin.touchcontrols.OaginTouchControlsView;
 import com.oagin.yamagi.sdl.SDLActivity;
 
 import java.io.File;
-import java.util.HashSet;
-import java.util.Set;
 
 /** Isolated SDL host for the Yamagi Quake II GLES3 runtime. */
 public final class YamagiActivity extends SDLActivity {
-    private final Set<Integer> pressedKeys = new HashSet<>();
-    private boolean mouse1Pressed;
-    private int lookPointerId = -1;
-    private float lastLookX;
-    private float lastLookY;
+    private OaginTouchControlsView touchControls;
 
     @Override protected String[] getLibraries() {
         return new String[] {"YQ2S", "ref_gles3", "game", "yquake2"};
@@ -64,143 +53,43 @@ public final class YamagiActivity extends SDLActivity {
         attachTouchControls();
     }
 
-    @Override protected void onPause() { releasePressedKeys(); super.onPause(); }
-    @Override protected void onDestroy() { releasePressedKeys(); super.onDestroy(); }
+    @Override protected void onPause() {
+        if (touchControls != null) touchControls.releaseAll();
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        if (touchControls != null) touchControls.releaseAll();
+        touchControls = null;
+        super.onDestroy();
+    }
 
     private void attachTouchControls() {
         if (mLayout == null) return;
-        FrameLayout overlay = new FrameLayout(this);
-        overlay.setClipChildren(false);
-        overlay.setClipToPadding(false);
-        overlay.setClickable(false);
-        View lookArea = new View(this);
-        lookArea.setOnTouchListener((view, event) -> handleLookTouch(view, event));
-        overlay.addView(lookArea, new FrameLayout.LayoutParams(
+        OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
+        config.profileId = "yamagi-quake2";
+        config.forwardKey = 'w';
+        config.backwardKey = 's';
+        config.leftKey = 1073741904; // SDL left
+        config.rightKey = 1073741903; // SDL right
+        config.jumpKey = 32;
+        config.crouchKey = 0;
+        config.reloadKey = 'r';
+        config.useKey = 'e';
+        config.sprintKey = 1073742049;
+        config.menuKey = 27;
+        config.fireMouseMask = 1;
+        config.aimMouseMask = 2;
+        config.sensitivity = 1.25f;
+
+        touchControls = new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
+            @Override public void keyDown(int keyCode) { onNativeKeyDown(keyCode); }
+            @Override public void keyUp(int keyCode) { onNativeKeyUp(keyCode); }
+            @Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
+                onNativeMouse(buttonState, action, x, y, relative);
+            }
+        });
+        mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.setGravity(Gravity.CENTER);
-        left.setPadding(dp(5), dp(4), dp(5), dp(4));
-        left.setBackgroundColor(0x26000000);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        addKeyButton(row, "◀", 1073741904);  // SDL left
-        addKeyButton(row, "BACK", 115);       // s
-        addKeyButton(row, "FORWARD", 119);    // w
-        addKeyButton(row, "▶", 1073741903);   // SDL right
-        left.addView(row);
-
-        LinearLayout right = new LinearLayout(this);
-        right.setGravity(Gravity.CENTER);
-        right.setPadding(dp(5), dp(4), dp(5), dp(4));
-        right.setBackgroundColor(0x26000000);
-        addMouseButton(right, "FIRE", 1);
-        addKeyButton(right, "JUMP", 32);
-        addKeyButton(right, "USE", 101);
-        addKeyButton(right, "RUN", 1073742049);
-        addKeyButton(right, "MENU", 27);
-
-        FrameLayout.LayoutParams leftParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
-        leftParams.leftMargin = dp(8); leftParams.bottomMargin = dp(10);
-        FrameLayout.LayoutParams rightParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        rightParams.rightMargin = dp(8); rightParams.bottomMargin = dp(10);
-        overlay.addView(left, leftParams); overlay.addView(right, rightParams);
-        mLayout.addView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
-
-    private boolean handleLookTouch(View view, MotionEvent event) {
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            float x = event.getX();
-            float y = event.getY();
-            // Keep the movement pad and bottom action buttons available to their own views.
-            if (x < view.getWidth() * 0.40f || y > view.getHeight() * 0.62f) return false;
-            lookPointerId = event.getPointerId(0);
-            lastLookX = x;
-            lastLookY = y;
-            return true;
-        }
-        if (lookPointerId < 0) return false;
-        if (action == MotionEvent.ACTION_MOVE) {
-            int index = event.findPointerIndex(lookPointerId);
-            if (index < 0) return true;
-            float x = event.getX(index);
-            float y = event.getY(index);
-            float dx = x - lastLookX;
-            float dy = y - lastLookY;
-            lastLookX = x;
-            lastLookY = y;
-            if (dx != 0 || dy != 0) onNativeMouse(0, MotionEvent.ACTION_MOVE, dx * 1.25f, dy * 1.25f, true);
-            return true;
-        }
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
-                || action == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.getActionIndex()) == lookPointerId) {
-            lookPointerId = -1;
-            return true;
-        }
-        return true;
-    }
-
-    private void addMouseButton(LinearLayout parent, String label, int buttonCode) {
-        Button button = new Button(this);
-        button.setText(label); button.setTextSize(10); button.setAllCaps(false);
-        button.setAlpha(0.80f); button.setMinWidth(dp(44)); button.setMinHeight(dp(42));
-        button.setPadding(dp(2), 0, dp(2), 0);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(58), dp(44));
-        params.setMargins(dp(2), dp(2), dp(2), dp(2)); parent.addView(button, params);
-        button.setOnTouchListener((view, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                if (buttonCode == 1 && !mouse1Pressed) {
-                    mouse1Pressed = true;
-                    onNativeMouse(buttonCode, MotionEvent.ACTION_DOWN, 0, 0, false);
-                }
-                view.setPressed(true); return true;
-            }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (buttonCode == 1 && mouse1Pressed) {
-                    mouse1Pressed = false;
-                    onNativeMouse(buttonCode, MotionEvent.ACTION_UP, 0, 0, false);
-                }
-                view.setPressed(false); return true;
-            }
-            return true;
-        });
-    }
-
-    private void addKeyButton(LinearLayout parent, String label, int keyCode) {
-        Button button = new Button(this);
-        button.setText(label); button.setTextSize(10); button.setAllCaps(false);
-        button.setAlpha(0.80f); button.setMinWidth(dp(44)); button.setMinHeight(dp(42));
-        button.setPadding(dp(2), 0, dp(2), 0);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(52), dp(44));
-        params.setMargins(dp(2), dp(2), dp(2), dp(2)); parent.addView(button, params);
-        button.setOnTouchListener((view, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                if (pressedKeys.add(keyCode)) onNativeKeyDown(keyCode);
-                view.setPressed(true); return true;
-            }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (pressedKeys.remove(keyCode)) onNativeKeyUp(keyCode);
-                view.setPressed(false); return true;
-            }
-            return true;
-        });
-    }
-
-    private void releasePressedKeys() {
-        for (Integer key : new HashSet<>(pressedKeys)) onNativeKeyUp(key);
-        pressedKeys.clear();
-        lookPointerId = -1;
-        if (mouse1Pressed) {
-            mouse1Pressed = false;
-            onNativeMouse(1, MotionEvent.ACTION_UP, 0, 0, false);
-        }
-    }
-
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }
