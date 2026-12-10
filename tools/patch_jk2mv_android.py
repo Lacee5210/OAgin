@@ -249,7 +249,8 @@ endif()
 \t\tset(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
 \tendif()
 ''',
-        '''\t# SDL2 is already supplied by OpenJK for Android.
+        '''\t# OAGIN_ANDROID_JK2MV_SDL_LINK
+\t# SDL2 is already supplied by OpenJK for Android.
 \tif(NOT ANDROID)
 \t\tif(UseInternalSDL2)
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib ${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib)
@@ -267,12 +268,13 @@ endif()
 
     replace_once(client,
         '\t# Project\n\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
-        '\t# Project\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
+        '\t# Project\n\t# OAGIN_ANDROID_JK2MV_SHARED_CLIENT\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
         "OAGIN_ANDROID_JK2MV_SHARED_CLIENT")
 
     replace_once(client,
         '\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")\n',
-        '''\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")
+        '''\t# OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT
+\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")
 \tif(ANDROID)
 \t\tset_target_properties(${MVMP} PROPERTIES OUTPUT_NAME "jk2mvmp" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
@@ -281,7 +283,8 @@ endif()
 
     replace_once(client,
         '\tset_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files\n',
-        '''\tif(ANDROID)
+        '''\t# OAGIN_ANDROID_JK2MV_MENU_OUTPUT
+\tif(ANDROID)
 \t\tset_target_properties(${MVMENU} PROPERTIES OUTPUT_NAME "jk2mvmenu" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
 \telse()
@@ -331,7 +334,8 @@ endif()
         (mvsdk_ui, "${MVUI}", "jk2mv_ui", "OAGIN_ANDROID_JK2MV_UI_SONAME"),
     ]:
         old_target_line = f'set_target_properties({target} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files\n'
-        new_target_block = f'''if(ANDROID)
+        new_target_block = f'''# {label}
+if(ANDROID)
     set_target_properties({target} PROPERTIES OUTPUT_NAME "{output}" PREFIX "lib" SUFFIX ".so"
         LIBRARY_OUTPUT_DIRECTORY "${{CMAKE_BINARY_DIR}}/oagin-native-libs")
 else()
@@ -354,25 +358,27 @@ endif()
         '''#ifndef DEDICATED
 #include "SDL.h"
 #if defined(__ANDROID__)
+/* OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_MAIN */
 #include <SDL_main.h>
 #endif
 #endif
 ''', "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_MAIN")
 
     replace_once(glheader, '#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
-        '#elif defined(__ANDROID__)\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
+        '#elif defined(__ANDROID__)\n/* OAGIN_ANDROID_JK2MV_GL_HEADERS */\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
         "OAGIN_ANDROID_JK2MV_GL_HEADERS")
 
     replace_once(platform,
         'void Sys_PlatformInit( int argc, char *argv[] )\n{\n\tint\t\tcrashfd[2];\n',
-        'void Sys_PlatformInit( int argc, char *argv[] )\n{\n#if !defined(__ANDROID__)\n\tint\t\tcrashfd[2];\n',
+        'void Sys_PlatformInit( int argc, char *argv[] )\n{\n#if !defined(__ANDROID__)\n/* OAGIN_ANDROID_JK2MV_NO_FORK */\n\tint\t\tcrashfd[2];\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK")
     replace_once(platform, 'skip_crash:\n\tstruct sigaction act;\n',
-        'skip_crash:\n#else\n\tcrashlogfd = -1;\n#endif\n\tstruct sigaction act;\n',
+        'skip_crash:\n#else\n/* OAGIN_ANDROID_JK2MV_NO_FORK_END */\n\tcrashlogfd = -1;\n#endif\n\tstruct sigaction act;\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK_END")
     replace_once(platform,
         '\tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);\n',
         '''#if defined(__ANDROID__)
+\t// OAGIN_ANDROID_JK2MV_MODULE_SONAME
 \t// Keep JK2MV module SONAMEs separate from Jedi Academy's libcgame/libui.
 \tif (!Q_stricmp(name, "jk2mpgame"))
 \t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_game.so");
@@ -391,6 +397,7 @@ endif()
     replace_once(platform,
         '\tif (!mvOverride) {\n\t\tpath = Cvar_VariableString("fs_basepath");\n',
         '''#if defined(__ANDROID__)
+\t// OAGIN_ANDROID_JK2MV_MODULE_LOAD
 \t// SDL host preloads each native VM module before entering SDL_main.
 \tlibHandle = dlopen(filename, RTLD_NOW);
 \tif (!libHandle) {
@@ -403,7 +410,7 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_MODULE_LOAD")
     replace_once(platform,
         '\t}\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
-        '\t}\n#endif\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
+        '\t}\n#endif // OAGIN_ANDROID_JK2MV_MODULE_LOAD_END\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
         "OAGIN_ANDROID_JK2MV_MODULE_LOAD_END")
 
     markers = [
