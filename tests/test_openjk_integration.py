@@ -223,10 +223,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_multitouch_key_ownership_prevents_early_key_release(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('Map<Integer, Set<Integer>> keyPointerOwners', controls)
-        self.assertIn('owners.add(pointerId) && owners.size() == 1', controls)
-        self.assertIn('owners.remove(pointerId) && owners.isEmpty()', controls)
-        self.assertIn('releasePointerKeys(id);', controls)
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('Map<Integer, Set<Integer>> keyOwners', shared)
+        self.assertIn('owners.add(pointerId) && owners.size() == 1', shared)
+        self.assertIn('owners.remove(pointerId) && owners.isEmpty()', shared)
+        self.assertIn('releasePointerKeys(id);', shared)
 
     def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
