@@ -137,8 +137,8 @@ endif()
 ''', "OAGIN_ANDROID_NATIVE_PORT_MP_OPENGL")
     replace_once(p, '''\tif(UseInternalSDL2)
 ''', '''\tif(ANDROID)
-\t\tset(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_SDL2_SOURCE_DIR}/include)
-\t\tset(MPEngineLibraries ${MPEngineLibraries} SDL2)
+\t\tset(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_SDL2_SOURCE_DIR}/include ${OAGIN_GL4ES_SOURCE_DIR}/include)
+\t\tset(MPEngineLibraries ${MPEngineLibraries} SDL2 GL)
 \telseif(UseInternalSDL2)
 ''', "OAGIN_ANDROID_NATIVE_PORT_MP_SDL")
     replace_once(p, '''\telse(WIN32)
@@ -183,7 +183,8 @@ endif()
 set(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OPENGL_INCLUDE_DIR})
 set(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} ${OPENGL_LIBRARIES})
 ''', '''if(ANDROID)
-\tset(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} GLESv1_CM EGL)
+\tset(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OAGIN_GL4ES_SOURCE_DIR}/include)
+\tset(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} GL GLESv1_CM EGL)
 else()
 \tfind_package(OpenGL REQUIRED)
 \tset(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OPENGL_INCLUDE_DIR})
@@ -218,6 +219,17 @@ endif()
 \tset_target_properties(${{{target}}} PROPERTIES PREFIX "")
 endif()
 ''', label)
+
+    p = root / "codemp/rd-vanilla/qgl.h"
+    replace_once(p, '''#elif defined( __linux__ )
+#\tinclude <GL/gl.h>
+#\tinclude <GL/glx.h>
+''', '''#elif defined(__ANDROID__)
+#\tinclude <GL/gl.h>
+#elif defined( __linux__ )
+#\tinclude <GL/gl.h>
+#\tinclude <GL/glx.h>
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS")
 
     p = root / "codemp/client/cl_main.cpp"
     replace_once(p, '''\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
@@ -356,6 +368,7 @@ void *WIN_GL_GetProcAddress( const char *proc )
         "Jedi Academy MP Android client": (root / "codemp/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE"),
         "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
         "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
+        "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
     }
     for label, (path, needle) in checks.items():
         if needle not in path.read_text(encoding="utf-8"):
