@@ -66,6 +66,16 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
         self.assertIn('jka-mp', catalog)
 
+    def test_jedi_outcast_multiplayer_manifest_attests_shared_cxx_runtime(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
+        builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
+        apk_verifier = (ROOT / 'scripts/verify_jk2mv_apk.sh').read_text()
+        self.assertIn('"libc++_shared.so"', spec)
+        self.assertIn('SHARED_CXX="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', builder)
+        self.assertIn('packaged_expected = expected | {"libc++_shared.so"}', builder)
+        self.assertIn('"nativeLibrarySha256":', builder)
+        self.assertIn('"libc++_shared.so"', apk_verifier)
+
     def test_jedi_academy_multiplayer_detection_requires_complete_base_assets(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
