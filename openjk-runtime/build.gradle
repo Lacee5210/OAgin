@@ -10,6 +10,7 @@ def openJkSource = file('src/main/jni/OpenJK')
 def jk2MvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
+def generatedJk2MvAssets = file("$buildDir/generated/jk2mv/assets")
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
 def sourceRevisionLabel = rawSourceRevision.startsWith('archive-sha256:')
         ? "archive-${rawSourceRevision.substring('archive-sha256:'.length()).take(12)}"
@@ -81,7 +82,7 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs = ['src/main/assets']
+            assets.srcDirs = ['src/main/assets', generatedJk2MvAssets]
             java.srcDirs = ['src/main/java']
             res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
             jniLibs.srcDirs = ['src/main/jniLibs', 'src/main/jniLibs-jk2mv']
@@ -111,6 +112,45 @@ android {
     }
 }
 
+
+// JK2MV builds its own open-source assetsmv.pk3 target. Copy that generated
+// archive into the Android asset bundle only after the native CMake build succeeds.
+def stageJk2MvAssets = tasks.register('stageJk2MvAssets') {
+    dependsOn tasks.matching { it.name == 'externalNativeBuildDebug' }
+    outputs.file(new File(generatedJk2MvAssets, 'jk2mv/assetsmv.pk3'))
+    doLast {
+        def candidates = []
+        [file('.cxx'), file(buildDir)].each { searchRoot ->
+            if (searchRoot.exists()) {
+                candidates.addAll(fileTree(searchRoot).matching {
+                    include '**/oagin-native-libs/base/assetsmv.pk3'
+                }.files)
+            }
+        }
+        def uniqueCandidates = candidates.collect { it.canonicalFile }.unique { it.path }
+        if (uniqueCandidates.size() != 1 || !uniqueCandidates[0].isFile()
+                || uniqueCandidates[0].length() < 22) {
+            throw new GradleException(
+                "Expected exactly one generated JK2MV base/assetsmv.pk3; found ${uniqueCandidates.size()}. " +
+                "The JK2MV native CMake build must complete before packaging."
+            )
+        }
+        def destination = new File(generatedJk2MvAssets, 'jk2mv')
+        destination.mkdirs()
+        copy {
+            from uniqueCandidates[0]
+            into destination
+            rename { 'assetsmv.pk3' }
+        }
+        println "Staged JK2MV multiplayer assets: ${uniqueCandidates[0]}"
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'mergeDebugAssets') {
+        task.dependsOn stageJk2MvAssets
+    }
+}
 
 // When assembling the combined app, the checksum-attested JNI bundle is the runtime payload.
 // The CMake SDL/GL4ES outputs are build inputs and can differ from the separately reviewed bundle;
