@@ -285,12 +285,21 @@ endif()
 ''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_FALLBACK")
 
     p = root / "shared/sys/sys_main.cpp"
-    mpLoadAnchor = '''\tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+    mpLoadAnchor = '''void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )
+{
+\tvoid\t*libHandle = NULL;
+\tchar\tfilename[MAX_OSPATH];
+
+\tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
 '''
-    mpLoadPatch = '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
+    mpLoadPatch = '''void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )
+{
+\tvoid\t*libHandle = NULL;
+\tchar\tfilename[MAX_OSPATH];
+
+// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
 #if defined(__ANDROID__)
-\t// Android packages the JKA MP VM modules as lib*.so and preloads them
-\t// from OpenJkSdlActivity before SDL_main starts.
+\t// Android preloads the Jedi Academy MP VM modules by SONAME before SDL_main.
 \tCom_sprintf(filename, sizeof(filename), "lib%s.so", name);
 \tlibHandle = Sys_LoadAndroidNativeLibrary(filename);
 \tif (!libHandle) return NULL;
