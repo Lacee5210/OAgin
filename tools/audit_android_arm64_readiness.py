@@ -18,6 +18,16 @@ import sys
 from pathlib import Path
 from typing import Any
 
+RUNTIME_LIBRARY_DIRS = {
+    "oagin-jk2mv-runtime.json": "src/main/jniLibs-jk2mv/arm64-v8a",
+}
+RUNTIME_EXTERNAL_LIBRARIES = {
+    "oagin-jk2mv-runtime.json": (
+        "openjk-runtime/src/main/jniLibs/arm64-v8a",
+        ("libOJK2.so", "libGL.so", "libc++_shared.so"),
+    ),
+}
+
 NDK_REQUIREMENTS = {
     "gzdoom-runtime": "27.2.12479018",
     "fteqw-runtime": "27.2.12479018",
@@ -170,8 +180,16 @@ def audit_runtimes(root: Path, readelf: str | None) -> list[dict[str, Any]]:
         module = manifest_path.relative_to(root).parts[0]
         expected = manifest.get("nativeLibrariesExpected", [])
         packaged = manifest.get("nativeLibrariesPackaged", [])
-        lib_dir = root / module / "src/main/jniLibs/arm64-v8a"
-        actual_paths = sorted(lib_dir.glob("*.so")) if lib_dir.is_dir() else []
+        lib_dir = root / module / RUNTIME_LIBRARY_DIRS.get(
+            manifest_path.name, "src/main/jniLibs/arm64-v8a"
+        )
+        local_paths = sorted(lib_dir.glob("*.so")) if lib_dir.is_dir() else []
+        external_dir, external_names = RUNTIME_EXTERNAL_LIBRARIES.get(
+            manifest_path.name, ("", ())
+        )
+        external_paths = [root / external_dir / name for name in external_names
+                          if (root / external_dir / name).is_file()]
+        actual_paths = local_paths + external_paths
         actual = [path.name for path in actual_paths]
         issues: list[str] = []
         if f":{module}" not in settings:
