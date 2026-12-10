@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -29,6 +30,10 @@ public class OaginTouchControlsView extends View {
         /** Current pressed-button bit mask for every event; SDL derives changed buttons from transitions. */
         void mouse(int buttonState, int action, float x, float y, boolean relative);
         default void movement(float x, float y) { }
+        /** Forward desktop mouse hover, wheel and joystick events to the native engine. */
+        default boolean genericMotion(View view, MotionEvent event) { return false; }
+        /** Forward physical mouse button/motion events that arrive through onTouchEvent. */
+        default boolean mouseTouch(View view, MotionEvent event) { return false; }
         /** Optional lifecycle hook for engines with a dedicated touch-look path. */
         default void lookTouch(int action, float x, float y, float dx, float dy) { }
     }
@@ -255,7 +260,25 @@ public class OaginTouchControlsView extends View {
                 red, green, blue);
     }
 
+    @Override public boolean onGenericMotionEvent(MotionEvent event) {
+        if (sink.genericMotion(this, event)) return true;
+        return super.onGenericMotionEvent(event);
+    }
+
+    private static boolean isPhysicalMouseSource(int source) {
+        return source == InputDevice.SOURCE_MOUSE
+                || source == (InputDevice.SOURCE_MOUSE | InputDevice.SOURCE_TOUCHSCREEN)
+                || source == InputDevice.SOURCE_MOUSE_RELATIVE;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
+        // The HUD is a full-screen overlay above SDL's SurfaceView. Without this
+        // hand-off, a USB/Bluetooth mouse's clicks are consumed as finger taps and
+        // never reach SDL's menu cursor.
+        if (isPhysicalMouseSource(event.getSource()) && sink.mouseTouch(this, event)) {
+            return true;
+        }
+
         int action = event.getActionMasked();
         int index = event.getActionIndex();
 
