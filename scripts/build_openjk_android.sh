@@ -97,6 +97,9 @@ echo "[OpenJK] Verifying native ELF output and recording provenance..."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
   bash scripts/verify_openjk_native.sh "$VERIFY_DIR"
 
+echo "[JK2MV] Verifying isolated Jedi Outcast Multiplayer client, menu module and support assets..."
+bash scripts/build_jk2mv_android.sh "$CMAKE_OUT"
+
 if [[ "${OAGIN_SKIP_APK_BUILD:-0}" == "1" ]]; then
   echo "PASS: OpenJK ARM64 native libraries built and verified; application packaging was intentionally deferred."
   exit 0
@@ -105,6 +108,7 @@ fi
 echo "[OpenJK] Packaging the OAgin debug APK with the verified native provenance..."
 bash ./gradlew --no-daemon :app:assembleDebug
 bash scripts/verify_openjk_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+bash scripts/verify_jk2mv_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 echo
 echo "PASS: OAgin debug APK contains the provenance-verified OpenJK ARM64 runtime."
