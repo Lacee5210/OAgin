@@ -1,6 +1,7 @@
 package com.oagin.chocdoom;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 
 import com.oagin.chocdoom.sdl.SDLActivity;
@@ -67,20 +68,20 @@ public final class ChocolateDoomActivity extends SDLActivity {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
         config.profileId = "chocolate-doom";
-        config.forwardKey = 1073741906; // SDL up
-        config.backwardKey = 1073741905; // SDL down
-        config.leftKey = 1073741904; // SDL left
-        config.rightKey = 1073741903; // SDL right
-        config.fireKey = 1073742048; // SDL left control
+        config.forwardKey = KeyEvent.KEYCODE_DPAD_UP;
+        config.backwardKey = KeyEvent.KEYCODE_DPAD_DOWN;
+        config.leftKey = KeyEvent.KEYCODE_DPAD_LEFT;
+        config.rightKey = KeyEvent.KEYCODE_DPAD_RIGHT;
+        config.fireKey = KeyEvent.KEYCODE_CTRL_LEFT;
         config.fireMouseMask = 0;
         config.aimMouseMask = 0;
         config.jumpKey = 0;
         config.crouchKey = 0;
-        config.useKey = 32; // space = use/open doors
-        config.reloadKey = 9;
+        config.useKey = KeyEvent.KEYCODE_SPACE; // use/open doors
+        config.reloadKey = KeyEvent.KEYCODE_TAB;
         config.reloadLabel = "MAP";
-        config.sprintKey = 1073742049;
-        config.menuKey = 27;
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.sensitivity = 1.0f;
 
         touchControls = new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
