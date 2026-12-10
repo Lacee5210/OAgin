@@ -124,4 +124,6 @@ provenance['androidActivityImported'] = True
 provenance_path.write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf-8')
 PY
 
+bash "$ROOT/scripts/bootstrap_jk2mv_android.sh"
+
 echo "PASS: SDL2 + GL4ES Android source dependencies are ready."
