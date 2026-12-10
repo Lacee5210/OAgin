@@ -296,7 +296,7 @@ public final class OaginTouchControlsView extends View {
                 float dx = x - state.lastX;
                 float dy = y - state.lastY;
                 if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
-                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
+                    sink.mouse((mouseButtonState & 1) != 0 ? 1 : 0, MotionEvent.ACTION_MOVE,
                             dx * config.sensitivity, dy * config.sensitivity, true);
                     sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
                 } else if (state.role == ROLE_STICK) {
