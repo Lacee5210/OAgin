@@ -89,19 +89,24 @@ public final class Ioquake3RuntimeStatus {
             if (!manifest.optBoolean("nativeEntryPointVerified", false)) blockers.add("ioquake3 SDL_main exported entry point has not been verified.");
             if (!manifest.optBoolean("nativeSonameInventoryVerified", false)) blockers.add("ioquake3 native SONAME and DT_NEEDED inventory has not been verified.");
             if (manifest.optBoolean("commercialGameDataBundled", true)) blockers.add("Commercial Quake III game data must not be bundled with the runtime.");
-            if (!sameInventory(manifest.optJSONArray("nativeLibrariesExpected"), Ioquake3RuntimeSpec.REQUIRED_NATIVE_LIBRARIES)) {
-                blockers.add("ioquake3 expected native library inventory is incomplete or differs from the runtime contract.");
+            List<String> expectedLibraries = readInventory(manifest.optJSONArray("nativeLibrariesExpected"));
+            List<String> packagedLibraries = readInventory(manifest.optJSONArray("nativeLibrariesPackaged"));
+            boolean expectedInventoryValid = Ioquake3RuntimeSpec.isValidNativeLibraryInventory(expectedLibraries);
+            if (!expectedInventoryValid) {
+                blockers.add("ioquake3 expected native library inventory is incomplete or contains an unsupported library.");
             }
-            if (!sameInventory(manifest.optJSONArray("nativeLibrariesPackaged"), Ioquake3RuntimeSpec.REQUIRED_NATIVE_LIBRARIES)) {
-                blockers.add("ioquake3 packaged ARM64 native library inventory is incomplete.");
+            if (!Ioquake3RuntimeSpec.sameNativeLibraryInventory(expectedLibraries, packagedLibraries)) {
+                blockers.add("ioquake3 packaged ARM64 native library inventory differs from its verified expected inventory.");
             }
             if (manifest.optBoolean("nativeBuildCompleted", false)) {
                 JSONObject hashes = manifest.optJSONObject("nativeLibrarySha256");
                 String nativeDir = context.getApplicationInfo().nativeLibraryDir;
-                if (hashes == null || hashes.length() != Ioquake3RuntimeSpec.REQUIRED_NATIVE_LIBRARIES.size()) {
+                List<String> librariesToVerify = expectedInventoryValid
+                        ? expectedLibraries : Ioquake3RuntimeSpec.REQUIRED_NATIVE_LIBRARIES;
+                if (hashes == null || hashes.length() != librariesToVerify.size()) {
                     blockers.add("ioquake3 native SHA-256 inventory is incomplete.");
                 } else {
-                    for (String library : Ioquake3RuntimeSpec.REQUIRED_NATIVE_LIBRARIES) {
+                    for (String library : librariesToVerify) {
                         String expected = hashes.optString(library, "");
                         if (!expected.matches("(?i)[0-9a-f]{64}")) {
                             blockers.add("ioquake3 manifest has an invalid hash for " + library);
@@ -149,11 +154,15 @@ public final class Ioquake3RuntimeStatus {
         } catch (Exception e) { return null; }
     }
 
-    private static boolean sameInventory(JSONArray array, List<String> expected) {
-        if (array == null || array.length() != expected.size()) return false;
-        java.util.Set<String> actual = new java.util.HashSet<>();
-        for (int i = 0; i < array.length(); i++) if (!actual.add(array.optString(i, ""))) return false;
-        return actual.equals(new java.util.HashSet<>(expected));
+    private static List<String> readInventory(JSONArray array) {
+        if (array == null) return null;
+        List<String> result = new ArrayList<>(array.length());
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (!(value instanceof String)) return null;
+            result.add((String) value);
+        }
+        return result;
     }
 
     private static boolean isAarch64LibraryAvailable(Context context, String nativeDir, String name) throws IOException {
