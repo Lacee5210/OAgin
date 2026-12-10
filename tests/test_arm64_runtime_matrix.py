@@ -421,15 +421,17 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertEqual(packages, {'com.oagin.uhexen2', 'com.oagin.uhexen2.sdl'})
         self.assertFalse((module / 'com/oagin/chocdoom').exists())
 
-    def test_uhexen2_touch_buttons_match_the_upstream_default_bindings(self):
+    def test_uhexen2_shared_touch_profile_matches_the_upstream_default_bindings(self):
         activity = (ROOT / 'uhexen2-runtime/src/main/java/com/oagin/uhexen2/UHexen2Activity.java').read_text()
         defaults = (ROOT / 'uhexen2-runtime/src/main/cpp/vendor/uhexen2-master/gamecode/res/h2/default.cfg').read_text()
         self.assertIn('bind\t/\t\t+jump', defaults)
         self.assertIn('bind\tENTER\t\t"invuse"', defaults)
         self.assertIn('bind\tSPACE\t\t+crouch', defaults)
-        self.assertIn('addKeyButton(actions, "JUMP", 47)', activity)
-        self.assertIn('addKeyButton(actions, "USE", 13)', activity)
-        self.assertIn('addKeyButton(actions, "CROUCH", 32)', activity)
+        self.assertIn('config.jumpKey = KeyEvent.KEYCODE_SLASH', activity)
+        self.assertIn('config.useKey = KeyEvent.KEYCODE_ENTER', activity)
+        self.assertIn('config.crouchKey = KeyEvent.KEYCODE_SPACE', activity)
+        self.assertIn('extends SDLActivity', activity)
+        self.assertIn('new OaginTouchControlsView.InputSink()', activity)
 
     def test_uhexen2_build_requires_pinned_ndk_and_verifies_api29_16k_elf(self):
         build = (ROOT / 'scripts/build_uhexen2_android_arm64.sh').read_text()
