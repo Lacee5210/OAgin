@@ -21,7 +21,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         activity = self.read('app/src/main/java/com/oagin/app/MainActivity.java')
         self.assertIn("':ioquake3-runtime'", settings)
         self.assertIn("implementation project(':ioquake3-runtime')", app_gradle)
-        self.assertIn("versionName '0.5.27'", app_gradle)
+        self.assertIn("versionName '0.5.28'", app_gradle)
         self.assertIn('new Ioquake3RuntimeAdapter()', registry)
         self.assertIn('Ioquake3RuntimeAdapter.initialize(getApplicationContext())', activity)
         self.assertIn('Ioquake3RuntimeSpec.selectedPackageDirectory(gameId)', activity)
