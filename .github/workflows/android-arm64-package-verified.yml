@@ -233,7 +233,10 @@ jobs:
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"
           bash scripts/verify_xash3d_apk.sh "$APK"
-          bash scripts/verify_gzdoom_runtime.sh
+          # GZDoom source hashes were attested before Gradle packaging. The APK-level
+          # verifier above checks every source and packaged native-library hash. Do not
+          # rerun the source attestation here: it resets the provenance manifest while
+          # the final package verification is in progress.
           python3 scripts/verify_chocolate_doom_apk.py "$APK"
           python3 scripts/verify_uhexen2_apk.py "$APK"
           python3 scripts/verify_serioussam_apk.py "$APK"
