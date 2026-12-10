@@ -24,6 +24,13 @@ MANIFESTS = {
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
 }
+EXTERNAL_LIBRARY_DIRS = {
+    "Jedi Outcast MP": {
+        "libOJK2.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so",
+        "libGL.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so",
+        "libc++_shared.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so",
+    },
+}
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
     "FTEQW": "fteqw-runtime/src/main/jniLibs/arm64-v8a",
@@ -85,7 +92,8 @@ def main() -> int:
             if not isinstance(name, str) or not re.fullmatch(r"lib[A-Za-z0-9_+.-]+\.so", name):
                 fail(f"{engine} manifest contains an invalid native filename: {name!r}")
             digest_value = hashes.get(name, "") if isinstance(hashes, dict) else ""
-            source_library = ROOT / LIBRARY_DIRS[engine] / name
+            external_path = EXTERNAL_LIBRARY_DIRS.get(engine, {}).get(name)
+            source_library = ROOT / external_path if external_path else ROOT / LIBRARY_DIRS[engine] / name
             if not source_library.is_file():
                 fail(f"{engine} source native library is missing: {name}")
             source_digest = digest(source_library.read_bytes())
