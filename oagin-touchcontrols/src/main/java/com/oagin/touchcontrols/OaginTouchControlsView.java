@@ -26,8 +26,8 @@ public final class OaginTouchControlsView extends View {
     public interface InputSink {
         void keyDown(int keyCode);
         void keyUp(int keyCode);
-        /** Button code for DOWN/UP; current pressed-button bit mask for relative MOVE. */
-        void mouse(int buttonOrState, int action, float x, float y, boolean relative);
+        /** Current pressed-button bit mask for every event; SDL derives changed buttons from transitions. */
+        void mouse(int buttonState, int action, float x, float y, boolean relative);
         default void movement(float x, float y) { }
     }
 
@@ -296,7 +296,7 @@ public final class OaginTouchControlsView extends View {
                 float dx = x - state.lastX;
                 float dy = y - state.lastY;
                 if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
-                    sink.mouse((mouseButtonState & 1) != 0 ? 1 : 0, MotionEvent.ACTION_MOVE,
+                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
                             dx * config.sensitivity, dy * config.sensitivity, true);
                     sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
                 } else if (state.role == ROLE_STICK) {
@@ -428,19 +428,28 @@ public final class OaginTouchControlsView extends View {
                 if (owners.isEmpty()) mouseOwners.remove(bit);
             }
         }
-        mouseButtonState = computeMouseState();
-        if (before != mouseButtonState) {
-            int newlyPressed = mouseButtonState & ~before;
-            int newlyReleased = before & ~mouseButtonState;
+        int targetState = computeMouseState();
+        if (before != targetState) {
+            int currentState = before;
+            int newlyReleased = before & ~targetState;
+            int newlyPressed = targetState & ~before;
+            // SDL Android consumes a complete button bitmask and computes the changed
+            // button against its previous state. Emit one transition at a time so
+            // simultaneous fire+aim releases both generate their own SDL button-up.
+            for (int bit = 1; bit <= 8; bit <<= 1) {
+                if ((newlyReleased & bit) != 0) {
+                    currentState &= ~bit;
+                    sink.mouse(currentState, MotionEvent.ACTION_UP, x, y, false);
+                }
+            }
             for (int bit = 1; bit <= 8; bit <<= 1) {
                 if ((newlyPressed & bit) != 0) {
-                    sink.mouse(bit, MotionEvent.ACTION_DOWN, x, y, false);
-                }
-                if ((newlyReleased & bit) != 0) {
-                    sink.mouse(bit, MotionEvent.ACTION_UP, x, y, false);
+                    currentState |= bit;
+                    sink.mouse(currentState, MotionEvent.ACTION_DOWN, x, y, false);
                 }
             }
         }
+        mouseButtonState = targetState;
     }
 
     private int computeMouseState() {
@@ -451,8 +460,9 @@ public final class OaginTouchControlsView extends View {
 
     private void clickAt(float x, float y) {
         if ((mouseButtonState & 1) != 0) return;
-        sink.mouse(1, MotionEvent.ACTION_DOWN, x, y, false);
-        sink.mouse(1, MotionEvent.ACTION_UP, x, y, false);
+        int clickedState = mouseButtonState | 1;
+        sink.mouse(clickedState, MotionEvent.ACTION_DOWN, x, y, false);
+        sink.mouse(mouseButtonState, MotionEvent.ACTION_UP, x, y, false);
     }
 
     /** Release every synthetic key/button before pause, destroy, focus loss or cancellation. */
@@ -460,13 +470,14 @@ public final class OaginTouchControlsView extends View {
         for (Integer key : new HashSet<>(keyOwners.keySet())) sink.keyUp(key);
         keyOwners.clear();
         if (mouseButtonState != 0) {
-            int heldButtons = mouseButtonState;
-            mouseButtonState = 0;
+            int remainingButtons = mouseButtonState;
             for (int bit = 1; bit <= 8; bit <<= 1) {
-                if ((heldButtons & bit) != 0) {
-                    sink.mouse(bit, MotionEvent.ACTION_UP, 0f, 0f, false);
+                if ((remainingButtons & bit) != 0) {
+                    remainingButtons &= ~bit;
+                    sink.mouse(remainingButtons, MotionEvent.ACTION_UP, 0f, 0f, false);
                 }
             }
+            mouseButtonState = 0;
         }
         mouseOwners.clear();
         for (PointerState state : pointers.values()) {
