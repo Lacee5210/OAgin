@@ -153,7 +153,7 @@ new_create = """    private var oaginTouchControls: OaginTouchControlsView? = nu
         config.aimMouseMask = 2
         config.sensitivity = 1.2f
 
-        oaginTouchControls = OaginTouchControlsView(this, config,
+        val controls = OaginTouchControlsView(this, config,
             object : OaginTouchControlsView.InputSink {
                 override fun keyDown(keyCode: Int) { SDLActivity.onNativeKeyDown(keyCode) }
                 override fun keyUp(keyCode: Int) { SDLActivity.onNativeKeyUp(keyCode) }
@@ -161,7 +161,8 @@ new_create = """    private var oaginTouchControls: OaginTouchControlsView? = nu
                     SDLActivity.onNativeMouse(buttonState, action, x, y, relative)
                 }
             })
-        mLayout?.addView(oaginTouchControls, ViewGroup.LayoutParams(
+        oaginTouchControls = controls
+        mLayout?.addView(controls, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
