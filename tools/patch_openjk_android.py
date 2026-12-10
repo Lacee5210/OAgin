@@ -433,6 +433,8 @@ void *WIN_GL_GetProcAddress( const char *proc )
         cmake_text += """
 # OAGIN_ANDROID_JK2MV_SUBDIRECTORY
 if(ANDROID)
+  # Pass the parent OpenJK source root so JK2MV can reuse its bundled static dependencies.
+  set(OAGIN_OPENJK_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
   if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "OAgin requires the pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
   endif()
@@ -454,6 +456,7 @@ endif()
         "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
         "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
         "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
+        "JK2MV bundled dependency root": (root / "CMakeLists.txt", "set(OAGIN_OPENJK_SOURCE_DIR \"${CMAKE_CURRENT_SOURCE_DIR}\")"),
         "Android OSS sample header guard": (wave_source, "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_WAVE_OUTPUT"),
     }
     for label, (path, needle) in checks.items():
