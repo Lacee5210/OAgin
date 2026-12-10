@@ -12,6 +12,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -203,11 +204,15 @@ public final class Jk2MvRuntimeStatus {
         MessageDigest digest = newDigest();
         File extracted = nativeDir == null ? null : new File(nativeDir, name);
         if (extracted != null && extracted.isFile()) {
-            try (InputStream input = new java.io.FileInputStream(extracted)) { updateDigest(input, digest); }
+            if (!NativeElfInspector.isAarch64Elf(extracted)) throw new IOException("Invalid ARM64 ELF: " + name);
+            try (InputStream input = new FileInputStream(extracted)) { updateDigest(input, digest); }
         } else {
             try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
                 java.util.zip.ZipEntry entry = apk.getEntry("lib/arm64-v8a/" + name);
                 if (entry == null) throw new IOException("Missing APK native entry: " + name);
+                try (InputStream input = apk.getInputStream(entry)) {
+                    if (!NativeElfInspector.isAarch64Elf(input)) throw new IOException("Invalid ARM64 ELF: " + name);
+                }
                 try (InputStream input = apk.getInputStream(entry)) { updateDigest(input, digest); }
             }
         }
@@ -217,6 +222,12 @@ public final class Jk2MvRuntimeStatus {
     static String hashAsset(Context context, String assetName) throws IOException {
         MessageDigest digest = newDigest();
         try (InputStream input = context.getAssets().open(assetName)) { updateDigest(input, digest); }
+        return hex(digest.digest());
+    }
+
+    static String hashAssetFile(File file) throws IOException {
+        MessageDigest digest = newDigest();
+        try (InputStream input = new FileInputStream(file)) { updateDigest(input, digest); }
         return hex(digest.digest());
     }
 
