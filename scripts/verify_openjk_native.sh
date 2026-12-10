@@ -63,6 +63,10 @@ for path, markers in source_markers.items():
         if marker not in text:
             raise SystemExit(f'ERROR: OpenJK Android source patch is incomplete: {path.relative_to(source)}: {marker}')
 
+patcher = source.parents[4] / 'tools' / 'patch_openjk_android.py'
+if not patcher.is_file() or 'OAGIN_ANDROID_JK2MV_SUBDIRECTORY' not in patcher.read_text(encoding='utf-8', errors='replace'):
+    raise SystemExit('ERROR: JK2MV CMake subproject wiring is missing from the OpenJK Android patcher.')
+
 
 jk2mv = source.parent / 'JK2MV'
 jk2mv_markers = {
