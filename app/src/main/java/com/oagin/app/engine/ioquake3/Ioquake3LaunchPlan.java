@@ -120,14 +120,26 @@ public final class Ioquake3LaunchPlan {
 
         List<String> args = new ArrayList<>();
         Collections.addAll(args,
+                "+set", "com_hunkMegs", "256",
+                "+set", "com_zoneMegs", "64",
+                "+set", "com_soundMegs", "32",
+                "+set", "logfile", "2",
                 "+set", "fs_basepath", data.getAbsolutePath(),
                 "+set", "fs_homepath", user.getAbsolutePath(),
                 "+set", "r_preferOpenGLES", "1",
                 "+set", "r_fullscreen", "1");
         if ("openarena".equals(request.gameId)) {
-            Collections.addAll(args, "+set", "fs_basegame", "baseoa");
+            // OpenArena is a standalone ioquake3 base game, not a Quake III mod.
+            // com_basegame selects baseoa before ioquake3 tests for original baseq3 assets.
+            Collections.addAll(args,
+                    "+set", "com_basegame", "baseoa",
+                    "+set", "fs_basegame", "baseoa",
+                    "+set", "com_protocol", "71",
+                    "+set", "com_legacyProtocol", "71");
         } else {
-            Collections.addAll(args, "+set", "fs_basegame", "baseq3");
+            Collections.addAll(args,
+                    "+set", "com_basegame", "baseq3",
+                    "+set", "fs_basegame", "baseq3");
         }
         if (Ioquake3RuntimeSpec.requiresMissionPack(request.gameId)) {
             Collections.addAll(args, "+set", "fs_game", "missionpack");
