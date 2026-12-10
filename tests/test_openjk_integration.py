@@ -231,11 +231,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('releasePointerKeys(id);', shared)
 
     def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
-        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('private int primaryMousePressCount;', controls)
-        self.assertIn('if (primaryMousePressCount == 1)', controls)
-        self.assertIn('if (primaryMousePressCount == 0)', controls)
-        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
+        controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('Map<Integer, Set<Integer>> mouseOwners', controls)
+        self.assertIn('int newlyPressed = mouseButtonState & ~before;', controls)
+        self.assertIn('int newlyReleased = before & ~mouseButtonState;', controls)
+        self.assertIn('if ((mouseButtonState & 1) != 0) return;', controls)
+        self.assertIn('mouseOwners.clear();', controls)
 
     def test_virtual_joystick_has_a_single_pointer_owner(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
