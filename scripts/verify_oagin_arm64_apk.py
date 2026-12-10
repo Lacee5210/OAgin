@@ -116,7 +116,7 @@ def main() -> int:
 
     with zipfile.ZipFile(apk_path) as archive:
         names = set(archive.namelist())
-        dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\\d+)?\\.dex", name))
+        dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_data = b"".join(archive.read(name) for name in dex_files)
