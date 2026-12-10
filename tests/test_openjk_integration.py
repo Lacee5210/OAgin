@@ -66,6 +66,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
         self.assertIn('jka-mp', catalog)
 
+    def test_jedi_academy_multiplayer_detection_requires_complete_base_assets(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3"', catalog)
+        self.assertIn('Jedi Academy Multiplayer needs assets0.pk3 through assets3.pk3 together', catalog)
+
     def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
