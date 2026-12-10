@@ -117,6 +117,14 @@ endif()
   set(MPCGame "cgame")
   set(MPUI "ui")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_NAMES")
 
+
+    # A previous OAgin patch revision wrote OUTPUT_NAMES before MP was added.
+    # Migrate that existing marked block, because inject_after skips known markers.
+    replace_once(p,
+        '''  set(JK2SPVanillaRenderer "rdjosp-vanilla")\\nendif()\\n''',
+        '''  set(JK2SPVanillaRenderer "rdjosp-vanilla")\\n  set(MPEngine "openjk")\\n  set(MPVanillaRenderer "rd-vanilla")\\n  set(MPGame "jampgame")\\n  set(MPCGame "cgame")\\n  set(MPUI "ui")\\nendif()\\n''',
+        "OAGIN_ANDROID_NATIVE_PORT_MP_OUTPUT_NAMES")
+
     # Jedi Academy multiplayer: keep the Android client and its VM modules as
     # separate shared libraries so the SDL Activity can preload them by SONAME.
     p = root / "codemp/CMakeLists.txt"
