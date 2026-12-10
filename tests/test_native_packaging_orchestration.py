@@ -28,10 +28,36 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("hashlib.sha256(item.read_bytes()).hexdigest()", verifier)
         self.assertIn('data["nativeLibrarySha256"] = hashes', verifier)
         self.assertIn("sorted(hashes) != expected", verifier)
-        prebuild = workflow.index("name: Attest GZDoom native library hashes before APK merge")
-        assemble = workflow.index("name: Assemble combined ARM64 debug APK")
-        self.assertLess(prebuild, assemble)
-        self.assertIn("run: bash scripts/verify_gzdoom_runtime.sh", workflow[prebuild:assemble])
+        import_step = workflow.index("name: Import pinned GZDoom Android host, SDL Java sources and engine assets")
+        native_step = workflow.index("name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27")
+        matrix_step = workflow.index("name: Unify libc++ and verify full eleven-engine matrix")
+        attest_step = workflow.index("name: Attest complete ARM64 native-library SHA-256 inventories")
+        assemble_step = workflow.index("name: Assemble combined ARM64 debug APK")
+        self.assertLess(import_step, native_step)
+        self.assertLess(native_step, matrix_step)
+        self.assertLess(matrix_step, attest_step)
+        self.assertLess(attest_step, assemble_step)
+        self.assertIn("bash scripts/verify_gzdoom_runtime.sh", workflow[matrix_step:attest_step])
+
+    def test_gzdoom_android_java_host_is_imported_with_the_pinned_upstream_commit(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        self.assertIn("'ndk;27.2.12479018'", workflow)
+        self.assertIn("OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5", workflow)
+        self.assertIn("bash scripts/import_gzdoom_runtime.sh", workflow)
+        self.assertIn("ANDROID_NDK_HOME=\"$GZDOOM_NDK\"", workflow)
+        self.assertIn("bash scripts/build_gzdoom_native.sh", workflow)
+
+    def test_combined_apk_verifier_requires_gzdoom_game_and_sdl_host_dex_classes(self):
+        verifier = (ROOT / "scripts/verify_oagin_arm64_apk.py").read_text(encoding="utf-8")
+        for descriptor in (
+            "Lcom/msa/freedoom/Game;",
+            "Lcom/oagin/gzdoom/sdl2012/SDLActivity;",
+            "Lcom/oagin/gzdoom/sdl/NativeLib;",
+        ):
+            with self.subTest(descriptor=descriptor):
+                self.assertIn(descriptor, verifier)
+        self.assertIn("APK contains no DEX bytecode", verifier)
+        self.assertIn("APK is missing the imported GZDoom Android host class", verifier)
 
     def test_xash3d_helper_scripts_are_invoked_through_bash(self):
         builder = (ROOT / "scripts/build_xash3d_upstream_android.sh").read_text(encoding="utf-8")
