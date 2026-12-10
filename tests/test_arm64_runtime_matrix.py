@@ -86,6 +86,17 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
 
+    def test_jedi_outcast_mp_matrix_inventory_includes_shared_openjk_dependencies(self):
+        matrix = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
+        unifier = (ROOT / 'tools/unify_android_cxx_runtime.py').read_text()
+        attestor = (ROOT / 'scripts/attest_arm64_native_hashes.py').read_text()
+        self.assertIn('"external_libraries": ["libOJK2.so", "libGL.so", "libc++_shared.so"]', matrix)
+        self.assertIn('combined_names = actual_names | external_names', matrix)
+        self.assertIn('if path in actual_paths:', matrix)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', unifier)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', attestor)
+        self.assertIn('all_files = files + list(external_files)', attestor)
+
     def test_matrix_audit_reports_openjk_pending_until_mp_runtime_is_built(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
