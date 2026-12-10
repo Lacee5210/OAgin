@@ -48,7 +48,7 @@ def main():
 
     replace_once(assets_cmake,
         'DIR "${CMAKE_SOURCE_DIR}/assets"',
-        'DIR "${CMAKE_CURRENT_SOURCE_DIR}"',
+        '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"',
         "OAGIN_ANDROID_JK2MV_ASSETS_ROOT")
 
     replace_once(root,

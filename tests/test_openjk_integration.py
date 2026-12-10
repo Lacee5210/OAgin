@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -76,6 +77,34 @@ class OpenJkIntegrationTests(unittest.TestCase):
         bootstrap = (ROOT / 'scripts/bootstrap_jk2mv_android.sh').read_text()
         self.assertIn('7d601454c3db68492289d4d4e3dc30bff39e4246', bootstrap)
         self.assertIn('4c7c463638192aead1ff3de8a88cc5de266bf3a2', bootstrap)
+
+    def test_jk2mv_asset_cmake_patch_is_idempotent_and_bootstrap_is_single_owner(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        expected_patch = '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"'
+        self.assertIn(expected_patch, patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text('DIR "${CMAKE_SOURCE_DIR}/assets"\\n')
+            for _ in range(2):
+                patcher.replace_once(
+                    cmake_file,
+                    'DIR "${CMAKE_SOURCE_DIR}/assets"',
+                    '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"',
+                    'OAGIN_ANDROID_JK2MV_ASSETS_ROOT')
+            self.assertEqual(
+                cmake_file.read_text(),
+                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"')
+
+        openjk_bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertNotIn('bootstrap_jk2mv_android.sh', openjk_bootstrap)
+        self.assertIn("tasks.register('bootstrapJk2MvAndroid', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapOpenJk', gradle)
 
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
