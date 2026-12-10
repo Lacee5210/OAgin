@@ -36,6 +36,8 @@ android {
         jniLibs {
             useLegacyPackaging = false
             pickFirsts += ['**/libc++_shared.so']
+            // Preserve the pinned NDK runtime byte-for-byte for provenance SHA-256 verification.
+            keepDebugSymbols += ['**/libc++_shared.so']
         }
     }
 
