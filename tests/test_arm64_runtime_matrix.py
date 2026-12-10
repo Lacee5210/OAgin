@@ -126,15 +126,16 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('CONFLICT declared native basename', source)
         self.assertIn('native-library basename collisions in declared inventories', source)
         self.assertIn('declared_ready.setdefault(library, []).append(completed and aligned and abi)', source)
-        self.assertIn('DEFER libc++_shared.so declaration identity check until all owning runtimes are verified', source)
+        self.assertIn('shared_runtime_names = {"libc++_shared.so", "libOJK2.so", "libGL.so"}', source)
+        self.assertIn('DEFER {name} declaration identity check until all owning runtimes are verified', source)
 
     def test_runtime_matrix_defers_libcxx_binary_collision_until_all_owners_are_ready(self):
         source = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
-        self.assertIn('if name == "libc++_shared.so":', source)
+        self.assertIn('if name in {"libc++_shared.so", "libOJK2.so", "libGL.so"}:', source)
         self.assertIn('declared_owner_names = declared_owners.get(name, [])', source)
         self.assertIn('len(ready) != len(declared_owner_names) or not all(ready)', source)
         self.assertIn(
-            'DEFER libc++_shared.so binary collision check until all owning runtimes are verified and unified',
+            'DEFER {name} binary collision check until all owning runtimes are verified',
             source,
         )
         self.assertIn('if len(hashes) == 1:', source)
