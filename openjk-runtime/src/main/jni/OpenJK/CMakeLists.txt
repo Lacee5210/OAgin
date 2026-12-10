@@ -27,7 +27,7 @@ set(ProjectName "OpenJK" CACHE STRING "Project Name")
 project(${ProjectName})
 
 # OAGIN_ANDROID_NATIVE_PORT_ROOT
-# Android is a single-player-only shared-library build hosted by SDLActivity.
+# Android builds SP runtimes and a separate Jedi Academy MP client shared library hosted by SDLActivity.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 if(ANDROID)
   set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
