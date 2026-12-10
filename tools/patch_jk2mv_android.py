@@ -144,13 +144,19 @@ add_subdirectory(libs/mongoose)
             raise RuntimeError("JK2MV dependency section changed; refusing unsafe Android patch")
         root.write_text(text, encoding="utf-8")
 
-    replace_once(root, 'set(MVMENU "jk2mvmenu_${Architecture}")\n',
-        '''if(ANDROID)
+    root_text = root.read_text(encoding="utf-8-sig")
+    if "OAGIN_ANDROID_JK2MV_MENU_NAME" not in root_text:
+        menu_anchor = 'set(MVMENU "jk2mvmenu_${Architecture}")'
+        if menu_anchor not in root_text:
+            raise RuntimeError(f"{root}: upstream JK2MV menu target anchor changed")
+        menu_block = """# OAGIN_ANDROID_JK2MV_MENU_NAME
+if(ANDROID)
   set(MVMENU "jk2mvmenu")
 else()
   set(MVMENU "jk2mvmenu_${Architecture}")
-endif()
-''', "OAGIN_ANDROID_JK2MV_MENU_NAME")
+endif()"""
+        root_text = root_text.replace(menu_anchor, menu_block, 1)
+        root.write_text(root_text, encoding="utf-8")
     replace_once(root, "# Compiler defines / settings\n",
         '''# OAGIN_ANDROID_JK2MV_LINK_FLAGS
 if(ANDROID)
