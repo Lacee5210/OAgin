@@ -61,8 +61,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('"jka-mp"', spec)
         self.assertIn('"jka-mp"', plan)
-        self.assertIn('base/assets3.pk3', plan)
-        self.assertIn('assets3.pk3', gate)
+        self.assertIn('assets" + index + ".pk3', plan)
+        self.assertIn('assets" + index + ".pk3', gate)
         self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
         self.assertIn('jka-mp', catalog)
 
