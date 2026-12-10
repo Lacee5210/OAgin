@@ -80,7 +80,11 @@ class OpenJkIntegrationTests(unittest.TestCase):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
         builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
         apk_verifier = (ROOT / 'scripts/verify_jk2mv_apk.sh').read_text()
-        self.assertIn('"libc++_shared.so"', spec)
+        for name in ('libOJK2.so', 'libGL.so', 'libjk2mvmp.so', 'libjk2mvmenu.so', 'libc++_shared.so'):
+            self.assertIn(name, spec)
+            self.assertIn(name, apk_verifier)
+        self.assertIn('SHARED_SDL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so"', builder)
+        self.assertIn('SHARED_GL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so"', builder)
         self.assertIn('SHARED_CXX="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', builder)
         self.assertIn('packaged_expected = expected | {"libc++_shared.so"}', builder)
         self.assertIn('"nativeLibrarySha256":', builder)
