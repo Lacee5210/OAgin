@@ -283,6 +283,62 @@ endif()
 \tendif()
 ''', "OAGIN_ANDROID_JK2MV_MENU_OUTPUT")
 
+    # ARM64 uses native MVSdk modules; do not cross-compile host QVM tools for Android.
+    replace_once(mvsdk_root,
+        '''if(NOT InMV)
+    option(BuildQVMs "Whether to create targets for building QVM files" ON)
+else()
+    set(BuildQVMs ON)
+endif()
+''',
+        '''if(NOT InMV)
+    option(BuildQVMs "Whether to create targets for building QVM files" ON)
+else()
+    if(ANDROID)
+        set(BuildQVMs OFF)
+    else()
+        set(BuildQVMs ON)
+    endif()
+endif()
+''', "OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS")
+
+    replace_once(mvsdk_root, "# Compiler defines / settings\n",
+        '''# OAGIN_ANDROID_JK2MV_OUTPUT_DIRS
+if(ANDROID)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/oagin-native-libs")
+endif()
+
+# Compiler defines / settings
+''', "OAGIN_ANDROID_JK2MV_OUTPUT_DIRS")
+
+    # Separate JK2MV module SONAMEs from the existing Jedi Academy modules.
+    for module_path, target, output, label in [
+        (mvsdk_game, "\${MVGAME}", "jk2mv_game", "OAGIN_ANDROID_JK2MV_GAME_SONAME"),
+        (mvsdk_cgame, "\${MVCGAME}", "jk2mv_cgame", "OAGIN_ANDROID_JK2MV_CGAME_SONAME"),
+        (mvsdk_ui, "\${MVUI}", "jk2mv_ui", "OAGIN_ANDROID_JK2MV_UI_SONAME"),
+    ]:
+        old_target_line = f'set_target_properties({target} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files\n'
+        new_target_block = f'''if(ANDROID)
+    set_target_properties({target} PROPERTIES OUTPUT_NAME "{output}" PREFIX "lib" SUFFIX ".so"
+        LIBRARY_OUTPUT_DIRECTORY "\${{CMAKE_BINARY_DIR}}/oagin-native-libs")
+else()
+    set_target_properties({target} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files
+endif()
+'''
+        replace_once(module_path, old_target_line, new_target_block, label)
+
+    replace_once(client,
+        '''\tif(BuildMVSDK)
+\t\tadd_dependencies(\${MVMP} assetsmv2)
+\tendif()
+''',
+        '''\tif(BuildMVSDK AND NOT ANDROID)
+\t\tadd_dependencies(\${MVMP} assetsmv2)
+\tendif()
+''', "OAGIN_ANDROID_JK2MV_NO_HOST_QVM_ASSETS")
+
     replace_once(entry, '#ifndef DEDICATED\n#include "SDL.h"\n#endif\n',
         '''#ifndef DEDICATED
 #include "SDL.h"
@@ -306,7 +362,15 @@ endif()
     replace_once(platform,
         '\tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);\n',
         '''#if defined(__ANDROID__)
-\tCom_sprintf(filename, sizeof(filename), "lib%s.so", name);
+\t// Keep JK2MV module SONAMEs separate from Jedi Academy's libcgame/libui.
+\tif (!Q_stricmp(name, "jk2mpgame"))
+\t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_game.so");
+\telse if (!Q_stricmp(name, "cgame"))
+\t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_cgame.so");
+\telse if (!Q_stricmp(name, "ui"))
+\t\tCom_sprintf(filename, sizeof(filename), "libjk2mv_ui.so");
+\telse
+\t\treturn NULL;
 #else
 \tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);
 #endif
@@ -330,6 +394,10 @@ endif()
         (client, ["OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
         (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),
+        (mvsdk_root, ["OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS", "OAGIN_ANDROID_JK2MV_OUTPUT_DIRS"]),
+        (mvsdk_game, ["OAGIN_ANDROID_JK2MV_GAME_SONAME"]),
+        (mvsdk_cgame, ["OAGIN_ANDROID_JK2MV_CGAME_SONAME"]),
+        (mvsdk_ui, ["OAGIN_ANDROID_JK2MV_UI_SONAME"]),
         (glheader, ["OAGIN_ANDROID_JK2MV_GL_HEADERS"]),
     ]
     for path, expected in markers:
