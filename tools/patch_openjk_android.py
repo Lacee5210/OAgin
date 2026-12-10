@@ -165,14 +165,16 @@ endif()
     replace_once(p, '''\telse(WIN32)
 \t\tif(MakeApplicationBundles)
 \t\t\tadd_executable(${MPEngine} MACOSX_BUNDLE ${MPEngineFiles})
-''', '''\telseif(ANDROID)
+''', '''# OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE
+\telseif(ANDROID)
 \t\tadd_library(${MPEngine} SHARED ${MPEngineFiles})
 \telse(WIN32)
 \t\tif(MakeApplicationBundles)
 \t\t\tadd_executable(${MPEngine} MACOSX_BUNDLE ${MPEngineFiles})
 ''', "OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE")
     inject_after(p, '''\ttarget_link_libraries(${MPEngine} ${MPEngineLibraries})
-''', '''\tif(ANDROID)
+''', '''\t# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK
+\tif(ANDROID)
 \t\ttarget_compile_definitions(${MPEngine} PRIVATE USE_GLES1)
 \t\ttarget_link_libraries(${MPEngine} android log GLESv1_CM EGL dl m)
 \tendif()
@@ -182,7 +184,8 @@ endif()
     replace_once(p, '''find_package(OpenGL REQUIRED)
 set(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OPENGL_INCLUDE_DIR})
 set(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} ${OPENGL_LIBRARIES})
-''', '''if(ANDROID)
+''', '''# OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES
+if(ANDROID)
 \tset(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OAGIN_GL4ES_SOURCE_DIR}/include)
 \tset(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} GL GLESv1_CM EGL)
 else()
@@ -225,6 +228,7 @@ endif()
 #\tinclude <GL/gl.h>
 #\tinclude <GL/glx.h>
 ''', '''#elif defined(__ANDROID__)
+/* OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS */
 #\tinclude <GL/gl.h>
 #elif defined( __linux__ )
 #\tinclude <GL/gl.h>
@@ -250,7 +254,8 @@ endif()
     p = root / "shared/sys/sys_main.cpp"
     mpLoadAnchor = '''\tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
 '''
-    mpLoadPatch = '''#if defined(__ANDROID__)
+    mpLoadPatch = '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
+#if defined(__ANDROID__)
 \t// Android packages the JKA MP VM modules as lib*.so and preloads them
 \t// from OpenJkSdlActivity before SDL_main starts.
 \tCom_sprintf(filename, sizeof(filename), "lib%s.so", name);
@@ -262,7 +267,7 @@ endif()
     replace_once(p, mpLoadAnchor, mpLoadPatch, "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD")
     mpEndAnchor = '''\t*moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction( libHandle, "GetModuleAPI" );
 '''
-    inject_before(p, mpEndAnchor, '''#endif // __ANDROID__ VM modules are resolved by preloaded SONAME above.
+    inject_before(p, mpEndAnchor, '''#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END: __ANDROID__ VM modules are preloaded by SONAME.
 
 ''', "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END")
 
