@@ -239,6 +239,20 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         self.assertIn('task.dependsOn bootstrapJk2Mv, buildJk2MvHostTools', gradle)
         self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR', gradle)
 
+    def test_android_native_engines_build_in_independent_jobs_and_reuse_gzdoom_cache(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn('build-gzdoom-arm64:', workflow)
+        self.assertIn('build-openjk-arm64:', workflow)
+        self.assertIn('needs: [select-artifacts, build-gzdoom-arm64, build-openjk-arm64]', workflow)
+        self.assertIn('actions/cache/restore@v4', workflow)
+        self.assertIn('actions/cache/save@v4', workflow)
+        self.assertIn('OAgin-native-gzdoom-${{ github.sha }}', workflow)
+        self.assertIn('OAgin-native-openjk-${{ github.sha }}', workflow)
+        package = workflow.split('  package-arm64-apk:', 1)[1]
+        self.assertNotIn('scripts/build_gzdoom_native.sh', package)
+        self.assertNotIn('scripts/build_openjk_android.sh', package)
+        self.assertIn('actions/download-artifact@v4', package)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

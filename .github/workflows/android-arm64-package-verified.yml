@@ -60,9 +60,154 @@ jobs:
           print("runs=" + json.dumps({key:data[key] for key in keys}, separators=(",",":")))
           PY
 
+  build-gzdoom-arm64:
+    name: Build and verify GZDoom ARM64 native runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned project source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Android SDK and pinned GZDoom NDK r27
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'ndk;27.2.12479018'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
+
+      - name: Restore verified GZDoom ARM64 native build cache
+        id: gzdoom_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a
+            gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json
+          key: oagin-gzdoom-arm64-d207c89484b8b8a1a801073c82a5121d1a42a6b5-ndk27-${{ hashFiles('scripts/build_gzdoom_native.sh', 'scripts/prepare_gzdoom_native_build.sh', 'scripts/verify_gzdoom_runtime.sh', 'tools/namespace_sdl_elf.py') }}
+
+      - name: Build GZDoom only on a cache miss
+        if: steps.gzdoom_cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          GZDOOM_NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
+            bash scripts/build_gzdoom_native.sh
+
+      - name: Verify cached or newly built GZDoom ARM64 runtime
+        shell: bash
+        run: bash scripts/verify_gzdoom_runtime.sh
+
+      - name: Save verified GZDoom native build cache
+        if: steps.gzdoom_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a
+            gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json
+          key: oagin-gzdoom-arm64-d207c89484b8b8a1a801073c82a5121d1a42a6b5-ndk27-${{ hashFiles('scripts/build_gzdoom_native.sh', 'scripts/prepare_gzdoom_native_build.sh', 'scripts/verify_gzdoom_runtime.sh', 'tools/namespace_sdl_elf.py') }}
+
+      - name: Upload GZDoom runtime package inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-native-gzdoom-${{ github.sha }}
+          path: |
+            gzdoom-runtime/src/main/assets/
+            gzdoom-runtime/src/main/java/
+            gzdoom-runtime/src/main/res/
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a/
+            gzdoom-runtime/libs/
+            gzdoom-touchcontrols/src/main/java/
+            gzdoom-touchcontrols/src/main/res/
+            gzdoom-touchcontrols/libs/
+          if-no-files-found: error
+          retention-days: 7
+
+  build-openjk-arm64:
+    name: Build OpenJK SP/MP and JK2MV ARM64 native runtimes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned project source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Android SDK, CMake 3.22.1 and pinned OpenJK NDK r28
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Build and verify OpenJK SP/MP plus Jedi Outcast MP ARM64 runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_openjk_android.sh
+
+      - name: Upload OpenJK and JK2MV runtime package inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-native-openjk-${{ github.sha }}
+          path: |
+            openjk-runtime/src/main/jniLibs/arm64-v8a/
+            openjk-runtime/src/main/jniLibs-jk2mv/arm64-v8a/
+            openjk-runtime/src/main/assets/openjk/
+            openjk-runtime/src/main/java/
+            openjk-runtime/src/main/res/
+          if-no-files-found: error
+          retention-days: 7
+
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
-    needs: select-artifacts
+    needs: [select-artifacts, build-gzdoom-arm64, build-openjk-arm64]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -234,6 +379,31 @@ jobs:
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
 
+      - name: Stage clean GZDoom and OpenJK runtime directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf gzdoom-runtime/src/main/jniLibs/arm64-v8a
+          rm -rf gzdoom-runtime/src/main/assets gzdoom-runtime/src/main/java gzdoom-runtime/src/main/res
+          rm -rf openjk-runtime/src/main/jniLibs/arm64-v8a
+          rm -rf openjk-runtime/src/main/jniLibs-jk2mv/arm64-v8a
+          rm -rf openjk-runtime/src/main/assets/openjk
+          rm -rf openjk-runtime/src/main/java/com/oagin/openjk/sdl
+          rm -rf openjk-runtime/src/main/res
+          mkdir -p gzdoom-runtime/src/main openjk-runtime/src/main
+
+      - name: Restore independently built GZDoom runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-native-gzdoom-${{ github.sha }}
+          path: .
+
+      - name: Restore independently built OpenJK and JK2MV runtimes
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-native-openjk-${{ github.sha }}
+          path: .
+
       - name: Restore checked-out OpenArena support metadata after native artifact extraction
         shell: bash
         run: |
@@ -271,31 +441,6 @@ jobs:
           manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
-
-      - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
-            bash scripts/import_gzdoom_runtime.sh
-
-      - name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$ANDROID_SDK_ROOT"
-          GZDOOM_NDK="$SDK_ROOT/ndk/27.2.12479018"
-          test -s "$GZDOOM_NDK/source.properties"
-          ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
-            bash scripts/build_gzdoom_native.sh
-
-      - name: Build and verify updated OpenJK SP and Jedi Academy MP ARM64 runtimes
-        shell: bash
-        run: |
-          set -euo pipefail
-          export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
-          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
-          OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
 
       - name: Unify libc++ and verify full twelve-runtime matrix
         shell: bash
