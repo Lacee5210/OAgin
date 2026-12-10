@@ -27,7 +27,7 @@ with zipfile.ZipFile(apk) as zf:
     for key, expected in required.items():
         if data.get(key) != expected:
             raise SystemExit(f"ERROR: JK2MV manifest {key} mismatch: {data.get(key)!r}")
-    expected_libs = {"libjk2mvmp.so", "libjk2mvmenu.so", "libc++_shared.so"}
+    expected_libs = {"libOJK2.so", "libGL.so", "libjk2mvmp.so", "libjk2mvmenu.so", "libc++_shared.so"}
     if set(data.get("nativeLibrariesExpected", [])) != expected_libs:
         raise SystemExit("ERROR: JK2MV manifest library inventory is incomplete.")
     if set(data.get("nativeLibrariesPackaged", [])) != expected_libs:
