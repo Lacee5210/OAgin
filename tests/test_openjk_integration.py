@@ -14,7 +14,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_both_jedi_titles_are_catalogued_to_openjk(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
         self.assertIn('game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
