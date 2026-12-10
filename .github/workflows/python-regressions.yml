@@ -6,6 +6,7 @@ on:
     paths:
       - "tests/**"
       - "app/src/**"
+      - "ioquake3-runtime/src/**"
       - "app/build.gradle"
       - "scripts/**"
       - "tools/**"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - "tests/**"
+      - "ioquake3-runtime/src/**"
       - "scripts/**"
       - "tools/**"
       - ".github/workflows/python-regressions.yml"
