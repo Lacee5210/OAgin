@@ -135,7 +135,9 @@ public final class Ioquake3LaunchPlan {
                     "+set", "com_basegame", "baseoa",
                     "+set", "fs_basegame", "baseoa",
                     "+set", "com_protocol", "71",
-                    "+set", "com_legacyProtocol", "71");
+                    "+set", "com_legacyProtocol", "71",
+                    // The mobile port uses first-person view by default; pin it for a predictable touch HUD.
+                    "+set", "cg_thirdPerson", "0");
         } else {
             Collections.addAll(args,
                     "+set", "com_basegame", "baseq3",

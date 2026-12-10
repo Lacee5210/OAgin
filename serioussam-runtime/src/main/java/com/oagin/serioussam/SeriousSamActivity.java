@@ -7,14 +7,15 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.oagin.touchcontrols.OaginTouchControlsView;
+
 import java.io.File;
 
-/** Minimal OAgin host Activity; game data and writable state stay in app-private storage. */
+/** OAgin host Activity; game data and writable state stay in app-private storage. */
 public final class SeriousSamActivity extends Activity {
     public static final String EXTRA_HOME_DIRECTORY = "com.oagin.serioussam.extra.HOME_DIRECTORY";
     private static final int AXIS_MOVE_LR = 1;
@@ -22,6 +23,7 @@ public final class SeriousSamActivity extends Activity {
 
     private SeriousSamSurface surface;
     private TextView stateView;
+    private OaginTouchControlsView touchControls;
     private boolean engineInitialized;
     private volatile boolean nativeEngineExited;
     private boolean nativeQuitRequested;
@@ -41,15 +43,20 @@ public final class SeriousSamActivity extends Activity {
             surface = new SeriousSamSurface(this, this);
             root.addView(surface, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
             stateView = new TextView(this);
             stateView.setTextColor(0xffffffff);
             stateView.setTextSize(12);
             stateView.setPadding(12, 8, 12, 8);
             stateView.setText("Serious Sam · Loading");
             FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             root.addView(stateView, statusParams);
-            addControls(root);
+
+            touchControls = createTouchControls();
+            root.addView(touchControls, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             setContentView(root);
             surface.initialize(home.getAbsolutePath(), getApplicationInfo().nativeLibraryDir);
             engineInitialized = true;
@@ -57,6 +64,54 @@ public final class SeriousSamActivity extends Activity {
             showRuntimeMessage(error.getMessage() == null ? "Could not initialize Serious Sam." : error.getMessage());
             finish();
         }
+    }
+
+    private OaginTouchControlsView createTouchControls() {
+        OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
+        config.profileId = "serious-sam";
+        config.jumpKey = KeyEvent.KEYCODE_SPACE;
+        config.crouchKey = KeyEvent.KEYCODE_C;
+        config.reloadKey = KeyEvent.KEYCODE_R;
+        config.useKey = KeyEvent.KEYCODE_E;
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE;
+        config.fireMouseMask = 1;
+        config.aimMouseMask = 2;
+        config.sensitivity = 1.0f;
+        config.tapToClickMenus = false;
+
+        return new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
+            private int currentMouseButtons;
+
+            @Override public void keyDown(int keyCode) { nDispatchKeyEvent(keyCode, 1); }
+            @Override public void keyUp(int keyCode) { nDispatchKeyEvent(keyCode, 0); }
+
+            @Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
+                if (action == MotionEvent.ACTION_MOVE && relative) return;
+                if (action != MotionEvent.ACTION_DOWN && action != MotionEvent.ACTION_UP
+                        && action != MotionEvent.ACTION_CANCEL) return;
+                int changed = currentMouseButtons ^ buttonState;
+                if ((changed & 1) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_R1, (buttonState & 1) != 0 ? 1 : 0);
+                if ((changed & 2) != 0) nDispatchKeyEvent(KeyEvent.KEYCODE_BUTTON_L1, (buttonState & 2) != 0 ? 1 : 0);
+                currentMouseButtons = buttonState;
+            }
+
+            @Override public void movement(float x, float y) {
+                if (!engineInitialized || nativeEngineExited) return;
+                setAxisValue(AXIS_MOVE_LR, x);
+                setAxisValue(AXIS_MOVE_FB, -y);
+            }
+
+            @Override public void lookTouch(int action, float x, float y, float dx, float dy) {
+                int touchX = Math.max(0, Math.round(x));
+                int touchY = Math.max(0, Math.round(y));
+                if (action == MotionEvent.ACTION_DOWN) executeShell("TouchDown(" + touchX + ", " + touchY + ");");
+                else if (action == MotionEvent.ACTION_MOVE) executeShell("TouchMove(" + touchX + ", " + touchY + ");");
+                else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    executeShell("TouchUp(" + touchX + ", " + touchY + ");");
+                }
+            }
+        });
     }
 
     private File validatePrivateHome(String supplied) throws Exception {
@@ -70,43 +125,6 @@ public final class SeriousSamActivity extends Activity {
         return home;
     }
 
-    private void addControls(FrameLayout root) {
-        addButton(root, "◀", Gravity.BOTTOM | Gravity.LEFT, 18, 18, 0, 0, () -> setAxisValue(AXIS_MOVE_LR, -1), () -> setAxisValue(AXIS_MOVE_LR, 0));
-        addButton(root, "▶", Gravity.BOTTOM | Gravity.LEFT, 88, 18, 0, 0, () -> setAxisValue(AXIS_MOVE_LR, 1), () -> setAxisValue(AXIS_MOVE_LR, 0));
-        addButton(root, "▲", Gravity.BOTTOM | Gravity.LEFT, 53, 88, 0, 0, () -> setAxisValue(AXIS_MOVE_FB, 1), () -> setAxisValue(AXIS_MOVE_FB, 0));
-        addButton(root, "▼", Gravity.BOTTOM | Gravity.LEFT, 53, 18, 0, 0, () -> setAxisValue(AXIS_MOVE_FB, -1), () -> setAxisValue(AXIS_MOVE_FB, 0));
-        addButton(root, "FIRE", Gravity.BOTTOM | Gravity.RIGHT, 18, 18, KeyEvent.KEYCODE_BUTTON_R1, 0, null, null);
-        addButton(root, "USE", Gravity.BOTTOM | Gravity.RIGHT, 94, 78, KeyEvent.KEYCODE_BUTTON_R2, 0, null, null);
-        addButton(root, "BOMB", Gravity.BOTTOM | Gravity.RIGHT, 18, 100, KeyEvent.KEYCODE_BUTTON_Y, 0, null, null);
-    }
-
-    private void addButton(FrameLayout root, String label, int gravity, int x, int y,
-                           int keyCode, int unused, Runnable downAxis, Runnable upAxis) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setAlpha(0.62f);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(64, 64, gravity);
-        if ((gravity & Gravity.RIGHT) == Gravity.RIGHT) {
-            params.rightMargin = dp(x);
-        } else {
-            params.leftMargin = dp(x);
-        }
-        params.bottomMargin = dp(y);
-        root.addView(button, params);
-        button.setOnTouchListener((view, event) -> {
-            int action = event.getActionMasked();
-            if (downAxis != null) {
-                if (action == MotionEvent.ACTION_DOWN) downAxis.run();
-                else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) upAxis.run();
-            } else if (keyCode != 0) {
-                if (action == MotionEvent.ACTION_DOWN) nDispatchKeyEvent(keyCode, 1);
-                else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) nDispatchKeyEvent(keyCode, 0);
-            }
-            return true;
-        });
-    }
-
     private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
 
     @Override protected void onResume() {
@@ -115,13 +133,13 @@ public final class SeriousSamActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        if (touchControls != null) touchControls.releaseAll();
         if (surface != null) surface.stopEngine();
         super.onPause();
     }
 
     @Override protected void onDestroy() {
-        // Do not abandon the native engine thread when Android destroys the Activity
-        // without a normal Back-key path (for example, task recreation).
+        if (touchControls != null) touchControls.releaseAll();
         requestEngineQuit();
         NativeEvents.detach(this);
         super.onDestroy();
@@ -136,13 +154,9 @@ public final class SeriousSamActivity extends Activity {
         surface.requestQuit();
     }
 
-    void markNativeEngineExited() {
-        nativeEngineExited = true;
-    }
+    void markNativeEngineExited() { nativeEngineExited = true; }
 
-    @Override public void onBackPressed() {
-        requestEngineQuit();
-    }
+    @Override public void onBackPressed() { requestEngineQuit(); }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
@@ -156,7 +170,7 @@ public final class SeriousSamActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    void executeShell(String command) { if (engineInitialized) nShellExecute(command); }
+    void executeShell(String command) { if (engineInitialized && !nativeEngineExited) nShellExecute(command); }
     void confirmEditText(String text) { nConfirmEditText(text == null ? "" : text); }
     void cancelEditText() { nCancelEditText(); }
 

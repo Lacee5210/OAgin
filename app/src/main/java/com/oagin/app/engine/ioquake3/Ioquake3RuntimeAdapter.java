@@ -37,7 +37,7 @@ public final class Ioquake3RuntimeAdapter implements EngineAdapter {
         }
         try {
             Ioquake3LaunchPlan plan = Ioquake3LaunchPlan.create(request);
-            Ioquake3RuntimeInstaller.prepare(plan);
+            Ioquake3RuntimeInstaller.prepare(context, plan);
             Intent intent = new Intent();
             intent.setClassName(context, Ioquake3RuntimeSpec.GAME_ACTIVITY);
             intent.putExtra(Ioquake3RuntimeSpec.EXTRA_ARGUMENTS, plan.arguments.toArray(new String[0]));

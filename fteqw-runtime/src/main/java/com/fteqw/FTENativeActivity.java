@@ -6,6 +6,10 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.InputDevice;
 import android.view.WindowManager;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import com.oagin.touchcontrols.OaginTouchControlsView;
 
 public class FTENativeActivity extends android.app.Activity implements android.view.SurfaceHolder.Callback2, android.view.ViewTreeObserver.OnGlobalLayoutListener
 {
@@ -40,6 +44,7 @@ static class NativeContentView extends android.view.View
 		}
 	}
 	private NativeContentView mNativeContentView;
+	private OaginTouchControlsView touchControls;
 
 //SurfaceHolder.Callback2 methods
 	public void surfaceRedrawNeeded(android.view.SurfaceHolder holder)
@@ -91,7 +96,13 @@ static class NativeContentView extends android.view.View
 				| WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		mNativeContentView = new NativeContentView(this);
 		mNativeContentView.mActivity = this;
-		setContentView(mNativeContentView);
+		FrameLayout contentRoot = new FrameLayout(this);
+		contentRoot.addView(mNativeContentView, new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		touchControls = createTouchControls();
+		contentRoot.addView(touchControls, new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		setContentView(contentRoot);
 		mNativeContentView.requestFocus();
 		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
 
@@ -150,6 +161,7 @@ static class NativeContentView extends android.view.View
 	@Override
 	protected void onPause()
 	{
+		if (touchControls != null) touchControls.releaseAll();
 		activityResumed = false;
 		detachSurface();
 		super.onPause();
@@ -158,6 +170,8 @@ static class NativeContentView extends android.view.View
 	@Override
 	protected void onDestroy()
 	{
+		if (touchControls != null) touchControls.releaseAll();
+		touchControls = null;
 		activityResumed = false;
 		detachSurface();
 		if (nativeStarted && !nativeShutdown)
@@ -422,6 +436,60 @@ static class NativeContentView extends android.view.View
 		{
 		}
 	}
+
+	private OaginTouchControlsView createTouchControls()
+	{
+		OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
+		config.profileId = "fteqw";
+		config.forwardKey = KeyEvent.KEYCODE_W;
+		config.backwardKey = KeyEvent.KEYCODE_S;
+		config.leftKey = KeyEvent.KEYCODE_A;
+		config.rightKey = KeyEvent.KEYCODE_D;
+		config.jumpKey = KeyEvent.KEYCODE_SPACE;
+		config.crouchKey = KeyEvent.KEYCODE_C;
+		config.reloadKey = KeyEvent.KEYCODE_R;
+		config.useKey = KeyEvent.KEYCODE_E;
+		config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+		config.menuKey = KeyEvent.KEYCODE_ESCAPE;
+		config.fireMouseMask = 1;
+		config.aimMouseMask = 2;
+		config.sensitivity = 1.2f;
+		return new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
+			@Override public void keyDown(int keyCode) {
+				keypress(0, true, keyCode, unicodeForKeyCode(keyCode));
+			}
+			@Override public void keyUp(int keyCode) { keypress(0, false, keyCode, 0); }
+			private int currentMouseButtons;
+			@Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
+				if (relative && action == MotionEvent.ACTION_MOVE) {
+					motion(0, 1, x, y, 0, 0);
+					return;
+				}
+				if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
+						|| action == MotionEvent.ACTION_CANCEL) {
+					currentMouseButtons = buttonState;
+					mousepress(0, currentMouseButtons);
+				}
+			}
+			@Override public void movement(float x, float y) {
+				axis(0, 0, x);
+				axis(0, 1, y);
+			}
+		});
+	}
+
+	private static int unicodeForKeyCode(int keyCode)
+	{
+		if (keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z) {
+			return 'a' + keyCode - KeyEvent.KEYCODE_A;
+		}
+		if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9) {
+			return '0' + keyCode - KeyEvent.KEYCODE_0;
+		}
+		if (keyCode == KeyEvent.KEYCODE_SPACE) return ' ';
+		return 0;
+	}
+
 	private boolean motionEvent(MotionEvent event)
 	{
 		int id;
@@ -510,7 +578,14 @@ static class NativeContentView extends android.view.View
 
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event)
-	{	//works when mouse is pressed...
+	{
+		// The shared HUD consumes direct touchscreen input; hardware mouse/pen
+		// events continue through the upstream FTEQW input path unchanged.
+		if (touchControls != null
+				&& (event.getSource() & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN
+				&& touchControls.dispatchTouchEvent(event)) {
+			return true;
+		}
 		return motionEvent(event);
 	}
 //	@Override

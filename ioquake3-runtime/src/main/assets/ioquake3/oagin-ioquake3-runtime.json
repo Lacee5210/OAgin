@@ -43,5 +43,13 @@
   "sdlJavaJniNamespaceRelocated": false,
   "nativeEntryPoint": "SDL_main",
   "nativeBuildNdkVersionRequired": "28.2.13676358",
-  "androidGraphicsApi": "OpenGL ES 2.0"
+  "androidGraphicsApi": "OpenGL ES 2.0",
+  "androidSupportPackaged": true,
+  "androidSupportPackFilename": "pak7-android.pk3",
+  "androidSupportPackAsset": "ioquake3/pak7-android.pk3",
+  "androidSupportPackSourceRepository": "https://github.com/PlayFDroid/openarena-android",
+  "androidSupportPackSourceCommit": "9616037d5c0e49163b2ef96b89ff61b45f5f47d9",
+  "androidSupportPackSourceBlobSha": "908a5a3e433b88dc40e9c15bca4e448688eb5cd9",
+  "androidSupportPackSha256": "ebc5865e9f1251766f3d3a3c1daf68118467efd9b52d17a892e075f5bbdef0f9",
+  "androidSupportPackSizeBytes": 573748
 }

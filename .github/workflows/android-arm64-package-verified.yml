@@ -104,6 +104,15 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
+      - name: Save current ioquake3 OpenArena support-pack provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oagin-source-metadata"
+          cp ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json \
+            "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
+          test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
+
       - name: Restore previously verified FTEQW, GZDoom, Xash3D and OpenJK
         uses: actions/download-artifact@v4
         with:
@@ -209,6 +218,44 @@ jobs:
             dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so; do
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
+
+      - name: Restore checked-out OpenArena support metadata after native artifact extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          manifest_path = Path("ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json")
+          import os
+          source_path = Path(os.environ["RUNNER_TEMP"]) / "oagin-source-metadata/oagin-ioquake3-runtime.json"
+          source = json.loads(source_path.read_text(encoding="utf-8"))
+          artifact = json.loads(manifest_path.read_text(encoding="utf-8"))
+          support_fields = (
+              "androidSupportPackaged",
+              "androidSupportPackFilename",
+              "androidSupportPackAsset",
+              "androidSupportPackSourceRepository",
+              "androidSupportPackSourceCommit",
+              "androidSupportPackSourceBlobSha",
+              "androidSupportPackSha256",
+              "androidSupportPackSizeBytes",
+          )
+          for key in support_fields:
+              if key not in source:
+                  raise SystemExit(f"Current source manifest is missing support-pack field: {key}")
+              artifact[key] = source[key]
+
+          pack = Path("ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3")
+          if not pack.is_file() or pack.stat().st_size != artifact["androidSupportPackSizeBytes"]:
+              raise SystemExit("OpenArena Android support pak was lost during artifact extraction.")
+          digest = hashlib.sha256(pack.read_bytes()).hexdigest()
+          if digest != artifact["androidSupportPackSha256"]:
+              raise SystemExit("OpenArena Android support pak hash changed during artifact extraction.")
+          manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+          print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
+          PY
 
       - name: Unify libc++ and verify full eleven-engine matrix
         shell: bash

@@ -194,8 +194,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
-        self.assertIn('void releaseAll()', controls)
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('public void releaseAll()', shared)
         self.assertIn('if (touchControls != null) touchControls.releaseAll();', host)
         self.assertLess(host.index('touchControls.releaseAll();'), host.index('super.onPause();'))
 
@@ -209,34 +211,44 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_touch_fire_and_menu_tap_release_sdl_primary_button_state(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('private int primaryMousePressCount;', controls)
-        self.assertIn('SDLActivity.onNativeMouse(1, MotionEvent.ACTION_DOWN', controls)
-        self.assertIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP', controls)
-        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
-        self.assertIn('if (role == ROLE_FIRE) mouseButton(false, x, y);', controls)
-        self.assertRegex(controls, r'mouseButton\(true, x, y\);\s*mouseButton\(false, x, y\);')
-        self.assertNotIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE', controls)
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('setPointerMouse(pointerId, button.mouseMask, true, x, y)', shared)
+        self.assertIn('setPointerMouse(pointerId, button.mouseMask, false, x, y)', shared)
+        self.assertIn('private void clickAt(float x, float y)', shared)
+        self.assertIn('int clickedState = mouseButtonState | 1;', shared)
+        self.assertIn('sink.mouse(clickedState, MotionEvent.ACTION_DOWN', shared)
+        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_UP', shared)
+        self.assertIn('int newlyReleased = before & ~targetState;', shared)
+        self.assertIn('int newlyPressed = targetState & ~before;', shared)
+        self.assertIn('currentState &= ~bit;', shared)
+        self.assertIn('currentState |= bit;', shared)
+        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_UP', shared)
+        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_DOWN', shared)
 
     def test_multitouch_key_ownership_prevents_early_key_release(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('Map<Integer, Set<Integer>> keyPointerOwners', controls)
-        self.assertIn('owners.add(pointerId) && owners.size() == 1', controls)
-        self.assertIn('owners.remove(pointerId) && owners.isEmpty()', controls)
-        self.assertIn('releasePointerKeys(id);', controls)
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('Map<Integer, Set<Integer>> keyOwners', shared)
+        self.assertIn('owners.add(pointerId) && owners.size() == 1', shared)
+        self.assertIn('owners.remove(pointerId) && owners.isEmpty()', shared)
+        self.assertIn('releasePointerKeys(id);', shared)
 
     def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
-        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('private int primaryMousePressCount;', controls)
-        self.assertIn('if (primaryMousePressCount == 1)', controls)
-        self.assertIn('if (primaryMousePressCount == 0)', controls)
-        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
+        controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('Map<Integer, Set<Integer>> mouseOwners', controls)
+        self.assertIn('int newlyPressed = targetState & ~before;', controls)
+        self.assertIn('int newlyReleased = before & ~targetState;', controls)
+        self.assertIn('if ((mouseButtonState & 1) != 0) return;', controls)
+        self.assertIn('mouseOwners.clear();', controls)
 
     def test_virtual_joystick_has_a_single_pointer_owner(self):
-        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
         self.assertIn('private int stickPointerId = -1;', controls)
-        self.assertIn('if (stickPointerId == -1) stickPointerId = id;', controls)
-        self.assertIn('else role = ROLE_IGNORED;', controls)
-        self.assertIn('if (id == stickPointerId) stickPointerId = -1;', controls)
+        self.assertIn('stickPointerId == -1', controls)
+        self.assertIn('if (stickPointerId == id) stickPointerId = -1;', controls)
+        self.assertIn('sink.movement(0f, 0f);', controls)
 
     def test_app_gradle_disables_unused_builtin_kotlin_with_agp9_module_dsl(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
@@ -449,14 +461,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_release_version_is_bumped_for_native_port_source(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn('versionCode 37', gradle)
-        self.assertIn("versionName '0.5.29'", gradle)
+        self.assertIn('versionCode 38', gradle)
+        self.assertIn("versionName '0.5.30'", gradle)
 
 
     def test_launcher_and_about_labels_match_current_app_version(self):
         source = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
-        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.29', source)
-        self.assertIn('App version: 0.5.29', source)
+        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.30', source)
+        self.assertIn('App version: 0.5.30', source)
         self.assertNotIn('v0.5.8', source)
         self.assertNotIn('App version: 0.5.8', source)
 

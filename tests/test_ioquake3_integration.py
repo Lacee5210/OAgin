@@ -21,7 +21,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         activity = self.read('app/src/main/java/com/oagin/app/MainActivity.java')
         self.assertIn("':ioquake3-runtime'", settings)
         self.assertIn("implementation project(':ioquake3-runtime')", app_gradle)
-        self.assertIn("versionName '0.5.29'", app_gradle)
+        self.assertIn("versionName '0.5.30'", app_gradle)
         self.assertIn('new Ioquake3RuntimeAdapter()', registry)
         self.assertIn('Ioquake3RuntimeAdapter.initialize(getApplicationContext())', activity)
         self.assertIn('Ioquake3RuntimeSpec.selectedPackageDirectory(gameId)', activity)
@@ -261,24 +261,89 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('hasPair(p.arguments, "com_protocol", "71")', harness)
         self.assertIn('hasPair(p.arguments, "logfile", "2")', harness)
 
-    def test_touch_controls_use_virtual_stick_look_and_multitouch_actions(self):
+    def test_touch_controls_use_shared_virtual_stick_look_and_multitouch_actions(self):
         controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
-        self.assertIn('ROLE_STICK', controls)
-        self.assertIn('ROLE_LOOK', controls)
-        self.assertIn('MotionEvent.ACTION_POINTER_DOWN', controls)
-        self.assertIn('KEY_FORWARD', controls)
-        self.assertIn('KEY_RUN', controls)
-        self.assertIn('SDLActivity.onNativeMouse(primaryMousePressCount > 0 ? 1 : 0', controls)
-        self.assertIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, x, y, false)', controls)
-        self.assertIn('void releaseAll()', controls)
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('MotionEvent.ACTION_POINTER_DOWN', shared)
+        self.assertIn('ROLE_STICK', shared)
+        self.assertIn('ROLE_LOOK', shared)
+        self.assertIn('Map<Integer, Set<Integer>> keyOwners', shared)
+        self.assertIn('Map<Integer, Set<Integer>> mouseOwners', shared)
+        self.assertIn('private void clickAt(float x, float y)', shared)
+        self.assertIn('void releaseAll()', shared)
+        self.assertIn('KeyEvent.KEYCODE_W', controls)
+        self.assertIn('KeyEvent.KEYCODE_SHIFT_LEFT', controls)
         self.assertIn('touchControls = new Ioquake3TouchControls(this)', activity)
         self.assertIn('touchControls.releaseAll()', activity)
+        self.assertIn('SDLActivity.onNativeMouse(buttonState, action, x, y, relative)', controls)
         self.assertNotIn('addKeyButton(row, "W"', activity)
-        self.assertIn('buttonRadius = 19f * density', controls)
-        self.assertIn('getHeight() - 54f * density', controls)
-        self.assertIn('getHeight() - 195f * density', controls)
-        self.assertIn('Compact two-row action cluster', controls)
+
+    def test_openarena_android_support_pack_is_pinned_and_valid_pk3(self):
+        asset = ROOT / 'ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3'
+        self.assertTrue(asset.is_file(), 'OpenArena Android support pak must be included as an Android engine asset')
+        content = asset.read_bytes()
+        self.assertEqual(len(content), 573748)
+        import hashlib
+        self.assertEqual(hashlib.sha256(content).hexdigest(),
+                         'ebc5865e9f1251766f3d3a3c1daf68118467efd9b52d17a892e075f5bbdef0f9')
+        import zipfile
+        with zipfile.ZipFile(asset) as archive:
+            entries = archive.namelist()
+            self.assertTrue(entries)
+            self.assertFalse(any(name.startswith('/') or '..' in pathlib.PurePosixPath(name).parts for name in entries))
+            self.assertTrue(archive.testzip() is None)
+
+    def test_openarena_android_pack_is_installed_only_in_private_baseoa(self):
+        spec = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeSpec.java')
+        installer = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeInstaller.java')
+        adapter = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeAdapter.java')
+        self.assertIn('ANDROID_SUPPORT_PACK_ASSET = "ioquake3/pak7-android.pk3"', spec)
+        self.assertIn('ANDROID_SUPPORT_PACK_SHA256 = "ebc5865e9f1251766f3d3a3c1daf68118467efd9b52d17a892e075f5bbdef0f9"', spec)
+        self.assertIn('if ("openarena".equals(plan.gameId)) installOpenArenaAndroidSupportPack(context, plan);', installer)
+        self.assertIn('context.getAssets().open(Ioquake3RuntimeSpec.ANDROID_SUPPORT_PACK_ASSET)', installer)
+        self.assertIn('Ioquake3LaunchPlan.validatePk3(temporary)', installer)
+        self.assertIn('new File(plan.dataDirectory, "baseoa")', installer)
+        self.assertIn('Ioquake3RuntimeInstaller.prepare(context, plan)', adapter)
+        self.assertNotIn('pak7-android.pk3', self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3LaunchPlan.java'))
+
+    def test_openarena_android_support_pack_is_attested_inside_apk(self):
+        manifest = json.loads(self.read('ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json'))
+        verifier = self.read('scripts/verify_ioquake3_apk.py')
+        self.assertTrue(manifest['androidSupportPackaged'])
+        self.assertEqual(manifest['androidSupportPackFilename'], 'pak7-android.pk3')
+        self.assertEqual(manifest['androidSupportPackSourceRepository'],
+                         'https://github.com/PlayFDroid/openarena-android')
+        self.assertEqual(manifest['androidSupportPackSourceCommit'], '9616037d5c0e49163b2ef96b89ff61b45f5f47d9')
+        self.assertEqual(manifest['androidSupportPackSizeBytes'], 573748)
+        self.assertIn('assets/ioquake3/pak7-android.pk3', verifier)
+        self.assertIn('OpenArena Android support pak SHA-256 differs', verifier)
+        self.assertIn('packed_manifest != manifest', verifier)
+
+    def test_openarena_gles2_startup_contract_is_pinned_and_first_person(self):
+        status = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeStatus.java')
+        manifest = json.loads(self.read('ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json'))
+        plan = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3LaunchPlan.java')
+        prepared = self.read('scripts/prepare_ioquake3_source.py')
+        self.assertEqual(manifest['androidGraphicsApi'], 'OpenGL ES 2.0')
+        self.assertEqual(manifest['glesBackendMajor'], 2)
+        self.assertEqual(manifest['androidContextProfile'], 'GLES2')
+        self.assertFalse(manifest['rendererDlOpen'])
+        self.assertIn('"r_preferOpenGLES", "1"', plan)
+        self.assertIn('r_preferOpenGLES = ri.Cvar_Get( "r_preferOpenGLES", "1"', prepared)
+        self.assertIn('"cg_thirdPerson", "0"', plan)
+
+    def test_ioquake3_sdl_touch_mapping_uses_full_android_mouse_state(self):
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
+        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE', shared)
+        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_UP', shared)
+        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_DOWN', shared)
+        self.assertIn('default void lookTouch(int action, float x, float y, float dx, float dy) { }', shared)
+        self.assertIn('SDLActivity.onNativeMouse(buttonState, action, x, y, relative)', controls)
+        self.assertIn('int newlyReleased = before & ~targetState;', shared)
+        self.assertIn('int newlyPressed = targetState & ~before;', shared)
 
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')

@@ -29,3 +29,7 @@ android {
         jniLibs { useLegacyPackaging = false }
     }
 }
+
+dependencies {
+    implementation project(':oagin-touchcontrols')
+}
