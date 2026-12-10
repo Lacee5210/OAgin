@@ -89,16 +89,16 @@ class OpenJkIntegrationTests(unittest.TestCase):
         spec.loader.exec_module(patcher)
         with tempfile.TemporaryDirectory() as tmp:
             cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
-            cmake_file.write_text('DIR "${CMAKE_SOURCE_DIR}/assets"\\n')
+            cmake_file.write_text('DIR "${CMAKE_SOURCE_DIR}/assets"\n')
             for _ in range(2):
                 patcher.replace_once(
                     cmake_file,
                     'DIR "${CMAKE_SOURCE_DIR}/assets"',
-                    '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"',
+                    '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"',
                     'OAGIN_ANDROID_JK2MV_ASSETS_ROOT')
             self.assertEqual(
                 cmake_file.read_text(),
-                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"')
+                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"')
 
         openjk_bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
