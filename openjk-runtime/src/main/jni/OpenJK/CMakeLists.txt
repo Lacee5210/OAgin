@@ -511,7 +511,7 @@ if(ANDROID)
   if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "OAgin Android requires pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
   endif()
-  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/oagin-jk2mv")
+  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/jk2mv-subproject")
 endif()
 
 if(BuildSymbolServer)
