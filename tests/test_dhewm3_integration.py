@@ -25,8 +25,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("':dhewm3-runtime'", self.read("settings.gradle"))
         gradle = self.read("app/build.gradle")
         self.assertIn("implementation project(':dhewm3-runtime')", gradle)
-        self.assertIn("versionCode 35", gradle)
-        self.assertIn("versionName '0.5.27'", gradle)
+        self.assertIn("versionCode 36", gradle)
+        self.assertIn("versionName '0.5.28'", gradle)
         self.assertIn("pickFirsts += ['**/libc++_shared.so']", gradle)
         for module in ("app", "dhewm3-runtime"):
             self.assertIn("abiFilters 'arm64-v8a'", self.read(f"{module}/build.gradle"))
