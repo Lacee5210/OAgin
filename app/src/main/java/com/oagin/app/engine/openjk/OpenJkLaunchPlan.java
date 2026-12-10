@@ -15,7 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Validates the user's private Jedi game-data tree and creates an OpenJK single-player or Jedi Academy multiplayer launch contract.
+ * Validates the user's private Jedi game-data tree and creates an OpenJK single-player and multiplayer launch contract.
  * A valid assets0.pk3 is only a data signature check; it does not prove the whole install works.
  */
 public final class OpenJkLaunchPlan {
