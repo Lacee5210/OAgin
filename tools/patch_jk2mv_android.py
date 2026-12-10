@@ -23,11 +23,12 @@ def main():
     platform = source / "src/sys/sys_unix.cpp"
     entry = source / "src/sys/sys_main.cpp"
     glheader = source / "src/renderer/qgl.h"
+    snd_local = source / "src/client/snd_local.h"
     mvsdk_root = source / "src/mvsdk/CMakeLists.txt"
     mvsdk_game = source / "src/mvsdk/code/game/CMakeLists.txt"
     mvsdk_cgame = source / "src/mvsdk/code/cgame/CMakeLists.txt"
     mvsdk_ui = source / "src/mvsdk/code/ui/CMakeLists.txt"
-    required = [root, client, platform, entry, glheader, mvsdk_root,
+    required = [root, client, platform, entry, glheader, snd_local, mvsdk_root,
                 mvsdk_game, mvsdk_cgame, mvsdk_ui]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
@@ -366,6 +367,15 @@ endif()
 #endif
 ''', "OAGIN_ANDROID_JK2MV_SDL2_DEPENDENCY_MAIN")
 
+    # Android uses JK2MV's SDL2 software/mixer audio backend. Do not compile
+    # the desktop-only OpenAL/EAX implementation or import its headers.
+    replace_once(snd_local, '#define USE_OPENAL\\n',
+        '''#if !defined(__ANDROID__)
+#define USE_OPENAL
+#endif
+// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
+''', "OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND")
+
     replace_once(glheader, '#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
         '#elif defined(__ANDROID__)\n/* OAGIN_ANDROID_JK2MV_GL_HEADERS */\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
         "OAGIN_ANDROID_JK2MV_GL_HEADERS")
@@ -425,6 +435,7 @@ endif()
         (mvsdk_cgame, ["OAGIN_ANDROID_JK2MV_CGAME_SONAME"]),
         (mvsdk_ui, ["OAGIN_ANDROID_JK2MV_UI_SONAME"]),
         (glheader, ["OAGIN_ANDROID_JK2MV_GL_HEADERS"]),
+        (snd_local, ["OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND"]),
     ]
     for path, expected in markers:
         text = path.read_text(encoding="utf-8")
