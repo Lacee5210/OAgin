@@ -42,7 +42,7 @@ ENGINES = {
         "module": "openjk-runtime",
         "manifest": "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json",
         "library_dir": "src/main/jniLibs-jk2mv/arm64-v8a",
-        "external_libraries": ["libOJK2.so", "libGL.so"],
+        "external_libraries": ["libOJK2.so", "libGL.so", "libc++_shared.so"],
     },
     "Chocolate Doom": {
         "module": "chocolate-doom-runtime",
@@ -235,17 +235,24 @@ def main() -> int:
             failures.append("nativeBuildAbi is not arm64-v8a")
         if completed and sorted(packaged) != sorted(expected):
             failures.append("manifest expected/packaged library inventories differ")
-        if completed and sorted(actual) != sorted(packaged):
-            failures.append("actual jniLibs inventory differs from nativeLibrariesPackaged")
-
-        actual_names = {path.name for path in actual_paths}
         external_libraries = set(spec.get("external_libraries", []))
         shared_openjk_dir = ROOT / "openjk-runtime/src/main/jniLibs/arm64-v8a"
+        external_paths = [shared_openjk_dir / name for name in sorted(external_libraries)
+                          if (shared_openjk_dir / name).is_file()]
+        external_names = {path.name for path in external_paths}
+        actual_names = {path.name for path in actual_paths}
+        combined_names = actual_names | external_names
+        if completed and sorted(actual_names | external_names) != sorted(packaged):
+            failures.append("local + shared native inventory differs from nativeLibrariesPackaged")
+        if completed and (actual_names & external_names):
+            failures.append("local and external native-library inventories contain duplicate basenames")
         for external_library in sorted(external_libraries):
-            if not (shared_openjk_dir / external_library).is_file():
+            if external_library not in external_names:
                 failures.append(f"required shared OpenJK dependency is missing: {external_library}")
+
         dynamic_records: dict[str, tuple[str | None, list[str]]] = {}
-        for path in actual_paths:
+        combined_paths = actual_paths + external_paths
+        for path in combined_paths:
             problems = inspect_elf(path, args.readelf)
             if problems:
                 failures.append(f"{path.name}: " + ", ".join(problems))
@@ -258,14 +265,26 @@ def main() -> int:
                     failures.append(f"{path.name}: legacy DT_NEEDED libSDL2.so remains")
                 unresolved = sorted({
                     dep for dep in needed
-                    if dep not in actual_names and dep not in external_libraries and dep not in SYSTEM_LIBRARIES
+                    if dep not in combined_names and dep not in SYSTEM_LIBRARIES
                 })
                 if unresolved:
                     failures.append(f"{path.name}: unresolved DT_NEEDED {', '.join(unresolved)}")
             except subprocess.CalledProcessError as exc:
                 failures.append(f"{path.name}: could not inspect ELF dynamic section: {exc}")
             digest = sha256(path)
-            all_libs.setdefault(path.name, []).append((engine, path, digest))
+            recorded_hash = manifest_hashes.get(path.name)
+            if completed and (
+                not isinstance(recorded_hash, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", recorded_hash)
+                or recorded_hash != digest
+            ):
+                failures.append(f"{path.name}: native SHA-256 does not match the runtime manifest")
+            # External OpenJK libraries are shared by both profiles and are
+            # already audited under OpenJK. Keep them out of cross-module
+            # basename-collision accounting while still checking this profile's
+            # recorded hash and dependency closure.
+            if path in actual_paths:
+                all_libs.setdefault(path.name, []).append((engine, path, digest))
 
         if engine in SDL_ALIASES and completed:
             alias, _, _ = SDL_ALIASES[engine]
@@ -300,11 +319,13 @@ def main() -> int:
         # dependent manifest. Defer only this declaration-level check until every
         # owner has independently passed its ARM64 and 16 KB verification.
         ready = declared_ready.get(name, [])
-        if name == "libc++_shared.so" and len(ready) == len(owners) and not all(ready):
-            print("DEFER libc++_shared.so declaration identity check until all owning runtimes are verified")
+        shared_runtime_names = {"libc++_shared.so", "libOJK2.so", "libGL.so"}
+        if name in shared_runtime_names and len(ready) == len(owners) and not all(ready):
+            print(f"DEFER {name} declaration identity check until all owning runtimes are verified")
             continue
-        # Once all owners are verified, missing hashes are not evidence of binary identity.
-        if (name == "libc++_shared.so" and len(hashes) == len(owners)
+        # These are intentionally shared OpenJK runtime dependencies; they may
+        # appear in both the OpenJK and JK2MV profile manifests only when bytes match.
+        if (name in shared_runtime_names and len(hashes) == len(owners)
                 and all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in hashes)
                 and len(set(hashes)) == 1):
             continue
@@ -317,16 +338,11 @@ def main() -> int:
         # libc++_shared may be shared only when byte-identical; all other duplicate
         # basenames are unsafe because Android packages one path per ABI.
         hashes = {item[2] for item in owners}
-        if name == "libc++_shared.so":
+        if name in {"libc++_shared.so", "libOJK2.so", "libGL.so"}:
             declared_owner_names = declared_owners.get(name, [])
             ready = declared_ready.get(name, [])
-            # Native engine builds initially contain their own pinned libc++ copy.
-            # The post-build unifier deliberately replaces those copies with one
-            # common NDK runtime, but it runs only after every engine is built.
-            # Defer this one binary collision check until every declared owner is
-            # ARM64/16 KB verified; after that, byte identity remains mandatory.
             if len(ready) != len(declared_owner_names) or not all(ready):
-                print("DEFER libc++_shared.so binary collision check until all owning runtimes are verified and unified")
+                print(f"DEFER {name} binary collision check until all owning runtimes are verified")
                 continue
             if len(hashes) == 1:
                 continue
