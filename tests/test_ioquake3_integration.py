@@ -205,5 +205,43 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertLess(script.index('verify_arm64_runtime_matrix.py --require-all'), script.index(':app:assembleDebug'))
 
 
+    def test_app_runtime_status_accepts_optional_unified_cxx_library(self):
+        spec = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeSpec.java')
+        status = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeStatus.java')
+        self.assertIn('SHARED_CXX_RUNTIME = "libc++_shared.so"', spec)
+        self.assertIn('isValidNativeLibraryInventory', spec)
+        self.assertIn('sameNativeLibraryInventory', status)
+        self.assertIn('librariesToVerify', status)
+        self.assertIn('for (String library : librariesToVerify)', status)
+
+        if not shutil.which('javac') or not shutil.which('java'):
+            self.skipTest('JDK is required for the ioquake3 native inventory harness.')
+        source = ROOT / 'app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3RuntimeSpec.java'
+        harness = ROOT / 'tests/java/Ioquake3RuntimeInventoryHarness.java'
+        with tempfile.TemporaryDirectory() as temporary:
+            compiled = subprocess.run(
+                ['javac', '-d', temporary, str(source), str(harness)],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+            executed = subprocess.run(
+                ['java', '-cp', temporary, 'Ioquake3RuntimeInventoryHarness'],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
+            self.assertIn('PASS: ioquake3 required and optional ARM64', executed.stdout)
+
+    def test_game_details_offer_direct_play_when_data_and_runtime_are_ready(self):
+        activity = self.read('app/src/main/java/com/oagin/app/MainActivity.java')
+        self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', activity)
+        self.assertIn('private void launchGameFromDetails(GameDefinition game)', activity)
+        self.assertIn('mods.createProfile(game.id, "Default", engine.id())', activity)
+        self.assertIn('if (!engine.isRuntimeBundled())', activity)
+        self.assertIn('launchGzdoomProfile(game.id, profileId)', activity)
+        self.assertIn('launchIoquake3Profile(game.id, profileId)', activity)
+        self.assertIn('setTitle("Runtime diagnostics")', activity)
+        self.assertIn('status.blockers', activity)
+
+
 if __name__ == '__main__':
     unittest.main()
