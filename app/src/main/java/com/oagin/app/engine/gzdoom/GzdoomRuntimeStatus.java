@@ -80,8 +80,8 @@ public final class GzdoomRuntimeStatus {
             if (!isInteger(manifest.opt("oaginModuleMinSdk"), GzdoomRuntimeSpec.MIN_ANDROID_API)) {
                 blockers.add("The imported runtime manifest does not declare OAgin's Android 10 (API 29) module floor as an integer.");
             }
-            if (!arrayMatches(manifest.optJSONArray("nativeLibrariesExpected"), GzdoomRuntimeSpec.REQUIRED_LIBRARIES)) {
-                blockers.add("Runtime provenance native-library list does not match the reviewed SDL load sequence.");
+            if (!arrayMatchesAsSet(manifest.optJSONArray("nativeLibrariesExpected"), GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES)) {
+                blockers.add("Runtime provenance expected ELF filename inventory does not match the verified ARM64 library set.");
             }
             if (!"libGZDM.so".equals(manifest.optString("sdlSoname", ""))
                     || !"GZDM".equals(manifest.optString("sdlLoadLibraryName", ""))
@@ -182,9 +182,19 @@ public final class GzdoomRuntimeStatus {
         } catch (JSONException e) { return false; }
     }
 
+    private static boolean arrayMatchesAsSet(JSONArray array, List<String> expected) {
+        if (array == null || array.length() != expected.size()) return false;
+        java.util.HashSet<String> actual = new java.util.HashSet<>();
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (!(value instanceof String) || !actual.add((String) value)) return false;
+        }
+        return actual.equals(new java.util.HashSet<>(expected));
+    }
+
     private static boolean isValidGameActivity(Context context) {
         try {
-            Class<?> sdlActivity = Class.forName("org.libsdl.app2012.SDLActivity", false, context.getClassLoader());
+            Class<?> sdlActivity = Class.forName(GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS, false, context.getClassLoader());
             Class<?> gameActivity = Class.forName(GzdoomRuntimeSpec.GAME_ACTIVITY, false, context.getClassLoader());
             return sdlActivity.isAssignableFrom(gameActivity);
         } catch (ClassNotFoundException | LinkageError | SecurityException e) { return false; }
@@ -217,7 +227,7 @@ public final class GzdoomRuntimeStatus {
     }
 
     private static boolean hasValidPackagedNativeLibraries(Context context, JSONArray packaged) {
-        if (packaged == null || packaged.length() < GzdoomRuntimeSpec.REQUIRED_LIBRARIES.size()) return false;
+        if (packaged == null || packaged.length() != GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES.size()) return false;
         java.util.HashSet<String> names = new java.util.HashSet<>();
         try {
             for (int i = 0; i < packaged.length(); i++) {
@@ -227,6 +237,7 @@ public final class GzdoomRuntimeStatus {
                 if (!name.matches("lib[A-Za-z0-9_.+-]+\\.so") || !names.add(name)) return false;
                 if (!isNativeLibraryFileValid(context, name)) return false;
             }
+            if (!names.equals(new java.util.HashSet<>(GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES))) return false;
             for (String required : GzdoomRuntimeSpec.REQUIRED_LIBRARIES) {
                 if (!names.contains(System.mapLibraryName(required))) return false;
             }
