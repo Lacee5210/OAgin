@@ -116,6 +116,19 @@ def main() -> int:
 
     with zipfile.ZipFile(apk_path) as archive:
         names = set(archive.namelist())
+        dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
+        if not dex_files:
+            fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
+        dex_data = b"".join(archive.read(name) for name in dex_files)
+        required_gzdoom_classes = (
+            b"Lcom/msa/freedoom/Game;",
+            b"Lcom/oagin/gzdoom/sdl2012/SDLActivity;",
+            b"Lcom/oagin/gzdoom/sdl/NativeLib;",
+        )
+        for descriptor in required_gzdoom_classes:
+            if descriptor not in dex_data:
+                fail("APK is missing the imported GZDoom Android host class: " + descriptor.decode("ascii"))
+
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
             for name in names

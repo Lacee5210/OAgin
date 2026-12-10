@@ -358,6 +358,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 }))
                 apk_entries['lib/arm64-v8a/' + library_name] = library_data
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
+            # The combined APK verifier now requires the actual GZDoom Android host
+            # classes, so synthetic package fixtures must include their DEX descriptors.
+            apk_entries['classes.dex'] = (
+                b'Lcom/msa/freedoom/Game;'
+                b'Lcom/oagin/gzdoom/sdl2012/SDLActivity;'
+                b'Lcom/oagin/gzdoom/sdl/NativeLib;'
+            )
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
