@@ -78,6 +78,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
                 ):
                     self.assertIn(f'restore_previous_runtime {manifest}', source)
+        package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
+        self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
+        self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
+        self.assertIn('androidSupportPackSha256', package_workflow)
+        self.assertIn('pak7-android.pk3', package_workflow)
 
     def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
         result = subprocess.run(
