@@ -66,6 +66,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
         self.assertIn('jka-mp', catalog)
 
+    def test_gradle_bootstraps_pinned_jk2mv_before_cmake_configuration(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn("scripts/bootstrap_jk2mv_android.sh", gradle)
+        self.assertIn("tasks.register('bootstrapJk2MvAndroid', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapOpenJk', gradle)
+        self.assertIn('dependsOn bootstrapOpenJk, bootstrapJk2Mv', gradle)
+        self.assertIn('task.dependsOn bootstrapJk2Mv', gradle)
+        bootstrap = (ROOT / 'scripts/bootstrap_jk2mv_android.sh').read_text()
+        self.assertIn('7d601454c3db68492289d4d4e3dc30bff39e4246', bootstrap)
+        self.assertIn('4c7c463638192aead1ff3de8a88cc5de266bf3a2', bootstrap)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
