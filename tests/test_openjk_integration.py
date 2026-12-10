@@ -76,6 +76,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt', verifier)
         self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt', verifier)
 
+    def test_combined_apk_verifier_resolves_shared_jk2mv_libraries_from_openjk(self):
+        verifier = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text()
+        self.assertIn('"Jedi Outcast MP": {', verifier)
+        self.assertIn('"libOJK2.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so"', verifier)
+        self.assertIn('"libGL.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so"', verifier)
+        self.assertIn('"libc++_shared.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', verifier)
+        self.assertIn('EXTERNAL_LIBRARY_DIRS.get(engine, {}).get(name)', verifier)
+
     def test_jedi_outcast_multiplayer_manifest_attests_shared_cxx_runtime(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
         builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
