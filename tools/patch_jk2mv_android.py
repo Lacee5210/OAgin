@@ -23,11 +23,33 @@ def main():
     platform = source / "src/sys/sys_unix.cpp"
     entry = source / "src/sys/sys_main.cpp"
     glheader = source / "src/renderer/qgl.h"
-    required = [root, client, platform, entry, glheader,
-                source / "src/mvsdk/code/ui/CMakeLists.txt"]
+    mvsdk_root = source / "src/mvsdk/CMakeLists.txt"
+    mvsdk_game = source / "src/mvsdk/code/game/CMakeLists.txt"
+    mvsdk_cgame = source / "src/mvsdk/code/cgame/CMakeLists.txt"
+    mvsdk_ui = source / "src/mvsdk/code/ui/CMakeLists.txt"
+    required = [root, client, platform, entry, glheader, mvsdk_root,
+                mvsdk_game, mvsdk_cgame, mvsdk_ui]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
+
+    # JK2MV is embedded as a CMake subproject below OpenJK. Keep its own root
+    # stable; CMAKE_SOURCE_DIR otherwise points at OpenJK's top-level folder.
+    root_text = root.read_text(encoding="utf-8")
+    if "set(JK2MV_ROOT" not in root_text:
+        anchor = "cmake_minimum_required(VERSION 3.1...3.31)\\n"
+        if anchor not in root_text:
+            raise RuntimeError("JK2MV top-level CMake minimum-version anchor changed")
+        root_text = root_text.replace(anchor, anchor + 'set(JK2MV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")\\n', 1)
+        root.write_text(root_text, encoding="utf-8")
+    for cmake_file in source.rglob("CMakeLists.txt"):
+        try:
+            current = cmake_file.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            continue
+        updated = current.replace("${CMAKE_SOURCE_DIR}", "${JK2MV_ROOT}")
+        if updated != current:
+            cmake_file.write_text(updated, encoding="utf-8")
 
     replace_once(root,
         'option(BuildMVSDK "Whether to build and integrate the mvsdk modules" ON)\n',
@@ -37,7 +59,9 @@ def main():
 if(ANDROID)
   set(BuildPortableVersion ON CACHE BOOL "" FORCE)
   set(BuildMVMP ON CACHE BOOL "" FORCE)
-  set(BuildMVDED ON CACHE BOOL "" FORCE)
+  # This is the Android multiplayer client runtime. Do not build a detached
+  # dedicated server binary into the phone APK.
+  set(BuildMVDED OFF CACHE BOOL "" FORCE)
   set(BuildMVSDK ON CACHE BOOL "" FORCE)
   set(UseInternalSDL2 OFF CACHE BOOL "" FORCE)
   set(UseInternalOpenAL OFF CACHE BOOL "" FORCE)
@@ -56,18 +80,22 @@ if(ANDROID)
   # Reuse the already-configured OpenJK static dependency targets.
   set(ZLIB_FOUND TRUE)
   set(ZLIB_LIBRARIES bundled_zlib)
-  set(ZLIB_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib")
+  set(ZLIB_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/zlib/include")
   set(MINIZIP_FOUND TRUE)
   set(MINIZIP_LIBRARIES bundled_minizip)
-  set(MINIZIP_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/minizip")
+  set(MINIZIP_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include")
   set(JPEG_FOUND TRUE)
   set(JPEG_LIBRARIES bundled_libjpeg)
-  set(JPEG_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a")
+  set(JPEG_INCLUDE_DIR "${OAGIN_OPENJK_SOURCE_DIR}/lib/jpeg-9a/include")
   set(PNG_FOUND TRUE)
   set(PNG_LIBRARIES bundled_libpng)
-  set(PNG_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
+  set(PNG_INCLUDE_DIRS "${OAGIN_OPENJK_SOURCE_DIR}/lib/libpng/include")
   set(GlobalDefines ${GlobalDefines} "INTERNAL_ZLIB" "INTERNAL_MINIZIP" "INTERNAL_JPEG" "INTERNAL_PNG")
-  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib" "${CMAKE_CURRENT_SOURCE_DIR}/libs/minizip" "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a" "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
+  include_directories(
+    "${OAGIN_OPENJK_SOURCE_DIR}/lib/zlib/include"
+    "${OAGIN_OPENJK_SOURCE_DIR}/lib/minizip/include"
+    "${OAGIN_OPENJK_SOURCE_DIR}/lib/jpeg-9a/include"
+    "${OAGIN_OPENJK_SOURCE_DIR}/lib/libpng/include")
 else()
   # Libraries
   if(UseInternalZLIB)
