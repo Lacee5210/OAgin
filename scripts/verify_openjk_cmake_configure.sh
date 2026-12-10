@@ -64,11 +64,11 @@ for linkfile in \
   "$TMP/build/codemp/game/CMakeFiles/jampgame.dir/link.txt" \
   "$TMP/build/codemp/cgame/CMakeFiles/cgame.dir/link.txt" \
   "$TMP/build/codemp/ui/CMakeFiles/ui.dir/link.txt" \
-  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt" \
-  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt" \
-  "$TMP/build/oagin-jk2mv/src/mvsdk/code/game/CMakeFiles/jk2mpgame_arm64.dir/link.txt" \
-  "$TMP/build/oagin-jk2mv/src/mvsdk/code/cgame/CMakeFiles/cgame_arm64.dir/link.txt" \
-  "$TMP/build/oagin-jk2mv/src/mvsdk/code/ui/CMakeFiles/ui_arm64.dir/link.txt"; do
+  "$TMP/build/jk2mv-subproject/src/CMakeFiles/jk2mvmp.dir/link.txt" \
+  "$TMP/build/jk2mv-subproject/src/CMakeFiles/jk2mvmenu.dir/link.txt" \
+  "$TMP/build/jk2mv-subproject/src/mvsdk/code/game/CMakeFiles/jk2mpgame_arm64.dir/link.txt" \
+  "$TMP/build/jk2mv-subproject/src/mvsdk/code/cgame/CMakeFiles/cgame_arm64.dir/link.txt" \
+  "$TMP/build/jk2mv-subproject/src/mvsdk/code/ui/CMakeFiles/ui_arm64.dir/link.txt"; do
   [[ -s "$linkfile" ]] || { echo "ERROR: CMake did not generate target link metadata: $linkfile" >&2; exit 4; }
   grep -Fq -- '-Wl,-z,max-page-size=16384' "$linkfile" || { echo "ERROR: target lacks the 16 KB linker flag: $linkfile" >&2; exit 4; }
   grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: target output is outside the OAgin native library directory: $linkfile" >&2; exit 4; }
