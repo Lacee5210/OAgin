@@ -137,6 +137,7 @@ public class OaginTouchControlsView extends View {
     private float stickKnobX;
     private float stickKnobY;
     private int stickPointerId = -1;
+    private int lookPointerId = -1;
     private int mouseButtonState;
 
     public OaginTouchControlsView(Context context, Config source, InputSink inputSink) {
@@ -297,10 +298,13 @@ public class OaginTouchControlsView extends View {
                 stickCenterY = y;
                 stickKnobX = x;
                 stickKnobY = y;
-            } else {
-                // Anything outside the free left stick can still operate menus or
-                // act as a camera/look surface; do not make the HUD a dead touch layer.
+            } else if (lookPointerId == -1) {
+                // Exactly one pointer owns camera look. Extra free-area fingers are
+                // ignored instead of injecting a second independent yaw/pitch stream.
                 role = ROLE_LOOK;
+                lookPointerId = id;
+            } else {
+                role = ROLE_IGNORED;
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
@@ -351,9 +355,15 @@ public class OaginTouchControlsView extends View {
                     sink.movement(0f, 0f);
                     if (stickPointerId == id) stickPointerId = -1;
                     stickKnobX = stickKnobY = 0;
-                } else if (state.role == ROLE_LOOK && config.tapToClickMenus
-                        && Math.hypot(x - state.startX, y - state.startY) < dp(13)) {
-                    clickAt(x, y);
+                } else if (state.role == ROLE_LOOK) {
+                    // Dedicated touch engines need a matching UP to close their
+                    // native gesture; otherwise a release can leave touch-look held.
+                    sink.lookTouch(MotionEvent.ACTION_UP, x, y, 0f, 0f);
+                    if (lookPointerId == id) lookPointerId = -1;
+                    if (config.tapToClickMenus
+                            && Math.hypot(x - state.startX, y - state.startY) < dp(13)) {
+                        clickAt(x, y);
+                    }
                 }
             }
             invalidate();
