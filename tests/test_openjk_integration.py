@@ -211,13 +211,15 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_touch_fire_and_menu_tap_release_sdl_primary_button_state(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
-        self.assertIn('private int primaryMousePressCount;', controls)
-        self.assertIn('SDLActivity.onNativeMouse(1, MotionEvent.ACTION_DOWN', controls)
-        self.assertIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP', controls)
-        self.assertIn('primaryMousePressCount > 0 ? 1 : 0', controls)
-        self.assertIn('if (role == ROLE_FIRE) mouseButton(false, x, y);', controls)
-        self.assertRegex(controls, r'mouseButton\(true, x, y\);\s*mouseButton\(false, x, y\);')
-        self.assertNotIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE', controls)
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('setPointerMouse(pointerId, button.mouseMask, true, x, y)', shared)
+        self.assertIn('setPointerMouse(pointerId, button.mouseMask, false, x, y)', shared)
+        self.assertIn('private void clickAt(float x, float y)', shared)
+        self.assertIn('mouseButtonState | 1', shared)
+        self.assertIn('mouseButtonState', shared)
+        self.assertIn('sink.mouse(bit, MotionEvent.ACTION_DOWN', shared)
+        self.assertIn('sink.mouse(bit, MotionEvent.ACTION_UP', shared)
 
     def test_multitouch_key_ownership_prevents_early_key_release(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
