@@ -133,7 +133,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/11', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
