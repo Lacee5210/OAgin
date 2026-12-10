@@ -112,16 +112,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         patcher = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(patcher)
 
-        source_text = (
-            'void *Sys_LoadLegacyGameDll(const char *name) {\\n'
-            '    Com_sprintf(filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n'
-            '}\\n'
-            'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {\\n'
-            '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n'
-            '    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");\\n'
-            '}\\n')
-        self.assertIn('replace_once_after(p,', patcher_path.read_text())
-        self.assertIn('Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )', patcher_path.read_text())
+        source_text = """void *Sys_LoadLegacyGameDll(const char *name) {
+    Com_sprintf(filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+}
+void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
+    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");
+}
+"""
+        patcher_source = patcher_path.read_text()
+        self.assertIn('replace_once_after(', patcher_source)
+        self.assertIn('Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )', patcher_source)
 
         with tempfile.TemporaryDirectory() as tmp:
             source = pathlib.Path(tmp) / 'sys_main.cpp'
@@ -130,13 +131,26 @@ class OpenJkIntegrationTests(unittest.TestCase):
                 source,
                 'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
                 '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n',
-                '// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD\\n#if defined(__ANDROID__)\\n    Com_sprintf(filename, sizeof(filename), "lib%s.so", name);\\n#else\\n    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);\\n',
+                '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
+#if defined(__ANDROID__)
+    Com_sprintf(filename, sizeof(filename), "lib%s.so", name);
+#else
+    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+''',
                 'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD')
+            patcher.inject_before(
+                source,
+                '    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");',
+                '#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END\\n',
+                'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END')
             patched = source.read_text()
             legacy, mp = patched.split('void *Sys_LoadGameDll', 1)
             self.assertNotIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', legacy)
             self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', mp)
-            self.assertEqual(patched.count('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'), 1)
+            self.assertLess(mp.index('#if defined(__ANDROID__)'), mp.index('#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END'))
+            self.assertLess(mp.index('#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END'),
+                            mp.index('*moduleAPI ='))
+            self.assertEqual(patched.count('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'), 2)
 
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
