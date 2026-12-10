@@ -23,8 +23,12 @@ for shared in "$SHARED_SDL" "$SHARED_GL" "$SHARED_CXX"; do
   [[ -s "$shared" ]] || { echo "ERROR: verified shared OpenJK dependency is missing: $shared" >&2; exit 3; }
 done
 
-ASSET_MV="$(find "$CMAKE_OUT" -type f -path '*/base/assetsmv.pk3' -print -quit)"
-ASSET_MV2="$(find "$(dirname "$CMAKE_OUT")" -type f -path '*/base/assetsmv2.pk3' -print -quit)"
+# JK2MV's shared libraries use oagin-native-libs, but CMake's runtime
+# assets are emitted under the nested JK2MV project's out/<config>/base/.
+# Search from the common OpenJK binary directory, not only the .so directory.
+JK2MV_BUILD_ROOT="$(dirname "$CMAKE_OUT")"
+ASSET_MV="$(find "$JK2MV_BUILD_ROOT" -type f -path '*/base/assetsmv.pk3' -print -quit)"
+ASSET_MV2="$(find "$JK2MV_BUILD_ROOT" -type f -path '*/base/assetsmv2.pk3' -print -quit)"
 [[ -s "$ASSET_MV" ]] || { echo "ERROR: JK2MV runtime UI asset assetsMv.pk3 was not generated." >&2; exit 3; }
 [[ -s "$ASSET_MV2" ]] || { echo "ERROR: MVSdk compatibility asset assetsMv2.pk3 was not generated." >&2; exit 3; }
 
