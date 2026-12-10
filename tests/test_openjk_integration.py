@@ -238,8 +238,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
         controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
         self.assertIn('Map<Integer, Set<Integer>> mouseOwners', controls)
-        self.assertIn('int newlyPressed = mouseButtonState & ~before;', controls)
-        self.assertIn('int newlyReleased = before & ~mouseButtonState;', controls)
+        self.assertIn('int newlyPressed = targetState & ~before;', controls)
+        self.assertIn('int newlyReleased = before & ~targetState;', controls)
         self.assertIn('if ((mouseButtonState & 1) != 0) return;', controls)
         self.assertIn('mouseOwners.clear();', controls)
 
