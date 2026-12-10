@@ -40,6 +40,9 @@ def main():
         '''option(BuildMVSDK "Whether to build and integrate the mvsdk modules" ON)
 
 # OAGIN_ANDROID_JK2MV_OPTIONS
+# The JK2MV project() call creates a nested CMake project. This bootstrap is
+# used only by OAgin's Android native build, so persist the platform mode here.
+set(OAGIN_ANDROID TRUE CACHE BOOL "" FORCE)
 if(OAGIN_ANDROID)
   set(BuildPortableVersion ON CACHE BOOL "" FORCE)
   set(BuildMVMP ON CACHE BOOL "" FORCE)
