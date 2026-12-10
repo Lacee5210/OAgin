@@ -103,7 +103,38 @@ class Ioquake3IntegrationTests(unittest.TestCase):
                 '--directory', temporary, '--readelf', shutil.which('readelf') or '/usr/bin/readelf',
             ], text=True, capture_output=True)
             self.assertEqual(result.returncode, 2)
-            self.assertIn('expected exactly', result.stderr)
+            self.assertIn('expected required', result.stderr)
+
+    def test_native_verifier_accepts_optional_unified_cxx_runtime(self):
+        clang = shutil.which('clang')
+        lld = shutil.which('ld.lld')
+        readelf = shutil.which('llvm-readelf') or shutil.which('readelf')
+        if not clang or not lld or not readelf:
+            self.skipTest('Clang, lld and readelf are required for the synthetic AArch64 ELF test.')
+        with tempfile.TemporaryDirectory(prefix='oagin-ioq3-cxx-elf-') as temporary:
+            directory = pathlib.Path(temporary)
+            (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\\n')
+            (directory / 'engine.c').write_text(
+                'extern int Q3SL_init(void);\\n'
+                '__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) '
+                '{ (void)argc; (void)argv; return Q3SL_init(); }\\n')
+            (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\\n')
+            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+                            '-fPIC', '-shared', str(directory / 'sdl.c'), '-o', str(directory / 'libQ3SL.so'),
+                            '-Wl,-soname,libQ3SL.so', '-Wl,-z,max-page-size=16384'], check=True)
+            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+                            '-fPIC', '-shared', str(directory / 'engine.c'), '-L' + str(directory),
+                            '-Wl,--no-as-needed', '-l:libQ3SL.so', '-o', str(directory / 'libioquake3.so'),
+                            '-Wl,-soname,libioquake3.so', '-Wl,-z,max-page-size=16384'], check=True)
+            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+                            '-fPIC', '-shared', str(directory / 'cxx.c'), '-o', str(directory / 'libc++_shared.so'),
+                            '-Wl,-soname,libc++_shared.so', '-Wl,-z,max-page-size=16384'], check=True)
+            result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_ioquake3_native.py'),
+                                     '--directory', str(directory), '--readelf', readelf],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('3 AArch64 ELF64 ET_DYN libraries', result.stdout)
+            self.assertIn('exported SDL_main and 16 KB PT_LOAD alignment', result.stdout)
 
     def test_native_verifier_accepts_synthetic_aarch64_elf_with_soname_and_sdl_main(self):
         clang = shutil.which('clang')
