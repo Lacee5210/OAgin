@@ -8,7 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-EXPECTED = {"libQ3SL.so", "libioquake3.so"}
+REQUIRED = {"libQ3SL.so", "libioquake3.so"}
+OPTIONAL_SHARED = {"libc++_shared.so"}
+ALLOWED = REQUIRED | OPTIONAL_SHARED
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
     "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so",
@@ -61,17 +63,17 @@ def main() -> int:
     if not args.directory.is_dir():
         print("FAIL: native library directory is missing", file=sys.stderr); return 2
     actual = {p.name for p in args.directory.glob("*.so")}
-    if actual != EXPECTED:
-        print(f"FAIL: expected exactly {sorted(EXPECTED)}, found {sorted(actual)}", file=sys.stderr); return 2
+    if not REQUIRED.issubset(actual) or not actual.issubset(ALLOWED):
+        print(f"FAIL: expected required {sorted(REQUIRED)} with optional shared runtime {sorted(OPTIONAL_SHARED)}, found {sorted(actual)}", file=sys.stderr); return 2
     all_needed: dict[str, set[str]] = {}
     failures: list[str] = []
-    for name in sorted(EXPECTED):
+    for name in sorted(actual):
         path = args.directory / name
         issues = inspect(path, args.readelf)
         if issues: failures.extend(f"{name}: {issue}" for issue in issues)
         dynamic = run(args.readelf, "-d", str(path))
         all_needed[name] = set(re.findall(r"Shared library: \[([^]]+)\]", dynamic))
-    local = EXPECTED
+    local = actual
     for name, needed in all_needed.items():
         unresolved = sorted(dep for dep in needed if dep not in local and dep not in SYSTEM_LIBRARIES)
         if unresolved: failures.append(f"{name}: unresolved DT_NEEDED {', '.join(unresolved)}")
@@ -81,7 +83,7 @@ def main() -> int:
     if failures:
         for issue in failures: print("FAIL:", issue, file=sys.stderr)
         return 1
-    print("PASS: ioquake3 native inventory has exactly two AArch64 ELF64 ET_DYN libraries, matching SONAMEs, closed dependencies, exported SDL_main and 16 KB PT_LOAD alignment.")
+    print(f"PASS: ioquake3 native inventory has {len(actual)} AArch64 ELF64 ET_DYN libraries (including any unified shared C++ runtime), matching SONAMEs, closed dependencies, exported SDL_main and 16 KB PT_LOAD alignment.")
     return 0
 
 
