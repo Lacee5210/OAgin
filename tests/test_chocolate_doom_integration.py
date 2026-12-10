@@ -31,6 +31,10 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn("implementation project(':chocolate-doom-runtime')", app_gradle)
         self.assertIn("versionName '0.5.31'", app_gradle)
 
+    def test_chocolate_doom_hides_android_ime_on_game_start(self):
+        manifest = (ROOT / 'chocolate-doom-runtime/src/main/AndroidManifest.xml').read_text()
+        self.assertIn('stateAlwaysHidden|adjustNothing', manifest)
+
     def test_registry_uses_runtime_adapter_not_metadata_placeholder(self):
         registry = (APP / 'engine/EngineRegistry.java').read_text()
         self.assertIn('new ChocolateDoomRuntimeAdapter()', registry)
