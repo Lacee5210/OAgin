@@ -53,7 +53,9 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('com.oagin.ioquake3.Ioquake3Activity', manifest)
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
         self.assertIn('new String[] {"Q3SL", "ioquake3"}', activity)
-        self.assertIn('return extracted.isFile() ? extracted.getAbsolutePath() : "libioquake3.so";', activity)
+        self.assertIn('String library = extracted.isFile() ? extracted.getAbsolutePath() : "libioquake3.so";', activity)
+        self.assertIn('return library;', activity)
+        self.assertIn('Log.i(TAG, "SDL main library: " + library)', activity)
 
     def test_java_launch_plan_compiles_and_passes_pk3_checks(self):
         if not shutil.which('javac') or not shutil.which('java'):
