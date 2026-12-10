@@ -1,6 +1,7 @@
 package com.oagin.uhexen2;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 
 import com.oagin.touchcontrols.OaginTouchControlsView;
@@ -52,19 +53,19 @@ public final class UHexen2Activity extends SDLActivity {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
         config.profileId = "uhexen2";
-        config.forwardKey = 1073741906; // SDL up
-        config.backwardKey = 1073741905; // SDL down
-        config.leftKey = 1073741904; // SDL left
-        config.rightKey = 1073741903; // SDL right
-        config.fireKey = 1073742048; // SDL left control / attack
+        config.forwardKey = KeyEvent.KEYCODE_DPAD_UP;
+        config.backwardKey = KeyEvent.KEYCODE_DPAD_DOWN;
+        config.leftKey = KeyEvent.KEYCODE_DPAD_LEFT;
+        config.rightKey = KeyEvent.KEYCODE_DPAD_RIGHT;
+        config.fireKey = KeyEvent.KEYCODE_CTRL_LEFT;
         config.fireMouseMask = 0;
         config.aimMouseMask = 0;
-        config.jumpKey = 47; // upstream Hexen II default: slash = +jump
-        config.crouchKey = 32; // upstream Hexen II default: space = +crouch
-        config.useKey = 13; // SDL return = inventory use
+        config.jumpKey = KeyEvent.KEYCODE_SLASH; // default.cfg: / = +jump
+        config.crouchKey = KeyEvent.KEYCODE_SPACE; // default.cfg: SPACE = +crouch
+        config.useKey = KeyEvent.KEYCODE_ENTER; // default.cfg: ENTER = invuse
         config.reloadKey = 0;
-        config.sprintKey = 1073742049; // SDL left shift
-        config.menuKey = 27;
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.sensitivity = 1.2f;
 
         touchControls = new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
