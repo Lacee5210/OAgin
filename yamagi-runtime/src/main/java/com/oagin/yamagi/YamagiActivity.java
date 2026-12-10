@@ -1,6 +1,7 @@
 package com.oagin.yamagi;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 
 import com.oagin.touchcontrols.OaginTouchControlsView;
@@ -68,18 +69,19 @@ public final class YamagiActivity extends SDLActivity {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
         config.profileId = "yamagi-quake2";
-        config.forwardKey = 'w';
-        config.backwardKey = 's';
-        config.leftKey = 1073741904; // SDL left
-        config.rightKey = 1073741903; // SDL right
-        config.jumpKey = 32;
-        config.crouchKey = 0;
-        config.reloadKey = 'r';
-        config.useKey = 'e';
-        config.sprintKey = 1073742049;
-        config.menuKey = 27;
+        config.forwardKey = KeyEvent.KEYCODE_W;
+        config.backwardKey = KeyEvent.KEYCODE_S;
+        config.leftKey = KeyEvent.KEYCODE_A; // strafe left
+        config.rightKey = KeyEvent.KEYCODE_D; // strafe right
+        config.jumpKey = KeyEvent.KEYCODE_SPACE;
+        config.crouchKey = KeyEvent.KEYCODE_C;
+        config.reloadKey = KeyEvent.KEYCODE_RIGHT_BRACKET;
+        config.useKey = KeyEvent.KEYCODE_E;
+        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.fireMouseMask = 1;
         config.aimMouseMask = 2;
+        config.reloadLabel = "NEXT";
         config.sensitivity = 1.25f;
 
         touchControls = new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
