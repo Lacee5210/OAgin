@@ -7,6 +7,7 @@ plugins {
 def sdl2Source = file('src/main/jni/SDL2')
 def gl4esSource = file('src/main/jni/gl4es')
 def openJkSource = file('src/main/jni/OpenJK')
+def jk2MvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
@@ -70,6 +71,7 @@ android {
                 arguments '-DANDROID_STL=c++_shared',
                         "-DOAGIN_SDL2_SOURCE_DIR=${sdl2Source.absolutePath}",
                         "-DOAGIN_GL4ES_SOURCE_DIR=${gl4esSource.absolutePath}",
+                        "-DOAGIN_JK2MV_SOURCE_DIR=${jk2MvSource.absolutePath}",
                         "-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}",
                         '-DNOX11=ON', '-DGBM=OFF', '-DEGL_WRAPPER=OFF', '-DUSE_ANDROID_LOG=ON', '-DGLX_STUBS=ON'
                 cppFlags '-std=c++11'
@@ -82,7 +84,7 @@ android {
             assets.srcDirs = ['src/main/assets']
             java.srcDirs = ['src/main/java']
             res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            jniLibs.srcDirs = ['src/main/jniLibs', 'src/main/jniLibs-jk2mv']
         }
     }
 
