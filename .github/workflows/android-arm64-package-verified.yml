@@ -9,6 +9,7 @@ on:
       - '.github/workflows/android-arm64-package-verified.yml'
       - 'tests/**'
       - 'app/src/**'
+      - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
 
 permissions:
