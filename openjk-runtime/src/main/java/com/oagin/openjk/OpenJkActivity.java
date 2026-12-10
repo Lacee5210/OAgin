@@ -57,6 +57,11 @@ public final class OpenJkActivity extends Activity {
                 return "A JK2MV assetsmv.pk3 célútvonala nem biztonságos.";
             }
             File temporary = new File(base, ".oagin-assetsmv.pk3.tmp");
+            File canonicalTemporary = temporary.getCanonicalFile();
+            if (!canonicalTemporary.getPath().startsWith(base.getPath() + File.separator)
+                    || (temporary.exists() && !canonicalTemporary.equals(temporary.getCanonicalFile()))) {
+                return "A JK2MV ideiglenes eszközcsomag útvonala nem biztonságos.";
+            }
             try (java.io.InputStream input = getAssets().open("jk2mv/assetsmv.pk3");
                  java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false)) {
                 byte[] buffer = new byte[32768];
