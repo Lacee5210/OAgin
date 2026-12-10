@@ -453,6 +453,35 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('DT_NEEDED', (ROOT / 'scripts/verify_uhexen2_runtime.py').read_text())
 
 
+    def test_gzdoom_activity_and_exact_native_elf_inventory_contract(self):
+        spec = ROOT / 'app/src/main/java/com/oagin/app/engine/gzdoom/GzdoomRuntimeSpec.java'
+        status = ROOT / 'app/src/main/java/com/oagin/app/engine/gzdoom/GzdoomRuntimeStatus.java'
+        spec_source = spec.read_text(encoding='utf-8')
+        status_source = status.read_text(encoding='utf-8')
+        self.assertIn('REQUIRED_NATIVE_LIBRARY_FILES', spec_source)
+        self.assertIn('isValidNativeLibraryInventory', spec_source)
+        self.assertIn('com.oagin.gzdoom.sdl2012.SDLActivity', spec_source)
+        self.assertIn('arrayMatchesAsSet(manifest.optJSONArray("nativeLibrariesExpected"), GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES)', status_source)
+        self.assertIn('Class.forName(GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS', status_source)
+        self.assertNotIn('Class.forName("org.libsdl.app2012.SDLActivity"', status_source)
+
+        if not shutil.which('javac') or not shutil.which('java'):
+            self.skipTest('JDK is required for the GZDoom native inventory harness.')
+        harness = ROOT / 'tests/java/GzdoomRuntimeInventoryHarness.java'
+        with tempfile.TemporaryDirectory() as temporary:
+            compile_result = subprocess.run(
+                ['javac', '-d', temporary, str(spec), str(harness)],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stdout + compile_result.stderr)
+            run_result = subprocess.run(
+                ['java', '-cp', temporary, 'GzdoomRuntimeInventoryHarness'],
+                cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+            self.assertIn('PASS: GZDoom loader and eight-file ARM64 inventory', run_result.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()
 
