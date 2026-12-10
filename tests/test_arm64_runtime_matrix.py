@@ -85,13 +85,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
 
-    def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
+    def test_matrix_audit_reports_openjk_pending_until_mp_runtime_is_built(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS OpenJK:', result.stdout)
+        self.assertIn('PENDING OpenJK:', result.stdout)
         self.assertIn('PENDING GZDoom:', result.stdout)
         self.assertIn('PENDING FTEQW:', result.stdout)
         self.assertIn('PENDING Xash3D:', result.stdout)
@@ -102,7 +102,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/11', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
