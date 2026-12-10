@@ -74,6 +74,11 @@ def bootstrapJk2Mv = tasks.register('bootstrapJk2MvAndroid', Exec) {
 
 def buildJk2MvHostTools = tasks.register('buildJk2MvHostTools', Exec) {
     group = 'openjk'
+    inputs.property('mvsdkCommit', '4c7c463638192aead1ff3de8a88cc5de266bf3a2')
+    inputs.file(buildJk2MvHostToolsScript)
+    outputs.files(['q3lcc', 'q3cpp', 'q3rcc', 'q3asm'].collect { name ->
+        new File(jk2MvHostToolsDir, "bin/${name}")
+    })
     description = 'Builds MVSdk QVM compiler tools for the native build host, not Android ARM64.'
     dependsOn bootstrapJk2Mv
     workingDir rootProject.projectDir

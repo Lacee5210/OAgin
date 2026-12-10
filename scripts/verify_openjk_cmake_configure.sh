@@ -10,6 +10,10 @@ trap cleanup EXIT
 command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK CMake source check." >&2; exit 2; }
 bash "$ROOT/scripts/bootstrap_jk2mv_android.sh"
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
+HOST_TOOLS_DIR="$TMP/jk2mv-host-tools"
+bash "$ROOT/scripts/build_jk2mv_host_tools.sh" \
+  --source "$ROOT/openjk-runtime/src/main/jni/JK2MV/src/mvsdk" \
+  --output "$HOST_TOOLS_DIR"
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
 printf 'void oagin_stub_sdl(void) {}\\n' > "$TMP/stub.c"
@@ -43,6 +47,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
   -DOAGIN_JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
+  -DOAGIN_MVSDK_HOST_TOOLS_DIR="$HOST_TOOLS_DIR/bin" \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
 

@@ -253,6 +253,19 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         self.assertNotIn('scripts/build_openjk_android.sh', package)
         self.assertIn('actions/download-artifact@v4', package)
 
+    def test_openjk_build_compiles_qvm_host_tools_before_android_cmake(self):
+        builder = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        bootstrap = builder.index('bash scripts/bootstrap_jk2mv_android.sh')
+        host_tools = builder.index('bash scripts/build_jk2mv_host_tools.sh')
+        native_cmake = builder.index(':openjk-runtime:externalNativeBuildDebug')
+        self.assertLess(bootstrap, host_tools)
+        self.assertLess(host_tools, native_cmake)
+        self.assertIn('--output "$ROOT/openjk-runtime/build/jk2mv-host-tools"', builder)
+        self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR="$HOST_TOOLS_DIR/bin"', verifier)
+        self.assertIn("outputs.files(['q3lcc', 'q3cpp', 'q3rcc', 'q3asm']", gradle)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

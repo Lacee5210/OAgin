@@ -42,6 +42,12 @@ export ANDROID_NDK_ROOT="$NDK_ROOT"
 cd "$ROOT"
 echo "[OpenJK] Bootstrapping checksum/pin-verified SDL2 and GL4ES sources..."
 bash scripts/bootstrap_openjk_android_dependencies.sh
+echo "[JK2MV] Pinning Jedi Outcast MP sources before native-host toolchain build..."
+bash scripts/bootstrap_jk2mv_android.sh
+echo "[JK2MV] Building MVSdk QVM compiler tools for the x86_64 build host..."
+bash scripts/build_jk2mv_host_tools.sh \
+  --source "$ROOT/openjk-runtime/src/main/jni/JK2MV/src/mvsdk" \
+  --output "$ROOT/openjk-runtime/build/jk2mv-host-tools"
 
 GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 [[ "$GRADLE_WORKERS" =~ ^[1-8]$ ]] || fail "OAGIN_GRADLE_MAX_WORKERS must be an integer from 1 to 8."
