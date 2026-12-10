@@ -37,11 +37,17 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertFalse(manifest["commercialGameDataBundled"])
         self.assertFalse(manifest["externalModsEnabled"])
 
-    def test_activity_imports_android_view_for_touch_overlay(self):
+    def test_activity_uses_shared_android_touch_hud(self):
         activity = self.read("yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java")
-        self.assertIn("import android.view.View;", activity)
-        self.assertIn("private boolean handleLookTouch(View view, MotionEvent event)", activity)
-        self.assertIn("View lookArea = new View(this);", activity)
+        shared = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        self.assertIn("import com.oagin.touchcontrols.OaginTouchControlsView;", activity)
+        self.assertIn("touchControls = new OaginTouchControlsView(this, config", activity)
+        self.assertIn("config.forwardKey = KeyEvent.KEYCODE_W;", activity)
+        self.assertIn("config.leftKey = KeyEvent.KEYCODE_A;", activity)
+        self.assertIn("OaginTouchControlsView extends", shared)
+        self.assertIn("ROLE_LOOK", shared)
+        self.assertIn("MotionEvent.ACTION_POINTER_DOWN", shared)
+        self.assertIn("if (touchControls != null) touchControls.releaseAll();", activity)
 
     def test_sdl_java_package_and_native_jni_prefix_are_engine_specific(self):
         java_root = ROOT / "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl"
