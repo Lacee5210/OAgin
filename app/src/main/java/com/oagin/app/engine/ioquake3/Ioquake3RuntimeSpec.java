@@ -3,6 +3,7 @@ package com.oagin.app.engine.ioquake3;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
 
 /** Reviewed ioquake3 Android contract for Quake III, Team Arena and OpenArena. */
 public final class Ioquake3RuntimeSpec {
@@ -20,6 +21,24 @@ public final class Ioquake3RuntimeSpec {
             "quake3", "quake3-team-arena", "openarena"));
     public static final List<String> REQUIRED_NATIVE_LIBRARIES = Collections.unmodifiableList(Arrays.asList(
             SDL_SONAME, ENGINE_SONAME));
+    public static final String SHARED_CXX_RUNTIME = "libc++_shared.so";
+    public static final List<String> ALLOWED_NATIVE_LIBRARIES = Collections.unmodifiableList(Arrays.asList(
+            SDL_SONAME, ENGINE_SONAME, SHARED_CXX_RUNTIME));
+
+    /** The engine requires SDL and ioquake3; the shared C++ runtime is optional but must be attested if present. */
+    public static boolean isValidNativeLibraryInventory(List<String> inventory) {
+        if (inventory == null) return false;
+        HashSet<String> actual = new HashSet<>(inventory);
+        return actual.size() == inventory.size()
+                && actual.containsAll(REQUIRED_NATIVE_LIBRARIES)
+                && ALLOWED_NATIVE_LIBRARIES.containsAll(actual);
+    }
+
+    /** Compare manifest inventories without relying on JSON array ordering. */
+    public static boolean sameNativeLibraryInventory(List<String> left, List<String> right) {
+        return isValidNativeLibraryInventory(left) && isValidNativeLibraryInventory(right)
+                && new HashSet<>(left).equals(new HashSet<>(right));
+    }
 
     private Ioquake3RuntimeSpec() { }
 
