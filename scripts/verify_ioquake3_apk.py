@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json"
 LIBDIR = ROOT / "ioquake3-runtime/src/main/jniLibs/arm64-v8a"
 ASSET_IN_APK = "assets/ioquake3/oagin-ioquake3-runtime.json"
+ANDROID_SUPPORT_PACK_IN_APK = "assets/ioquake3/pak7-android.pk3"
 REQUIRED = {"libQ3SL.so", "libioquake3.so"}
 OPTIONAL_SHARED = {"libc++_shared.so"}
 ALLOWED = REQUIRED | OPTIONAL_SHARED
@@ -62,6 +63,15 @@ def main() -> int:
         if ASSET_IN_APK not in names: fail("APK is missing the ioquake3 provenance asset")
         packed_manifest = json.loads(archive.read(ASSET_IN_APK).decode("utf-8"))
         if packed_manifest != manifest: fail("APK ioquake3 provenance asset differs from source manifest")
+        if manifest.get("androidSupportPackaged") is not True:
+            fail("ioquake3 manifest does not attest the Android support pack")
+        if ANDROID_SUPPORT_PACK_IN_APK not in names:
+            fail("APK is missing the OpenArena Android support pak7-android.pk3")
+        support_pack = archive.read(ANDROID_SUPPORT_PACK_IN_APK)
+        if len(support_pack) != manifest.get("androidSupportPackSizeBytes"):
+            fail("OpenArena Android support pak size differs from its manifest")
+        if sha(support_pack) != manifest.get("androidSupportPackSha256"):
+            fail("OpenArena Android support pak SHA-256 differs from its manifest")
         actual = {Path(name).name for name in names if name.startswith("lib/arm64-v8a/") and name.endswith(".so")}
         if not expected.issubset(actual): fail("APK is missing one or more ioquake3 native libraries")
         for name in expected:
@@ -78,7 +88,7 @@ def main() -> int:
             for name in expected:
                 (directory / name).write_bytes(archive.read("lib/arm64-v8a/" + name))
         subprocess.run(["python3", str(verifier), "--directory", str(directory), "--readelf", args.readelf], check=True)
-    print(f"PASS: ioquake3 APK contains its unique SDL/JNI classes, unchanged provenance asset and {len(expected)} attested ARM64 libraries.")
+    print(f"PASS: ioquake3 APK contains its unique SDL/JNI classes, unchanged provenance asset, verified OpenArena Android support pak and {len(expected)} attested ARM64 libraries.")
     return 0
 
 
