@@ -68,6 +68,7 @@ EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
   libjospgame.so librdjosp-vanilla.so libopenjo_sp.so
   libjampgame.so libcgame.so libui.so librd-vanilla.so libopenjk.so
+  libjk2mv_game.so libjk2mv_cgame.so libjk2mv_ui.so libjk2mvmenu.so libjk2mvmp.so
 )
 
 CMAKE_OUT=""
@@ -81,7 +82,8 @@ while IFS= read -r candidate; do
     CMAKE_OUT="$candidate"
   fi
 done < <(find "$ROOT/openjk-runtime/.cxx" "$ROOT/openjk-runtime/build" -type d -name oagin-native-libs -print 2>/dev/null | sort)
-[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all thirteen OpenJK SP/MP/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
+[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce the complete OpenJK + JK2MV ARM64 native-library set. Inspect the Gradle/CMake error above."
+[[ -s "$CMAKE_OUT/base/assetsmv.pk3" ]] || fail "JK2MV did not generate base/assetsmv.pk3."
 
 LIBCXX="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit 2>/dev/null)"
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
