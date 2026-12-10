@@ -239,11 +239,11 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('mouseOwners.clear();', controls)
 
     def test_virtual_joystick_has_a_single_pointer_owner(self):
-        controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
         self.assertIn('private int stickPointerId = -1;', controls)
-        self.assertIn('if (stickPointerId == -1) stickPointerId = id;', controls)
-        self.assertIn('else role = ROLE_IGNORED;', controls)
-        self.assertIn('if (id == stickPointerId) stickPointerId = -1;', controls)
+        self.assertIn('stickPointerId == -1', controls)
+        self.assertIn('if (stickPointerId == id) stickPointerId = -1;', controls)
+        self.assertIn('sink.movement(0f, 0f);', controls)
 
     def test_app_gradle_disables_unused_builtin_kotlin_with_agp9_module_dsl(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
