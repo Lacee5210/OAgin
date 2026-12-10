@@ -38,10 +38,19 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn("Catalogued only · Android runtime not integrated", source)
         self.assertIn("Android runtime verified and available", source)
 
-    def test_game_details_and_runtime_info_button_share_the_same_status_source(self) -> None:
+    def test_game_details_and_runtime_diagnostics_share_the_same_status_source(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(engine)', source)
-        self.assertIn('.setNeutralButton("RUNTIME INFO", (d, w) -> toast(runtimeStatusMessage(engine)))', source)
+        self.assertIn('dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine))', source)
+        self.assertIn('private String runtimeDiagnosticsMessage(EngineAdapter engine)', source)
+        self.assertIn('blockers = status.blockers;', source)
+        self.assertIn('warnings = status.warnings;', source)
+
+    def test_game_details_offer_play_only_when_data_and_runtime_are_ready(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('if (runtimeAvailable && dataLaunchable)', source)
+        self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
+        self.assertIn('if (!engine.isRuntimeBundled())', source)
 
 
 if __name__ == "__main__":
