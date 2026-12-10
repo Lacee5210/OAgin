@@ -45,6 +45,12 @@ public class OpenJkLaunchPlanTest {
         assertTrue(plan.arguments.contains("fs_game"));
     }
 
+    @Test public void mapsJediOutcastMultiplayerToJK2MV() throws Exception {
+        OpenJkLaunchPlan plan = OpenJkLaunchPlan.forGame("jko-mp");
+        assertEquals("jk2-mp", plan.engineVariant);
+        assertEquals("Jedi Knight II: Jedi Outcast Multiplayer", plan.displayName);
+    }
+
     @Test public void buildsLaunchPlanForJediOutcast() throws Exception {
         File session = temporaryFolder.newFolder("jko-profile");
         File root = new File(session, "game-incoming");
