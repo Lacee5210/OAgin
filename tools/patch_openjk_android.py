@@ -425,6 +425,7 @@ endif()
         "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
         "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
         "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
+        "Jedi Outcast MP JK2MV subproject": (root / "CMakeLists.txt", "OAGIN_ANDROID_JK2MV_SUBDIRECTORY"),
     }
     for label, (path, needle) in checks.items():
         if needle not in path.read_text(encoding="utf-8"):
