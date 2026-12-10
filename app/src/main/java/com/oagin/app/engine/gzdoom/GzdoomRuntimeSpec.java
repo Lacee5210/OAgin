@@ -1,6 +1,7 @@
 package com.oagin.app.engine.gzdoom;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
 
@@ -23,6 +24,14 @@ public final class GzdoomRuntimeSpec {
     public static final List<String> REQUIRED_NATIVE_LIBRARY_FILES = Collections.unmodifiableList(Arrays.asList(
             "libhidapi.so", "libsaffal.so", "libopenal.so", "libzmusic_uz.so",
             "libtouchcontrols.so", "libGZDM.so", "libuzdoom.so", "libc++_shared.so"));
+
+    /** Validates the exact ELF filename inventory independently of SDL loadLibrary tokens. */
+    public static boolean isValidNativeLibraryInventory(List<String> inventory) {
+        if (inventory == null) return false;
+        HashSet<String> actual = new HashSet<>(inventory);
+        return actual.size() == inventory.size()
+                && actual.equals(new HashSet<>(REQUIRED_NATIVE_LIBRARY_FILES));
+    }
 
     /** Engine support assets, not game IWADs; commercial and user data must never be bundled here. */
     public static final List<String> REQUIRED_ENGINE_ASSETS = Collections.unmodifiableList(Arrays.asList(
