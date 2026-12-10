@@ -345,6 +345,34 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('int newlyReleased = before & ~targetState;', shared)
         self.assertIn('int newlyPressed = targetState & ~before;', shared)
 
+    def test_openarena_overlay_forwards_physical_mouse_and_keyboard_is_hidden_at_start(self):
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
+        sdl = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java')
+        manifest = self.read('ioquake3-runtime/src/main/AndroidManifest.xml')
+
+        self.assertIn('default boolean genericMotion(View view, MotionEvent event)', shared)
+        self.assertIn('default boolean mouseTouch(View view, MotionEvent event)', shared)
+        self.assertIn('sink.genericMotion(this, event)', shared)
+        self.assertIn('sink.mouseTouch(this, event)', shared)
+        self.assertIn('InputDevice.SOURCE_MOUSE_RELATIVE', shared)
+        self.assertIn('SDLActivity.onNativeGenericMotionEvent(view, event)', controls)
+        self.assertIn('SDLActivity.onNativeMouseTouchEvent(event)', controls)
+        self.assertIn('MotionEvent.ACTION_BUTTON_PRESS', sdl)
+        self.assertIn('MotionEvent.ACTION_BUTTON_RELEASE', sdl)
+        self.assertIn('listener.inRelativeMode()', sdl)
+        self.assertIn('stateAlwaysHidden|adjustNothing', manifest)
+        self.assertIn('SOFT_INPUT_STATE_ALWAYS_HIDDEN', sdl)
+
+    def test_fire_button_pointer_does_not_enter_the_camera_look_path(self):
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        move_handler = shared.split('if (action == MotionEvent.ACTION_MOVE)', 1)[1].split(
+            'if (action == MotionEvent.ACTION_CANCEL)', 1)[0]
+        self.assertIn('state.role == ROLE_LOOK', move_handler)
+        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE', move_handler)
+        self.assertIn('if (role == ROLE_BUTTON) pressButton(id, button, x, y)', shared)
+        self.assertIn('if (state.role == ROLE_BUTTON) releaseButton(id, state.button, x, y)', shared)
+
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
         self.assertIn('Log.i(TAG, "Starting ioquake3 with "', activity)
