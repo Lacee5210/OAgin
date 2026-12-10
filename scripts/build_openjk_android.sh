@@ -50,7 +50,7 @@ GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 # very large, and a truncated Actions log hides the actual terminating error.
 OPENJK_BUILD_LOG="${OAGIN_OPENJK_BUILD_LOG:-$ROOT/openjk-native-build.log}"
 rm -f "$OPENJK_BUILD_LOG"
-echo "[OpenJK] Building ARM64 single-player engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
+echo "[OpenJK] Building ARM64 SP and Jedi Academy MP engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
 if bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug >"$OPENJK_BUILD_LOG" 2>&1; then
   echo "PASS: OpenJK Gradle/CMake native build completed."
   tail -n 35 "$OPENJK_BUILD_LOG"
