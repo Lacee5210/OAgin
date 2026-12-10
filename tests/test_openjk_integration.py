@@ -514,6 +514,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug', workflow)
         self.assertIn('bash scripts/build_openjk_android.sh', aggregate)
 
+    def test_package_workflow_installs_the_exact_android_cmake_required_by_openjk(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn("'cmake;3.22.1'", workflow)
+        self.assertIn('Install Android SDK, CMake 3.22.1 and pinned NDK toolchains', workflow)
+        builder = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        self.assertIn('cmake/3.22.1/bin/cmake', builder)
+        self.assertIn('Android SDK CMake 3.22.1 is missing', builder)
+
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
         source = pathlib.Path('/mnt/data/OpenJK-master.zip')
         if not source.exists():
