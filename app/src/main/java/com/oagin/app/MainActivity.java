@@ -524,7 +524,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
                 launchLp.topMargin = dp(8);
                 profileCard.addView(launchGame, launchLp);
-                profileCard.addView(text("OpenJK ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
+                profileCard.addView(text("OpenJK ARM64 runtime includes separate Jedi Academy multiplayer modules. Device gameplay still requires smoke testing.", 10, GREEN, false));
             } else {
                 profileCard.addView(text("OpenJK runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
             }
