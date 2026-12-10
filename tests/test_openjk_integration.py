@@ -117,6 +117,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"nativeLibrarySha256":', builder)
         self.assertIn('"libc++_shared.so"', apk_verifier)
 
+    def test_both_jedi_multiplayer_catalog_entries_use_complete_per_install_asset_validation(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jko-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets5.pk3"', catalog)
+        self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('foundByBase.computeIfAbsent(candidatePrefix', catalog)
+        self.assertNotIn('hasCompleteJediOutcastMpAssets', catalog)
+
     def test_jedi_academy_multiplayer_detection_requires_complete_base_assets(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)

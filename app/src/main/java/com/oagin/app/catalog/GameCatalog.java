@@ -120,7 +120,8 @@ public final class GameCatalog {
                     if (!matches.contains(found)) matches.add(found);
                 }
             }
-            if ("jko-mp".equals(game.id) && !hasCompleteJediOutcastMpAssets(matches)) {
+            if ("jko-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,
+                    "assets0.pk3", "assets1.pk3", "assets2.pk3", "assets5.pk3")) {
                 if (!matches.isEmpty()) ambiguous = true;
                 matches.clear();
             }
@@ -143,9 +144,8 @@ public final class GameCatalog {
 
 
     private static boolean hasCompleteJediMpAssets(List<String> matches, String... requiredAssets) {
-        String basePrefix = null;
-        java.util.Set<String> found = new java.util.HashSet<>();
         List<String> required = Arrays.asList(requiredAssets);
+        java.util.Map<String, java.util.Set<String>> foundByBase = new java.util.HashMap<>();
         for (String value : matches) {
             String path = value == null ? "" : value.toLowerCase(Locale.ROOT).replace('\\', '/');
             int marker = path.lastIndexOf("/base/");
@@ -153,10 +153,12 @@ public final class GameCatalog {
             String candidatePrefix = path.substring(0, marker + 6);
             String filename = path.substring(marker + 6);
             if (!required.contains(filename)) continue;
-            if (basePrefix == null) basePrefix = candidatePrefix;
-            if (basePrefix.equals(candidatePrefix)) found.add(filename);
+            foundByBase.computeIfAbsent(candidatePrefix, ignored -> new java.util.HashSet<>()).add(filename);
         }
-        return found.containsAll(required);
+        for (java.util.Set<String> found : foundByBase.values()) {
+            if (found.containsAll(required)) return true;
+        }
+        return false;
     }
 
     private static boolean hasJediTitleContext(String path, String... candidates) {

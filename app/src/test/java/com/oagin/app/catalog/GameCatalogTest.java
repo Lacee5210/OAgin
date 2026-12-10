@@ -87,6 +87,28 @@ public class GameCatalogTest {
         assertTrue(result(incomplete, "jka-mp").matchedFiles.isEmpty());
     }
 
+    @Test public void detectsCompleteJediMultiplayerInstallWhenEarlierInstallIsIncomplete() {
+        List<StorageRepository.FileEntry> academy = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Academy Incomplete/base/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Games/Jedi Academy Incomplete/base/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Academy Complete/base/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Games/Jedi Academy Complete/base/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets2.pk3", "Games/Jedi Academy Complete/base/assets2.pk3", null, false),
+                new StorageRepository.FileEntry("assets3.pk3", "Games/Jedi Academy Complete/base/assets3.pk3", null, false));
+        assertEquals(GameDetectionResult.Status.DETECTED,
+                result(GameCatalog.detectDetailed(academy), "jka-mp").status);
+
+        List<StorageRepository.FileEntry> outcast = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Knight II Incomplete/base/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Games/Jedi Knight II Incomplete/base/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Knight II Complete/base/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Games/Jedi Knight II Complete/base/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets2.pk3", "Games/Jedi Knight II Complete/base/assets2.pk3", null, false),
+                new StorageRepository.FileEntry("assets5.pk3", "Games/Jedi Knight II Complete/base/assets5.pk3", null, false));
+        assertEquals(GameDetectionResult.Status.DETECTED,
+                result(GameCatalog.detectDetailed(outcast), "jko-mp").status);
+    }
+
     @Test public void offersMultipleEngineChoicesForSharedFamilies() {
         GameDefinition doom = GameCatalog.byId("doom2");
         GameDefinition quake = GameCatalog.byId("quake1");
