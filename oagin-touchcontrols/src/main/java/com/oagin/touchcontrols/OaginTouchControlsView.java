@@ -46,6 +46,7 @@ public final class OaginTouchControlsView extends View {
         public int fireKey = 0;
         public int fireMouseMask = 1;
         public int aimMouseMask = 2;
+        public String reloadLabel = "RELOAD";
         public float sensitivity = 1.25f;
         public float opacity = 0.76f;
         public float scale = 1.0f;
@@ -69,6 +70,7 @@ public final class OaginTouchControlsView extends View {
             c.reloadKey = reloadKey; c.useKey = useKey;
             c.sprintKey = sprintKey; c.menuKey = menuKey; c.fireKey = fireKey;
             c.fireMouseMask = fireMouseMask; c.aimMouseMask = aimMouseMask;
+            c.reloadLabel = reloadLabel;
             c.sensitivity = sensitivity; c.opacity = opacity; c.scale = scale;
             c.sprintOnFullForward = sprintOnFullForward;
             c.tapToClickMenus = tapToClickMenus;
@@ -150,7 +152,7 @@ public final class OaginTouchControlsView extends View {
         addButton("AIM", "AIM", 0, config.aimMouseMask, config.aimX, config.aimY, 28);
         addButton("JUMP", "JUMP", config.jumpKey, 0, config.jumpX, config.jumpY, 27);
         addButton("CROUCH", "CROUCH", config.crouchKey, 0, config.crouchX, config.crouchY, 26);
-        addButton("RELOAD", "RELOAD", config.reloadKey, 0, config.reloadX, config.reloadY, 25);
+        addButton("RELOAD", config.reloadLabel, config.reloadKey, 0, config.reloadX, config.reloadY, 25);
         addButton("USE", "USE", config.useKey, 0, config.useX, config.useY, 25);
         addButton("MENU", "MENU", config.menuKey, 0, config.menuX, config.menuY, 21);
     }
@@ -276,6 +278,7 @@ public final class OaginTouchControlsView extends View {
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
+            if (role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
             if (role == ROLE_BUTTON) pressButton(id, button, x, y);
             else if (role == ROLE_STICK) updateStick(id, x, y);
             invalidate();
@@ -294,6 +297,7 @@ public final class OaginTouchControlsView extends View {
                 if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
                     sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
                             dx * config.sensitivity, dy * config.sensitivity, true);
+                    sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
                 } else if (state.role == ROLE_STICK) {
                     updateStick(id, x, y);
                 }
@@ -451,6 +455,10 @@ public final class OaginTouchControlsView extends View {
             sink.mouse(0, MotionEvent.ACTION_UP, 0f, 0f, false);
         }
         mouseOwners.clear();
+        for (PointerState state : pointers.values()) {
+            if (state.role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_CANCEL,
+                    state.lastX, state.lastY, 0f, 0f);
+        }
         pointers.clear();
         sink.movement(0f, 0f);
         stickPointerId = -1;
