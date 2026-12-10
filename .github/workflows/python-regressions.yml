@@ -53,6 +53,9 @@ jobs:
       - name: Run complete Python regression suite
         run: python3 -m unittest discover -s tests -v
 
+      - name: Verify OpenJK Android SP and Jedi Academy MP CMake target graph
+        run: bash scripts/verify_openjk_cmake_configure.sh
+
       - name: Check OAgin shell script syntax
         shell: bash
         run: |
