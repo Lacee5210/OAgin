@@ -14,7 +14,6 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_both_jedi_titles_are_catalogued_to_openjk(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
-        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
         self.assertIn('game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
@@ -47,13 +46,32 @@ class OpenJkIntegrationTests(unittest.TestCase):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
         self.assertIn('"jko"', spec)
+        self.assertIn('"jko-mp"', spec)
         self.assertIn('"jka"', spec)
+        self.assertIn('"jk2-mp"', spec)
         self.assertIn('"jk2-sp"', spec)
         self.assertIn('"jka-sp"', spec)
         self.assertIn('"jka-mp"', spec)
         self.assertIn('assets" + index + ".pk3', plan)
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
+
+    def test_jedi_outcast_multiplayer_has_a_separate_jk2mv_native_client(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        build = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jko-mp"', spec)
+        self.assertIn('"jk2-mp"', spec)
+        for library in ('libjk2mv_game.so', 'libjk2mv_cgame.so', 'libjk2mv_ui.so',
+                        'libjk2mvmenu.so', 'libjk2mvmp.so'):
+            self.assertIn(library, spec)
+            self.assertIn(library.replace('.so', ''), host)
+        self.assertIn('"jko-mp".equals(gameId)', gate)
+        self.assertIn('getAssets().open("jk2mv/assetsmv.pk3")', gate)
+        self.assertIn('stageJk2MvAssets', build)
+        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer"', catalog)
 
     def test_jedi_academy_multiplayer_has_its_own_preloaded_native_client(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
