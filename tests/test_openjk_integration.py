@@ -67,7 +67,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         for library in ('libjk2mv_game.so', 'libjk2mv_cgame.so', 'libjk2mv_ui.so',
                         'libjk2mvmenu.so', 'libjk2mvmp.so'):
             self.assertIn(library, spec)
-            self.assertIn(library.replace('.so', ''), host)
+            self.assertIn(library.removeprefix('lib').removesuffix('.so'), host)
         self.assertIn('"jko-mp".equals(gameId)', gate)
         self.assertIn('getAssets().open("jk2mv/assetsmv.pk3")', gate)
         self.assertIn('stageJk2MvAssets', build)
@@ -156,6 +156,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
             'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
             'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+            'libjk2mv_game.so', 'libjk2mv_cgame.so', 'libjk2mv_ui.so', 'libjk2mvmenu.so', 'libjk2mvmp.so',
             'libc++_shared.so'
         }
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
@@ -176,7 +177,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertFalse(manifest['nativeBuildCompleted'])
         self.assertEqual(manifest['nativeLibrariesPackaged'], [])
         self.assertEqual(manifest['nativeLibrarySha256'], {})
-        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 19)
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
 
