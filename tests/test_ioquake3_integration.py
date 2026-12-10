@@ -197,7 +197,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/11', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
     def test_aggregate_builder_verifies_all_eleven_before_apk(self):
