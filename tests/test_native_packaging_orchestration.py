@@ -30,7 +30,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("sorted(hashes) != expected", verifier)
         import_step = workflow.index("name: Import pinned GZDoom Android host, SDL Java sources and engine assets")
         native_step = workflow.index("name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27")
-        matrix_step = workflow.index("name: Unify libc++ and verify full eleven-engine matrix")
+        matrix_step = workflow.index("name: Unify libc++ and verify full twelve-runtime matrix")
         attest_step = workflow.index("name: Attest complete ARM64 native-library SHA-256 inventories")
         assemble_step = workflow.index("name: Assemble combined ARM64 debug APK")
         self.assertLess(import_step, native_step)

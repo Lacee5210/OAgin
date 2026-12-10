@@ -31,6 +31,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json',
             'xash3d-runtime/src/main/assets/xash/oagin-xash3d-runtime.json',
             'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json',
+            'openjk-runtime/src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json',
             'chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json',
             'uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json',
             'serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json',
@@ -92,6 +93,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING OpenJK:', result.stdout)
+        self.assertIn('PENDING Jedi Outcast MP:', result.stdout)
         self.assertIn('PENDING GZDoom:', result.stdout)
         self.assertIn('PENDING FTEQW:', result.stdout)
         self.assertIn('PENDING Xash3D:', result.stdout)
@@ -102,7 +104,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 0/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
@@ -127,13 +129,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_fails_until_all_eleven_engines_have_binaries(self):
+    def test_strict_matrix_audit_fails_until_all_twelve_runtimes_have_binaries(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn('Runtime matrix: 0/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
@@ -201,7 +203,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             (root / 'app/build.gradle').write_text("ndk { abiFilters 'arm64-v8a' }\n", encoding='utf-8')
             for engine, engine_spec in module.ENGINES.items():
                 module_root = root / engine_spec['module']
-                module_root.mkdir()
+                module_root.mkdir(exist_ok=True)
                 (module_root / 'build.gradle').write_text("ndk { abiFilters 'arm64-v8a' }\n", encoding='utf-8')
                 manifest_path = module_root / engine_spec['manifest']
                 manifest_path.parent.mkdir(parents=True)

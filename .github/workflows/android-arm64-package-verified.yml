@@ -297,7 +297,7 @@ jobs:
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
 
-      - name: Unify libc++ and verify full eleven-engine matrix
+      - name: Unify libc++ and verify full twelve-runtime matrix
         shell: bash
         run: |
           set -euo pipefail

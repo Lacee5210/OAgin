@@ -25,7 +25,7 @@ public final class Jk2MvRuntimeSpec {
             Arrays.asList(GAME_ID));
     public static final List<String> SUPPORTED_MOD_EXTENSIONS = Collections.emptyList();
     public static final List<String> REQUIRED_NATIVE_LIBRARIES = Collections.unmodifiableList(
-            Arrays.asList("libjk2mvmp.so", "libjk2mvmenu.so"));
+            Arrays.asList("libjk2mvmp.so", "libjk2mvmenu.so", "libc++_shared.so"));
     public static final List<String> REQUIRED_RUNTIME_ASSETS = Collections.unmodifiableList(
             Arrays.asList("assetsmv.pk3", "assetsmv2.pk3"));
     public static final List<String> REQUIRED_GAME_ASSETS = Collections.unmodifiableList(
