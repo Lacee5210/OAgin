@@ -190,20 +190,20 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json', apk)
         self.assertIn('ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json', apk)
 
-    def test_runtime_matrix_counts_eleven_and_reports_pending_ioquake3_dhewm3_and_yamagi(self):
+    def test_runtime_matrix_counts_twelve_and_reports_pending_ioquake3_dhewm3_and_yamagi(self):
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 0/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
-    def test_aggregate_builder_verifies_all_eleven_before_apk(self):
+    def test_aggregate_builder_verifies_all_twelve_before_apk(self):
         script = self.read('scripts/build_all_arm64_runtimes.sh')
         self.assertIn('[9/11] ioquake3', script)
-        self.assertIn('all eleven runtime manifests', script)
+        self.assertIn('all twelve runtime manifests', script)
         self.assertLess(script.index('verify_arm64_runtime_matrix.py --require-all'), script.index(':app:assembleDebug'))
 
 

@@ -331,6 +331,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             for engine, module_name in (
                 ('GZDoom', 'gzdoom-runtime'), ('FTEQW', 'fteqw-runtime'),
                 ('Xash3D', 'xash3d-runtime'), ('OpenJK', 'openjk-runtime'),
+                ('Jedi Outcast MP', 'openjk-runtime'),
                 ('Chocolate Doom', 'chocolate-doom-runtime'), ('uHexen2', 'uhexen2-runtime'),
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
@@ -342,7 +343,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 (library_dir / library_name).write_bytes(library_data)
                 asset_name = engine.lower() + '/fixture/engine.dat'
                 asset_data = (engine + '-asset-fixture').encode()
-                asset_dir = root / module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
+                asset_root = module.ASSET_DIRS.get(
+                    engine, module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
+                )
+                asset_dir = root / asset_root
                 (asset_dir / asset_name).parent.mkdir(parents=True, exist_ok=True)
                 (asset_dir / asset_name).write_bytes(asset_data)
                 digest_lib = hashlib.sha256(library_data).hexdigest()
@@ -367,6 +371,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 b'Lcom/msa/freedoom/Game;'
                 b'Lcom/oagin/gzdoom/sdl2012/SDLActivity;'
                 b'Lcom/oagin/gzdoom/sdl/NativeLib;'
+                b'jk2mvmp jk2mvmenu jko-mp'
             )
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():

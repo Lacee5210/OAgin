@@ -129,7 +129,7 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING Chocolate Doom:', result.stdout)
-        self.assertIn('Runtime matrix: 0/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
 
