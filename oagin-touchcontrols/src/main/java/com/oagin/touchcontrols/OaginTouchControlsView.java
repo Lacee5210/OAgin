@@ -27,6 +27,7 @@ public final class OaginTouchControlsView extends View {
         void keyDown(int keyCode);
         void keyUp(int keyCode);
         void mouse(int buttonState, int action, float x, float y, boolean relative);
+        default void movement(float x, float y) { }
     }
 
     /** Per-engine key mapping and per-profile HUD placement/tuning. Zero disables a control. */
@@ -42,6 +43,7 @@ public final class OaginTouchControlsView extends View {
         public int useKey = KeyEvent.KEYCODE_E;
         public int sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
         public int menuKey = KeyEvent.KEYCODE_ESCAPE;
+        public int fireKey = 0;
         public int fireMouseMask = 1;
         public int aimMouseMask = 2;
         public float sensitivity = 1.25f;
@@ -65,7 +67,7 @@ public final class OaginTouchControlsView extends View {
             c.leftKey = leftKey; c.rightKey = rightKey;
             c.jumpKey = jumpKey; c.crouchKey = crouchKey;
             c.reloadKey = reloadKey; c.useKey = useKey;
-            c.sprintKey = sprintKey; c.menuKey = menuKey;
+            c.sprintKey = sprintKey; c.menuKey = menuKey; c.fireKey = fireKey;
             c.fireMouseMask = fireMouseMask; c.aimMouseMask = aimMouseMask;
             c.sensitivity = sensitivity; c.opacity = opacity; c.scale = scale;
             c.sprintOnFullForward = sprintOnFullForward;
@@ -144,7 +146,7 @@ public final class OaginTouchControlsView extends View {
 
     private void buildButtons() {
         buttons.clear();
-        addButton("FIRE", "FIRE", 0, config.fireMouseMask, config.fireX, config.fireY, 37);
+        addButton("FIRE", "FIRE", config.fireKey, config.fireMouseMask, config.fireX, config.fireY, 37);
         addButton("AIM", "AIM", 0, config.aimMouseMask, config.aimX, config.aimY, 28);
         addButton("JUMP", "JUMP", config.jumpKey, 0, config.jumpX, config.jumpY, 27);
         addButton("CROUCH", "CROUCH", config.crouchKey, 0, config.crouchX, config.crouchY, 26);
@@ -316,6 +318,7 @@ public final class OaginTouchControlsView extends View {
                 if (state.role == ROLE_BUTTON) releaseButton(id, state.button, x, y);
                 else if (state.role == ROLE_STICK) {
                     releasePointerKeys(id);
+                    sink.movement(0f, 0f);
                     if (stickPointerId == id) stickPointerId = -1;
                     stickKnobX = stickKnobY = 0;
                 } else if (state.role == ROLE_LOOK && config.tapToClickMenus
@@ -357,12 +360,14 @@ public final class OaginTouchControlsView extends View {
         stickKnobY = stickCenterY + dy;
         float nx = dx / Math.max(1f, limit);
         float ny = dy / Math.max(1f, limit);
+        sink.movement(nx, ny);
         setPointerKey(pointerId, config.forwardKey, ny < -STICK_DEAD_ZONE);
         setPointerKey(pointerId, config.backwardKey, ny > STICK_DEAD_ZONE);
         setPointerKey(pointerId, config.leftKey, nx < -STICK_DEAD_ZONE);
         setPointerKey(pointerId, config.rightKey, nx > STICK_DEAD_ZONE);
-        setPointerKey(pointerId, config.sprintOnFullForward && ny < -0.78f ? config.sprintKey : 0,
-                config.sprintOnFullForward && ny < -0.78f);
+        if (config.sprintOnFullForward) {
+            setPointerKey(pointerId, config.sprintKey, ny < -0.78f);
+        }
     }
 
     private void pressButton(int pointerId, ButtonDef button, float x, float y) {
@@ -447,6 +452,7 @@ public final class OaginTouchControlsView extends View {
         }
         mouseOwners.clear();
         pointers.clear();
+        sink.movement(0f, 0f);
         stickPointerId = -1;
         stickKnobX = stickKnobY = 0;
         invalidate();
