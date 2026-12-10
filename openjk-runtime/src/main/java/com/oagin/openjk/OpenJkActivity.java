@@ -27,6 +27,12 @@ public final class OpenJkActivity extends Activity {
             return;
         }
 
+        error = installJk2MvAssets(getIntent());
+        if (error != null) {
+            showDiagnostic(error);
+            return;
+        }
+
         Intent nativeHost = new Intent(this, OpenJkSdlActivity.class);
         Bundle extras = getIntent().getExtras();
         if (extras != null) nativeHost.putExtras(extras);
@@ -34,11 +40,61 @@ public final class OpenJkActivity extends Activity {
         finish();
     }
 
+    /** Install only the open-source JK2MV menu/assets archive into this user's game profile. */
+    private String installJk2MvAssets(Intent intent) {
+        if (intent == null || !"jko-mp".equals(intent.getStringExtra(EXTRA_GAME_ID))) return null;
+        try {
+            File root = new File(intent.getStringExtra(EXTRA_GAME_ROOT)).getCanonicalFile();
+            File base = new File(intent.getStringExtra(EXTRA_BASE_DIRECTORY)).getCanonicalFile();
+            if (!root.isDirectory() || !base.isDirectory()
+                    || !base.getPath().startsWith(root.getPath() + File.separator)) {
+                return "A Jedi Outcast Multiplayer base könyvtár nem a privát játékprofil része.";
+            }
+            File target = new File(base, "assetsmv.pk3");
+            File canonicalTarget = target.getCanonicalFile();
+            if (!canonicalTarget.getPath().startsWith(base.getPath() + File.separator)
+                    || (target.exists() && !target.isFile())) {
+                return "A JK2MV assetsmv.pk3 célútvonala nem biztonságos.";
+            }
+            File temporary = new File(base, ".oagin-assetsmv.pk3.tmp");
+            try (java.io.InputStream input = getAssets().open("jk2mv/assetsmv.pk3");
+                 java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false)) {
+                byte[] buffer = new byte[32768];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (count > 0) output.write(buffer, 0, count);
+                }
+                output.getFD().sync();
+            }
+            if (!temporary.isFile() || temporary.length() < 22) {
+                temporary.delete();
+                return "A beépített JK2MV multiplayer erőforráscsomag hiányos.";
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(temporary)) {
+                if (!zip.entries().hasMoreElements()) {
+                    temporary.delete();
+                    return "A beépített JK2MV multiplayer erőforráscsomag érvénytelen.";
+                }
+            }
+            if (target.exists() && !target.delete()) {
+                temporary.delete();
+                return "A régi JK2MV assetsmv.pk3 nem cserélhető le.";
+            }
+            if (!temporary.renameTo(target)) {
+                temporary.delete();
+                return "A JK2MV multiplayer erőforráscsomag nem telepíthető a játékprofilba.";
+            }
+            return null;
+        } catch (java.io.IOException | SecurityException e) {
+            return "A JK2MV multiplayer erőforráscsomag nem olvasható vagy telepíthető.";
+        }
+    }
+
     private static String validate(Intent intent) {
         if (intent == null) return "Hiányzó indítási kérés.";
         String gameId = intent.getStringExtra(EXTRA_GAME_ID);
-        if (!"jko".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
-            return "Ismeretlen játékazonosító. Jedi Outcast, Jedi Academy SP és Jedi Academy MP indítható.";
+        if (!"jko".equals(gameId) && !"jko-mp".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
+            return "Ismeretlen játékazonosító. Jedi Outcast SP/MP és Jedi Academy SP/MP indítható.";
         }
         String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
         String baseValue = intent.getStringExtra(EXTRA_BASE_DIRECTORY);
