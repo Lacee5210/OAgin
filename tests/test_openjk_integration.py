@@ -49,7 +49,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"jk2-sp"', spec)
         self.assertIn('"jka-sp"', spec)
         self.assertIn('"jka-mp"', spec)
-        self.assertIn('base/assets3.pk3', plan)
+        self.assertIn('assets" + index + ".pk3', plan)
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
 
