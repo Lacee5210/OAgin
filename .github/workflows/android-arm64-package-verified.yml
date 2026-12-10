@@ -288,6 +288,10 @@ jobs:
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
 
+      - name: Re-verify pinned GZDoom engine-only assets after native build
+        shell: bash
+        run: bash scripts/import_gzdoom_assets_only.sh
+
       - name: Assemble combined ARM64 debug APK
         shell: bash
         run: bash ./gradlew --no-daemon --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true :app:assembleDebug
