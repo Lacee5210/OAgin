@@ -26,7 +26,8 @@ public final class OaginTouchControlsView extends View {
     public interface InputSink {
         void keyDown(int keyCode);
         void keyUp(int keyCode);
-        void mouse(int buttonState, int action, float x, float y, boolean relative);
+        /** Button code for DOWN/UP; current pressed-button bit mask for relative MOVE. */
+        void mouse(int buttonOrState, int action, float x, float y, boolean relative);
         default void movement(float x, float y) { }
     }
 
@@ -429,8 +430,16 @@ public final class OaginTouchControlsView extends View {
         }
         mouseButtonState = computeMouseState();
         if (before != mouseButtonState) {
-            sink.mouse(mouseButtonState, down ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP,
-                    x, y, false);
+            int newlyPressed = mouseButtonState & ~before;
+            int newlyReleased = before & ~mouseButtonState;
+            for (int bit = 1; bit <= 8; bit <<= 1) {
+                if ((newlyPressed & bit) != 0) {
+                    sink.mouse(bit, MotionEvent.ACTION_DOWN, x, y, false);
+                }
+                if ((newlyReleased & bit) != 0) {
+                    sink.mouse(bit, MotionEvent.ACTION_UP, x, y, false);
+                }
+            }
         }
     }
 
@@ -442,8 +451,8 @@ public final class OaginTouchControlsView extends View {
 
     private void clickAt(float x, float y) {
         if ((mouseButtonState & 1) != 0) return;
-        sink.mouse(mouseButtonState | 1, MotionEvent.ACTION_DOWN, x, y, false);
-        sink.mouse(mouseButtonState, MotionEvent.ACTION_UP, x, y, false);
+        sink.mouse(1, MotionEvent.ACTION_DOWN, x, y, false);
+        sink.mouse(1, MotionEvent.ACTION_UP, x, y, false);
     }
 
     /** Release every synthetic key/button before pause, destroy, focus loss or cancellation. */
@@ -451,8 +460,13 @@ public final class OaginTouchControlsView extends View {
         for (Integer key : new HashSet<>(keyOwners.keySet())) sink.keyUp(key);
         keyOwners.clear();
         if (mouseButtonState != 0) {
+            int heldButtons = mouseButtonState;
             mouseButtonState = 0;
-            sink.mouse(0, MotionEvent.ACTION_UP, 0f, 0f, false);
+            for (int bit = 1; bit <= 8; bit <<= 1) {
+                if ((heldButtons & bit) != 0) {
+                    sink.mouse(bit, MotionEvent.ACTION_UP, 0f, 0f, false);
+                }
+            }
         }
         mouseOwners.clear();
         for (PointerState state : pointers.values()) {
