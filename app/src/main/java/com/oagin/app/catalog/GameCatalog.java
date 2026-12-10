@@ -54,6 +54,9 @@ public final class GameCatalog {
         games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk",
+                "Jedi Academy multiplayer data; base/assets0.pk3 through base/assets3.pk3 are required",
+                arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
         GAMES = Collections.unmodifiableList(games);
     }
@@ -104,7 +107,7 @@ public final class GameCatalog {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
                 }
-                if ("jka".equals(game.id) && !hasJediTitleContext(path, "academy", "jka",
+                if (("jka".equals(game.id) || "jka-mp".equals(game.id)) && !hasJediTitleContext(path, "academy", "jka",
                         "jediacademy", "jediknightacademy", "jediknightjediacademy")) {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
@@ -149,7 +152,7 @@ public final class GameCatalog {
     }
 
     private static String ambiguityNote(String gameId) {
-        if ("jko".equals(gameId) || "jka".equals(gameId)) {
+        if ("jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
             return "Matching Jedi asset filename found, but Outcast and Academy share asset names. Keep the data under a clearly named 'Jedi Knight II'/'Outcast'/'jko' or 'Jedi Academy'/'jka' folder.";
         }
         if ("quake1-rogue".equals(gameId) || "quake2-rogue".equals(gameId)) {
