@@ -243,5 +243,43 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('status.blockers', activity)
 
 
+    def test_openarena_uses_standalone_base_protocol_memory_and_startup_log(self):
+        plan = self.read('app/src/main/java/com/oagin/app/engine/ioquake3/Ioquake3LaunchPlan.java')
+        self.assertIn('"com_basegame", "baseoa"', plan)
+        self.assertIn('"fs_basegame", "baseoa"', plan)
+        self.assertIn('"com_protocol", "71"', plan)
+        self.assertIn('"com_legacyProtocol", "71"', plan)
+        self.assertIn('"com_hunkMegs", "256"', plan)
+        self.assertIn('"com_zoneMegs", "64"', plan)
+        self.assertIn('"com_soundMegs", "32"', plan)
+        self.assertIn('"logfile", "2"', plan)
+
+        harness = self.read('tests/java/Ioquake3LaunchPlanHarness.java')
+        self.assertIn('hasPair(p.arguments, "com_basegame", "baseoa")', harness)
+        self.assertIn('hasPair(p.arguments, "com_protocol", "71")', harness)
+        self.assertIn('hasPair(p.arguments, "logfile", "2")', harness)
+
+    def test_touch_controls_use_virtual_stick_look_and_multitouch_actions(self):
+        controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
+        activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
+        self.assertIn('ROLE_STICK', controls)
+        self.assertIn('ROLE_LOOK', controls)
+        self.assertIn('MotionEvent.ACTION_POINTER_DOWN', controls)
+        self.assertIn('KEY_FORWARD', controls)
+        self.assertIn('KEY_RUN', controls)
+        self.assertIn('SDLActivity.onNativeMouse(primaryMousePressCount > 0 ? 1 : 0', controls)
+        self.assertIn('SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, x, y, false)', controls)
+        self.assertIn('void releaseAll()', controls)
+        self.assertIn('touchControls = new Ioquake3TouchControls(this)', activity)
+        self.assertIn('touchControls.releaseAll()', activity)
+        self.assertNotIn('addKeyButton(row, "W"', activity)
+
+    def test_ioquake3_activity_logs_validated_startup_arguments(self):
+        activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
+        self.assertIn('Log.i(TAG, "Starting ioquake3 with "', activity)
+        self.assertIn('Log.e(TAG, "Launch arguments are missing', activity)
+        self.assertIn('Log.i(TAG, "SDL main library: "', activity)
+
+
 if __name__ == '__main__':
     unittest.main()
