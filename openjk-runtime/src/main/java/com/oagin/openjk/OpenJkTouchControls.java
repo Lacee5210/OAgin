@@ -8,8 +8,8 @@ import com.oagin.touchcontrols.OaginTouchControlsView;
 
 /** OpenJK mapping on the shared OAgin COD-style HUD. */
 final class OpenJkTouchControls extends OaginTouchControlsView {
-    OpenJkTouchControls(Context context, boolean multiplayer) {
-        super(context, profile(multiplayer), new InputSink() {
+    OpenJkTouchControls(Context context, String gameId) {
+        super(context, profile(gameId), new InputSink() {
             @Override public void keyDown(int keyCode) { SDLActivity.onNativeKeyDown(keyCode); }
             @Override public void keyUp(int keyCode) { SDLActivity.onNativeKeyUp(keyCode); }
             @Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
@@ -18,9 +18,10 @@ final class OpenJkTouchControls extends OaginTouchControlsView {
         });
     }
 
-    private static Config profile(boolean multiplayer) {
+    private static Config profile(String gameId) {
+        boolean multiplayer = "jka-mp".equals(gameId) || "jko-mp".equals(gameId);
         Config c = new Config();
-        c.profileId = multiplayer ? "openjk-jka-mp" : "openjk";
+        c.profileId = "jko-mp".equals(gameId) ? "jk2mv-jko-mp" : (multiplayer ? "openjk-jka-mp" : "openjk");
         c.forwardKey = KeyEvent.KEYCODE_W;
         c.backwardKey = KeyEvent.KEYCODE_S;
         c.leftKey = KeyEvent.KEYCODE_A;

@@ -57,6 +57,21 @@ public class GameCatalogTest {
         assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka").status);
     }
 
+    @Test public void detectsJediOutcastMultiplayerOnlyWithCompleteAssetSet() {
+        List<StorageRepository.FileEntry> complete = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Knight II/base/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Games/Jedi Knight II/base/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets2.pk3", "Games/Jedi Knight II/base/assets2.pk3", null, false),
+                new StorageRepository.FileEntry("assets5.pk3", "Games/Jedi Knight II/base/assets5.pk3", null, false));
+        List<GameDetectionResult> detected = GameCatalog.detectDetailed(complete);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(detected, "jko-mp").status);
+        assertEquals("jk2mv", result(detected, "jko-mp").game.engineId);
+
+        List<GameDetectionResult> incomplete = GameCatalog.detectDetailed(complete.subList(0, 3));
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(incomplete, "jko-mp").status);
+        assertTrue(result(incomplete, "jko-mp").matchedFiles.isEmpty());
+    }
+
     @Test public void offersMultipleEngineChoicesForSharedFamilies() {
         GameDefinition doom = GameCatalog.byId("doom2");
         GameDefinition quake = GameCatalog.byId("quake1");

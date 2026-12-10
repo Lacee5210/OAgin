@@ -37,7 +37,7 @@ public final class OpenJkActivity extends Activity {
     private static String validate(Intent intent) {
         if (intent == null) return "Hiányzó indítási kérés.";
         String gameId = intent.getStringExtra(EXTRA_GAME_ID);
-        if (!"jko".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
+        if (!"jko".equals(gameId) && !"jko-mp".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
             return "Ismeretlen játékazonosító. Jedi Outcast, Jedi Academy SP és Jedi Academy MP indítható.";
         }
         String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
@@ -67,6 +67,14 @@ public final class OpenJkActivity extends Activity {
             File assets0 = new File(base, "assets0.pk3");
             if (!assets0.isFile() || !assets0.canRead() || assets0.length() < 22) {
                 return "Hiányzik vagy nem olvasható a base/assets0.pk3 játékcsomag.";
+            }
+            if ("jko-mp".equals(gameId)) {
+                for (String name : new String[]{"assets1.pk3", "assets2.pk3", "assets5.pk3"}) {
+                    File asset = new File(base, name);
+                    if (!asset.isFile() || !asset.canRead() || asset.length() < 22) {
+                        return "A Jedi Outcast Multiplayer indításához hiányzik a base/" + name + ".";
+                    }
+                }
             }
             if ("jka-mp".equals(gameId)) {
                 for (int index = 1; index <= 3; index++) {
