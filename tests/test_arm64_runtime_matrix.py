@@ -73,12 +73,24 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-                for manifest in (
-                    'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
-                    'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
-                    'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
-                    'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
-                ):
+                if workflow.endswith('android-arm64-package-verified.yml'):
+                    # The verified package job restores fresh GZDoom/OpenJK artifacts
+                    # from dedicated jobs, so legacy snapshots must not overwrite them.
+                    previous_manifests = (
+                        'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
+                        'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                    )
+                    self.assertNotIn('restore_previous_runtime gzdoom-runtime', source)
+                    self.assertNotIn('restore_previous_runtime openjk-runtime', source)
+                    self.assertIn('Never overlay them with older payloads', source)
+                else:
+                    previous_manifests = (
+                        'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
+                        'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
+                        'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                        'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
+                    )
+                for manifest in previous_manifests:
                     self.assertIn(f'restore_previous_runtime {manifest}', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
