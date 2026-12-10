@@ -75,10 +75,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="oagin-ioq3-apk-") as temporary:
         directory = Path(temporary)
         with zipfile.ZipFile(apk) as archive:
-            for name in EXPECTED:
+            for name in expected:
                 (directory / name).write_bytes(archive.read("lib/arm64-v8a/" + name))
         subprocess.run(["python3", str(verifier), "--directory", str(directory), "--readelf", args.readelf], check=True)
-    print("PASS: ioquake3 APK contains its unique SDL/JNI classes, unchanged provenance asset and two attested ARM64 libraries.")
+    print(f"PASS: ioquake3 APK contains its unique SDL/JNI classes, unchanged provenance asset and {len(expected)} attested ARM64 libraries.")
     return 0
 
 
