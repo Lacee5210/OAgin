@@ -8,6 +8,7 @@ cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 
 command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK CMake source check." >&2; exit 2; }
+bash "$ROOT/scripts/bootstrap_jk2mv_android.sh"
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
@@ -41,6 +42,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_SDL2_SOURCE_DIR="$TMP/sdl2" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
+  -DOAGIN_JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
 
