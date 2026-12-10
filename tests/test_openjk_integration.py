@@ -471,7 +471,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('bash scripts/build_oagin_all_arm64.sh', workflow)
         self.assertIn('python3 -m unittest discover -s tests -v', workflow)
         self.assertIn('verify_arm64_runtime_matrix.py', workflow)
-        self.assertIn('OAgin-0.5.27-Android-ARM64-debug', workflow)
+        self.assertIn('OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug', workflow)
         self.assertIn('bash scripts/build_openjk_android.sh', aggregate)
 
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
