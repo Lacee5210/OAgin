@@ -1,6 +1,7 @@
 package com.oagin.ioquake3;
 
 import android.content.Context;
+import android.view.KeyEvent;
 
 import com.oagin.ioquake3.sdl.SDLActivity;
 import com.oagin.touchcontrols.OaginTouchControlsView;
@@ -20,17 +21,17 @@ final class Ioquake3TouchControls extends OaginTouchControlsView {
     private static Config profile() {
         Config c = new Config();
         c.profileId = "ioquake3-openarena";
-        c.forwardKey = 'w';
-        c.backwardKey = 's';
-        c.leftKey = 'a';
-        c.rightKey = 'd';
-        c.jumpKey = 32;
-        c.useKey = 'e';
-        c.crouchKey = 'c';
-        c.reloadKey = ']';
+        c.forwardKey = KeyEvent.KEYCODE_W;
+        c.backwardKey = KeyEvent.KEYCODE_S;
+        c.leftKey = KeyEvent.KEYCODE_A;
+        c.rightKey = KeyEvent.KEYCODE_D;
+        c.jumpKey = KeyEvent.KEYCODE_SPACE;
+        c.useKey = KeyEvent.KEYCODE_E;
+        c.crouchKey = KeyEvent.KEYCODE_C;
+        c.reloadKey = KeyEvent.KEYCODE_RIGHT_BRACKET;
         c.reloadLabel = "NEXT";
-        c.sprintKey = 1073742049; // SDLK_LSHIFT
-        c.menuKey = 27; // SDLK_ESCAPE
+        c.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        c.menuKey = KeyEvent.KEYCODE_ESCAPE;
         c.fireMouseMask = 1;
         c.aimMouseMask = 2;
         c.sensitivity = 1.35f;
