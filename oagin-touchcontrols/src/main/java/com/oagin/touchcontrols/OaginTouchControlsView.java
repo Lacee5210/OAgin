@@ -22,7 +22,7 @@ import java.util.Set;
  * The view owns the gesture state and visual layout. A game-specific InputSink
  * translates the resulting Android key/mouse events to the engine's input API.
  */
-public final class OaginTouchControlsView extends View {
+public class OaginTouchControlsView extends View {
     public interface InputSink {
         void keyDown(int keyCode);
         void keyUp(int keyCode);
