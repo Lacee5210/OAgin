@@ -40,6 +40,13 @@ def main():
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
+    # Android reuses OpenJK's bundled Minizip target. JK2MV's source includes
+    # <unzip.h>, while OpenJK stores that header under lib/minizip/include/minizip.
+    openjk_minizip_header = source.parent / "OpenJK/lib/minizip/include/minizip/unzip.h"
+    if not openjk_minizip_header.is_file():
+        raise SystemExit(
+            "OpenJK bundled Minizip header is missing: " + str(openjk_minizip_header)
+        )
     # This project is nested under OpenJK: root-relative paths must refer to JK2MV itself.
     root_text = root.read_text(encoding="utf-8")
     if "OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS" not in root_text:
@@ -85,7 +92,8 @@ if(OAGIN_ANDROID)
   set(ZLIB_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib")
   set(MINIZIP_FOUND TRUE)
   set(MINIZIP_LIBRARIES bundled_minizip)
-  set(MINIZIP_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/minizip")
+  # JK2MV files.cpp includes <unzip.h>; OpenJK keeps it in this nested include directory.
+  set(MINIZIP_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/lib/minizip/include/minizip")
   set(JPEG_FOUND TRUE)
   set(JPEG_LIBRARIES bundled_libjpeg)
   set(JPEG_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a")
@@ -93,7 +101,7 @@ if(OAGIN_ANDROID)
   set(PNG_LIBRARIES bundled_libpng)
   set(PNG_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
   set(GlobalDefines ${GlobalDefines} "INTERNAL_ZLIB" "INTERNAL_MINIZIP" "INTERNAL_JPEG" "INTERNAL_PNG")
-  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib" "${CMAKE_CURRENT_SOURCE_DIR}/libs/minizip" "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a" "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
+  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib" "${CMAKE_SOURCE_DIR}/lib/minizip/include/minizip" "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a" "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
 else()
   # Libraries
   if(UseInternalZLIB)
