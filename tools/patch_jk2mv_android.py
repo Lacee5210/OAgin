@@ -123,7 +123,8 @@ add_subdirectory(libs/mongoose)
         root.write_text(text, encoding="utf-8")
 
     replace_once(root, 'set(MVMENU "jk2mvmenu_${Architecture}")\n',
-        '''if(ANDROID)
+        '''# OAGIN_ANDROID_JK2MV_MENU_NAME
+if(ANDROID)
   set(MVMENU "jk2mvmenu")
 else()
   set(MVMENU "jk2mvmenu_${Architecture}")
@@ -221,7 +222,8 @@ endif()
 \t\tset(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
 \tendif()
 ''',
-        '''\t# SDL2 is already supplied by OpenJK for Android.
+        '''\t# OAGIN_ANDROID_JK2MV_SDL
+\t# SDL2 is already supplied by OpenJK for Android.
 \tif(NOT ANDROID)
 \t\tif(UseInternalSDL2)
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib ${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib)
@@ -239,12 +241,13 @@ endif()
 
     replace_once(client,
         '\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
-        '\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
+        '\t# OAGIN_ANDROID_JK2MV_SHARED_CLIENT\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
         "OAGIN_ANDROID_JK2MV_SHARED_CLIENT")
 
     replace_once(client,
         '\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")\n',
-        '''\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")
+        '''\t# OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT
+\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")
 \tif(ANDROID)
 \t\tset_target_properties(${MVMP} PROPERTIES OUTPUT_NAME "jk2mvmp" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
@@ -253,7 +256,8 @@ endif()
 
     replace_once(client,
         '\tset_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files\n',
-        '''\tif(ANDROID)
+        '''\t# OAGIN_ANDROID_JK2MV_MENU_OUTPUT
+\tif(ANDROID)
 \t\tset_target_properties(${MVMENU} PROPERTIES OUTPUT_NAME "jk2mvmenu" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
 \telse()
@@ -262,7 +266,8 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_MENU_OUTPUT")
 
     replace_once(entry, '#ifndef DEDICATED\n#include "SDL.h"\n#endif\n',
-        '''#ifndef DEDICATED
+        '''// OAGIN_ANDROID_JK2MV_SDL_MAIN
+#ifndef DEDICATED
 #include "SDL.h"
 #if defined(__ANDROID__)
 #include <SDL_main.h>
@@ -271,19 +276,20 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_SDL_MAIN")
 
     replace_once(glheader, '#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
-        '#elif defined(__ANDROID__)\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
+        '// OAGIN_ANDROID_JK2MV_GL_HEADERS\n#elif defined(__ANDROID__)\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n',
         "OAGIN_ANDROID_JK2MV_GL_HEADERS")
 
     replace_once(platform,
         'void Sys_PlatformInit( int argc, char *argv[] )\n{\n\tint\t\tcrashfd[2];\n',
-        'void Sys_PlatformInit( int argc, char *argv[] )\n{\n#if !defined(__ANDROID__)\n\tint\t\tcrashfd[2];\n',
+        'void Sys_PlatformInit( int argc, char *argv[] )\n{\n// OAGIN_ANDROID_JK2MV_NO_FORK\n#if !defined(__ANDROID__)\n\tint\t\tcrashfd[2];\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK")
     replace_once(platform, 'skip_crash:\n\tstruct sigaction act;\n',
-        'skip_crash:\n#endif\n\tstruct sigaction act;\n',
+        'skip_crash:\n#endif\n// OAGIN_ANDROID_JK2MV_NO_FORK_END\n\tstruct sigaction act;\n',
         "OAGIN_ANDROID_JK2MV_NO_FORK_END")
     replace_once(platform,
         '\tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);\n',
-        '''#if defined(__ANDROID__)
+        '''// OAGIN_ANDROID_JK2MV_MODULE_SONAME
+#if defined(__ANDROID__)
 \tCom_sprintf(filename, sizeof(filename), "lib%s.so", name);
 #else
 \tCom_sprintf(filename, sizeof(filename), "%s_" ARCH_STRING "." LIBRARY_EXTENSION, name);
@@ -292,6 +298,7 @@ endif()
     replace_once(platform,
         '\tif (!mvOverride) {\n\t\tpath = Cvar_VariableString("fs_basepath");\n',
         '''#if defined(__ANDROID__)
+\t// OAGIN_ANDROID_JK2MV_MODULE_LOAD
 \t// Android host preloads the native JK2MV menu module before SDL_main.
 \tlibHandle = dlopen(filename, RTLD_NOW);
 #else
@@ -300,12 +307,12 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_MODULE_LOAD")
     replace_once(platform,
         '\t}\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
-        '\t}\n#endif\n\n\tdllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
+        '\t}\n#endif\n// OAGIN_ANDROID_JK2MV_MODULE_LOAD_END\n\ndllEntry = (void (*)(intptr_t (*)(intptr_t,...))) dlsym(libHandle, "dllEntry");\n',
         "OAGIN_ANDROID_JK2MV_MODULE_LOAD_END")
 
     replace_once(client,
         '\tadd_executable(${MVDED} ${MVDEDFiles})\n',
-        '\tadd_executable(${MVDED} ${MVDEDFiles})\n\tif(ANDROID)\n\t\tset_property(TARGET ${MVDED} PROPERTY EXCLUDE_FROM_ALL TRUE)\n\tendif()\n',
+        '\t# OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED\n\tadd_executable(${MVDED} ${MVDEDFiles})\n\tif(ANDROID)\n\t\tset_property(TARGET ${MVDED} PROPERTY EXCLUDE_FROM_ALL TRUE)\n\tendif()\n',
         "OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED")
     markers = [
         (root, ["OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS", "OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
