@@ -6,9 +6,10 @@ on:
     branches: [main]
     paths:
       - '.oagin-engine-artifact-runs.json'
+      - '.github/workflows/android-arm64-package-verified.yml'
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -253,10 +254,71 @@ jobs:
           python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$READELF"
           python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
 
-      - name: Upload verified ARM64 APK
+      - name: Prepare versioned APK release asset
+        id: release_asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import shutil
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle").read_text(encoding="utf-8")
+          version = re.search(r"(?m)^\\s*versionName\\s+['\"]([^'\"]+)['\"]", gradle)
+          code = re.search(r"(?m)^\\s*versionCode\\s+(\\d+)", gradle)
+          if not version or not code:
+              raise SystemExit("Could not read app versionName/versionCode from app/build.gradle")
+          version_name = version.group(1)
+          if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version_name):
+              raise SystemExit(f"Unsafe or non-semantic app versionName: {version_name!r}")
+
+          source = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if not source.is_file() or source.stat().st_size == 0:
+              raise SystemExit(f"Verified APK is missing: {source}")
+
+          output_dir = Path("release-assets")
+          output_dir.mkdir(parents=True, exist_ok=True)
+          apk_name = f"OAgin-v{version_name}-Android-ARM64-debug.apk"
+          destination = output_dir / apk_name
+          shutil.copy2(source, destination)
+
+          digest = hashlib.sha256()
+          with destination.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          checksum = output_dir / f"{apk_name}.sha256"
+          checksum.write_text(f"{digest.hexdigest()}  {apk_name}\\n", encoding="ascii")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version_name={version_name}\\n")
+              output.write(f"version_code={code.group(1)}\\n")
+              output.write(f"apk_name={apk_name}\\n")
+          print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
+          PY
+
+      - name: Upload versioned APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OAgin-0.5.27-Android-ARM64-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug
+          path: |
+            release-assets/${{ steps.release_asset.outputs.apk_name }}
+            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.release_asset.outputs.version_name }}
+          name: OAgin ${{ steps.release_asset.outputs.version_name }}
+          generate_release_notes: true
+          files: |
+            release-assets/${{ steps.release_asset.outputs.apk_name }}
+            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
+          fail_on_unmatched_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
