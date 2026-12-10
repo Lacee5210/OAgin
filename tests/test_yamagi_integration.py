@@ -60,8 +60,10 @@ class YamagiIntegrationTests(unittest.TestCase):
                             for p in java_sources))
         activity = self.read("yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java")
         self.assertIn('{"YQ2S", "ref_gles3", "game", "yquake2"}', activity)
-        self.assertIn("onNativeMouse(0, MotionEvent.ACTION_MOVE", activity)
-        self.assertIn('addMouseButton(right, "FIRE", 1)', activity)
+        self.assertIn("onNativeMouse(buttonState, action, x, y, relative)", activity)
+        self.assertIn("config.fireMouseMask = 1;", activity)
+        self.assertIn("config.aimMouseMask = 2;", activity)
+        self.assertIn("OaginTouchControlsView.InputSink()", activity)
         relocator = self.read("tools/prepare_yamagi_android.py")
         self.assertIn("com.oagin.yamagi.sdl", relocator)
 
