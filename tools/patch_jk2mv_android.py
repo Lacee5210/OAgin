@@ -284,14 +284,14 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_MENU_OUTPUT")
 
     # ARM64 uses native MVSdk modules; do not cross-compile host QVM tools for Android.
-    replace_once(mvsdk_root,
-        '''if(NOT InMV)
-    option(BuildQVMs "Whether to create targets for building QVM files" ON)
-else()
-    set(BuildQVMs ON)
-endif()
-''',
-        '''if(NOT InMV)
+    # Upstream uses tabs for these option lines; match the block independent of indentation.
+    mvsdk_text = mvsdk_root.read_text(encoding="utf-8-sig")
+    if "OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS" not in mvsdk_text:
+        qvm_block = re.compile(
+            r'if\\(NOT InMV\\)\\s+option\\(BuildQVMs[^\\n]*\\)\\s+else\\(\\)\\s+'
+            r'set\\(BuildQVMs ON\\)\\s+endif\\(\\)'
+        )
+        qvm_replacement = """if(NOT InMV)
     option(BuildQVMs "Whether to create targets for building QVM files" ON)
 else()
     if(ANDROID)
@@ -300,7 +300,12 @@ else()
         set(BuildQVMs ON)
     endif()
 endif()
-''', "OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS")
+# OAGIN_ANDROID_JK2MV_DISABLE_CROSS_QVM_TOOLS
+"""
+        mvsdk_text, qvm_count = qvm_block.subn(qvm_replacement, mvsdk_text, count=1)
+        if qvm_count != 1:
+            raise RuntimeError(f"{mvsdk_root}: upstream BuildQVMs block changed")
+        mvsdk_root.write_text(mvsdk_text, encoding="utf-8")
 
     replace_once(mvsdk_root, "# Compiler defines / settings\n",
         '''# OAGIN_ANDROID_JK2MV_OUTPUT_DIRS
