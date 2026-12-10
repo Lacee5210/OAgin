@@ -46,16 +46,17 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertEqual(data.get('nativeBuildAbi'), 'arm64-v8a' if data.get('nativeBuildCompleted') or 'serioussam-runtime/' in relative or 'yamagi-runtime/' in relative else '')
                 self.assertIsInstance(data.get('nativeBuildCompleted'), bool)
 
-    def test_openjk_native_inventory_is_structurally_verified_but_device_test_pending(self):
+    def test_openjk_multiplayer_inventory_is_not_attested_before_native_build(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
-        self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
+        self.assertEqual(manifest['nativeBuildAbi'], '')
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
-        for library in manifest['nativeLibrariesExpected']:
-            path = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-            self.assertTrue(path.is_file(), library)
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
+        self.assertIn('libopenjk.so', manifest['nativeLibrariesExpected'])
+        self.assertIn('libjampgame.so', manifest['nativeLibrariesExpected'])
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_apk_packaging_restores_only_previous_runtime_payloads_without_overwriting_fresh_manifests(self):
         for workflow in (
