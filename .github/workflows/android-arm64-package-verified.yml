@@ -8,6 +8,8 @@ on:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
       - 'tests/**'
+      - 'app/src/**'
+      - 'app/build.gradle'
 
 permissions:
   contents: write
