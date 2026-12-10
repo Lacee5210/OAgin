@@ -360,10 +360,10 @@ jobs:
             mkdir -p "$(dirname "$current/$manifest")"
             cp -f "$previous/$manifest" "$current/$manifest"
           }
+          # GZDoom and OpenJK are freshly built in independent jobs and restored
+          # from commit-matched artifacts above. Never overlay them with older payloads.
           restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json
-          restore_previous_runtime gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json
           restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
-          restore_previous_runtime openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json
           for path in \
             fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
             gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \

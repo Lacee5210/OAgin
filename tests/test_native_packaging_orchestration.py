@@ -100,13 +100,11 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
             "name: Restore previous engine payloads and check all native modules", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', restore_step)
-        for module, manifest in (
-            ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
-            ("gzdoom-runtime", "src/main/assets/oagin-gzdoom-runtime.json"),
-            ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
-            ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
-        ):
-            self.assertIn(f"restore_previous_runtime {module} {manifest}", restore_step)
+        self.assertIn("restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json", restore_step)
+        self.assertIn("restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json", restore_step)
+        self.assertNotIn("restore_previous_runtime gzdoom-runtime", restore_step)
+        self.assertNotIn("restore_previous_runtime openjk-runtime", restore_step)
+        self.assertIn("Never overlay them with older payloads", restore_step)
 
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
