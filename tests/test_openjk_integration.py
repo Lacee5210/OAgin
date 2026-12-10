@@ -84,6 +84,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"libc++_shared.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', verifier)
         self.assertIn('EXTERNAL_LIBRARY_DIRS.get(engine, {}).get(name)', verifier)
 
+    def test_jedi_outcast_multiplayer_assets_are_found_outside_native_library_folder(self):
+        builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
+        self.assertIn('JK2MV_BUILD_ROOT="$(dirname "$CMAKE_OUT")"', builder)
+        self.assertIn('find "$JK2MV_BUILD_ROOT" -type f -path \'*/base/assetsmv.pk3\'', builder)
+        self.assertIn('find "$JK2MV_BUILD_ROOT" -type f -path \'*/base/assetsmv2.pk3\'', builder)
+        self.assertNotIn('find "$CMAKE_OUT" -type f -path \'*/base/assetsmv.pk3\'', builder)
+
     def test_jedi_outcast_multiplayer_manifest_attests_shared_cxx_runtime(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
         builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
