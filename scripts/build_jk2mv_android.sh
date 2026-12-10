@@ -7,6 +7,7 @@ SOURCE="$ROOT/openjk-runtime/src/main/jni/JK2MV"
 LIBDIR="$ROOT/openjk-runtime/src/main/jniLibs-jk2mv/arm64-v8a"
 ASSETDIR="$ROOT/openjk-runtime/src/main/assets/openjk/jk2mv/base"
 MANIFEST="$ROOT/openjk-runtime/src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json"
+SHARED_CXX="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"
 [[ -n "$CMAKE_OUT" && -d "$CMAKE_OUT" ]] || { echo "ERROR: JK2MV native output folder is missing." >&2; exit 2; }
 [[ -d "$SOURCE/.git" && -d "$SOURCE/src/mvsdk/.git" ]] || { echo "ERROR: pinned JK2MV/MVSdk sources are missing." >&2; exit 2; }
 
@@ -14,6 +15,9 @@ EXPECTED=(libjk2mvmp.so libjk2mvmenu.so)
 for name in "${EXPECTED[@]}"; do
   [[ -s "$CMAKE_OUT/$name" ]] || { echo "ERROR: JK2MV native target missing: $name" >&2; exit 3; }
 done
+# This shared library is built and verified by the parent OpenJK runtime, then
+# shared by both engines. Still include it in the JK2MV runtime provenance.
+[[ -s "$SHARED_CXX" ]] || { echo "ERROR: verified shared ARM64 libc++_shared.so is missing." >&2; exit 3; }
 
 ASSET_MV="$(find "$CMAKE_OUT" -type f -path '*/base/assetsmv.pk3' -print -quit)"
 ASSET_MV2="$(find "$(dirname "$CMAKE_OUT")" -type f -path '*/base/assetsmv2.pk3' -print -quit)"
@@ -25,12 +29,13 @@ for name in "${EXPECTED[@]}"; do cp -f "$CMAKE_OUT/$name" "$LIBDIR/$name"; done
 cp -f "$ASSET_MV" "$ASSETDIR/assetsmv.pk3"
 cp -f "$ASSET_MV2" "$ASSETDIR/assetsmv2.pk3"
 
-python3 - "$SOURCE" "$LIBDIR" "$ASSETDIR" "$MANIFEST" "$CMAKE_OUT" <<'PYVERIFY'
+python3 - "$SOURCE" "$LIBDIR" "$ASSETDIR" "$MANIFEST" "$CMAKE_OUT" "$SHARED_CXX" <<'PYVERIFY'
 import hashlib, json, os, re, struct, subprocess, sys
 from pathlib import Path
 
-source, libdir, assetdir, manifest_path, outdir = map(Path, sys.argv[1:])
+source, libdir, assetdir, manifest_path, outdir, shared_cxx = map(Path, sys.argv[1:])
 expected = {"libjk2mvmp.so", "libjk2mvmenu.so"}
+packaged_expected = expected | {"libc++_shared.so"}
 files = sorted(p for p in libdir.iterdir() if p.name.endswith(".so"))
 if {p.name for p in files} != expected or len(files) != 2:
     raise SystemExit("ERROR: JK2MV ARM64 JNI directory must contain exactly the client and menu libraries.")
@@ -97,16 +102,18 @@ def inspect(path):
                 deps.append(dep)
         return deps
 
+if not shared_cxx.is_file() or shared_cxx.is_symlink():
+    raise SystemExit("ERROR: verified shared libc++_shared.so is missing or not a regular file.")
 available = {p.name for p in outdir.glob("*.so")}
 available |= {p.name for p in libdir.glob("*.so")}
-available.add("libc++_shared.so")
+available.add(shared_cxx.name)
 system = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
     "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so",
     "libOpenSLES.so", "libaaudio.so", "libjnigraphics.so", "libnativewindow.so",
     "libsync.so", "libatomic.so", "libunwind.so", "libvulkan.so"
 }
-for path in files:
+for path in files + [shared_cxx]:
     deps = inspect(path)
     missing = sorted(set(deps) - available - system)
     if missing:
@@ -130,9 +137,11 @@ manifest = {
     "nativeBuildAbi": "arm64-v8a",
     "androidSdlHostVerified": False,
     "commercialGameDataBundled": False,
-    "nativeLibrariesExpected": sorted(expected),
-    "nativeLibrariesPackaged": sorted(expected),
-    "nativeLibrarySha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
+    "nativeLibrariesExpected": sorted(packaged_expected),
+    "nativeLibrariesPackaged": sorted(packaged_expected),
+    "nativeLibrarySha256": {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files + [shared_cxx]
+    },
     "runtimeAssetsExpected": sorted(assets),
     "runtimeAssetSha256": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in assets.items()},
     "engineAssets": [
