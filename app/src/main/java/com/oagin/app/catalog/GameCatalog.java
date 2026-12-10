@@ -56,7 +56,7 @@ public final class GameCatalog {
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk",
                 "Jedi Academy multiplayer data; base/assets0.pk3 through base/assets3.pk3 are required",
-                arr("base/assets0.pk3"), JEDI_MODS));
+                arr("base/assets0.pk3", "base/assets1.pk3", "base/assets2.pk3", "base/assets3.pk3"), JEDI_MODS));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
         GAMES = Collections.unmodifiableList(games);
     }
