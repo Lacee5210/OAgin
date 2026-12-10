@@ -14,6 +14,16 @@ def replace_once(path, old, new, marker):
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def replace_section(path, start_anchor, end_anchor, replacement, marker):
+    text = path.read_text(encoding="utf-8")
+    if marker in text:
+        return
+    start = text.find(start_anchor)
+    end = text.find(end_anchor, start + len(start_anchor))
+    if start < 0 or end < 0:
+        raise RuntimeError(f"{path}: upstream section changed; cannot replace {marker}")
+    path.write_text(text[:start] + replacement + text[end:], encoding="utf-8")
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, type=pathlib.Path)
@@ -207,25 +217,8 @@ endif()
 \tendif()
 ''', "OAGIN_ANDROID_JK2MV_SDL_AUDIO")
 
-    replace_once(client,
-        '''\t# SDL2
-\tif(UseInternalSDL2)
-\t\tset(MVMPLibraries ${MVMPLibraries}
-\t\t\t${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib
-\t\t\t${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib
-\t\t)
-\t\t
-\t\tset(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/SDL2/include")
-\telse()
-\t\tfind_package(SDL2)
-\t\tif(NOT SDL2_FOUND)
-\t\t\tmessage(FATAL_ERROR "libsdl2 dev files not found!")
-\t\tendif()
-\t\tset(MVMPIncludeDirs ${MVMPIncludeDirs} ${SDL2_INCLUDE_DIR})
-\t\tset(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
-\tendif()
-''',
-        '''\t# OAGIN_ANDROID_JK2MV_SDL
+    replace_section(client, "\t# SDL2\n", "\t# EAX\n",
+        """\t# OAGIN_ANDROID_JK2MV_SDL2_TARGETS
 \t# SDL2 is already supplied by OpenJK for Android.
 \tif(NOT OAGIN_ANDROID)
 \t\tif(UseInternalSDL2)
@@ -240,8 +233,7 @@ endif()
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
 \t\tendif()
 \tendif()
-''', "OAGIN_ANDROID_JK2MV_SDL2_TARGETS")
-
+""", "OAGIN_ANDROID_JK2MV_SDL2_TARGETS")
     replace_once(client,
         '\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
         '\t# OAGIN_ANDROID_JK2MV_SHARED_CLIENT\n\tif(OAGIN_ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
