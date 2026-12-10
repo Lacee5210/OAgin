@@ -47,7 +47,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DCMAKE_BUILD_TYPE=Release
 
 TARGETS="$(cmake --build "$TMP/build" --target help)"
-for target in openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla openjk jampgame cgame ui rd-vanilla; do
+for target in openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla openjk jampgame cgame ui rd-vanilla jk2mvmp jk2mvmenu; do
   grep -Fq "$target" <<<"$TARGETS" || { echo "ERROR: missing CMake target: $target" >&2; exit 3; }
 done
 for linkfile in \
@@ -61,7 +61,9 @@ for linkfile in \
   "$TMP/build/codemp/rd-vanilla/CMakeFiles/rd-vanilla.dir/link.txt" \
   "$TMP/build/codemp/game/CMakeFiles/jampgame.dir/link.txt" \
   "$TMP/build/codemp/cgame/CMakeFiles/cgame.dir/link.txt" \
-  "$TMP/build/codemp/ui/CMakeFiles/ui.dir/link.txt"; do
+  "$TMP/build/codemp/ui/CMakeFiles/ui.dir/link.txt" \
+  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt" \
+  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt"; do
   [[ -s "$linkfile" ]] || { echo "ERROR: CMake did not generate target link metadata: $linkfile" >&2; exit 4; }
   grep -Fq -- '-Wl,-z,max-page-size=16384' "$linkfile" || { echo "ERROR: target lacks the 16 KB linker flag: $linkfile" >&2; exit 4; }
   grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: target output is outside the OAgin native library directory: $linkfile" >&2; exit 4; }
@@ -74,7 +76,7 @@ grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does 
 VERSION_HEADER="$TMP/build/shared/qcommon/q_version.h"
 [[ -s "$VERSION_HEADER" ]] || { echo "ERROR: OpenJK version header was not generated." >&2; exit 5; }
 grep -Fq '#define GIT_TAG "archive-f68fcd6815f4"' "$VERSION_HEADER" || { echo "ERROR: archive source identity was not propagated into the engine version header." >&2; exit 5; }
-echo "PASS: OpenJK Android CMake graph contains Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP targets."
+echo "PASS: OpenJK and JK2MV Android CMake graphs contain Jedi Outcast SP/MP and Jedi Academy SP/MP targets."
 echo "PASS: generated target link metadata uses the OAgin native output directory and 16 KB linker flag."
 echo "PASS: SDL2 is emitted as the unique libOJK2.so SONAME."
 echo "PASS: source archive identity is embedded when Git metadata is unavailable."
