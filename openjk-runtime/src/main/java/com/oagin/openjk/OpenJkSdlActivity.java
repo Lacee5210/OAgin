@@ -77,7 +77,7 @@ public final class OpenJkSdlActivity extends SDLActivity {
         SDLActivity.nativeSetenv("HOME", getFilesDir().getAbsolutePath());
 
         if (mLayout != null) {
-            touchControls = new OpenJkTouchControls(this);
+            touchControls = new OpenJkTouchControls(this, "jka-mp".equals(getIntent().getStringExtra(EXTRA_GAME_ID)));
             mLayout.addView(touchControls,
                     new android.widget.RelativeLayout.LayoutParams(
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
