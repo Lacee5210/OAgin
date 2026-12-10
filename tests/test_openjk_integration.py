@@ -70,7 +70,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
         self.assertIn('OAGIN_ANDROID_JK2MV_SUBDIRECTORY', patcher)
-        self.assertIn('add_subdirectory("\\${OAGIN_JK2MV_SOURCE_DIR}"', patcher)
+        self.assertIn('add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}"', patcher)
         self.assertIn('jk2mvmp', verifier)
         self.assertIn('jk2mvmenu', verifier)
         self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt', verifier)
