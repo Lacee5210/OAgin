@@ -38,6 +38,9 @@ public final class Ioquake3LaunchPlanHarness {
         check(p.primaryPk3.isFile(), "Quake III pak0 was not selected");
         check(p.baseGamePk3 == null, "Quake III unexpectedly has a secondary base package");
         check(p.arguments.contains("baseq3"), "Quake III baseq3 argument missing");
+        check(hasPair(p.arguments, "com_basegame", "baseq3"), "Quake III standalone base selection missing");
+        check(hasPair(p.arguments, "com_hunkMegs", "256"), "Quake III hunk memory setting missing");
+        check(hasPair(p.arguments, "logfile", "2"), "Quake III startup log is not enabled");
         check(p.arguments.contains("1"), "GLES preference missing");
         f.close(); passed++;
     }
@@ -49,6 +52,7 @@ public final class Ioquake3LaunchPlanHarness {
         Ioquake3LaunchPlan p = f.launch(new File(f.data, "baseq3/pak0.pk3"), Collections.emptyList());
         check(p.baseGamePk3 != null && p.baseGamePk3.isFile(), "Team Arena base package missing");
         check(p.arguments.contains("missionpack"), "Team Arena missionpack argument missing");
+        check(hasPair(p.arguments, "com_basegame", "baseq3"), "Team Arena base game selection missing");
         f.close(); passed++;
     }
 
@@ -57,6 +61,14 @@ public final class Ioquake3LaunchPlanHarness {
         f.pk3("baseoa/pak0.pk3", BASE_VMS);
         Ioquake3LaunchPlan p = f.launch(null, Collections.emptyList());
         check(p.arguments.contains("baseoa"), "OpenArena baseoa argument missing");
+        check(hasPair(p.arguments, "com_basegame", "baseoa"), "OpenArena standalone com_basegame selection missing");
+        check(hasPair(p.arguments, "fs_basegame", "baseoa"), "OpenArena fs_basegame selection missing");
+        check(hasPair(p.arguments, "com_protocol", "71"), "OpenArena protocol 71 is missing");
+        check(hasPair(p.arguments, "com_legacyProtocol", "71"), "OpenArena legacy protocol 71 is missing");
+        check(hasPair(p.arguments, "com_hunkMegs", "256"), "OpenArena hunk memory setting missing");
+        check(hasPair(p.arguments, "com_zoneMegs", "64"), "OpenArena zone memory setting missing");
+        check(hasPair(p.arguments, "com_soundMegs", "32"), "OpenArena sound memory setting missing");
+        check(hasPair(p.arguments, "logfile", "2"), "OpenArena console logging is not enabled");
         check(p.primaryPk3.getParentFile().getName().equals("baseoa"), "OpenArena primary package resolved incorrectly");
         f.close(); passed++;
     }
@@ -129,6 +141,14 @@ public final class Ioquake3LaunchPlanHarness {
     private static String[] append(String[] first, String... rest) {
         List<String> all = new ArrayList<>(Arrays.asList(first)); all.addAll(Arrays.asList(rest));
         return all.toArray(new String[0]);
+    }
+
+    private static boolean hasPair(List<String> arguments, String name, String value) {
+        for (int i = 0; i + 2 < arguments.size(); i++) {
+            if ("+set".equals(arguments.get(i)) && name.equals(arguments.get(i + 1))
+                    && value.equals(arguments.get(i + 2))) return true;
+        }
+        return false;
     }
 
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
