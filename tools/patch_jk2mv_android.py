@@ -35,7 +35,8 @@ def main():
     glheader = source / "src/renderer/qgl.h"
     assets_cmake = source / "assets/CMakeLists.txt"
     required = [root, client, platform, entry, glheader, assets_cmake,
-                source / "src/mvsdk/code/ui/CMakeLists.txt"]
+                source / "src/mvsdk/code/ui/CMakeLists.txt",
+                source / "src/mvsdk/CMakeLists.txt"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
@@ -140,6 +141,40 @@ add_subdirectory(libs/mongoose)
         if count != 1:
             raise RuntimeError("JK2MV dependency section changed; refusing unsafe Android patch")
         root.write_text(text, encoding="utf-8")
+
+    # MVSdk's q3lcc/q3cpp/q3rcc/q3asm are build-time host tools. They
+    # must run on the GitHub runner, not be cross-compiled for Android ARM64.
+    mvsdk_root = source / "src/mvsdk/CMakeLists.txt"
+    replace_once(mvsdk_root,
+        'if(BuildQVMs)\n\tadd_subdirectory("tools")\nendif()\n',
+        '''# OAGIN_ANDROID_MVSDK_HOST_TOOLS
+if(BuildQVMs)
+  if(OAGIN_ANDROID)
+    if(NOT OAGIN_MVSDK_HOST_TOOLS_DIR)
+      message(FATAL_ERROR "OAgin Android requires native-host MVSdk tools; run scripts/build_jk2mv_host_tools.sh")
+    endif()
+    if(CMAKE_HOST_WIN32)
+      set(_oagin_host_executable_suffix ".exe")
+    else()
+      set(_oagin_host_executable_suffix "")
+    endif()
+    foreach(_oagin_vm_tool ${LCC} ${CPP} ${RCC} ${ASM})
+      set(_oagin_host_tool "${OAGIN_MVSDK_HOST_TOOLS_DIR}/${_oagin_vm_tool}${_oagin_host_executable_suffix}")
+      if(NOT EXISTS "${_oagin_host_tool}")
+        message(FATAL_ERROR "Missing native-host VM tool: ${_oagin_host_tool}")
+      endif()
+      add_executable(${_oagin_vm_tool} IMPORTED GLOBAL)
+      set_target_properties(${_oagin_vm_tool} PROPERTIES IMPORTED_LOCATION "${_oagin_host_tool}")
+    endforeach()
+    unset(_oagin_vm_tool)
+    unset(_oagin_host_tool)
+    unset(_oagin_host_executable_suffix)
+  else()
+    add_subdirectory("tools")
+  endif()
+endif()
+''',
+        "OAGIN_ANDROID_MVSDK_HOST_TOOLS")
 
     replace_once(root, 'set(MVMENU "jk2mvmenu_${Architecture}")\n',
         '''# OAGIN_ANDROID_JK2MV_MENU_NAME
@@ -317,6 +352,7 @@ endif()
         "OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED")
     markers = [
         (root, ["OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS", "OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
+        (source / "src/mvsdk/CMakeLists.txt", ["OAGIN_ANDROID_MVSDK_HOST_TOOLS"]),
         (client, ["OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED", "OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL2_TARGETS", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
         (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),

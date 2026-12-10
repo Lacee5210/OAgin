@@ -193,6 +193,52 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
                 'OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE')
             self.assertEqual(patched, source.read_text())
 
+    def test_jk2mv_qvm_tools_are_imported_from_native_host_build(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('OAGIN_ANDROID_MVSDK_HOST_TOOLS', patcher_source)
+        self.assertIn('add_executable(${_oagin_vm_tool} IMPORTED GLOBAL)', patcher_source)
+        self.assertIn('IMPORTED_LOCATION "${_oagin_host_tool}"', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_host_tool_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream = 'if(BuildQVMs)' + chr(10) + '\\tadd_subdirectory("tools")' + chr(10) + 'endif()' + chr(10)
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text(upstream)
+            replacement = (
+                '# OAGIN_ANDROID_MVSDK_HOST_TOOLS' + chr(10)
+                + 'if(BuildQVMs)' + chr(10)
+                + '  if(OAGIN_ANDROID)' + chr(10)
+                + '    if(NOT OAGIN_MVSDK_HOST_TOOLS_DIR)' + chr(10)
+                + '      message(FATAL_ERROR "missing host tools")' + chr(10)
+                + '    endif()' + chr(10)
+                + '    add_executable(q3lcc IMPORTED GLOBAL)' + chr(10)
+                + '  else()' + chr(10)
+                + '    add_subdirectory("tools")' + chr(10)
+                + '  endif()' + chr(10)
+                + 'endif()' + chr(10)
+            )
+            patcher.replace_once(cmake_file, upstream, replacement, 'OAGIN_ANDROID_MVSDK_HOST_TOOLS')
+            patched = cmake_file.read_text()
+            self.assertIn('add_executable(q3lcc IMPORTED GLOBAL)', patched)
+            self.assertIn('add_subdirectory("tools")', patched)
+            patcher.replace_once(cmake_file, upstream, replacement, 'OAGIN_ANDROID_MVSDK_HOST_TOOLS')
+            self.assertEqual(patched, cmake_file.read_text())
+
+        host_script = (ROOT / 'scripts/build_jk2mv_host_tools.sh').read_text()
+        for name in ('q3lcc', 'q3cpp', 'q3rcc', 'q3asm'):
+            self.assertIn(name, host_script)
+        self.assertIn('project(OAginJK2MVHostTools LANGUAGES C)', host_script)
+
+    def test_gradle_builds_jk2mv_host_tools_before_android_cmake(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn("tasks.register('buildJk2MvHostTools', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapJk2Mv', gradle)
+        self.assertIn('task.dependsOn bootstrapJk2Mv, buildJk2MvHostTools', gradle)
+        self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR', gradle)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

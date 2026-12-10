@@ -10,6 +10,8 @@ def openJkSource = file('src/main/jni/OpenJK')
 def jk2MvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
 def bootstrapJk2MvScript = rootProject.file('scripts/bootstrap_jk2mv_android.sh')
+def jk2MvHostToolsDir = file("${buildDir}/jk2mv-host-tools")
+def buildJk2MvHostToolsScript = rootProject.file('scripts/build_jk2mv_host_tools.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
 def sourceRevisionLabel = rawSourceRevision.startsWith('archive-sha256:')
@@ -70,10 +72,21 @@ def bootstrapJk2Mv = tasks.register('bootstrapJk2MvAndroid', Exec) {
     }
 }
 
-tasks.named('preBuild').configure { dependsOn bootstrapOpenJk, bootstrapJk2Mv }
+def buildJk2MvHostTools = tasks.register('buildJk2MvHostTools', Exec) {
+    group = 'openjk'
+    description = 'Builds MVSdk QVM compiler tools for the native build host, not Android ARM64.'
+    dependsOn bootstrapJk2Mv
+    workingDir rootProject.projectDir
+    def bashPath = getBashExecutable()
+    commandLine bashPath, buildJk2MvHostToolsScript.absolutePath,
+            '--source', new File(jk2MvSource, 'src/mvsdk').absolutePath,
+            '--output', jk2MvHostToolsDir.absolutePath
+}
+
+tasks.named('preBuild').configure { dependsOn bootstrapOpenJk, bootstrapJk2Mv, buildJk2MvHostTools }
 tasks.configureEach { task ->
     if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
-        task.dependsOn bootstrapJk2Mv
+        task.dependsOn bootstrapJk2Mv, buildJk2MvHostTools
     }
 }
 
@@ -92,6 +105,7 @@ android {
                         "-DOAGIN_SDL2_SOURCE_DIR=${sdl2Source.absolutePath}",
                         "-DOAGIN_GL4ES_SOURCE_DIR=${gl4esSource.absolutePath}",
                         "-DOAGIN_JK2MV_SOURCE_DIR=${jk2MvSource.absolutePath}",
+                        "-DOAGIN_MVSDK_HOST_TOOLS_DIR=${new File(jk2MvHostToolsDir, 'bin').absolutePath}",
                         "-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}",
                         '-DNOX11=ON', '-DGBM=OFF', '-DEGL_WRAPPER=OFF', '-DUSE_ANDROID_LOG=ON', '-DGLX_STUBS=ON'
                 cppFlags '-std=c++11'
