@@ -40,7 +40,7 @@ def main():
         '''option(BuildMVSDK "Whether to build and integrate the mvsdk modules" ON)
 
 # OAGIN_ANDROID_JK2MV_OPTIONS
-if(ANDROID)
+if(OAGIN_ANDROID)
   set(BuildPortableVersion ON CACHE BOOL "" FORCE)
   set(BuildMVMP ON CACHE BOOL "" FORCE)
   set(BuildMVDED ON CACHE BOOL "" FORCE)
@@ -58,7 +58,7 @@ endif()
     if "OAGIN_ANDROID_JK2MV_LIBRARIES" not in text:
         pattern = re.compile(r"# Libraries\nif\(UseInternalZLIB\).*?add_subdirectory\(libs/mongoose\)\n", re.S)
         replacement = '''# OAGIN_ANDROID_JK2MV_LIBRARIES
-if(ANDROID)
+if(OAGIN_ANDROID)
   # Reuse the already-configured OpenJK static dependency targets.
   set(ZLIB_FOUND TRUE)
   set(ZLIB_LIBRARIES bundled_zlib)
@@ -124,7 +124,7 @@ add_subdirectory(libs/mongoose)
 
     replace_once(root, 'set(MVMENU "jk2mvmenu_${Architecture}")\n',
         '''# OAGIN_ANDROID_JK2MV_MENU_NAME
-if(ANDROID)
+if(OAGIN_ANDROID)
   set(MVMENU "jk2mvmenu")
 else()
   set(MVMENU "jk2mvmenu_${Architecture}")
@@ -132,7 +132,7 @@ endif()
 ''', "OAGIN_ANDROID_JK2MV_MENU_NAME")
     replace_once(root, "# Compiler defines / settings\n",
         '''# OAGIN_ANDROID_JK2MV_LINK_FLAGS
-if(ANDROID)
+if(OAGIN_ANDROID)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
   set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
@@ -153,7 +153,7 @@ endif()
 \tset(MVMPLibraries ${MVMPLibraries} ${OPENGL_LIBRARIES})
 ''',
         '''\t# OAGIN_ANDROID_JK2MV_GLES
-\tif(ANDROID)
+\tif(OAGIN_ANDROID)
 \t\tif(NOT TARGET GL OR NOT TARGET SDL2)
 \t\t\tmessage(FATAL_ERROR "OpenJK GL4ES and SDL2 targets must be configured first.")
 \t\tendif()
@@ -189,7 +189,7 @@ endif()
 \tendif()
 ''',
         '''\t# OAGIN_ANDROID_JK2MV_SDL_AUDIO
-\tif(NOT ANDROID)
+\tif(NOT OAGIN_ANDROID)
 \t\tif(UseInternalOpenAL)
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${LIBDir}/OpenAL/lib/${Architecture}/OpenAL32.lib)
 \t\t\tset(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/OpenAL/include")
@@ -224,7 +224,7 @@ endif()
 ''',
         '''\t# OAGIN_ANDROID_JK2MV_SDL
 \t# SDL2 is already supplied by OpenJK for Android.
-\tif(NOT ANDROID)
+\tif(NOT OAGIN_ANDROID)
 \t\tif(UseInternalSDL2)
 \t\t\tset(MVMPLibraries ${MVMPLibraries} ${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib ${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib)
 \t\t\tset(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/SDL2/include")
@@ -241,14 +241,14 @@ endif()
 
     replace_once(client,
         '\tif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
-        '\t# OAGIN_ANDROID_JK2MV_SHARED_CLIENT\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
+        '\t# OAGIN_ANDROID_JK2MV_SHARED_CLIENT\n\tif(OAGIN_ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n\t\tadd_executable(${MVMP} WIN32 ${MVMPFiles})\n',
         "OAGIN_ANDROID_JK2MV_SHARED_CLIENT")
 
     replace_once(client,
         '\tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")\n',
         '''\t# OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT
 \tset_target_properties(${MVMP} PROPERTIES PROJECT_LABEL "jk2mvmp")
-\tif(ANDROID)
+\tif(OAGIN_ANDROID)
 \t\tset_target_properties(${MVMP} PROPERTIES OUTPUT_NAME "jk2mvmp" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
 \tendif()
@@ -257,7 +257,7 @@ endif()
     replace_once(client,
         '\tset_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files\n',
         '''\t# OAGIN_ANDROID_JK2MV_MENU_OUTPUT
-\tif(ANDROID)
+\tif(OAGIN_ANDROID)
 \t\tset_target_properties(${MVMENU} PROPERTIES OUTPUT_NAME "jk2mvmenu" PREFIX "lib" SUFFIX ".so"
 \t\t\tLIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
 \telse()
@@ -312,7 +312,7 @@ endif()
 
     replace_once(client,
         '\tadd_executable(${MVDED} ${MVDEDFiles})\n',
-        '\t# OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED\n\tadd_executable(${MVDED} ${MVDEDFiles})\n\tif(ANDROID)\n\t\tset_property(TARGET ${MVDED} PROPERTY EXCLUDE_FROM_ALL TRUE)\n\tendif()\n',
+        '\t# OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED\n\tadd_executable(${MVDED} ${MVDEDFiles})\n\tif(OAGIN_ANDROID)\n\t\tset_property(TARGET ${MVDED} PROPERTY EXCLUDE_FROM_ALL TRUE)\n\tendif()\n',
         "OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED")
     markers = [
         (root, ["OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS", "OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
