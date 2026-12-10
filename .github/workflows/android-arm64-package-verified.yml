@@ -228,8 +228,6 @@ jobs:
           from pathlib import Path
 
           manifest_path = Path("ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json")
-          source_path = Path("$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json")
-          # GitHub expression paths are resolved by the shell environment, not this Python literal.
           import os
           source_path = Path(os.environ["RUNNER_TEMP"]) / "oagin-source-metadata/oagin-ioquake3-runtime.json"
           source = json.loads(source_path.read_text(encoding="utf-8"))
@@ -255,7 +253,7 @@ jobs:
           digest = hashlib.sha256(pack.read_bytes()).hexdigest()
           if digest != artifact["androidSupportPackSha256"]:
               raise SystemExit("OpenArena Android support pak hash changed during artifact extraction.")
-          manifest_path.write_text(json.dumps(artifact, indent=2) + "\\n", encoding="utf-8")
+          manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
