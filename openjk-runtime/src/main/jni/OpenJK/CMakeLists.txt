@@ -62,12 +62,12 @@ option(BuildJK2SPRdVanilla "Whether to create projects for the jk2 sp renderer (
 
 # OAGIN_ANDROID_NATIVE_PORT_OPTIONS
 if(ANDROID)
-  set(BuildMPEngine OFF CACHE BOOL "" FORCE)
-  set(BuildMPRdVanilla OFF CACHE BOOL "" FORCE)
+  set(BuildMPEngine ON CACHE BOOL "" FORCE)
+  set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)
   set(BuildMPDed OFF CACHE BOOL "" FORCE)
-  set(BuildMPGame OFF CACHE BOOL "" FORCE)
-  set(BuildMPCGame OFF CACHE BOOL "" FORCE)
-  set(BuildMPUI OFF CACHE BOOL "" FORCE)
+  set(BuildMPGame ON CACHE BOOL "" FORCE)
+  set(BuildMPCGame ON CACHE BOOL "" FORCE)
+  set(BuildMPUI ON CACHE BOOL "" FORCE)
   set(BuildMPRend2 OFF CACHE BOOL "" FORCE)
   set(BuildSPEngine ON CACHE BOOL "" FORCE)
   set(BuildSPGame ON CACHE BOOL "" FORCE)
