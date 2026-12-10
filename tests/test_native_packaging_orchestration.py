@@ -121,6 +121,14 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("__cxa_thread_atexit_impl", helper)
         self.assertIn('hashes["libc++_shared.so"] = common_hash', helper)
 
+    def test_shared_cxx_unifier_handles_external_jk2mv_runtime_inputs(self):
+        helper = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('"Jedi Outcast MP": (', helper)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', helper)
+        self.assertIn('combined_actual_set = actual_set | external_set', helper)
+        self.assertIn('for library in files + external_paths:', helper)
+        self.assertIn('if "libc++_shared.so" in external_set:', helper)
+
     def test_shared_cxx_unification_runs_before_native_matrix_audit(self):
         builder = (ROOT / "scripts/build_all_arm64_runtimes.sh").read_text(encoding="utf-8")
         self.assertIn("python3 tools/unify_android_cxx_runtime.py --ndk", builder)
