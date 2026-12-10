@@ -7,6 +7,7 @@ on:
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
+      - 'tests/**'
 
 permissions:
   contents: write
