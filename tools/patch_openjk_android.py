@@ -86,6 +86,22 @@ if(GIT_TAG_ERROR AND NOT GIT_TAG_ERROR EQUAL 0)
 endif()
 ''', "OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY")
     inject_after(p, 'option(BuildJK2SPRdVanilla "Whether to create projects for the jk2 sp renderer (rdjosp-vanilla_x86.dll)" OFF)\n', f'''\n{MARKER}_OPTIONS\nif(ANDROID)\n  set(BuildMPEngine ON CACHE BOOL "" FORCE)\n  set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildMPDed OFF CACHE BOOL "" FORCE)\n  set(BuildMPGame ON CACHE BOOL "" FORCE)\n  set(BuildMPCGame ON CACHE BOOL "" FORCE)\n  set(BuildMPUI ON CACHE BOOL "" FORCE)\n  set(BuildMPRend2 OFF CACHE BOOL "" FORCE)\n  set(BuildSPEngine ON CACHE BOOL "" FORCE)\n  set(BuildSPGame ON CACHE BOOL "" FORCE)\n  set(BuildSPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPEngine ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPGame ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildTests OFF CACHE BOOL "" FORCE)\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OPTIONS")
+    # Migrate an existing SP-only Android option block to include the JKA MP client.
+    replace_once(p, 'set(BuildMPEngine OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPEngine ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_OPTION")
+    replace_once(p, 'set(BuildMPRdVanilla OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_OPTION")
+    replace_once(p, 'set(BuildMPGame OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPGame ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_GAME_OPTION")
+    replace_once(p, 'set(BuildMPCGame OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPCGame ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_CGAME_OPTION")
+    replace_once(p, 'set(BuildMPUI OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPUI ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_UI_OPTION")
     inject_after(p, 'option(UseInternalSDL2   "If set, use bundled SDL2."    ${UseInternalSDL2Default})\n', f'''\n{MARKER}_DEPS\nif(ANDROID)\n  set(UseInternalSDL2 OFF CACHE BOOL "Use SDL2 supplied by OAgin Android host" FORCE)\n  set(UseInternalOpenAL OFF CACHE BOOL "Use software mixer on Android" FORCE)\n  set(UseInternalZlib ON CACHE BOOL "Use bundled zlib" FORCE)\n  set(UseInternalPNG ON CACHE BOOL "Use bundled libpng" FORCE)\n  set(UseInternalJPEG ON CACHE BOOL "Use bundled libjpeg" FORCE)\n  if(NOT OAGIN_SDL2_SOURCE_DIR OR NOT EXISTS "${{OAGIN_SDL2_SOURCE_DIR}}/CMakeLists.txt")\n    message(FATAL_ERROR "OAgin Android requires SDL2 source; run scripts/bootstrap_openjk_android_dependencies.sh")\n  endif()\n  if(NOT OAGIN_GL4ES_SOURCE_DIR OR NOT EXISTS "${{OAGIN_GL4ES_SOURCE_DIR}}/CMakeLists.txt")\n    message(FATAL_ERROR "OAgin Android requires GL4ES source; run scripts/bootstrap_openjk_android_dependencies.sh")\n  endif()\n  set(SDL_SHARED ON CACHE BOOL "" FORCE)\n  set(SDL_STATIC OFF CACHE BOOL "" FORCE)\n  set(SDL_TEST OFF CACHE BOOL "" FORCE)\n  set(SDL_TESTS OFF CACHE BOOL "" FORCE)\n  set(SDL_INSTALL OFF CACHE BOOL "" FORCE)\n  add_subdirectory("${{OAGIN_SDL2_SOURCE_DIR}}" "${{CMAKE_BINARY_DIR}}/oagin-sdl2")\n  # OAgin namespace: avoid colliding with Xash3D/GZDoom's independently built SDL JNI ports.
   if(NOT TARGET SDL2)
     message(FATAL_ERROR "OAgin Android SDL source did not define the SDL2 shared-library target")
