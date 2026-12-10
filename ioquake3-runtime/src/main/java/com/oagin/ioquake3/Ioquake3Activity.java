@@ -39,7 +39,7 @@ public final class Ioquake3Activity extends SDLActivity {
         }
         String[] safe = supplied.clone();
         for (String arg : safe) {
-            if (arg == null || arg.length() > 4096 || arg.indexOf('\\0') >= 0) {
+            if (arg == null || arg.length() > 4096 || arg.indexOf('\0') >= 0) {
                 Log.e(TAG, "Launch arguments contain an invalid value.");
                 return new String[0];
             }
