@@ -43,6 +43,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
   -DOAGIN_JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
+  -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
   -DSystemProcessor=arm64 \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
