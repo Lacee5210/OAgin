@@ -67,6 +67,7 @@ fi
 EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
   libjospgame.so librdjosp-vanilla.so libopenjo_sp.so
+  libjampgame.so libcgame.so libui.so librd-vanilla.so libopenjk.so
 )
 
 CMAKE_OUT=""
@@ -80,18 +81,18 @@ while IFS= read -r candidate; do
     CMAKE_OUT="$candidate"
   fi
 done < <(find "$ROOT/openjk-runtime/.cxx" "$ROOT/openjk-runtime/build" -type d -name oagin-native-libs -print 2>/dev/null | sort)
-[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all eight OpenJK/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
+[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all thirteen OpenJK SP/MP/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
 
 LIBCXX="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit 2>/dev/null)"
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
 
-VERIFY_DIR="$TEMP_DIR/arm64-v8a"
+VERIFY_DIR="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a"
 mkdir -p "$VERIFY_DIR"
 for name in "${EXPECTED_ENGINE_LIBS[@]}"; do cp -f "$CMAKE_OUT/$name" "$VERIFY_DIR/$name"; done
 cp -f "$LIBCXX" "$VERIFY_DIR/libc++_shared.so"
 
-# This verifier performs ELF64/AArch64/ET_DYN checks, 16 KB PT_LOAD checks,
-# dependency-closure checks, exact library inventory checks and SHA-256 attestation.
+# Verify the exact files Gradle will package, not only an ephemeral CMake output.
+# This keeps the manifest hashes and the APK input directory byte-identical.
 echo "[OpenJK] Verifying native ELF output and recording provenance..."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
   bash scripts/verify_openjk_native.sh "$VERIFY_DIR"
@@ -108,4 +109,4 @@ bash scripts/verify_openjk_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.a
 echo
 echo "PASS: OAgin debug APK contains the provenance-verified OpenJK ARM64 runtime."
 echo "PENDING: the native libraries have not been tested on a physical Android device."
-echo "Install the APK, test Jedi Outcast and Jedi Academy separately, then record the device smoke-test attestation."
+echo "Install the APK, test Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP separately, then record the device smoke-test attestation."
