@@ -15,6 +15,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
@@ -32,12 +33,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertFalse(manifest['commercialGameDataBundled'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_launch_contract_has_separate_single_player_variants_and_disables_mods(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
@@ -46,8 +48,23 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"jka"', spec)
         self.assertIn('"jk2-sp"', spec)
         self.assertIn('"jka-sp"', spec)
+        self.assertIn('"jka-mp"', spec)
+        self.assertIn('base/assets3.pk3', plan)
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
+
+    def test_jedi_academy_multiplayer_has_its_own_preloaded_native_client(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jka-mp"', spec)
+        self.assertIn('"jka-mp"', plan)
+        self.assertIn('base/assets3.pk3', plan)
+        self.assertIn('assets3.pk3', gate)
+        self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
+        self.assertIn('jka-mp', catalog)
 
     def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -117,14 +134,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         expected = {
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so'
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+            'libc++_shared.so'
         }
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
@@ -133,14 +153,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("name -> \"**/${name}\"", gradle)
         self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
         self.assertIn('provenance-verified JNI bundle', gradle)
-        for library in manifest['nativeLibrariesExpected']:
-            with self.subTest(library=library):
-                binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-                self.assertIn(library, manifest['nativeLibrariesExpected'])
-                self.assertEqual(
-                    hashlib.sha256(binary.read_bytes()).hexdigest(),
-                    manifest['nativeLibrarySha256'][library],
-                )
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
 
@@ -346,6 +362,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Sys_LoadLibrary(libraryName)', patcher)
         self.assertIn('Android renderer module SONAME fallback', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', patcher)
         self.assertIn('if (!library) library = Sys_LoadLibrary(libraryName);', engine_source)
 
     def test_sp_game_loader_has_uncompressed_apk_soname_fallback(self):
@@ -368,6 +386,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'code/game/CMakeLists.txt', 'codeJK2/game/CMakeLists.txt',
             'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
             'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
+            'codemp/CMakeLists.txt', 'codemp/client/cl_main.cpp', 'codemp/rd-vanilla/CMakeLists.txt',
+            'codemp/rd-vanilla/qgl.h', 'codemp/game/CMakeLists.txt',
+            'codemp/cgame/CMakeLists.txt', 'codemp/ui/CMakeLists.txt',
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp) / 'OpenJK-master'
@@ -433,6 +454,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("'if (!library) library = Sys_LoadLibrary(libraryName);'", verifier)
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'", verifier)
         self.assertIn("'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);'", verifier)
+        self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'", verifier)
 
     def test_android_ndk_version_is_pinned_consistently_across_modules_and_build_script(self):
         required = "28.2.13676358"
