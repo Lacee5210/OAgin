@@ -266,6 +266,41 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR="$HOST_TOOLS_DIR/bin"', verifier)
         self.assertIn("outputs.files(['q3lcc', 'q3cpp', 'q3rcc', 'q3asm']", gradle)
 
+    def test_jk2mv_mongoose_include_path_uses_nested_project_directory(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('source / "libs/mongoose/CMakeLists.txt"', patcher_source)
+        self.assertIn('source / "libs/mongoose/include/mongoose.h"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE', patcher_source)
+        self.assertIn(
+            'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)',
+            patcher_source,
+        )
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_mongoose_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream = (
+            'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/libs/mongoose/include/ PARENT_SCOPE)'
+            + chr(10)
+        )
+        replacement = (
+            '# OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE' + chr(10)
+            + 'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text(upstream)
+            patcher.replace_once(
+                cmake_file, upstream.rstrip(chr(10)), replacement,
+                'OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE')
+            patched = cmake_file.read_text()
+            self.assertIn(replacement, patched)
+            patcher.replace_once(
+                cmake_file, upstream.rstrip(chr(10)), replacement,
+                'OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE')
+            self.assertEqual(patched, cmake_file.read_text())
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

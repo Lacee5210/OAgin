@@ -36,7 +36,9 @@ def main():
     assets_cmake = source / "assets/CMakeLists.txt"
     required = [root, client, platform, entry, glheader, assets_cmake,
                 source / "src/mvsdk/code/ui/CMakeLists.txt",
-                source / "src/mvsdk/CMakeLists.txt"]
+                source / "src/mvsdk/CMakeLists.txt",
+                source / "libs/mongoose/CMakeLists.txt",
+                source / "libs/mongoose/include/mongoose.h"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
@@ -47,6 +49,15 @@ def main():
         raise SystemExit(
             "OpenJK bundled Minizip header is missing: " + str(openjk_minizip_header)
         )
+    # Mongoose is a JK2MV-local dependency. Its upstream CMake file uses
+    # CMAKE_SOURCE_DIR, which points to the outer OpenJK root when nested.
+    # Use this directory's own include path so net_http.cpp finds mongoose.h.
+    mongoose_cmake = source / "libs/mongoose/CMakeLists.txt"
+    replace_once(mongoose_cmake,
+        'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/libs/mongoose/include/ PARENT_SCOPE)',
+        '# OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE\nset(MONGOOSE_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)',
+        "OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE")
+
     # This project is nested under OpenJK: root-relative paths must refer to JK2MV itself.
     root_text = root.read_text(encoding="utf-8")
     if "OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS" not in root_text:
@@ -361,6 +372,7 @@ endif()
     markers = [
         (root, ["OAGIN_ANDROID_JK2MV_CHILD_SOURCE_PATHS", "OAGIN_ANDROID_JK2MV_OPTIONS", "OAGIN_ANDROID_JK2MV_LIBRARIES", "OAGIN_ANDROID_JK2MV_MENU_NAME", "OAGIN_ANDROID_JK2MV_LINK_FLAGS"]),
         (source / "src/mvsdk/CMakeLists.txt", ["OAGIN_ANDROID_MVSDK_HOST_TOOLS"]),
+        (source / "libs/mongoose/CMakeLists.txt", ["OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE"]),
         (client, ["OAGIN_ANDROID_JK2MV_DEDICATED_EXCLUDED", "OAGIN_ANDROID_JK2MV_GLES", "OAGIN_ANDROID_JK2MV_SDL_AUDIO", "OAGIN_ANDROID_JK2MV_SDL2_TARGETS", "OAGIN_ANDROID_JK2MV_SHARED_CLIENT", "OAGIN_ANDROID_JK2MV_CLIENT_OUTPUT", "OAGIN_ANDROID_JK2MV_MENU_OUTPUT"]),
         (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),
