@@ -16,7 +16,7 @@ for name in "${EXPECTED[@]}"; do
 done
 
 ASSET_MV="$(find "$CMAKE_OUT" -type f -path '*/base/assetsmv.pk3' -print -quit)"
-ASSET_MV2="$(find "$CMAKE_OUT" -type f -path '*/base/assetsmv2.pk3' -print -quit)"
+ASSET_MV2="$(find "$(dirname "$CMAKE_OUT")" -type f -path '*/base/assetsmv2.pk3' -print -quit)"
 [[ -s "$ASSET_MV" ]] || { echo "ERROR: JK2MV runtime UI asset assetsMv.pk3 was not generated." >&2; exit 3; }
 [[ -s "$ASSET_MV2" ]] || { echo "ERROR: MVSdk compatibility asset assetsMv2.pk3 was not generated." >&2; exit 3; }
 
