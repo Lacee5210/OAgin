@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView brand = text("OAgin", 29, ORANGE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.27", 10, MUTED, true);
+        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.28", 10, MUTED, true);
         header.addView(version);
         root.addView(header);
 
@@ -1914,7 +1914,7 @@ public class MainActivity extends Activity {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
         LinearLayout about = card();
         about.addView(text("PLATFORM REQUIREMENTS", 11, ORANGE, true));
-        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.27", 13, TEXT, false));
+        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.28", 13, TEXT, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8); content.addView(about, lp);
 
         LinearLayout storageCard = card();
@@ -2348,27 +2348,153 @@ public class MainActivity extends Activity {
         return "No runtime status is registered for this engine.";
     }
 
+    private String runtimeDiagnosticsMessage(EngineAdapter engine) {
+        StringBuilder message = new StringBuilder(runtimeStatusMessage(engine));
+        List<String> blockers = java.util.Collections.emptyList();
+        List<String> warnings = java.util.Collections.emptyList();
+        if (engine instanceof GzdoomRuntimeAdapter) {
+            GzdoomRuntimeStatus status = ((GzdoomRuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
+        } else if (engine instanceof Ioquake3RuntimeAdapter) {
+            Ioquake3RuntimeStatus status = ((Ioquake3RuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
+        }
+        if (!blockers.isEmpty()) {
+            message.append("\n\nBlocking checks:");
+            for (int i = 0; i < blockers.size(); i++) {
+                message.append("\n").append(i + 1).append(". ").append(blockers.get(i));
+            }
+        }
+        if (!warnings.isEmpty()) {
+            message.append("\n\nWarnings:");
+            for (String warning : warnings) message.append("\n• ").append(warning);
+        }
+        return message.toString();
+    }
+
+    private void showRuntimeDiagnostics(EngineAdapter engine) {
+        if (engine == null) {
+            toast("No Android runtime is registered for this game.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Runtime diagnostics")
+                .setMessage(engine.displayName() + "\n\n" + runtimeDiagnosticsMessage(engine))
+                .setPositiveButton("CLOSE", null)
+                .show();
+    }
+
+    /**
+     * Starts the game's primary engine directly from its details dialog.
+     * A default profile is created only when the user has not created a profile
+     * for this game/engine yet. The normal runtime and game-data launch gates
+     * remain authoritative inside the existing engine-specific launch methods.
+     */
+    private void launchGameFromDetails(GameDefinition game) {
+        if (game == null) {
+            toast("The selected game is no longer available.");
+            return;
+        }
+        EngineAdapter engine = EngineRegistry.get(game.engineId);
+        if (engine == null) {
+            toast("No Android engine is registered for this game.");
+            return;
+        }
+        if (!engine.isRuntimeBundled()) {
+            showRuntimeDiagnostics(engine);
+            return;
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No unambiguous game-data signature is available. Import the game files and scan again.");
+            return;
+        }
+
+        JSONObject profile = null;
+        if (selectedProfileId != null) {
+            JSONObject selected = mods.profile(selectedProfileId);
+            if (selected != null
+                    && game.id.equals(selected.optString("gameId"))
+                    && engine.id().equals(selected.optString("engineId"))) {
+                profile = selected;
+            }
+        }
+        if (profile == null) {
+            JSONArray profiles = mods.profilesForGame(game.id);
+            for (int i = 0; i < profiles.length(); i++) {
+                JSONObject candidate = profiles.optJSONObject(i);
+                if (candidate != null && engine.id().equals(candidate.optString("engineId"))) {
+                    profile = candidate;
+                    break;
+                }
+            }
+        }
+        if (profile == null) {
+            try {
+                profile = mods.createProfile(game.id, "Default", engine.id());
+            } catch (JSONException e) {
+                toast("Could not create a default game profile: " + safeError(e.getMessage()));
+                return;
+            }
+        }
+        String profileId = profile.optString("id", "");
+        if (profileId.isEmpty()) {
+            toast("The game profile does not have a valid ID.");
+            return;
+        }
+
+        selectedGameId = game.id;
+        selectedEngineId = engine.id();
+        selectedProfileId = profileId;
+        if (engine instanceof GzdoomRuntimeAdapter) launchGzdoomProfile(game.id, profileId);
+        else if (engine instanceof FteqwRuntimeAdapter) launchFteqwProfile(game.id, profileId);
+        else if (engine instanceof Xash3dRuntimeAdapter) launchXash3dProfile(game.id, profileId);
+        else if (engine instanceof OpenJkRuntimeAdapter) launchOpenJkProfile(game.id, profileId);
+        else if (engine instanceof ChocolateDoomRuntimeAdapter) launchChocolateDoomProfile(game.id, profileId);
+        else if (engine instanceof UHexen2RuntimeAdapter) launchUHexen2Profile(game.id, profileId);
+        else if (engine instanceof SeriousSamRuntimeAdapter) launchSeriousSamProfile(game.id, profileId);
+        else if (engine instanceof QuakeSpasmRuntimeAdapter) launchQuakeSpasmProfile(game.id, profileId);
+        else if (engine instanceof Ioquake3RuntimeAdapter) launchIoquake3Profile(game.id, profileId);
+        else if (engine instanceof Dhewm3RuntimeAdapter) launchDhewm3Profile(game.id, profileId);
+        else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
+        else toast("Direct launch is not implemented for this engine yet.");
+    }
+
     private void showGameDetails(GameDefinition game) {
         boolean found = detectedGames.containsKey(game.id);
         EngineAdapter engine = EngineRegistry.get(game.engineId);
         String path = detectedGames.get(game.id);
         GameDetectionResult detection = detectionResults.get(game.id);
+        boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
-        boolean runtimeAvailable = engine.isRuntimeBundled();
+        boolean runtimeAvailable = engine != null && engine.isRuntimeBundled();
         String runtimeLabel = runtimeAvailable ? "Available and verified"
+                : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Engine adapter integrated; ARM64 runtime verification pending");
+                : "Engine adapter integrated; ARM64 runtime verification pending"));
+        String engineName = engine == null ? game.engineId : engine.displayName();
         String message = game.description + "\n\nData: " + dataStatus
-                + "\nEngine: " + engine.displayName() + "\nRuntime: " + runtimeLabel
+                + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nFilename detection is only a preliminary check. The engine must still validate game assets at launch.";
-        new AlertDialog.Builder(this).setTitle(game.title).setMessage(message)
-                .setPositiveButton("MOD PROFILES", (d, w) -> { selectedGameId = game.id; selectedProfileId = null; currentTab = "mods"; renderTab(); })
-                .setNeutralButton("RUNTIME INFO", (d, w) -> toast(runtimeStatusMessage(engine)))
-                .setNegativeButton("CLOSE", null).show();
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
+        if (runtimeAvailable && dataLaunchable) {
+            dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
+        } else {
+            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine));
+        }
+        dialog.setNeutralButton("MOD PROFILES", (d, w) -> {
+            selectedGameId = game.id;
+            selectedProfileId = null;
+            currentTab = "mods";
+            renderTab();
+        });
+        dialog.setNegativeButton("CLOSE", null).show();
     }
 
     private void createProfileDialog() {
