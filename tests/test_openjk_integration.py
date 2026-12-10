@@ -194,8 +194,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
+        shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
-        self.assertIn('void releaseAll()', controls)
+        self.assertIn('extends OaginTouchControlsView', controls)
+        self.assertIn('public void releaseAll()', shared)
         self.assertIn('if (touchControls != null) touchControls.releaseAll();', host)
         self.assertLess(host.index('touchControls.releaseAll();'), host.index('super.onPause();'))
 
