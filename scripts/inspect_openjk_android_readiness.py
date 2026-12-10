@@ -12,7 +12,9 @@ ARCHIVE_SHA = "f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295"
 PINNED_NDK_VERSION = "28.2.13676358"
 EXPECTED_LIBS = [
     "libOJK2.so", "libGL.so", "libjagame.so", "librdsp-vanilla.so", "libopenjk_sp.so",
-    "libjospgame.so", "librdjosp-vanilla.so", "libopenjo_sp.so", "libc++_shared.so",
+    "libjospgame.so", "librdjosp-vanilla.so", "libopenjo_sp.so",
+    "libjampgame.so", "libcgame.so", "libui.so", "librd-vanilla.so", "libopenjk.so",
+    "libc++_shared.so",
 ]
 
 
@@ -89,7 +91,7 @@ def inspect(project: Path, source: Path) -> dict:
     checks = {
         "upstream_openjk_source": (source / "code/CMakeLists.txt").is_file() and (source / "codeJK2").is_dir(),
         "android_cmake_patch": all(x in cmake for x in ("OAGIN_ANDROID_NATIVE_PORT_ROOT", "OAGIN_ANDROID_NATIVE_PORT_OPTIONS", "OAGIN_ANDROID_NATIVE_PORT_DEPS")),
-        "jedi_academy_and_outcast_shared_targets": all(x in cmake for x in ("openjk_sp", "openjo_sp")) and "add_library(${ProjectName} SHARED ${SPEngineFiles})" in engine_cmake,
+        "jedi_sp_and_mp_targets": all(x in cmake for x in ("openjk_sp", "openjo_sp", "openjk", "jampgame")) and "add_library(${ProjectName} SHARED ${SPEngineFiles})" in engine_cmake,
         "SDL2_android_activity_source": activity.is_file(),
         "SDL2_java_package_relocated_without_Xash_collision": imported_activity.is_file() and "package com.oagin.openjk.sdl;" in imported_activity.read_text(encoding="utf-8", errors="replace") and not (project / "openjk-runtime/src/main/java/org/libsdl/app/SDLActivity.java").exists(),
         "SDL_main_export_patch": "#include <SDL_main.h>" in sys_cpp,
