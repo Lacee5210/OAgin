@@ -86,7 +86,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('SHARED_SDL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so"', builder)
         self.assertIn('SHARED_GL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so"', builder)
         self.assertIn('SHARED_CXX="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', builder)
-        self.assertIn('packaged_expected = expected | {"libc++_shared.so"}', builder)
+        self.assertIn('packaged_expected = expected | {path.name for path in shared_runtime}', builder)
+        self.assertIn('shared_runtime = [shared_sdl, shared_gl, shared_cxx]', builder)
         self.assertIn('"nativeLibrarySha256":', builder)
         self.assertIn('"libc++_shared.so"', apk_verifier)
 
