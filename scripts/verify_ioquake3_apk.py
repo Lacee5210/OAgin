@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json"
 LIBDIR = ROOT / "ioquake3-runtime/src/main/jniLibs/arm64-v8a"
 ASSET_IN_APK = "assets/ioquake3/oagin-ioquake3-runtime.json"
-EXPECTED = {"libQ3SL.so", "libioquake3.so"}
+REQUIRED = {"libQ3SL.so", "libioquake3.so"}
+OPTIONAL_SHARED = {"libc++_shared.so"}
+ALLOWED = REQUIRED | OPTIONAL_SHARED
 
 
 def fail(message: str) -> None:
@@ -37,13 +39,15 @@ def main() -> int:
     if manifest.get("nativeBuildCompleted") is not True or manifest.get("native16kAligned") is not True:
         fail("ioquake3 manifest has not attested completed native/16 KB verification")
     if manifest.get("nativeBuildAbi") != "arm64-v8a": fail("ioquake3 manifest ABI is not arm64-v8a")
-    if set(manifest.get("nativeLibrariesExpected", [])) != EXPECTED:
+    expected = set(manifest.get("nativeLibrariesExpected", []))
+    packaged = set(manifest.get("nativeLibrariesPackaged", []))
+    if not REQUIRED.issubset(expected) or not expected.issubset(ALLOWED):
         fail("ioquake3 expected native inventory differs from the reviewed contract")
-    if set(manifest.get("nativeLibrariesPackaged", [])) != EXPECTED:
-        fail("ioquake3 packaged native inventory differs from the reviewed contract")
+    if packaged != expected:
+        fail("ioquake3 packaged native inventory differs from its manifest")
     hashes = manifest.get("nativeLibrarySha256", {})
-    if set(hashes) != EXPECTED: fail("ioquake3 native SHA-256 manifest is incomplete")
-    for name in EXPECTED:
+    if set(hashes) != expected: fail("ioquake3 native SHA-256 manifest is incomplete")
+    for name in expected:
         path = LIBDIR / name
         if not path.is_file(): fail(f"source ARM64 library is missing: {name}")
         if sha(path.read_bytes()) != hashes[name]: fail(f"source library hash mismatch: {name}")
@@ -59,8 +63,8 @@ def main() -> int:
         packed_manifest = json.loads(archive.read(ASSET_IN_APK).decode("utf-8"))
         if packed_manifest != manifest: fail("APK ioquake3 provenance asset differs from source manifest")
         actual = {Path(name).name for name in names if name.startswith("lib/arm64-v8a/") and name.endswith(".so")}
-        if not EXPECTED.issubset(actual): fail("APK is missing one or more ioquake3 native libraries")
-        for name in EXPECTED:
+        if not expected.issubset(actual): fail("APK is missing one or more ioquake3 native libraries")
+        for name in expected:
             packed_name = "lib/arm64-v8a/" + name
             if packed_name not in names: fail(f"APK is missing {packed_name}")
             if sha(archive.read(packed_name)) != hashes[name]: fail(f"APK native library hash mismatch: {name}")
