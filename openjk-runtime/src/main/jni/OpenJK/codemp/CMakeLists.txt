@@ -358,6 +358,7 @@ if(BuildMPEngine)
 	#    Dependencies
 
 	if(ANDROID)
+		# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_GL
 		set(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_GL4ES_SOURCE_DIR}/include)
 		set(MPEngineLibraries ${MPEngineLibraries} GL)
 	elseif (NOT WIN32)
@@ -385,6 +386,7 @@ if(BuildMPEngine)
 	endif()
 
 	if(ANDROID)
+		# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_SDL
 		set(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_SDL2_SOURCE_DIR}/include)
 		set(MPEngineLibraries ${MPEngineLibraries} SDL2)
 	elseif(UseInternalSDL2)
@@ -551,6 +553,7 @@ if(BuildMPEngine)
 			"${SharedDir}/sys/con_passive.cpp"
 			)
 	elseif(ANDROID)
+		# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_SYS
 		set(MPEngineSysFiles
 			${MPEngineSysFiles}
 			"${SharedDir}/sys/sys_unix.cpp"
@@ -578,6 +581,7 @@ if(BuildMPEngine)
 	endif(MakeApplicationBundles)
 
 	if(ANDROID)
+		# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_SHARED
 		add_library(${MPEngine} SHARED ${MPEngineFiles})
 	elseif(WIN32)
 		add_executable(${MPEngine} WIN32 ${MPEngineFiles})
@@ -602,6 +606,7 @@ if(BuildMPEngine)
 	endif(WIN32)
 
 	if(ANDROID)
+		# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_INSTALL
 		install(TARGETS ${MPEngine} LIBRARY DESTINATION . COMPONENT ${JKAMPClientComponent})
 	elseif(MakeApplicationBundles)
 		install(CODE "
@@ -633,6 +638,7 @@ if(BuildMPEngine)
 
 	set_target_properties(${MPEngine} PROPERTIES INCLUDE_DIRECTORIES "${MPEngineIncludeDirectories}")
 	set_target_properties(${MPEngine} PROPERTIES PROJECT_LABEL "MP Client")
+	# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK
 	target_link_libraries(${MPEngine} ${MPEngineLibraries})
 	# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK
 	if(ANDROID)
