@@ -69,7 +69,7 @@ def main():
     # SDL2 audio callback (sdl/sdl_sound.cpp), so keep OpenAL enabled only on
     # desktop; this avoids introducing an unbuilt OpenAL shared library.
     replace_once(sound_header,
-        "#define USE_OPENAL\\n",
+        "#define USE_OPENAL" + chr(10),
         """// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
 #if !defined(__ANDROID__)
 #define USE_OPENAL
