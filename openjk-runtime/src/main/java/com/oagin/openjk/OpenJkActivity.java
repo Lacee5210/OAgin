@@ -37,8 +37,8 @@ public final class OpenJkActivity extends Activity {
     private static String validate(Intent intent) {
         if (intent == null) return "Hiányzó indítási kérés.";
         String gameId = intent.getStringExtra(EXTRA_GAME_ID);
-        if (!"jko".equals(gameId) && !"jka".equals(gameId)) {
-            return "Ismeretlen játékazonosító. Csak Jedi Outcast és Jedi Academy indítható.";
+        if (!"jko".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
+            return "Ismeretlen játékazonosító. Jedi Outcast SP, Jedi Academy SP vagy Jedi Academy MP indítható.";
         }
         String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
         String baseValue = intent.getStringExtra(EXTRA_BASE_DIRECTORY);
