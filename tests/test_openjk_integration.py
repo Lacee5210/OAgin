@@ -116,7 +116,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
         self.assertIn('EXPECTED_GIT_TAG="$(git -C "$SOURCE" describe --tag 2>/dev/null)"', verifier)
         self.assertIn('EXPECTED_GIT_TAG="archive-f68fcd6815f4"', verifier)
-        self.assertIn('matches the pinned source identity', verifier)
+        self.assertIn('matches the Git tag or pinned archive fallback', verifier)
 
     def test_native_build_script_fails_closed_and_verifies_before_apk(self):
         script = (ROOT / 'scripts/build_openjk_android.sh').read_text()
