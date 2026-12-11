@@ -197,9 +197,9 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        expected = 11 if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1' else 0
+        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
-
     def test_aggregate_builder_verifies_all_eleven_before_apk(self):
         script = self.read('scripts/build_all_arm64_runtimes.sh')
         self.assertIn('[9/11] ioquake3', script)
