@@ -95,8 +95,8 @@ set(MPUIFiles ${MPUIFiles} ${MPUIRendererFiles})
 
 add_library(${MPUI} SHARED ${MPUIFiles})
 
-if(NOT MSVC)
-	# remove "lib" prefix for .so/.dylib files
+if(NOT MSVC AND NOT ANDROID)
+	# remove "lib" prefix for desktop .so/.dylib files; Android needs lib*.so
 	set_target_properties(${MPUI} PROPERTIES PREFIX "")
 endif()
 
