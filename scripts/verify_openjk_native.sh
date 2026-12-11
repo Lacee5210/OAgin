@@ -34,10 +34,21 @@ source_markers = {
     source / 'CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_OPTIONS',
         'OAGIN_ANDROID_NATIVE_PORT_DEPS', 'OAGIN_ANDROID_NATIVE_PORT_SDL_SONAME', 'openjk_sp', 'openjo_sp',
+        'set(BuildMPEngine ON CACHE BOOL "" FORCE)', 'set(MPEngine "openjk_mp")',
     ],
     source / 'code/CMakeLists.txt': [
         'add_library(${ProjectName} SHARED ${SPEngineFiles})',
         'OAGIN_ANDROID_NATIVE_PORT_ENGINE_LINK',
+    ],
+    source / 'codemp/CMakeLists.txt': [
+        'add_library(${MPEngine} SHARED ${MPEngineFiles})',
+        'OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK',
+    ],
+    source / 'codemp/rd-vanilla/CMakeLists.txt': [
+        '${OAGIN_GL4ES_SOURCE_DIR}/include', 'NOT ANDROID',
+    ],
+    source / 'codemp/client/cl_main.cpp': [
+        'OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD',
     ],
     source / 'shared/sys/sys_main.cpp': [
         '#include <SDL_main.h>', 'Sys_LoadAndroidNativeLibrary',
@@ -54,7 +65,8 @@ for path, markers in source_markers.items():
 
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-    'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so',
+    'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+    'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so',
 }
 files = sorted(p for p in root.iterdir() if p.name.endswith('.so'))
 names = {p.name for p in files}
