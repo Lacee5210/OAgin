@@ -142,8 +142,8 @@ set(MPCGameFiles ${MPCGameFiles} ${MPCGameG2Files})
 
 add_library(${MPCGame} SHARED ${MPCGameFiles})
 
-if(NOT MSVC)
-	# remove "lib" prefix for .so/.dylib files
+if(NOT MSVC AND NOT ANDROID)
+	# remove "lib" prefix for desktop .so/.dylib files; Android needs lib*.so
 	set_target_properties(${MPCGame} PROPERTIES PREFIX "")
 endif()
 
