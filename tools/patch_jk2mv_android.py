@@ -49,6 +49,13 @@ def main():
         raise SystemExit(
             "OpenJK bundled Minizip header is missing: " + str(openjk_minizip_header)
         )
+    # JK2MV reuses OpenJK's bundled libjpeg target on Android. Its public
+    # headers live in the nested include directory, not beside the library sources.
+    openjk_jpeg_header = source.parent / "OpenJK/lib/jpeg-9a/include/jpeglib.h"
+    if not openjk_jpeg_header.is_file():
+        raise SystemExit(
+            "OpenJK bundled JPEG header is missing: " + str(openjk_jpeg_header)
+        )
     # Mongoose is a JK2MV-local dependency. Its upstream CMake file uses
     # CMAKE_SOURCE_DIR, which points to the outer OpenJK root when nested.
     # Use this directory's own include path so net_http.cpp finds mongoose.h.
@@ -107,12 +114,12 @@ if(OAGIN_ANDROID)
   set(MINIZIP_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/lib/minizip/include/minizip")
   set(JPEG_FOUND TRUE)
   set(JPEG_LIBRARIES bundled_libjpeg)
-  set(JPEG_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a")
+  set(JPEG_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include")
   set(PNG_FOUND TRUE)
   set(PNG_LIBRARIES bundled_libpng)
   set(PNG_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
   set(GlobalDefines ${GlobalDefines} "INTERNAL_ZLIB" "INTERNAL_MINIZIP" "INTERNAL_JPEG" "INTERNAL_PNG")
-  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib" "${CMAKE_SOURCE_DIR}/lib/minizip/include/minizip" "${CMAKE_CURRENT_SOURCE_DIR}/libs/jpeg-9a" "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
+  include_directories("${CMAKE_CURRENT_SOURCE_DIR}/libs/zlib" "${CMAKE_SOURCE_DIR}/lib/minizip/include/minizip" "${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include" "${CMAKE_CURRENT_SOURCE_DIR}/libs/libpng")
 else()
   # Libraries
   if(UseInternalZLIB)
