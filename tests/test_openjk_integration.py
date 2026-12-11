@@ -137,7 +137,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         }
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         for library in expected:
-            self.assertIn("'" + library + "'", spec)
+            self.assertIn('"' + library + '"', spec)
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
