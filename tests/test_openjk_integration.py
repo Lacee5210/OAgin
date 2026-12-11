@@ -325,11 +325,11 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         spec.loader.exec_module(patcher)
         with tempfile.TemporaryDirectory() as tmp:
             sound_header = pathlib.Path(tmp) / 'snd_local.h'
-            sound_header.write_text('#define USE_OPENAL\\n')
+            sound_header.write_text('#define USE_OPENAL' + chr(10))
             for _ in range(2):
                 patcher.replace_once(
                     sound_header,
-                    '#define USE_OPENAL\\n',
+                    '#define USE_OPENAL' + chr(10),
                     '''// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
 #if !defined(__ANDROID__)
 #define USE_OPENAL
