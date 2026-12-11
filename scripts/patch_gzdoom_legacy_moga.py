@@ -37,13 +37,13 @@ def patch_runtime(touch_java_root: Path) -> None:
 
     control = replace_one(
         control,
-        r"^    fun onMogaKeyEvent\(event: com\\.bda\\.controller\\.KeyEvent, pad_version: Int\) \\{.*?^    \\}\\n\\n(?=    // event is kept)",
+        r"^    fun onMogaKeyEvent\(event: com\.bda\.controller\.KeyEvent, pad_version: Int\) \{.*?^    \}\n\n(?=    // event is kept)",
         "",
         "MOGA key-event handler",
     )
     control = replace_one(
         control,
-        r"^    // This is for Moga event\\n    fun onGenericMotionEvent\\(event: com\\.bda\\.controller\\.MotionEvent\\): Boolean \\{.*?^    \\}\\n\\n(?=    fun onGenericMotionEvent\\(event: GenericAxisValues\\))",
+        r"^    // This is for Moga event\n    fun onGenericMotionEvent\(event: com\.bda\.controller\.MotionEvent\): Boolean \{.*?^    \}\n\n(?=    fun onGenericMotionEvent\(event: GenericAxisValues\))",
         "",
         "MOGA motion-event overload",
     )
@@ -52,7 +52,7 @@ def patch_runtime(touch_java_root: Path) -> None:
     axes = axes_path.read_text(encoding="utf-8")
     axes = replace_one(
         axes,
-        r"^    fun setMogaValues\\(event: com\\.bda\\.controller\\.MotionEvent\\) \\{.*?^    \\}\\n",
+        r"^    fun setMogaValues\(event: com\.bda\.controller\.MotionEvent\) \{.*?^    \}\n",
         "",
         "MOGA axis adapter",
     )
