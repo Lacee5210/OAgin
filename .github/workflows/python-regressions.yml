@@ -8,6 +8,7 @@ on:
       - "app/src/**"
       - "ioquake3-runtime/src/**"
       - "app/build.gradle"
+      - "openjk-runtime/src/**"
       - "scripts/**"
       - "tools/**"
       - ".github/workflows/python-regressions.yml"
@@ -15,6 +16,7 @@ on:
     paths:
       - "tests/**"
       - "ioquake3-runtime/src/**"
+      - "openjk-runtime/src/**"
       - "scripts/**"
       - "tools/**"
       - ".github/workflows/python-regressions.yml"
