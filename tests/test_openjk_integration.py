@@ -313,6 +313,34 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         self.assertIn('set(PNG_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/lib/libpng/include")', patcher)
         self.assertIn('"${CMAKE_SOURCE_DIR}/lib/libpng/include"', patcher)
 
+    def test_jk2mv_uses_sdl_audio_instead_of_openal_on_android(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('source / "src/client/snd_local.h"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND', patcher_source)
+        self.assertIn('sdl/sdl_sound.cpp', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_patcher_audio', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        with tempfile.TemporaryDirectory() as tmp:
+            sound_header = pathlib.Path(tmp) / 'snd_local.h'
+            sound_header.write_text('#define USE_OPENAL\\n')
+            for _ in range(2):
+                patcher.replace_once(
+                    sound_header,
+                    '#define USE_OPENAL\\n',
+                    '''// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
+#if !defined(__ANDROID__)
+#define USE_OPENAL
+#endif
+''',
+                    'OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND')
+            patched = sound_header.read_text()
+            self.assertEqual(patched.count('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND'), 1)
+            self.assertEqual(patched.count('#define USE_OPENAL'), 1)
+            self.assertIn('#if !defined(__ANDROID__)', patched)
+
     def test_gzdoom_native_inventory_includes_prebuilt_sdl2_dependency(self):
         manifest = json.loads(
             (ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text()
