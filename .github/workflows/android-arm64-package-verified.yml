@@ -272,12 +272,6 @@ jobs:
           # Rebuild only OpenJK from source; every other engine remains a previously verified artifact.
           OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
 
-      - name: Run complete source regression suite after verified OpenJK native build
-        shell: bash
-        run: |
-          set -euo pipefail
-          OAGIN_REQUIRE_OPENJK_NATIVE=1 python3 -m unittest discover -s tests -v
-
       - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
         shell: bash
         run: |
@@ -308,6 +302,12 @@ jobs:
       - name: Attest complete ARM64 native-library SHA-256 inventories
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
+
+      - name: Run complete source regression suite after verified OpenJK native build
+        shell: bash
+        run: |
+          set -euo pipefail
+          OAGIN_REQUIRE_OPENJK_NATIVE=1 python3 -m unittest discover -s tests -v
 
       - name: Re-verify pinned GZDoom engine-only assets after native build
         shell: bash
