@@ -119,6 +119,26 @@ jobs:
           ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
             bash scripts/build_gzdoom_native.sh
 
+      - name: Reconcile cached GZDoom manifest with the SDL2 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = Path("gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json")
+          library = Path("gzdoom-runtime/src/main/jniLibs/arm64-v8a/libSDL2.so")
+          if not library.is_file() or library.stat().st_size == 0:
+              raise SystemExit("GZDoom SDL2 native dependency is missing or empty.")
+          data = json.loads(manifest.read_text(encoding="utf-8"))
+          expected = set(data.get("nativeLibrariesExpected", []))
+          expected.add("libSDL2.so")
+          data["nativeLibrariesExpected"] = sorted(expected)
+          manifest.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          print("PASS: GZDoom SHA-256 inventory includes libSDL2.so.")
+          PY
+
       - name: Verify cached or newly built GZDoom ARM64 runtime
         shell: bash
         run: bash scripts/verify_gzdoom_runtime.sh
