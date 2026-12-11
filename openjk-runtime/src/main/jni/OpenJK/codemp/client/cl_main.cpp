@@ -2425,6 +2425,7 @@ void CL_InitRef( void ) {
 	cl_renderer = Cvar_Get( "cl_renderer", DEFAULT_RENDER_LIBRARY, CVAR_ARCHIVE|CVAR_LATCH, "Which renderer library to use" );
 
 #if defined(__ANDROID__)
+	// OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD
 	Com_sprintf( dllName, sizeof( dllName ), "%s", cl_renderer->string );
 #else
 	Com_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
