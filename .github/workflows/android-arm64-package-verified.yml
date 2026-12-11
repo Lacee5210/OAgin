@@ -92,6 +92,15 @@ jobs:
           python3 -m compileall -q app scripts tools tests
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
+      - name: Run clean-source regression suite before restoring native artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          # These tests intentionally assert that source-control manifests are fail-closed.
+          # Run them before downloaded/build-generated .so files and attestation manifests
+          # are restored into the workspace; native outputs are verified separately below.
+          python3 -m unittest discover -s tests -v
+
       - name: Install Android SDK packaging tools and NDK 28.2
         shell: bash
         run: |
@@ -303,11 +312,6 @@ jobs:
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
 
-      - name: Run complete source regression suite after verified OpenJK native build
-        shell: bash
-        run: |
-          set -euo pipefail
-          OAGIN_REQUIRE_OPENJK_NATIVE=1 python3 -m unittest discover -s tests -v
 
       - name: Re-verify pinned GZDoom engine-only assets after native build
         shell: bash
