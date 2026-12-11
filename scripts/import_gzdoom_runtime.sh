@@ -101,6 +101,8 @@ for path in [*root.rglob('*.java'), *root.rglob('*.kt')]:
 print('GZDoom SDL Java loader namespace:', ', '.join(changed) if changed else 'upstream loader is native-Activity-only; native ELF SONAME will still be checked')
 PYSDLNAME
 copy_tree "$TOUCH_SOURCE/java" "$TOUCH/java"
+# Strip legacy MOGA SDK sources that are not shipped; retain standard Android input paths.
+python3 "$ROOT/scripts/patch_gzdoom_legacy_moga.py" "$TOUCH/java"
 rm -rf "$RUNTIME/java/com/msa/freedoom" "$RUNTIME/java/com/opentouchgaming/saffal"
 rm -rf "$RUNTIME/res" "$TOUCH/res" "$RUNTIME/jniLibs"
 [[ ! -d "$TOUCH_SOURCE/res" ]] || copy_tree "$TOUCH_SOURCE/res" "$TOUCH/res"
