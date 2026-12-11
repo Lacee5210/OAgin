@@ -1,3 +1,4 @@
+// OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS
 /*
 ===========================================================================
 Copyright (C) 1999 - 2005, Id Software, Inc.
