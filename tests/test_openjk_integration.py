@@ -318,6 +318,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         patcher_source = patcher_path.read_text()
         self.assertIn('source / "src/client/snd_local.h"', patcher_source)
         self.assertIn('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND', patcher_source)
+        self.assertIn('#if !defined(ANDROID) && !defined(__ANDROID__)', patcher_source)
         self.assertIn('sdl/sdl_sound.cpp', patcher_source)
 
         spec = importlib.util.spec_from_file_location('oagin_jk2mv_patcher_audio', patcher_path)
@@ -331,7 +332,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
                     sound_header,
                     '#define USE_OPENAL' + chr(10),
                     '''// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
-#if !defined(__ANDROID__)
+#if !defined(ANDROID) && !defined(__ANDROID__)
 #define USE_OPENAL
 #endif
 ''',
@@ -339,7 +340,7 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
             patched = sound_header.read_text()
             self.assertEqual(patched.count('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND'), 1)
             self.assertEqual(patched.count('#define USE_OPENAL'), 1)
-            self.assertIn('#if !defined(__ANDROID__)', patched)
+            self.assertIn('#if !defined(ANDROID) && !defined(__ANDROID__)', patched)
 
     def test_gzdoom_native_inventory_includes_prebuilt_sdl2_dependency(self):
         manifest = json.loads(
