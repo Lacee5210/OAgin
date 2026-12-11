@@ -105,9 +105,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         expected = 11 if require_native else 0
         self.assertIn(('PASS OpenJK:' if require_native else 'PENDING OpenJK:'), result.stdout)
+        status = 'PASS ' if require_native else 'PENDING '
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
-            self.assertIn('PENDING ' + engine + ':', result.stdout)
+            self.assertIn(status + engine + ':', result.stdout)
         self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
