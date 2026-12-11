@@ -50,7 +50,10 @@ GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 # very large, and a truncated Actions log hides the actual terminating error.
 OPENJK_BUILD_LOG="${OAGIN_OPENJK_BUILD_LOG:-$ROOT/openjk-native-build.log}"
 rm -f "$OPENJK_BUILD_LOG"
-echo "[OpenJK] Building ARM64 single-player engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
+echo "[OpenJK] Checking the Android CMake graph (Jedi Academy MP + both SP variants)..."
+PATH="$SDK_ROOT/cmake/3.22.1/bin:$PATH" bash scripts/verify_openjk_cmake_configure.sh
+
+echo "[OpenJK] Building ARM64 Jedi Academy multiplayer and both single-player engine/module sets with $GRADLE_WORKERS Gradle workers..."
 if bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug >"$OPENJK_BUILD_LOG" 2>&1; then
   echo "PASS: OpenJK Gradle/CMake native build completed."
   tail -n 35 "$OPENJK_BUILD_LOG"
@@ -67,6 +70,7 @@ fi
 EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
   libjospgame.so librdjosp-vanilla.so libopenjo_sp.so
+  libjampgame.so libcgame.so libui.so librd-vanilla.so libopenjk_mp.so
 )
 
 CMAKE_OUT=""
@@ -80,7 +84,7 @@ while IFS= read -r candidate; do
     CMAKE_OUT="$candidate"
   fi
 done < <(find "$ROOT/openjk-runtime/.cxx" "$ROOT/openjk-runtime/build" -type d -name oagin-native-libs -print 2>/dev/null | sort)
-[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all eight OpenJK/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
+[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all thirteen OpenJK/SDL2/GL4ES engine and module libraries. Inspect the Gradle/CMake error above."
 
 LIBCXX="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit 2>/dev/null)"
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
@@ -96,16 +100,24 @@ echo "[OpenJK] Verifying native ELF output and recording provenance..."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
   bash scripts/verify_openjk_native.sh "$VERIFY_DIR"
 
+# Install only after the complete native inventory, ABI, alignment and dependency closure pass.
+JNI_DIR="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a"
+mkdir -p "$JNI_DIR"
+for name in "${EXPECTED_ENGINE_LIBS[@]}" libc++_shared.so; do
+  cp -f "$VERIFY_DIR/$name" "$JNI_DIR/$name"
+done
+echo "[OpenJK] Updated the JNI payload with all verified SP and Jedi Academy MP libraries."
+
 if [[ "${OAGIN_SKIP_APK_BUILD:-0}" == "1" ]]; then
   echo "PASS: OpenJK ARM64 native libraries built and verified; application packaging was intentionally deferred."
   exit 0
 fi
 
 echo "[OpenJK] Packaging the OAgin debug APK with the verified native provenance..."
-bash ./gradlew --no-daemon :app:assembleDebug
+bash ./gradlew --no-daemon -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true :app:assembleDebug
 bash scripts/verify_openjk_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 echo
 echo "PASS: OAgin debug APK contains the provenance-verified OpenJK ARM64 runtime."
 echo "PENDING: the native libraries have not been tested on a physical Android device."
-echo "Install the APK, test Jedi Outcast and Jedi Academy separately, then record the device smoke-test attestation."
+echo "Install the APK, test Jedi Outcast SP and Jedi Academy SP/MP separately, including network discovery/connect, touch input, audio and suspend/resume, then record the device smoke-test attestation."
