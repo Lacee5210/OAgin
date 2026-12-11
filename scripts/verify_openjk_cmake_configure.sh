@@ -71,10 +71,18 @@ grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does 
 
 VERSION_HEADER="$TMP/build/shared/qcommon/q_version.h"
 [[ -s "$VERSION_HEADER" ]] || { echo "ERROR: OpenJK version header was not generated." >&2; exit 5; }
-grep -Fq '#define GIT_TAG "archive-f68fcd6815f4"' "$VERSION_HEADER" || { echo "ERROR: archive source identity was not propagated into the engine version header." >&2; exit 5; }
+if EXPECTED_GIT_TAG="$(git -C "$SOURCE" describe --tag 2>/dev/null)"; then
+  :
+else
+  EXPECTED_GIT_TAG="archive-f68fcd6815f4"
+fi
+grep -Fq "#define GIT_TAG \"$EXPECTED_GIT_TAG\"" "$VERSION_HEADER" || {
+  echo "ERROR: OpenJK version header does not match the pinned source identity ($EXPECTED_GIT_TAG)." >&2
+  exit 5
+}
 echo "PASS: OpenJK Android CMake graph contains the Jedi Academy MP client, game/cgame/UI modules, MP renderer and both SP variants."
 echo "PASS: generated target link metadata uses the OAgin native output directory and 16 KB linker flag."
 echo "PASS: SDL2 is emitted as the unique libOJK2.so SONAME."
-echo "PASS: source archive identity is embedded when Git metadata is unavailable."
+echo "PASS: source identity in the engine version header matches the Git tag or pinned archive fallback."
 echo "PASS: GL4ES GBM/KMSDRM pkg-config path is disabled for Android."
 echo "NOTE: this is a source configure/generate gate with stub SDL2/GL4ES targets; no native code was compiled."
