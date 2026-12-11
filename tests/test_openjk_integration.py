@@ -382,6 +382,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD', patcher)
         self.assertIn('if (!library) library = Sys_LoadLibrary(libraryName);', engine_source)
 
+    def test_android_mp3_decoder_excludes_linux_oss_soundcard_header(self):
+        source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/codemp/mp3code/towave.c').read_text()
+        patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER', patcher)
+        self.assertIn('#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif', source)
+
     def test_mp_legacy_vm_loader_resolves_preloaded_android_modules_by_soname(self):
         source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
         start = source.index('void *Sys_LoadLegacyGameDll(')

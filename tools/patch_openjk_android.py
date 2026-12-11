@@ -55,7 +55,7 @@ def main() -> None:
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
                 root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/rd-vanilla/qgl.h",
-                root / "codemp/game/CMakeLists.txt", root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt"]
+                root / "codemp/game/CMakeLists.txt", root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt", root / "codemp/mp3code/towave.c"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not an OpenJK source tree; missing: " + ", ".join(missing))
@@ -132,6 +132,9 @@ endif()
     p = root / "codeJK2/game/CMakeLists.txt"
     replace_once(p, '''if(NOT MSVC)\n\t# remove "lib" prefix for .so/.dylib files\n\tset_target_properties(${JK2SPGame} PROPERTIES PREFIX "")\nendif()\n''', '''if(NOT MSVC AND NOT ANDROID)\n\t# remove "lib" prefix for desktop .so/.dylib files; Android needs lib*.so\n\tset_target_properties(${JK2SPGame} PROPERTIES PREFIX "")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_JO_PREFIX")
 
+
+    p = root / "codemp/mp3code/towave.c"
+    replace_once(p, '''#ifdef __linux__\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n#include <fcntl.h>\n#include <errno.h>\n#endif''', '''#ifdef __linux__\n#include <sys/ioctl.h>\n#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif\n#include <fcntl.h>\n#include <errno.h>\n#endif''', "OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER")
 
     # OAGIN_ANDROID_NATIVE_PORT_JKA_MP
     p = root / "codemp/CMakeLists.txt"
@@ -262,6 +265,7 @@ void *WIN_GL_GetProcAddress( const char *proc )
     checks = {
         "top-level Android CMake options": (root / "CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_OPTIONS"),
         "Jedi Academy Android multiplayer options": (root / "CMakeLists.txt", "set(BuildMPEngine ON CACHE BOOL \"\" FORCE)"),
+        "Android MP3 decoder excludes OSS-only header": (root / "codemp/mp3code/towave.c", "OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER"),
         "Jedi Academy Android MP client shared library": (root / "codemp/CMakeLists.txt", "add_library(${MPEngine} SHARED ${MPEngineFiles})"),
         "Jedi Academy Android MP renderer OpenGL bridge": (root / "codemp/rd-vanilla/CMakeLists.txt", "${OAGIN_GL4ES_SOURCE_DIR}/include"),
         "Jedi Academy Android renderer SONAME": (root / "codemp/client/cl_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD"),
