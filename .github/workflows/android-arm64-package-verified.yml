@@ -11,6 +11,12 @@ on:
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
+      - 'openjk-runtime/src/**'
+      - 'tools/patch_openjk_android.py'
+      - 'scripts/build_openjk_android.sh'
+      - 'scripts/verify_openjk_native.sh'
+      - 'scripts/verify_openjk_apk.sh'
+      - 'scripts/verify_openjk_cmake_configure.sh'
       - 'scripts/import_gzdoom_runtime.sh'
       - 'scripts/patch_gzdoom_legacy_moga.py'
 
@@ -79,12 +85,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Run source regression suite before APK packaging
+      - name: Run source syntax checks before native builds
         shell: bash
         run: |
           set -euo pipefail
           python3 -m compileall -q app scripts tools tests
-          python3 -m unittest discover -s tests -v
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
       - name: Install Android SDK packaging tools and NDK 28.2
@@ -98,11 +103,12 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmake/3.22.1/bin" >> "$GITHUB_PATH"
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -258,6 +264,19 @@ jobs:
           manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
+
+      - name: Build and verify OpenJK ARM64 runtime (Jedi Academy MP + both SP variants)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Rebuild only OpenJK from source; every other engine remains a previously verified artifact.
+          OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
+
+      - name: Run complete source regression suite after verified OpenJK native build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -v
 
       - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
         shell: bash
