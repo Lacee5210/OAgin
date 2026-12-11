@@ -506,10 +506,16 @@ void *Sys_LoadLegacyGameDll( const char *name, VMMainProc **vmMain, SystemCallPr
 	void	*libHandle = NULL;
 	char	filename[MAX_OSPATH];
 
+#if defined(__ANDROID__)
+	// OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD
+	Com_sprintf(filename, sizeof(filename), "lib%s.so", name);
+	libHandle = Sys_LoadAndroidNativeLibrary(filename);
+#else
 	Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+#endif
 
 #if defined(_DEBUG)
-	libHandle = Sys_LoadLibrary( filename );
+	if (!libHandle) libHandle = Sys_LoadLibrary( filename );
 	if ( !libHandle )
 #endif
 	{

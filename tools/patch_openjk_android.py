@@ -171,6 +171,33 @@ endif()
 
     p = root / "shared/sys/sys_main.cpp"
     replace_once(p, '#include "sys_local.h"\n', '#include "sys_local.h"\n#if defined(__ANDROID__)\n#include <SDL_main.h>\n#endif\n', "OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN")
+    replace_once(p, '''void *Sys_LoadLegacyGameDll( const char *name, VMMainProc **vmMain, SystemCallProc *systemcalls )
+{
+	void	*libHandle = NULL;
+	char	filename[MAX_OSPATH];
+
+	Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+
+#if defined(_DEBUG)
+	libHandle = Sys_LoadLibrary( filename );
+	if ( !libHandle )
+#endif''', '''void *Sys_LoadLegacyGameDll( const char *name, VMMainProc **vmMain, SystemCallProc *systemcalls )
+{
+	void	*libHandle = NULL;
+	char	filename[MAX_OSPATH];
+
+#if defined(__ANDROID__)
+	// OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD
+	Com_sprintf(filename, sizeof(filename), "lib%s.so", name);
+	libHandle = Sys_LoadAndroidNativeLibrary(filename);
+#else
+	Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+#endif
+
+#if defined(_DEBUG)
+	if (!libHandle) libHandle = Sys_LoadLibrary( filename );
+	if ( !libHandle )
+#endif''', "OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD")
     marker = f'''\n#if defined(__ANDROID__)\n// OAGIN_ANDROID_NATIVE_PORT_LIBRARY_HELPER\nstatic void *Sys_LoadAndroidNativeLibrary(const char *requestedName)\n{{\n\tconst char *directory = getenv("OAGIN_OPENJK_NATIVE_LIB_DIR");\n\tif (!directory || !directory[0] || !requestedName || !requestedName[0]) return NULL;\n\tconst char *base = strrchr(requestedName, '/');\n\tbase = base ? base + 1 : requestedName;\n\tif (!base[0] || strstr(base, "..")) return NULL;\n\tfor (const char *p = base; *p; ++p)\n\t\tif (!( (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||\n\t\t       (*p >= '0' && *p <= '9') || *p == '_' || *p == '-' || *p == '+' || *p == '.')) return NULL;\n\tchar libraryName[MAX_QPATH];\n\tconst bool hasSo = strlen(base) >= 3 && !strcmp(base + strlen(base) - 3, ".so");\n\tif (!strncmp(base, "lib", 3)) Q_strncpyz(libraryName, base, sizeof(libraryName));\n\telse Com_sprintf(libraryName, sizeof(libraryName), "lib%s%s", base, hasSo ? "" : ".so");\n\tchar fullPath[MAX_OSPATH];\n\tCom_sprintf(fullPath, sizeof(fullPath), "%s/%s", directory, libraryName);\n\tvoid *library = Sys_LoadLibrary(fullPath);\n\t// With extractNativeLibs=false, Android may load directly from the APK.\n\t// SDLActivity already preloads these libraries, so also resolve by soname.\n\tif (!library) library = Sys_LoadLibrary(libraryName);\n\treturn library;\n}}\n#endif\n'''
     inject_before(p, 'void *Sys_LoadDll( const char *name, qboolean useSystemLib )\n{', marker, "OAGIN_ANDROID_NATIVE_PORT_LIBRARY_HELPER")
     inject_after(p, '\tif ( COM_CompareExtension( name, ".pk3" ) )\n\t{\n\t\tCom_Printf( S_COLOR_YELLOW "WARNING: Rejecting DLL named \\"%s\\"", name );\n\t\treturn NULL;\n\t}\n', '''\n// OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL\n#if defined(__ANDROID__)\n\tdllhandle = Sys_LoadAndroidNativeLibrary(name);\n\tif (dllhandle) return dllhandle;\n#endif\n''', "OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL")
@@ -244,6 +271,7 @@ void *WIN_GL_GetProcAddress( const char *proc )
         "Android OpenJK dynamic module lookup": (root / "shared/sys/sys_main.cpp", "Sys_LoadAndroidNativeLibrary"),
         "Android renderer module SONAME fallback": (root / "shared/sys/sys_main.cpp", "Sys_LoadLibrary(libraryName)"),
         "Android SP game module SONAME fallback": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK"),
+        "Android MP legacy cgame/UI/game module SONAME loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD"),
         "SDL Android native main export": (root / "shared/sys/sys_main.cpp", "#include <SDL_main.h>"),
         "GL4ES legacy OpenGL resolver": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER"),
     }

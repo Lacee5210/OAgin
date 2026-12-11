@@ -379,7 +379,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Sys_LoadLibrary(libraryName)', patcher)
         self.assertIn('Android renderer module SONAME fallback', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD', patcher)
         self.assertIn('if (!library) library = Sys_LoadLibrary(libraryName);', engine_source)
+
+    def test_mp_legacy_vm_loader_resolves_preloaded_android_modules_by_soname(self):
+        source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
+        start = source.index('void *Sys_LoadLegacyGameDll(')
+        end = source.index('void *Sys_LoadSPGameDll(', start)
+        body = source[start:end]
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD', body)
+        self.assertIn('Com_sprintf(filename, sizeof(filename), "lib%s.so", name);', body)
+        self.assertIn('libHandle = Sys_LoadAndroidNativeLibrary(filename);', body)
+        self.assertIn('if (!libHandle) libHandle = Sys_LoadLibrary( filename );', body)
 
     def test_sp_game_loader_has_uncompressed_apk_soname_fallback(self):
         source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
