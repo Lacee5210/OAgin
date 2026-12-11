@@ -71,7 +71,7 @@ def main():
     replace_once(sound_header,
         "#define USE_OPENAL" + chr(10),
         """// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
-#if !defined(__ANDROID__)
+#if !defined(ANDROID) && !defined(__ANDROID__)
 #define USE_OPENAL
 #endif
 """,
