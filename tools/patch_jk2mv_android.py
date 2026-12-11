@@ -34,11 +34,12 @@ def main():
     entry = source / "src/sys/sys_main.cpp"
     glheader = source / "src/renderer/qgl.h"
     assets_cmake = source / "assets/CMakeLists.txt"
+    sound_header = source / "src/client/snd_local.h"
     required = [root, client, platform, entry, glheader, assets_cmake,
                 source / "src/mvsdk/code/ui/CMakeLists.txt",
                 source / "src/mvsdk/CMakeLists.txt",
                 source / "libs/mongoose/CMakeLists.txt",
-                source / "libs/mongoose/include/mongoose.h"]
+                source / "libs/mongoose/include/mongoose.h", sound_header]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("JK2MV checkout or pinned MVSdk submodule incomplete: " + ", ".join(missing))
@@ -63,6 +64,18 @@ def main():
         raise SystemExit(
             "OpenJK bundled PNG header is missing: " + str(openjk_png_header)
         )
+
+    # JK2MV ships an unconditional OpenAL backend define. Android uses the
+    # SDL2 audio callback (sdl/sdl_sound.cpp), so keep OpenAL enabled only on
+    # desktop; this avoids introducing an unbuilt OpenAL shared library.
+    replace_once(sound_header,
+        "#define USE_OPENAL\\n",
+        """// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
+#if !defined(__ANDROID__)
+#define USE_OPENAL
+#endif
+""",
+        "OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND")
     # Mongoose is a JK2MV-local dependency. Its upstream CMake file uses
     # CMAKE_SOURCE_DIR, which points to the outer OpenJK root when nested.
     # Use this directory's own include path so net_http.cpp finds mongoose.h.
@@ -391,6 +404,7 @@ endif()
         (entry, ["OAGIN_ANDROID_JK2MV_SDL_MAIN"]),
         (platform, ["OAGIN_ANDROID_JK2MV_NO_FORK", "OAGIN_ANDROID_JK2MV_MODULE_SONAME", "OAGIN_ANDROID_JK2MV_MODULE_LOAD"]),
         (glheader, ["OAGIN_ANDROID_JK2MV_GL_HEADERS"]),
+        (sound_header, ["OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND"]),
     ]
     for path, expected in markers:
         text = path.read_text(encoding="utf-8")
