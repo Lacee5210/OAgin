@@ -2424,14 +2424,22 @@ void CL_InitRef( void ) {
 
 	cl_renderer = Cvar_Get( "cl_renderer", DEFAULT_RENDER_LIBRARY, CVAR_ARCHIVE|CVAR_LATCH, "Which renderer library to use" );
 
+#if defined(__ANDROID__)
+	Com_sprintf( dllName, sizeof( dllName ), "%s", cl_renderer->string );
+#else
 	Com_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
+#endif
 
 	if( !(rendererLib = Sys_LoadDll( dllName, qfalse )) && strcmp( cl_renderer->string, cl_renderer->resetString ) )
 	{
 		Com_Printf( "failed: trying to load fallback renderer\n" );
 		Cvar_ForceReset( "cl_renderer" );
 
+#if defined(__ANDROID__)
+		Com_sprintf( dllName, sizeof( dllName ), "%s", DEFAULT_RENDER_LIBRARY );
+#else
 		Com_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );
+#endif
 		rendererLib = Sys_LoadDll( dllName, qfalse );
 	}
 
