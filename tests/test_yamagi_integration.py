@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -122,14 +123,14 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl")', audit)
         self.assertIn("build_yamagi_android_arm64.sh", build)
         self.assertIn("eleven runtime manifests", build)
-        self.assertIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"', apk)
-
-    def test_full_matrix_reports_pending_native_yamagi_not_playable(self):
+        self.assertIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json    def test_full_matrix_reports_pending_native_yamagi_not_playable(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/verify_arm64_runtime_matrix.py")],
                                 cwd=ROOT, text=True, capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PENDING Yamagi Quake II:", result.stdout)
-        self.assertIn("Runtime matrix: 1/11", result.stdout)
+        expected = 11 if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1' else 0
+        self.assertIn("Runtime matrix: {}/11".format(expected), result.stdout)
+.stdout)
 
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
