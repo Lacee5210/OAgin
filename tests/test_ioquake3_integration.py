@@ -194,10 +194,12 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PENDING ioquake3:', result.stdout)
-        self.assertIn('PENDING dhewm3:', result.stdout)
-        self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        expected = 11 if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1' else 0
+        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
+        status = 'PASS ' if require_native else 'PENDING '
+        self.assertIn(status + 'ioquake3:', result.stdout)
+        self.assertIn(status + 'dhewm3:', result.stdout)
+        self.assertIn(status + 'Yamagi Quake II:', result.stdout)
+        expected = 11 if require_native else 0
         self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
     def test_aggregate_builder_verifies_all_eleven_before_apk(self):
