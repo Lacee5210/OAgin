@@ -1,3 +1,4 @@
+# OAGIN_ANDROID_NATIVE_PORT_MP_CGAME_PREFIX
 #============================================================================
 # Copyright (C) 2013 - 2018, OpenJK contributors
 #
