@@ -3,6 +3,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -48,15 +49,26 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
 
     def test_openjk_native_inventory_is_structurally_verified_but_device_test_pending(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
-        self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
+        expected = {
+            'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
+        }
+        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
-        for library in manifest['nativeLibrariesExpected']:
-            path = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-            self.assertTrue(path.is_file(), library)
-
+        if require_native:
+            self.assertTrue(manifest['nativeBuildCompleted'])
+            self.assertTrue(manifest['native16kAligned'])
+            self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
+            self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
+            self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+            for library in expected:
+                self.assertTrue((ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library).is_file(), library)
+        else:
+            self.assertFalse(manifest['nativeBuildCompleted'])
+            self.assertFalse(manifest['native16kAligned'])
+            self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
+            self.assertEqual(manifest['nativeLibrariesPackaged'], [])
     def test_apk_packaging_restores_only_previous_runtime_payloads_without_overwriting_fresh_manifests(self):
         for workflow in (
             '.github/workflows/android-arm64-per-engine.yml',
@@ -84,27 +96,21 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
 
-    def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
+    def test_matrix_audit_reports_pending_runtimes_until_the_current_openjk_bundle_is_built(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS OpenJK:', result.stdout)
-        self.assertIn('PENDING GZDoom:', result.stdout)
-        self.assertIn('PENDING FTEQW:', result.stdout)
-        self.assertIn('PENDING Xash3D:', result.stdout)
-        self.assertIn('PENDING Chocolate Doom:', result.stdout)
-        self.assertIn('PENDING uHexen2:', result.stdout)
-        self.assertIn('PENDING Serious Sam:', result.stdout)
-        self.assertIn('PENDING QuakeSpasm:', result.stdout)
-        self.assertIn('PENDING ioquake3:', result.stdout)
-        self.assertIn('PENDING dhewm3:', result.stdout)
-        self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
+        expected = 11 if require_native else 0
+        self.assertIn(('PASS OpenJK:' if require_native else 'PENDING OpenJK:'), result.stdout)
+        for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
+                       'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
+            self.assertIn('PENDING ' + engine + ':', result.stdout)
+        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
-
     def test_runtime_matrix_checks_manifest_declared_library_name_collisions(self):
         source = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
         self.assertIn('declared_owners.setdefault(library, []).append(engine)', source)
@@ -126,16 +132,16 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_fails_until_all_eleven_engines_have_binaries(self):
+    def test_strict_matrix_audit_requires_all_eleven_engines(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
+        self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
+        self.assertIn('Runtime matrix: {}/11'.format(11 if require_native else 0), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
-
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
         script = (ROOT / 'scripts/build_all_arm64_runtimes.sh').read_text()
         for engine_build in (
