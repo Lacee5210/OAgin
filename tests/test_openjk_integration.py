@@ -386,6 +386,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/codemp/mp3code/towave.c').read_text()
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER', source)
         self.assertIn('#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif', source)
 
     def test_mp_legacy_vm_loader_resolves_preloaded_android_modules_by_soname(self):

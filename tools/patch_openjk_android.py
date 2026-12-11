@@ -134,7 +134,7 @@ endif()
 
 
     p = root / "codemp/mp3code/towave.c"
-    replace_once(p, '''#ifdef __linux__\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n#include <fcntl.h>\n#include <errno.h>\n#endif''', '''#ifdef __linux__\n#include <sys/ioctl.h>\n#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif\n#include <fcntl.h>\n#include <errno.h>\n#endif''', "OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER")
+    replace_once(p, '''#ifdef __linux__\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n#include <fcntl.h>\n#include <errno.h>\n#endif''', '''#ifdef __linux__\n#include <sys/ioctl.h>\n/* OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER */\n#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif\n#include <fcntl.h>\n#include <errno.h>\n#endif''', "OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER")
 
     # OAGIN_ANDROID_NATIVE_PORT_JKA_MP
     p = root / "codemp/CMakeLists.txt"
