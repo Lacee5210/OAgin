@@ -307,6 +307,12 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
         self.assertIn('set(JPEG_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include")', patcher)
         self.assertIn('"${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include"', patcher)
 
+    def test_jk2mv_reuses_openjk_bundled_png_headers_for_android(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        self.assertIn('source.parent / "OpenJK/lib/libpng/include/png.h"', patcher)
+        self.assertIn('set(PNG_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/lib/libpng/include")', patcher)
+        self.assertIn('"${CMAKE_SOURCE_DIR}/lib/libpng/include"', patcher)
+
     def test_gzdoom_native_inventory_includes_prebuilt_sdl2_dependency(self):
         manifest = json.loads(
             (ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text()
