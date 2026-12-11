@@ -23,7 +23,7 @@ public final class OpenJkRuntimeAdapter implements EngineAdapter {
     public String runtimeStatus() { return status().summary(); }
 
     @Override public String id() { return OpenJkRuntimeSpec.ENGINE_ID; }
-    @Override public String displayName() { return "OpenJK (Jedi Outcast / Jedi Academy · Single Player)"; }
+    @Override public String displayName() { return "OpenJK (Jedi Outcast / Jedi Academy Single Player + Jedi Academy Multiplayer)"; }
     @Override public boolean isRuntimeBundled() { return status().ready; }
     @Override public List<String> supportedGames() { return OpenJkRuntimeSpec.SUPPORTED_GAMES; }
     @Override public List<String> supportedModExtensions() { return OpenJkRuntimeSpec.SUPPORTED_MOD_EXTENSIONS; }
