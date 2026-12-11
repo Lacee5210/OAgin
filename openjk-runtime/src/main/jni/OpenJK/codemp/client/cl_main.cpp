@@ -1,3 +1,4 @@
+// OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_FALLBACK
 /*
 ===========================================================================
 Copyright (C) 1999 - 2005, Id Software, Inc.
