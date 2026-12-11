@@ -15,6 +15,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk"', catalog)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
@@ -46,6 +47,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"jka"', spec)
         self.assertIn('"jk2-sp"', spec)
         self.assertIn('"jka-sp"', spec)
+        self.assertIn('"jka-mp"', spec)
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
 
@@ -84,6 +86,15 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('set(BuildSPEngine ON CACHE BOOL "" FORCE)', root_cmake)
         self.assertIn('set(SPEngine "openjk_sp")', root_cmake)
         self.assertIn('set(JK2SPEngine "openjo_sp")', root_cmake)
+        self.assertIn('set(BuildMPEngine ON CACHE BOOL "" FORCE)', root_cmake)
+        self.assertIn('set(MPEngine "openjk_mp")', root_cmake)
+        mp_cmake = (source / 'codemp/CMakeLists.txt').read_text()
+        mp_renderer = (source / 'codemp/rd-vanilla/CMakeLists.txt').read_text()
+        mp_client = (source / 'codemp/client/cl_main.cpp').read_text()
+        self.assertIn('add_library(${MPEngine} SHARED ${MPEngineFiles})', mp_cmake)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK', mp_cmake)
+        self.assertIn('OAGIN_GL4ES_SOURCE_DIR', mp_renderer)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD', mp_client)
         self.assertIn('add_library(${ProjectName} SHARED ${SPEngineFiles})', engine_cmake)
         self.assertIn('OAGIN_GL4ES_SOURCE_DIR', renderer_cmake)
         self.assertIn('Sys_LoadAndroidNativeLibrary', sys_main)
@@ -108,6 +119,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         script = (ROOT / 'scripts/build_openjk_android.sh').read_text()
         self.assertIn('Pinned Android NDK $NDK_VERSION_REQUIRED was not found', script)
         self.assertIn('externalNativeBuildDebug', script)
+        self.assertIn('verify_openjk_cmake_configure.sh', script)
+        self.assertIn('libopenjk_mp.so', script)
+        self.assertIn('JNI_DIR=', script)
         self.assertIn('verify_openjk_native.sh', script)
         self.assertIn('assembleDebug', script)
         self.assertIn('verify_openjk_apk.sh', script)
@@ -117,7 +131,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         expected = {
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so'
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
         }
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
         self.assertTrue(manifest['nativeBuildCompleted'])
@@ -186,10 +201,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         self.assertIn('new String[] {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"}', host)
         self.assertIn('new String[] {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"}', host)
+        self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"}', host)
         self.assertIn('System.mapLibraryName(libraries[libraries.length - 1])', host)
         for library in ('libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so',
                         'libopenjk_sp.so', 'libjospgame.so', 'librdjosp-vanilla.so',
-                        'libopenjo_sp.so', 'libc++_shared.so'):
+                        'libopenjo_sp.so', 'libjampgame.so', 'libcgame.so', 'libui.so',
+                        'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'):
             self.assertIn('"' + library + '"', spec)
 
     def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
@@ -461,14 +478,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_release_version_is_bumped_for_native_port_source(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn('versionCode 39', gradle)
-        self.assertIn("versionName '0.5.31'", gradle)
+        self.assertIn('versionCode 40', gradle)
+        self.assertIn("versionName '0.5.32'", gradle)
 
 
     def test_launcher_and_about_labels_match_current_app_version(self):
         source = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
-        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.31', source)
-        self.assertIn('App version: 0.5.31', source)
+        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.32', source)
+        self.assertIn('App version: 0.5.32', source)
         self.assertNotIn('v0.5.8', source)
         self.assertNotIn('App version: 0.5.8', source)
 
