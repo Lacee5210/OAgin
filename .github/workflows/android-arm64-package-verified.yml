@@ -11,6 +11,8 @@ on:
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
+      - 'scripts/import_gzdoom_runtime.sh'
+      - 'scripts/patch_gzdoom_legacy_moga.py'
 
 permissions:
   contents: write
