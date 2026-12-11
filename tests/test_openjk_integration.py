@@ -301,6 +301,21 @@ void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
                 'OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE')
             self.assertEqual(patched, cmake_file.read_text())
 
+    def test_jk2mv_reuses_openjk_bundled_jpeg_headers_for_android(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        self.assertIn('source.parent / "OpenJK/lib/jpeg-9a/include/jpeglib.h"', patcher)
+        self.assertIn('set(JPEG_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include")', patcher)
+        self.assertIn('"${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include"', patcher)
+
+    def test_gzdoom_native_inventory_includes_prebuilt_sdl2_dependency(self):
+        manifest = json.loads(
+            (ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text()
+        )
+        self.assertIn('libSDL2.so', manifest['nativeLibrariesExpected'])
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn('Reconcile cached GZDoom manifest with the SDL2 runtime', workflow)
+        self.assertIn('libSDL2.so', workflow)
+
     def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
         patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
         verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
