@@ -1,3 +1,5 @@
+# OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GL
+# OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_PREFIX
 #============================================================================
 # Copyright (C) 2013 - 2018, OpenJK contributors
 #
