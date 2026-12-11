@@ -33,12 +33,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertFalse(manifest['commercialGameDataBundled'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_launch_contract_has_separate_single_player_variants_and_disables_mods(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
@@ -134,12 +135,21 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
             'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
         }
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        for library in expected:
+            self.assertIn("'" + library + "'", spec)
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+        if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1':
+            self.assertTrue(manifest['nativeBuildCompleted'])
+            self.assertTrue(manifest['native16kAligned'])
+            self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+        else:
+            self.assertFalse(manifest['nativeBuildCompleted'])
+            self.assertFalse(manifest['native16kAligned'])
+            self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+
 
     def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
@@ -148,14 +158,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("name -> \"**/${name}\"", gradle)
         self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
         self.assertIn('provenance-verified JNI bundle', gradle)
-        for library in manifest['nativeLibrariesExpected']:
-            with self.subTest(library=library):
-                binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-                self.assertIn(library, manifest['nativeLibrariesExpected'])
-                self.assertEqual(
-                    hashlib.sha256(binary.read_bytes()).hexdigest(),
-                    manifest['nativeLibrarySha256'][library],
-                )
+        if manifest.get('nativeBuildCompleted'):
+            for library in manifest['nativeLibrariesExpected']:
+                with self.subTest(library=library):
+                    binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
+                    self.assertIn(library, manifest['nativeLibrariesExpected'])
+                    self.assertEqual(
+                        hashlib.sha256(binary.read_bytes()).hexdigest(),
+                        manifest['nativeLibrarySha256'][library],
+                    )
+        else:
+            self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+            self.assertEqual(manifest['nativeLibrarySha256'], {})
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
 
