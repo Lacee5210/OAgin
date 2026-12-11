@@ -357,7 +357,10 @@ if(BuildMPEngine)
 
 	#    Dependencies
 
-	if (NOT WIN32)
+	if(ANDROID)
+		set(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_GL4ES_SOURCE_DIR}/include)
+		set(MPEngineLibraries ${MPEngineLibraries} GL)
+	elseif (NOT WIN32)
 		# OpenGL
 		find_package(OpenGL REQUIRED)
 		set(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OPENGL_INCLUDE_DIR})
@@ -381,7 +384,10 @@ if(BuildMPEngine)
 		endif(UseInternalOpenAL)
 	endif()
 
-	if(UseInternalSDL2)
+	if(ANDROID)
+		set(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_SDL2_SOURCE_DIR}/include)
+		set(MPEngineLibraries ${MPEngineLibraries} SDL2)
+	elseif(UseInternalSDL2)
 		if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 			set(MPEngineLibraries
 				${MPEngineLibraries}
@@ -544,13 +550,19 @@ if(BuildMPEngine)
 			"${SharedDir}/sys/sys_win32.cpp"
 			"${SharedDir}/sys/con_passive.cpp"
 			)
-	else(WIN32)
+	elseif(ANDROID)
+		set(MPEngineSysFiles
+			${MPEngineSysFiles}
+			"${SharedDir}/sys/sys_unix.cpp"
+			"${SharedDir}/sys/con_passive.cpp"
+			)
+	else()
 		set(MPEngineSysFiles
 			${MPEngineSysFiles}
 			"${SharedDir}/sys/sys_unix.cpp"
 			"${SharedDir}/sys/con_tty.cpp"
 			)
-	endif(WIN32)
+	endif()
 
 	set(MPEngineFiles ${MPEngineFiles} ${MPEngineSysFiles})
 	source_group("sys" FILES ${MPEngineSysFiles})
@@ -565,7 +577,9 @@ if(BuildMPEngine)
 		set(MPEngineFiles ${MPEngineFiles} ${MPDir}/macosx/English.lproj/InfoPlist.strings)
 	endif(MakeApplicationBundles)
 
-	if(WIN32)
+	if(ANDROID)
+		add_library(${MPEngine} SHARED ${MPEngineFiles})
+	elseif(WIN32)
 		add_executable(${MPEngine} WIN32 ${MPEngineFiles})
 		if(UseInternalSDL2)
 			if(CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -587,7 +601,9 @@ if(BuildMPEngine)
 		endif(MakeApplicationBundles)
 	endif(WIN32)
 
-	if(MakeApplicationBundles)
+	if(ANDROID)
+		install(TARGETS ${MPEngine} LIBRARY DESTINATION . COMPONENT ${JKAMPClientComponent})
+	elseif(MakeApplicationBundles)
 		install(CODE "
 			include(BundleUtilities)
 			set(BU_CHMOD_BUNDLE_ITEMS ON)
@@ -618,6 +634,10 @@ if(BuildMPEngine)
 	set_target_properties(${MPEngine} PROPERTIES INCLUDE_DIRECTORIES "${MPEngineIncludeDirectories}")
 	set_target_properties(${MPEngine} PROPERTIES PROJECT_LABEL "MP Client")
 	target_link_libraries(${MPEngine} ${MPEngineLibraries})
+	# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK
+	if(ANDROID)
+		target_link_libraries(${MPEngine} android log EGL GLESv1_CM GLESv2 dl m)
+	endif()
 endif(BuildMPEngine)
 
 #        Dedicated Server (Engine) (jampded.exe)
