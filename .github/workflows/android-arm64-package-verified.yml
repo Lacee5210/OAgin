@@ -135,7 +135,7 @@ jobs:
           expected = set(data.get("nativeLibrariesExpected", []))
           expected.add("libSDL2.so")
           data["nativeLibrariesExpected"] = sorted(expected)
-          manifest.write_text(json.dumps(data, indent=2) + "\\n", encoding="utf-8")
+          manifest.write_text(json.dumps(data, indent=2) + chr(10), encoding="utf-8")
           print("PASS: GZDoom SHA-256 inventory includes libSDL2.so.")
           PY
 
