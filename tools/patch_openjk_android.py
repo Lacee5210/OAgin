@@ -54,7 +54,8 @@ def main() -> None:
                 root / "codeJK2/game/CMakeLists.txt", root / "shared/sys/sys_main.cpp",
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
-                root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/rd-vanilla/qgl.h"]
+                root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/rd-vanilla/qgl.h",
+                root / "codemp/game/CMakeLists.txt", root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not an OpenJK source tree; missing: " + ", ".join(missing))
@@ -158,7 +159,7 @@ endif()
     replace_once(p, '''#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n#\tinclude <GL/glx.h>\n''', '''#elif defined(__ANDROID__)\n#\tinclude <GL/gl.h>\n#elif defined( __linux__ )\n#\tinclude <GL/gl.h>\n#\tinclude <GL/glx.h>\n''', "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS")
 
     p = root / "codemp/client/cl_main.cpp"
-    replace_once(p, '''\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );\n''', '''#if defined(__ANDROID__)\n\tCom_sprintf( dllName, sizeof( dllName ), "%s", cl_renderer->string );\n#else\n\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );\n#endif\n''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD")
+    replace_once(p, '''\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );\n''', '''#if defined(__ANDROID__)\n\t// OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD\n\tCom_sprintf( dllName, sizeof( dllName ), "%s", cl_renderer->string );\n#else\n\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );\n#endif\n''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD")
     replace_once(p, '''\t\tCom_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );\n''', '''#if defined(__ANDROID__)\n\t\tCom_sprintf( dllName, sizeof( dllName ), "%s", DEFAULT_RENDER_LIBRARY );\n#else\n\t\tCom_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );\n#endif\n''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_FALLBACK")
 
     p = root / "code/client/cl_main.cpp"
