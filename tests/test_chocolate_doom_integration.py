@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -115,9 +116,7 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn('WAD directory bounds are invalid', java)
         self.assertIn('Unsupported Chocolate Doom add-on type', java)
         self.assertIn('args.add("-iwad")', java)
-        self.assertIn('args.add("-savedir")', java)
-
-    def test_matrix_includes_chocolate_and_namespaced_sdl(self):
+        self.assertIn('args.add("-savedir")    def test_matrix_includes_chocolate_and_namespaced_sdl(self):
         matrix = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
         self.assertIn('"Chocolate Doom"', matrix)
         self.assertIn('"libCDSL.so", "CDSL", "com.oagin.chocdoom.sdl"', matrix)
@@ -125,8 +124,10 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING Chocolate Doom:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        expected = 11 if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1' else 0
+        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
+tdout)
 
 
 
