@@ -39,10 +39,11 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: APK expected/packaged native-library inventories are invalid.')
     required_libs = {
         'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-        'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so',
+        'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+        'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so',
     }
     if set(expected) != required_libs or any(not re.fullmatch(r'lib[A-Za-z0-9_+.-]+\.so', n) for n in expected):
-        raise SystemExit('ERROR: APK provenance does not list the complete Jedi Outcast/Academy ARM64 runtime.')
+        raise SystemExit('ERROR: APK provenance does not list the complete Jedi Outcast/Academy SP and Jedi Academy MP ARM64 runtime.')
     apk_native = sorted(n.rsplit('/', 1)[-1] for n in names
                         if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
     if not set(expected).issubset(set(apk_native)):
@@ -74,11 +75,11 @@ with zipfile.ZipFile(apk) as zf:
                       b'Lcom/oagin/openjk/sdl/SDLActivity;'):
         if classname not in dex:
             raise SystemExit('ERROR: required SDL/OpenJK Android DEX class is missing: ' + classname.decode())
-print('PASS: APK contains both game variants, SDL2 host and touchscreen class.')
+print('PASS: APK contains Jedi Outcast SP, Jedi Academy SP/MP, SDL2 host and touchscreen class.')
 print('PASS: every packaged native library matches its provenance SHA-256.')
 print('PASS: no commercial Jedi PK3 game data is bundled.')
 if not data.get('androidSdlHostVerified', False):
-    print('PENDING: install and manually test both games, controls, audio and suspend/resume before release.')
+    print('PENDING: install and manually test Jedi Outcast SP, Jedi Academy SP/MP, networking, controls, audio and suspend/resume before release.')
 else:
     print('PASS: device smoke-test attestation is present.')
 PY
