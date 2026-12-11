@@ -39,10 +39,12 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: APK expected/packaged native-library inventories are invalid.')
     required_libs = {
         'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-        'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so',
+        'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+        'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+        'libc++_shared.so',
     }
     if set(expected) != required_libs or any(not re.fullmatch(r'lib[A-Za-z0-9_+.-]+\.so', n) for n in expected):
-        raise SystemExit('ERROR: APK provenance does not list the complete Jedi Outcast/Academy ARM64 runtime.')
+        raise SystemExit('ERROR: APK provenance does not list the complete Jedi Outcast/Academy SP and Jedi Academy MP ARM64 runtime.')
     apk_native = sorted(n.rsplit('/', 1)[-1] for n in names
                         if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
     if not set(expected).issubset(set(apk_native)):

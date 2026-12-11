@@ -8,7 +8,12 @@ cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 
 command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK CMake source check." >&2; exit 2; }
+bash "$ROOT/scripts/bootstrap_jk2mv_android.sh"
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
+HOST_TOOLS_DIR="$TMP/jk2mv-host-tools"
+bash "$ROOT/scripts/build_jk2mv_host_tools.sh" \
+  --source "$ROOT/openjk-runtime/src/main/jni/JK2MV/src/mvsdk" \
+  --output "$HOST_TOOLS_DIR"
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
 printf 'void oagin_stub_sdl(void) {}\\n' > "$TMP/stub.c"
@@ -41,11 +46,13 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_SDL2_SOURCE_DIR="$TMP/sdl2" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
+  -DOAGIN_JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
+  -DOAGIN_MVSDK_HOST_TOOLS_DIR="$HOST_TOOLS_DIR/bin" \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
 
 TARGETS="$(cmake --build "$TMP/build" --target help)"
-for target in openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla; do
+for target in openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla openjk jampgame cgame ui rd-vanilla jk2mvmp jk2mvmenu; do
   grep -Fq "$target" <<<"$TARGETS" || { echo "ERROR: missing CMake target: $target" >&2; exit 3; }
 done
 for linkfile in \
@@ -54,7 +61,14 @@ for linkfile in \
   "$TMP/build/code/game/CMakeFiles/jagame.dir/link.txt" \
   "$TMP/build/codeJK2/game/CMakeFiles/jospgame.dir/link.txt" \
   "$TMP/build/code/rd-vanilla/CMakeFiles/rdsp-vanilla.dir/link.txt" \
-  "$TMP/build/code/rd-vanilla/CMakeFiles/rdjosp-vanilla.dir/link.txt"; do
+  "$TMP/build/code/rd-vanilla/CMakeFiles/rdjosp-vanilla.dir/link.txt" \
+  "$TMP/build/codemp/CMakeFiles/openjk.dir/link.txt" \
+  "$TMP/build/codemp/rd-vanilla/CMakeFiles/rd-vanilla.dir/link.txt" \
+  "$TMP/build/codemp/game/CMakeFiles/jampgame.dir/link.txt" \
+  "$TMP/build/codemp/cgame/CMakeFiles/cgame.dir/link.txt" \
+  "$TMP/build/codemp/ui/CMakeFiles/ui.dir/link.txt" \
+  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt" \
+  "$TMP/build/oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt"; do
   [[ -s "$linkfile" ]] || { echo "ERROR: CMake did not generate target link metadata: $linkfile" >&2; exit 4; }
   grep -Fq -- '-Wl,-z,max-page-size=16384' "$linkfile" || { echo "ERROR: target lacks the 16 KB linker flag: $linkfile" >&2; exit 4; }
   grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: target output is outside the OAgin native library directory: $linkfile" >&2; exit 4; }
@@ -67,7 +81,7 @@ grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does 
 VERSION_HEADER="$TMP/build/shared/qcommon/q_version.h"
 [[ -s "$VERSION_HEADER" ]] || { echo "ERROR: OpenJK version header was not generated." >&2; exit 5; }
 grep -Fq '#define GIT_TAG "archive-f68fcd6815f4"' "$VERSION_HEADER" || { echo "ERROR: archive source identity was not propagated into the engine version header." >&2; exit 5; }
-echo "PASS: OpenJK Android CMake graph contains both SP engines, both game modules and both renderers."
+echo "PASS: OpenJK and JK2MV Android CMake graphs contain Jedi Outcast SP/MP and Jedi Academy SP/MP targets."
 echo "PASS: generated target link metadata uses the OAgin native output directory and 16 KB linker flag."
 echo "PASS: SDL2 is emitted as the unique libOJK2.so SONAME."
 echo "PASS: source archive identity is embedded when Git metadata is unavailable."

@@ -190,20 +190,20 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json', apk)
         self.assertIn('ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json', apk)
 
-    def test_runtime_matrix_counts_eleven_and_reports_pending_ioquake3_dhewm3_and_yamagi(self):
+    def test_runtime_matrix_counts_twelve_and_reports_pending_ioquake3_dhewm3_and_yamagi(self):
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
-    def test_aggregate_builder_verifies_all_eleven_before_apk(self):
+    def test_aggregate_builder_verifies_all_twelve_before_apk(self):
         script = self.read('scripts/build_all_arm64_runtimes.sh')
         self.assertIn('[9/11] ioquake3', script)
-        self.assertIn('all eleven runtime manifests', script)
+        self.assertIn('all twelve runtime manifests', script)
         self.assertLess(script.index('verify_arm64_runtime_matrix.py --require-all'), script.index(':app:assembleDebug'))
 
 
@@ -344,6 +344,38 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('SDLActivity.onNativeMouse(buttonState, action, x, y, relative)', controls)
         self.assertIn('int newlyReleased = before & ~targetState;', shared)
         self.assertIn('int newlyPressed = targetState & ~before;', shared)
+
+    def test_openarena_overlay_forwards_physical_mouse_and_keyboard_is_hidden_at_start(self):
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
+        sdl = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java')
+        manifest = self.read('ioquake3-runtime/src/main/AndroidManifest.xml')
+
+        self.assertIn('default boolean genericMotion(View view, MotionEvent event)', shared)
+        self.assertIn('default boolean mouseTouch(View view, MotionEvent event)', shared)
+        self.assertIn('sink.genericMotion(this, event)', shared)
+        self.assertIn('sink.mouseTouch(this, event)', shared)
+        self.assertIn('InputDevice.SOURCE_MOUSE_RELATIVE', shared)
+        self.assertIn('SDLActivity.onNativeGenericMotionEvent(view, event)', controls)
+        self.assertIn('SDLActivity.onNativeMouseTouchEvent(event)', controls)
+        self.assertIn('MotionEvent.ACTION_BUTTON_PRESS', sdl)
+        self.assertIn('MotionEvent.ACTION_BUTTON_RELEASE', sdl)
+        self.assertIn('listener.inRelativeMode()', sdl)
+        self.assertIn('stateAlwaysHidden|adjustNothing', manifest)
+        self.assertIn('SOFT_INPUT_STATE_ALWAYS_HIDDEN', sdl)
+
+    def test_fire_button_pointer_does_not_enter_the_camera_look_path(self):
+        shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
+        move_handler = shared.split('if (action == MotionEvent.ACTION_MOVE)', 1)[1].split(
+            'if (action == MotionEvent.ACTION_CANCEL)', 1)[0]
+        self.assertIn('state.role == ROLE_LOOK', move_handler)
+        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE', move_handler)
+        self.assertIn('if (role == ROLE_BUTTON) pressButton(id, button, x, y)', shared)
+        self.assertIn('if (state.role == ROLE_BUTTON) releaseButton(id, state.button, x, y)', shared)
+        self.assertIn('private int lookPointerId = -1;', shared)
+        self.assertIn('role = ROLE_IGNORED;', shared)
+        self.assertIn('sink.lookTouch(MotionEvent.ACTION_UP, x, y, 0f, 0f)', shared)
+        self.assertIn('lookPointerId = -1;', shared)
 
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')

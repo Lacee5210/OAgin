@@ -15,6 +15,12 @@ final class Ioquake3TouchControls extends OaginTouchControlsView {
             @Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
                 SDLActivity.onNativeMouse(buttonState, action, x, y, relative);
             }
+            @Override public boolean genericMotion(android.view.View view, android.view.MotionEvent event) {
+                return SDLActivity.onNativeGenericMotionEvent(view, event);
+            }
+            @Override public boolean mouseTouch(android.view.View view, android.view.MotionEvent event) {
+                return SDLActivity.onNativeMouseTouchEvent(event);
+            }
         });
     }
 

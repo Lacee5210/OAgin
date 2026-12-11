@@ -31,6 +31,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json',
             'xash3d-runtime/src/main/assets/xash/oagin-xash3d-runtime.json',
             'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json',
+            'openjk-runtime/src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json',
             'chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json',
             'uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json',
             'serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json',
@@ -46,16 +47,17 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertEqual(data.get('nativeBuildAbi'), 'arm64-v8a' if data.get('nativeBuildCompleted') or 'serioussam-runtime/' in relative or 'yamagi-runtime/' in relative else '')
                 self.assertIsInstance(data.get('nativeBuildCompleted'), bool)
 
-    def test_openjk_native_inventory_is_structurally_verified_but_device_test_pending(self):
+    def test_openjk_multiplayer_inventory_is_not_attested_before_native_build(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
-        self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
+        self.assertEqual(manifest['nativeBuildAbi'], '')
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
-        for library in manifest['nativeLibrariesExpected']:
-            path = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-            self.assertTrue(path.is_file(), library)
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
+        self.assertIn('libopenjk.so', manifest['nativeLibrariesExpected'])
+        self.assertIn('libjampgame.so', manifest['nativeLibrariesExpected'])
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_apk_packaging_restores_only_previous_runtime_payloads_without_overwriting_fresh_manifests(self):
         for workflow in (
@@ -71,12 +73,24 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-                for manifest in (
-                    'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
-                    'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
-                    'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
-                    'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
-                ):
+                if workflow.endswith('android-arm64-package-verified.yml'):
+                    # The verified package job restores fresh GZDoom/OpenJK artifacts
+                    # from dedicated jobs, so legacy snapshots must not overwrite them.
+                    previous_manifests = (
+                        'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
+                        'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                    )
+                    self.assertNotIn('restore_previous_runtime gzdoom-runtime', source)
+                    self.assertNotIn('restore_previous_runtime openjk-runtime', source)
+                    self.assertIn('Never overlay them with older payloads', source)
+                else:
+                    previous_manifests = (
+                        'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
+                        'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
+                        'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                        'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
+                    )
+                for manifest in previous_manifests:
                     self.assertIn(f'restore_previous_runtime {manifest}', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
@@ -84,13 +98,25 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
 
-    def test_matrix_audit_reports_ten_pending_engines_and_one_verified(self):
+    def test_jedi_outcast_mp_matrix_inventory_includes_shared_openjk_dependencies(self):
+        matrix = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
+        unifier = (ROOT / 'tools/unify_android_cxx_runtime.py').read_text()
+        attestor = (ROOT / 'scripts/attest_arm64_native_hashes.py').read_text()
+        self.assertIn('"external_libraries": ["libOJK2.so", "libGL.so", "libc++_shared.so"]', matrix)
+        self.assertIn('combined_names = actual_names | external_names', matrix)
+        self.assertIn('if path in actual_paths:', matrix)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', unifier)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', attestor)
+        self.assertIn('all_files = files + list(external_files)', attestor)
+
+    def test_matrix_audit_reports_openjk_pending_until_mp_runtime_is_built(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS OpenJK:', result.stdout)
+        self.assertIn('PENDING OpenJK:', result.stdout)
+        self.assertIn('PENDING Jedi Outcast MP:', result.stdout)
         self.assertIn('PENDING GZDoom:', result.stdout)
         self.assertIn('PENDING FTEQW:', result.stdout)
         self.assertIn('PENDING Xash3D:', result.stdout)
@@ -101,7 +127,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('PENDING ioquake3:', result.stdout)
         self.assertIn('PENDING dhewm3:', result.stdout)
         self.assertIn('PENDING Yamagi Quake II:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
@@ -112,27 +138,28 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('CONFLICT declared native basename', source)
         self.assertIn('native-library basename collisions in declared inventories', source)
         self.assertIn('declared_ready.setdefault(library, []).append(completed and aligned and abi)', source)
-        self.assertIn('DEFER libc++_shared.so declaration identity check until all owning runtimes are verified', source)
+        self.assertIn('shared_runtime_names = {"libc++_shared.so", "libOJK2.so", "libGL.so"}', source)
+        self.assertIn('DEFER {name} declaration identity check until all owning runtimes are verified', source)
 
     def test_runtime_matrix_defers_libcxx_binary_collision_until_all_owners_are_ready(self):
         source = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
-        self.assertIn('if name == "libc++_shared.so":', source)
+        self.assertIn('if name in {"libc++_shared.so", "libOJK2.so", "libGL.so"}:', source)
         self.assertIn('declared_owner_names = declared_owners.get(name, [])', source)
         self.assertIn('len(ready) != len(declared_owner_names) or not all(ready)', source)
         self.assertIn(
-            'DEFER libc++_shared.so binary collision check until all owning runtimes are verified and unified',
+            'DEFER {name} binary collision check until all owning runtimes are verified',
             source,
         )
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_fails_until_all_eleven_engines_have_binaries(self):
+    def test_strict_matrix_audit_fails_until_all_twelve_runtimes_have_binaries(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
 
@@ -200,7 +227,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             (root / 'app/build.gradle').write_text("ndk { abiFilters 'arm64-v8a' }\n", encoding='utf-8')
             for engine, engine_spec in module.ENGINES.items():
                 module_root = root / engine_spec['module']
-                module_root.mkdir()
+                module_root.mkdir(exist_ok=True)
                 (module_root / 'build.gradle').write_text("ndk { abiFilters 'arm64-v8a' }\n", encoding='utf-8')
                 manifest_path = module_root / engine_spec['manifest']
                 manifest_path.parent.mkdir(parents=True)
@@ -328,6 +355,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             for engine, module_name in (
                 ('GZDoom', 'gzdoom-runtime'), ('FTEQW', 'fteqw-runtime'),
                 ('Xash3D', 'xash3d-runtime'), ('OpenJK', 'openjk-runtime'),
+                ('Jedi Outcast MP', 'openjk-runtime'),
                 ('Chocolate Doom', 'chocolate-doom-runtime'), ('uHexen2', 'uhexen2-runtime'),
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
@@ -339,7 +367,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 (library_dir / library_name).write_bytes(library_data)
                 asset_name = engine.lower() + '/fixture/engine.dat'
                 asset_data = (engine + '-asset-fixture').encode()
-                asset_dir = root / module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
+                asset_root = module.ASSET_DIRS.get(
+                    engine, module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
+                )
+                asset_dir = root / asset_root
                 (asset_dir / asset_name).parent.mkdir(parents=True, exist_ok=True)
                 (asset_dir / asset_name).write_bytes(asset_data)
                 digest_lib = hashlib.sha256(library_data).hexdigest()
@@ -364,6 +395,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 b'Lcom/msa/freedoom/Game;'
                 b'Lcom/oagin/gzdoom/sdl2012/SDLActivity;'
                 b'Lcom/oagin/gzdoom/sdl/NativeLib;'
+                b'jk2mvmp jk2mvmenu jko-mp'
             )
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():

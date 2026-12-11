@@ -7,6 +7,7 @@ import com.oagin.app.engine.gzdoom.GzdoomRuntimeAdapter;
 import com.oagin.app.engine.fteqw.FteqwRuntimeAdapter;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkRuntimeAdapter;
+import com.oagin.app.engine.jk2mv.Jk2MvRuntimeAdapter;
 import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeAdapter;
 import com.oagin.app.engine.uhexen2.UHexen2RuntimeAdapter;
 import com.oagin.app.engine.serioussam.SeriousSamRuntimeAdapter;
@@ -42,6 +43,7 @@ public final class EngineRegistry {
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());
+        add(map, new Jk2MvRuntimeAdapter());
         ENGINES = Collections.unmodifiableMap(map);
     }
 

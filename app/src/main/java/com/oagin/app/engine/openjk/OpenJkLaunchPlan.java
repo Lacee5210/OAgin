@@ -15,7 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Validates the user's private Jedi game-data tree and creates an OpenJK SP launch contract.
+ * Validates the user's private Jedi game-data tree and creates an OpenJK single-player or Jedi Academy multiplayer launch contract.
  * A valid assets0.pk3 is only a data signature check; it does not prove the whole install works.
  */
 public final class OpenJkLaunchPlan {
@@ -73,6 +73,16 @@ public final class OpenJkLaunchPlan {
         }
         validatePk3(assets0);
         validatePresentAssetPackages(base);
+        if ("jka-mp".equals(template.gameId)) {
+            // Jedi Academy MP requires the complete four-part asset set.
+            for (int index = 1; index <= 3; index++) {
+                File asset = new File(base, "assets" + index + ".pk3").getCanonicalFile();
+                if (!isInside(asset, base) || !asset.isFile() || !asset.canRead() || asset.length() < 22) {
+                    throw new IOException("Jedi Academy Multiplayer requires base/assets" + index + ".pk3.");
+                }
+                validatePk3(asset);
+            }
+        }
 
         if (request.primaryDataFile != null) {
             File selected = request.primaryDataFile.getCanonicalFile();

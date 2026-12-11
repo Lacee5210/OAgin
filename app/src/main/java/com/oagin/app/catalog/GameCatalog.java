@@ -53,7 +53,13 @@ public final class GameCatalog {
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jko-mp", "Jedi Outcast Multiplayer", "Jedi Knight multiplayer", "jk2mv",
+                "Jedi Outcast 1.02/1.03/1.04 multiplayer; the original base/assets0.pk3, assets1.pk3, assets2.pk3 and assets5.pk3 files are required.",
+                arr("base/assets0.pk3", "base/assets1.pk3", "base/assets2.pk3", "base/assets5.pk3"), JEDI_MODS));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk",
+                "Jedi Academy multiplayer data; base/assets0.pk3 through base/assets3.pk3 are required",
+                arr("base/assets0.pk3", "base/assets1.pk3", "base/assets2.pk3", "base/assets3.pk3"), JEDI_MODS));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
         GAMES = Collections.unmodifiableList(games);
     }
@@ -99,12 +105,12 @@ public final class GameCatalog {
                     }
                     continue;
                 }
-                if ("jko".equals(game.id) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
+                if (("jko".equals(game.id) || "jko-mp".equals(game.id)) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
                         "jedioutcast", "jediknightii", "jediknight2")) {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
                 }
-                if ("jka".equals(game.id) && !hasJediTitleContext(path, "academy", "jka",
+                if (("jka".equals(game.id) || "jka-mp".equals(game.id)) && !hasJediTitleContext(path, "academy", "jka",
                         "jediacademy", "jediknightacademy", "jediknightjediacademy")) {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
@@ -113,6 +119,16 @@ public final class GameCatalog {
                     String found = file.relativePath == null || file.relativePath.isEmpty() ? file.name : file.relativePath;
                     if (!matches.contains(found)) matches.add(found);
                 }
+            }
+            if ("jko-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,
+                    "assets0.pk3", "assets1.pk3", "assets2.pk3", "assets5.pk3")) {
+                if (!matches.isEmpty()) ambiguous = true;
+                matches.clear();
+            }
+            if ("jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,
+                    "assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3")) {
+                if (!matches.isEmpty()) ambiguous = true;
+                matches.clear();
             }
             GameDetectionResult.Status status = !matches.isEmpty()
                     ? GameDetectionResult.Status.DETECTED
@@ -125,6 +141,25 @@ public final class GameCatalog {
         return Collections.unmodifiableList(results);
     }
 
+
+
+    private static boolean hasCompleteJediMpAssets(List<String> matches, String... requiredAssets) {
+        List<String> required = Arrays.asList(requiredAssets);
+        java.util.Map<String, java.util.Set<String>> foundByBase = new java.util.HashMap<>();
+        for (String value : matches) {
+            String path = value == null ? "" : value.toLowerCase(Locale.ROOT).replace('\\', '/');
+            int marker = path.lastIndexOf("/base/");
+            if (marker < 0) continue;
+            String candidatePrefix = path.substring(0, marker + 6);
+            String filename = path.substring(marker + 6);
+            if (!required.contains(filename)) continue;
+            foundByBase.computeIfAbsent(candidatePrefix, ignored -> new java.util.HashSet<>()).add(filename);
+        }
+        for (java.util.Set<String> found : foundByBase.values()) {
+            if (found.containsAll(required)) return true;
+        }
+        return false;
+    }
 
     private static boolean hasJediTitleContext(String path, String... candidates) {
         if (path == null || path.isEmpty()) return false;
@@ -149,6 +184,12 @@ public final class GameCatalog {
     }
 
     private static String ambiguityNote(String gameId) {
+        if ("jko-mp".equals(gameId)) {
+            return "Jedi Outcast Multiplayer needs all four original base assets (assets0, assets1, assets2 and assets5) in the same clearly named Jedi Knight II/Outcast installation.";
+        }
+        if ("jka-mp".equals(gameId)) {
+            return "Jedi Academy Multiplayer needs assets0.pk3 through assets3.pk3 together in the same clearly named Jedi Academy installation.";
+        }
         if ("jko".equals(gameId) || "jka".equals(gameId)) {
             return "Matching Jedi asset filename found, but Outcast and Academy share asset names. Keep the data under a clearly named 'Jedi Knight II'/'Outcast'/'jko' or 'Jedi Academy'/'jka' folder.";
         }

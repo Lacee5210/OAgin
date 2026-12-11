@@ -323,6 +323,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         Log.v(TAG, "Model: " + Build.MODEL);
         Log.v(TAG, "onCreate()");
         super.onCreate(savedInstanceState);
+        // Keep the software keyboard closed during a game launch/focus hand-off.
+        // SDL's explicit showTextInput callback remains available for console/chat input.
+        getWindow().setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                        | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
 
         try {
             Thread.currentThread().setName("SDLActivity");
@@ -919,6 +924,46 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static native boolean onNativeSoftReturnKey();
     public static native void onNativeKeyboardFocusLost();
     public static native void onNativeMouse(int button, int action, float x, float y, boolean relative);
+
+    /**
+     * Forward generic mouse and game-controller events received by an overlay View
+     * to the same SDL listener used by SDLSurface.
+     */
+    public static boolean onNativeGenericMotionEvent(View view, MotionEvent event) {
+        return getMotionListener().onGenericMotion(view, event);
+    }
+
+    /**
+     * Forward physical mouse events delivered through View.onTouchEvent. Keep SDL's
+     * button mask, relative coordinates and button-press/release action semantics.
+     */
+    private static boolean isPhysicalMouseSource(int source) {
+        // Sources are bit fields; accept composite mouse devices as well.
+        return (source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+                || (source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
+    }
+
+    public static boolean onNativeMouseTouchEvent(MotionEvent event) {
+        int source = event.getSource();
+        if (!isPhysicalMouseSource(source)) return false;
+
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_BUTTON_PRESS) {
+            action = MotionEvent.ACTION_DOWN;
+        } else if (action == MotionEvent.ACTION_BUTTON_RELEASE) {
+            action = MotionEvent.ACTION_UP;
+        } else if (action != MotionEvent.ACTION_DOWN
+                && action != MotionEvent.ACTION_UP
+                && action != MotionEvent.ACTION_MOVE) {
+            return false;
+        }
+
+        SDLGenericMotionListener_API12 listener = getMotionListener();
+        onNativeMouse(event.getButtonState(), action,
+                listener.getEventX(event), listener.getEventY(event),
+                listener.inRelativeMode());
+        return true;
+    }
     public static native void onNativeTouch(int touchDevId, int pointerFingerId,
                                             int action, float x,
                                             float y, float p);

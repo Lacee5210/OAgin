@@ -44,6 +44,16 @@ source_markers = {
         'if (!library) library = Sys_LoadLibrary(libraryName);',
         'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK',
         'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);',
+        'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD',
+        'libHandle = Sys_LoadAndroidNativeLibrary(filename);',
+    ],
+    source / 'codemp/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE',
+        'OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK',
+    ],
+    source / 'codemp/rd-vanilla/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES',
+        'OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_PREFIX',
     ],
 }
 for path, markers in source_markers.items():
@@ -54,7 +64,9 @@ for path, markers in source_markers.items():
 
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-    'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so',
+    'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+    'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+    'libc++_shared.so',
 }
 files = sorted(p for p in root.iterdir() if p.name.endswith('.so'))
 names = {p.name for p in files}

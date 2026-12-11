@@ -196,7 +196,7 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         self.assertIn('com.oagin.quakespasm.sdl', matrix)
         self.assertIn('Runtime matrix: ', matrix)
         self.assertIn('build_quakespasm_android_arm64.sh', build_all)
-        self.assertIn('Verify all eleven runtime manifests', build_all)
+        self.assertIn('Verify all twelve runtime manifests', build_all)
         self.assertIn('verify_quakespasm_native.py', build_all)
 
 

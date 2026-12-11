@@ -276,7 +276,20 @@ mkdir -p "$ROOT/gzdoom-runtime/libs" "$ROOT/gzdoom-touchcontrols/libs"
 find "$ROOT/gzdoom-runtime/libs" -maxdepth 1 -type f -name '*.jar' -delete
 find "$ROOT/gzdoom-touchcontrols/libs" -maxdepth 1 -type f -name '*.jar' -delete
 if [[ -d "$DOOM_MAIN/libs" ]]; then find "$DOOM_MAIN/libs" -maxdepth 1 -type f -name '*.jar' -exec cp -f {} "$ROOT/gzdoom-runtime/libs/" \;; fi
+# The upstream touchcontrols Gradle module resolves its local jars from the
+# repository-level ../libs directory (SOURCE/libs), not touchcontrols/src/main/libs.
+# In particular, MogaHack and GamePadFragment require com.bda.controller.jar.
+MOGA_CONTROLLER_JAR="$SOURCE/libs/com.bda.controller.jar"
+if [[ ! -s "$MOGA_CONTROLLER_JAR" ]]; then
+  echo "ERROR: pinned GZDoom source is missing the required MOGA controller SDK: $MOGA_CONTROLLER_JAR" >&2
+  exit 5
+fi
+find "$SOURCE/libs" -maxdepth 1 -type f -name '*.jar' -exec cp -f {} "$ROOT/gzdoom-touchcontrols/libs/" \;
 if [[ -d "$TOUCH_SOURCE/libs" ]]; then find "$TOUCH_SOURCE/libs" -maxdepth 1 -type f -name '*.jar' -exec cp -f {} "$ROOT/gzdoom-touchcontrols/libs/" \;; fi
+test -s "$ROOT/gzdoom-touchcontrols/libs/com.bda.controller.jar" || {
+  echo "ERROR: MOGA controller SDK jar was not staged for :gzdoom-touchcontrols." >&2
+  exit 5
+}
 
 mkdir -p "$ROOT/third_party/licenses/gzdoom"
 for license in "$SOURCE/LICENSE" "$JNI_SOURCE/engine/gzdoom/LICENSE" "$SOURCE/touchcontrols/LICENSE"; do

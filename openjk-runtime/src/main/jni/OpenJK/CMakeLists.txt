@@ -27,7 +27,7 @@ set(ProjectName "OpenJK" CACHE STRING "Project Name")
 project(${ProjectName})
 
 # OAGIN_ANDROID_NATIVE_PORT_ROOT
-# Android is a single-player-only shared-library build hosted by SDLActivity.
+# Android builds SP runtimes and a separate Jedi Academy MP client shared library hosted by SDLActivity.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 if(ANDROID)
   set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/oagin-native-libs")
@@ -62,12 +62,12 @@ option(BuildJK2SPRdVanilla "Whether to create projects for the jk2 sp renderer (
 
 # OAGIN_ANDROID_NATIVE_PORT_OPTIONS
 if(ANDROID)
-  set(BuildMPEngine OFF CACHE BOOL "" FORCE)
-  set(BuildMPRdVanilla OFF CACHE BOOL "" FORCE)
+  set(BuildMPEngine ON CACHE BOOL "" FORCE)
+  set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)
   set(BuildMPDed OFF CACHE BOOL "" FORCE)
-  set(BuildMPGame OFF CACHE BOOL "" FORCE)
-  set(BuildMPCGame OFF CACHE BOOL "" FORCE)
-  set(BuildMPUI OFF CACHE BOOL "" FORCE)
+  set(BuildMPGame ON CACHE BOOL "" FORCE)
+  set(BuildMPCGame ON CACHE BOOL "" FORCE)
+  set(BuildMPUI ON CACHE BOOL "" FORCE)
   set(BuildMPRend2 OFF CACHE BOOL "" FORCE)
   set(BuildSPEngine ON CACHE BOOL "" FORCE)
   set(BuildSPGame ON CACHE BOOL "" FORCE)
@@ -247,6 +247,11 @@ if(ANDROID)
   set(JK2SPEngine "openjo_sp")
   set(JK2SPGame "jospgame")
   set(JK2SPVanillaRenderer "rdjosp-vanilla")
+  set(MPEngine "openjk")
+  set(MPVanillaRenderer "rd-vanilla")
+  set(MPGame "jampgame")
+  set(MPCGame "cgame")
+  set(MPUI "ui")
 endif()
 set(AssetsPk3 "openjk-${Architecture}.pk3")
 # Library names

@@ -114,14 +114,14 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('"libref_gles3.so": "GetRefAPI"', verifier)
         self.assertIn('"libgame.so": "GetGameAPI"', verifier)
 
-    def test_build_matrix_registers_yamagi_as_eleventh_runtime(self):
+    def test_build_matrix_registers_yamagi_in_the_twelve_runtime_matrix(self):
         audit = self.read("scripts/verify_arm64_runtime_matrix.py")
         build = self.read("scripts/build_all_arm64_runtimes.sh")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")
         self.assertIn('"Yamagi Quake II"', audit)
         self.assertIn('("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl")', audit)
         self.assertIn("build_yamagi_android_arm64.sh", build)
-        self.assertIn("eleven runtime manifests", build)
+        self.assertIn("twelve runtime manifests", build)
         self.assertIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"', apk)
 
     def test_full_matrix_reports_pending_native_yamagi_not_playable(self):
@@ -129,7 +129,7 @@ class YamagiIntegrationTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PENDING Yamagi Quake II:", result.stdout)
-        self.assertIn("Runtime matrix: 1/11", result.stdout)
+        self.assertIn("Runtime matrix: 0/12", result.stdout)
 
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")

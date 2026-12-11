@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -29,6 +30,10 @@ public class OaginTouchControlsView extends View {
         /** Current pressed-button bit mask for every event; SDL derives changed buttons from transitions. */
         void mouse(int buttonState, int action, float x, float y, boolean relative);
         default void movement(float x, float y) { }
+        /** Forward desktop mouse hover, wheel and joystick events to the native engine. */
+        default boolean genericMotion(View view, MotionEvent event) { return false; }
+        /** Forward physical mouse button/motion events that arrive through onTouchEvent. */
+        default boolean mouseTouch(View view, MotionEvent event) { return false; }
         /** Optional lifecycle hook for engines with a dedicated touch-look path. */
         default void lookTouch(int action, float x, float y, float dx, float dy) { }
     }
@@ -132,6 +137,7 @@ public class OaginTouchControlsView extends View {
     private float stickKnobX;
     private float stickKnobY;
     private int stickPointerId = -1;
+    private int lookPointerId = -1;
     private int mouseButtonState;
 
     public OaginTouchControlsView(Context context, Config source, InputSink inputSink) {
@@ -255,7 +261,26 @@ public class OaginTouchControlsView extends View {
                 red, green, blue);
     }
 
+    @Override public boolean onGenericMotionEvent(MotionEvent event) {
+        if (sink.genericMotion(this, event)) return true;
+        return super.onGenericMotionEvent(event);
+    }
+
+    private static boolean isPhysicalMouseSource(int source) {
+        // Input sources are bit fields. Exact equality misses devices that expose
+        // a mouse together with another source (for example touchscreen + mouse).
+        return (source & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+                || (source & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
+        // The HUD is a full-screen overlay above SDL's SurfaceView. Without this
+        // hand-off, a USB/Bluetooth mouse's clicks are consumed as finger taps and
+        // never reach SDL's menu cursor.
+        if (isPhysicalMouseSource(event.getSource()) && sink.mouseTouch(this, event)) {
+            return true;
+        }
+
         int action = event.getActionMasked();
         int index = event.getActionIndex();
 
@@ -274,10 +299,17 @@ public class OaginTouchControlsView extends View {
                 stickCenterY = y;
                 stickKnobX = x;
                 stickKnobY = y;
-            } else {
-                // Anything outside the free left stick can still operate menus or
-                // act as a camera/look surface; do not make the HUD a dead touch layer.
+            } else if (isInStickZone(x, y)) {
+                // A second finger in the occupied movement zone must not become
+                // camera input while the primary thumb is steering.
+                role = ROLE_IGNORED;
+            } else if (lookPointerId == -1) {
+                // Exactly one pointer owns camera look. Extra free-area fingers are
+                // ignored instead of injecting a second independent yaw/pitch stream.
                 role = ROLE_LOOK;
+                lookPointerId = id;
+            } else {
+                role = ROLE_IGNORED;
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
@@ -328,9 +360,15 @@ public class OaginTouchControlsView extends View {
                     sink.movement(0f, 0f);
                     if (stickPointerId == id) stickPointerId = -1;
                     stickKnobX = stickKnobY = 0;
-                } else if (state.role == ROLE_LOOK && config.tapToClickMenus
-                        && Math.hypot(x - state.startX, y - state.startY) < dp(13)) {
-                    clickAt(x, y);
+                } else if (state.role == ROLE_LOOK) {
+                    // Dedicated touch engines need a matching UP to close their
+                    // native gesture; otherwise a release can leave touch-look held.
+                    sink.lookTouch(MotionEvent.ACTION_UP, x, y, 0f, 0f);
+                    if (lookPointerId == id) lookPointerId = -1;
+                    if (config.tapToClickMenus
+                            && Math.hypot(x - state.startX, y - state.startY) < dp(13)) {
+                        clickAt(x, y);
+                    }
                 }
             }
             invalidate();
@@ -489,6 +527,7 @@ public class OaginTouchControlsView extends View {
         pointers.clear();
         sink.movement(0f, 0f);
         stickPointerId = -1;
+        lookPointerId = -1;
         stickKnobX = stickKnobY = 0;
         invalidate();
     }

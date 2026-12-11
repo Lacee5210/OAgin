@@ -44,6 +44,26 @@ def inject_before(path: Path, anchor: str, content: str, label: str) -> None:
     path.write_text(text.replace(anchor, content + anchor, 1), encoding="utf-8")
 
 
+def replace_once_after(path: Path, function_anchor: str, old: str, new: str, label: str) -> None:
+    """Replace an anchor only after a specific function signature.
+
+    Several OpenJK loader functions use the same filename formatting line.
+    An unscoped replacement can modify Sys_LoadLegacyGameDll instead of
+    Sys_LoadGameDll and leave the Android preprocessor block unbalanced.
+    """
+    text = path.read_text(encoding="utf-8")
+    if has_marker(text, label):
+        return
+    function_start = text.find(function_anchor)
+    if function_start < 0:
+        raise RuntimeError(f"function anchor not found ({label}): {path}")
+    replacement_at = text.find(old, function_start + len(function_anchor))
+    if replacement_at < 0:
+        raise RuntimeError(f"function-local upstream anchor not found ({label}): {path}")
+    text = text[:replacement_at] + new + text[replacement_at + len(old):]
+    path.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, type=Path)
@@ -52,13 +72,36 @@ def main() -> None:
     required = [root / "CMakeLists.txt", root / "code/CMakeLists.txt",
                 root / "code/rd-vanilla/CMakeLists.txt", root / "code/game/CMakeLists.txt",
                 root / "codeJK2/game/CMakeLists.txt", root / "shared/sys/sys_main.cpp",
-                root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h"]
+                root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
+                root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
+                root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/game/CMakeLists.txt",
+                root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt",
+                root / "codemp/mp3code/towave.c"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
         raise SystemExit("Not an OpenJK source tree; missing: " + ", ".join(missing))
 
+    # towave.c contains a legacy Linux OSS-only include block. Keep the
+    # shared MP3 decoder code, but exclude those desktop headers on Android;
+    # runtime audio is provided by the SDL2 Android host.
+    p = root / "codemp/mp3code/towave.c"
+    replace_once(p, '''#ifdef __linux__
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''', '''// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <sys/ioctl.h>
+#include <sys/soundcard.h>
+#include <fcntl.h>
+#include <errno.h>
+#endif
+''', "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE")
+
     p = root / "CMakeLists.txt"
-    inject_after(p, 'project(${ProjectName})\n', f'''\n{MARKER}_ROOT\n# Android is a single-player-only shared-library build hosted by SDLActivity.\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nif(ANDROID)\n  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${{CMAKE_BINARY_DIR}}/oagin-native-libs")\n  set(CMAKE_SHARED_LINKER_FLAGS "${{CMAKE_SHARED_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\n  set(CMAKE_MODULE_LINKER_FLAGS "${{CMAKE_MODULE_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_ROOT")
+    inject_after(p, 'project(${ProjectName})\n', f'''\n{MARKER}_ROOT\n# Android builds distinct SP and Jedi Academy MP shared-library targets hosted by SDLActivity.\nset(CMAKE_POSITION_INDEPENDENT_CODE ON)\nif(ANDROID)\n  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${{CMAKE_BINARY_DIR}}/oagin-native-libs")\n  set(CMAKE_SHARED_LINKER_FLAGS "${{CMAKE_SHARED_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\n  set(CMAKE_MODULE_LINKER_FLAGS "${{CMAKE_MODULE_LINKER_FLAGS}} -Wl,-z,max-page-size=16384")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_ROOT")
     replace_once(p, '''execute_process(
 	COMMAND "git" "describe" "--tag"
 	WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
@@ -82,7 +125,23 @@ if(GIT_TAG_ERROR AND NOT GIT_TAG_ERROR EQUAL 0)
 	endif()
 endif()
 ''', "OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY")
-    inject_after(p, 'option(BuildJK2SPRdVanilla "Whether to create projects for the jk2 sp renderer (rdjosp-vanilla_x86.dll)" OFF)\n', f'''\n{MARKER}_OPTIONS\nif(ANDROID)\n  set(BuildMPEngine OFF CACHE BOOL "" FORCE)\n  set(BuildMPRdVanilla OFF CACHE BOOL "" FORCE)\n  set(BuildMPDed OFF CACHE BOOL "" FORCE)\n  set(BuildMPGame OFF CACHE BOOL "" FORCE)\n  set(BuildMPCGame OFF CACHE BOOL "" FORCE)\n  set(BuildMPUI OFF CACHE BOOL "" FORCE)\n  set(BuildMPRend2 OFF CACHE BOOL "" FORCE)\n  set(BuildSPEngine ON CACHE BOOL "" FORCE)\n  set(BuildSPGame ON CACHE BOOL "" FORCE)\n  set(BuildSPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPEngine ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPGame ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildTests OFF CACHE BOOL "" FORCE)\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OPTIONS")
+    inject_after(p, 'option(BuildJK2SPRdVanilla "Whether to create projects for the jk2 sp renderer (rdjosp-vanilla_x86.dll)" OFF)\n', f'''\n{MARKER}_OPTIONS\nif(ANDROID)\n  set(BuildMPEngine ON CACHE BOOL "" FORCE)\n  set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildMPDed OFF CACHE BOOL "" FORCE)\n  set(BuildMPGame ON CACHE BOOL "" FORCE)\n  set(BuildMPCGame ON CACHE BOOL "" FORCE)\n  set(BuildMPUI ON CACHE BOOL "" FORCE)\n  set(BuildMPRend2 OFF CACHE BOOL "" FORCE)\n  set(BuildSPEngine ON CACHE BOOL "" FORCE)\n  set(BuildSPGame ON CACHE BOOL "" FORCE)\n  set(BuildSPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPEngine ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPGame ON CACHE BOOL "" FORCE)\n  set(BuildJK2SPRdVanilla ON CACHE BOOL "" FORCE)\n  set(BuildTests OFF CACHE BOOL "" FORCE)\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OPTIONS")
+    # Migrate an existing SP-only Android option block to include the JKA MP client.
+    replace_once(p, 'set(BuildMPEngine OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPEngine ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_OPTION")
+    replace_once(p, 'set(BuildMPRdVanilla OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPRdVanilla ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_OPTION")
+    replace_once(p, 'set(BuildMPGame OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPGame ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_GAME_OPTION")
+    replace_once(p, 'set(BuildMPCGame OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPCGame ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_CGAME_OPTION")
+    replace_once(p, 'set(BuildMPUI OFF CACHE BOOL "" FORCE)',
+                    'set(BuildMPUI ON CACHE BOOL "" FORCE)',
+                    "OAGIN_ANDROID_NATIVE_PORT_MP_UI_OPTION")
     inject_after(p, 'option(UseInternalSDL2   "If set, use bundled SDL2."    ${UseInternalSDL2Default})\n', f'''\n{MARKER}_DEPS\nif(ANDROID)\n  set(UseInternalSDL2 OFF CACHE BOOL "Use SDL2 supplied by OAgin Android host" FORCE)\n  set(UseInternalOpenAL OFF CACHE BOOL "Use software mixer on Android" FORCE)\n  set(UseInternalZlib ON CACHE BOOL "Use bundled zlib" FORCE)\n  set(UseInternalPNG ON CACHE BOOL "Use bundled libpng" FORCE)\n  set(UseInternalJPEG ON CACHE BOOL "Use bundled libjpeg" FORCE)\n  if(NOT OAGIN_SDL2_SOURCE_DIR OR NOT EXISTS "${{OAGIN_SDL2_SOURCE_DIR}}/CMakeLists.txt")\n    message(FATAL_ERROR "OAgin Android requires SDL2 source; run scripts/bootstrap_openjk_android_dependencies.sh")\n  endif()\n  if(NOT OAGIN_GL4ES_SOURCE_DIR OR NOT EXISTS "${{OAGIN_GL4ES_SOURCE_DIR}}/CMakeLists.txt")\n    message(FATAL_ERROR "OAgin Android requires GL4ES source; run scripts/bootstrap_openjk_android_dependencies.sh")\n  endif()\n  set(SDL_SHARED ON CACHE BOOL "" FORCE)\n  set(SDL_STATIC OFF CACHE BOOL "" FORCE)\n  set(SDL_TEST OFF CACHE BOOL "" FORCE)\n  set(SDL_TESTS OFF CACHE BOOL "" FORCE)\n  set(SDL_INSTALL OFF CACHE BOOL "" FORCE)\n  add_subdirectory("${{OAGIN_SDL2_SOURCE_DIR}}" "${{CMAKE_BINARY_DIR}}/oagin-sdl2")\n  # OAgin namespace: avoid colliding with Xash3D/GZDoom's independently built SDL JNI ports.
   if(NOT TARGET SDL2)
     message(FATAL_ERROR "OAgin Android SDL source did not define the SDL2 shared-library target")
@@ -107,7 +166,188 @@ endif()
         if sdl_anchor not in current:
             raise RuntimeError("OpenJK SDL add_subdirectory anchor not found for SONAME namespace patch")
         p.write_text(current.replace(sdl_anchor, sdl_patch, 1), encoding="utf-8")
-    inject_after(p, 'set(JK2SPVanillaRenderer "rdjosp-vanilla_${Architecture}")\n', f'''\n{MARKER}_OUTPUT_NAMES\nif(ANDROID)\n  set(SPEngine "openjk_sp")\n  set(SPGame "jagame")\n  set(SPRDVanillaRenderer "rdsp-vanilla")\n  set(JK2SPEngine "openjo_sp")\n  set(JK2SPGame "jospgame")\n  set(JK2SPVanillaRenderer "rdjosp-vanilla")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_NAMES")
+    inject_after(p, 'set(JK2SPVanillaRenderer "rdjosp-vanilla_${Architecture}")\n', f'''\n{MARKER}_OUTPUT_NAMES\nif(ANDROID)\n  set(SPEngine "openjk_sp")\n  set(SPGame "jagame")\n  set(SPRDVanillaRenderer "rdsp-vanilla")\n  set(JK2SPEngine "openjo_sp")\n  set(JK2SPGame "jospgame")\n  set(JK2SPVanillaRenderer "rdjosp-vanilla")
+  set(MPEngine "openjk")
+  set(MPVanillaRenderer "rd-vanilla")
+  set(MPGame "jampgame")
+  set(MPCGame "cgame")
+  set(MPUI "ui")\nendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_NAMES")
+
+
+    # A previous OAgin patch revision wrote OUTPUT_NAMES before MP was added.
+    # Migrate that existing marked block, because inject_after skips known markers.
+    replace_once(p,
+        '''  set(JK2SPVanillaRenderer "rdjosp-vanilla")
+endif()
+''',
+        '''  set(JK2SPVanillaRenderer "rdjosp-vanilla")
+  set(MPEngine "openjk")
+  set(MPVanillaRenderer "rd-vanilla")
+  set(MPGame "jampgame")
+  set(MPCGame "cgame")
+  set(MPUI "ui")
+endif()
+''',
+        "OAGIN_ANDROID_NATIVE_PORT_MP_OUTPUT_NAMES")
+
+    # Jedi Academy multiplayer: keep the Android client and its VM modules as
+    # separate shared libraries so the SDL Activity can preload them by SONAME.
+    p = root / "codemp/CMakeLists.txt"
+    replace_once(p, '''\tif (NOT WIN32)
+\t\t# OpenGL
+\t\tfind_package(OpenGL REQUIRED)
+\t\tset(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OPENGL_INCLUDE_DIR})
+\t\tset(MPEngineLibraries ${MPEngineLibraries} ${OPENGL_LIBRARIES})
+\tendif()
+''', '''\tif(ANDROID)
+\t\tset(MPEngineLibraries ${MPEngineLibraries} GLESv1_CM EGL)
+\telseif (NOT WIN32)
+\t\t# OpenGL
+\t\tfind_package(OpenGL REQUIRED)
+\t\tset(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OPENGL_INCLUDE_DIR})
+\t\tset(MPEngineLibraries ${MPEngineLibraries} ${OPENGL_LIBRARIES})
+\tendif()
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_OPENGL")
+    replace_once(p, '''\tif(UseInternalSDL2)
+''', '''\tif(ANDROID)
+\t\tset(MPEngineIncludeDirectories ${MPEngineIncludeDirectories} ${OAGIN_SDL2_SOURCE_DIR}/include ${OAGIN_GL4ES_SOURCE_DIR}/include)
+\t\tset(MPEngineLibraries ${MPEngineLibraries} SDL2 GL)
+\telseif(UseInternalSDL2)
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_SDL")
+    replace_once(p, '''\telse(WIN32)
+\t\tset(MPEngineSysFiles
+\t\t\t${MPEngineSysFiles}
+\t\t\t"${SharedDir}/sys/sys_unix.cpp"
+\t\t\t"${SharedDir}/sys/con_tty.cpp"
+\t\t\t)
+\tendif(WIN32)
+''', '''\telseif(ANDROID)
+\t\tset(MPEngineSysFiles
+\t\t\t${MPEngineSysFiles}
+\t\t\t"${SharedDir}/sys/sys_unix.cpp"
+\t\t\t"${SharedDir}/sys/con_passive.cpp"
+\t\t\t)
+\telse(WIN32)
+\t\tset(MPEngineSysFiles
+\t\t\t${MPEngineSysFiles}
+\t\t\t"${SharedDir}/sys/sys_unix.cpp"
+\t\t\t"${SharedDir}/sys/con_tty.cpp"
+\t\t\t)
+\tendif(WIN32)
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_PASSIVE_CONSOLE")
+    replace_once(p, '''\telse(WIN32)
+\t\tif(MakeApplicationBundles)
+\t\t\tadd_executable(${MPEngine} MACOSX_BUNDLE ${MPEngineFiles})
+''', '''# OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE
+\telseif(ANDROID)
+\t\tadd_library(${MPEngine} SHARED ${MPEngineFiles})
+\telse(WIN32)
+\t\tif(MakeApplicationBundles)
+\t\t\tadd_executable(${MPEngine} MACOSX_BUNDLE ${MPEngineFiles})
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE")
+    inject_after(p, '''\ttarget_link_libraries(${MPEngine} ${MPEngineLibraries})
+''', '''\t# OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK
+\tif(ANDROID)
+\t\ttarget_compile_definitions(${MPEngine} PRIVATE USE_GLES1)
+\t\ttarget_link_libraries(${MPEngine} android log GLESv1_CM EGL dl m)
+\tendif()
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_ENGINE_LINK")
+
+    p = root / "codemp/rd-vanilla/CMakeLists.txt"
+    replace_once(p, '''find_package(OpenGL REQUIRED)
+set(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OPENGL_INCLUDE_DIR})
+set(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} ${OPENGL_LIBRARIES})
+''', '''# OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES
+if(ANDROID)
+\tset(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OAGIN_GL4ES_SOURCE_DIR}/include)
+\tset(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} GL GLESv1_CM EGL)
+else()
+\tfind_package(OpenGL REQUIRED)
+\tset(MPVanillaRendererIncludeDirectories ${MPVanillaRendererIncludeDirectories} ${OPENGL_INCLUDE_DIR})
+\tset(MPVanillaRendererLibraries ${MPVanillaRendererLibraries} ${OPENGL_LIBRARIES})
+endif()
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES")
+    replace_once(p, '''if(NOT MSVC)
+\t# remove "lib" prefix for .so/.dylib files
+\tset_target_properties(${MPVanillaRenderer} PROPERTIES PREFIX "")
+endif()
+''', '''if(NOT MSVC AND NOT ANDROID)
+\t# Remove "lib" prefix on desktop only; Android packages lib*.so SONAMEs.
+\tset_target_properties(${MPVanillaRenderer} PROPERTIES PREFIX "")
+endif()
+if(ANDROID)
+\ttarget_compile_definitions(${MPVanillaRenderer} PRIVATE USE_GLES1)
+endif()
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_PREFIX")
+
+    for relative, target, label in [
+        ("codemp/game/CMakeLists.txt", "MPGame", "OAGIN_ANDROID_NATIVE_PORT_MP_GAME_PREFIX"),
+        ("codemp/cgame/CMakeLists.txt", "MPCGame", "OAGIN_ANDROID_NATIVE_PORT_MP_CGAME_PREFIX"),
+        ("codemp/ui/CMakeLists.txt", "MPUI", "OAGIN_ANDROID_NATIVE_PORT_MP_UI_PREFIX"),
+    ]:
+        p = root / relative
+        replace_once(p, f'''if(NOT MSVC)
+\t# remove "lib" prefix for .so/.dylib files
+\tset_target_properties(${{{target}}} PROPERTIES PREFIX "")
+endif()
+''', f'''if(NOT MSVC AND NOT ANDROID)
+\t# Remove "lib" prefix on desktop only; Android packages lib*.so SONAMEs.
+\tset_target_properties(${{{target}}} PROPERTIES PREFIX "")
+endif()
+''', label)
+
+    p = root / "codemp/rd-vanilla/qgl.h"
+    replace_once(p, '''#elif defined( __linux__ )
+#\tinclude <GL/gl.h>
+#\tinclude <GL/glx.h>
+''', '''#elif defined(__ANDROID__)
+/* OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS */
+#\tinclude <GL/gl.h>
+#elif defined( __linux__ )
+#\tinclude <GL/gl.h>
+#\tinclude <GL/glx.h>
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS")
+
+    p = root / "codemp/client/cl_main.cpp"
+    replace_once(p, '''\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
+''', '''#if defined(__ANDROID__)
+\tCom_sprintf( dllName, sizeof( dllName ), "lib%s" DLL_EXT, cl_renderer->string );
+#else
+\tCom_sprintf( dllName, sizeof( dllName ), "%s_" ARCH_STRING DLL_EXT, cl_renderer->string );
+#endif
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_LOAD")
+    replace_once(p, '''\t\tCom_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );
+''', '''#if defined(__ANDROID__)
+\t\tCom_sprintf( dllName, sizeof( dllName ), "lib" DEFAULT_RENDER_LIBRARY DLL_EXT );
+#else
+\t\tCom_sprintf( dllName, sizeof( dllName ), DEFAULT_RENDER_LIBRARY "_" ARCH_STRING DLL_EXT );
+#endif
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_FALLBACK")
+
+    p = root / "shared/sys/sys_main.cpp"
+    mpLoadAnchor = '''\tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+'''
+    mpLoadPatch = '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
+#if defined(__ANDROID__)
+\t// Android packages the JKA MP VM modules as lib*.so and preloads them
+\t// from OpenJkSdlActivity before SDL_main starts.
+\tCom_sprintf(filename, sizeof(filename), "lib%s.so", name);
+\tlibHandle = Sys_LoadAndroidNativeLibrary(filename);
+\tif (!libHandle) return NULL;
+#else
+\tCom_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+'''
+    replace_once_after(
+        p,
+        'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
+        mpLoadAnchor,
+        mpLoadPatch,
+        "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD")
+    mpEndAnchor = '''\t*moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction( libHandle, "GetModuleAPI" );
+'''
+    inject_before(p, mpEndAnchor, '''#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END: __ANDROID__ VM modules are preloaded by SONAME.
+
+''', "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END")
 
     p = root / "code/CMakeLists.txt"
     replace_once(p, '''\tif (NOT WIN32)\n\t\t# OpenGL\n\t\tfind_package(OpenGL REQUIRED)\n\t\tset(SPEngineIncludeDirectories ${SPEngineIncludeDirectories} ${OPENGL_INCLUDE_DIR})\n\t\tset(SPEngineLibraries ${SPEngineLibraries} ${OPENGL_LIBRARIES})\n\tendif()\n''', f'''\tif(ANDROID)\n\t\tset(SPEngineIncludeDirectories ${{SPEngineIncludeDirectories}} ${{OAGIN_GL4ES_SOURCE_DIR}}/include)\n\t\tset(SPEngineLibraries ${{SPEngineLibraries}} GL)\n\telseif (NOT WIN32)\n\t\t# OpenGL\n\t\tfind_package(OpenGL REQUIRED)\n\t\tset(SPEngineIncludeDirectories ${{SPEngineIncludeDirectories}} ${{OPENGL_INCLUDE_DIR}})\n\t\tset(SPEngineLibraries ${{SPEngineLibraries}} ${{OPENGL_LIBRARIES}})\n\tendif()\n''', "OAGIN_ANDROID_NATIVE_PORT_ENGINE_GL")
@@ -199,6 +439,24 @@ void *WIN_GL_GetProcAddress( const char *proc )
 
     # SDL2 Android requires the main TU to export SDL_main via SDL_main.h.
     # Ensure the patch has landed at the intended sites before returning.
+    # Keep Jedi Outcast MP as a separately compiled JK2MV client that reuses
+    # the exact SDL2/GL4ES and bundled dependency targets configured above.
+    cmake_root = root / "CMakeLists.txt"
+    cmake_text = cmake_root.read_text(encoding="utf-8")
+    jk2_marker = "OAGIN_ANDROID_JK2MV_SUBDIRECTORY"
+    if jk2_marker not in cmake_text:
+        cmake_text += """
+# OAGIN_ANDROID_JK2MV_SUBDIRECTORY
+if(ANDROID)
+  set(OAGIN_ANDROID TRUE CACHE BOOL "" FORCE)
+  if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "OAgin requires the pinned JK2MV source; run scripts/bootstrap_jk2mv_android.sh")
+  endif()
+  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/oagin-jk2mv")
+endif()
+"""
+        cmake_root.write_text(cmake_text, encoding="utf-8")
+
     checks = {
         "top-level Android CMake options": (root / "CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_OPTIONS"),
         "Android engine shared-library target": (root / "code/CMakeLists.txt", "add_library(${ProjectName} SHARED ${SPEngineFiles})"),
@@ -208,12 +466,18 @@ void *WIN_GL_GetProcAddress( const char *proc )
         "Android SP game module SONAME fallback": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK"),
         "SDL Android native main export": (root / "shared/sys/sys_main.cpp", "#include <SDL_main.h>"),
         "GL4ES legacy OpenGL resolver": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER"),
+        "Jedi Academy MP Android client": (root / "codemp/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE"),
+        "Jedi Academy MP GLES1 renderer": (root / "codemp/rd-vanilla/CMakeLists.txt", "OAGIN_ANDROID_NATIVE_PORT_MP_RENDERER_GLES"),
+        "Jedi Academy MP VM loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD"),
+        "Jedi Academy MP GL4ES header": (root / "codemp/rd-vanilla/qgl.h", "OAGIN_ANDROID_NATIVE_PORT_MP_GL_HEADERS"),
+        "Android excludes Linux OSS-only headers from the MP3 helper": (root / "codemp/mp3code/towave.c", "OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE"),
+        "Jedi Outcast MP JK2MV subproject": (root / "CMakeLists.txt", "OAGIN_ANDROID_JK2MV_SUBDIRECTORY"),
     }
     for label, (path, needle) in checks.items():
         if needle not in path.read_text(encoding="utf-8"):
             raise RuntimeError(f"post-patch verification failed: {label}")
     print("PASS: OpenJK Android source patch applied and verified.")
-    print("Targets: Jedi Academy SP + Jedi Outcast SP, ARM64 shared libraries.")
+    print("Targets: Jedi Academy MP + Jedi Academy SP + Jedi Outcast SP, ARM64 shared libraries.")
 
 if __name__ == "__main__":
     main()

@@ -5,14 +5,15 @@
   "upstreamCommit": "",
   "oaginModuleMinSdk": 29,
   "nativeLibrariesExpected": [
-    "libhidapi.so",
-    "libsaffal.so",
-    "libopenal.so",
-    "libzmusic_uz.so",
-    "libtouchcontrols.so",
     "libGZDM.so",
+    "libSDL2.so",
+    "libc++_shared.so",
+    "libhidapi.so",
+    "libopenal.so",
+    "libsaffal.so",
+    "libtouchcontrols.so",
     "libuzdoom.so",
-    "libc++_shared.so"
+    "libzmusic_uz.so"
   ],
   "nativeLibrariesPackaged": [],
   "engineAssets": [

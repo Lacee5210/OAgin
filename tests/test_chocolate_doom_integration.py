@@ -31,6 +31,10 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn("implementation project(':chocolate-doom-runtime')", app_gradle)
         self.assertIn("versionName '0.5.31'", app_gradle)
 
+    def test_chocolate_doom_hides_android_ime_on_game_start(self):
+        manifest = (ROOT / 'chocolate-doom-runtime/src/main/AndroidManifest.xml').read_text()
+        self.assertIn('stateAlwaysHidden|adjustNothing', manifest)
+
     def test_registry_uses_runtime_adapter_not_metadata_placeholder(self):
         registry = (APP / 'engine/EngineRegistry.java').read_text()
         self.assertIn('new ChocolateDoomRuntimeAdapter()', registry)
@@ -125,7 +129,7 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('PENDING Chocolate Doom:', result.stdout)
-        self.assertIn('Runtime matrix: 1/11', result.stdout)
+        self.assertIn('Runtime matrix: 0/12', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
 

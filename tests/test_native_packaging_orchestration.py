@@ -28,16 +28,32 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("hashlib.sha256(item.read_bytes()).hexdigest()", verifier)
         self.assertIn('data["nativeLibrarySha256"] = hashes', verifier)
         self.assertIn("sorted(hashes) != expected", verifier)
-        import_step = workflow.index("name: Import pinned GZDoom Android host, SDL Java sources and engine assets")
-        native_step = workflow.index("name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27")
-        matrix_step = workflow.index("name: Unify libc++ and verify full eleven-engine matrix")
-        attest_step = workflow.index("name: Attest complete ARM64 native-library SHA-256 inventories")
-        assemble_step = workflow.index("name: Assemble combined ARM64 debug APK")
-        self.assertLess(import_step, native_step)
-        self.assertLess(native_step, matrix_step)
+        gzdoom_job_start = workflow.index("  build-gzdoom-arm64:")
+        package_job_start = workflow.index("  package-arm64-apk:")
+        gzdoom_job = workflow[gzdoom_job_start:package_job_start]
+        package_job = workflow[package_job_start:]
+        import_step = gzdoom_job.index("name: Import pinned GZDoom Android host, SDL Java sources and engine assets")
+        cache_step = gzdoom_job.index("name: Restore verified GZDoom ARM64 native build cache")
+        native_step = gzdoom_job.index("name: Build GZDoom only on a cache miss")
+        verify_step = gzdoom_job.index("name: Verify cached or newly built GZDoom ARM64 runtime")
+        save_step = gzdoom_job.index("name: Save verified GZDoom native build cache")
+        upload_step = gzdoom_job.index("name: Upload GZDoom runtime package inputs")
+        matrix_step = package_job.index("name: Unify libc++ and verify full twelve-runtime matrix")
+        attest_step = package_job.index("name: Attest complete ARM64 native-library SHA-256 inventories")
+        assemble_step = package_job.index("name: Assemble combined ARM64 debug APK")
+        self.assertLess(import_step, cache_step)
+        self.assertLess(cache_step, native_step)
+        self.assertLess(native_step, verify_step)
+        self.assertLess(verify_step, save_step)
+        self.assertLess(save_step, upload_step)
+        self.assertLess(upload_step, matrix_step)
         self.assertLess(matrix_step, attest_step)
         self.assertLess(attest_step, assemble_step)
-        self.assertIn("bash scripts/verify_gzdoom_runtime.sh", workflow[matrix_step:attest_step])
+        self.assertIn("actions/cache/restore@v4", gzdoom_job)
+        self.assertIn("actions/cache/save@v4", gzdoom_job)
+        self.assertIn("bash scripts/verify_gzdoom_runtime.sh", gzdoom_job[verify_step:save_step])
+        self.assertNotIn("scripts/build_gzdoom_native.sh", package_job)
+        self.assertNotIn("scripts/build_openjk_android.sh", package_job)
 
     def test_gzdoom_android_java_host_is_imported_with_the_pinned_upstream_commit(self):
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
@@ -84,13 +100,11 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
             "name: Restore previous engine payloads and check all native modules", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', restore_step)
-        for module, manifest in (
-            ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
-            ("gzdoom-runtime", "src/main/assets/oagin-gzdoom-runtime.json"),
-            ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
-            ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
-        ):
-            self.assertIn(f"restore_previous_runtime {module} {manifest}", restore_step)
+        self.assertIn("restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json", restore_step)
+        self.assertIn("restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json", restore_step)
+        self.assertNotIn("restore_previous_runtime gzdoom-runtime", restore_step)
+        self.assertNotIn("restore_previous_runtime openjk-runtime", restore_step)
+        self.assertIn("Never overlay them with older payloads", restore_step)
 
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
@@ -120,6 +134,14 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("dynamic_symbols(library, readelf)", helper)
         self.assertIn("__cxa_thread_atexit_impl", helper)
         self.assertIn('hashes["libc++_shared.so"] = common_hash', helper)
+
+    def test_shared_cxx_unifier_handles_external_jk2mv_runtime_inputs(self):
+        helper = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
+        self.assertIn('"Jedi Outcast MP": (', helper)
+        self.assertIn('"libOJK2.so", "libGL.so", "libc++_shared.so"', helper)
+        self.assertIn('combined_actual_set = actual_set | external_set', helper)
+        self.assertIn('for library in files + external_paths:', helper)
+        self.assertIn('if "libc++_shared.so" in external_set:', helper)
 
     def test_shared_cxx_unification_runs_before_native_matrix_audit(self):
         builder = (ROOT / "scripts/build_all_arm64_runtimes.sh").read_text(encoding="utf-8")

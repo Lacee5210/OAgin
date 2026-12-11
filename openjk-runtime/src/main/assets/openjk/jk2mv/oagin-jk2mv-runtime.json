@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "runtime": "JK2MV Jedi Outcast Multiplayer Android native runtime",
+  "upstreamRepository": "https://github.com/mvdevs/jk2mv",
+  "sourceCommit": "7d601454c3db68492289d4d4e3dc30bff39e4246",
+  "mvsdkRepository": "https://github.com/mvdevs/mvsdk",
+  "mvsdkCommit": "4c7c463638192aead1ff3de8a88cc5de266bf3a2",
+  "nativeBuildCompleted": false,
+  "native16kAligned": false,
+  "nativeBuildAbi": "",
+  "androidSdlHostVerified": false,
+  "commercialGameDataBundled": false,
+  "nativeLibrariesExpected": [
+    "libjk2mvmp.so",
+    "libjk2mvmenu.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "runtimeAssetsExpected": [
+    "assetsmv.pk3",
+    "assetsmv2.pk3"
+  ],
+  "runtimeAssetSha256": {},
+  "sdlSoname": "libOJK2.so",
+  "sdlLoadLibraryNames": [
+    "OJK2",
+    "GL",
+    "jk2mvmenu",
+    "jk2mvmp"
+  ]
+}

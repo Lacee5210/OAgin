@@ -19,6 +19,7 @@ ENGINES = {
     "FTEQW": ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
     "Xash3D": ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
     "OpenJK": ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
+    "Jedi Outcast MP": ("openjk-runtime", "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json"),
     "Chocolate Doom": ("chocolate-doom-runtime", "src/main/assets/chocolate/oagin-chocolate-doom-runtime.json"),
     "uHexen2": ("uhexen2-runtime", "src/main/assets/uhexen2/oagin-uhexen2-runtime.json"),
     "Serious Sam": ("serioussam-runtime", "src/main/assets/serioussam/oagin-serioussam-runtime.json"),
@@ -26,6 +27,17 @@ ENGINES = {
     "ioquake3": ("ioquake3-runtime", "src/main/assets/ioquake3/oagin-ioquake3-runtime.json"),
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
+}
+
+
+LIBRARY_DIRS = {
+    "Jedi Outcast MP": "src/main/jniLibs-jk2mv/arm64-v8a",
+}
+EXTERNAL_LIBRARIES = {
+    "Jedi Outcast MP": (
+        "openjk-runtime/src/main/jniLibs/arm64-v8a",
+        ("libOJK2.so", "libGL.so", "libc++_shared.so"),
+    ),
 }
 
 
@@ -37,7 +49,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def attest_engine(manifest_path: Path, library_dir: Path) -> dict[str, str]:
+def attest_engine(manifest_path: Path, library_dir: Path, external_files: tuple[Path, ...] = ()) -> dict[str, str]:
     """Validate one runtime's declared inventory and persist exact SHA-256 digests."""
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -65,7 +77,13 @@ def attest_engine(manifest_path: Path, library_dir: Path) -> dict[str, str]:
     if not library_dir.is_dir():
         raise RuntimeError(f"Native library directory is missing: {library_dir}")
     files = sorted(path for path in library_dir.glob("*.so") if path.is_file() and not path.is_symlink())
-    actual_names = [path.name for path in files]
+    for external in external_files:
+        if not external.is_file() or external.is_symlink():
+            raise RuntimeError(f"Required shared native library is missing or invalid: {external}")
+    all_files = files + list(external_files)
+    actual_names = [path.name for path in all_files]
+    if len(actual_names) != len(set(actual_names)):
+        raise RuntimeError(f"{manifest_path}: duplicate local/external native library names")
     if sorted(actual_names) != sorted(expected):
         raise RuntimeError(
             f"{manifest_path}: actual native files differ from provenance "
@@ -78,7 +96,7 @@ def attest_engine(manifest_path: Path, library_dir: Path) -> dict[str, str]:
     if set(prior) - set(expected):
         raise RuntimeError(f"{manifest_path}: SHA-256 inventory contains undeclared libraries")
 
-    hashes = {path.name: sha256_file(path) for path in files}
+    hashes = {path.name: sha256_file(path) for path in all_files}
     for name, recorded in prior.items():
         if not isinstance(recorded, str) or len(recorded) != 64:
             raise RuntimeError(f"{manifest_path}: malformed prior SHA-256 for {name}")
@@ -107,14 +125,16 @@ def main() -> int:
     for engine, (module, manifest_relative) in ENGINES.items():
         module_root = ROOT / module
         manifest_path = module_root / manifest_relative
-        library_dir = module_root / "src/main/jniLibs/arm64-v8a"
+        library_dir = module_root / LIBRARY_DIRS.get(engine, "src/main/jniLibs/arm64-v8a")
+        external_dir, external_names = EXTERNAL_LIBRARIES.get(engine, ("", ()))
+        external_files = tuple(ROOT / external_dir / name for name in external_names)
         try:
-            hashes = attest_engine(manifest_path, library_dir)
+            hashes = attest_engine(manifest_path, library_dir, external_files)
         except RuntimeError as exc:
             print(f"FAIL {engine}: {exc}")
             return 1
         print(f"PASS {engine}: SHA-256 attested for {len(hashes)} ARM64 native libraries")
-    print("PASS: all eleven runtime manifests contain complete, exact native SHA-256 inventories.")
+    print(f"PASS: all {len(ENGINES)} runtime manifests contain complete, exact native SHA-256 inventories.")
     return 0
 
 

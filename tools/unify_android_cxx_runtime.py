@@ -24,6 +24,7 @@ MODULES = {
     "FTEQW": ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
     "Xash3D": ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
     "OpenJK": ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
+    "Jedi Outcast MP": ("openjk-runtime", "src/main/assets/openjk/jk2mv/oagin-jk2mv-runtime.json"),
     "Chocolate Doom": ("chocolate-doom-runtime", "src/main/assets/chocolate/oagin-chocolate-doom-runtime.json"),
     "uHexen2": ("uhexen2-runtime", "src/main/assets/uhexen2/oagin-uhexen2-runtime.json"),
     "Serious Sam": ("serioussam-runtime", "src/main/assets/serioussam/oagin-serioussam-runtime.json"),
@@ -32,6 +33,16 @@ MODULES = {
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
 }
+LIBRARY_DIRS = {
+    "Jedi Outcast MP": "src/main/jniLibs-jk2mv/arm64-v8a",
+}
+EXTERNAL_LIBRARIES = {
+    "Jedi Outcast MP": (
+        "openjk-runtime/src/main/jniLibs/arm64-v8a",
+        ("libOJK2.so", "libGL.so", "libc++_shared.so"),
+    ),
+}
+
 CXX_SYMBOL_PREFIXES = (
     "_ZNSt3__1", "_ZNKSt3__1", "_ZTVNSt3__1", "_ZTINSt3__1", "_ZTSNSt3__1", "_ZTTNSt3__1",
     "_ZN10__cxxabiv1", "_ZTVN10__cxxabiv1", "_ZTIN10__cxxabiv1", "_ZTSN10__cxxabiv1",
@@ -128,13 +139,20 @@ def main() -> int:
     changed: list[tuple[str, Path]] = []
     skipped: list[str] = []
     for engine, (module, manifest_rel) in MODULES.items():
-        libdir = project_root / module / "src/main/jniLibs/arm64-v8a"
+        libdir = project_root / module / LIBRARY_DIRS.get(engine, "src/main/jniLibs/arm64-v8a")
         manifest_path = project_root / module / manifest_rel
         if not libdir.is_dir() or not manifest_path.is_file():
             raise SystemExit(f"{engine}: native library directory or provenance manifest is missing.")
         files = sorted(path for path in libdir.glob("*.so") if path.is_file() and not path.is_symlink())
         if not files:
             raise SystemExit(f"{engine}: no native libraries were built.")
+        external_dir, external_names = EXTERNAL_LIBRARIES.get(
+            engine, ("", ())
+        )
+        external_paths = [project_root / external_dir / name for name in external_names]
+        missing_external = [path.name for path in external_paths if not path.is_file() or path.is_symlink()]
+        if missing_external:
+            raise SystemExit(f"{engine}: required shared native dependencies are missing: {missing_external}")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         expected = manifest.get("nativeLibrariesExpected")
         packaged = manifest.get("nativeLibrariesPackaged")
@@ -146,12 +164,18 @@ def main() -> int:
             raise SystemExit(f"{engine}: runtime has not passed its own ARM64/16 KB verification.")
         expected_set, packaged_set = set(expected), set(packaged)
         actual_set = {path.name for path in files}
-        if expected_set != packaged_set or actual_set != packaged_set:
-            raise SystemExit(f"{engine}: native manifest inventory does not match the built files (expected={sorted(expected_set)}, packaged={sorted(packaged_set)}, actual={sorted(actual_set)}).")
+        external_set = {path.name for path in external_paths}
+        combined_actual_set = actual_set | external_set
+        if expected_set != packaged_set or combined_actual_set != packaged_set:
+            raise SystemExit(
+                f"{engine}: native manifest inventory does not match local + shared files "
+                f"(expected={sorted(expected_set)}, packaged={sorted(packaged_set)}, "
+                f"local={sorted(actual_set)}, shared={sorted(external_set)})."
+            )
 
-        needs_shared_cxx = "libc++_shared.so" in expected_set or "libc++_shared.so" in actual_set
+        needs_shared_cxx = "libc++_shared.so" in expected_set or "libc++_shared.so" in combined_actual_set
         cxx_undefined: set[str] = set()
-        for library in files:
+        for library in files + external_paths:
             if library.name == "libc++_shared.so":
                 continue
             lib_dynamic = run(readelf, "-d", str(library))
@@ -170,8 +194,13 @@ def main() -> int:
             suffix_text = f" (and {len(missing_symbols)-16} more)" if len(missing_symbols) > 16 else ""
             raise SystemExit(f"{engine}: selected NDK C++ runtime does not export required ABI symbols: {preview}{suffix_text}")
 
-        target = libdir / "libc++_shared.so"
-        shutil.copy2(runtime, target)
+        if "libc++_shared.so" in external_set:
+            target = next(path for path in external_paths if path.name == "libc++_shared.so")
+            if sha256(target) != common_hash:
+                shutil.copy2(runtime, target)
+        else:
+            target = libdir / "libc++_shared.so"
+            shutil.copy2(runtime, target)
         expected_set.add("libc++_shared.so")
         packaged_set.add("libc++_shared.so")
         manifest["nativeLibrariesExpected"] = sorted(expected_set)

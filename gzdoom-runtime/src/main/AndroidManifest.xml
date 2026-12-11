@@ -14,6 +14,7 @@
             android:launchMode="singleTop"
             android:process=":GzdoomGame"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustNothing" />
     </application>
 </manifest>

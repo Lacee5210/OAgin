@@ -42,6 +42,12 @@ export ANDROID_NDK_ROOT="$NDK_ROOT"
 cd "$ROOT"
 echo "[OpenJK] Bootstrapping checksum/pin-verified SDL2 and GL4ES sources..."
 bash scripts/bootstrap_openjk_android_dependencies.sh
+echo "[JK2MV] Pinning Jedi Outcast MP sources before native-host toolchain build..."
+bash scripts/bootstrap_jk2mv_android.sh
+echo "[JK2MV] Building MVSdk QVM compiler tools for the x86_64 build host..."
+bash scripts/build_jk2mv_host_tools.sh \
+  --source "$ROOT/openjk-runtime/src/main/jni/JK2MV/src/mvsdk" \
+  --output "$ROOT/openjk-runtime/build/jk2mv-host-tools"
 
 GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 [[ "$GRADLE_WORKERS" =~ ^[1-8]$ ]] || fail "OAGIN_GRADLE_MAX_WORKERS must be an integer from 1 to 8."
@@ -50,7 +56,7 @@ GRADLE_WORKERS="${OAGIN_GRADLE_MAX_WORKERS:-2}"
 # very large, and a truncated Actions log hides the actual terminating error.
 OPENJK_BUILD_LOG="${OAGIN_OPENJK_BUILD_LOG:-$ROOT/openjk-native-build.log}"
 rm -f "$OPENJK_BUILD_LOG"
-echo "[OpenJK] Building ARM64 single-player engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
+echo "[OpenJK] Building ARM64 SP and Jedi Academy MP engine, game and renderer libraries with $GRADLE_WORKERS Gradle workers..."
 if bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug >"$OPENJK_BUILD_LOG" 2>&1; then
   echo "PASS: OpenJK Gradle/CMake native build completed."
   tail -n 35 "$OPENJK_BUILD_LOG"
@@ -67,6 +73,7 @@ fi
 EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
   libjospgame.so librdjosp-vanilla.so libopenjo_sp.so
+  libjampgame.so libcgame.so libui.so librd-vanilla.so libopenjk.so
 )
 
 CMAKE_OUT=""
@@ -80,21 +87,24 @@ while IFS= read -r candidate; do
     CMAKE_OUT="$candidate"
   fi
 done < <(find "$ROOT/openjk-runtime/.cxx" "$ROOT/openjk-runtime/build" -type d -name oagin-native-libs -print 2>/dev/null | sort)
-[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all eight OpenJK/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
+[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all thirteen OpenJK SP/MP/SDL2/GL4ES shared libraries. Inspect the Gradle/CMake error above."
 
 LIBCXX="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit 2>/dev/null)"
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
 
-VERIFY_DIR="$TEMP_DIR/arm64-v8a"
+VERIFY_DIR="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a"
 mkdir -p "$VERIFY_DIR"
 for name in "${EXPECTED_ENGINE_LIBS[@]}"; do cp -f "$CMAKE_OUT/$name" "$VERIFY_DIR/$name"; done
 cp -f "$LIBCXX" "$VERIFY_DIR/libc++_shared.so"
 
-# This verifier performs ELF64/AArch64/ET_DYN checks, 16 KB PT_LOAD checks,
-# dependency-closure checks, exact library inventory checks and SHA-256 attestation.
+# Verify the exact files Gradle will package, not only an ephemeral CMake output.
+# This keeps the manifest hashes and the APK input directory byte-identical.
 echo "[OpenJK] Verifying native ELF output and recording provenance..."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
   bash scripts/verify_openjk_native.sh "$VERIFY_DIR"
+
+echo "[JK2MV] Verifying isolated Jedi Outcast Multiplayer client, menu module and support assets..."
+bash scripts/build_jk2mv_android.sh "$CMAKE_OUT"
 
 if [[ "${OAGIN_SKIP_APK_BUILD:-0}" == "1" ]]; then
   echo "PASS: OpenJK ARM64 native libraries built and verified; application packaging was intentionally deferred."
@@ -104,8 +114,9 @@ fi
 echo "[OpenJK] Packaging the OAgin debug APK with the verified native provenance..."
 bash ./gradlew --no-daemon :app:assembleDebug
 bash scripts/verify_openjk_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+bash scripts/verify_jk2mv_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 
 echo
 echo "PASS: OAgin debug APK contains the provenance-verified OpenJK ARM64 runtime."
 echo "PENDING: the native libraries have not been tested on a physical Android device."
-echo "Install the APK, test Jedi Outcast and Jedi Academy separately, then record the device smoke-test attestation."
+echo "Install the APK, test Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP separately, then record the device smoke-test attestation."

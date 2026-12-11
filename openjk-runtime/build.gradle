@@ -7,7 +7,11 @@ plugins {
 def sdl2Source = file('src/main/jni/SDL2')
 def gl4esSource = file('src/main/jni/gl4es')
 def openJkSource = file('src/main/jni/OpenJK')
+def jk2MvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
+def bootstrapJk2MvScript = rootProject.file('scripts/bootstrap_jk2mv_android.sh')
+def jk2MvHostToolsDir = file("${buildDir}/jk2mv-host-tools")
+def buildJk2MvHostToolsScript = rootProject.file('scripts/build_jk2mv_host_tools.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
 def sourceRevisionLabel = rawSourceRevision.startsWith('archive-sha256:')
@@ -49,10 +53,45 @@ def bootstrapOpenJk = tasks.register('bootstrapOpenJkAndroidDependencies', Exec)
     }
 }
 
-tasks.named('preBuild').configure { dependsOn bootstrapOpenJk }
+// JK2MV is a separate pinned upstream project and its MVSdk is a Git submodule.
+ // Ensure it is fetched, pinned, and Android-patched before CMake evaluates the
+ // OAGIN_JK2MV_SOURCE_DIR add_subdirectory() entry. Keep this in Gradle as well
+ // as the standalone CMake verification script so direct Android Studio builds
+ // cannot silently skip the multiplayer source dependency.
+def bootstrapJk2Mv = tasks.register('bootstrapJk2MvAndroid', Exec) {
+    group = 'openjk'
+    description = 'Fetches the pinned JK2MV and MVSdk sources and applies the OAgin Android port.'
+    dependsOn bootstrapOpenJk
+    workingDir rootProject.projectDir
+
+    def bashPath = getBashExecutable()
+    commandLine bashPath, bootstrapJk2MvScript.absolutePath
+
+    doFirst {
+        println "Starting JK2MV bootstrap using: ${bashPath}"
+    }
+}
+
+def buildJk2MvHostTools = tasks.register('buildJk2MvHostTools', Exec) {
+    group = 'openjk'
+    inputs.property('mvsdkCommit', '4c7c463638192aead1ff3de8a88cc5de266bf3a2')
+    inputs.file(buildJk2MvHostToolsScript)
+    outputs.files(['q3lcc', 'q3cpp', 'q3rcc', 'q3asm'].collect { name ->
+        new File(jk2MvHostToolsDir, "bin/${name}")
+    })
+    description = 'Builds MVSdk QVM compiler tools for the native build host, not Android ARM64.'
+    dependsOn bootstrapJk2Mv
+    workingDir rootProject.projectDir
+    def bashPath = getBashExecutable()
+    commandLine bashPath, buildJk2MvHostToolsScript.absolutePath,
+            '--source', new File(jk2MvSource, 'src/mvsdk').absolutePath,
+            '--output', jk2MvHostToolsDir.absolutePath
+}
+
+tasks.named('preBuild').configure { dependsOn bootstrapOpenJk, bootstrapJk2Mv, buildJk2MvHostTools }
 tasks.configureEach { task ->
     if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
-        task.dependsOn bootstrapOpenJk
+        task.dependsOn bootstrapJk2Mv, buildJk2MvHostTools
     }
 }
 
@@ -70,6 +109,8 @@ android {
                 arguments '-DANDROID_STL=c++_shared',
                         "-DOAGIN_SDL2_SOURCE_DIR=${sdl2Source.absolutePath}",
                         "-DOAGIN_GL4ES_SOURCE_DIR=${gl4esSource.absolutePath}",
+                        "-DOAGIN_JK2MV_SOURCE_DIR=${jk2MvSource.absolutePath}",
+                        "-DOAGIN_MVSDK_HOST_TOOLS_DIR=${new File(jk2MvHostToolsDir, 'bin').absolutePath}",
                         "-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}",
                         '-DNOX11=ON', '-DGBM=OFF', '-DEGL_WRAPPER=OFF', '-DUSE_ANDROID_LOG=ON', '-DGLX_STUBS=ON'
                 cppFlags '-std=c++11'
@@ -82,7 +123,7 @@ android {
             assets.srcDirs = ['src/main/assets']
             java.srcDirs = ['src/main/java']
             res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            jniLibs.srcDirs = ['src/main/jniLibs', 'src/main/jniLibs-jk2mv']
         }
     }
 

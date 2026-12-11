@@ -1,4 +1,5 @@
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -15,6 +16,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
+        self.assertIn('game("jka-mp", "Jedi Academy Multiplayer", "Jedi Knight multiplayer", "openjk"', catalog)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
@@ -32,12 +34,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertFalse(manifest['commercialGameDataBundled'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), set(manifest['nativeLibrariesExpected']))
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_launch_contract_has_separate_single_player_variants_and_disables_mods(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
@@ -46,8 +49,361 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"jka"', spec)
         self.assertIn('"jk2-sp"', spec)
         self.assertIn('"jka-sp"', spec)
+        self.assertIn('"jka-mp"', spec)
+        self.assertIn('assets" + index + ".pk3', plan)
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
+
+    def test_jedi_academy_multiplayer_has_its_own_preloaded_native_client(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jka-mp"', spec)
+        self.assertIn('"jka-mp"', plan)
+        self.assertIn('assets" + index + ".pk3', plan)
+        self.assertIn('assets" + index + ".pk3', gate)
+        self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk"}', host)
+        self.assertIn('jka-mp', catalog)
+
+    def test_gradle_bootstraps_pinned_jk2mv_before_cmake_configuration(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn("scripts/bootstrap_jk2mv_android.sh", gradle)
+        self.assertIn("tasks.register('bootstrapJk2MvAndroid', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapOpenJk', gradle)
+        self.assertIn('dependsOn bootstrapOpenJk, bootstrapJk2Mv', gradle)
+        self.assertIn('task.dependsOn bootstrapJk2Mv', gradle)
+        bootstrap = (ROOT / 'scripts/bootstrap_jk2mv_android.sh').read_text()
+        self.assertIn('7d601454c3db68492289d4d4e3dc30bff39e4246', bootstrap)
+        self.assertIn('4c7c463638192aead1ff3de8a88cc5de266bf3a2', bootstrap)
+
+    def test_jk2mv_asset_cmake_patch_is_idempotent_and_bootstrap_is_single_owner(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        expected_patch = '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"'
+        self.assertIn(expected_patch, patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text('DIR "${CMAKE_SOURCE_DIR}/assets"\n')
+            for _ in range(2):
+                patcher.replace_once(
+                    cmake_file,
+                    'DIR "${CMAKE_SOURCE_DIR}/assets"',
+                    '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"',
+                    'OAGIN_ANDROID_JK2MV_ASSETS_ROOT')
+            self.assertEqual(
+                cmake_file.read_text(),
+                '# OAGIN_ANDROID_JK2MV_ASSETS_ROOT\nDIR "${CMAKE_CURRENT_SOURCE_DIR}"\n')
+
+        openjk_bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertNotIn('bootstrap_jk2mv_android.sh', openjk_bootstrap)
+        self.assertIn("tasks.register('bootstrapJk2MvAndroid', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapOpenJk', gradle)
+
+    def test_openjk_mp_vm_loader_patch_is_scoped_to_sys_load_game_dll(self):
+        patcher_path = ROOT / 'tools/patch_openjk_android.py'
+        spec = importlib.util.spec_from_file_location('oagin_openjk_patcher_vm_scope', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+
+        source_text = """void *Sys_LoadLegacyGameDll(const char *name) {
+    Com_sprintf(filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+}
+void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI ) {
+    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");
+}
+"""
+        patcher_source = patcher_path.read_text()
+        self.assertIn('replace_once_after(', patcher_source)
+        self.assertIn('Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )', patcher_source)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / 'sys_main.cpp'
+            source.write_text(source_text)
+            patcher.replace_once_after(
+                source,
+                'void *Sys_LoadGameDll( const char *name, GetModuleAPIProc **moduleAPI )',
+                '    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);' + chr(10),
+                '''// OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD
+#if defined(__ANDROID__)
+    Com_sprintf(filename, sizeof(filename), "lib%s.so", name);
+#else
+    Com_sprintf (filename, sizeof(filename), "%s" ARCH_STRING DLL_EXT, name);
+''',
+                'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD')
+            patcher.inject_before(
+                source,
+                '    *moduleAPI = (GetModuleAPIProc *)Sys_LoadFunction(libHandle, "GetModuleAPI");',
+                '#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END' + chr(10),
+                'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END')
+            patched = source.read_text()
+            legacy, mp = patched.split('void *Sys_LoadGameDll', 1)
+            self.assertNotIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', legacy)
+            self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', mp)
+            self.assertLess(mp.index('#if defined(__ANDROID__)'), mp.index('#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END'))
+            self.assertLess(mp.index('#endif // OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD_END'),
+                            mp.index('*moduleAPI ='))
+            self.assertEqual(patched.count('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'), 2)
+
+    def test_android_openjk_patch_excludes_linux_oss_headers_from_mp3_helper(self):
+        patcher_path = ROOT / 'tools/patch_openjk_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('root / "codemp/mp3code/towave.c"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_openjk_patcher_oss', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream_block = (
+            '#ifdef __linux__' + chr(10)
+            + '#include <sys/ioctl.h>' + chr(10)
+            + '#include <sys/soundcard.h>' + chr(10)
+            + '#include <fcntl.h>' + chr(10)
+            + '#include <errno.h>' + chr(10)
+            + '#endif' + chr(10)
+        )
+        android_block = (
+            '// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE' + chr(10)
+            + '#if defined(__linux__) && !defined(__ANDROID__)' + chr(10)
+            + '#include <sys/ioctl.h>' + chr(10)
+            + '#include <sys/soundcard.h>' + chr(10)
+            + '#include <fcntl.h>' + chr(10)
+            + '#include <errno.h>' + chr(10)
+            + '#endif' + chr(10)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp) / 'towave.c'
+            source.write_text('/* upstream towave helper */' + chr(10) + upstream_block)
+            patcher.replace_once(
+                source, upstream_block, android_block,
+                'OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE')
+            patched = source.read_text()
+            self.assertIn('#if defined(__linux__) && !defined(__ANDROID__)', patched)
+            self.assertIn('// OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE', patched)
+            self.assertNotIn('#ifdef __linux__', patched)
+            patcher.replace_once(
+                source, upstream_block, android_block,
+                'OAGIN_ANDROID_NATIVE_PORT_DISABLE_OSS_TOWAVE')
+            self.assertEqual(patched, source.read_text())
+
+    def test_jk2mv_qvm_tools_are_imported_from_native_host_build(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('OAGIN_ANDROID_MVSDK_HOST_TOOLS', patcher_source)
+        self.assertIn('add_executable(${_oagin_vm_tool} IMPORTED GLOBAL)', patcher_source)
+        self.assertIn('IMPORTED_LOCATION "${_oagin_host_tool}"', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_host_tool_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream = 'if(BuildQVMs)' + chr(10) + chr(9) + 'add_subdirectory("tools")' + chr(10) + 'endif()' + chr(10)
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text(upstream)
+            replacement = (
+                '# OAGIN_ANDROID_MVSDK_HOST_TOOLS' + chr(10)
+                + 'if(BuildQVMs)' + chr(10)
+                + '  if(OAGIN_ANDROID)' + chr(10)
+                + '    if(NOT OAGIN_MVSDK_HOST_TOOLS_DIR)' + chr(10)
+                + '      message(FATAL_ERROR "missing host tools")' + chr(10)
+                + '    endif()' + chr(10)
+                + '    add_executable(q3lcc IMPORTED GLOBAL)' + chr(10)
+                + '  else()' + chr(10)
+                + '    add_subdirectory("tools")' + chr(10)
+                + '  endif()' + chr(10)
+                + 'endif()' + chr(10)
+            )
+            patcher.replace_once(cmake_file, upstream, replacement, 'OAGIN_ANDROID_MVSDK_HOST_TOOLS')
+            patched = cmake_file.read_text()
+            self.assertIn('add_executable(q3lcc IMPORTED GLOBAL)', patched)
+            self.assertIn('add_subdirectory("tools")', patched)
+            patcher.replace_once(cmake_file, upstream, replacement, 'OAGIN_ANDROID_MVSDK_HOST_TOOLS')
+            self.assertEqual(patched, cmake_file.read_text())
+
+        host_script = (ROOT / 'scripts/build_jk2mv_host_tools.sh').read_text()
+        for name in ('q3lcc', 'q3cpp', 'q3rcc', 'q3asm'):
+            self.assertIn(name, host_script)
+        self.assertIn('project(OAginJK2MVHostTools LANGUAGES C)', host_script)
+
+    def test_gradle_builds_jk2mv_host_tools_before_android_cmake(self):
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        self.assertIn("tasks.register('buildJk2MvHostTools', Exec)", gradle)
+        self.assertIn('dependsOn bootstrapJk2Mv', gradle)
+        self.assertIn('task.dependsOn bootstrapJk2Mv, buildJk2MvHostTools', gradle)
+        self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR', gradle)
+
+    def test_android_native_engines_build_in_independent_jobs_and_reuse_gzdoom_cache(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn('build-gzdoom-arm64:', workflow)
+        self.assertIn('build-openjk-arm64:', workflow)
+        self.assertIn('needs: [select-artifacts, build-gzdoom-arm64, build-openjk-arm64]', workflow)
+        self.assertIn('actions/cache/restore@v4', workflow)
+        self.assertIn('actions/cache/save@v4', workflow)
+        self.assertIn('OAgin-native-gzdoom-${{ github.sha }}', workflow)
+        self.assertIn('OAgin-native-openjk-${{ github.sha }}', workflow)
+        package = workflow.split('  package-arm64-apk:', 1)[1]
+        self.assertNotIn('scripts/build_gzdoom_native.sh', package)
+        self.assertNotIn('scripts/build_openjk_android.sh', package)
+        self.assertIn('actions/download-artifact@v4', package)
+
+    def test_openjk_build_compiles_qvm_host_tools_before_android_cmake(self):
+        builder = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
+        bootstrap = builder.index('bash scripts/bootstrap_jk2mv_android.sh')
+        host_tools = builder.index('bash scripts/build_jk2mv_host_tools.sh')
+        native_cmake = builder.index(':openjk-runtime:externalNativeBuildDebug')
+        self.assertLess(bootstrap, host_tools)
+        self.assertLess(host_tools, native_cmake)
+        self.assertIn('--output "$ROOT/openjk-runtime/build/jk2mv-host-tools"', builder)
+        self.assertIn('OAGIN_MVSDK_HOST_TOOLS_DIR="$HOST_TOOLS_DIR/bin"', verifier)
+        self.assertIn("outputs.files(['q3lcc', 'q3cpp', 'q3rcc', 'q3asm']", gradle)
+
+    def test_jk2mv_mongoose_include_path_uses_nested_project_directory(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('source / "libs/mongoose/CMakeLists.txt"', patcher_source)
+        self.assertIn('source / "libs/mongoose/include/mongoose.h"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE', patcher_source)
+        self.assertIn(
+            'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)',
+            patcher_source,
+        )
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_mongoose_patcher', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        upstream = (
+            'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/libs/mongoose/include/ PARENT_SCOPE)'
+            + chr(10)
+        )
+        replacement = (
+            '# OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE' + chr(10)
+            + 'set(MONGOOSE_INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cmake_file = pathlib.Path(tmp) / 'CMakeLists.txt'
+            cmake_file.write_text(upstream)
+            patcher.replace_once(
+                cmake_file, upstream.rstrip(chr(10)), replacement,
+                'OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE')
+            patched = cmake_file.read_text()
+            self.assertIn(replacement, patched)
+            patcher.replace_once(
+                cmake_file, upstream.rstrip(chr(10)), replacement,
+                'OAGIN_ANDROID_JK2MV_MONGOOSE_INCLUDE')
+            self.assertEqual(patched, cmake_file.read_text())
+
+    def test_jk2mv_reuses_openjk_bundled_jpeg_headers_for_android(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        self.assertIn('source.parent / "OpenJK/lib/jpeg-9a/include/jpeglib.h"', patcher)
+        self.assertIn('set(JPEG_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include")', patcher)
+        self.assertIn('"${CMAKE_SOURCE_DIR}/lib/jpeg-9a/include"', patcher)
+
+    def test_jk2mv_reuses_openjk_bundled_png_headers_for_android(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        self.assertIn('source.parent / "OpenJK/lib/libpng/include/png.h"', patcher)
+        self.assertIn('set(PNG_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/lib/libpng/include")', patcher)
+        self.assertIn('"${CMAKE_SOURCE_DIR}/lib/libpng/include"', patcher)
+
+    def test_jk2mv_uses_sdl_audio_instead_of_openal_on_android(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        patcher_source = patcher_path.read_text()
+        self.assertIn('source / "src/client/snd_local.h"', patcher_source)
+        self.assertIn('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND', patcher_source)
+        self.assertIn('#if !defined(ANDROID) && !defined(__ANDROID__)', patcher_source)
+        self.assertIn('sdl/sdl_sound.cpp', patcher_source)
+
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_patcher_audio', patcher_path)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+        with tempfile.TemporaryDirectory() as tmp:
+            sound_header = pathlib.Path(tmp) / 'snd_local.h'
+            sound_header.write_text('#define USE_OPENAL' + chr(10))
+            for _ in range(2):
+                patcher.replace_once(
+                    sound_header,
+                    '#define USE_OPENAL' + chr(10),
+                    '''// OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND
+#if !defined(ANDROID) && !defined(__ANDROID__)
+#define USE_OPENAL
+#endif
+''',
+                    'OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND')
+            patched = sound_header.read_text()
+            self.assertEqual(patched.count('OAGIN_ANDROID_JK2MV_SDL_AUDIO_BACKEND'), 1)
+            self.assertEqual(patched.count('#define USE_OPENAL'), 1)
+            self.assertIn('#if !defined(ANDROID) && !defined(__ANDROID__)', patched)
+
+    def test_gzdoom_native_inventory_includes_prebuilt_sdl2_dependency(self):
+        manifest = json.loads(
+            (ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text()
+        )
+        self.assertIn('libSDL2.so', manifest['nativeLibrariesExpected'])
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn('Reconcile cached GZDoom manifest with the SDL2 runtime', workflow)
+        self.assertIn('libSDL2.so', workflow)
+
+    def test_jedi_outcast_multiplayer_is_in_the_openjk_cmake_target_graph(self):
+        patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        self.assertIn('OAGIN_ANDROID_JK2MV_SUBDIRECTORY', patcher)
+        self.assertIn('add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}"', patcher)
+        self.assertIn('jk2mvmp', verifier)
+        self.assertIn('jk2mvmenu', verifier)
+        self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmp.dir/link.txt', verifier)
+        self.assertIn('oagin-jk2mv/src/CMakeFiles/jk2mvmenu.dir/link.txt', verifier)
+
+    def test_combined_apk_verifier_resolves_shared_jk2mv_libraries_from_openjk(self):
+        verifier = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text()
+        self.assertIn('"Jedi Outcast MP": {', verifier)
+        self.assertIn('"libOJK2.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so"', verifier)
+        self.assertIn('"libGL.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so"', verifier)
+        self.assertIn('"libc++_shared.so": "openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', verifier)
+        self.assertIn('EXTERNAL_LIBRARY_DIRS.get(engine, {}).get(name)', verifier)
+
+    def test_jedi_outcast_multiplayer_assets_are_found_outside_native_library_folder(self):
+        builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
+        self.assertIn('JK2MV_BUILD_ROOT="$(dirname "$CMAKE_OUT")"', builder)
+        self.assertIn('find "$JK2MV_BUILD_ROOT" -type f -path \'*/base/assetsmv.pk3\'', builder)
+        self.assertIn('find "$JK2MV_BUILD_ROOT" -type f -path \'*/base/assetsmv2.pk3\'', builder)
+        self.assertNotIn('find "$CMAKE_OUT" -type f -path \'*/base/assetsmv.pk3\'', builder)
+
+    def test_jedi_outcast_multiplayer_manifest_attests_shared_cxx_runtime(self):
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/jk2mv/Jk2MvRuntimeSpec.java').read_text()
+        builder = (ROOT / 'scripts/build_jk2mv_android.sh').read_text()
+        apk_verifier = (ROOT / 'scripts/verify_jk2mv_apk.sh').read_text()
+        for name in ('libOJK2.so', 'libGL.so', 'libjk2mvmp.so', 'libjk2mvmenu.so', 'libc++_shared.so'):
+            self.assertIn(name, spec)
+            self.assertIn(name, apk_verifier)
+        self.assertIn('SHARED_SDL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so"', builder)
+        self.assertIn('SHARED_GL="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so"', builder)
+        self.assertIn('SHARED_CXX="$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so"', builder)
+        self.assertIn('packaged_expected = expected | {path.name for path in shared_runtime}', builder)
+        self.assertIn('shared_runtime = [shared_sdl, shared_gl, shared_cxx]', builder)
+        self.assertIn('"nativeLibrarySha256":', builder)
+        self.assertIn('"libc++_shared.so"', apk_verifier)
+
+    def test_both_jedi_multiplayer_catalog_entries_use_complete_per_install_asset_validation(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jko-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets5.pk3"', catalog)
+        self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('foundByBase.computeIfAbsent(candidatePrefix', catalog)
+        self.assertNotIn('hasCompleteJediOutcastMpAssets', catalog)
+
+    def test_jedi_academy_multiplayer_detection_requires_complete_base_assets(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        self.assertIn('"jka-mp".equals(game.id) && !hasCompleteJediMpAssets(matches,', catalog)
+        self.assertIn('"assets0.pk3", "assets1.pk3", "assets2.pk3", "assets3.pk3"', catalog)
+        self.assertIn('Jedi Academy Multiplayer needs assets0.pk3 through assets3.pk3 together', catalog)
 
     def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -117,14 +473,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         expected = {
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
-            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so', 'libc++_shared.so'
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk.so',
+            'libc++_shared.so'
         }
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
-        self.assertTrue(manifest['nativeBuildCompleted'])
-        self.assertTrue(manifest['native16kAligned'])
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertFalse(manifest['native16kAligned'])
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
-        self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
 
     def test_gradle_picks_attested_openjk_sdl_and_gl4es_libraries_when_cmake_emits_same_sonames(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
@@ -133,14 +492,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("name -> \"**/${name}\"", gradle)
         self.assertEqual(len(manifest['nativeLibrariesExpected']), len(set(manifest['nativeLibrariesExpected'])))
         self.assertIn('provenance-verified JNI bundle', gradle)
-        for library in manifest['nativeLibrariesExpected']:
-            with self.subTest(library=library):
-                binary = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
-                self.assertIn(library, manifest['nativeLibrariesExpected'])
-                self.assertEqual(
-                    hashlib.sha256(binary.read_bytes()).hexdigest(),
-                    manifest['nativeLibrarySha256'][library],
-                )
+        self.assertFalse(manifest['nativeBuildCompleted'])
+        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+        self.assertEqual(manifest['nativeLibrarySha256'], {})
+        self.assertEqual(len(manifest['nativeLibrariesExpected']), 14)
         verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
         self.assertIn('hashes[library] != digest', verifier)
 
@@ -346,6 +701,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Sys_LoadLibrary(libraryName)', patcher)
         self.assertIn('Android renderer module SONAME fallback', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_SHARED_ENGINE', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD', patcher)
         self.assertIn('if (!library) library = Sys_LoadLibrary(libraryName);', engine_source)
 
     def test_sp_game_loader_has_uncompressed_apk_soname_fallback(self):
@@ -368,6 +725,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'code/game/CMakeLists.txt', 'codeJK2/game/CMakeLists.txt',
             'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
             'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
+            'codemp/CMakeLists.txt', 'codemp/client/cl_main.cpp', 'codemp/rd-vanilla/CMakeLists.txt',
+            'codemp/rd-vanilla/qgl.h', 'codemp/game/CMakeLists.txt',
+            'codemp/cgame/CMakeLists.txt', 'codemp/ui/CMakeLists.txt',
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp) / 'OpenJK-master'
@@ -433,6 +793,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("'if (!library) library = Sys_LoadLibrary(libraryName);'", verifier)
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'", verifier)
         self.assertIn("'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);'", verifier)
+        self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_MP_VM_LOAD'", verifier)
 
     def test_android_ndk_version_is_pinned_consistently_across_modules_and_build_script(self):
         required = "28.2.13676358"
@@ -485,6 +846,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('verify_arm64_runtime_matrix.py', workflow)
         self.assertIn('OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug', workflow)
         self.assertIn('bash scripts/build_openjk_android.sh', aggregate)
+
+    def test_package_workflow_installs_the_exact_android_cmake_required_by_openjk(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn("'cmake;3.22.1'", workflow)
+        self.assertIn('Install Android SDK, CMake 3.22.1 and pinned NDK toolchains', workflow)
+        builder = (ROOT / 'scripts/build_openjk_android.sh').read_text()
+        self.assertIn('cmake/3.22.1/bin/cmake', builder)
+        self.assertIn('Android SDK CMake 3.22.1 is missing', builder)
 
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
         source = pathlib.Path('/mnt/data/OpenJK-master.zip')
