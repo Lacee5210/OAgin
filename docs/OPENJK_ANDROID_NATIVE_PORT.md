@@ -5,29 +5,30 @@
 
 ## Scope and current state
 
-This integration targets **single-player only** for two separate game variants:
+This integration targets three Android launch variants: Jedi Outcast single-player, Jedi Academy single-player, and Jedi Academy multiplayer. OpenJK upstream does not provide Jedi Outcast multiplayer; that requires a separate JK2MV-based integration.
 
 | OAgin game ID | Title | Engine entry library | Game module | Renderer module |
 |---|---|---|---|---|
 | `jko` | Star Wars: Jedi Knight II — Jedi Outcast | `libopenjo_sp.so` | `libjospgame.so` | `librdjosp-vanilla.so` |
-| `jka` | Star Wars: Jedi Knight — Jedi Academy | `libopenjk_sp.so` | `libjagame.so` | `librdsp-vanilla.so` |
+| `jka` | Star Wars: Jedi Knight — Jedi Academy (Single Player) | `libopenjk_sp.so` | `libjagame.so` | `librdsp-vanilla.so` |
+| `jka-mp` | Star Wars: Jedi Knight — Jedi Academy (Multiplayer) | `libopenjk_mp.so` | `libjampgame.so`, `libcgame.so`, `libui.so` | `librd-vanilla.so` |
 
-The Android host is SDL2's Java `SDLActivity`, extended by `OpenJkSdlActivity`. The host chooses the engine shared object explicitly and accommodates both extracted native-library directories and modern uncompressed-in-APK SONAME loading. A separate non-exported `OpenJkActivity` launch gate checks the game ID and private game-data paths before forwarding the request to SDL; malformed or unsupported requests are rejected before any game/engine `.so` is loaded. SDL2 Java sources are relocated to the module-private `com.oagin.openjk.sdl` package: OAgin already has an `org.libsdl.app` placeholder in the Xash3D module, and shipping both under the same Java package would cause duplicate classes at DEX merge time. Crucially, the bootstrap also relocates SDL2's native JNI prefix and `FindClass` registration paths in `SDL_android.c` to the exact same package; moving only Java sources would make SDL's `JNI_OnLoad` fail to register its native methods. SDL2 Android resources are included in the OpenJK library namespace. GL4ES provides the legacy desktop OpenGL API expected by the original renderer on top of the GLES context created by SDL2. The two games remain separate because their engine, game and renderer variants are not interchangeable.
+The Android host is SDL2's Java `SDLActivity`, extended by `OpenJkSdlActivity`. The host chooses the engine shared object explicitly and accommodates both extracted native-library directories and modern uncompressed-in-APK SONAME loading. A separate non-exported `OpenJkActivity` launch gate checks the game ID and private game-data paths before forwarding the request to SDL; malformed or unsupported requests are rejected before any game/engine `.so` is loaded. SDL2 Java sources are relocated to the module-private `com.oagin.openjk.sdl` package: OAgin already has an `org.libsdl.app` placeholder in the Xash3D module, and shipping both under the same Java package would cause duplicate classes at DEX merge time. Crucially, the bootstrap also relocates SDL2's native JNI prefix and `FindClass` registration paths in `SDL_android.c` to the exact same package; moving only Java sources would make SDL's `JNI_OnLoad` fail to register its native methods. SDL2 Android resources are included in the OpenJK library namespace. GL4ES provides the legacy desktop OpenGL API expected by the original renderer on top of the GLES context created by SDL2. The Outcast SP, Academy SP and Academy MP variants remain separate because their engine, game and renderer modules are not interchangeable. The multiplayer entry currently applies only to Jedi Academy.
 
-**This source release is an in-progress native port, not a playable Android build.** The Android SDL2 and GL4ES dependencies are bootstrapped during build. The delivered source tree does not include built `.so` files, an APK, or commercial game data. The provenance manifest therefore intentionally has `nativeBuildCompleted=false` and `androidSdlHostVerified=false`.
+**Build status:** the source tree now enables the Jedi Academy multiplayer client and its game/cgame/UI/renderer shared libraries alongside both SP variants. An installable APK is not considered ready until the independent Android ARM64 build, exact-library inventory, ELF/dependency, hash and APK checks all pass. Physical-device networking and gameplay verification remain a separate step. Commercial game data is not bundled.
 
 ## Native changes in OpenJK
 
 The source patcher `tools/patch_openjk_android.py` applies narrowly-scoped, idempotent changes to the bundled OpenJK source tree:
 
-- Forces the two SP variants on and disables multiplayer and desktop test targets for Android.
+- Forces the Jedi Academy MP client, its game/cgame/UI/renderer modules, and both SP variants on; the dedicated server and experimental renderer remain disabled on Android.
 - Builds the two engine entry points as shared ARM64 libraries.
-- Builds separate JKA and JK2 SP game and vanilla renderer modules with Android `lib*.so` naming.
+- Builds separate JKA/JK2 SP game and renderer modules plus the Jedi Academy MP game/cgame/UI/renderer modules with Android `lib*.so` naming.
 - Imports SDL2 and GL4ES from source as CMake subprojects.
 - Overrides SDL2 2.32.10 `getMainSharedObject()`: use the extracted engine path when present, otherwise use the engine SONAME. This is required because OAgin uses modern uncompressed-in-APK native library packaging, for which `nativeLibraryDir/lib*.so` is not guaranteed to be a filesystem file.
 - Replaces the desktop system console backend with the passive console on Android.
 - maps SDL's Android `main()` entry contract through `SDL_main.h`.
-- Resolves renderer/game modules only from the application's native library directory or already-loaded packaged sonames, rejecting unsafe module names. The single-player `Sys_LoadSPGameDll()` path has its own explicit SONAME fallback, so Jedi game modules work with `useLegacyPackaging=false` when APK libraries are not extracted as ordinary files.
+- Resolves renderer/game modules only from the application's native library directory or already-loaded packaged sonames, rejecting unsafe module names. Both the SP and MP module paths account for `useLegacyPackaging=false` when APK libraries are not extracted as ordinary files.
 - Routes legacy OpenGL procedure lookup through the packaged GL4ES `libGL.so`, falling back to SDL only when the compatibility layer does not provide a symbol.
 - Adds a 16 KB linker page-size setting to shared and module libraries.
 
@@ -63,13 +64,13 @@ export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
 ./scripts/build_openjk_android.sh
 ```
 
-The script builds `:openjk-runtime:externalNativeBuildDebug`, locates the CMake output containing the eight SDL2/GL4ES/OpenJK libraries, adds the NDK's AArch64 `libc++_shared.so` to a temporary verification directory, and runs `scripts/verify_openjk_native.sh`. That verifier checks the exact nine-library inventory, ELF64/AArch64/ET_DYN headers, 16 KB `PT_LOAD` alignment, dependency closure, source provenance and per-library SHA-256. Only on success does it update the provenance asset. The script then assembles the app APK and runs `scripts/verify_openjk_apk.sh`, which checks the packaged ARM64 library inventory, hashes, DEX host classes, commercial-data exclusion and 16 KB ZIP alignment.
+The script first runs `scripts/verify_openjk_cmake_configure.sh`, builds `:openjk-runtime:externalNativeBuildDebug`, and locates the 13 engine/SDL2/GL4ES shared libraries (the eight prior SP/host libraries plus the five JKA MP libraries). It adds the NDK's AArch64 `libc++_shared.so` to a temporary verification directory and runs `scripts/verify_openjk_native.sh`. That verifier checks the exact 14-library inventory, ELF64/AArch64/ET_DYN headers, 16 KB `PT_LOAD` alignment, dependency closure, source provenance and per-library SHA-256. Only after success does the script update the provenance asset and copy the verified libraries into the runtime JNI directory. It then assembles the app APK and runs `scripts/verify_openjk_apk.sh`, which checks packaged ARM64 library inventory, hashes, DEX host classes, commercial-data exclusion and 16 KB ZIP alignment.
 
 The build script deliberately does **not** set `androidSdlHostVerified=true`. That value can only be set after manual device testing.
 
 ## Device verification still required
 
-Install the generated APK on an ARM64 Android 10+ device and test both `jko` and `jka` independently:
+Install the generated APK on an ARM64 Android 10+ device and test `jko`, `jka` and `jka-mp` independently. For `jka-mp`, verify server discovery, direct-IP connection, disconnect/reconnect and client/server compatibility:
 
 1. First launch and title/menu rendering.
 2. Level load and in-game rendering (not just the menu).
@@ -78,7 +79,7 @@ Install the generated APK on an ARM64 Android 10+ device and test both `jko` and
 5. Save/load, configuration persistence, app-private `fs_homepath`, clean exit.
 6. Surface recreation, screen lock, background/foreground and process recreation.
 
-After both games pass, record device model, Android build, tested game-data version, test date, logs and result in the project release record. Do not mark the runtime device-verified from an APK build alone.
+After all three launch modes pass, record device model, Android build, tested game-data version, multiplayer server version, test date, logs and result in the project release record. Do not mark the runtime device-verified from an APK build alone.
 
 ## Legal and game-data notes
 
