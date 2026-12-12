@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       engine:
-        description: Build one engine, or the remaining seven pending engines
+        description: Build one engine, or the next pending engine
         type: choice
         required: true
         default: all-pending
@@ -17,10 +17,13 @@ on:
           - ioquake3
           - dhewm3
           - yamagi
+          - openjk
+          - gzdoom
   push:
-    branches: [main]
+    branches: [main, feature/jk2mv-android-arm64]
     paths:
       - '.oagin-build-engine-matrix'
+      - '.oagin-engine-artifact-runs.json'
 
 permissions:
   contents: write
@@ -61,7 +64,9 @@ jobs:
               {"id":"quakespasm","ndk":"28.2.13676358","native_dir":"quakespasm-runtime/src/main/jniLibs/arm64-v8a","manifest":"quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json"},
               {"id":"ioquake3","ndk":"28.2.13676358","native_dir":"ioquake3-runtime/src/main/jniLibs/arm64-v8a","manifest":"ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json"},
               {"id":"dhewm3","ndk":"28.2.13676358","native_dir":"dhewm3-runtime/src/main/jniLibs/arm64-v8a","manifest":"dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"},
-              {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"}
+              {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"},
+              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
+              {"id":"gzdoom","ndk":"27.2.12479018","native_dir":"gzdoom-runtime/src/main/jniLibs/arm64-v8a","manifest":"gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
@@ -80,8 +85,29 @@ jobs:
               match = re.search(r"\[engine:([a-z0-9-]+)\]", message)
               choice = match.group(1) if match else "all-pending"
           if choice == "all-pending":
-              selected = engines
-              package = "true"
+              manifest_path = ".oagin-engine-artifact-runs.json"
+              with open(manifest_path, encoding="utf-8") as stream:
+                  manifest = json.load(stream)
+              manifest_keys = {
+                  "chocolate-doom": "chocolate_doom",
+                  "uhexen2": "uhexen2",
+                  "serioussam": "serioussam",
+                  "quakespasm": "quakespasm",
+                  "ioquake3": "ioquake3",
+                  "dhewm3": "dhewm3",
+                  "yamagi": "yamagi",
+                  "openjk": "openjk",
+                  "gzdoom": "gzdoom",
+              }
+              selected = []
+              for item in engines:
+                  run_id = manifest.get(manifest_keys[item["id"]])
+                  if not isinstance(run_id, int) or run_id <= 0:
+                      selected = [item]
+                      break
+              package = "true" if not selected else "false"
+              if not selected:
+                  selected = [{"id":"all-engines-already-verified","ndk":"", "native_dir":"", "manifest":""}]
           else:
               selected = [item for item in engines if item["id"] == choice]
               if len(selected) != 1:
@@ -94,6 +120,7 @@ jobs:
   build-engine:
     name: Build ${{ matrix.id }} (ARM64)
     needs: select-engines
+    if: ${{ needs.select-engines.outputs.package != 'true' }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -205,7 +232,7 @@ jobs:
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
 
       - name: Upload this engine's native libraries, provenance and build log
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-ARM64-${{ matrix.id }}
@@ -215,6 +242,46 @@ jobs:
             engine-${{ matrix.id }}-build.log
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Record verified engine artifact run ID
+        if: success()
+        uses: actions/github-script@v7
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const branch = context.ref.replace(/^refs\\/heads\\//, "");
+            const path = ".oagin-engine-artifact-runs.json";
+            const response = await github.rest.repos.getContent({ owner, repo, path, ref: branch });
+            if (Array.isArray(response.data) || !response.data.content) {
+              throw new Error("Engine artifact run manifest is not a file.");
+            }
+            const manifest = JSON.parse(Buffer.from(response.data.content, response.data.encoding).toString("utf8"));
+            const engineKeys = {
+              "chocolate-doom": "chocolate_doom",
+              "uhexen2": "uhexen2",
+              "serioussam": "serioussam",
+              "quakespasm": "quakespasm",
+              "ioquake3": "ioquake3",
+              "dhewm3": "dhewm3",
+              "yamagi": "yamagi",
+              "openjk": "openjk",
+              "gzdoom": "gzdoom",
+            };
+            const key = engineKeys[process.env.ENGINE_ID];
+            if (!key) throw new Error("Unexpected engine ID: " + process.env.ENGINE_ID);
+            manifest[key] = Number(context.runId);
+            manifest.revision = Number(manifest.revision || 0) + 1;
+            manifest.package_request = "isolated-" + key + "-" + context.runId;
+            const content = Buffer.from(JSON.stringify(manifest, null, 2) + "\n").toString("base64");
+            await github.rest.repos.createOrUpdateFileContents({
+              owner, repo, path, branch,
+              message: "ci(engines): record verified " + key + " artifact",
+              sha: response.data.sha,
+              content,
+            });
 
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
