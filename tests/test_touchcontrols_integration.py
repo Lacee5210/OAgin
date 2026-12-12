@@ -23,7 +23,7 @@ SDL_HOSTS = (
     (
         "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl/SDLActivity.java",
         "yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java",
-        None,
+        "tools/prepare_yamagi_android.py",
     ),
     (
         "uhexen2-runtime/src/main/java/com/oagin/uhexen2/sdl/SDLActivity.java",
@@ -76,6 +76,19 @@ class TouchControlsIntegrationTests(unittest.TestCase):
                     self.assertIn("tools/patch_sdl_android_activity.py", importer)
                     self.assertIn("SDLActivity.java", importer)
                 self.assertIn("touchControls.setGameplayMode(false);", activity)
+
+    def test_every_upstream_sdl_import_reapplies_the_oagin_patch(self):
+        importers = (
+            "scripts/prepare_ioquake3_source.py",
+            "scripts/prepare_dhewm3_source.py",
+            "tools/prepare_yamagi_android.py",
+            "tools/import_openjk_sdl_java.py",
+        )
+        for path in importers:
+            with self.subTest(importer=path):
+                source = self.read(path)
+                self.assertIn("patch_sdl_android_activity.py", source)
+                self.assertIn("SDLActivity.java", source)
 
     def test_serious_sam_and_fteqw_use_native_gameplay_state(self):
         serious = self.read(
