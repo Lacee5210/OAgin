@@ -32,7 +32,7 @@ concurrency:
 jobs:
   regression-tests:
     name: Python and packaging regression tests
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 20
     steps:
       - name: Checkout source
@@ -51,6 +51,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Inspect self-hosted regression host
+        shell: bash
+        run: |
+          set -euxo pipefail
+          uname -a
+          python3 --version
+          java -version
 
       - name: Run complete Python regression suite
         run: python3 -m unittest discover -s tests -v
