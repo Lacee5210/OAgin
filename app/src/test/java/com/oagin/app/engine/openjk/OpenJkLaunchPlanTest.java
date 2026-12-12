@@ -27,6 +27,12 @@ public class OpenJkLaunchPlanTest {
         assertEquals("Jedi Knight: Jedi Academy", OpenJkLaunchPlan.forGame("jka").displayName);
     }
 
+    @Test public void mapsJediOutcastMultiplayerToJK2MVVariant() {
+        assertEquals("jk2mv-mp", OpenJkLaunchPlan.forGame("jko-mp").engineVariant);
+        assertEquals("Jedi Knight II: Jedi Outcast Multiplayer",
+                OpenJkLaunchPlan.forGame("jko-mp").displayName);
+    }
+
     @Test public void buildsLaunchPlanForValidJediAcademyInstall() throws Exception {
         File session = temporaryFolder.newFolder("profile");
         File root = new File(session, "game-incoming");
