@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from version_assertions import assert_app_version_contract
 
 
 class Ioquake3IntegrationTests(unittest.TestCase):
@@ -17,11 +18,11 @@ class Ioquake3IntegrationTests(unittest.TestCase):
     def test_module_registry_activity_and_game_catalog_are_connected(self):
         settings = self.read('settings.gradle')
         app_gradle = self.read('app/build.gradle')
+        assert_app_version_contract(self, app_gradle)
         registry = self.read('app/src/main/java/com/oagin/app/engine/EngineRegistry.java')
         activity = self.read('app/src/main/java/com/oagin/app/MainActivity.java')
         self.assertIn("':ioquake3-runtime'", settings)
         self.assertIn("implementation project(':ioquake3-runtime')", app_gradle)
-        self.assertIn("versionName '0.5.32'", app_gradle)
         self.assertIn('new Ioquake3RuntimeAdapter()', registry)
         self.assertIn('Ioquake3RuntimeAdapter.initialize(getApplicationContext())', activity)
         self.assertIn('Ioquake3RuntimeSpec.selectedPackageDirectory(gameId)', activity)
