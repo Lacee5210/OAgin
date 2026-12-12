@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 UPSTREAM_PACKAGE = "org.libsdl.app"
@@ -61,6 +63,8 @@ def main() -> int:
         shutil.rmtree(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary.rename(destination)
+    patcher = Path(__file__).with_name("patch_sdl_android_activity.py")
+    subprocess.run([sys.executable, str(patcher), "--activity", str(destination / "SDLActivity.java")], check=True)
     print(f"Imported {len(files)} SDL2 Java files into {OAGIN_PACKAGE}; upstream sources remain unchanged.")
     return 0
 
