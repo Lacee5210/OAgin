@@ -52,6 +52,7 @@ public final class Ioquake3Activity extends SDLActivity {
         super.onCreate(savedInstanceState);
         if (mLayout != null) {
             touchControls = new Ioquake3TouchControls(this);
+            touchControls.setGameplayMode(false);
             mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } else {
