@@ -189,7 +189,7 @@ def patch_sound(src):
     if "OAGIN_ANDROID_SKIP_OSS_HEADERS" not in mt:
         if old_oss not in mt:
             raise RuntimeError("legacy MP3 OSS include block not found")
-        mt = mt.replace(old_oss, new_oss + "\n#endif // OAGIN_ANDROID_SKIP_OSS_HEADERS", 1)
+        mt = mt.replace(old_oss, new_oss, 1)
         mp3.write_text(mt, encoding="utf-8")
 
     dma = src/"src/client/snd_dma.cpp"
