@@ -104,7 +104,9 @@ ACTUAL_GL4ES_COMMIT="$(git -C "$GL4ES_DIR" rev-parse HEAD | tr '[:upper:]' '[:lo
 
 # SDL_JAVA_PREFIX com_oagin_openjk_sdl: keep SDL native JNI registration aligned with the private Java package.
 $PYTHON "$ROOT/tools/patch_openjk_android.py" --source "$JNI/OpenJK"
-$PYTHON "$ROOT/tools/patch_openjk_sdl_jni.py" --source "$SDL_DIR/src/core/android/SDL_android.c"
+$PYTHON "$ROOT/tools/patch_openjk_sdl_jni.py" \
+  --source "$SDL_DIR/src/core/android/SDL_android.c" \
+  --hid-source "$SDL_DIR/src/hidapi/android/hid.cpp"
 
 # Import SDL Java sources to the relocated com.oagin.openjk.sdl package.
 SDL_JAVA_SRC="$SDL_DIR/android-project/app/src/main/java/org/libsdl/app"

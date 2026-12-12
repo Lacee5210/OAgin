@@ -50,6 +50,25 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: APK is missing one or more verified OpenJK ARM64 native libraries.')
     if any(n.startswith('lib/') and n.endswith('.so') and not n.startswith('lib/arm64-v8a/') for n in names):
         raise SystemExit('ERROR: unexpected non-ARM64 native ABI was packaged.')
+    # Verify HIDAPI callback names alongside file hashes: SDL creates the
+    # relocated HIDDeviceManager during Activity creation, before SDL_main starts.
+    openjk_sdl = zf.read('lib/arm64-v8a/libOJK2.so')
+    required_hid_callbacks = (
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceConnected',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceOpenPending',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceOpenResult',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceDisconnected',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceInputReport',
+        b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceFeatureReport',
+    )
+    missing_hid = [name.decode('ascii') for name in required_hid_callbacks if name not in openjk_sdl]
+    if missing_hid:
+        raise SystemExit('ERROR: APK OpenJK SDL lacks relocated HIDAPI JNI callbacks: ' + ', '.join(missing_hid))
+    if b'Java_org_libsdl_app_HIDDeviceManager_' in openjk_sdl:
+        raise SystemExit('ERROR: APK OpenJK SDL still uses obsolete org.libsdl.app HIDAPI JNI callbacks.')
+
     hashes = data.get('nativeLibrarySha256')
     if not isinstance(hashes, dict) or sorted(hashes) != sorted(expected):
         raise SystemExit('ERROR: APK SHA-256 inventory is incomplete or contains extras.')

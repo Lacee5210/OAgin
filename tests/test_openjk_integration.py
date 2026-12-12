@@ -347,6 +347,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('org_libsdl_app', patcher)
         self.assertIn('com_oagin_openjk_sdl', patcher)
         self.assertIn('patch_openjk_sdl_jni.py', bootstrap)
+        self.assertIn('src/hidapi/android/hid.cpp', bootstrap)
+        self.assertIn('--hid-source', patcher)
+        self.assertIn('patch_hid_source', patcher)
         self.assertIn("SDL_JAVA_PREFIX com_oagin_openjk_sdl", bootstrap)
 
     def test_sdl_jni_patch_is_idempotent_and_fails_on_unknown_source(self):
@@ -360,17 +363,43 @@ class OpenJkIntegrationTests(unittest.TestCase):
                 'register_methods(env, \"org/libsdl/app/SDLAudioManager\", a, 1);\n'
                 'register_methods(env, \"org/libsdl/app/SDLControllerManager\", a, 1);\n',
                 encoding='utf-8')
+            hid_source = tmp / 'hid.cpp'
+            callbacks = (
+                'HIDDeviceRegisterCallback', 'HIDDeviceReleaseCallback', 'HIDDeviceConnected',
+                'HIDDeviceOpenPending', 'HIDDeviceOpenResult', 'HIDDeviceDisconnected',
+                'HIDDeviceInputReport', 'HIDDeviceFeatureReport',
+            )
+            hid_source.write_text(
+                '#define SDL_JAVA_PREFIX org_libsdl_app\\n'
+                '#define HID_DEVICE_MANAGER_JAVA_INTERFACE(function) CONCAT1(SDL_JAVA_PREFIX, HIDDeviceManager, function)\\n'
+                + ''.join('HID_DEVICE_MANAGER_JAVA_INTERFACE(' + name + ')\\n' for name in callbacks),
+                encoding='utf-8')
             script = ROOT / 'tools/patch_openjk_sdl_jni.py'
             for _ in range(2):
-                subprocess.run(['python3', str(script), '--source', str(source)], check=True, capture_output=True, text=True)
+                subprocess.run([
+                    'python3', str(script), '--source', str(source),
+                    '--hid-source', str(hid_source),
+                ], check=True, capture_output=True, text=True)
             output = source.read_text(encoding='utf-8')
+            hid_output = hid_source.read_text(encoding='utf-8')
+            self.assertIn('com_oagin_openjk_sdl', hid_output)
+            self.assertNotIn('org_libsdl_app', hid_output)
             prefix_line = next(line for line in output.splitlines() if line.lstrip().startswith('#define SDL_JAVA_PREFIX'))
             self.assertEqual(prefix_line.split()[:3], ['#define', 'SDL_JAVA_PREFIX', 'com_oagin_openjk_sdl'])
             self.assertIn('com/oagin/openjk/sdl/SDLActivity', output)
             self.assertNotIn('org/libsdl/app', output)
+            for callback in callbacks:
+                self.assertIn('HID_DEVICE_MANAGER_JAVA_INTERFACE(' + callback + ')', hid_output)
             source.write_text('/* unknown SDL source */\n', encoding='utf-8')
             result = subprocess.run(['python3', str(script), '--source', str(source)], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
+
+    def test_openjk_native_and_apk_verifiers_reject_stale_hidapi_jni_package(self):
+        native_verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+        apk_verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
+        for verifier in (native_verifier, apk_verifier):
+            self.assertIn('Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback', verifier)
+            self.assertIn('Java_org_libsdl_app_HIDDeviceManager_', verifier)
 
     def test_sdl_main_library_resolves_with_modern_uncompressed_packaging(self):
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()

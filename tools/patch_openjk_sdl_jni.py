@@ -53,12 +53,61 @@ def patch_file(source: Path) -> None:
     print(f"PASS: SDL2 native JNI registration matches {OAGIN_PATH} ({source.name}).")
 
 
+def patch_hid_source(source: Path) -> None:
+    """Relocate HIDAPI JNI callbacks to the same package as HIDDeviceManager.java."""
+    if not source.is_file():
+        raise SystemExit(f"SDL2 Android HIDAPI JNI source is missing: {source}")
+    text = source.read_text(encoding="utf-8")
+    macro_lines = [
+        line.split()
+        for line in text.splitlines()
+        if line.lstrip().startswith("#define SDL_JAVA_PREFIX")
+    ]
+    if len(macro_lines) != 1 or len(macro_lines[0]) < 3:
+        raise SystemExit("SDL2 HIDAPI JNI source has no unique SDL_JAVA_PREFIX macro.")
+    prefix = macro_lines[0][2]
+    if prefix == UPSTREAM_PREFIX:
+        patched = text.replace(UPSTREAM_PREFIX, OAGIN_PREFIX)
+    elif prefix == OAGIN_PREFIX and UPSTREAM_PREFIX not in text:
+        patched = text
+    else:
+        raise SystemExit(
+            "SDL2 HIDAPI JNI source does not match the expected upstream package anchor; "
+            "refusing an unverified patch."
+        )
+    patched_macros = [
+        line.split()
+        for line in patched.splitlines()
+        if line.lstrip().startswith("#define SDL_JAVA_PREFIX")
+    ]
+    if (len(patched_macros) != 1
+            or patched_macros[0][:3] != ["#define", "SDL_JAVA_PREFIX", OAGIN_PREFIX]):
+        raise SystemExit("SDL2 HIDAPI JNI prefix does not match the relocated Java package.")
+    required_callbacks = (
+        "HIDDeviceRegisterCallback", "HIDDeviceReleaseCallback", "HIDDeviceConnected",
+        "HIDDeviceOpenPending", "HIDDeviceOpenResult", "HIDDeviceDisconnected",
+        "HIDDeviceInputReport", "HIDDeviceFeatureReport",
+    )
+    if "HID_DEVICE_MANAGER_JAVA_INTERFACE" not in patched:
+        raise SystemExit("SDL2 HIDAPI JNI interface macro is missing.")
+    for callback in required_callbacks:
+        if f"HID_DEVICE_MANAGER_JAVA_INTERFACE({callback})" not in patched:
+            raise SystemExit(f"SDL2 HIDAPI JNI registration is missing {callback}.")
+    if patched != text:
+        source.write_text(patched, encoding="utf-8")
+    print(f"PASS: SDL2 HIDAPI JNI registration matches {OAGIN_PREFIX} ({source.name}).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, type=Path,
                         help="SDL2 src/core/android/SDL_android.c")
+    parser.add_argument("--hid-source", type=Path,
+                        help="SDL2 src/hidapi/android/hid.cpp")
     args = parser.parse_args()
     patch_file(args.source.resolve())
+    if args.hid_source is not None:
+        patch_hid_source(args.hid_source.resolve())
     return 0
 
 

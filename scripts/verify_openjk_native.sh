@@ -74,6 +74,26 @@ if names != expected or len(files) != len(expected):
     missing, extra = sorted(expected - names), sorted(names - expected)
     raise SystemExit(f'ERROR: native library inventory mismatch; missing={missing}, extra={extra}')
 
+# The HIDAPI JNI callbacks must target the relocated Java package used by
+# com.oagin.openjk.sdl.HIDDeviceManager, otherwise SDL crashes during Activity creation.
+openjk_sdl = (root / 'libOJK2.so').read_bytes()
+required_hid_callbacks = (
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceConnected',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceOpenPending',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceOpenResult',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceDisconnected',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceInputReport',
+    b'Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceFeatureReport',
+)
+missing_hid = [name.decode('ascii') for name in required_hid_callbacks if name not in openjk_sdl]
+if missing_hid:
+    raise SystemExit(f'ERROR: OpenJK SDL HIDAPI JNI callbacks are not registered for OAgin Java package: {missing_hid}')
+if b'Java_org_libsdl_app_HIDDeviceManager_' in openjk_sdl:
+    raise SystemExit('ERROR: OpenJK SDL still exports HIDAPI JNI callbacks for the old org.libsdl.app package.')
+print('PASS: OpenJK SDL HIDAPI JNI callbacks match com.oagin.openjk.sdl.HIDDeviceManager.')
+
 system_libraries = {
     'libandroid.so', 'libc.so', 'libdl.so', 'libm.so', 'liblog.so', 'libz.so',
     'libEGL.so', 'libGLESv1_CM.so', 'libGLESv2.so', 'libGLESv3.so', 'libOpenSLES.so',
