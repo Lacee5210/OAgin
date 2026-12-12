@@ -106,13 +106,20 @@ jobs:
           set -euo pipefail
           python3 --version
 
-      - name: Materialize tracked Android and test source directories
+      - name: Materialize required project sources from the sparse runner checkout
         shell: bash
         run: |
           set -euo pipefail
-          git checkout --force HEAD -- app tests
+          git sparse-checkout set --cone \
+            app tests scripts tools gradle .github docs third_party artifacts \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime jk2mv-runtime \
+            gzdoom-touchcontrols oagin-touchcontrols
+          git lfs checkout
           test -s app/build.gradle
           test -s tests/__init__.py
+          test -s settings.gradle
 
       - name: Run source syntax checks before native builds
         shell: bash
