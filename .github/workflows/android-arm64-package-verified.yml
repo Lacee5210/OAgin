@@ -96,9 +96,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Validate self-hosted system Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
 
       - name: Materialize required project sources from the sparse runner checkout
         shell: bash
