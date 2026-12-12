@@ -519,6 +519,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_release_version_is_bumped_for_native_port_source(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
+        assert_app_version_contract(self, gradle)
 
 
     def test_launcher_and_about_labels_match_current_app_version(self):
