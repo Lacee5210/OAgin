@@ -108,10 +108,10 @@ jobs:
         run: |
           set -euo pipefail
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party artifacts \
+            app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime jk2mv-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
