@@ -323,8 +323,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
             source.mkdir()
             for i in range(8):
                 class_name = 'SDLActivity' if i == 0 else f'SDLFixture{i}'
-                body = ('public class SDLActivity { public static native void nativeSetenv(String k, String v); '
+                body = ('import android.widget.RelativeLayout; public class SDLActivity { '
+                        'protected RelativeLayout mLayout; protected android.view.View mSurface; '
+                        'public void attach() { mLayout.addView(mSurface); } '
+                        'public static native void nativeSetenv(String k, String v); '
                         'public static void onNativeMouse(int b, int a, float x, float y, boolean r) {} '
+                        'public static boolean setRelativeMouseEnabled(boolean enabled) { '
+                        'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled); } '
                         'protected String[] getLibraries() { return new String[0]; } }' if i == 0 else f'class {class_name} {{}}')
                 (source / f'{class_name}.java').write_text(f'package org.libsdl.app;\n{body}\n', encoding='utf-8')
             destination = tmp / 'output/com/oagin/openjk/sdl'
