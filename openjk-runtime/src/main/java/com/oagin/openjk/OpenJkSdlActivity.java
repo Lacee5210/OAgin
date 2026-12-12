@@ -78,6 +78,7 @@ public final class OpenJkSdlActivity extends SDLActivity {
 
         if (mLayout != null) {
             touchControls = new OpenJkTouchControls(this);
+            touchControls.setGameplayMode(false);
             mLayout.addView(touchControls,
                     new android.widget.RelativeLayout.LayoutParams(
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
