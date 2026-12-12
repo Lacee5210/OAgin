@@ -115,7 +115,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('"libref_gles3.so": "GetRefAPI"', verifier)
         self.assertIn('"libgame.so": "GetGameAPI"', verifier)
 
-    def test_build_matrix_registers_yamagi_as_eleventh_runtime(self):
+    def test_legacy_builder_registers_yamagi_and_matrix_audits_jk2mv_separately(self):
         audit = self.read("scripts/verify_arm64_runtime_matrix.py")
         build = self.read("scripts/build_all_arm64_runtimes.sh")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")
