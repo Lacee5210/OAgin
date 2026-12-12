@@ -518,8 +518,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_launcher_and_about_labels_match_current_app_version(self):
         source = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
-        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.32', source)
-        self.assertIn('App version: 0.5.32', source)
+        self.assertIn('ANDROID FPS PLATFORM  ·  v" + BuildConfig.VERSION_NAME', source)
+        self.assertIn('App version: " + BuildConfig.VERSION_NAME', source)
         self.assertNotIn('v0.5.8', source)
         self.assertNotIn('App version: 0.5.8', source)
 
