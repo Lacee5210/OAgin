@@ -89,7 +89,9 @@ SYSTEM_LIBRARIES = {
     "libOpenSLES.so", "libatomic.so", "libunwind.so", "libbinder_ndk.so",
     "libamidi.so", "libneuralnetworks.so", "libstdc++.so",
 }
-EXTERNAL_NATIVE_LIBRARIES = {\n    "JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"},\n}\nSDL_ALIASES = {
+EXTERNAL_NATIVE_LIBRARIES = {
+    "JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"},
+}
     "GZDoom": ("libGZDM.so", "GZDM", "com.oagin.gzdoom.sdl"),
     "Xash3D": ("libXSH2.so", "XSH2", "org.libsdl.app"),
     "OpenJK": ("libOJK2.so", "OJK2", "com.oagin.openjk.sdl"),
