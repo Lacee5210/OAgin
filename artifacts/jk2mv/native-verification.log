@@ -1,0 +1,6 @@
+PASS ELF libjk2mvmp.so: AArch64, 3 PT_LOAD, min p_align=0x4000
+PASS ELF jk2mvmenu_arm64.so: AArch64, 3 PT_LOAD, min p_align=0x4000
+PASS PK3 assetsmv.pk3: valid ZIP archive, 67 entries
+SHA256 libjk2mvmp.so a8bdfcfaa4895fd11b40285fe981a789cea2e11378869f4531c6aeb5becba32a
+SHA256 jk2mvmenu_arm64.so 0f016730e3f32a1e64a539eb025bcec5b2069d0b8777a6d2083486ff2fbcaea1
+SHA256 assetsmv.pk3 9b0dc96e3ded059434eef58258bfd5bf7a575dcc700c595852b20a18060417e9

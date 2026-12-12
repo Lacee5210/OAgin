@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "runtime": "JK2MV Android ARM64 multiplayer runtime",
+  "upstreamRepository": "https://github.com/mvdevs/jk2mv",
+  "sourceCommit": "7d601454c3db68492289d4d4e3dc30bff39e4246",
+  "mvsdkCommit": "4c7c463638192aead1ff3de8a88cc5de266bf3a2",
+  "nativeBuildAbi": "arm64-v8a",
+  "nativeBuildCompleted": true,
+  "native16kAligned": true,
+  "androidSdlHost": "com.oagin.openjk.sdl.OpenJkSdlActivity",
+  "nativeLibrariesExpected": [
+    "libjk2mvmp.so"
+  ],
+  "nativeLibrariesPackaged": [
+    "libjk2mvmp.so"
+  ],
+  "nativeLibrarySha256": {
+    "libjk2mvmp.so": "a8bdfcfaa4895fd11b40285fe981a789cea2e11378869f4531c6aeb5becba32a"
+  },
+  "menuLibrary": "jk2mvmenu_arm64.so",
+  "menuLibrarySha256": "0f016730e3f32a1e64a539eb025bcec5b2069d0b8777a6d2083486ff2fbcaea1",
+  "assetsMvSha256": "9b0dc96e3ded059434eef58258bfd5bf7a575dcc700c595852b20a18060417e9",
+  "engineAssets": [
+    "jk2mv/runtime/jk2mvmenu_arm64.so",
+    "jk2mv/base/assetsmv.pk3"
+  ],
+  "engineAssetSha256": {
+    "jk2mv/runtime/jk2mvmenu_arm64.so": "0f016730e3f32a1e64a539eb025bcec5b2069d0b8777a6d2083486ff2fbcaea1",
+    "jk2mv/base/assetsmv.pk3": "9b0dc96e3ded059434eef58258bfd5bf7a575dcc700c595852b20a18060417e9"
+  },
+  "commercialGameDataBundled": false
+}
