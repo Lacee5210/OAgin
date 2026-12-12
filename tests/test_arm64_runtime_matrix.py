@@ -31,13 +31,15 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('git sparse-checkout set --cone', workflow)
         self.assertIn('git lfs checkout', workflow)
         self.assertIn('GITHUB_SHA', workflow)
+        self.assertIn('git show', workflow)
         self.assertIn('file=sys.stderr', workflow)
         self.assertIn('select-artifacts:\n    runs-on: [self-hosted, Linux, X64]', workflow)
-        self.assertIn('package-arm64-apk:\n    name: Assemble and verify combined ARM64 APK\n    needs: select-artifacts\n    runs-on: [self-hosted, Linux, X64]', workflow)
-
+        self.assertIn('package-arm64-apk:\n    name: Assemble and verify combined ARM64 APK', workflow)
+        self.assertIn('needs: select-artifacts', workflow)
+        self.assertIn("if: ${{ needs.select-artifacts.outputs.ready == 'true' }}", workflow)
+        self.assertIn('runs-on: [self-hosted, Linux, X64]', workflow)
         self.assertNotIn('actions/setup-python@', workflow)
         self.assertIn('python3 --version', workflow)
-
     def test_runtime_provenance_manifests_exist_for_every_integrated_engine(self):
         manifests = (
             'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json',
@@ -116,19 +118,30 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-                for manifest in (
-                    'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
-                    'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
-                    'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
-                    'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
-                ):
-                    self.assertIn(f'restore_previous_runtime {manifest}', source)
+
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
+        restore_step = package_workflow.split(
+            'name: Restore previous engine payloads and check all native modules', 1
+        )[1].split('\n      - name:', 1)[0]
+        # Only the two legacy runtimes are sourced from the previous diagnostics bundle.
+        # GZDoom and OpenJK are restored from their current isolated-build artifacts.
+        for module, manifest in (
+            ('fteqw-runtime', 'src/main/assets/fte/oagin-fteqw-runtime.json'),
+            ('xash3d-runtime', 'src/main/assets/xash/oagin-xash3d-runtime.json'),
+        ):
+            self.assertIn(f'restore_previous_runtime {module} {manifest}', restore_step)
+        for module, manifest in (
+            ('gzdoom-runtime', 'src/main/assets/oagin-gzdoom-runtime.json'),
+            ('openjk-runtime', 'src/main/assets/openjk/oagin-openjk-runtime.json'),
+        ):
+            self.assertNotIn(f'restore_previous_runtime {module} {manifest}', restore_step)
+        self.assertIn('name: Restore verified OpenJK Jedi Academy runtime', package_workflow)
+        self.assertIn('name: Restore verified GZDoom runtime', package_workflow)
+
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
-
     def test_runtime_matrix_keeps_jk2mv_external_dependencies_separate_from_sdl_aliases(self):
         source = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
         self.assertIn('EXTERNAL_NATIVE_LIBRARIES = {', source)
