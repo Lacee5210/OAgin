@@ -19,13 +19,13 @@
 [19/257] Building C object libs/zlib/CMakeFiles/zlib.dir/inflate.c.o
 [20/257] Linking C static library out/Release/libzlib.a
 [21/257] Building C object libs/minizip/CMakeFiles/minizip.dir/unzip.c.o
-[22/257] Linking C static library out/Release/libminizip.a
-[23/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jccoefct.c.o
+[22/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jccoefct.c.o
+[23/257] Linking C static library out/Release/libminizip.a
 [24/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcarith.c.o
 [25/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jccolor.c.o
 [26/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcinit.c.o
-[27/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcdctmgr.c.o
-[28/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcmainct.c.o
+[27/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcmainct.c.o
+[28/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcdctmgr.c.o
 [29/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcomapi.c.o
 [30/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcmaster.c.o
 [31/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcmarker.c.o
@@ -38,23 +38,23 @@
 [38/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jcsample.c.o
 [39/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdatadst.c.o
 [40/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdatasrc.c.o
-[41/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdarith.c.o
-[42/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jddctmgr.c.o
-[43/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdcolor.c.o
-[44/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdcoefct.c.o
+[41/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jddctmgr.c.o
+[42/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdarith.c.o
+[43/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdcoefct.c.o
+[44/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdcolor.c.o
 [45/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdinput.c.o
 [46/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdmainct.c.o
 [47/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdmaster.c.o
 [48/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdmerge.c.o
-[49/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdpostct.c.o
-[50/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdhuff.c.o
-[51/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdsample.c.o
-[52/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdtrans.c.o
+[49/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdhuff.c.o
+[50/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdpostct.c.o
+[51/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdtrans.c.o
+[52/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdsample.c.o
 [53/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jerror.c.o
 [54/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jfdctflt.c.o
 [55/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jfdctfst.c.o
-[56/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jidctflt.c.o
-[57/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdmarker.c.o
+[56/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jdmarker.c.o
+[57/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jidctflt.c.o
 [58/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jidctfst.c.o
 [59/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jmemnobs.c.o
 [60/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jmemmgr.c.o
@@ -70,8 +70,8 @@
 [70/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jfdctint.c.o
 [71/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/rdtarga.c.o
 [72/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrbmp.c.o
-[73/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrgif.c.o
-[74/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrppm.c.o
+[73/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrppm.c.o
+[74/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrgif.c.o
 [75/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrrle.c.o
 [76/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/wrtarga.c.o
 [77/257] Building C object libs/jpeg-9a/CMakeFiles/libjpeg.dir/jidctint.c.o
@@ -107,8 +107,8 @@
       |                              ^
 2 warnings generated.
 [102/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_shared.c.o
-[103/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_cluster.cpp.o
-[104/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_debug.cpp.o
+[103/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_debug.cpp.o
+[104/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_cluster.cpp.o
 [105/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_entity.cpp.o
 [106/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_main.cpp.o
 [107/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_optimize.cpp.o
@@ -120,8 +120,8 @@
 [109/257] Building C object libs/mongoose/CMakeFiles/mongoose.dir/mongoose.c.o
 [110/257] Linking C static library out/Release/libmongoose.a
 [111/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_routealt.cpp.o
-[112/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_char.cpp.o
-[113/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_sample.cpp.o
+[112/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_sample.cpp.o
+[113/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_char.cpp.o
 [114/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_route.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/botlib/be_aas_route.cpp:492:6: warning: variable 'starttime' set but not used [-Wunused-but-set-variable]
   492 |         int starttime;
@@ -135,7 +135,12 @@
    37 |         float sum, select;
       |                    ^
 1 warning generated.
-[116/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_reach.cpp.o
+[116/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_goal.cpp.o
+/home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/botlib/be_ai_goal.cpp:225:19: warning: variable 'gs' set but not used [-Wunused-but-set-variable]
+  225 |         bot_goalstate_t *gs;
+      |                          ^
+1 warning generated.
+[117/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_aas_reach.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/botlib/be_aas_reach.cpp:275:6: warning: variable 'area2num' set but not used [-Wunused-but-set-variable]
   275 |         int area2num, ent, bot_visualizejumppads, bestareanum;
       |             ^
@@ -158,11 +163,6 @@
  3992 |         float speed, zvel, hordist;
       |                            ^
 7 warnings generated.
-[117/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_goal.cpp.o
-/home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/botlib/be_ai_goal.cpp:225:19: warning: variable 'gs' set but not used [-Wunused-but-set-variable]
-  225 |         bot_goalstate_t *gs;
-      |                          ^
-1 warning generated.
 [118/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_weap.cpp.o
 [119/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/botlib/be_ai_chat.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/botlib/be_ai_chat.cpp:2907:19: warning: variable 'cs' set but not used [-Wunused-but-set-variable]
@@ -250,12 +250,12 @@
  1054 |         mdxaHeader_t    *aHeader;
       |                          ^
 2 warnings generated.
-[146/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/ghoul2/G2_surfaces.cpp.o
+[146/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/cm_load.cpp.o
+[147/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/ghoul2/G2_surfaces.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/ghoul2/G2_surfaces.cpp:584:10: warning: variable 'parentSurfNum' set but not used [-Wunused-but-set-variable]
   584 |         int                                     parentSurfNum = 0;
       |                                                 ^
 1 warning generated.
-[147/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/cm_load.cpp.o
 [148/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/cm_test.cpp.o
 [149/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/cm_patch.cpp.o
 [150/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/cm_trace.cpp.o
@@ -283,8 +283,7 @@
       |                           ^
 1 warning generated.
 [159/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/net_ip.cpp.o
-[160/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/msg.cpp.o
-[161/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/common.cpp.o
+[160/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/common.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/qcommon/common.cpp:1418:15: warning: variable 'total' set but not used [-Wunused-but-set-variable]
  1418 |         unsigned int total = 0;
       |                      ^
@@ -295,6 +294,7 @@
  1704 |         int size, locsize, numBlocks;
       |                   ^
 3 warnings generated.
+[161/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/msg.cpp.o
 [162/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/q_math.cpp.o
 [163/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/q_shared.cpp.o
 [164/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/qcommon/vm.cpp.o
@@ -324,15 +324,15 @@
       |                 ^
 1 warning generated.
 [174/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/con_log.cpp.o
-[175/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/con_tty.cpp.o
-[176/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_main.cpp.o
+[175/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_main.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/renderer/tr_main.cpp:844:15: warning: variable 'pointOr' set but not used [-Wunused-but-set-variable]
   844 |         unsigned int pointOr = 0;
       |                      ^
 1 warning generated.
+[176/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/con_tty.cpp.o
 [177/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_shader.cpp.o
-[178/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/sys_event.cpp.o
-[179/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/sys_main.cpp.o
+[178/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/sys_main.cpp.o
+[179/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/sys_event.cpp.o
 [180/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sys/sys_unix.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/sys/sys_unix.cpp:178:8: warning: variable 'extLen' set but not used [-Wunused-but-set-variable]
   178 |         int                     extLen;
@@ -364,12 +364,12 @@
 1 warning generated.
 [187/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/FxTemplate.cpp.o
 [188/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/FxUtil.cpp.o
-[189/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_cgame.cpp.o
+[189/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_demos_auto.cpp.o
+[190/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_cgame.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/client/cl_cgame.cpp:1469:7: warning: variable 'resetTime' set but not used [-Wunused-but-set-variable]
  1469 |         int             resetTime;
       |                         ^
 1 warning generated.
-[190/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_demos_auto.cpp.o
 [191/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_cin.cpp.o
 [192/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_input.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/client/cl_input.cpp:483:7: warning: variable 'movespeed' set but not used [-Wunused-but-set-variable]
@@ -406,7 +406,12 @@
  3352 |         serverStatus_t *serverStatus;
       |                         ^
 3 warnings generated.
-[199/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_dma.cpp.o
+[199/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_mem.cpp.o
+/home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/client/snd_mem.cpp:211:7: warning: variable 'len' set but not used [-Wunused-but-set-variable]
+  211 |         int             len                     = (int)(info->samples / stepscale);
+      |                         ^
+1 warning generated.
+[200/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_dma.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/client/snd_dma.cpp:294:6: warning: unused variable 'i' [-Wunused-variable]
   294 |         int i,j;
       |             ^
@@ -474,34 +479,29 @@
   154 | static  channel_t               *freelist = NULL;
       |                                  ^~~~~~~~
 22 warnings generated.
-[200/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_mem.cpp.o
-/home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/client/snd_mem.cpp:211:7: warning: variable 'len' set but not used [-Wunused-but-set-variable]
-  211 |         int             len                     = (int)(info->samples / stepscale);
-      |                         ^
-1 warning generated.
 [201/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/cl_ui.cpp.o
 [202/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_mix.cpp.o
 [203/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/csbtb.c.o
-[204/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/csbtl3.c.o
-[205/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_mp3.cpp.o
+[204/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/client/snd_mp3.cpp.o
+[205/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/csbtl3.c.o
 [206/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cupini.c.o
 [207/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cupl1.c.o
 [208/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cdct.c.o
-[209/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/csbt.c.o
-[210/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwin.c.o
-[211/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwinb.c.o
+[209/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwin.c.o
+[210/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwinb.c.o
+[211/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/csbt.c.o
 [212/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/hwin.c.o
 [213/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/l3dq.c.o
-[214/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwinm.c.o
-[215/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cupl3.c.o
-[216/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/l3init.c.o
-[217/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/mdct.c.o
-[218/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/mhead.c.o
+[214/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cupl3.c.o
+[215/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cwinm.c.o
+[216/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/mdct.c.o
+[217/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/mhead.c.o
+[218/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/l3init.c.o
 [219/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/towave.c.o
-[220/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/msis.c.o
-[221/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/uph.c.o
-[222/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cup.c.o
-[223/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/wavep.c.o
+[220/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/cup.c.o
+[221/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/msis.c.o
+[222/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/wavep.c.o
+[223/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/uph.c.o
 [224/257] Building C object src/CMakeFiles/jk2mvmp.dir/__/libs/mp3/upsf.c.o
 [225/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_animation.cpp.o
 [226/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_cmds.cpp.o
@@ -510,19 +510,19 @@
   592 |         float   forwardWind, rightWind;
       |                              ^
 1 warning generated.
-[228/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_flares.cpp.o
+[228/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_curve.cpp.o
+[229/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_flares.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/renderer/tr_flares.cpp:93:17: warning: variable 'oldest' set but not used [-Wunused-but-set-variable]
    93 |         flare_t                 *f, *oldest;
       |                                      ^
 1 warning generated.
-[229/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_curve.cpp.o
-[230/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_light.cpp.o
-[231/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_marks.cpp.o
-[232/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_bsp.cpp.o
+[230/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_marks.cpp.o
+[231/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_bsp.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/renderer/tr_bsp.cpp:179:9: warning: variable 'sumIntensity' set but not used [-Wunused-but-set-variable]
   179 |         double sumIntensity = 0;
       |                ^
 1 warning generated.
+[232/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_light.cpp.o
 [233/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_noise.cpp.o
 [234/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_quicksprite.cpp.o
 [235/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_shade.cpp.o
@@ -539,8 +539,8 @@
    75 |         int             c_edges, c_rejected;
       |                                  ^
 2 warnings generated.
-[238/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_scene.cpp.o
-[239/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_font.cpp.o
+[238/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_font.cpp.o
+[239/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_scene.cpp.o
 [240/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_sky.cpp.o
 /home/ghost/Dokumentumok/action-runners/actions-runner/_work/OAgin/OAgin/.build/jk2mv-arm64/source/src/renderer/tr_sky.cpp:588:12: warning: variable 'shader' set but not used [-Wunused-but-set-variable]
   588 |         shader_t        *shader;
@@ -550,16 +550,16 @@
 [242/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_surfacesprites.cpp.o
 [243/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/renderer/tr_surface.cpp.o
 [244/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sdl/sdl_input.cpp.o
-[245/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_gameinfo.c.o
-[246/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sdl/sdl_sound.cpp.o
+[245/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sdl/sdl_sound.cpp.o
+[246/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_gameinfo.c.o
 [247/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/bg_weapons.c.o
 [248/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/q_math.c.o
-[249/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_multiversion.c.o
-[250/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sdl/sdl_window.cpp.o
+[249/257] Building CXX object src/CMakeFiles/jk2mvmp.dir/sdl/sdl_window.cpp.o
+[250/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_multiversion.c.o
 [251/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/q_shared.c.o
 [252/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_multiversion_syscalls.c.o
-[253/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/bg_misc.c.o
-[254/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/bg_multiversion.c.o
+[253/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/bg_multiversion.c.o
+[254/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/game/bg_misc.c.o
 [255/257] Building C object src/CMakeFiles/jk2mvmenu_arm64.dir/mvsdk/code/ui/ui_syscalls.c.o
 [256/257] Linking C shared library out/Release/jk2mvmenu_arm64.so
 [257/257] Linking CXX shared library out/Release/libjk2mvmp.so
