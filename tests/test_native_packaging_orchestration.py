@@ -102,7 +102,18 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         ):
             self.assertNotIn(f"restore_previous_runtime {module} {manifest}", restore_step)
         self.assertIn("name: Restore verified GZDoom runtime", workflow)
-        self.assertIn("name: Restore verified OpenJK Jedi Academy runtime", workflow)
+        self.assertNotIn("name: Restore verified OpenJK Jedi Academy runtime", workflow)
+        self.assertIn("name: Verify source-branch OpenJK and JK2MV runtimes", workflow)
+        self.assertIn('keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3","gzdoom")', workflow)
+    def test_openjk_payload_is_committed_before_quota_limited_artifact_upload(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        persist = workflow.index("name: Persist verified OpenJK runtime in the source branch")
+        upload = workflow.index("name: Upload this engine's native libraries, provenance and build log")
+        self.assertLess(persist, upload)
+        self.assertIn("continue-on-error: true", workflow)
+        self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
+        self.assertIn("openjk_source_payload_is_verified()", workflow)
+        self.assertIn("nativeLibrarySha256", workflow)
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
         import sys
