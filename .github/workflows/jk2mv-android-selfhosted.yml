@@ -1,4 +1,5 @@
-name: JK2MV Android ARM64 (Windows self-hosted + WSL)
+name: JK2MV Android ARM64 (Arch Linux self-hosted)
+
 on:
   push:
     branches: [feature/jk2mv-android-arm64]
@@ -8,18 +9,21 @@ on:
       - 'scripts/build_jk2mv_android.sh'
       - 'scripts/patch_jk2mv_android.py'
       - 'scripts/verify_jk2mv_native.py'
-      - 'jk2mv-runtime/**'
+      - 'scripts/bootstrap_openjk_android_dependencies.sh'
       - 'openjk-runtime/src/main/jniLibs/arm64-v8a/**'
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: jk2mv-android-arm64-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
   build:
-    name: Build Jedi Outcast Multiplayer (JK2MV)
-    runs-on: [self-hosted, Windows, X64]
+    name: Build Jedi Outcast Multiplayer (JK2MV) on Arch Linux
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 180
     steps:
       - name: Checkout OAgin source
@@ -28,35 +32,110 @@ jobs:
           submodules: false
           fetch-depth: 0
 
-      - name: Locate WSL in the runner service account
-        shell: cmd
+      - name: Inspect Arch Linux build host
+        shell: bash
         run: |
-          @echo off
-          echo Runner Windows identity:
-          whoami
-          echo WSL runtime and registered distributions:
-          wsl.exe --list
-          if errorlevel 1 exit /b 1
-          echo Checking default WSL distribution:
-          wsl.exe -e bash -lc "id -un && uname -a && command -v bash"
-          if errorlevel 1 exit /b 1
+          set -Eeuo pipefail
+          echo "=== Host ==="
+          cat /etc/os-release || true
+          uname -a
+          echo "User: $(id)"
+          echo "CPU threads: $(nproc)"
+          df -h "$GITHUB_WORKSPACE"
+          echo "=== Required host tools ==="
+          missing=()
+          for tool in git python3 curl tar unzip sha256sum find awk; do
+            command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+          done
+          if (("${#missing[@]}" > 0)); then
+            printf 'Missing host tools: %s\n' "${missing[*]}" >&2
+            echo "Install the missing Arch packages on the runner host before retrying." >&2
+            exit 2
+          fi
+          python3 --version
+          git --version
+          echo "PASS: base host tooling is present."
 
-      - name: Build JK2MV native client in WSL
-        shell: cmd
+      - name: Locate or bootstrap Android SDK command-line tools
+        shell: bash
         run: |
-          @echo off
-          setlocal
-          set "WSL_REPO="
-          for /f "delims=" %%P in ('wsl.exe -e wslpath -a "%GITHUB_WORKSPACE%"') do set "WSL_REPO=%%P"
-          if not defined WSL_REPO (
-            echo Could not map GITHUB_WORKSPACE into WSL.
-            exit /b 1
-          )
-          echo WSL workspace: %WSL_REPO%
-          wsl.exe -e bash -lc "set -euo pipefail; cd '%WSL_REPO%'; bash scripts/build_jk2mv_android.sh"
-          if errorlevel 1 exit /b 1
+          set -Eeuo pipefail
+          SDK_ROOT=""
+          for candidate in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" "$HOME/Android/Sdk" "/opt/android-sdk" "/usr/lib/android-sdk"; do
+            if [[ -n "$candidate" && -d "$candidate" ]]; then
+              SDK_ROOT="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$SDK_ROOT" ]]; then
+            SDK_ROOT="$HOME/Android/Sdk"
+            mkdir -p "$SDK_ROOT"
+          fi
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "No sdkmanager found under $SDK_ROOT; installing Google's pinned Linux command-line tools."
+            command -v java >/dev/null 2>&1 || { echo "JDK is required to run sdkmanager; install jdk21-openjdk." >&2; exit 3; }
+            TOOLS_VERSION="15859902"
+            TOOLS_SHA256="4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583"
+            TMP_DIR="$(mktemp -d)"
+            trap 'rm -rf "$TMP_DIR"' EXIT
+            curl --fail --location --retry 3 "https://dl.google.com/android/repository/commandlinetools-linux-${TOOLS_VERSION}_latest.zip" -o "$TMP_DIR/cmdline-tools.zip"
+            echo "$TOOLS_SHA256  $TMP_DIR/cmdline-tools.zip" | sha256sum --check
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            unzip -q "$TMP_DIR/cmdline-tools.zip" -d "$TMP_DIR/unpacked"
+            cp -a "$TMP_DIR/unpacked/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          chmod +x "$SDKMANAGER"
+          command -v java >/dev/null 2>&1 || { echo "JDK is required for Android SDK Manager; install jdk21-openjdk." >&2; exit 3; }
+          java -version
+          printf 'ANDROID_SDK_ROOT=%s\n' "$SDK_ROOT" >> "$GITHUB_ENV"
+          printf 'ANDROID_HOME=%s\n' "$SDK_ROOT" >> "$GITHUB_ENV"
+          printf '%s\n' "$SDK_ROOT/cmdline-tools/latest/bin" "$SDK_ROOT/platform-tools" "$SDK_ROOT/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+          printf 'OAGIN_SDKMANAGER=%s\n' "$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "Android SDK root: $SDK_ROOT"
+          echo "SDK manager: $SDKMANAGER"
 
-      - name: Upload native build and verification logs
+      - name: Install pinned Android build toolchain
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          yes | "$OAGIN_SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null
+          "$OAGIN_SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install \
+            'platform-tools' \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'cmake;3.22.1' \
+            'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          test -s "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
+          test -x "$ANDROID_SDK_ROOT/cmake/3.22.1/bin/cmake"
+          "$ANDROID_SDK_ROOT/cmake/3.22.1/bin/cmake" --version
+          grep -E 'Pkg\.Revision' "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties" || true
+
+      - name: Verify native build tools and existing OpenJK dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          command -v ninja >/dev/null 2>&1 || {
+            echo "Ninja is missing. Install it on Arch Linux with: sudo pacman -S --needed ninja" >&2
+            exit 4
+          }
+          ninja --version
+          test -s openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so
+          test -s openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so
+          echo "PASS: reusable OpenJK SDL2/GL4ES ARM64 libraries are present."
+
+      - name: Build and verify JK2MV Android ARM64 multiplayer runtime
+        shell: bash
+        env:
+          OAGIN_BUILD_JOBS: "4"
+        run: |
+          set -Eeuo pipefail
+          bash scripts/build_jk2mv_android.sh
+
+      - name: Upload native binaries, assets and build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
