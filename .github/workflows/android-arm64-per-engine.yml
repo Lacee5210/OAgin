@@ -96,11 +96,46 @@ jobs:
                   "ioquake3": "ioquake3",
                   "dhewm3": "dhewm3",
                   "yamagi": "yamagi",
-                  "openjk": "openjk",
                   "gzdoom": "gzdoom",
               }
+
+              def openjk_source_payload_is_verified():
+                  import hashlib, pathlib
+                  manifest_file = pathlib.Path(
+                      "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"
+                  )
+                  native_dir = pathlib.Path("openjk-runtime/src/main/jniLibs/arm64-v8a")
+                  if not manifest_file.is_file():
+                      return False
+                  try:
+                      data = json.loads(manifest_file.read_text(encoding="utf-8"))
+                      expected = data.get("nativeLibrariesExpected")
+                      packaged = data.get("nativeLibrariesPackaged")
+                      hashes = data.get("nativeLibrarySha256")
+                      if (data.get("nativeBuildCompleted") is not True
+                              or data.get("native16kAligned") is not True
+                              or data.get("nativeBuildAbi") != "arm64-v8a"
+                              or not isinstance(expected, list)
+                              or not isinstance(packaged, list)
+                              or sorted(expected) != sorted(packaged)
+                              or not isinstance(hashes, dict)
+                              or sorted(hashes) != sorted(expected)):
+                          return False
+                      for name in expected:
+                          path = native_dir / name
+                          if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != hashes.get(name):
+                              return False
+                      return len(expected) == 14
+                  except (OSError, ValueError, TypeError):
+                      return False
+
               selected = []
               for item in engines:
+                  if item["id"] == "openjk":
+                      if openjk_source_payload_is_verified():
+                          continue
+                      selected = [item]
+                      break
                   run_id = manifest.get(manifest_keys[item["id"]])
                   if not isinstance(run_id, int) or run_id <= 0:
                       selected = [item]
@@ -214,8 +249,25 @@ jobs:
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
 
+      - name: Persist verified OpenJK runtime in the source branch
+        if: success() && matrix.id == 'openjk'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f openjk-runtime/src/main/jniLibs/arm64-v8a/*.so
+          git add --sparse -f openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Add verified OpenJK Android ARM64 runtime [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Verified OpenJK runtime already matches the source branch."
+          fi
+
       - name: Upload this engine's native libraries, provenance and build log
         if: success()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-ARM64-${{ matrix.id }}
@@ -227,7 +279,7 @@ jobs:
           retention-days: 90
 
       - name: Record verified engine artifact run ID
-        if: success()
+        if: success() && matrix.id != 'openjk'
         uses: actions/github-script@v7
         env:
           ENGINE_ID: ${{ matrix.id }}
