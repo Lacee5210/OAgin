@@ -340,9 +340,21 @@ class OpenJkIntegrationTests(unittest.TestCase):
             source.mkdir()
             for i in range(8):
                 class_name = 'SDLActivity' if i == 0 else f'SDLFixture{i}'
-                body = ('public class SDLActivity { public static native void nativeSetenv(String k, String v); '
-                        'public static void onNativeMouse(int b, int a, float x, float y, boolean r) {} '
-                        'protected String[] getLibraries() { return new String[0]; } }' if i == 0 else f'class {class_name} {{}}')
+                body = (
+                    'public class SDLActivity { public static native void nativeSetenv(String k, String v); '
+                    'public static void onNativeMouse(int b, int a, float x, float y, boolean r) {} '
+                    'protected String[] getLibraries() { return new String[0]; }\n'
+                    '    @Override\n    protected void onDestroy() {}\n}\n'
+                    'class SDLMain implements Runnable {\n'
+                    '    public void run() {\n'
+                    '        SDLActivity.nativeRunMain(library, function, arguments);\n'
+                    '\n        Log.v("SDL", "Finished main function");\n'
+                    '\n        if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {\n'
+                    '            SDLActivity.mSDLThread = null;\n'
+                    '            SDLActivity.mSingleton.finish();\n'
+                    '        }\n'
+                    '    }\n}\n'
+                ) if i == 0 else f'class {class_name} {{}}'
                 (source / f'{class_name}.java').write_text(f'package org.libsdl.app;\n{body}\n', encoding='utf-8')
             destination = tmp / 'output/com/oagin/openjk/sdl'
             importer = ROOT / 'tools/import_openjk_sdl_java.py'
@@ -351,6 +363,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
             imported = (destination / 'SDLActivity.java').read_text(encoding='utf-8')
             self.assertIn('package com.oagin.openjk.sdl;', imported)
             self.assertNotIn('org.libsdl.app', imported)
+            self.assertIn('protected String getNativeMainFailureDetails()', imported)
+            self.assertIn('showNativeMainFailure(result, library, function)', imported)
+            self.assertIn('int result = SDLActivity.nativeRunMain(library, function, arguments)', imported)
             self.assertEqual(len(list(destination.glob('*.java'))), 8)
 
     def test_sdl_native_jni_registration_is_relocated_with_java_package(self):

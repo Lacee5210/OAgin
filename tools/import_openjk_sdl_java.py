@@ -16,6 +16,75 @@ UPSTREAM_PACKAGE = "org.libsdl.app"
 OAGIN_PACKAGE = "com.oagin.openjk.sdl"
 
 
+def patch_sdl_activity(text: str) -> str:
+    """Keep the native SDL entrypoint failure report in every clean import."""
+    if "showNativeMainFailure(int status" in text:
+        if "int result = SDLActivity.nativeRunMain(library, function, arguments);" not in text:
+            raise SystemExit("SDLActivity diagnostic hook is partial or inconsistent.")
+        return text
+
+    destroy_anchor = "    @Override\n    protected void onDestroy() {"
+    diagnostic_method = """    /** Read optional engine-specific diagnostics after the native entrypoint exits. */
+    protected String getNativeMainFailureDetails() {
+        return "";
+    }
+
+    /** Surface SDL native loader/entrypoint failures instead of silently closing the game Activity. */
+    void showNativeMainFailure(int status, String library, String function) {
+        String details;
+        try {
+            details = getNativeMainFailureDetails();
+        } catch (RuntimeException error) {
+            details = "A natív hibajelentés nem olvasható: " + error.getClass().getSimpleName();
+        }
+        final String detailText = details == null ? "" : details.trim();
+        final String message = "A játék natív belépési pontja nem indult el.\\n\\n"
+                + "Library: " + library + "\\n"
+                + "Function: " + function + "\\n"
+                + "Return code: " + status
+                + (detailText.isEmpty() ? "" : "\\n\\n" + detailText);
+        Log.e(TAG, "Native SDL entrypoint failed: status=" + status
+                + ", library=" + library + ", function=" + function);
+        runOnUiThread(() -> {
+            if (isFinishing()) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("OAgin – indítási hiba")
+                    .setMessage(message)
+                    .setPositiveButton("Bezárás", (dialog, which) -> finish())
+                    .setCancelable(false)
+                    .show();
+        });
+    }
+
+"""
+    if destroy_anchor not in text:
+        raise SystemExit("SDLActivity onDestroy anchor changed; cannot add the native error dialog safely.")
+    text = text.replace(destroy_anchor, diagnostic_method + destroy_anchor, 1)
+
+    run_anchor = """        SDLActivity.nativeRunMain(library, function, arguments);
+
+        Log.v("SDL", "Finished main function");
+
+        if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {"""
+    run_patch = """        int result = SDLActivity.nativeRunMain(library, function, arguments);
+
+        Log.v("SDL", "Finished main function with status " + result);
+
+        if (result != 0 && SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {
+            SDLActivity.mSDLThread = null;
+            SDLActivity.mSingleton.showNativeMainFailure(result, library, function);
+            return;
+        }
+
+        if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {"""
+    if run_anchor not in text:
+        raise SystemExit("SDLMain nativeRunMain anchor changed; cannot add the native failure handler safely.")
+    text = text.replace(run_anchor, run_patch, 1)
+    if "showNativeMainFailure(result, library, function)" not in text:
+        raise SystemExit("SDLActivity native error handler was not installed completely.")
+    return text
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, type=Path,
@@ -49,6 +118,8 @@ def main() -> int:
         text = text.replace(UPSTREAM_PACKAGE + ".", OAGIN_PACKAGE + ".")
         if UPSTREAM_PACKAGE in text:
             raise SystemExit(f"Unrelocated SDL package reference remains in {path.name}")
+        if path.name == "SDLActivity.java":
+            text = patch_sdl_activity(text)
         target.write_text(text, encoding="utf-8")
 
     activity = temporary / "SDLActivity.java"
