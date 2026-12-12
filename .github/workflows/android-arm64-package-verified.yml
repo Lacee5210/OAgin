@@ -9,6 +9,8 @@ on:
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
+      - 'gzdoom-runtime/**'
+      - 'gzdoom-touchcontrols/**'
       - 'openjk-runtime/src/**'
       - 'settings.gradle'
       - 'jk2mv-runtime/**'
