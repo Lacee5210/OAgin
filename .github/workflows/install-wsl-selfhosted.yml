@@ -1,0 +1,68 @@
+name: Install WSL on OAgin self-hosted Windows runner
+
+on:
+  push:
+    branches: [feature/jk2mv-android-arm64]
+    paths:
+      - '.oagin-install-wsl-trigger'
+      - '.github/workflows/install-wsl-selfhosted.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-wsl-on-selfhosted-runner
+  cancel-in-progress: false
+
+jobs:
+  install-wsl:
+    name: Enable WSL and install Ubuntu
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    steps:
+      - name: Check Windows runner identity and elevation
+        shell: cmd
+        run: |
+          @echo off
+          echo === Windows runner identity ===
+          whoami
+          echo === Administrative token check ===
+          fltmc >nul 2>&1
+          if errorlevel 1 (
+            echo ERROR: This runner process is not elevated.
+            echo WSL requires administrator rights to enable the Windows optional components.
+            echo Current service account is likely NT AUTHORITY\NETWORK SERVICE.
+            echo Configure the Actions runner service to run as an administrator Windows user, then restart the service.
+            exit /b 5
+          )
+          echo PASS: elevated administrator token detected.
+
+      - name: Enable WSL and Virtual Machine Platform
+        shell: cmd
+        run: |
+          @echo off
+          dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+          if errorlevel 1 exit /b 1
+          dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+          if errorlevel 1 exit /b 1
+
+      - name: Install WSL runtime and Ubuntu distribution
+        shell: cmd
+        run: |
+          @echo off
+          wsl.exe --install --no-distribution
+          if errorlevel 1 exit /b 1
+          wsl.exe --install --distribution Ubuntu --no-launch
+          if errorlevel 1 exit /b 1
+          echo WSL runtime and Ubuntu installation commands completed.
+          echo A Windows reboot may be required before the distro can start.
+          echo This workflow will not force-reboot the host while the runner service is active.
+
+      - name: Verify WSL status
+        if: always()
+        shell: cmd
+        run: |
+          @echo off
+          wsl.exe --status
+          wsl.exe --list --verbose
