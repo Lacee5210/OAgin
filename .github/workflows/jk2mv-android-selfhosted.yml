@@ -34,6 +34,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/
+            /jk2mv-runtime/
             /tools/
             /openjk-runtime/src/main/jni/OpenJK/
             /openjk-runtime/src/main/assets/openjk/
@@ -152,12 +153,12 @@ jobs:
           set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f \
+          git add --sparse -f \
             jk2mv-runtime/src/main/jniLibs/arm64-v8a/libjk2mvmp.so \
             jk2mv-runtime/src/main/assets/jk2mv/runtime/jk2mvmenu_arm64.so \
             jk2mv-runtime/src/main/assets/jk2mv/base/assetsmv.pk3 \
             jk2mv-runtime/src/main/assets/jk2mv/oagin-jk2mv-runtime.json
-          git add -f artifacts/jk2mv/*.log 2>/dev/null || true
+          git add --sparse -f artifacts/jk2mv/*.log 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "Add verified JK2MV Android ARM64 runtime [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME}"
