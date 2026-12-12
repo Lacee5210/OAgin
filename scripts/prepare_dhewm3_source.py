@@ -481,6 +481,8 @@ def main() -> int:
     if target_package.exists(): shutil.rmtree(target_package)
     target_package.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(source_package, target_package)
+    patcher = ROOT / "tools/patch_sdl_android_activity.py"
+    subprocess.run([sys.executable, str(patcher), "--activity", str(target_package / "SDLActivity.java")], check=True)
 
     # Cross-check exact source markers after all patches have been applied.
     cmake_text = (source_root / "neo/CMakeLists.txt").read_text(encoding="utf-8")
