@@ -108,11 +108,25 @@ class Ioquake3IntegrationTests(unittest.TestCase):
             self.assertIn('expected required', result.stderr)
 
     def test_native_verifier_accepts_optional_unified_cxx_runtime(self):
-        clang = shutil.which('clang')
-        lld = shutil.which('ld.lld')
-        readelf = shutil.which('llvm-readelf') or shutil.which('readelf')
-        if not clang or not lld or not readelf:
-            self.skipTest('Clang, lld and readelf are required for the synthetic AArch64 ELF test.')
+        sdk_roots = []
+        for variable in ("ANDROID_SDK_ROOT", "ANDROID_HOME"):
+            value = os.environ.get(variable)
+            if value:
+                sdk_roots.append(pathlib.Path(value))
+        sdk_roots.append(pathlib.Path.home() / "Android" / "Sdk")
+        ndk = next((root / "ndk" / "28.2.13676358"
+                    for root in sdk_roots
+                    if (root / "ndk" / "28.2.13676358" / "source.properties").is_file()), None)
+        if ndk is None:
+            self.skipTest("Pinned Android NDK 28.2 is not installed; host clang cannot target Android.")
+        tool_bin = ndk / "toolchains" / "llvm" / "prebuilt" / "linux-x86_64" / "bin"
+        clang = tool_bin / "clang"
+        lld = tool_bin / "ld.lld"
+        readelf = tool_bin / "llvm-readelf"
+        if not clang.is_file() or not lld.is_file() or not readelf.is_file():
+            self.skipTest("Pinned Android NDK is missing its clang/lld/readelf host tools.")
+        env = os.environ.copy()
+        env["PATH"] = str(tool_bin) + os.pathsep + env.get("PATH", "")
         with tempfile.TemporaryDirectory(prefix='oagin-ioq3-cxx-elf-') as temporary:
             directory = pathlib.Path(temporary)
             (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\\n')
@@ -121,18 +135,21 @@ class Ioquake3IntegrationTests(unittest.TestCase):
                 '__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) '
                 '{ (void)argc; (void)argv; return Q3SL_init(); }\\n')
             (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\\n')
-            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+            subprocess.run([str(clang), '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
                             '-fPIC', '-shared', str(directory / 'sdl.c'), '-o', str(directory / 'libQ3SL.so'),
-                            '-Wl,-soname,libQ3SL.so', '-Wl,-z,max-page-size=16384'], check=True)
-            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+                            '-Wl,-soname,libQ3SL.so', '-Wl,-z,max-page-size=16384'],
+                           check=True, env=env)
+            subprocess.run([str(clang), '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
                             '-fPIC', '-shared', str(directory / 'engine.c'), '-L' + str(directory),
                             '-Wl,--no-as-needed', '-l:libQ3SL.so', '-o', str(directory / 'libioquake3.so'),
-                            '-Wl,-soname,libioquake3.so', '-Wl,-z,max-page-size=16384'], check=True)
-            subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
+                            '-Wl,-soname,libioquake3.so', '-Wl,-z,max-page-size=16384'],
+                           check=True, env=env)
+            subprocess.run([str(clang), '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
                             '-fPIC', '-shared', str(directory / 'cxx.c'), '-o', str(directory / 'libc++_shared.so'),
-                            '-Wl,-soname,libc++_shared.so', '-Wl,-z,max-page-size=16384'], check=True)
+                            '-Wl,-soname,libc++_shared.so', '-Wl,-z,max-page-size=16384'],
+                           check=True, env=env)
             result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_ioquake3_native.py'),
-                                     '--directory', str(directory), '--readelf', readelf],
+                                     '--directory', str(directory), '--readelf', str(readelf)],
                                     text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('3 AArch64 ELF64 ET_DYN libraries', result.stdout)
