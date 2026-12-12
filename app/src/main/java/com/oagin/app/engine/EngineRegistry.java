@@ -39,6 +39,9 @@ public final class EngineRegistry {
         add(map, descriptor("idtech4", "id Tech 4 / openQ4",
                 new String[]{"quake4"}, new String[]{"pk4", "pk3", "cfg"}, "GPL-3.0; game code has separate SDK terms",
                 "https://github.com/themuffinator/openQ4"));
+        add(map, descriptor("iortcw", "Return to Castle Wolfenstein / iortcw",
+                new String[]{"rtcw"}, new String[]{"pk3", "cfg"}, "GPL-3.0 with GPL-2.0 portions",
+                "https://github.com/iortcw/iortcw"));
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());

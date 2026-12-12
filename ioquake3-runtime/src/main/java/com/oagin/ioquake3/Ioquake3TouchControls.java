@@ -35,6 +35,7 @@ final class Ioquake3TouchControls extends OaginTouchControlsView {
         c.fireMouseMask = 1;
         c.aimMouseMask = 2;
         c.sensitivity = 1.35f;
+        c.absolutePointerOnLookStart = true;
         return c;
     }
 }

@@ -55,6 +55,8 @@ public class OaginTouchControlsView extends View {
         public float scale = 1.0f;
         public boolean sprintOnFullForward = true;
         public boolean tapToClickMenus = true;
+        /** Set the SDL cursor to the finger's initial point before relative look deltas begin. */
+        public boolean absolutePointerOnLookStart = true;
 
         public float fireX = 0.885f, fireY = 0.735f;
         public float aimX = 0.715f, aimY = 0.805f;
@@ -77,6 +79,7 @@ public class OaginTouchControlsView extends View {
             c.sensitivity = sensitivity; c.opacity = opacity; c.scale = scale;
             c.sprintOnFullForward = sprintOnFullForward;
             c.tapToClickMenus = tapToClickMenus;
+            c.absolutePointerOnLookStart = absolutePointerOnLookStart;
             c.fireX = fireX; c.fireY = fireY; c.aimX = aimX; c.aimY = aimY;
             c.jumpX = jumpX; c.jumpY = jumpY; c.crouchX = crouchX; c.crouchY = crouchY;
             c.reloadX = reloadX; c.reloadY = reloadY; c.useX = useX; c.useY = useY;
@@ -281,7 +284,12 @@ public class OaginTouchControlsView extends View {
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
-            if (role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
+            if (role == ROLE_LOOK) {
+                if (config.absolutePointerOnLookStart) {
+                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);
+                }
+                sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
+            }
             if (role == ROLE_BUTTON) pressButton(id, button, x, y);
             else if (role == ROLE_STICK) updateStick(id, x, y);
             invalidate();

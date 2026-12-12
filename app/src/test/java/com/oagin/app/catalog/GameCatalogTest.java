@@ -192,6 +192,51 @@ public class GameCatalogTest {
         assertFalse(EngineRegistry.get("uhexen2").isRuntimeBundled());
     }
 
+    @Test public void identifiesJediGamesFromTheSelectedSafTreeRootName() {
+        StorageRepository.FileEntry outcastFile =
+                new StorageRepository.FileEntry("assets0.pk3", "base/assets0.pk3", null, false, "Jedi Knight II");
+        assertEquals("base/assets0.pk3", outcastFile.relativePath);
+        assertEquals("Jedi Knight II/base/assets0.pk3", outcastFile.detectionPath());
+        List<GameDetectionResult> outcast = GameCatalog.detectDetailed(Arrays.asList(outcastFile));
+        assertEquals(GameDetectionResult.Status.DETECTED, result(outcast, "jko").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(outcast, "jko-mp").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(outcast, "jka").status);
+
+        StorageRepository.FileEntry academyFile =
+                new StorageRepository.FileEntry("assets0.pk3", "base/assets0.pk3", null, false, "Jedi Academy");
+        List<GameDetectionResult> academy = GameCatalog.detectDetailed(Arrays.asList(academyFile));
+        assertEquals(GameDetectionResult.Status.DETECTED, result(academy, "jka").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(academy, "jko").status);
+    }
+
+    @Test public void recognizesSyntheticSignaturesForAllReportedGameDataFolders() {
+        List<StorageRepository.FileEntry> simulated = Arrays.asList(
+                new StorageRepository.FileEntry("DOOM2.WAD", "DOOM2.WAD", null, false),
+                new StorageRepository.FileEntry("pak0.pk3", "baseoa/pak0.pk3", null, false),
+                new StorageRepository.FileEntry("pak001.pk4", "q4base/pak001.pk4", null, false),
+                new StorageRepository.FileEntry("pak0.pk3", "main/pak0.pk3", null, false),
+                new StorageRepository.FileEntry("assets0.pk3", "base/assets0.pk3", null, false, "Jedi Knight II"));
+        Map<String, String> detected = GameCatalog.detect(simulated);
+        assertTrue(detected.containsKey("doom2"));
+        assertTrue(detected.containsKey("openarena"));
+        assertTrue(detected.containsKey("quake4"));
+        assertTrue(detected.containsKey("rtcw"));
+        assertTrue(detected.containsKey("jko"));
+        assertTrue(detected.containsKey("jko-mp"));
+        assertFalse(detected.containsKey("jka"));
+    }
+
+    @Test public void rtcwAndQuake4RemainCataloguedButCannotBeLaunchedWithoutNativeRuntimes() {
+        EngineAdapter rtcw = EngineRegistry.get("iortcw");
+        EngineAdapter quake4 = EngineRegistry.get("idtech4");
+        assertTrue(rtcw instanceof com.oagin.app.engine.EngineDescriptor);
+        assertTrue(quake4 instanceof com.oagin.app.engine.EngineDescriptor);
+        assertTrue(rtcw.supportsGame("rtcw"));
+        assertTrue(quake4.supportsGame("quake4"));
+        assertFalse(rtcw.isRuntimeBundled());
+        assertFalse(quake4.isRuntimeBundled());
+    }
+
     private static GameDetectionResult result(List<GameDetectionResult> results, String id) {
         for (GameDetectionResult result : results) if (result.game.id.equals(id)) return result;
         throw new AssertionError("Missing game result: " + id);

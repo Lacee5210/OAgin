@@ -97,6 +97,8 @@ Game assets remain the user's responsibility and are not licensed by the engine 
 
 ## Current OAgin status
 
-This document records a candidate implementation path only. No rtcw-runtime Gradle module, RTCW Android JNI
-Activity, native ARM64 libraries, provenance manifest, game-catalog entry or verified APK payload has been added yet.
-Do not mark RTCW as supported or playable until all acceptance gates pass.
+The preliminary `rtcw` catalogue entry and metadata-only `iortcw` engine descriptor are now registered.
+The app can recognize a `main/pak0.pk3` filename signature, but that is not proof of a complete or valid installation.
+No rtcw-runtime Gradle module, RTCW Android JNI Activity, native ARM64 libraries, provenance manifest or verified APK
+payload has been added. The details screen must continue to report the runtime as catalogued only and must not offer
+PLAY until all acceptance gates pass.

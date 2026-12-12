@@ -27,11 +27,27 @@ public final class StorageRepository {
         public final String relativePath;
         public final Uri uri;
         public final boolean directory;
+        /** Display name of the selected SAF tree root; separate from relativePath used for staging. */
+        public final String rootName;
+
         public FileEntry(String name, String relativePath, Uri uri, boolean directory) {
+            this(name, relativePath, uri, directory, null);
+        }
+
+        public FileEntry(String name, String relativePath, Uri uri, boolean directory, String rootName) {
             this.name = name;
             this.relativePath = relativePath;
             this.uri = uri;
             this.directory = directory;
+            this.rootName = rootName;
+        }
+
+        /** Path used only for game identity heuristics; the staged relative path remains unchanged. */
+        public String detectionPath() {
+            String path = relativePath == null || relativePath.isEmpty() ? name : relativePath;
+            if (rootName == null || rootName.trim().isEmpty()) return path;
+            if (path == null || path.isEmpty()) return rootName.trim();
+            return rootName.trim() + "/" + path;
         }
     }
 
@@ -53,11 +69,25 @@ public final class StorageRepository {
         String rootId = DocumentsContract.getTreeDocumentId(tree);
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId);
         visitedDocumentIds.add(rootId);
-        walk(tree, root, "", 0, result, visitedDocumentIds);
+        String rootName = readDisplayName(root);
+        walk(tree, root, "", rootName, 0, result, visitedDocumentIds);
         return result;
     }
 
-    private void walk(Uri tree, Uri parent, String parentPath, int depth, List<FileEntry> out,
+    private String readDisplayName(Uri document) {
+        String[] projection = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+        try (Cursor cursor = context.getContentResolver().query(document, projection, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String value = cursor.getString(0);
+                if (value != null) return value.trim();
+            }
+        } catch (RuntimeException ignored) {
+            // Some document providers do not expose a queryable tree-root row.
+        }
+        return "";
+    }
+
+    private void walk(Uri tree, Uri parent, String parentPath, String rootName, int depth, List<FileEntry> out,
                       Set<String> visitedDocumentIds) throws Exception {
         if (depth > MAX_DEPTH || out.size() >= MAX_FILES) return;
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parent));
@@ -73,9 +103,9 @@ public final class StorageRepository {
                 boolean directory = DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
                 String path = parentPath.isEmpty() ? name : parentPath + "/" + name;
                 Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
-                out.add(new FileEntry(name, path, documentUri, directory));
+                out.add(new FileEntry(name, path, documentUri, directory, rootName));
                 if (directory && visitedDocumentIds.add(id)) {
-                    walk(tree, documentUri, path, depth + 1, out, visitedDocumentIds);
+                    walk(tree, documentUri, path, rootName, depth + 1, out, visitedDocumentIds);
                 }
             }
         }

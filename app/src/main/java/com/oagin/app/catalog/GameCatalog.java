@@ -51,7 +51,12 @@ public final class GameCatalog {
         games.add(game("quake3-team-arena", "Quake III: Team Arena", "Quake III expansion", arr("ioquake3"), "Team Arena missionpack data", arr("missionpack/pak0.pk3"), QUAKE3_MODS));
         games.add(game("doom3", "DOOM 3", "id Tech 4", "dhewm3", "DOOM 3 retail 1.3.1 data; all nine base/pak000.pk4 through base/pak008.pk4 archives are required", arr("base/pak000.pk4"), Collections.emptyList()));
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
-        games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
+        games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4",
+                "Quake 4 retail data; OpenQ4 Android runtime is not yet integrated",
+                arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
+        games.add(game("rtcw", "Return to Castle Wolfenstein", "id Tech 3", "iortcw",
+                "RTCW single-player data; main/pak0.pk3 is a preliminary signature and the Android runtime is not integrated",
+                arr("main/pak0.pk3"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Outcast base assets for the JK2MV multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
@@ -86,7 +91,8 @@ public final class GameCatalog {
             boolean ambiguous = false;
             for (StorageRepository.FileEntry file : files) {
                 if (file == null || file.directory) continue;
-                String path = file.relativePath == null ? "" : file.relativePath.toLowerCase(Locale.ROOT).replace('\\', '/');
+                String identityPath = file.detectionPath();
+                String path = identityPath == null ? "" : identityPath.toLowerCase(Locale.ROOT).replace('\\', '/');
                 if ("quake1-rogue".equals(game.id) || "quake2-rogue".equals(game.id)) {
                     if (game.matches(file.relativePath, file.name)) {
                         boolean quake2Context = hasPathSegmentContext(path, "quake2", "quakeii", "q2");

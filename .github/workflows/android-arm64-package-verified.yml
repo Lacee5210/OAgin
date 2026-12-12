@@ -7,6 +7,8 @@ on:
     paths:
       - '.oagin-engine-artifact-runs.json'
       - 'app/src/**'
+      - 'oagin-touchcontrols/src/**'
+      - 'tests/test_touch_controls_integration.py'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
       - 'gzdoom-runtime/**'
@@ -400,6 +402,13 @@ jobs:
       - name: Re-verify pinned GZDoom engine-only assets after native build
         shell: bash
         run: bash scripts/import_gzdoom_assets_only.sh
+
+      - name: Run synthetic game-data and Android touch-input regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest tests.test_touch_controls_integration -v
+          bash ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
 
       - name: Assemble combined ARM64 debug APK
         shell: bash
