@@ -60,6 +60,7 @@ dependencies {
     implementation project(':fteqw-runtime')
     implementation project(':xash3d-runtime')
     implementation project(':openjk-runtime')
+    implementation project(':jk2mv-runtime')
     implementation project(':chocolate-doom-runtime')
     implementation project(':uhexen2-runtime')
     implementation project(':serioussam-runtime')
