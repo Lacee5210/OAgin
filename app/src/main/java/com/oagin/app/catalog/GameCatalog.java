@@ -52,7 +52,8 @@ public final class GameCatalog {
         games.add(game("doom3", "DOOM 3", "id Tech 4", "dhewm3", "DOOM 3 retail 1.3.1 data; all nine base/pak000.pk4 through base/pak008.pk4 archives are required", arr("base/pak000.pk4"), Collections.emptyList()));
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
-        games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
+        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Outcast base assets for the JK2MV multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
@@ -100,7 +101,7 @@ public final class GameCatalog {
                     }
                     continue;
                 }
-                if ("jko".equals(game.id) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
+                if (("jko".equals(game.id) || "jko-mp".equals(game.id)) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
                         "jedioutcast", "jediknightii", "jediknight2")) {
                     if (game.matches(file.relativePath, file.name)) ambiguous = true;
                     continue;
@@ -150,7 +151,7 @@ public final class GameCatalog {
     }
 
     private static String ambiguityNote(String gameId) {
-        if ("jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
+        if ("jko".equals(gameId) || "jko-mp".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
             return "Matching Jedi asset filename found, but Outcast and Academy share asset names. Keep the data under a clearly named 'Jedi Knight II'/'Outcast'/'jko' or 'Jedi Academy'/'jka' folder.";
         }
         if ("quake1-rogue".equals(gameId) || "quake2-rogue".equals(gameId)) {
