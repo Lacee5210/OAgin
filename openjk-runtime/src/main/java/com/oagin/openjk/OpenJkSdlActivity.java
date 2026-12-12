@@ -29,8 +29,11 @@ public final class OpenJkSdlActivity extends SDLActivity {
         if ("jka-mp".equals(gameId)) {
             return new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"};
         }
+        if ("jko-mp".equals(gameId)) {
+            return new String[] {"OJK2", "GL", "jk2mvmp"};
+        }
         // This is an internal, non-exported Activity; fail closed rather than loading the wrong engine.
-        throw new IllegalStateException("OpenJK SDL host requires a validated jko, jka or jka-mp launch request.");
+        throw new IllegalStateException("OpenJK SDL host requires a validated jko, jka, jka-mp or jko-mp launch request.");
     }
 
     /**
