@@ -70,6 +70,26 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertFalse(manifest['native16kAligned'])
             self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
             self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+    def test_jk2mv_runtime_manifest_and_payloads_are_hash_attested(self):
+        module = ROOT / 'jk2mv-runtime'
+        manifest = json.loads((module / 'src/main/assets/jk2mv/oagin-jk2mv-runtime.json').read_text())
+        self.assertTrue(manifest['nativeBuildCompleted'])
+        self.assertTrue(manifest['native16kAligned'])
+        self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
+        self.assertEqual(manifest['nativeLibrariesExpected'], ['libjk2mvmp.so'])
+        self.assertEqual(manifest['nativeLibrariesPackaged'], ['libjk2mvmp.so'])
+        self.assertTrue((module / 'src/main/jniLibs/arm64-v8a/libjk2mvmp.so').is_file())
+        for relative in (
+            'jk2mv/runtime/jk2mvmenu_arm64.so',
+            'jk2mv/base/assetsmv.pk3',
+        ):
+            payload = module / 'src/main/assets' / relative
+            self.assertTrue(payload.is_file(), relative)
+            self.assertEqual(
+                hashlib.sha256(payload.read_bytes()).hexdigest(),
+                manifest['engineAssetSha256'][relative],
+            )
+
     def test_apk_packaging_restores_only_previous_runtime_payloads_without_overwriting_fresh_manifests(self):
         for workflow in (
             '.github/workflows/android-arm64-per-engine.yml',
