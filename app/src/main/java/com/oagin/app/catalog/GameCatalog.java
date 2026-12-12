@@ -91,6 +91,7 @@ public final class GameCatalog {
             boolean ambiguous = false;
             for (StorageRepository.FileEntry file : files) {
                 if (file == null || file.directory) continue;
+                // Include the selected SAF root label for title disambiguation; never alter relativePath used by staging.
                 String identityPath = file.detectionPath();
                 String path = identityPath == null ? "" : identityPath.toLowerCase(Locale.ROOT).replace('\\', '/');
                 if ("quake1-rogue".equals(game.id) || "quake2-rogue".equals(game.id)) {
