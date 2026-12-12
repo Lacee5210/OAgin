@@ -31,6 +31,14 @@ jobs:
         with:
           submodules: false
           fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /tools/
+            /openjk-runtime/src/main/jni/OpenJK/
+            /openjk-runtime/src/main/assets/openjk/
+            /openjk-runtime/src/main/jniLibs/arm64-v8a/libOJK2.so
+            /openjk-runtime/src/main/jniLibs/arm64-v8a/libGL.so
 
       - name: Inspect Arch Linux build host
         shell: bash
