@@ -214,9 +214,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
-        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/12'.format(12 if require_native else 1), result.stdout)
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        openjk_ready = manifest.get('nativeBuildCompleted') is True and manifest.get('native16kAligned') is True
+        expected = 2 if openjk_ready else 1
+        self.assertEqual(result.returncode, 0 if expected == 12 else 1, result.stdout + result.stderr)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
