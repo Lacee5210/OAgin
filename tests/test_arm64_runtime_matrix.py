@@ -26,6 +26,12 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 gradle = (ROOT / module / 'build.gradle').read_text()
                 self.assertIn("abiFilters 'arm64-v8a'", gradle)
 
+    def test_package_workflow_recovers_missing_dotfile_manifest_from_git_commit(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        self.assertIn('git show', workflow)
+        self.assertIn('GITHUB_SHA', workflow)
+        self.assertIn('file=sys.stderr', workflow)
+
     def test_runtime_provenance_manifests_exist_for_every_integrated_engine(self):
         manifests = (
             'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json',
