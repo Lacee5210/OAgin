@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: jk2mv-android-arm64-${{ github.ref }}
@@ -145,16 +145,22 @@ jobs:
           set -Eeuo pipefail
           bash scripts/build_jk2mv_android.sh
 
-      - name: Upload native binaries, assets and build logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: OAgin-JK2MV-Android-ARM64-native
-          path: |
-            jk2mv-runtime/src/main/jniLibs/arm64-v8a/libjk2mvmp.so
-            jk2mv-runtime/src/main/assets/jk2mv/runtime/jk2mvmenu_arm64.so
-            jk2mv-runtime/src/main/assets/jk2mv/base/assetsmv.pk3
+      - name: Persist verified native runtime for APK integration
+        if: success()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f \
+            jk2mv-runtime/src/main/jniLibs/arm64-v8a/libjk2mvmp.so \
+            jk2mv-runtime/src/main/assets/jk2mv/runtime/jk2mvmenu_arm64.so \
+            jk2mv-runtime/src/main/assets/jk2mv/base/assetsmv.pk3 \
             jk2mv-runtime/src/main/assets/jk2mv/oagin-jk2mv-runtime.json
-            artifacts/jk2mv/*.log
-          if-no-files-found: warn
-          retention-days: 14
+          git add -f artifacts/jk2mv/*.log 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Add verified JK2MV Android ARM64 runtime [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Native runtime files already match the current build."
+          fi
