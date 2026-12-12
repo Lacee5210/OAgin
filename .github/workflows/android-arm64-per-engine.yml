@@ -99,12 +99,12 @@ jobs:
                   "gzdoom": "gzdoom",
               }
 
-              def openjk_source_payload_is_verified():
+              def source_payload_is_verified(module, manifest_relative, expected_library_count,
+                                              expected_asset_count=0):
                   import hashlib, pathlib
-                  manifest_file = pathlib.Path(
-                      "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"
-                  )
-                  native_dir = pathlib.Path("openjk-runtime/src/main/jniLibs/arm64-v8a")
+                  manifest_file = pathlib.Path(manifest_relative)
+                  native_dir = pathlib.Path(module) / "src/main/jniLibs/arm64-v8a"
+                  asset_dir = pathlib.Path(module) / "src/main/assets"
                   if not manifest_file.is_file():
                       return False
                   try:
@@ -119,20 +119,52 @@ jobs:
                               or not isinstance(packaged, list)
                               or sorted(expected) != sorted(packaged)
                               or not isinstance(hashes, dict)
-                              or sorted(hashes) != sorted(expected)):
+                              or sorted(hashes) != sorted(expected)
+                              or len(expected) != expected_library_count):
                           return False
                       for name in expected:
                           path = native_dir / name
                           if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != hashes.get(name):
                               return False
-                      return len(expected) == 14
+                      if expected_asset_count:
+                          assets = data.get("engineAssets")
+                          asset_hashes = data.get("engineAssetSha256")
+                          if (not isinstance(assets, list) or len(assets) != expected_asset_count
+                                  or not isinstance(asset_hashes, dict)
+                                  or sorted(asset_hashes) != sorted(assets)):
+                              return False
+                          for name in assets:
+                              path = asset_dir / name
+                              if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != asset_hashes.get(name):
+                                  return False
+                      return True
                   except (OSError, ValueError, TypeError):
                       return False
+
+              def openjk_source_payload_is_verified():
+                  return source_payload_is_verified(
+                      "openjk-runtime",
+                      "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+                      14,
+                  )
+
+              def gzdoom_source_payload_is_verified():
+                  return source_payload_is_verified(
+                      "gzdoom-runtime",
+                      "gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json",
+                      8,
+                      6,
+                  )
 
               selected = []
               for item in engines:
                   if item["id"] == "openjk":
                       if openjk_source_payload_is_verified():
+                          continue
+                      selected = [item]
+                      break
+                  if item["id"] == "gzdoom":
+                      if gzdoom_source_payload_is_verified():
                           continue
                       selected = [item]
                       break
@@ -267,9 +299,30 @@ jobs:
             echo "Verified OpenJK runtime already matches the source branch."
           fi
 
+      - name: Persist verified GZDoom runtime and Android host in the source branch
+        if: success() && matrix.id == 'gzdoom'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse -f gzdoom-runtime/src/main
+          git add --sparse -f gzdoom-runtime/libs
+          git add --sparse -f gzdoom-touchcontrols/src/main
+          git add --sparse -f gzdoom-touchcontrols/libs
+          git add --sparse -f third_party/licenses/gzdoom
+          if ! git diff --cached --quiet; then
+            git commit -m "Add verified GZDoom Android ARM64 runtime [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase --autostash "origin/${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Verified GZDoom runtime already matches the source branch."
+          fi
+
       - name: Upload this engine's native libraries, provenance and build log
         if: success()
-        continue-on-error: ${{ matrix.id == 'openjk' }}
+        continue-on-error: ${{ matrix.id == 'openjk' || matrix.id == 'gzdoom' }}
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-ARM64-${{ matrix.id }}
@@ -281,7 +334,7 @@ jobs:
           retention-days: 90
 
       - name: Record verified engine artifact run ID
-        if: success() && matrix.id != 'openjk'
+        if: success() && matrix.id != 'openjk' && matrix.id != 'gzdoom'
         uses: actions/github-script@v7
         env:
           ENGINE_ID: ${{ matrix.id }}
