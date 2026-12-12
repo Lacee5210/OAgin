@@ -31,7 +31,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: oagin-arm64-package-verified-${{ github.ref }}
+  group: oagin-arm64-package-verified-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
