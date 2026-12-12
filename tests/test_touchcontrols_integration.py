@@ -66,13 +66,12 @@ class TouchControlsIntegrationTests(unittest.TestCase):
             with self.subTest(module=sdl_path.split("/", 1)[0]):
                 sdl = self.read(sdl_path)
                 activity = self.read(activity_path)
-                if generated_by is None:
-                    self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
-                    self.assertIn(
-                        "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
-                        sdl,
-                    )
-                else:
+                self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
+                self.assertIn(
+                    "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+                    sdl,
+                )
+                if generated_by is not None:
                     importer = self.read(generated_by)
                     self.assertIn("tools/patch_sdl_android_activity.py", importer)
                     self.assertIn("SDLActivity.java", importer)
