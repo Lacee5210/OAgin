@@ -524,9 +524,9 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
                 launchLp.topMargin = dp(8);
                 profileCard.addView(launchGame, launchLp);
-                profileCard.addView(text("OpenJK ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
+                profileCard.addView(text(("jko-mp".equals(activeGame.id) ? "JK2MV" : "OpenJK") + " ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("OpenJK runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text(("jko-mp".equals(activeGame.id) ? "JK2MV" : "OpenJK") + " runtime not ready: " + runtimeSummary, 10, RED, false));
             }
         } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
             ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) profileEngine).status();
@@ -1223,9 +1223,10 @@ public class MainActivity extends Activity {
             toast("This profile is not assigned to OpenJK.");
             return;
         }
-        OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) adapter).status();
-        if (!runtimeStatus.ready) {
-            toast("OpenJK runtime is not installed or verified: " + runtimeStatus.summary());
+        OpenJkRuntimeAdapter openJkAdapter = (OpenJkRuntimeAdapter) adapter;
+        if (!openJkAdapter.isRuntimeReadyForGame(gameId)) {
+            toast(("jko-mp".equals(gameId) ? "JK2MV" : "OpenJK") + " runtime is not installed or verified: "
+                    + openJkAdapter.runtimeStatusForGame(gameId));
             return;
         }
         JSONArray profileMods = profile.optJSONArray("mods");
