@@ -153,6 +153,15 @@ public class GameCatalogTest {
         assertTrue(openjk.supportedModExtensions().isEmpty());
     }
 
+    @Test public void separatesJediOutcastMultiplayerReadinessFromOpenJKSinglePlayer() {
+        com.oagin.app.engine.openjk.OpenJkRuntimeAdapter adapter =
+                new com.oagin.app.engine.openjk.OpenJkRuntimeAdapter();
+        assertFalse(adapter.isRuntimeReadyForGame("jko-mp"));
+        assertTrue(adapter.runtimeStatusForGame("jko-mp").contains("JK2MV"));
+        assertFalse(adapter.isRuntimeReadyForGame("jko"));
+        assertTrue(adapter.runtimeStatusForGame("jko").contains("OpenJK"));
+    }
+
     @Test public void seriousSamDescriptionDoesNotReportTheNativeBuildAsPending() {
         GameDefinition seriousSam = GameCatalog.byId("serioussam-se2");
         assertTrue(seriousSam.description.contains("all eight GRO packages"));
