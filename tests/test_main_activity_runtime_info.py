@@ -40,7 +40,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
 
     def test_game_details_and_runtime_diagnostics_share_the_same_status_source(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(engine)', source)
+        self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(game, engine)', source)
         self.assertIn('dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine))', source)
         self.assertIn('private String runtimeDiagnosticsMessage(EngineAdapter engine)', source)
         self.assertIn('blockers = status.blockers;', source)
@@ -50,7 +50,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('if (runtimeAvailable && dataLaunchable)', source)
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
-        self.assertIn('if (!engine.isRuntimeBundled())', source)
+        self.assertIn('if (!isRuntimeReadyForGame(game, engine))', source)
 
 
 if __name__ == "__main__":

@@ -519,14 +519,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_release_version_is_bumped_for_native_port_source(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn('versionCode 42', gradle)
-        self.assertIn("versionName '0.5.34'", gradle)
+        self.assertIn('versionCode 43', gradle)
+        self.assertIn("versionName '0.5.35'", gradle)
 
 
     def test_launcher_and_about_labels_match_current_app_version(self):
         source = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
-        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.34', source)
-        self.assertIn('App version: 0.5.34', source)
+        self.assertIn('ANDROID FPS PLATFORM  ·  v0.5.35', source)
+        self.assertIn('App version: 0.5.35', source)
         self.assertNotIn('v0.5.8', source)
         self.assertNotIn('App version: 0.5.8', source)
 
