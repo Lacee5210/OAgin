@@ -9,6 +9,8 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
+import java.lang.ref.WeakReference;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +25,9 @@ import java.util.Set;
  * translates the resulting Android key/mouse events to the engine's input API.
  */
 public class OaginTouchControlsView extends View {
+    private static final Object ACTIVE_VIEW_LOCK = new Object();
+    private static WeakReference<OaginTouchControlsView> activeView = new WeakReference<>(null);
+
     public interface InputSink {
         void keyDown(int keyCode);
         void keyUp(int keyCode);
@@ -133,6 +138,7 @@ public class OaginTouchControlsView extends View {
     private float stickKnobY;
     private int stickPointerId = -1;
     private int mouseButtonState;
+    private boolean gameplayMode = true;
 
     public OaginTouchControlsView(Context context, Config source, InputSink inputSink) {
         super(context);
@@ -147,6 +153,9 @@ public class OaginTouchControlsView extends View {
         setClickable(true);
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
         setContentDescription("OAgin FPS touch controls. Left thumb moves, right thumb looks, action buttons are on the right.");
+        synchronized (ACTIVE_VIEW_LOCK) {
+            activeView = new WeakReference<>(this);
+        }
     }
 
     private void buildButtons() {
@@ -192,8 +201,34 @@ public class OaginTouchControlsView extends View {
 
     public Config getConfig() { return config.copy(); }
 
+    /** Show the FPS HUD only while the native engine is in relative-mouse gameplay mode. */
+    public void setGameplayMode(boolean enabled) {
+        if (gameplayMode == enabled) return;
+        if (!enabled) releaseAll();
+        gameplayMode = enabled;
+        invalidate();
+    }
+
+    /** SDL's Android host calls this when its native engine enables/disables relative mouse mode. */
+    public static void setGameplayModeForActiveView(boolean enabled) {
+        final OaginTouchControlsView view;
+        synchronized (ACTIVE_VIEW_LOCK) {
+            view = activeView.get();
+        }
+        if (view != null) view.post(() -> view.setGameplayMode(enabled));
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        releaseAll();
+        synchronized (ACTIVE_VIEW_LOCK) {
+            if (activeView.get() == this) activeView.clear();
+        }
+        super.onDetachedFromWindow();
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (!gameplayMode) return;
         float width = getWidth();
         float height = getHeight();
         float defaultX = width * 0.145f;
@@ -263,9 +298,12 @@ public class OaginTouchControlsView extends View {
             int id = event.getPointerId(index);
             float x = event.getX(index);
             float y = event.getY(index);
-            ButtonDef button = findButton(x, y);
+            ButtonDef button = gameplayMode ? findButton(x, y) : null;
             int role;
-            if (button != null) {
+            if (!gameplayMode) {
+                // In menus the transparent overlay acts only as a mouse/cursor surface.
+                role = ROLE_LOOK;
+            } else if (button != null) {
                 role = ROLE_BUTTON;
             } else if (isInStickZone(x, y) && stickPointerId == -1) {
                 role = ROLE_STICK;
@@ -281,7 +319,12 @@ public class OaginTouchControlsView extends View {
             }
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
-            if (role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
+            if (role == ROLE_LOOK) {
+                sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
+                if (!gameplayMode) {
+                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);
+                }
+            }
             if (role == ROLE_BUTTON) pressButton(id, button, x, y);
             else if (role == ROLE_STICK) updateStick(id, x, y);
             invalidate();
@@ -298,8 +341,13 @@ public class OaginTouchControlsView extends View {
                 float dx = x - state.lastX;
                 float dy = y - state.lastY;
                 if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
-                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
-                            dx * config.sensitivity, dy * config.sensitivity, true);
+                    if (gameplayMode) {
+                        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
+                                dx * config.sensitivity, dy * config.sensitivity, true);
+                    } else {
+                        // Menus need an absolute cursor position; the HUD remains touch-transparent.
+                        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);
+                    }
                     sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
                 } else if (state.role == ROLE_STICK) {
                     updateStick(id, x, y);
