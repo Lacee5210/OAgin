@@ -414,6 +414,8 @@ def prepare_sdl_java(sdl_extract: Path) -> None:
     # Also require the relocated SDL package to have a concrete Activity entry point.
     if not (relocated / "SDLActivity.java").is_file():
         raise SystemExit("SDL Android Java package relocation did not create SDLActivity.java.")
+    patcher = ROOT / "tools/patch_sdl_android_activity.py"
+    subprocess.run([sys.executable, str(patcher), "--activity", str(relocated / "SDLActivity.java")], check=True)
 
 
 def main() -> int:
