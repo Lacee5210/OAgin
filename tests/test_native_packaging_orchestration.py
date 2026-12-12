@@ -47,7 +47,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         engine_workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
         build_script = (ROOT / "scripts/build_one_android_arm64.sh").read_text(encoding="utf-8")
         self.assertIn("27.2.12479018", build_script)
-        self.assertIn("bash scripts/import_gzdoom_runtime.sh", build_script)
+        self.assertIn('bash "$ROOT/scripts/import_gzdoom_runtime.sh"', build_script)
         self.assertIn("name: Persist verified GZDoom runtime and Android host in the source branch", engine_workflow)
         self.assertIn("git add --sparse -f gzdoom-runtime/src/main", engine_workflow)
         self.assertIn("git add --sparse -f gzdoom-touchcontrols/src/main", engine_workflow)
@@ -131,6 +131,10 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn("openjk_source_payload_is_verified()", workflow)
         self.assertIn("gzdoom_source_payload_is_verified()", workflow)
         self.assertIn("engineAssetSha256", workflow)
+    def test_per_engine_pipeline_defers_final_apk_to_verified_source_aware_workflow(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        self.assertIn("name: Legacy package path disabled; use verified package workflow", workflow)
+        self.assertIn("if: ${{ false }}", workflow)
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
         import sys
