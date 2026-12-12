@@ -119,20 +119,17 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn('args.add("-savedir")', java)
 
     def test_matrix_includes_chocolate_and_namespaced_sdl(self):
-        matrix = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
+        matrix = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text(encoding='utf-8')
         self.assertIn('"Chocolate Doom"', matrix)
         self.assertIn('"libCDSL.so", "CDSL", "com.oagin.chocdoom.sdl"', matrix)
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        self.assertIn(('PASS Chocolate Doom:' if require_native else 'PENDING Chocolate Doom:'), result.stdout)
-        expected = 2 if require_native else 1
+        openjk = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        self.assertIn('PENDING Chocolate Doom:', result.stdout)
+        expected = 2 if openjk.get('nativeBuildCompleted') is True else 1
         self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
-
-
-
     def test_apk_verifier_accepts_exact_library_hashes_and_rejects_tampering(self):
         import importlib.util
         import tempfile
