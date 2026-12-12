@@ -169,12 +169,24 @@ def patch_unix(src):
         t=t[:hs]+home+t[he:]
     path.write_text(t,encoding="utf-8",newline="\n")
 
+def patch_sound(src):
+    path=src/"src/client/snd_local.h"
+    t=path.read_text(encoding="utf-8")
+    old="#define USE_OPENAL"
+    new="""#if !defined(__ANDROID__)
+#define USE_OPENAL
+#endif
+"""
+    if "OAGIN_ANDROID_DISABLE_OPENAL_BACKEND" not in t:
+        t=once(t, old, "#define OAGIN_ANDROID_DISABLE_OPENAL_BACKEND 1\n"+new.rstrip("\n"), "Android SDL audio backend")
+        path.write_text(t,encoding="utf-8",newline="\n")
+
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--source",required=True,type=Path)
     src=parser.parse_args().source.resolve()
     if not (src/"src/mvsdk/code/ui/CMakeLists.txt").is_file():
         print(f"ERROR: recursive JK2MV source tree incomplete: {src}",file=sys.stderr); return 2
-    try: patch_root(src); patch_src(src); patch_unix(src)
+    try: patch_root(src); patch_src(src); patch_unix(src); patch_sound(src)
     except Exception as exc:
         print(f"ERROR: JK2MV Android patch failed safely: {exc}",file=sys.stderr); return 3
     print("PASS: pinned JK2MV Android compatibility patch applied."); return 0
