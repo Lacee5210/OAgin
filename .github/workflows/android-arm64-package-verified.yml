@@ -45,7 +45,7 @@ jobs:
         with:
           lfs: false
           fetch-depth: 1
-      - name: Validate seven successful engine run IDs
+      - name: Validate nine successful engine run IDs
         id: read
         shell: bash
         run: |
