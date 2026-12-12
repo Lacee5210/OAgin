@@ -218,6 +218,7 @@ jobs:
             'platforms;android-36' \
             'build-tools;36.0.0' \
             'platform-tools' \
+            'cmake;3.22.1' \
             "ndk;$ENGINE_NDK"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
@@ -240,7 +241,7 @@ jobs:
             ${{ matrix.native_dir }}/*.so
             ${{ matrix.manifest }}
             engine-${{ matrix.id }}-build.log
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
       - name: Record verified engine artifact run ID
