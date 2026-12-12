@@ -133,7 +133,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('EXTERNAL_NATIVE_LIBRARIES = {', source)
         self.assertIn('"JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"}', source)
         self.assertIn('SDL_ALIASES = {', source)
-        self.assertIn('for engine, (soname, loader, package) in SDL_ALIASES.items():', source)
+        self.assertIn('if engine in SDL_ALIASES:', source)
+        self.assertIn('alias, loader_name, java_package = SDL_ALIASES[engine]', source)
 
     def test_matrix_audit_reports_pending_runtimes_until_the_current_openjk_bundle_is_built(self):
         result = subprocess.run(
