@@ -60,6 +60,28 @@ public class GameCatalogTest {
         assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka").status);
     }
 
+    @Test public void identifiesJediGamesWhenAssetPackagesAreDirectlyInNamedGameFolders() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Jedi outcast/assets0.pk3", null, false),
+                new StorageRepository.FileEntry("assets1.pk3", "Jedi outcast/assets1.pk3", null, false),
+                new StorageRepository.FileEntry("assets0.pk3", "Jedi academy/assets0.pk3", null, false));
+        List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jko-mp").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka-mp").status);
+    }
+
+    @Test public void flatJediAssetPackageRemainsAmbiguousWithoutTitleContext() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "assets0.pk3", null, false));
+        List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko-mp").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka-mp").status);
+    }
+
     @Test public void offersMultipleEngineChoicesForSharedFamilies() {
         GameDefinition doom = GameCatalog.byId("doom2");
         GameDefinition quake = GameCatalog.byId("quake1");

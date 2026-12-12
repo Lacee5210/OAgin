@@ -57,10 +57,10 @@ public final class GameCatalog {
         games.add(game("rtcw", "Return to Castle Wolfenstein", "id Tech 3", "iortcw",
                 "RTCW single-player data; main/pak0.pk3 is a preliminary signature and the Android runtime is not integrated",
                 arr("main/pak0.pk3"), Collections.emptyList()));
-        games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
-        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Outcast base assets for the JK2MV multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
-        games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
-        games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
+        games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets (Single Player)", arr("base/assets0.pk3", "assets0.pk3"), JEDI_MODS));
+        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Outcast base assets for the JK2MV multiplayer client", arr("base/assets0.pk3", "assets0.pk3"), Collections.emptyList()));
+        games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3", "assets0.pk3"), JEDI_MODS));
+        games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3", "assets0.pk3"), Collections.emptyList()));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
         GAMES = Collections.unmodifiableList(games);
     }

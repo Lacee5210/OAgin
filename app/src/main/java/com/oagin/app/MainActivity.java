@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView brand = text("OAgin", 29, ORANGE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.34", 10, MUTED, true);
+        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.35", 10, MUTED, true);
         header.addView(version);
         root.addView(header);
 
@@ -286,9 +286,17 @@ public class MainActivity extends Activity {
                     found ? GREEN : (ambiguous ? ORANGE : MUTED), true);
             row.addView(badge);
             item.addView(row);
-            String runtimeLabel = engine.isRuntimeBundled() ? "Android runtime verified and available"
-                    : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
-                    : "Engine adapter integrated · ARM64 runtime verification pending");
+            boolean runtimeReady = isRuntimeReadyForGame(game, engine);
+            String runtimeLabel;
+            if (engine instanceof OpenJkRuntimeAdapter) {
+                runtimeLabel = runtimeReady
+                        ? "Android runtime verified and available · " + runtimeStatusMessage(game, engine)
+                        : "Android runtime not ready · " + runtimeStatusMessage(game, engine);
+            } else {
+                runtimeLabel = runtimeReady ? "Android runtime verified and available"
+                        : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
+                        : "Engine adapter integrated · ARM64 runtime verification pending");
+            }
             TextView runtime = text(runtimeLabel, 11, MUTED, false);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
@@ -1252,8 +1260,13 @@ public class MainActivity extends Activity {
         }
         String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
         String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
+        boolean flatGameLayout = false;
         if (sourcePrefix == null) {
-            toast("The detected Jedi package must be directly inside the game's base/ directory.");
+            sourcePrefix = prefixBeforeFile(sourcePath, "assets0.pk3");
+            flatGameLayout = sourcePrefix != null;
+        }
+        if (sourcePrefix == null) {
+            toast("The detected Jedi package must be directly inside base/ or the named game folder.");
             return;
         }
 
@@ -1262,21 +1275,35 @@ public class MainActivity extends Activity {
         for (StorageRepository.FileEntry entry : scannedFiles) {
             if (entry == null || entry.directory || entry.uri == null) continue;
             String relative = normalizeGamePath(entry.relativePath, entry.name);
-            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
             String suffix = relative.substring(sourcePrefix.length());
             String[] parts = suffix.split("/", -1);
-            if (parts.length < 2 || !"base".equalsIgnoreCase(parts[0])) continue;
-            boolean unsafe = false;
-            for (String part : parts) {
-                if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
+            String stagedPath;
+            if (flatGameLayout) {
+                // In the flat layout stage only game PK3 archives and configs; ignore DLLs,
+                // save folders and unrelated files. OpenJK always receives its standard base/.
+                if (parts.length != 1 || parts[0].isEmpty()) continue;
+                String fileName = parts[0];
+                String lowerName = fileName.toLowerCase(java.util.Locale.ROOT);
+                if (!lowerName.matches("assets[0-9]{1,2}\\.pk3") && !lowerName.endsWith(".cfg")) continue;
+                stagedPath = "game-incoming/base/" + fileName;
+            } else {
+                if (parts.length < 2 || !"base".equalsIgnoreCase(parts[0])) continue;
+                boolean unsafe = false;
+                for (String part : parts) {
+                    if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
+                }
+                if (unsafe) continue;
+                StringBuilder safeSuffix = new StringBuilder("base");
+                for (int i = 1; i < parts.length; i++) safeSuffix.append('/').append(parts[i]);
+                stagedPath = "game-incoming/" + safeSuffix;
             }
-            if (unsafe) continue;
-            StringBuilder safeSuffix = new StringBuilder("base");
-            for (int i = 1; i < parts.length; i++) safeSuffix.append('/').append(parts[i]);
-            String stagedPath = "game-incoming/" + safeSuffix;
-            if (seen.add(stagedPath)) {
-                stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
+            String key = stagedPath.toLowerCase(java.util.Locale.ROOT);
+            if (!seen.add(key)) {
+                toast("Duplicate case-insensitive Jedi game file detected: " + safeError(entry.name));
+                return;
             }
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
         }
         if (!seen.contains("game-incoming/base/assets0.pk3")) {
             toast("The required base/assets0.pk3 could not be included in the private staging set.");
@@ -1882,6 +1909,18 @@ public class MainActivity extends Activity {
         return prefix.toString();
     }
 
+    private static String prefixBeforeFile(String path, String targetFile) {
+        if (path == null || targetFile == null) return null;
+        String[] parts = path.split("/", -1);
+        if (parts.length == 0 || !parts[parts.length - 1].equalsIgnoreCase(targetFile)) return null;
+        for (String part : parts) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) return null;
+        }
+        StringBuilder prefix = new StringBuilder();
+        for (int i = 0; i < parts.length - 1; i++) prefix.append(parts[i]).append('/');
+        return prefix.toString();
+    }
+
     private static String remapFteqwGamePath(String suffix, List<String> allowedDirectories) {
         if (suffix == null || suffix.isEmpty()) return null;
         String[] parts = suffix.split("/", -1);
@@ -1915,7 +1954,7 @@ public class MainActivity extends Activity {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
         LinearLayout about = card();
         about.addView(text("PLATFORM REQUIREMENTS", 11, ORANGE, true));
-        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.34", 13, TEXT, false));
+        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.35", 13, TEXT, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8); content.addView(about, lp);
 
         LinearLayout storageCard = card();
@@ -2349,6 +2388,28 @@ public class MainActivity extends Activity {
         return "No runtime status is registered for this engine.";
     }
 
+    private boolean isRuntimeReadyForGame(GameDefinition game, EngineAdapter engine) {
+        if (engine == null) return false;
+        if (engine instanceof OpenJkRuntimeAdapter && game != null) {
+            return ((OpenJkRuntimeAdapter) engine).isRuntimeReadyForGame(game.id);
+        }
+        return engine.isRuntimeBundled();
+    }
+
+    private String runtimeStatusMessage(GameDefinition game, EngineAdapter engine) {
+        if (engine instanceof OpenJkRuntimeAdapter && game != null) {
+            return ((OpenJkRuntimeAdapter) engine).runtimeStatusForGame(game.id);
+        }
+        return runtimeStatusMessage(engine);
+    }
+
+    private String runtimeDiagnosticsMessage(GameDefinition game, EngineAdapter engine) {
+        if (engine instanceof OpenJkRuntimeAdapter && game != null) {
+            return runtimeStatusMessage(game, engine);
+        }
+        return runtimeDiagnosticsMessage(engine);
+    }
+
     private String runtimeDiagnosticsMessage(EngineAdapter engine) {
         StringBuilder message = new StringBuilder(runtimeStatusMessage(engine));
         List<String> blockers = java.util.Collections.emptyList();
@@ -2387,6 +2448,18 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void showRuntimeDiagnostics(GameDefinition game, EngineAdapter engine) {
+        if (engine == null) {
+            toast("No Android runtime is registered for this game.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Runtime diagnostics")
+                .setMessage(engine.displayName() + "\n\n" + runtimeDiagnosticsMessage(game, engine))
+                .setPositiveButton("CLOSE", null)
+                .show();
+    }
+
     /**
      * Starts the game's primary engine directly from its details dialog.
      * A default profile is created only when the user has not created a profile
@@ -2403,8 +2476,8 @@ public class MainActivity extends Activity {
             toast("No Android engine is registered for this game.");
             return;
         }
-        if (!engine.isRuntimeBundled()) {
-            showRuntimeDiagnostics(engine);
+        if (!isRuntimeReadyForGame(game, engine)) {
+            showRuntimeDiagnostics(game, engine);
             return;
         }
         GameDetectionResult detection = detectionResults.get(game.id);
@@ -2471,7 +2544,7 @@ public class MainActivity extends Activity {
         boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
-        boolean runtimeAvailable = engine != null && engine.isRuntimeBundled();
+        boolean runtimeAvailable = isRuntimeReadyForGame(game, engine);
         String runtimeLabel = runtimeAvailable ? "Available and verified"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
@@ -2480,14 +2553,14 @@ public class MainActivity extends Activity {
         String engineName = engine == null ? game.engineId : engine.displayName();
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
-                + "\nRuntime details: " + runtimeStatusMessage(engine)
+                + "\nRuntime details: " + runtimeStatusMessage(game, engine)
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nFilename detection is only a preliminary check. The engine must still validate game assets at launch.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
         if (runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
         } else {
-            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine));
+            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(game, engine));
         }
         dialog.setNeutralButton("MOD PROFILES", (d, w) -> {
             selectedGameId = game.id;
