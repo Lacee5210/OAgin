@@ -396,7 +396,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         mSurface = createSDLSurface(this);
 
         mLayout = new RelativeLayout(this);
-        mLayout.addView(mSurface);
+        mLayout.addView(mSurface, new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                RelativeLayout.LayoutParams.MATCH_PARENT));
 
         // Get our current screen orientation and pass it down.
         mCurrentOrientation = SDLActivity.getCurrentOrientation();
@@ -1114,7 +1116,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             return false;
         }
 
-        return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+        boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+        if (changed) {
+            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);
+        }
+        return changed;
     }
 
     /**
