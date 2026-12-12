@@ -67,7 +67,7 @@ public final class Xash3dLaunchPlan {
         if (Xash3dRuntimeSpec.requiresBaseHalfLife(request.gameId)) {
             File base = childDirectory(root, "valve");
             requirePak(base, "pak0.pak", true);
-            requirePak(base, "pak1.pak", false);
+            requirePak(base, "pak1.pak", true);
         }
 
         if (request.primaryDataFile != null) {

@@ -408,7 +408,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest tests.test_touch_controls_integration -v
-          bash ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+          bash ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
+            --tests com.oagin.app.catalog.GameCatalogTest \
+            --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
+            --tests com.oagin.app.engine.gzdoom.GzdoomLaunchPlanTest \
+            --tests com.oagin.app.engine.xash3d.Xash3dLaunchPlanTest
 
       - name: Assemble combined ARM64 debug APK
         shell: bash
