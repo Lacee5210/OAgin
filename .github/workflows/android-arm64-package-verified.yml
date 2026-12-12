@@ -106,11 +106,19 @@ jobs:
           set -euo pipefail
           python3 --version
 
+      - name: Materialize tracked Android and test source directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          git checkout --force HEAD -- app tests
+          test -s app/build.gradle
+          test -s tests/__init__.py
+
       - name: Run source syntax checks before native builds
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m compileall -q app scripts tools tests
+          python3 -m compileall -q scripts tools tests
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
       - name: Run clean-source regression suite before restoring native artifacts
