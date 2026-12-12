@@ -116,12 +116,12 @@ class Ioquake3IntegrationTests(unittest.TestCase):
             self.skipTest('Clang, lld and readelf are required for the synthetic AArch64 ELF test.')
         with tempfile.TemporaryDirectory(prefix='oagin-ioq3-cxx-elf-') as temporary:
             directory = pathlib.Path(temporary)
-            (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\\n')
+            (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\n')
             (directory / 'engine.c').write_text(
-                'extern int Q3SL_init(void);\\n'
+                'extern int Q3SL_init(void);\n'
                 '__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) '
-                '{ (void)argc; (void)argv; return Q3SL_init(); }\\n')
-            (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\\n')
+                '{ (void)argc; (void)argv; return Q3SL_init(); }\n')
+            (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\n')
             subprocess.run([clang, '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
                             '-fPIC', '-shared', str(directory / 'sdl.c'), '-o', str(directory / 'libQ3SL.so'),
                             '-Wl,-soname,libQ3SL.so', '-Wl,-z,max-page-size=16384'], check=True)
