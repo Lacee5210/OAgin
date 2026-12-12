@@ -1,3 +1,3 @@
-engine=openjk
-reason=rebuild-openjk-after-relocated-hidapi-jni-fix
-revision=25
+engine=all-pending
+reason=package-v0.5.36-with-rebuilt-openjk-hidapi-jni
+revision=26
