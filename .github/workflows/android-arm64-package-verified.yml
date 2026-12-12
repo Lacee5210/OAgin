@@ -100,9 +100,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Validate host Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
 
       - name: Run source syntax checks before native builds
         shell: bash
