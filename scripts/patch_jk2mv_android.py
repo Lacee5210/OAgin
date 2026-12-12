@@ -122,7 +122,7 @@ def patch_src(src):
         t=once(t,link,link+r"""
 
 	if(ANDROID)
-		target_link_libraries(${MVMP} PRIVATE android log EGL GLESv1_CM GLESv2)
+		target_link_libraries(${MVMP} android log EGL GLESv1_CM GLESv2)
 		set_target_properties(${MVMP} PROPERTIES PREFIX "lib" OUTPUT_NAME "jk2mvmp" SUFFIX ".so")
 	endif()
 ""","Android platform libraries")
