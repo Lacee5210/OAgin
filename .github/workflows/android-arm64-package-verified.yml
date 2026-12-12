@@ -115,7 +115,7 @@ jobs:
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
-          test -s tests/__init__.py
+          test -s tests/test_openjk_integration.py
           test -s settings.gradle
 
       - name: Run source syntax checks before native builds
