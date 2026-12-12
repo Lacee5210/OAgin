@@ -78,6 +78,33 @@ copy_tree() {
 # JNI/C++ source is vendored for auditability, but is not built until the explicit NDK step.
 copy_tree "$JNI_SOURCE" "$RUNTIME/jni"
 copy_tree "$JAVA_SOURCE/org" "$RUNTIME/java/org"
+# Keep the game surface full-size and connect SDL menu/gameplay mouse mode to the
+# shared OAgin HUD. This source is re-imported from upstream on each clean build.
+python3 - "$RUNTIME/java/org/libsdl/app2012/SDLActivity.java" <<'PYSDLHUD'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+if not p.is_file():
+    raise SystemExit(f"ERROR: imported SDL2_OpenTouch activity is missing: {p}")
+s = p.read_text(encoding="utf-8")
+old_surface = "mLayout.addView(mSurface);"
+new_surface = """mLayout.addView(mSurface, new RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT,
+                    RelativeLayout.LayoutParams.MATCH_PARENT));"""
+if s.count(old_surface) != 1:
+    raise SystemExit("ERROR: unexpected SDL2_OpenTouch surface layout; refusing a partial patch")
+s = s.replace(old_surface, new_surface)
+old_mode = """if(OPENTOUCH_SDL_EXTRA) { // I handle relative mouse mode
+            return true;"""
+new_mode = """if(OPENTOUCH_SDL_EXTRA) { // I handle relative mouse mode
+            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);
+            return true;"""
+if s.count(old_mode) != 1:
+    raise SystemExit("ERROR: unexpected SDL2_OpenTouch relative-mouse callback; refusing a partial patch")
+s = s.replace(old_mode, new_mode)
+p.write_text(s, encoding="utf-8")
+print("PASS: GZDoom SDL surface fills the screen and its relative-mouse mode drives OAgin HUD visibility.")
+PYSDLHUD
 # The SDL Java side must load the engine-specific SONAME, not a shared libSDL2.so.
 python3 - "$RUNTIME/java" <<'PYSDLNAME'
 from pathlib import Path
@@ -163,6 +190,7 @@ new_create = """    private var oaginTouchControls: OaginTouchControlsView? = nu
                     SDLActivity.onNativeMouse(buttonState, action, x, y, relative)
                 }
             })
+        controls.setGameplayMode(false)
         oaginTouchControls = controls
         mLayout?.addView(controls, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
