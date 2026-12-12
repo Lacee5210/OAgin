@@ -171,7 +171,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          for tool in git git-lfs curl wget unzip zip python3 cmake ninja; do
+          for tool in git git-lfs curl wget unzip python3 cmake ninja; do
             command -v "$tool"
           done
           git lfs install
