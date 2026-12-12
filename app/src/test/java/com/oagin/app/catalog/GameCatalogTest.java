@@ -37,6 +37,8 @@ public class GameCatalogTest {
         List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
         GameDetectionResult outcast = result(results, "jko");
         GameDetectionResult academy = result(results, "jka");
+        GameDetectionResult outcastMp = result(results, "jko-mp");
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, outcastMp.status);
         assertEquals(GameDetectionResult.Status.AMBIGUOUS, outcast.status);
         assertEquals(GameDetectionResult.Status.AMBIGUOUS, academy.status);
     }
@@ -46,6 +48,7 @@ public class GameCatalogTest {
                 new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Knight II/base/assets0.pk3", null, false));
         List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
         assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jko-mp").status);
         assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
     }
 
@@ -145,6 +148,7 @@ public class GameCatalogTest {
         assertTrue(openjk instanceof com.oagin.app.engine.openjk.OpenJkRuntimeAdapter);
         assertTrue(openjk.supportsGame("jko"));
         assertTrue(openjk.supportsGame("jka"));
+        assertTrue(openjk.supportsGame("jko-mp"));
         assertFalse(openjk.isRuntimeBundled());
         assertTrue(openjk.supportedModExtensions().isEmpty());
     }
