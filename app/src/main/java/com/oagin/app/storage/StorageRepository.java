@@ -53,8 +53,35 @@ public final class StorageRepository {
         String rootId = DocumentsContract.getTreeDocumentId(tree);
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId);
         visitedDocumentIds.add(rootId);
-        walk(tree, root, "", 0, result, visitedDocumentIds);
+        // Keep the selected directory's own name. SAF paths are otherwise
+        // relative to the selected root, which discards "Jedi Academy" or
+        // "Jedi Knight II" and makes the shared assets0.pk3 signature ambiguous.
+        String rootName = readDocumentDisplayName(root);
+        walk(tree, root, rootName, 0, result, visitedDocumentIds);
         return result;
+    }
+
+    private String readDocumentDisplayName(Uri documentUri) {
+        try (Cursor cursor = context.getContentResolver().query(documentUri,
+                new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                return name == null ? "" : name.trim();
+            }
+        } catch (Exception ignored) {
+            // The child-document walk below remains authoritative for access errors.
+        }
+        return "";
+    }
+
+    static String appendRootDisplayName(String rootName, String relativePath) {
+        String root = rootName == null ? "" : rootName.trim();
+        String child = relativePath == null ? "" : relativePath.trim();
+        while (root.endsWith("/")) root = root.substring(0, root.length() - 1);
+        while (child.startsWith("/")) child = child.substring(1);
+        if (root.isEmpty()) return child;
+        if (child.isEmpty()) return root;
+        return root + "/" + child;
     }
 
     private void walk(Uri tree, Uri parent, String parentPath, int depth, List<FileEntry> out,
@@ -71,7 +98,7 @@ public final class StorageRepository {
                 String mime = cursor.getString(2);
                 if (name == null) continue;
                 boolean directory = DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
-                String path = parentPath.isEmpty() ? name : parentPath + "/" + name;
+                String path = appendRootDisplayName(parentPath, name);
                 Uri documentUri = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                 out.add(new FileEntry(name, path, documentUri, directory));
                 if (directory && visitedDocumentIds.add(id)) {

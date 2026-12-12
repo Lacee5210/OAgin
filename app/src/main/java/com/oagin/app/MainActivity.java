@@ -114,6 +114,10 @@ public class MainActivity extends Activity {
     private Map<String, String> detectedGames = Collections.emptyMap();
     private Map<String, GameDetectionResult> detectionResults = Collections.emptyMap();
     private List<StorageRepository.FileEntry> scannedFiles = new ArrayList<>();
+    private String libraryScanError;
+    private int scannedRegularFileCount;
+    private int scannedDirectoryCount;
+    private int manualFileCount;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private StorageRepository storage;
     private ModRepository mods;
@@ -254,9 +258,25 @@ public class MainActivity extends Activity {
 
         LinearLayout status = card();
         Uri tree = storage.getTree();
-        status.addView(text(tree == null ? "NO GAME DATA FOLDER SELECTED" : "DATA FOLDER CONNECTED", 11,
-                tree == null ? MUTED : GREEN, true));
-        status.addView(text(tree == null ? "Choose the folder containing your legally obtained game files." : "Tap Scan to refresh the detected game data.", 12, MUTED, false));
+        String folderHeadline = tree == null ? "NO GAME DATA FOLDER SELECTED"
+                : (libraryScanError != null ? "FOLDER ACCESS ERROR" : "DATA FOLDER CONNECTED");
+        int folderColor = tree == null ? MUTED : (libraryScanError != null ? RED : GREEN);
+        status.addView(text(folderHeadline, 11, folderColor, true));
+        String folderDetails;
+        if (tree == null) {
+            folderDetails = manualFileCount > 0
+                    ? "No folder selected · " + manualFileCount + " manually selected file(s) retained."
+                    : "Choose the parent folder containing your legally obtained game files.";
+        } else if (libraryScanError != null) {
+            folderDetails = "Could not read the selected folder: " + libraryScanError
+                    + ". Re-select the game folder to restore Android access.";
+        } else if (scannedRegularFileCount == 0) {
+            folderDetails = "Scan completed but found no files. Select the game folder itself or its parent, not only an empty subfolder.";
+        } else {
+            folderDetails = "Last scan: " + scannedRegularFileCount + " files in " + scannedDirectoryCount
+                    + " folders" + (manualFileCount > 0 ? " · " + manualFileCount + " manual file reference(s)" : "") + ".";
+        }
+        status.addView(text(folderDetails, 12, libraryScanError == null ? MUTED : RED, false));
         Button scan = button("SCAN LIBRARY", false);
         scan.setOnClickListener(v -> refreshLibrary(true));
         LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(-1, dp(42));
@@ -2316,18 +2336,45 @@ public class MainActivity extends Activity {
         if (showToast) toast("Scanning game data…");
         executor.execute(() -> {
             List<StorageRepository.FileEntry> files = new ArrayList<>();
-            try { files.addAll(storage.scanSavedTree()); } catch (Exception ignored) { }
-            files.addAll(storage.getManualFiles());
+            String scanError = null;
+            try {
+                files.addAll(storage.scanSavedTree());
+            } catch (Exception e) {
+                scanError = safeError(e.getMessage());
+            }
+            List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
+            files.addAll(manualFiles);
+            int regularFiles = 0;
+            int directories = 0;
+            for (StorageRepository.FileEntry file : files) {
+                if (file == null) continue;
+                if (file.directory) directories++;
+                else regularFiles++;
+            }
             List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files);
             Map<String, String> detected = GameCatalog.detect(files);
             Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
             for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
+            final String resultScanError = scanError;
+            final int resultRegularFiles = regularFiles;
+            final int resultDirectories = directories;
+            final int resultManualFiles = manualFiles.size();
             runOnUiThread(() -> {
                 scannedFiles = files;
                 detectedGames = detected;
                 detectionResults = byId;
+                libraryScanError = resultScanError;
+                scannedRegularFileCount = resultRegularFiles;
+                scannedDirectoryCount = resultDirectories;
+                manualFileCount = resultManualFiles;
                 if ("library".equals(currentTab)) renderTab();
-                if (showToast) toast("Scan complete: " + detectedGames.size() + " game data set(s) detected.");
+                if (showToast) {
+                    String message = resultScanError == null
+                            ? "Scan complete: " + detectedGames.size() + " game data set(s) detected from "
+                                    + resultRegularFiles + " files."
+                            : "Folder scan failed: " + resultScanError;
+                    toast(message);
+                }
             });
         });
     }

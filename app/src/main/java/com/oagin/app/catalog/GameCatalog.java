@@ -100,19 +100,33 @@ public final class GameCatalog {
                     }
                     continue;
                 }
-                if ("jko".equals(game.id) && !hasJediTitleContext(path, "outcast", "jko", "jk2",
-                        "jedioutcast", "jediknightii", "jediknight2")) {
-                    if (game.matches(file.relativePath, file.name)) ambiguous = true;
-                    continue;
+                boolean signatureMatch = game.matches(file.relativePath, file.name);
+                boolean jediAssetsCandidate = "assets0.pk3".equalsIgnoreCase(file.name)
+                        || path.endsWith("/assets0.pk3");
+                if ("jko".equals(game.id)) {
+                    boolean outcastContext = hasJediTitleContext(path, "outcast", "jko", "jk2",
+                            "jedioutcast", "jediknightii", "jediknight2");
+                    if (!outcastContext) {
+                        if (signatureMatch || jediAssetsCandidate) ambiguous = true;
+                        continue;
+                    }
                 }
-                if (("jka".equals(game.id) || "jka-mp".equals(game.id)) && !hasJediTitleContext(path, "academy", "jka",
-                        "jediacademy", "jediknightacademy", "jediknightjediacademy")) {
-                    if (game.matches(file.relativePath, file.name)) ambiguous = true;
-                    continue;
+                if ("jka".equals(game.id) || "jka-mp".equals(game.id)) {
+                    boolean academyContext = hasJediTitleContext(path, "academy", "jka",
+                            "jediacademy", "jediknightacademy", "jediknightjediacademy");
+                    if (!academyContext) {
+                        if (signatureMatch || jediAssetsCandidate) ambiguous = true;
+                        continue;
+                    }
                 }
-                if (game.matches(file.relativePath, file.name)) {
+                if (signatureMatch) {
                     String found = file.relativePath == null || file.relativePath.isEmpty() ? file.name : file.relativePath;
                     if (!matches.contains(found)) matches.add(found);
+                } else if (("jko".equals(game.id) || "jka".equals(game.id) || "jka-mp".equals(game.id))
+                        && jediAssetsCandidate) {
+                    // The marker exists but was selected without its base/ path;
+                    // retain an actionable AMBIGUOUS result instead of NOT_IMPORTED.
+                    ambiguous = true;
                 }
             }
             GameDetectionResult.Status status = !matches.isEmpty()
@@ -151,7 +165,7 @@ public final class GameCatalog {
 
     private static String ambiguityNote(String gameId) {
         if ("jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
-            return "Matching Jedi asset filename found, but Outcast and Academy share asset names. Keep the data under a clearly named 'Jedi Knight II'/'Outcast'/'jko' or 'Jedi Academy'/'jka' folder.";
+            return "assets0.pk3 was found, but Outcast and Academy share this filename. Select the parent game folder named 'Jedi Knight II'/'Outcast' or 'Jedi Academy' (not only the base folder or individual file) so OAgin can identify the title.";
         }
         if ("quake1-rogue".equals(gameId) || "quake2-rogue".equals(gameId)) {
             return "The 'rogue/pak0.pak' signature is shared by Quake I: Dissolution of Eternity and Quake II: Ground Zero. Keep it beneath a clearly named 'Quake' or 'Quake II' parent folder.";

@@ -1,3 +1,21 @@
+# OAgin 0.5.39 — Jedi game-data detection and folder-scan repair
+
+## Root cause and correction
+
+The Android SAF scanner previously omitted the display name of the selected folder from every relative path. When the selected root was itself named "Jedi Academy" or "Jedi Knight II", the app received only base/assets0.pk3 and discarded the title context required to distinguish the two games. Manual assets0.pk3 selection also failed the path-based signature and could appear as NOT IMPORTED.
+
+The scanner now prefixes the selected root's display name. Jedi assets0.pk3 candidates selected without sufficient path context are reported as AMBIGUOUS with instructions rather than disappearing from detection. Library scans also expose SAF access failures and file/folder counts instead of swallowing exceptions.
+
+## Version and verification
+
+- Android package version: **0.5.39** (versionCode 47).
+- Retains the verified OpenJK ARM64 SP/MP native runtime and all other engine payloads.
+- Added regression tests for Jedi Academy, Jedi Outcast, multiplayer data detection, manual file selection and SAF root path preservation.
+- Actions artifact archival is best-effort; the GitHub Release upload remains the authoritative APK publication step.
+- Device-side SAF-provider and game-launch checks are still required.
+
+---
+
 # OAgin 0.5.38 — OpenJK Android renderer viewport correction
 
 ## Rendering defect and source correction

@@ -57,6 +57,34 @@ public class GameCatalogTest {
         assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka").status);
     }
 
+    @Test public void identifiesJediAcademyWhenItsOwnFolderIsTheSelectedSafRoot() {
+        // StorageRepository now retains the selected tree root display name in the path.
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Jedi Academy/base/assets0.pk3", null, false));
+        List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jka-mp").status);
+    }
+
+    @Test public void identifiesJediOutcastWhenItsOwnFolderIsTheSelectedSafRoot() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Jedi Knight II/base/assets0.pk3", null, false));
+        List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka-mp").status);
+    }
+
+    @Test public void manualJediAssets0SelectionIsReportedAsAmbiguousNotMissing() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "assets0.pk3", null, false));
+        List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka-mp").status);
+    }
+
     @Test public void offersMultipleEngineChoicesForSharedFamilies() {
         GameDefinition doom = GameCatalog.byId("doom2");
         GameDefinition quake = GameCatalog.byId("quake1");
