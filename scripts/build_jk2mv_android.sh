@@ -83,9 +83,13 @@ def sha(path):
 data={"schemaVersion":1,"runtime":"JK2MV Android ARM64 multiplayer runtime",
  "upstreamRepository":"https://github.com/mvdevs/jk2mv","sourceCommit":commit,"mvsdkCommit":sdk_commit,
  "nativeBuildAbi":"arm64-v8a","nativeBuildCompleted":True,"native16kAligned":True,
- "androidSdlHost":"com.oagin.openjk.sdl.SDLActivity","nativeLibrariesExpected":["libjk2mvmp.so"],
+ "androidSdlHost":"com.oagin.openjk.sdl.OpenJkSdlActivity",
+ "nativeLibrariesExpected":["libjk2mvmp.so"],"nativeLibrariesPackaged":["libjk2mvmp.so"],
  "nativeLibrarySha256":{"libjk2mvmp.so":sha(engine)},"menuLibrary":"jk2mvmenu_arm64.so",
- "menuLibrarySha256":sha(menu),"assetsMvSha256":sha(assets),"commercialGameDataBundled":False}
+ "menuLibrarySha256":sha(menu),"assetsMvSha256":sha(assets),
+ "engineAssets":["jk2mv/runtime/jk2mvmenu_arm64.so","jk2mv/base/assetsmv.pk3"],
+ "engineAssetSha256":{"jk2mv/runtime/jk2mvmenu_arm64.so":sha(menu),"jk2mv/base/assetsmv.pk3":sha(assets)},
+ "commercialGameDataBundled":False}
 pathlib.Path(manifest).write_text(json.dumps(data,indent=2)+"\n",encoding="utf-8")
 print("Wrote provenance manifest:",manifest)
 PY
