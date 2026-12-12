@@ -1,6 +1,8 @@
 // OAgin FTEQW lifecycle hardening: UI-process isolation, surface pause/resume and native shutdown.
 // OAgin integration patch (2026-11-20): runtime path hand-off and null-safe launch intent. Not submitted upstream.
 package com.fteqw;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.inputmethod.InputMethodManager;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -45,6 +47,18 @@ static class NativeContentView extends android.view.View
 	}
 	private NativeContentView mNativeContentView;
 	private OaginTouchControlsView touchControls;
+	private final Handler touchModeHandler = new Handler(Looper.getMainLooper());
+	private final Runnable touchModeSync = new Runnable() {
+		@Override public void run() {
+			if (!nativeStarted || nativeShutdown || !activityResumed || touchControls == null) return;
+			try {
+				touchControls.setGameplayMode(wantrelative());
+			} catch (UnsatisfiedLinkError error) {
+				android.util.Log.w("FTEDroid", "FTEQW relative-mouse state is temporarily unavailable", error);
+			}
+			touchModeHandler.postDelayed(this, 150L);
+		}
+	};
 
 //SurfaceHolder.Callback2 methods
 	public void surfaceRedrawNeeded(android.view.SurfaceHolder holder)
@@ -100,6 +114,7 @@ static class NativeContentView extends android.view.View
 		contentRoot.addView(mNativeContentView, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		touchControls = createTouchControls();
+		touchControls.setGameplayMode(false);
 		contentRoot.addView(touchControls, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		setContentView(contentRoot);
@@ -156,12 +171,20 @@ static class NativeContentView extends android.view.View
 		super.onResume();
 		activityResumed = true;
 		attachSurfaceIfReady(currentSurfaceHolder);
+		if (nativeStarted && !nativeShutdown) {
+			touchModeHandler.removeCallbacks(touchModeSync);
+			touchModeSync.run();
+		}
 	}
 
 	@Override
 	protected void onPause()
 	{
-		if (touchControls != null) touchControls.releaseAll();
+		touchModeHandler.removeCallbacks(touchModeSync);
+		if (touchControls != null) {
+			touchControls.setGameplayMode(false);
+			touchControls.releaseAll();
+		}
 		activityResumed = false;
 		detachSurface();
 		super.onPause();
@@ -170,6 +193,7 @@ static class NativeContentView extends android.view.View
 	@Override
 	protected void onDestroy()
 	{
+		touchModeHandler.removeCallbacks(touchModeSync);
 		if (touchControls != null) touchControls.releaseAll();
 		touchControls = null;
 		activityResumed = false;
@@ -461,14 +485,25 @@ static class NativeContentView extends android.view.View
 			@Override public void keyUp(int keyCode) { keypress(0, false, keyCode, 0); }
 			private int currentMouseButtons;
 			@Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
-				if (relative && action == MotionEvent.ACTION_MOVE) {
-					motion(0, 1, x, y, 0, 0);
-					return;
-				}
-				if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
-						|| action == MotionEvent.ACTION_CANCEL) {
-					currentMouseButtons = buttonState;
-					mousepress(0, currentMouseButtons);
+				boolean gameplay = nativeStarted && !nativeShutdown && wantrelative();
+				if (gameplay) {
+					if (relative && action == MotionEvent.ACTION_MOVE) {
+						motion(0, 1, x, y, 0, 0);
+						return;
+					}
+					if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
+							|| action == MotionEvent.ACTION_CANCEL) {
+						currentMouseButtons = buttonState;
+						mousepress(0, currentMouseButtons);
+					}
+				} else {
+					if (action == MotionEvent.ACTION_MOVE && !relative) {
+						motion(0, 0, x, y, 0, 0);
+					} else if (action == MotionEvent.ACTION_DOWN) {
+						motion(0, 2, x, y, 0, 0);
+					} else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+						motion(0, 3, x, y, 0, 0);
+					}
 				}
 			}
 			@Override public void movement(float x, float y) {
