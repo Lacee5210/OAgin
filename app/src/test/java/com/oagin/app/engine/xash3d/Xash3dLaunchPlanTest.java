@@ -41,7 +41,8 @@ public class Xash3dLaunchPlanTest {
         assertTrue(valve.mkdirs());
         assertTrue(bshift.mkdirs());
         writePak(new File(valve, "pak0.pak"));
-        writePak(new File(bshift, "pak0.pak")); // pak1 is optional for both game directories.
+        writePak(new File(valve, "pak1.pak")); // Base Half-Life pak1 is required for expansions.
+        writePak(new File(bshift, "pak0.pak")); // pak1 is optional in the selected mod directory.
 
         Xash3dLaunchPlan plan = Xash3dLaunchPlan.create(new EngineLaunchRequest(
                 "xash3d", "half-life-blueshift", root, new File(bshift, "pak0.pak"),
