@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   select-artifacts:
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
