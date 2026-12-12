@@ -22,6 +22,7 @@ MANIFESTS = {
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    "JK2MV": "jk2mv-runtime/src/main/assets/jk2mv/oagin-jk2mv-runtime.json",
 }
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -35,6 +36,7 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+    "JK2MV": "jk2mv-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -128,6 +130,15 @@ def main() -> int:
         for descriptor in required_gzdoom_classes:
             if descriptor not in dex_data:
                 fail("APK is missing the imported GZDoom Android host class: " + descriptor.decode("ascii"))
+        required_openjk_classes = (
+            b"Lcom/oagin/openjk/OpenJkActivity;",
+            b"Lcom/oagin/openjk/OpenJkSdlActivity;",
+            b"Lcom/oagin/openjk/OpenJkTouchControls;",
+            b"Lcom/oagin/openjk/sdl/SDLActivity;",
+        )
+        for descriptor in required_openjk_classes:
+            if descriptor not in dex_data:
+                fail("APK is missing the shared OpenJK/JK2MV Android host class: " + descriptor.decode("ascii"))
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
