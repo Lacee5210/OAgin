@@ -33,14 +33,21 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        self.assertFalse(manifest['nativeBuildCompleted'])
-        self.assertFalse(manifest['native16kAligned'])
+        expected = {
+            'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
+            'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so',
+            'libopenjk_mp.so', 'libc++_shared.so',
+        }
+        self.assertTrue(manifest['nativeBuildCompleted'])
+        self.assertTrue(manifest['native16kAligned'])
+        self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
         self.assertFalse(manifest['commercialGameDataBundled'])
-        self.assertEqual(manifest['nativeLibrariesPackaged'], [])
-        self.assertEqual(manifest['nativeLibrarySha256'], {})
-
+        self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
+        self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+        self.assertEqual(set(manifest['nativeLibrarySha256']), expected)
     def test_launch_contract_has_separate_single_player_variants_and_disables_mods(self):
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
