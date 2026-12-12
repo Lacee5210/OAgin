@@ -125,9 +125,17 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
                                 cwd=ROOT, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        openjk = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        expected = 0
+        for manifest_path in (
+            'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json',
+            'jk2mv-runtime/src/main/assets/jk2mv/oagin-jk2mv-runtime.json',
+            'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json',
+        ):
+            manifest = json.loads((ROOT / manifest_path).read_text())
+            expected += int(manifest.get('nativeBuildCompleted') is True
+                            and manifest.get('native16kAligned') is True
+                            and manifest.get('nativeBuildAbi') == 'arm64-v8a')
         self.assertIn('PENDING Chocolate Doom:', result.stdout)
-        expected = 2 if openjk.get('nativeBuildCompleted') is True else 1
         self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
     def test_apk_verifier_accepts_exact_library_hashes_and_rejects_tampering(self):
