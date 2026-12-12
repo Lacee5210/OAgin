@@ -428,7 +428,8 @@ jobs:
           print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
           PY
 
-      - name: Upload versioned APK artifact
+      - name: Upload versioned APK artifact (best effort; release asset is authoritative)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug
