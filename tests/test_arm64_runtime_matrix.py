@@ -33,7 +33,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('GITHUB_SHA', workflow)
         self.assertIn('["git", "show"', workflow)
         self.assertIn('file=sys.stderr', workflow)
-        self.assertIn('select-artifacts:\n    runs-on: [self-hosted, Linux, X64]', workflow)
+        self.assertIn('select-artifacts:\n    runs-on: ubuntu-latest', workflow)
         self.assertIn('package-arm64-apk:\n    name: Assemble and verify combined ARM64 APK', workflow)
         self.assertIn('needs: select-artifacts', workflow)
         self.assertIn("if: ${{ needs.select-artifacts.outputs.ready == 'true' }}", workflow)
