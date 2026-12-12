@@ -89,22 +89,27 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_openjk_build_is_persisted_without_relying_on_actions_artifact_storage(self):
         workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text(encoding='utf-8')
         persist = workflow.index('name: Persist verified OpenJK runtime in the source branch')
+        persist_gzdoom = workflow.index('name: Persist verified GZDoom runtime and Android host in the source branch')
         upload = workflow.index("name: Upload this engine's native libraries, provenance and build log")
         recorder = workflow.index('name: Record verified engine artifact run ID')
         self.assertLess(persist, upload)
+        self.assertLess(persist_gzdoom, upload)
         self.assertLess(upload, recorder)
         self.assertIn("if: success() && matrix.id == 'openjk'", workflow)
         self.assertIn('git add --sparse -f openjk-runtime/src/main/jniLibs/arm64-v8a/*.so', workflow)
-        self.assertIn('git push origin "HEAD:${GITHUB_REF_NAME}"', workflow)
-        self.assertIn("continue-on-error: ${{ matrix.id == 'openjk' }}", workflow)
-        self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
-
+        self.assertIn("if: success() && matrix.id == 'gzdoom'", workflow)
+        self.assertIn('git add --sparse -f gzdoom-runtime/src/main', workflow)
+        self.assertIn('git rebase --autostash "origin/${GITHUB_REF_NAME}"', workflow)
+        self.assertIn("continue-on-error: ${{ matrix.id == 'openjk' || matrix.id == 'gzdoom' }}", workflow)
+        self.assertIn("if: success() && matrix.id != 'openjk' && matrix.id != 'gzdoom'", workflow)
     def test_openjk_all_pending_selection_uses_committed_hash_attested_source(self):
         workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text(encoding='utf-8')
         self.assertIn('def openjk_source_payload_is_verified():', workflow)
+        self.assertIn('def gzdoom_source_payload_is_verified():', workflow)
         self.assertIn('data.get("nativeBuildCompleted") is not True', workflow)
         self.assertIn('hashlib.sha256(path.read_bytes()).hexdigest()', workflow)
         self.assertIn('if item["id"] == "openjk":', workflow)
+        self.assertIn('if item["id"] == "gzdoom":', workflow)
     def test_jk2mv_runtime_manifest_and_payloads_are_hash_attested(self):
         module = ROOT / 'jk2mv-runtime'
         manifest = json.loads((module / 'src/main/assets/jk2mv/oagin-jk2mv-runtime.json').read_text())
@@ -154,10 +159,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         ):
             self.assertNotIn(f'restore_previous_runtime {module} {manifest}', restore_step)
         self.assertNotIn('name: Restore verified OpenJK Jedi Academy runtime', package_workflow)
+        self.assertNotIn('name: Restore verified GZDoom runtime', package_workflow)
         self.assertIn('name: Verify source-branch OpenJK and JK2MV runtimes', package_workflow)
-        self.assertIn('nativeLibrarySha256', package_workflow)
-        self.assertIn('name: Restore verified GZDoom runtime', package_workflow)
+        self.assertIn('name: Verify source-branch GZDoom ARM64 runtime and host', package_workflow)
         self.assertNotIn('"openjk"', package_workflow.split('keys =', 1)[1].split('\n', 1)[0])
+        self.assertNotIn('"gzdoom"', package_workflow.split('keys =', 1)[1].split('\n', 1)[0])
 
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
@@ -177,12 +183,15 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        openjk_ready = manifest.get('nativeBuildCompleted') is True and manifest.get('native16kAligned') is True
-        expected = 2 if openjk_ready else 1
+        openjk = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        gzdoom = json.loads((ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text())
+        openjk_ready = openjk.get('nativeBuildCompleted') is True and openjk.get('native16kAligned') is True
+        gzdoom_ready = gzdoom.get('nativeBuildCompleted') is True and gzdoom.get('native16kAligned') is True
+        expected = 1 + int(openjk_ready) + int(gzdoom_ready)
         self.assertIn(('PASS OpenJK:' if openjk_ready else 'PENDING OpenJK:'), result.stdout)
+        self.assertIn(('PASS GZDoom:' if gzdoom_ready else 'PENDING GZDoom:'), result.stdout)
         self.assertIn('PASS JK2MV:', result.stdout)
-        for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
+        for engine in ('FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
             self.assertIn('PENDING ' + engine + ':', result.stdout)
         self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
@@ -214,9 +223,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
-        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
-        openjk_ready = manifest.get('nativeBuildCompleted') is True and manifest.get('native16kAligned') is True
-        expected = 2 if openjk_ready else 1
+        openjk = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        gzdoom = json.loads((ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text())
+        expected = 1 + int(openjk.get('nativeBuildCompleted') is True and openjk.get('native16kAligned') is True)
+        expected += int(gzdoom.get('nativeBuildCompleted') is True and gzdoom.get('native16kAligned') is True)
         self.assertEqual(result.returncode, 0 if expected == 12 else 1, result.stdout + result.stderr)
         self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
