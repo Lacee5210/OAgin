@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text(("jko-mp".equals(activeGame.id) ? "JK2MV" : "OpenJK") + " ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text(("jko-mp".equals(activeGame.id) ? "JK2MV" : "OpenJK") + " runtime not ready: " + runtimeSummary, 10, RED, false));
+                profileCard.addView(text(("jko-mp".equals(activeGame.id) ? "JK2MV" : "OpenJK") + " runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
             }
         } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
             ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) profileEngine).status();
