@@ -43,6 +43,8 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(game, engine)', source)
         self.assertIn('dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(game, engine))', source)
         self.assertIn('private String runtimeDiagnosticsMessage(GameDefinition game, EngineAdapter engine)', source)
+        self.assertIn('private String runtimeStatusMessage(GameDefinition game, EngineAdapter engine)', source)
+        self.assertIn('runtimeStatusForGame(game.id)', source)
         self.assertIn('private String runtimeDiagnosticsMessage(EngineAdapter engine)', source)
         self.assertIn('blockers = status.blockers;', source)
         self.assertIn('warnings = status.warnings;', source)
