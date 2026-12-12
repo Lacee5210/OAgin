@@ -128,6 +128,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('androidSupportPackSha256', package_workflow)
         self.assertIn('pak7-android.pk3', package_workflow)
 
+    def test_runtime_matrix_keeps_jk2mv_external_dependencies_separate_from_sdl_aliases(self):
+        source = (ROOT / 'scripts/verify_arm64_runtime_matrix.py').read_text()
+        self.assertIn('EXTERNAL_NATIVE_LIBRARIES = {', source)
+        self.assertIn('"JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"}', source)
+        self.assertIn('SDL_ALIASES = {', source)
+        self.assertIn('for engine, (soname, loader, package) in SDL_ALIASES.items():', source)
+
     def test_matrix_audit_reports_pending_runtimes_until_the_current_openjk_bundle_is_built(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py')],
