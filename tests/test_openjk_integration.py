@@ -232,6 +232,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
                         'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'):
             self.assertIn('"' + library + '"', spec)
 
+    def test_sdl_native_entrypoint_failure_is_visible_and_includes_engine_log(self):
+        activity = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
+        self.assertIn('int result = SDLActivity.nativeRunMain(library, function, arguments)', activity)
+        self.assertIn('if (result != 0', activity)
+        self.assertIn('showNativeMainFailure(result, library, function)', activity)
+        self.assertIn('getNativeMainFailureDetails()', activity)
+        self.assertIn('qconsole.log', host)
+        self.assertIn('RandomAccessFile', host)
+        self.assertIn('"+set", "logfile", "2"', plan)
+
     def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
         shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()

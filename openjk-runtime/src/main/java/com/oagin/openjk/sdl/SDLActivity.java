@@ -579,6 +579,38 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
     }
 
+    /** Read optional engine-specific diagnostics after the native entrypoint exits. */
+    protected String getNativeMainFailureDetails() {
+        return "";
+    }
+
+    /** Surface SDL native loader/entrypoint failures instead of silently closing the game Activity. */
+    void showNativeMainFailure(int status, String library, String function) {
+        String details;
+        try {
+            details = getNativeMainFailureDetails();
+        } catch (RuntimeException error) {
+            details = "A natív hibajelentés nem olvasható: " + error.getClass().getSimpleName();
+        }
+        final String detailText = details == null ? "" : details.trim();
+        final String message = "A játék natív belépési pontja nem indult el.\n\n"
+                + "Library: " + library + "\n"
+                + "Function: " + function + "\n"
+                + "Return code: " + status
+                + (detailText.isEmpty() ? "" : "\n\n" + detailText);
+        Log.e(TAG, "Native SDL entrypoint failed: status=" + status
+                + ", library=" + library + ", function=" + function);
+        runOnUiThread(() -> {
+            if (isFinishing()) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("OAgin – indítási hiba")
+                    .setMessage(message)
+                    .setPositiveButton("Bezárás", (dialog, which) -> finish())
+                    .setCancelable(false)
+                    .show();
+        });
+    }
+
     @Override
     protected void onDestroy() {
         Log.v(TAG, "onDestroy()");
@@ -1884,9 +1916,15 @@ class SDLMain implements Runnable {
 
         Log.v("SDL", "Running main function " + function + " from library " + library);
 
-        SDLActivity.nativeRunMain(library, function, arguments);
+        int result = SDLActivity.nativeRunMain(library, function, arguments);
 
-        Log.v("SDL", "Finished main function");
+        Log.v("SDL", "Finished main function with status " + result);
+
+        if (result != 0 && SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {
+            SDLActivity.mSDLThread = null;
+            SDLActivity.mSingleton.showNativeMainFailure(result, library, function);
+            return;
+        }
 
         if (SDLActivity.mSingleton != null && !SDLActivity.mSingleton.isFinishing()) {
             // Let's finish the Activity

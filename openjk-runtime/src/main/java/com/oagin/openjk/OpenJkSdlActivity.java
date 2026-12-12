@@ -9,6 +9,9 @@ import android.widget.Toast;
 import com.oagin.openjk.sdl.SDLActivity;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 /** SDL2 native host. Only the validated OpenJkActivity gate starts this Activity. */
@@ -85,6 +88,33 @@ public final class OpenJkSdlActivity extends SDLActivity {
                     new android.widget.RelativeLayout.LayoutParams(
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private static final int MAX_CONSOLE_LOG_TAIL_BYTES = 8 * 1024;
+
+    @Override protected String getNativeMainFailureDetails() {
+        Intent intent = getIntent();
+        String homePath = intent == null ? null
+                : intent.getStringExtra(OpenJkActivity.EXTRA_HOME_DIRECTORY);
+        if (homePath == null || homePath.trim().isEmpty()) {
+            return "A privát játékprofil útvonala nem érhető el; qconsole.log nem kereshető.";
+        }
+        File consoleLog = new File(homePath, "qconsole.log");
+        if (!consoleLog.isFile()) {
+            return "A qconsole.log nem jött létre. Ellenőrizd az Android logcat SDL/OpenJK bejegyzéseit.";
+        }
+        try (RandomAccessFile input = new RandomAccessFile(consoleLog, "r")) {
+            long length = input.length();
+            long start = Math.max(0L, length - MAX_CONSOLE_LOG_TAIL_BYTES);
+            input.seek(start);
+            byte[] bytes = new byte[(int) (length - start)];
+            input.readFully(bytes);
+            String tail = new String(bytes, StandardCharsets.UTF_8).trim();
+            return tail.isEmpty() ? "A qconsole.log üres."
+                    : "qconsole.log – utolsó legfeljebb 8 KB:\n" + tail;
+        } catch (IOException error) {
+            return "A qconsole.log nem olvasható: " + error.getClass().getSimpleName();
         }
     }
 
