@@ -41,6 +41,21 @@ endif()
 
 def patch_src(src):
     path=src/"src/CMakeLists.txt"; t=path.read_text(encoding="utf-8")
+    setup_marker = "# OAGIN_ANDROID_MVSDK_SETUP_HEADER"
+    setup_block = """\n# OAGIN_ANDROID_MVSDK_SETUP_HEADER\n# The Android client builds the SDK-backed menu module without enabling the
+# SDK's standalone QVM targets. Generate the small version header that the
+# menu's C sources still include.
+set(MVSDK_VERSION "OAgin-pinned-mvsdk-4c7c463")
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/mvsdk/code/mvsdk_setup.h.in"
+    "${CMAKE_BINARY_DIR}/mvsdk_setup.h"
+    @ONLY
+)
+"""
+    if setup_marker not in t:
+        t=once(t, 'set(MVGLOBALIncludeDirs ${MVGLOBALIncludeDirs} ${CMAKE_BINARY_DIR})',
+               'set(MVGLOBALIncludeDirs ${MVGLOBALIncludeDirs} ${CMAKE_BINARY_DIR})'+setup_block,
+               "mvsdk setup header generation")
     old=d(r"""	# OpenGL
 	set(OpenGL_GL_PREFERENCE GLVND)
 	find_package(OpenGL)
