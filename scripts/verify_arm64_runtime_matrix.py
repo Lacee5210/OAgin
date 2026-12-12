@@ -73,6 +73,11 @@ ENGINES = {
         "manifest": "src/main/assets/yamagi/oagin-yamagi-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "JK2MV": {
+        "module": "jk2mv-runtime",
+        "manifest": "src/main/assets/jk2mv/oagin-jk2mv-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -84,7 +89,7 @@ SYSTEM_LIBRARIES = {
     "libOpenSLES.so", "libatomic.so", "libunwind.so", "libbinder_ndk.so",
     "libamidi.so", "libneuralnetworks.so", "libstdc++.so",
 }
-SDL_ALIASES = {
+EXTERNAL_NATIVE_LIBRARIES = {\n    "JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"},\n}\nSDL_ALIASES = {
     "GZDoom": ("libGZDM.so", "GZDM", "com.oagin.gzdoom.sdl"),
     "Xash3D": ("libXSH2.so", "XSH2", "org.libsdl.app"),
     "OpenJK": ("libOJK2.so", "OJK2", "com.oagin.openjk.sdl"),
@@ -245,7 +250,7 @@ def main() -> int:
                     failures.append(f"{path.name}: DT_SONAME is {soname}")
                 if "libSDL2.so" in needed:
                     failures.append(f"{path.name}: legacy DT_NEEDED libSDL2.so remains")
-                unresolved = sorted({dep for dep in needed if dep not in actual_names and dep not in SYSTEM_LIBRARIES})
+                unresolved = sorted({dep for dep in needed if dep not in actual_names and dep not in SYSTEM_LIBRARIES and dep not in EXTERNAL_NATIVE_LIBRARIES.get(engine, set())})
                 if unresolved:
                     failures.append(f"{path.name}: unresolved DT_NEEDED {', '.join(unresolved)}")
             except subprocess.CalledProcessError as exc:
@@ -272,7 +277,7 @@ def main() -> int:
         print("FAIL: SDL SONAME declarations or Java/JNI packages are not unique")
         declared_conflict = True
     else:
-        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all eleven runtime modules)")
+        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all twelve runtime modules)")
         declared_conflict = False
 
     collision_names: set[str] = set()
