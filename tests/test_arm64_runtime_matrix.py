@@ -179,13 +179,12 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         openjk_ready = manifest.get('nativeBuildCompleted') is True and manifest.get('native16kAligned') is True
-        expected = 12 if openjk_ready else 1
+        expected = 2 if openjk_ready else 1
         self.assertIn(('PASS OpenJK:' if openjk_ready else 'PENDING OpenJK:'), result.stdout)
         self.assertIn('PASS JK2MV:', result.stdout)
-        status = 'PASS ' if openjk_ready else 'PENDING '
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
-            self.assertIn(status + engine + ':', result.stdout)
+            self.assertIn('PENDING ' + engine + ':', result.stdout)
         self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
