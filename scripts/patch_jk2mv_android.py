@@ -2,13 +2,23 @@
 """Patch the pinned JK2MV source for OAgin Android ARM64."""
 from pathlib import Path
 import argparse, sys
+
+def d(text):
+    return text.replace("${", chr(36) + "{")
+
 def once(text, old, new, label):
     n=text.count(old)
-    if n!=1: raise RuntimeError(f"{label}: expected one source block, found {n}")
+    if n != 1: raise RuntimeError(f"{label}: expected exactly one block, found {n}")
     return text.replace(old,new,1)
-def dollar(text): return text.replace("${", chr(36)+"{")
+
+def between(text, begin, end, new, label):
+    a=text.index(begin)
+    b=text.index(end,a)
+    if b<=a: raise RuntimeError(f"{label}: invalid source range")
+    return text[:a]+new+text[b:]
+
 def patch_root(src):
-    p=src/"CMakeLists.txt"; t=p.read_text(encoding="utf-8")
+    path=src/"CMakeLists.txt"; t=path.read_text(encoding="utf-8")
     marker='set(SystemProcessor "${CMAKE_SYSTEM_PROCESSOR}" CACHE STRING "Option to override CMAKE_SYSTEM_PROCESSOR")'
     block=marker+r"""
 
@@ -30,10 +40,12 @@ if(ANDROID)
 endif()
 """
     if "OAGIN_JK2MV_ANDROID_PORT" not in t:
-        t=once(t,marker,block,"root CMake Android configuration"); p.write_text(dollar(t),encoding="utf-8",newline="\n")
+        t=once(t,marker,block,"root CMake Android config")
+        path.write_text(d(t),encoding="utf-8",newline="\n")
+
 def patch_src(src):
-    p=src/"src/CMakeLists.txt"; t=p.read_text(encoding="utf-8")
-    old=dollar(r"""	# OpenGL
+    path=src/"src/CMakeLists.txt"; t=path.read_text(encoding="utf-8")
+    old=d(r"""	# OpenGL
 	set(OpenGL_GL_PREFERENCE GLVND)
 	find_package(OpenGL)
 	if(NOT OPENGL_FOUND)
@@ -61,20 +73,9 @@ def patch_src(src):
 		set(MVMPLibraries ${MVMPLibraries} ${OPENGL_LIBRARIES})
 	endif()
 """
-    if "add_library(OaginGL SHARED IMPORTED" not in t: t=once(t,old,new,"OpenGL")
-    old=dollar(r"""	if(UseInternalOpenAL)
-		set(MVMPLibraries ${MVMPLibraries} ${LIBDir}/OpenAL/lib/${Architecture}/OpenAL32.lib)
-		set(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/OpenAL/include")
-	else()
-		find_package(OpenAL)
-		if(NOT OPENAL_FOUND)
-			message(FATAL_ERROR "OpenAL dev files not found!")
-		endif()
-		set(MVMPIncludeDirs ${MVMPIncludeDirs} ${OPENAL_INCLUDE_DIR})
-		set(MVMPLibraries ${MVMPLibraries} ${OPENAL_LIBRARY})
-	endif()
-""")
-    new=r"""	if(NOT ANDROID)
+    if "add_library(OaginGL SHARED IMPORTED" not in t:
+        t=once(t,old,new,"OpenGL")
+    openal=r"""	if(NOT ANDROID)
 		if(UseInternalOpenAL)
 			set(MVMPLibraries ${MVMPLibraries} ${LIBDir}/OpenAL/lib/${Architecture}/OpenAL32.lib)
 			set(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/OpenAL/include")
@@ -88,9 +89,18 @@ def patch_src(src):
 		endif()
 	endif()
 """
-    if "if(NOT ANDROID)\n\t\tif(UseInternalOpenAL)" not in t: t=once(t,old,new,"OpenAL")
-    old=dollar(r"""	# SDL2
-	if(UseInternalSDL2)
+    if "if(NOT ANDROID)\n\t\tif(UseInternalOpenAL)" not in t:
+        t=between(t,"\tif(UseInternalOpenAL)\n","\t# SDL2\n",openal,"OpenAL")
+    sdl=r"""	# SDL2
+	if(ANDROID)
+		if(NOT EXISTS "${OAGIN_JK2MV_SDL2_LIBRARY}" OR NOT IS_DIRECTORY "${OAGIN_JK2MV_SDL2_INCLUDE_DIR}")
+			message(FATAL_ERROR "OAgin SDL2 Android library or headers are missing.")
+		endif()
+		add_library(OaginSDL2 SHARED IMPORTED GLOBAL)
+		set_target_properties(OaginSDL2 PROPERTIES IMPORTED_LOCATION "${OAGIN_JK2MV_SDL2_LIBRARY}")
+		set(MVMPIncludeDirs ${MVMPIncludeDirs} "${OAGIN_JK2MV_SDL2_INCLUDE_DIR}")
+		set(MVMPLibraries ${MVMPLibraries} OaginSDL2)
+	elseif(UseInternalSDL2)
 		set(MVMPLibraries ${MVMPLibraries}
 			${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib
 			${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib
@@ -104,34 +114,15 @@ def patch_src(src):
 		set(MVMPIncludeDirs ${MVMPIncludeDirs} ${SDL2_INCLUDE_DIR})
 		set(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
 	endif()
-""")
-    new=r"""	# SDL2
-	if(ANDROID)
-		if(NOT EXISTS "${OAGIN_JK2MV_SDL2_LIBRARY}" OR NOT IS_DIRECTORY "${OAGIN_JK2MV_SDL2_INCLUDE_DIR}")
-			message(FATAL_ERROR "OAgin SDL2 Android library or headers are missing.")
-		endif()
-		add_library(OaginSDL2 SHARED IMPORTED GLOBAL)
-		set_target_properties(OaginSDL2 PROPERTIES IMPORTED_LOCATION "${OAGIN_JK2MV_SDL2_LIBRARY}")
-		set(MVMPIncludeDirs ${MVMPIncludeDirs} "${OAGIN_JK2MV_SDL2_INCLUDE_DIR}")
-		set(MVMPLibraries ${MVMPLibraries} OaginSDL2)
-	elseif(UseInternalSDL2)
-		set(MVMPLibraries ${MVMPLibraries} ${LIBDir}/SDL2/lib/${Architecture}/SDL2main.lib ${LIBDir}/SDL2/lib/${Architecture}/SDL2.lib)
-		set(MVMPIncludeDirs ${MVMPIncludeDirs} "${LIBDir}/SDL2/include")
-	else()
-		find_package(SDL2)
-		if(NOT SDL2_FOUND)
-			message(FATAL_ERROR "libsdl2 dev files not found!")
-		endif()
-		set(MVMPIncludeDirs ${MVMPIncludeDirs} ${SDL2_INCLUDE_DIR})
-		set(MVMPLibraries ${MVMPLibraries} ${SDL2_LIBRARY})
-	endif()
 """
-    if "add_library(OaginSDL2 SHARED IMPORTED" not in t: t=once(t,old,new,"SDL2")
+    if "add_library(OaginSDL2 SHARED IMPORTED" not in t:
+        t=between(t,"\t# SDL2\n","\t# EAX\n",sdl,"SDL2")
     pos=t.index("\t# Project\n")
     tail=once(t[pos:],"\t# Project\n\tif(WIN32)\n",
-        "\t# Project\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n","Android shared client target")
+        "\t# Project\n\tif(ANDROID)\n\t\tadd_library(${MVMP} SHARED ${MVMPFiles})\n\telseif(WIN32)\n",
+        "Android client target")
     t=t[:pos]+tail
-    link=dollar("\ttarget_link_libraries(${MVMP} ${MVMPLibraries} ${JPEG_LIBRARIES} ${PNG_LIBRARIES} ${MINIZIP_LIBRARIES} ${ZLIB_LIBRARIES})")
+    link=d("\ttarget_link_libraries(${MVMP} ${MVMPLibraries} ${JPEG_LIBRARIES} ${PNG_LIBRARIES} ${MINIZIP_LIBRARIES} ${ZLIB_LIBRARIES})")
     if "GLESv1_CM GLESv2" not in t:
         t=once(t,link,link+r"""
 
@@ -140,9 +131,10 @@ def patch_src(src):
 		set_target_properties(${MVMP} PROPERTIES PREFIX "lib" OUTPUT_NAME "jk2mvmp" SUFFIX ".so")
 	endif()
 ""","Android platform libraries")
-    p.write_text(dollar(t),encoding="utf-8",newline="\n")
+    path.write_text(d(t),encoding="utf-8",newline="\n")
+
 def patch_unix(src):
-    p=src/"src/sys/sys_unix.cpp"; t=p.read_text(encoding="utf-8")
+    path=src/"src/sys/sys_unix.cpp"; t=path.read_text(encoding="utf-8")
     fn=t.index("void Sys_PlatformInit( int argc, char *argv[] )")
     start=t.index("\tint\t\tcrashfd[2];",fn); end=t.index("\tstruct sigaction act;",start)
     if "#if !defined(__ANDROID__)" not in t[fn:end+100]:
@@ -161,14 +153,17 @@ def patch_unix(src):
 #elif defined(INSTALLED)""",1)
         if "#if defined(__ANDROID__)" not in home: raise RuntimeError("Sys_DefaultHomePath patch failed")
         t=t[:hs]+home+t[he:]
-    p.write_text(t,encoding="utf-8",newline="\n")
+    path.write_text(t,encoding="utf-8",newline="\n")
+
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument("--source",required=True,type=Path)
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--source",required=True,type=Path)
     src=parser.parse_args().source.resolve()
     if not (src/"src/mvsdk/code/ui/CMakeLists.txt").is_file():
-        print(f"ERROR: recursive JK2MV source checkout incomplete: {src}",file=sys.stderr); return 2
-    try: patch_root(src); patch_src(src); patch_unix(src)
+        print(f"ERROR: recursive JK2MV source tree incomplete: {src}",file=sys.stderr); return 2
+    try:
+        patch_root(src); patch_src(src); patch_unix(src)
     except Exception as exc:
-        print(f"ERROR: patch failed safely: {exc}",file=sys.stderr); return 3
-    print("PASS: pinned JK2MV Android patch applied."); return 0
+        print(f"ERROR: JK2MV Android patch failed safely: {exc}",file=sys.stderr); return 3
+    print("PASS: pinned JK2MV Android compatibility patch applied."); return 0
 if __name__=="__main__": raise SystemExit(main())
