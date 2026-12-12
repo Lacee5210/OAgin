@@ -31,6 +31,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('git show', workflow)
         self.assertIn('GITHUB_SHA', workflow)
         self.assertIn('file=sys.stderr', workflow)
+        self.assertIn('select-artifacts:\n    runs-on: [self-hosted, Linux, X64]', workflow)
+        self.assertIn('package-arm64-apk:\n    name: Assemble and verify combined ARM64 APK\n    needs: select-artifacts\n    runs-on: [self-hosted, Linux, X64]', workflow)
 
     def test_runtime_provenance_manifests_exist_for_every_integrated_engine(self):
         manifests = (
