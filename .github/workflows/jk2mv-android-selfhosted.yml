@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: false
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Inspect Arch Linux build host
         shell: bash
@@ -62,7 +62,7 @@ jobs:
           set -Eeuo pipefail
           SDK_ROOT=""
           for candidate in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" "$HOME/Android/Sdk" "/opt/android-sdk" "/usr/lib/android-sdk"; do
-            if [[ -n "$candidate" && -d "$candidate" ]]; then
+            if [[ -n "$candidate" && -d "$candidate" && -w "$candidate" ]]; then
               SDK_ROOT="$candidate"
               break
             fi
@@ -86,7 +86,7 @@ jobs:
             cp -a "$TMP_DIR/unpacked/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
             SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           fi
-          chmod +x "$SDKMANAGER"
+          [[ -x "$SDKMANAGER" ]] || chmod +x "$SDKMANAGER"
           command -v java >/dev/null 2>&1 || { echo "JDK is required for Android SDK Manager; install jdk21-openjdk." >&2; exit 3; }
           java -version
           printf 'ANDROID_SDK_ROOT=%s\n' "$SDK_ROOT" >> "$GITHUB_ENV"
@@ -100,7 +100,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          set +o pipefail
           yes | "$OAGIN_SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
           "$OAGIN_SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install \
             'platform-tools' \
             'platforms;android-36' \
