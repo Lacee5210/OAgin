@@ -69,21 +69,42 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
             'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
         }
-        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         self.assertFalse(manifest['androidSdlHostVerified'])
-        if require_native:
-            self.assertTrue(manifest['nativeBuildCompleted'])
+        self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
+        if manifest['nativeBuildCompleted']:
             self.assertTrue(manifest['native16kAligned'])
             self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
-            self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
             self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+            self.assertEqual(set(manifest['nativeLibrarySha256']), expected)
             for library in expected:
-                self.assertTrue((ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library).is_file(), library)
+                path = ROOT / 'openjk-runtime/src/main/jniLibs/arm64-v8a' / library
+                self.assertTrue(path.is_file(), library)
+                self.assertEqual(
+                    hashlib.sha256(path.read_bytes()).hexdigest(),
+                    manifest['nativeLibrarySha256'][library],
+                )
         else:
-            self.assertFalse(manifest['nativeBuildCompleted'])
             self.assertFalse(manifest['native16kAligned'])
-            self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
             self.assertEqual(manifest['nativeLibrariesPackaged'], [])
+    def test_openjk_build_is_persisted_without_relying_on_actions_artifact_storage(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text(encoding='utf-8')
+        persist = workflow.index('name: Persist verified OpenJK runtime in the source branch')
+        upload = workflow.index("name: Upload this engine's native libraries, provenance and build log")
+        recorder = workflow.index('name: Record verified engine artifact run ID')
+        self.assertLess(persist, upload)
+        self.assertLess(upload, recorder)
+        self.assertIn("if: success() && matrix.id == 'openjk'", workflow)
+        self.assertIn('git add --sparse -f openjk-runtime/src/main/jniLibs/arm64-v8a/*.so', workflow)
+        self.assertIn('git push origin "HEAD:${GITHUB_REF_NAME}"', workflow)
+        self.assertIn("continue-on-error: true", workflow)
+        self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
+
+    def test_openjk_all_pending_selection_uses_committed_hash_attested_source(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text(encoding='utf-8')
+        self.assertIn('def openjk_source_payload_is_verified():', workflow)
+        self.assertIn('data.get("nativeBuildCompleted") is not True', workflow)
+        self.assertIn('hashlib.sha256(path.read_bytes()).hexdigest()', workflow)
+        self.assertIn('if item["id"] == "openjk":', workflow)
     def test_jk2mv_runtime_manifest_and_payloads_are_hash_attested(self):
         module = ROOT / 'jk2mv-runtime'
         manifest = json.loads((module / 'src/main/assets/jk2mv/oagin-jk2mv-runtime.json').read_text())
@@ -112,19 +133,16 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 source = (ROOT / workflow).read_text(encoding='utf-8')
                 self.assertNotIn('cp -a previous-engine-runtimes/. .', source)
-                self.assertIn('restore_previous_runtime() {', source)
-                self.assertIn('rm -rf "$current/src/main/jniLibs/arm64-v8a"', source)
-                self.assertIn('cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"', source)
-                self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
         restore_step = package_workflow.split(
             'name: Restore previous engine payloads and check all native modules', 1
         )[1].split('\n      - name:', 1)[0]
-        # Only the two legacy runtimes are sourced from the previous diagnostics bundle.
-        # GZDoom and OpenJK are restored from their current isolated-build artifacts.
+        self.assertIn('restore_previous_runtime() {', restore_step)
+        self.assertIn('rm -rf "$current/src/main/jniLibs/arm64-v8a"', restore_step)
+        self.assertIn('cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"', restore_step)
+        self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', restore_step)
         for module, manifest in (
             ('fteqw-runtime', 'src/main/assets/fte/oagin-fteqw-runtime.json'),
             ('xash3d-runtime', 'src/main/assets/xash/oagin-xash3d-runtime.json'),
@@ -135,8 +153,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             ('openjk-runtime', 'src/main/assets/openjk/oagin-openjk-runtime.json'),
         ):
             self.assertNotIn(f'restore_previous_runtime {module} {manifest}', restore_step)
-        self.assertIn('name: Restore verified OpenJK Jedi Academy runtime', package_workflow)
+        self.assertNotIn('name: Restore verified OpenJK Jedi Academy runtime', package_workflow)
+        self.assertIn('name: Verify source-branch OpenJK and JK2MV runtimes', package_workflow)
+        self.assertIn('nativeLibrarySha256', package_workflow)
         self.assertIn('name: Restore verified GZDoom runtime', package_workflow)
+        self.assertNotIn('"openjk"', package_workflow.split('keys =', 1)[1].split('\n', 1)[0])
 
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
@@ -156,11 +177,12 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        expected = 12 if require_native else 1
-        self.assertIn(('PASS OpenJK:' if require_native else 'PENDING OpenJK:'), result.stdout)
+        manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
+        openjk_ready = manifest.get('nativeBuildCompleted') is True and manifest.get('native16kAligned') is True
+        expected = 12 if openjk_ready else 1
+        self.assertIn(('PASS OpenJK:' if openjk_ready else 'PENDING OpenJK:'), result.stdout)
         self.assertIn('PASS JK2MV:', result.stdout)
-        status = 'PASS ' if require_native else 'PENDING '
+        status = 'PASS ' if openjk_ready else 'PENDING '
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
             self.assertIn(status + engine + ':', result.stdout)
