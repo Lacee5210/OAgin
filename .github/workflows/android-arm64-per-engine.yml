@@ -141,29 +141,6 @@ jobs:
           lfs: true
           fetch-depth: 0
 
-      - name: Reclaim unused hosted-runner disk space
-        shell: bash
-        run: |
-          set -euxo pipefail
-          df -h /
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
-          sudo rm -rf \
-            "$SDK_ROOT/ndk" \
-            "$SDK_ROOT/system-images" \
-            "$SDK_ROOT/emulator" \
-            "$SDK_ROOT/sources" \
-            /usr/share/dotnet \
-            /opt/ghc \
-            /usr/local/share/powershell \
-            /usr/share/swift
-          if command -v pacman >/dev/null 2>&1; then
-            sudo pacman -Sc --noconfirm || true
-          elif command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get clean
-            sudo rm -rf /var/lib/apt/lists/*
-          fi
-          df -h /
-
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
@@ -183,33 +160,15 @@ jobs:
           python3 -m unittest discover -s tests -v
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
 
-      - name: Install only the selected engine host dependencies
+      - name: Verify preinstalled host build dependencies
         shell: bash
         run: |
           set -euxo pipefail
-          if command -v pacman >/dev/null 2>&1; then
-            sudo pacman -Sy --needed --noconfirm \
-              base-devel git-lfs curl wget unzip zip p7zip \
-              ninja pkgconf python autoconf automake libtool gettext perl \
-              libx11 libxext libxrandr libxcursor libxinerama libxi \
-              mesa alsa-lib libpulse systemd-libs dbus libibus \
-              wayland libxkbcommon libdrm
-          elif command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends \
-              build-essential git git-lfs curl wget unzip zip p7zip-full \
-              ninja-build pkg-config python3-dev autoconf automake libtool gettext perl \
-              libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-              libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
-              libpulse-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
-              libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
-          else
-            echo "ERROR: unsupported self-hosted Linux package manager." >&2
-            exit 2
-          fi
-          python -m pip install --upgrade pip
-          python -m pip install 'cmake==3.31.6'
+          for tool in git git-lfs curl wget unzip zip python3 cmake ninja; do
+            command -v "$tool"
+          done
           git lfs install
+          python3 -m pip install --user 'cmake==3.31.6' || true
           df -h /
 
       - name: Install only this engine's Android NDK and required SDK platforms
