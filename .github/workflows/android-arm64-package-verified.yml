@@ -31,12 +31,12 @@ permissions:
   actions: read
 
 concurrency:
-  group: oagin-arm64-package-verified-v2-${{ github.ref }}
+  group: oagin-arm64-package-verified-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   select-artifacts:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
