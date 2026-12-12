@@ -51,17 +51,17 @@ for path in root.rglob('*.java'):
     text = text.replace('"SDL2"', '"XSH2"')
     if path.name == 'SDLActivity.java':
         old_surface = 'mLayout.addView(mSurface);'
-        new_surface = ('mLayout.addView(mSurface, new RelativeLayout.LayoutParams(\\n'
-                       '                RelativeLayout.LayoutParams.MATCH_PARENT,\\n'
+        new_surface = ('mLayout.addView(mSurface, new RelativeLayout.LayoutParams(\n'
+                       '                RelativeLayout.LayoutParams.MATCH_PARENT,\n'
                        '                RelativeLayout.LayoutParams.MATCH_PARENT));')
         if text.count(old_surface) != 1:
             raise SystemExit(f'Unexpected SDLActivity surface layout in {path}')
         text = text.replace(old_surface, new_surface)
         old_mouse = 'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);'
-        new_mouse = ('boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\\n'
-                     '        if (changed) {\\n'
-                     '            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);\\n'
-                     '        }\\n'
+        new_mouse = ('boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\n'
+                     '        if (changed) {\n'
+                     '            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);\n'
+                     '        }\n'
                      '        return changed;')
         if text.count(old_mouse) != 1:
             raise SystemExit(f'Unexpected SDLActivity relative-mouse callback in {path}')
