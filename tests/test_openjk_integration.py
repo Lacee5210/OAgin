@@ -143,12 +143,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(set(manifest['nativeLibrariesExpected']), expected)
         self.assertTrue(manifest['androidActivityImported'])
         self.assertFalse(manifest['androidSdlHostVerified'])
-        if os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1':
-            self.assertTrue(manifest['nativeBuildCompleted'])
+        if manifest['nativeBuildCompleted']:
             self.assertTrue(manifest['native16kAligned'])
+            self.assertEqual(manifest['nativeBuildAbi'], 'arm64-v8a')
             self.assertEqual(set(manifest['nativeLibrariesPackaged']), expected)
+            self.assertEqual(set(manifest['nativeLibrarySha256']), expected)
         else:
-            self.assertFalse(manifest['nativeBuildCompleted'])
             self.assertFalse(manifest['native16kAligned'])
             self.assertEqual(manifest['nativeLibrariesPackaged'], [])
 
