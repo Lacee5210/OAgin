@@ -111,7 +111,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         upload = workflow.index("name: Upload this engine's native libraries, provenance and build log")
         self.assertLess(persist, upload)
         self.assertIn('git fetch origin "${GITHUB_REF_NAME}"', workflow)
-        self.assertIn('git rebase "origin/${GITHUB_REF_NAME}"', workflow)
+        self.assertIn('git rebase --autostash "origin/${GITHUB_REF_NAME}"', workflow)
         self.assertIn("continue-on-error: ${{ matrix.id == 'openjk' }}", workflow)
         self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
         self.assertIn("openjk_source_payload_is_verified()", workflow)
