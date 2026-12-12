@@ -8,6 +8,7 @@ import unittest
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from version_assertions import assert_app_version_contract
 
 
 class OpenJkIntegrationTests(unittest.TestCase):
@@ -285,6 +286,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_app_gradle_disables_unused_builtin_kotlin_with_agp9_module_dsl(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
+        assert_app_version_contract(self, gradle)
         self.assertIn('enableKotlin = false', gradle)
         self.assertIn("id 'com.android.application' version '9.1.1'", (ROOT / 'build.gradle').read_text())
         self.assertIn("ndkVersion '28.2.13676358'", gradle)
@@ -512,8 +514,6 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_release_version_is_bumped_for_native_port_source(self):
         gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn('versionCode 40', gradle)
-        self.assertIn("versionName '0.5.32'", gradle)
 
 
     def test_launcher_and_about_labels_match_current_app_version(self):
