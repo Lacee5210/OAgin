@@ -1,0 +1,70 @@
+name: JK2MV Android ARM64 (Windows self-hosted + WSL)
+on:
+  push:
+    branches: [feature/jk2mv-android-arm64]
+    paths:
+      - '.oagin-jk2mv-runner-trigger'
+      - '.github/workflows/jk2mv-android-selfhosted.yml'
+      - 'scripts/build_jk2mv_android.sh'
+      - 'scripts/patch_jk2mv_android.py'
+      - 'scripts/verify_jk2mv_native.py'
+      - 'jk2mv-runtime/**'
+      - 'openjk-runtime/src/main/jniLibs/arm64-v8a/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jk2mv-android-arm64-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build Jedi Outcast Multiplayer (JK2MV)
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 180
+    steps:
+      - name: Checkout OAgin source
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+      - name: Locate WSL in the runner service account
+        id: wsl
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+          Write-Host "Runner service identity: $account"
+          $raw = & wsl.exe --list --quiet 2>$null
+          if ($LASTEXITCODE -ne 0) { throw "WSL unavailable to runner service account ($account). Run the service under the Windows user that owns the distro." }
+          $distros = @($raw | ForEach-Object { ([string]$_).Replace([char]0, '').Trim() } | Where-Object { $_ })
+          if ($distros.Count -lt 1) { throw "No WSL distro is registered for $account. WSL distributions are per-user; Network Service cannot see the interactive user's distro." }
+          $distro = $distros[0]
+          Write-Host "Selected WSL distribution: $distro"
+          & wsl.exe -d $distro --exec bash -lc 'id -un && uname -a && command -v bash'
+          if ($LASTEXITCODE -ne 0) { throw "WSL distro '$distro' cannot start bash." }
+          "distro=$distro" >> $env:GITHUB_OUTPUT
+      - name: Build JK2MV native client in WSL
+        shell: powershell
+        env:
+          WSL_DISTRO: ${{ steps.wsl.outputs.distro }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = (& wsl.exe -d $env:WSL_DISTRO --exec wslpath -a "$env:GITHUB_WORKSPACE").Trim()
+          if ($LASTEXITCODE -ne 0 -or !$repo) { throw "Could not map GITHUB_WORKSPACE into WSL." }
+          $command = "set -euo pipefail; cd '$repo'; bash scripts/build_jk2mv_android.sh"
+          Write-Host "WSL workspace: $repo"
+          & wsl.exe -d $env:WSL_DISTRO --exec bash -lc $command
+          if ($LASTEXITCODE -ne 0) { throw "JK2MV Android ARM64 build failed in WSL (exit $LASTEXITCODE)." }
+      - name: Upload native build and verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-JK2MV-Android-ARM64-native
+          path: |
+            jk2mv-runtime/src/main/jniLibs/arm64-v8a/libjk2mvmp.so
+            jk2mv-runtime/src/main/assets/jk2mv/runtime/jk2mvmenu_arm64.so
+            jk2mv-runtime/src/main/assets/jk2mv/base/assetsmv.pk3
+            jk2mv-runtime/src/main/assets/jk2mv/oagin-jk2mv-runtime.json
+            artifacts/jk2mv/*.log
+          if-no-files-found: warn
+          retention-days: 14
