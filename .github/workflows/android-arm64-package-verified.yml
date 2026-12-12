@@ -50,11 +50,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os, pathlib, subprocess
+          import json, os, pathlib, subprocess, sys
           path = pathlib.Path(".oagin-engine-artifact-runs.json")
           if path.is_file():
               raw = path.read_text(encoding="utf-8")
-              print("Using checked-out artifact run manifest:", path)
+              print("Using checked-out artifact run manifest:", path, file=sys.stderr)
           else:
               # A sparse-to-full checkout transition on a reused self-hosted worktree
               # can leave a root dotfile absent from the filesystem despite it existing
@@ -66,7 +66,7 @@ jobs:
                   ["git", "show", f"{revision}:.oagin-engine-artifact-runs.json"],
                   text=True,
               )
-              print("Recovered artifact run manifest directly from the checked-out Git commit.")
+              print("Recovered artifact run manifest directly from the checked-out Git commit.", file=sys.stderr)
           data = json.loads(raw)
           keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3")
           for key in keys:
