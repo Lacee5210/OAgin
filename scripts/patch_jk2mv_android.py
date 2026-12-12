@@ -197,7 +197,7 @@ int s_UseOpenAL = 0;
 #endif
 // OAGIN_ANDROID_SDL_AUDIO_OPENAL_STUB
 """, 1)
-        dma.write_text(dt,encoding="utf-8",newline="\\n")
+        dma.write_text(dt,encoding="utf-8",newline="\n")
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--source",required=True,type=Path)
