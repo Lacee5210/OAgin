@@ -110,7 +110,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         persist = workflow.index("name: Persist verified OpenJK runtime in the source branch")
         upload = workflow.index("name: Upload this engine's native libraries, provenance and build log")
         self.assertLess(persist, upload)
-        self.assertIn("continue-on-error: true", workflow)
+        self.assertIn("continue-on-error: ${{ matrix.id == 'openjk' }}", workflow)
         self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
         self.assertIn("openjk_source_payload_is_verified()", workflow)
         self.assertIn("nativeLibrarySha256", workflow)
