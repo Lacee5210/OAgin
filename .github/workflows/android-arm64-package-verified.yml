@@ -6,7 +6,6 @@ on:
     branches: [main, feature/jk2mv-android-arm64]
     paths:
       - '.oagin-engine-artifact-runs.json'
-      - '.github/workflows/android-arm64-package-verified.yml'
       - 'tests/**'
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
@@ -37,7 +36,7 @@ concurrency:
 
 jobs:
   select-artifacts:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       runs: ${{ steps.read.outputs.runs }}
     steps:
@@ -72,16 +71,13 @@ jobs:
           lfs: true
           fetch-depth: 0
 
-      - name: Reclaim unused hosted-runner disk space
+      - name: Inspect self-hosted packaging host
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          sudo rm -rf "$SDK_ROOT/ndk" "$SDK_ROOT/system-images" "$SDK_ROOT/emulator" "$SDK_ROOT/sources"
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/share/swift
-          sudo apt-get clean
-          sudo rm -rf /var/lib/apt/lists/*
-          df -h /
+          uname -a
+          id
+          df -h "$GITHUB_WORKSPACE"
 
       - uses: actions/setup-java@v4
         with:
@@ -112,7 +108,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
