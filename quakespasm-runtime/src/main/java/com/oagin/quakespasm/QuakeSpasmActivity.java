@@ -76,6 +76,7 @@ public final class QuakeSpasmActivity extends SDLActivity {
                 onNativeMouse(buttonState, action, x, y, relative);
             }
         });
+        touchControls.setGameplayMode(false);
         mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
