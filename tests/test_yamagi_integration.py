@@ -9,6 +9,7 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from version_assertions import assert_app_version_contract
 
 
 class YamagiIntegrationTests(unittest.TestCase):
@@ -16,11 +17,10 @@ class YamagiIntegrationTests(unittest.TestCase):
         return (ROOT / relative).read_text(encoding="utf-8")
 
     def test_gradle_module_and_adapter_are_registered(self):
+        assert_app_version_contract(self, (ROOT / 'app/build.gradle').read_text())
         self.assertIn(":yamagi-runtime", self.read("settings.gradle"))
         self.assertIn("implementation project(':yamagi-runtime')", self.read("app/build.gradle"))
         self.assertIn("new YamagiRuntimeAdapter()", self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java"))
-        self.assertIn("'0.5.32'", self.read("app/build.gradle"))
-        self.assertIn("versionCode 40", self.read("app/build.gradle"))
 
     def test_source_archives_are_pinned_and_manifest_is_fail_closed(self):
         manifest = json.loads(self.read("yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"))
