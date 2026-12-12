@@ -34,6 +34,9 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('select-artifacts:\n    runs-on: [self-hosted, Linux, X64]', workflow)
         self.assertIn('package-arm64-apk:\n    name: Assemble and verify combined ARM64 APK\n    needs: select-artifacts\n    runs-on: [self-hosted, Linux, X64]', workflow)
 
+        self.assertNotIn('actions/setup-python@', workflow)
+        self.assertIn('python3 --version', workflow)
+
     def test_runtime_provenance_manifests_exist_for_every_integrated_engine(self):
         manifests = (
             'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json',
