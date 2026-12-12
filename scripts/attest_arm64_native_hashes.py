@@ -26,6 +26,7 @@ ENGINES = {
     "ioquake3": ("ioquake3-runtime", "src/main/assets/ioquake3/oagin-ioquake3-runtime.json"),
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
+    "JK2MV": ("jk2mv-runtime", "src/main/assets/jk2mv/oagin-jk2mv-runtime.json"),
 }
 
 
@@ -114,7 +115,7 @@ def main() -> int:
             print(f"FAIL {engine}: {exc}")
             return 1
         print(f"PASS {engine}: SHA-256 attested for {len(hashes)} ARM64 native libraries")
-    print("PASS: all eleven runtime manifests contain complete, exact native SHA-256 inventories.")
+    print("PASS: all twelve runtime manifests contain complete, exact native SHA-256 inventories.")
     return 0
 
 
