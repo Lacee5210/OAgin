@@ -8,7 +8,7 @@ on:
       - '.oagin-engine-artifact-runs.json'
       - 'app/src/**'
       - 'oagin-touchcontrols/src/**'
-      - 'tests/test_touch_controls_integration.py'
+      - 'tests/**'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
       - 'gzdoom-runtime/**'
