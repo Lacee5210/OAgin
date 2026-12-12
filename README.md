@@ -15,7 +15,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 
 OAgin brings together Android integrations for the following open-source engine projects:
 
-- **OpenJK** — Star Wars: Jedi Knight II: Jedi Outcast and Jedi Academy.
+- **OpenJK / JK2MV** — Star Wars: Jedi Knight II: Jedi Outcast (single-player and JK2MV multiplayer) and Jedi Academy (single-player and OpenJK multiplayer).
 - **Xash3D FWGS** — GoldSrc games, including Half-Life.
 - **GZDoom / UZDoom** — Doom-family games and compatible titles.
 - **FTEQW** — Quake-family games.
