@@ -31,7 +31,7 @@ permissions:
 
 concurrency:
   # One expensive ARM64 build pipeline per branch; keep the active run and replace only queued work.
-  group: oagin-arm64-isolated-${{ github.ref }}
+  group: oagin-arm64-isolated-v2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
