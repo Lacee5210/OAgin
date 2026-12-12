@@ -25,8 +25,8 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         self.assertIn("':dhewm3-runtime'", self.read("settings.gradle"))
         gradle = self.read("app/build.gradle")
         self.assertIn("implementation project(':dhewm3-runtime')", gradle)
-        self.assertIn("versionCode 40", gradle)
-        self.assertIn("versionName '0.5.32'", gradle)
+        self.assertIn("versionCode 41", gradle)
+        self.assertIn("versionName '0.5.33'", gradle)
         self.assertIn("pickFirsts += ['**/libc++_shared.so']", gradle)
         for module in ("app", "dhewm3-runtime"):
             self.assertIn("abiFilters 'arm64-v8a'", self.read(f"{module}/build.gradle"))
@@ -42,7 +42,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("Dhewm3RuntimeAdapter.initialize(getApplicationContext())", activity)
         self.assertIn("launchDhewm3Profile", activity)
-        self.assertIn("v0.5.32", activity)
+        self.assertIn("v0.5.33", activity)
 
     def test_launch_contract_contains_exact_pk4_inventory_and_offline_arguments(self):
         spec = self.read("app/src/main/java/com/oagin/app/engine/dhewm3/Dhewm3RuntimeSpec.java")
