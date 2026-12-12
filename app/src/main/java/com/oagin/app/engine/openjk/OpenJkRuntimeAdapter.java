@@ -22,21 +22,43 @@ public final class OpenJkRuntimeAdapter implements EngineAdapter {
     public OpenJkRuntimeStatus status() { return OpenJkRuntimeStatus.inspect(applicationContext); }
     public String runtimeStatus() { return status().summary(); }
 
+    public boolean isRuntimeReadyForGame(String gameId) {
+        return "jko-mp".equals(gameId)
+                ? Jk2mvRuntimeStatus.inspect(applicationContext).ready
+                : status().ready;
+    }
+
+    public String runtimeStatusForGame(String gameId) {
+        return "jko-mp".equals(gameId)
+                ? Jk2mvRuntimeStatus.inspect(applicationContext).summary()
+                : runtimeStatus();
+    }
+
     @Override public String id() { return OpenJkRuntimeSpec.ENGINE_ID; }
-    @Override public String displayName() { return "OpenJK (Jedi Outcast / Jedi Academy Single Player + Jedi Academy Multiplayer)"; }
+    @Override public String displayName() { return "OpenJK / JK2MV (Jedi Outcast + Jedi Academy Single Player, both Jedi multiplayer clients)"; }
     @Override public boolean isRuntimeBundled() { return status().ready; }
     @Override public List<String> supportedGames() { return OpenJkRuntimeSpec.SUPPORTED_GAMES; }
     @Override public List<String> supportedModExtensions() { return OpenJkRuntimeSpec.SUPPORTED_MOD_EXTENSIONS; }
 
     @Override public void launch(EngineLaunchRequest request) throws EngineNotAvailableException {
         Context context = applicationContext;
-        OpenJkRuntimeStatus runtimeStatus = OpenJkRuntimeStatus.inspect(context);
-        if (!runtimeStatus.ready) {
-            String blocker = runtimeStatus.blockers.isEmpty() ? runtimeStatus.summary() : runtimeStatus.blockers.get(0);
-            throw new EngineNotAvailableException("OpenJK Android runtime is not ready. " + blocker);
+        boolean jk2mv = request != null && "jko-mp".equals(request.gameId);
+        if (jk2mv) {
+            Jk2mvRuntimeStatus runtimeStatus = Jk2mvRuntimeStatus.inspect(context);
+            if (!runtimeStatus.ready) {
+                String blocker = runtimeStatus.blockers.isEmpty() ? runtimeStatus.summary() : runtimeStatus.blockers.get(0);
+                throw new EngineNotAvailableException("JK2MV Android runtime is not ready. " + blocker);
+            }
+        } else {
+            OpenJkRuntimeStatus runtimeStatus = OpenJkRuntimeStatus.inspect(context);
+            if (!runtimeStatus.ready) {
+                String blocker = runtimeStatus.blockers.isEmpty() ? runtimeStatus.summary() : runtimeStatus.blockers.get(0);
+                throw new EngineNotAvailableException("OpenJK Android runtime is not ready. " + blocker);
+            }
         }
         try {
             OpenJkLaunchPlan plan = OpenJkLaunchPlan.create(request);
+            if (jk2mv) Jk2mvRuntimeStatus.stageRuntimeAssets(context, plan);
             Intent intent = new Intent();
             intent.setClassName(context, OpenJkRuntimeSpec.GAME_ACTIVITY);
             intent.putExtra(OpenJkRuntimeSpec.EXTRA_GAME_ID, plan.gameId);
