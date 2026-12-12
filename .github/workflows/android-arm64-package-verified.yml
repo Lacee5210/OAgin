@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/jk2mv-android-arm64]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -12,6 +12,13 @@ on:
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
       - 'openjk-runtime/src/**'
+      - 'settings.gradle'
+      - 'jk2mv-runtime/**'
+      - 'scripts/attest_arm64_native_hashes.py'
+      - 'scripts/verify_arm64_runtime_matrix.py'
+      - 'scripts/verify_oagin_arm64_apk.py'
+      - 'scripts/verify_jk2mv_native.py'
+      - 'README.md'
       - 'tools/patch_openjk_android.py'
       - 'scripts/build_openjk_android.sh'
       - 'scripts/verify_openjk_native.sh'
@@ -298,7 +305,7 @@ jobs:
           ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
             bash scripts/build_gzdoom_native.sh
 
-      - name: Unify libc++ and verify full eleven-engine matrix
+      - name: Unify libc++ and verify all twelve runtime modules
         shell: bash
         run: |
           set -euo pipefail
