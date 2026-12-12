@@ -19,8 +19,8 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         self.assertIn("':quakespasm-runtime'", self.read('settings.gradle'))
         self.assertIn("implementation project(':quakespasm-runtime')", self.read('app/build.gradle'))
         self.assertIn("abiFilters 'arm64-v8a'", self.read('quakespasm-runtime/build.gradle'))
-        self.assertIn("versionCode 40", self.read('app/build.gradle'))
-        self.assertIn("versionName '0.5.32'", self.read('app/build.gradle'))
+        self.assertIn("versionCode 41", self.read('app/build.gradle'))
+        self.assertIn("versionName '0.5.33'", self.read('app/build.gradle'))
 
     def test_registry_uses_real_adapter_not_catalogue_descriptor(self):
         registry = self.read('app/src/main/java/com/oagin/app/engine/EngineRegistry.java')
@@ -41,7 +41,7 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         self.assertIn('id1/pak0.pak', activity)
         self.assertIn('id1/pak1.pak', activity)
         self.assertIn('QuakeSpasmRuntimeStatus', activity)
-        self.assertIn('v0.5.32', activity)
+        self.assertIn('v0.5.33', activity)
 
     def test_quakespasm_launch_plan_is_profile_private_and_expansion_aware(self):
         spec = self.read('app/src/main/java/com/oagin/app/engine/quakespasm/QuakeSpasmRuntimeSpec.java')
