@@ -182,6 +182,16 @@ def patch_sound(src):
         path.write_text(t,encoding="utf-8",newline="\n")
 
 
+    mp3 = src/"libs/mp3/towave.c"
+    mt = mp3.read_text(encoding="utf-8")
+    old_oss = "#ifdef __linux__\\n#include <sys/ioctl.h>\\n#include <sys/soundcard.h>"
+    new_oss = "#if defined(__linux__) && !defined(__ANDROID__)\\n#include <sys/ioctl.h>\\n#include <sys/soundcard.h>"
+    if "OAGIN_ANDROID_SKIP_OSS_HEADERS" not in mt:
+        if old_oss not in mt:
+            raise RuntimeError("legacy MP3 OSS include block not found")
+        mt = mt.replace(old_oss, new_oss + "\\n#endif // OAGIN_ANDROID_SKIP_OSS_HEADERS", 1)
+        mp3.write_text(mt, encoding="utf-8", newline="\\n")
+
     dma = src/"src/client/snd_dma.cpp"
     dt = dma.read_text(encoding="utf-8")
     stub_marker = "OAGIN_ANDROID_SDL_AUDIO_OPENAL_STUB"
