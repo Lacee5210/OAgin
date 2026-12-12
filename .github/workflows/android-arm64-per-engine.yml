@@ -147,10 +147,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Verify runner-provided Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 - <<'PY'
+          import sys
+          if sys.version_info < (3, 10):
+              raise SystemExit("OAgin ARM64 engine builds require Python 3.10 or newer.")
+          print("PASS: using the Arch runner's system Python; no setup-python download required.")
+          PY
 
       - name: Run project regression suite before native compilation
         shell: bash
