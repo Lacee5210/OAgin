@@ -96,7 +96,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn("if: success() && matrix.id == 'openjk'", workflow)
         self.assertIn('git add --sparse -f openjk-runtime/src/main/jniLibs/arm64-v8a/*.so', workflow)
         self.assertIn('git push origin "HEAD:${GITHUB_REF_NAME}"', workflow)
-        self.assertIn("continue-on-error: true", workflow)
+        self.assertIn("continue-on-error: ${{ matrix.id == 'openjk' }}", workflow)
         self.assertIn("if: success() && matrix.id != 'openjk'", workflow)
 
     def test_openjk_all_pending_selection_uses_committed_hash_attested_source(self):
