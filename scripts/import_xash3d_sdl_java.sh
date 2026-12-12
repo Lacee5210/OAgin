@@ -49,12 +49,29 @@ root = Path(sys.argv[1])
 for path in root.rglob('*.java'):
     text = path.read_text(encoding='utf-8')
     text = text.replace('"SDL2"', '"XSH2"')
+    if path.name == 'SDLActivity.java':
+        old_surface = 'mLayout.addView(mSurface);'
+        new_surface = ('mLayout.addView(mSurface, new RelativeLayout.LayoutParams(\\n'
+                       '                RelativeLayout.LayoutParams.MATCH_PARENT,\\n'
+                       '                RelativeLayout.LayoutParams.MATCH_PARENT));')
+        if text.count(old_surface) != 1:
+            raise SystemExit(f'Unexpected SDLActivity surface layout in {path}')
+        text = text.replace(old_surface, new_surface)
+        old_mouse = 'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);'
+        new_mouse = ('boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\\n'
+                     '        if (changed) {\\n'
+                     '            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);\\n'
+                     '        }\\n'
+                     '        return changed;')
+        if text.count(old_mouse) != 1:
+            raise SystemExit(f'Unexpected SDLActivity relative-mouse callback in {path}')
+        text = text.replace(old_mouse, new_mouse)
     path.write_text(text, encoding='utf-8')
 for path in root.rglob('*.java'):
     text = path.read_text(encoding='utf-8')
     if '"SDL2"' in text:
         raise SystemExit(f'Unpatched SDL2 load token remains in {path}')
-print('PASS: imported Xash3D SDL Java sources use the XSH2 loader name.')
+print('PASS: imported Xash3D SDL Java sources use fullscreen surface bounds, menu-aware OAgin HUD and the XSH2 loader name.')
 PYSDLNAME
 mkdir -p "$ROOT/third_party/licenses/SDL"
 cp "$LICENSE" "$ROOT/third_party/licenses/SDL/LICENSE.txt"
