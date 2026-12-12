@@ -1,0 +1,102 @@
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+SDL_HOSTS = (
+    (
+        "openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java",
+        "openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java",
+    ),
+    (
+        "ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java",
+        "ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java",
+    ),
+    (
+        "dhewm3-runtime/src/main/java/com/oagin/dhewm3/sdl/SDLActivity.java",
+        "dhewm3-runtime/src/main/java/com/oagin/dhewm3/Dhewm3Activity.java",
+    ),
+    (
+        "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl/SDLActivity.java",
+        "yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java",
+    ),
+    (
+        "uhexen2-runtime/src/main/java/com/oagin/uhexen2/sdl/SDLActivity.java",
+        "uhexen2-runtime/src/main/java/com/oagin/uhexen2/UHexen2Activity.java",
+    ),
+    (
+        "quakespasm-runtime/src/main/java/com/oagin/quakespasm/sdl/SDLActivity.java",
+        "quakespasm-runtime/src/main/java/com/oagin/quakespasm/QuakeSpasmActivity.java",
+    ),
+    (
+        "chocolate-doom-runtime/src/main/java/com/oagin/chocdoom/sdl/SDLActivity.java",
+        "chocolate-doom-runtime/src/main/java/com/oagin/chocdoom/ChocolateDoomActivity.java",
+    ),
+)
+
+
+class TouchControlsIntegrationTests(unittest.TestCase):
+    def read(self, relative):
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_shared_hud_has_a_transparent_menu_cursor_mode(self):
+        source = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
+        )
+        self.assertIn("public void setGameplayMode(boolean enabled)", source)
+        self.assertIn("if (!gameplayMode) return;", source)
+        self.assertIn("role = ROLE_LOOK;", source)
+        self.assertIn(
+            "sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);",
+            source,
+        )
+        self.assertIn("clickAt(x, y);", source)
+        self.assertIn("setGameplayModeForActiveView(boolean enabled)", source)
+
+    def test_every_sdl_surface_is_full_size_and_hud_tracks_relative_mouse(self):
+        for sdl_path, activity_path in SDL_HOSTS:
+            with self.subTest(module=sdl_path.split("/", 1)[0]):
+                sdl = self.read(sdl_path)
+                activity = self.read(activity_path)
+                self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
+                self.assertIn(
+                    "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+                    sdl,
+                )
+                self.assertIn("touchControls.setGameplayMode(false);", activity)
+
+    def test_serious_sam_and_fteqw_use_native_gameplay_state(self):
+        serious = self.read(
+            "serioussam-runtime/src/main/java/com/oagin/serioussam/SeriousSamActivity.java"
+        )
+        self.assertIn("touchControls.setGameplayMode(false);", serious)
+        self.assertIn("touchControls.setGameplayMode(state == 6);", serious)
+
+        fte = self.read("fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java")
+        self.assertIn("touchControls.setGameplayMode(false);", fte)
+        self.assertIn("touchControls.setGameplayMode(wantrelative());", fte)
+        self.assertIn("touchModeHandler.postDelayed(this, 150L);", fte)
+        self.assertIn("motion(0, 0, x, y, 0, 0);", fte)
+        self.assertIn("motion(0, 2, x, y, 0, 0);", fte)
+        self.assertIn("motion(0, 3, x, y, 0, 0);", fte)
+
+    def test_xash3d_and_gzdoom_clean_imports_keep_the_render_and_hud_fixes(self):
+        xash = self.read("scripts/import_xash3d_sdl_java.sh")
+        self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", xash)
+        self.assertIn(
+            "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+            xash,
+        )
+        self.assertIn("touchControls.setGameplayMode(false);", self.read(
+            "xash3d-runtime/src/main/java/su/xash/engine/XashActivity.java"
+        ))
+
+        gzdoom = self.read("scripts/import_gzdoom_runtime.sh")
+        self.assertIn("SDLActivity.java", gzdoom)
+        self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", gzdoom)
+        self.assertIn("controls.setGameplayMode(false)", gzdoom)
+
+
+if __name__ == "__main__":
+    unittest.main()
