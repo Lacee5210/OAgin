@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "runtime": "UZDoom Android port (GZDoom-derived)",
   "upstreamRepository": "https://github.com/manuelsiuro/GZDoom-Android-2026.git",
-  "upstreamCommit": "",
+  "upstreamCommit": "d207c89484b8b8a1a801073c82a5121d1a42a6b5",
   "oaginModuleMinSdk": 29,
   "nativeLibrariesExpected": [
     "libhidapi.so",
@@ -14,7 +14,20 @@
     "libuzdoom.so",
     "libc++_shared.so"
   ],
-  "nativeLibrariesPackaged": [],
+  "sdlSoname": "libGZDM.so",
+  "sdlLoadLibraryName": "GZDM",
+  "sdlJavaPackage": "com.oagin.gzdoom.sdl",
+  "nativeLibrariesPackaged": [
+    "libGZDM.so",
+    "libc++_shared.so",
+    "libhidapi.so",
+    "libopenal.so",
+    "libsaffal.so",
+    "libtouchcontrols.so",
+    "libuzdoom.so",
+    "libzmusic_uz.so"
+  ],
+  "nativeBuildMethod": "oagin-ndk-r27",
   "engineAssets": [
     "uzdoom.pk3",
     "uzdoom_game_support.pk3",
@@ -23,14 +36,30 @@
     "game_widescreen_gfx.pk3",
     "gzdoom.sf2"
   ],
-  "engineAssetSha256": {},
+  "engineAssetSha256": {
+    "uzdoom.pk3": "ccd977bf3274d1c0bee8e01c226c356b75a8f7aeae8481a2c86b7d48bce4af47",
+    "uzdoom_game_support.pk3": "7d3239d0e2099475e9c8ff8c6d6a6b7283dc300eff397b55ab16aaa5e6ce9a06",
+    "lights.pk3": "393b407f3f46a00f440604b0a096cddf3247d954e55ab26baff4a2ac361ece30",
+    "brightmaps.pk3": "d1c899b691abdbd8e79fa4cc6fba5f591a1bcea9014c1bcb73b46462181adec5",
+    "game_widescreen_gfx.pk3": "738bd13b99e9ff205203cd56cd9271d2f82aaad03e46a8907e1a5efde80c7994",
+    "gzdoom.sf2": "a9058609b07c1f0e0c1f420e76c2e80ba78136e6173e836caab51ffb13e552f1"
+  },
   "commercialGameDataBundled": false,
-  "nativeBuildCompleted": false,
-  "nativeBuildAbi": "",
-  "nativeBuildMethod": "",
-  "native16kAligned": false,
+  "oaginBuildPatches": [
+    "doom/src/main/jni/Application.mk: APP_SUPPORT_FLEXIBLE_PAGE_SIZES := true (NDK r27)"
+  ],
+  "nativeBuildCompleted": true,
   "androidApi29Verified": false,
-  "sdlSoname": "libGZDM.so",
-  "sdlLoadLibraryName": "GZDM",
-  "sdlJavaPackage": "com.oagin.gzdoom.sdl"
+  "native16kAligned": true,
+  "nativeBuildAbi": "arm64-v8a",
+  "nativeLibrarySha256": {
+    "libc++_shared.so": "f9992c4ba6b7c5a716e3a202fceb1ce029d6a2b0605838ac6b3219f489dd7970",
+    "libGZDM.so": "e12b0ae092f267dbe7271ea18bdf9400b504c804018a24aac448c4f4fb5e99dc",
+    "libhidapi.so": "c1c229449a61fd880458d827a039f4bea3d24c322415f097c9aa0237d50763f9",
+    "libopenal.so": "1c423c35c40f4be4d3471254e94807890b693024b7c06fb73cf2e1f1f49b6970",
+    "libsaffal.so": "aff1de060fa06925d22d94597eb21c43a2fab5af51964ce3b35bf889adaa8196",
+    "libtouchcontrols.so": "ab09644dc458c6b31c07b9b779bd60390f6b68adc0bfd01955ff5a22b8c6fe5f",
+    "libuzdoom.so": "339017901b1964db3037e47d2f3f5641d1f8f36c8a6f0c0909a67a95c172dd96",
+    "libzmusic_uz.so": "9835e989058dbf5ec8402400088923c2bfaea573a21a86fb99bed9fa1a769788"
+  }
 }
