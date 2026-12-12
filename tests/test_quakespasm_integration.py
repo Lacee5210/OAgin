@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from version_assertions import assert_app_version_contract
 
 
 class QuakeSpasmIntegrationTests(unittest.TestCase):
@@ -16,11 +17,10 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         return (ROOT / relative).read_text(encoding='utf-8')
 
     def test_module_is_included_and_arm64_only(self):
+        assert_app_version_contract(self, (ROOT / 'app/build.gradle').read_text())
         self.assertIn("':quakespasm-runtime'", self.read('settings.gradle'))
         self.assertIn("implementation project(':quakespasm-runtime')", self.read('app/build.gradle'))
         self.assertIn("abiFilters 'arm64-v8a'", self.read('quakespasm-runtime/build.gradle'))
-        self.assertIn("versionCode 40", self.read('app/build.gradle'))
-        self.assertIn("versionName '0.5.32'", self.read('app/build.gradle'))
 
     def test_registry_uses_real_adapter_not_catalogue_descriptor(self):
         registry = self.read('app/src/main/java/com/oagin/app/engine/EngineRegistry.java')
