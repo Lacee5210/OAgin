@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   select-engines:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
       package: ${{ steps.select.outputs.package }}
@@ -125,7 +125,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 180
     env:
       OAGIN_BUILD_JOBS: 2
@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euxo pipefail
           df -h /
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           sudo rm -rf \
             "$SDK_ROOT/ndk" \
             "$SDK_ROOT/system-images" \
@@ -156,8 +156,12 @@ jobs:
             /opt/ghc \
             /usr/local/share/powershell \
             /usr/share/swift
-          sudo apt-get clean
-          sudo rm -rf /var/lib/apt/lists/*
+          if command -v pacman >/dev/null 2>&1; then
+            sudo pacman -Sc --noconfirm || true
+          elif command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get clean
+            sudo rm -rf /var/lib/apt/lists/*
+          fi
           df -h /
 
       - name: Set up JDK 21
@@ -183,14 +187,26 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential git git-lfs curl wget unzip zip p7zip-full \
-            ninja-build pkg-config python3-dev autoconf automake libtool gettext perl \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-            libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
-            libpulse-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
-            libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
+          if command -v pacman >/dev/null 2>&1; then
+            sudo pacman -Sy --needed --noconfirm \
+              base-devel git-lfs curl wget unzip zip p7zip \
+              ninja pkgconf python autoconf automake libtool gettext perl \
+              libx11 libxext libxrandr libxcursor libxinerama libxi \
+              mesa alsa-lib libpulse systemd-libs dbus libibus \
+              wayland libxkbcommon libdrm
+          elif command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends \
+              build-essential git git-lfs curl wget unzip zip p7zip-full \
+              ninja-build pkg-config python3-dev autoconf automake libtool gettext perl \
+              libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+              libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
+              libpulse-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
+              libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
+          else
+            echo "ERROR: unsupported self-hosted Linux package manager." >&2
+            exit 2
+          fi
           python -m pip install --upgrade pip
           python -m pip install 'cmake==3.31.6'
           git lfs install
@@ -202,7 +218,7 @@ jobs:
           ENGINE_NDK: ${{ matrix.ndk }}
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -288,7 +304,7 @@ jobs:
     name: Assemble and verify combined ARM64 APK
     needs: [select-engines, build-engine]
     if: ${{ needs.select-engines.outputs.package == 'true' && needs.build-engine.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:
       - name: Checkout complete source and Gradle LFS object
@@ -312,7 +328,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
