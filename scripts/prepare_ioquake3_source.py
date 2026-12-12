@@ -189,6 +189,8 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
         shutil.rmtree(module_sdl)
     module_sdl.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(package_dir, module_sdl)
+    patcher = ROOT / "tools/patch_sdl_android_activity.py"
+    subprocess.run([sys.executable, str(patcher), "--activity", str(module_sdl / "SDLActivity.java")], check=True)
 
     # Assert the exact patch surface before it can be used by the Android build.
     client_text = client.read_text(encoding="utf-8")
