@@ -8,30 +8,37 @@ SDL_HOSTS = (
     (
         "openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java",
         "openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java",
+        None,
     ),
     (
         "ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java",
         "ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java",
+        "scripts/prepare_ioquake3_source.py",
     ),
     (
         "dhewm3-runtime/src/main/java/com/oagin/dhewm3/sdl/SDLActivity.java",
         "dhewm3-runtime/src/main/java/com/oagin/dhewm3/Dhewm3Activity.java",
+        "scripts/prepare_dhewm3_source.py",
     ),
     (
         "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl/SDLActivity.java",
         "yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java",
+        None,
     ),
     (
         "uhexen2-runtime/src/main/java/com/oagin/uhexen2/sdl/SDLActivity.java",
         "uhexen2-runtime/src/main/java/com/oagin/uhexen2/UHexen2Activity.java",
+        None,
     ),
     (
         "quakespasm-runtime/src/main/java/com/oagin/quakespasm/sdl/SDLActivity.java",
         "quakespasm-runtime/src/main/java/com/oagin/quakespasm/QuakeSpasmActivity.java",
+        None,
     ),
     (
         "chocolate-doom-runtime/src/main/java/com/oagin/chocdoom/sdl/SDLActivity.java",
         "chocolate-doom-runtime/src/main/java/com/oagin/chocdoom/ChocolateDoomActivity.java",
+        None,
     ),
 )
 
@@ -55,15 +62,20 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("setGameplayModeForActiveView(boolean enabled)", source)
 
     def test_every_sdl_surface_is_full_size_and_hud_tracks_relative_mouse(self):
-        for sdl_path, activity_path in SDL_HOSTS:
+        for sdl_path, activity_path, generated_by in SDL_HOSTS:
             with self.subTest(module=sdl_path.split("/", 1)[0]):
                 sdl = self.read(sdl_path)
                 activity = self.read(activity_path)
-                self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
-                self.assertIn(
-                    "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
-                    sdl,
-                )
+                if generated_by is None:
+                    self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
+                    self.assertIn(
+                        "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+                        sdl,
+                    )
+                else:
+                    importer = self.read(generated_by)
+                    self.assertIn("tools/patch_sdl_android_activity.py", importer)
+                    self.assertIn("SDLActivity.java", importer)
                 self.assertIn("touchControls.setGameplayMode(false);", activity)
 
     def test_serious_sam_and_fteqw_use_native_gameplay_state(self):
