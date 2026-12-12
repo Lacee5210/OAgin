@@ -370,9 +370,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
                 'HIDDeviceInputReport', 'HIDDeviceFeatureReport',
             )
             hid_source.write_text(
-                '#define SDL_JAVA_PREFIX org_libsdl_app\\n'
-                '#define HID_DEVICE_MANAGER_JAVA_INTERFACE(function) CONCAT1(SDL_JAVA_PREFIX, HIDDeviceManager, function)\\n'
-                + ''.join('HID_DEVICE_MANAGER_JAVA_INTERFACE(' + name + ')\\n' for name in callbacks),
+                '#define SDL_JAVA_PREFIX org_libsdl_app\n'
+                '#define HID_DEVICE_MANAGER_JAVA_INTERFACE(function) CONCAT1(SDL_JAVA_PREFIX, HIDDeviceManager, function)\n'
+                + ''.join('HID_DEVICE_MANAGER_JAVA_INTERFACE(' + name + ')\n' for name in callbacks),
                 encoding='utf-8')
             script = ROOT / 'tools/patch_openjk_sdl_jni.py'
             for _ in range(2):
