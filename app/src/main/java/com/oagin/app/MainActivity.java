@@ -1915,7 +1915,7 @@ public class MainActivity extends Activity {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
         LinearLayout about = card();
         about.addView(text("PLATFORM REQUIREMENTS", 11, ORANGE, true));
-        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.33", 13, TEXT, false));
+        about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: 0.5.34", 13, TEXT, false));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8); content.addView(about, lp);
 
         LinearLayout storageCard = card();
