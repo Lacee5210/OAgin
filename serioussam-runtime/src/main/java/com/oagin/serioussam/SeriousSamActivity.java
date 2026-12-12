@@ -55,6 +55,7 @@ public final class SeriousSamActivity extends Activity {
             root.addView(stateView, statusParams);
 
             touchControls = createTouchControls();
+            touchControls.setGameplayMode(false);
             root.addView(touchControls, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             setContentView(root);
@@ -177,6 +178,7 @@ public final class SeriousSamActivity extends Activity {
     void onNativeStateChanged(int state, int bombs) {
         runOnUiThread(() -> {
             if (stateView != null) stateView.setText("Serious Sam · " + stateName(state) + " · Bombs: " + bombs);
+            if (touchControls != null) touchControls.setGameplayMode(state == 6);
         });
     }
 
