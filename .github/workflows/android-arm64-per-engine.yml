@@ -267,7 +267,7 @@ jobs:
 
       - name: Upload this engine's native libraries, provenance and build log
         if: success()
-        continue-on-error: true
+        continue-on-error: ${{ matrix.id == 'openjk' }}
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-ARM64-${{ matrix.id }}
