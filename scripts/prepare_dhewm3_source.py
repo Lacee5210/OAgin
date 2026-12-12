@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Safely prepare pinned dhewm3, SDL2 and OpenAL Soft sources for OAgin Android."""
 from __future__ import annotations
-import argparse, hashlib, os, shutil, stat, subprocess, tarfile, zipfile
+import argparse, hashlib, os, shutil, stat, subprocess, sys, tarfile, zipfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
