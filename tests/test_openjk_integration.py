@@ -105,6 +105,35 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertLess(loader.index('COM_CompareExtension( name, ".pk3" )'),
                         loader.index('OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL'))
 
+    def test_android_openjk_renderer_uses_actual_sdl_surface_view_dimensions(self):
+        source_root = ROOT / 'openjk-runtime/src/main/jni'
+        window = (source_root / 'OpenJK/shared/sdl/sdl_window.cpp').read_text()
+        android_window = (source_root / 'SDL2/src/video/android/SDL_androidwindow.c').read_text()
+
+        # SDL's Android backend substitutes the requested video mode with the
+        # actual SurfaceView dimensions before the native OpenJK host queries it.
+        self.assertIn('window->w = Android_SurfaceWidth;', android_window)
+        self.assertIn('window->h = Android_SurfaceHeight;', android_window)
+
+        helper_start = window.index('static qboolean OAGIN_SyncAndroidRendererResolution')
+        helper_end = window.index('static rserr_t GLimp_SetMode', helper_start)
+        helper_text = window[helper_start:helper_end]
+        self.assertIn('SDL_GetWindowSize(window, &surfaceWidth, &surfaceHeight);', helper_text)
+        self.assertIn('glConfig->vidWidth = surfaceWidth;', helper_text)
+        self.assertIn('glConfig->vidHeight = surfaceHeight;', helper_text)
+        self.assertIn('surfaceWidth <= 0 || surfaceHeight <= 0', helper_text)
+
+        # Both SDL window-creation paths synchronize the viewport, and the GL
+        # path does it before fullscreen display-mode setup and EGL context creation.
+        first_create = window.index('if( ( screen = SDL_CreateWindow( windowTitle, x, y')
+        first_sync = window.index('if (!OAGIN_SyncAndroidRendererResolution(screen, glConfig))', first_create)
+        fullscreen_setup = window.index('if( fullscreen )', first_sync)
+        context_create = window.index('SDL_GL_CreateContext( screen )', first_sync)
+        self.assertLess(first_create, first_sync)
+        self.assertLess(first_sync, fullscreen_setup)
+        self.assertLess(first_sync, context_create)
+        self.assertEqual(window.count('if (!OAGIN_SyncAndroidRendererResolution(screen, glConfig))'), 2)
+
     def test_pinned_source_identity_replaces_unknown_git_tag_for_archive_builds(self):
         root_cmake = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt').read_text()
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()

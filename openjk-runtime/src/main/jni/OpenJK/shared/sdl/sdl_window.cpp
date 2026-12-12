@@ -93,6 +93,44 @@ static const int	s_numVidModes = ARRAY_LEN( r_vidModes );
 
 #define R_MODE_FALLBACK (4) // 640x480
 
+#if defined(__ANDROID__)
+/*
+ * Android's SDL video backend replaces the requested window mode with the
+ * actual SurfaceView bounds in Android_CreateWindow(). Keep the renderer's
+ * viewport dimensions synchronized with that native window before creating
+ * the EGL context; otherwise a persisted r_mode such as 800x600 leaves the
+ * game drawing into only the lower-left portion of a full-screen SurfaceView.
+ */
+static qboolean OAGIN_SyncAndroidRendererResolution(SDL_Window *window, glconfig_t *glConfig)
+{
+	int surfaceWidth = 0;
+	int surfaceHeight = 0;
+
+	if (!window || !glConfig)
+	{
+		return qfalse;
+	}
+
+	SDL_GetWindowSize(window, &surfaceWidth, &surfaceHeight);
+	if (surfaceWidth <= 0 || surfaceHeight <= 0)
+	{
+		Com_DPrintf("Android SDL window returned an invalid render size: %dx%d\n",
+			surfaceWidth, surfaceHeight);
+		return qfalse;
+	}
+
+	if (glConfig->vidWidth != surfaceWidth || glConfig->vidHeight != surfaceHeight)
+	{
+		Com_Printf("Android: syncing OpenJK renderer resolution %dx%d -> SurfaceView %dx%d\n",
+			glConfig->vidWidth, glConfig->vidHeight, surfaceWidth, surfaceHeight);
+		glConfig->vidWidth = surfaceWidth;
+		glConfig->vidHeight = surfaceHeight;
+	}
+
+	return qtrue;
+}
+#endif
+
 qboolean R_GetModeInfo( int *width, int *height, int mode ) {
 	const vidmode_t	*vm;
 
@@ -582,6 +620,16 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 				continue;
 			}
 
+
+#if defined(__ANDROID__)
+			if (!OAGIN_SyncAndroidRendererResolution(screen, glConfig))
+			{
+				SDL_DestroyWindow(screen);
+				screen = NULL;
+				continue;
+			}
+#endif
+
 #ifndef MACOS_X
 			SDL_SetWindowIcon( screen, icon );
 #endif
@@ -644,6 +692,17 @@ static rserr_t GLimp_SetMode(glconfig_t *glConfig, const windowDesc_t *windowDes
 		}
 		else
 		{
+
+#if defined(__ANDROID__)
+			if (!OAGIN_SyncAndroidRendererResolution(screen, glConfig))
+			{
+				SDL_DestroyWindow(screen);
+				screen = NULL;
+				SDL_FreeSurface(icon);
+				return RSERR_UNKNOWN;
+			}
+#endif
+
 #ifndef MACOS_X
 			SDL_SetWindowIcon( screen, icon );
 #endif

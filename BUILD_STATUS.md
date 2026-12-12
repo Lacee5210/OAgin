@@ -1,3 +1,20 @@
+# OAgin 0.5.38 — OpenJK Android renderer viewport correction
+
+## Rendering defect and source correction
+
+The Android SDL backend sets the native SDL window to the actual SurfaceView width and height. OpenJK's SDL window setup previously retained the selected or persisted r_mode dimensions in glConfig, so the renderer's viewport could cover only a smaller lower-left rectangle while the Android surface and touch layer filled the screen.
+
+The Android-only OAGIN_SyncAndroidRendererResolution guard now reads the created SDL window size and copies those dimensions into glConfig before fullscreen display-mode handling and EGL context creation. It is applied to both SDL window creation paths and rejects invalid dimensions. Regression coverage verifies the Android SDL surface-size contract and the ordering of the viewport correction.
+
+## Version and verification
+
+- Android package version: **0.5.38** (versionCode 46).
+- Preserved Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP variants.
+- Native ARM64 compilation, runtime provenance, 16 KB alignment, merged APK verification and release publication are performed by the self-hosted GitHub Actions package workflow.
+- This source change is not yet a physical-device rendering attestation. Install and test the resulting APK on the target device before treating the visual correction as device-confirmed.
+
+---
+
 # OAgin 0.5.27 — Windows 11 / WSL nélküli ARM64 buildrendszer
 
 ## Windows build host hozzáadva
