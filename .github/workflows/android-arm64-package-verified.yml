@@ -68,7 +68,7 @@ jobs:
               )
               print("Recovered artifact run manifest directly from the checked-out Git commit.", file=sys.stderr)
           data = json.loads(raw)
-          keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3","gzdoom")
+          keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3")
           missing = [key for key in keys if not isinstance(data.get(key), int) or data[key] <= 0]
           print("ready=" + ("false" if missing else "true"))
           if missing:
@@ -169,13 +169,6 @@ jobs:
             "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
-      - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
-            bash scripts/import_gzdoom_runtime.sh
-
       - name: Restore previously verified FTEQW, GZDoom, Xash3D and OpenJK
         uses: actions/download-artifact@v4
         with:
@@ -269,13 +262,43 @@ jobs:
           print("PASS: committed OpenJK ARM64 payload and SHA-256 provenance verified.")
           PY
 
-      - name: Restore verified GZDoom runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-gzdoom
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).gzdoom }}
-          github-token: ${{ github.token }}
-          path: .
+      - name: Verify source-branch GZDoom ARM64 runtime and host
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          manifest_path = Path("gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          expected = set(manifest.get("nativeLibrariesExpected", []))
+          packaged = set(manifest.get("nativeLibrariesPackaged", []))
+          hashes = manifest.get("nativeLibrarySha256", {})
+          root = Path("gzdoom-runtime/src/main/jniLibs/arm64-v8a")
+          assets = manifest.get("engineAssets", [])
+          asset_hashes = manifest.get("engineAssetSha256", {})
+          asset_root = Path("gzdoom-runtime/src/main/assets")
+          if (manifest.get("nativeBuildCompleted") is not True
+                  or manifest.get("native16kAligned") is not True
+                  or manifest.get("nativeBuildAbi") != "arm64-v8a"
+                  or len(expected) != 8 or packaged != expected
+                  or not isinstance(hashes, dict) or set(hashes) != expected
+                  or len(assets) != 6 or not isinstance(asset_hashes, dict)
+                  or set(asset_hashes) != set(assets)):
+              raise SystemExit("GZDoom source-branch provenance is incomplete.")
+          for name in sorted(expected):
+              path = root / name
+              if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != hashes[name]:
+                  raise SystemExit("GZDoom source-branch native hash mismatch: " + name)
+          for name in sorted(assets):
+              path = asset_root / name
+              if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != asset_hashes[name]:
+                  raise SystemExit("GZDoom source-branch engine asset hash mismatch: " + name)
+          if not (Path("gzdoom-runtime/src/main/java/com/msa/freedoom/Game.kt").is_file()
+                  or Path("gzdoom-runtime/src/main/java/com/msa/freedoom/Game.java").is_file()):
+              raise SystemExit("Committed GZDoom Android host sources are missing.")
+          print("PASS: committed GZDoom ARM64 payload, host sources, engine assets and SHA-256 provenance verified.")
+          PY
 
       - name: Restore previous engine payloads and check all native modules
         shell: bash
