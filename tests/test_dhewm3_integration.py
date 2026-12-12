@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+from version_assertions import assert_app_version_contract
 
 
 def sha256(path: pathlib.Path) -> str:
@@ -22,11 +23,10 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         return (ROOT / relative).read_text(encoding="utf-8")
 
     def test_module_is_registered_arm64_only_and_versioned(self):
+        assert_app_version_contract(self, (ROOT / 'app/build.gradle').read_text())
         self.assertIn("':dhewm3-runtime'", self.read("settings.gradle"))
         gradle = self.read("app/build.gradle")
         self.assertIn("implementation project(':dhewm3-runtime')", gradle)
-        self.assertIn("versionCode 40", gradle)
-        self.assertIn("versionName '0.5.32'", gradle)
         self.assertIn("pickFirsts += ['**/libc++_shared.so']", gradle)
         for module in ("app", "dhewm3-runtime"):
             self.assertIn("abiFilters 'arm64-v8a'", self.read(f"{module}/build.gradle"))
