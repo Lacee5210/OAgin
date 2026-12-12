@@ -18,7 +18,7 @@ public final class OpenJkRuntimeSpec {
     public static final String EXTRA_ARGUMENTS = "oagin.openjk.arguments";
     public static final int MIN_ANDROID_API = 29;
     public static final List<String> SUPPORTED_GAMES = Collections.unmodifiableList(
-            Arrays.asList("jko", "jka", "jka-mp"));
+            Arrays.asList("jko", "jka", "jka-mp", "jko-mp"));
     public static final List<String> SUPPORTED_MOD_EXTENSIONS = Collections.emptyList();
     public static final List<String> REQUIRED_NATIVE_LIBRARIES = Collections.unmodifiableList(Arrays.asList(
             "libOJK2.so", "libGL.so",
@@ -32,6 +32,7 @@ public final class OpenJkRuntimeSpec {
         if ("jko".equals(gameId)) return "Jedi Knight II: Jedi Outcast";
         if ("jka".equals(gameId)) return "Jedi Knight: Jedi Academy";
         if ("jka-mp".equals(gameId)) return "Jedi Knight: Jedi Academy Multiplayer";
+        if ("jko-mp".equals(gameId)) return "Jedi Knight II: Jedi Outcast Multiplayer";
         return "Unknown Jedi Knight game";
     }
 
@@ -39,6 +40,7 @@ public final class OpenJkRuntimeSpec {
         if ("jko".equals(gameId)) return "jk2-sp";
         if ("jka".equals(gameId)) return "jka-sp";
         if ("jka-mp".equals(gameId)) return "jka-mp";
+        if ("jko-mp".equals(gameId)) return "jk2mv-mp";
         return null;
     }
 }
