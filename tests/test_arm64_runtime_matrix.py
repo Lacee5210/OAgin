@@ -28,7 +28,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
 
     def test_package_workflow_recovers_missing_dotfile_manifest_from_git_commit(self):
         workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
-        self.assertIn('git show', workflow)
+        self.assertIn('git sparse-checkout set --cone', workflow)
+        self.assertIn('git lfs checkout', workflow)
         self.assertIn('GITHUB_SHA', workflow)
         self.assertIn('file=sys.stderr', workflow)
         self.assertIn('select-artifacts:\n    runs-on: [self-hosted, Linux, X64]', workflow)
