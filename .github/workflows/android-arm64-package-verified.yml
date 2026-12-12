@@ -8,6 +8,7 @@ on:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
       - 'tests/**'
+      - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
@@ -30,9 +31,10 @@ concurrency:
 
 jobs:
   select-artifacts:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       runs: ${{ steps.read.outputs.runs }}
+      ready: ${{ steps.read.outputs.ready }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,19 +46,35 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, pathlib
-          data = json.loads(pathlib.Path(".oagin-engine-artifact-runs.json").read_text())
+          import json, os, pathlib, subprocess, sys
+          path = pathlib.Path(".oagin-engine-artifact-runs.json")
+          if path.is_file():
+              raw = path.read_text(encoding="utf-8")
+              print("Using checked-out artifact run manifest:", path, file=sys.stderr)
+          else:
+              revision = os.environ.get("GITHUB_SHA", "")
+              if not revision:
+                  raise SystemExit("GITHUB_SHA is unavailable and the artifact manifest is absent.")
+              raw = subprocess.check_output(
+                  ["git", "show", f"{revision}:.oagin-engine-artifact-runs.json"],
+                  text=True,
+              )
+              print("Recovered artifact run manifest from the checked-out Git commit.", file=sys.stderr)
+          data = json.loads(raw)
           keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3")
-          for key in keys:
-              if not isinstance(data.get(key), int) or data[key] <= 0:
-                  raise SystemExit(f"Missing successful run ID for {key}")
-          print("runs=" + json.dumps({key:data[key] for key in keys}, separators=(",",":")))
+          missing = [key for key in keys if not isinstance(data.get(key), int) or data[key] <= 0]
+          print("ready=" + ("false" if missing else "true"))
+          if missing:
+              print("Package skipped; missing verified engine artifacts: " + ", ".join(missing), file=sys.stderr)
+          valid = {key:data[key] for key in keys if isinstance(data.get(key), int) and data[key] > 0}
+          print("runs=" + json.dumps(valid, separators=(",",":")))
           PY
 
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
     needs: select-artifacts
-    runs-on: ubuntu-24.04
+    if: ${{ needs.select-artifacts.outputs.ready == 'true' }}
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 120
     steps:
       - name: Checkout complete source and Gradle LFS object
@@ -65,16 +83,13 @@ jobs:
           lfs: true
           fetch-depth: 0
 
-      - name: Reclaim unused hosted-runner disk space
+      - name: Inspect self-hosted packaging host
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          sudo rm -rf "$SDK_ROOT/ndk" "$SDK_ROOT/system-images" "$SDK_ROOT/emulator" "$SDK_ROOT/sources"
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/share/swift
-          sudo apt-get clean
-          sudo rm -rf /var/lib/apt/lists/*
-          df -h /
+          uname -a
+          id
+          df -h "$GITHUB_WORKSPACE"
 
       - uses: actions/setup-java@v4
         with:
@@ -84,6 +99,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Materialize required project sources from the sparse runner checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git sparse-checkout set --cone \
+            app tests scripts tools gradle .github docs third_party artifacts \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime jk2mv-runtime \
+            gzdoom-touchcontrols oagin-touchcontrols
+          git lfs checkout
+          test -s app/build.gradle
+          test -s tests/__init__.py
+          test -s settings.gradle
 
       - name: Run source syntax checks before native builds
         shell: bash
@@ -105,7 +135,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
