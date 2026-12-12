@@ -30,7 +30,7 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         self.assertIn("useLegacyPackaging = false", gradle)
         app_gradle = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("implementation project(':chocolate-doom-runtime')", app_gradle)
-        self.assertIn("versionName '0.5.32'", app_gradle)
+        self.assertIn("versionName '0.5.33'", app_gradle)
 
     def test_registry_uses_runtime_adapter_not_metadata_placeholder(self):
         registry = (APP / 'engine/EngineRegistry.java').read_text()
