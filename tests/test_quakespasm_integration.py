@@ -41,7 +41,7 @@ class QuakeSpasmIntegrationTests(unittest.TestCase):
         self.assertIn('id1/pak0.pak', activity)
         self.assertIn('id1/pak1.pak', activity)
         self.assertIn('QuakeSpasmRuntimeStatus', activity)
-        self.assertIn('v0.5.32', activity)
+        self.assertIn('"v" + BuildConfig.VERSION_NAME', activity)
 
     def test_quakespasm_launch_plan_is_profile_private_and_expansion_aware(self):
         spec = self.read('app/src/main/java/com/oagin/app/engine/quakespasm/QuakeSpasmRuntimeSpec.java')
