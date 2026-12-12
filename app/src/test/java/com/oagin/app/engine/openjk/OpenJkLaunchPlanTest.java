@@ -27,7 +27,7 @@ public class OpenJkLaunchPlanTest {
         assertEquals("Jedi Knight: Jedi Academy", OpenJkLaunchPlan.forGame("jka").displayName);
     }
 
-    @Test public void mapsJediOutcastMultiplayerToJK2MVVariant() {
+    @Test public void mapsJediOutcastMultiplayerToJK2MVVariant() throws Exception {
         assertEquals("jk2mv-mp", OpenJkLaunchPlan.forGame("jko-mp").engineVariant);
         assertEquals("Jedi Knight II: Jedi Outcast Multiplayer",
                 OpenJkLaunchPlan.forGame("jko-mp").displayName);
