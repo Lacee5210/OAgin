@@ -184,8 +184,8 @@ def patch_sound(src):
 
     mp3 = src/"libs/mp3/towave.c"
     mt = mp3.read_text(encoding="utf-8")
-    old_oss = "#ifdef __linux__\\n#include <sys/ioctl.h>\\n#include <sys/soundcard.h>\\n#include <fcntl.h>\\n#include <errno.h>\\n#endif"
-    new_oss = "#if defined(__linux__) && !defined(__ANDROID__)\\n#include <sys/ioctl.h>\\n#include <sys/soundcard.h>\\n#include <fcntl.h>\\n#include <errno.h>\\n#endif // OAGIN_ANDROID_SKIP_OSS_HEADERS"
+    old_oss = "#ifdef __linux__\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n#include <fcntl.h>\n#include <errno.h>\n#endif"
+    new_oss = "#if defined(__linux__) && !defined(__ANDROID__)\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n#include <fcntl.h>\n#include <errno.h>\n#endif // OAGIN_ANDROID_SKIP_OSS_HEADERS"
     if "OAGIN_ANDROID_SKIP_OSS_HEADERS" not in mt:
         if old_oss not in mt:
             raise RuntimeError("legacy MP3 OSS include block not found")
