@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView brand = text("OAgin", 29, ORANGE, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.33", 10, MUTED, true);
+        TextView version = text("ANDROID FPS PLATFORM  ·  v0.5.34", 10, MUTED, true);
         header.addView(version);
         root.addView(header);
 
