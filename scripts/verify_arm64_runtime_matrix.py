@@ -92,6 +92,7 @@ SYSTEM_LIBRARIES = {
 EXTERNAL_NATIVE_LIBRARIES = {
     "JK2MV": {"libOJK2.so", "libGL.so", "libc++_shared.so"},
 }
+SDL_ALIASES = {
     "GZDoom": ("libGZDM.so", "GZDM", "com.oagin.gzdoom.sdl"),
     "Xash3D": ("libXSH2.so", "XSH2", "org.libsdl.app"),
     "OpenJK": ("libOJK2.so", "OJK2", "com.oagin.openjk.sdl"),
