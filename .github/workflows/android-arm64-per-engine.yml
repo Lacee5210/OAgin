@@ -31,12 +31,12 @@ permissions:
 
 concurrency:
   # One expensive ARM64 build pipeline per branch; keep the active run and replace only queued work.
-  group: oagin-arm64-isolated-v2-${{ github.ref }}
+  group: oagin-arm64-isolated-v3-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   select-engines:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
       package: ${{ steps.select.outputs.package }}
@@ -260,6 +260,8 @@ jobs:
           git add --sparse -f openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json
           if ! git diff --cached --quiet; then
             git commit -m "Add verified OpenJK Android ARM64 runtime [skip ci]"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
             echo "Verified OpenJK runtime already matches the source branch."
