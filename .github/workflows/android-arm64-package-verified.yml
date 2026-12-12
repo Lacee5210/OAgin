@@ -511,3 +511,13 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pin release tag to exact build commit
+        shell: bash
+        env:
+          RELEASE_TAG: v${{ steps.release_asset.outputs.version_name }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git tag --force "${RELEASE_TAG}" "${BUILD_SHA}"
+          git push --force origin "refs/tags/${RELEASE_TAG}"
