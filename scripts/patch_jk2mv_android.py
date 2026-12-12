@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 """Patch the pinned JK2MV source for OAgin Android ARM64."""
 from pathlib import Path
-import argparse, sys
+import argparse, re, sys
 
-def d(text):
-    return text.replace("${", chr(36) + "{")
-
+def d(text): return text.replace("${", chr(36)+"{")
 def once(text, old, new, label):
     n=text.count(old)
-    if n != 1: raise RuntimeError(f"{label}: expected exactly one block, found {n}")
+    if n!=1: raise RuntimeError(f"{label}: expected exactly one block, found {n}")
     return text.replace(old,new,1)
-
 def between(text, begin, end, new, label):
-    a=text.index(begin)
-    b=text.index(end,a)
+    a=text.index(begin); b=text.index(end,a)
     if b<=a: raise RuntimeError(f"{label}: invalid source range")
     return text[:a]+new+text[b:]
 
@@ -73,8 +69,7 @@ def patch_src(src):
 		set(MVMPLibraries ${MVMPLibraries} ${OPENGL_LIBRARIES})
 	endif()
 """
-    if "add_library(OaginGL SHARED IMPORTED" not in t:
-        t=once(t,old,new,"OpenGL")
+    if "add_library(OaginGL SHARED IMPORTED" not in t: t=once(t,old,new,"OpenGL")
     openal=r"""	if(NOT ANDROID)
 		if(UseInternalOpenAL)
 			set(MVMPLibraries ${MVMPLibraries} ${LIBDir}/OpenAL/lib/${Architecture}/OpenAL32.lib)
@@ -136,7 +131,11 @@ def patch_src(src):
 def patch_unix(src):
     path=src/"src/sys/sys_unix.cpp"; t=path.read_text(encoding="utf-8")
     fn=t.index("void Sys_PlatformInit( int argc, char *argv[] )")
-    start=t.index("\tint\t\tcrashfd[2];",fn); end=t.index("\tstruct sigaction act;",start)
+    sub=t[fn:]
+    m=re.search(r"(?m)^[ \t]*int[ \t]+crashfd\[2\];",sub)
+    if not m: raise RuntimeError("Sys_PlatformInit crash pipe declaration not found")
+    start=fn+m.start()
+    end=t.index("\tstruct sigaction act;",start)
     if "#if !defined(__ANDROID__)" not in t[fn:end+100]:
         t=t[:start]+"#if !defined(__ANDROID__)\n"+t[start:end]+"#else\n\tcrashlogfd = -1; // No fork-based crash logger on Android.\n#endif\n"+t[end:]
     hs=t.index("char *Sys_DefaultHomePath(void)"); he=t.index("\n}\n",hs)+3; home=t[hs:he]
@@ -146,7 +145,7 @@ def patch_unix(src):
 	const char *androidHome = getenv("HOME");
 	if (androidHome && *androidHome) {
 		Q_strncpyz(homePath, androidHome, sizeof(homePath));
-		if (!Sys_Mkdir(homePath)) return "";
+		if (mkdir(homePath, 0777) && errno != EEXIST) return "";
 		return homePath;
 	}
 	return Sys_Cwd();
@@ -156,13 +155,11 @@ def patch_unix(src):
     path.write_text(t,encoding="utf-8",newline="\n")
 
 def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--source",required=True,type=Path)
+    parser=argparse.ArgumentParser(); parser.add_argument("--source",required=True,type=Path)
     src=parser.parse_args().source.resolve()
     if not (src/"src/mvsdk/code/ui/CMakeLists.txt").is_file():
         print(f"ERROR: recursive JK2MV source tree incomplete: {src}",file=sys.stderr); return 2
-    try:
-        patch_root(src); patch_src(src); patch_unix(src)
+    try: patch_root(src); patch_src(src); patch_unix(src)
     except Exception as exc:
         print(f"ERROR: JK2MV Android patch failed safely: {exc}",file=sys.stderr); return 3
     print("PASS: pinned JK2MV Android compatibility patch applied."); return 0

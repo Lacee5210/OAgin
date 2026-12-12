@@ -27,34 +27,35 @@ jobs:
         with:
           submodules: false
           fetch-depth: 0
+
       - name: Locate WSL in the runner service account
-        id: wsl
-        shell: powershell
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $account = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-          Write-Host "Runner service identity: $account"
-          $raw = & wsl.exe --list --quiet 2>$null
-          if ($LASTEXITCODE -ne 0) { throw "WSL unavailable to runner service account ($account). Run the service under the Windows user that owns the distro." }
-          $distros = @($raw | ForEach-Object { ([string]$_).Replace([char]0, '').Trim() } | Where-Object { $_ })
-          if ($distros.Count -lt 1) { throw "No WSL distro is registered for $account. WSL distributions are per-user; Network Service cannot see the interactive user's distro." }
-          $distro = $distros[0]
-          Write-Host "Selected WSL distribution: $distro"
-          & wsl.exe -d $distro --exec bash -lc 'id -un && uname -a && command -v bash'
-          if ($LASTEXITCODE -ne 0) { throw "WSL distro '$distro' cannot start bash." }
-          "distro=$distro" >> $env:GITHUB_OUTPUT
+          @echo off
+          echo Runner Windows identity:
+          whoami
+          echo Registered WSL distributions:
+          wsl.exe --list --quiet
+          if errorlevel 1 exit /b 1
+          echo Checking default WSL distribution:
+          wsl.exe --exec bash -lc "id -un && uname -a && command -v bash"
+          if errorlevel 1 exit /b 1
+
       - name: Build JK2MV native client in WSL
-        shell: powershell
-        env:
-          WSL_DISTRO: ${{ steps.wsl.outputs.distro }}
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $repo = (& wsl.exe -d $env:WSL_DISTRO --exec wslpath -a "$env:GITHUB_WORKSPACE").Trim()
-          if ($LASTEXITCODE -ne 0 -or !$repo) { throw "Could not map GITHUB_WORKSPACE into WSL." }
-          $command = "set -euo pipefail; cd '$repo'; bash scripts/build_jk2mv_android.sh"
-          Write-Host "WSL workspace: $repo"
-          & wsl.exe -d $env:WSL_DISTRO --exec bash -lc $command
-          if ($LASTEXITCODE -ne 0) { throw "JK2MV Android ARM64 build failed in WSL (exit $LASTEXITCODE)." }
+          @echo off
+          setlocal
+          set "WSL_REPO="
+          for /f "delims=" %%P in ('wsl.exe --exec wslpath -a "%GITHUB_WORKSPACE%"') do set "WSL_REPO=%%P"
+          if not defined WSL_REPO (
+            echo Could not map GITHUB_WORKSPACE into WSL.
+            exit /b 1
+          )
+          echo WSL workspace: %WSL_REPO%
+          wsl.exe --exec bash -lc "set -euo pipefail; cd '%WSL_REPO%'; bash scripts/build_jk2mv_android.sh"
+          if errorlevel 1 exit /b 1
+
       - name: Upload native build and verification logs
         if: always()
         uses: actions/upload-artifact@v4
