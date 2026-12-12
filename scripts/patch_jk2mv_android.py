@@ -181,6 +181,24 @@ def patch_sound(src):
         t=once(t, old, "#define OAGIN_ANDROID_DISABLE_OPENAL_BACKEND 1\n"+new.rstrip("\n"), "Android SDL audio backend")
         path.write_text(t,encoding="utf-8",newline="\n")
 
+
+    dma = src/"src/client/snd_dma.cpp"
+    dt = dma.read_text(encoding="utf-8")
+    stub_marker = "OAGIN_ANDROID_SDL_AUDIO_OPENAL_STUB"
+    if stub_marker not in dt:
+        include = '#include "client.h"'
+        if include not in dt:
+            raise RuntimeError("snd_dma.cpp include anchor not found")
+        dt = dt.replace(include, include + """
+
+#ifndef USE_OPENAL
+// The Android client uses SDL's DMA backend; keep legacy OpenAL state checks false.
+int s_UseOpenAL = 0;
+#endif
+// OAGIN_ANDROID_SDL_AUDIO_OPENAL_STUB
+""", 1)
+        dma.write_text(dt,encoding="utf-8",newline="\\n")
+
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument("--source",required=True,type=Path)
     src=parser.parse_args().source.resolve()
