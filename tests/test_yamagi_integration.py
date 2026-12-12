@@ -131,8 +131,8 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         require_native = os.environ.get("OAGIN_REQUIRE_OPENJK_NATIVE") == "1"
         self.assertIn(("PASS Yamagi Quake II:" if require_native else "PENDING Yamagi Quake II:"), result.stdout)
-        expected = 11 if require_native else 0
-        self.assertIn("Runtime matrix: {}/11".format(expected), result.stdout)
+        expected = 2 if require_native else 1
+        self.assertIn("Runtime matrix: {}/12".format(expected), result.stdout)
 
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
