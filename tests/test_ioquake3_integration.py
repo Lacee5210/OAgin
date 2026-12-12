@@ -129,12 +129,12 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         env["PATH"] = str(tool_bin) + os.pathsep + env.get("PATH", "")
         with tempfile.TemporaryDirectory(prefix='oagin-ioq3-cxx-elf-') as temporary:
             directory = pathlib.Path(temporary)
-            (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\\n')
+            (directory / 'sdl.c').write_text('int Q3SL_init(void) { return 7; }\n')
             (directory / 'engine.c').write_text(
-                'extern int Q3SL_init(void);\\n'
+                'extern int Q3SL_init(void);\n'
                 '__attribute__((visibility("default"))) int SDL_main(int argc, char **argv) '
-                '{ (void)argc; (void)argv; return Q3SL_init(); }\\n')
-            (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\\n')
+                '{ (void)argc; (void)argv; return Q3SL_init(); }\n')
+            (directory / 'cxx.c').write_text('int oagin_cxx_runtime_marker(void) { return 1; }\n')
             subprocess.run([str(clang), '--target=aarch64-linux-android29', '-fuse-ld=lld', '-nostdlib',
                             '-fPIC', '-shared', str(directory / 'sdl.c'), '-o', str(directory / 'libQ3SL.so'),
                             '-Wl,-soname,libQ3SL.so', '-Wl,-z,max-page-size=16384'],
