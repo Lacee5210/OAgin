@@ -1,3 +1,48 @@
+# OAgin 0.5.44 — OpenJK per-profile diagnostics and in-app log export
+
+## User request
+
+Add a durable diagnostic log for the Jedi/OpenJK launch process in the same private profile directory that contains the imported game data, so launch failures can be reported without connecting the Android device over USB.
+
+## Log layout
+
+For each OpenJK game/profile:
+
+    files/oagin/runtime-staging/openjk_<gameId>/<profileId>/
+    ├── game-incoming/
+    │   ├── oagin-process.log
+    │   ├── oagin-process.log.lock
+    │   ├── oagin-process.log.1       (created after the current log reaches 2 MiB)
+    │   └── base/
+    │       ├── assets0.pk3
+    │       └── ...
+    └── openjk-home/<gameId>/base/qconsole.log
+
+- `oagin-process.log` records timestamped events from the OAgin app process and the isolated `:openjk` Android process.
+- Writers coordinate through a file lock. The current log is capped at 2 MiB and one previous log is retained.
+- OpenJK's native `logfile 2` option enables flush-after-each-print output in `qconsole.log`.
+- Logging is kept outside `base/`; it does not overwrite or alter imported commercial game data.
+- The Settings page provides **EXPORT OPENJK LOG**. The user selects a game profile and saves one combined `.log` file through Android's document picker. The export includes the current and rotated OAgin logs plus the native OpenJK console log. No USB/ADB connection is required.
+
+## Recorded operations
+
+- Library scan start/end and Jedi Outcast / Jedi Academy detection results.
+- OpenJK launch preflight, profile/session resolution, first-import versus existing-base reuse decision.
+- Selected source files, import start/completion/failure and safe rollback outcome.
+- Launch-plan/PK3 validation stage, Android Activity hand-off and errors with stack traces.
+- OpenJK launch-gate validation/rejection and SDL library selection, native library-load state, environment, overlay and Activity lifecycle.
+- Native console output through OpenJK's built-in qconsole logging.
+
+## Build policy
+
+This is Java/Android diagnostics work plus launch arguments. No native game engine source or native runtime artefact is changed or rebuilt. The existing individually verified ARM64 runtime artefacts must be reused by the package workflow.
+
+## Validation status
+
+Automated source-contract and JVM tests are added, including concurrent append, timestamp/sanitization, stack traces and log rotation. The Android package workflow also runs `OpenJkProcessLogTest` and asserts that native logfile mode is included. CI and APK packaging are pending; no device launch or gameplay validation is claimed at this point.
+
+---
+
 # OAgin 0.5.43 — Restore Jedi folder detection and persistent base data
 
 ## User-reported launch regression
