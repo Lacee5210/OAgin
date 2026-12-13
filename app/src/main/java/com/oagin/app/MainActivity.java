@@ -62,6 +62,8 @@ import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeStatus;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
+import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
+import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
 import com.oagin.app.engine.fteqw.FteqwRuntimeStatus;
 import com.oagin.app.mods.ModRepository;
@@ -157,6 +159,7 @@ public class MainActivity extends Activity {
         QuakeSpasmRuntimeAdapter.initialize(getApplicationContext());
         Ioquake3RuntimeAdapter.initialize(getApplicationContext());
         Dhewm3RuntimeAdapter.initialize(getApplicationContext());
+        Quake4RuntimeAdapter.initialize(getApplicationContext());
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
@@ -603,6 +606,21 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("dhewm3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
             }
             profileCard.addView(text("This build is single-player/offline only. Network transport is compiled out due to upstream multiplayer security concerns.", 10, MUTED, false));
+        } else if (profileEngine instanceof Quake4RuntimeAdapter) {
+            Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchQuake4Profile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("openQ4 ARM64/GLES3 runtime passed package checks. All 22 Quake 4 retail PK4 archives are validated before launch.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Quake 4 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+            }
+            profileCard.addView(text("Single-player only. Multiplayer and external mods remain disabled until separately validated on Android.", 10, MUTED, false));
         } else if (profileEngine instanceof QuakeSpasmRuntimeAdapter) {
             QuakeSpasmRuntimeStatus runtimeStatus = ((QuakeSpasmRuntimeAdapter) profileEngine).status();
             if (runtimeStatus.ready) {
@@ -1625,6 +1643,126 @@ public class MainActivity extends Activity {
                     toast("ioquake3 launch request accepted by Android; native gameplay has not yet been confirmed.");
                 }
                 else showLaunchFailureDialog("ioquake3", launchFailure);
+            });
+        });
+    }
+
+    private void launchQuake4Profile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Quake 4 profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof Quake4RuntimeAdapter)) {
+            toast("This profile is not assigned to openQ4.");
+            return;
+        }
+        Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Quake 4 runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External Quake 4 mods are disabled until their Android search paths are verified.");
+                    return;
+                }
+            }
+        }
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No Quake 4 signature found. Import the complete 1.4.2 retail q4base folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Quake 4 PK4 cannot be opened. Re-import the complete game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, "q4base");
+        if (sourcePrefix == null) {
+            toast("The detected Quake 4 PK4 is not inside a q4base directory.");
+            return;
+        }
+        java.util.Set<String> required = new java.util.LinkedHashSet<>();
+        for (int i = 1; i <= 22; i++) {
+            required.add(String.format(java.util.Locale.ROOT, "q4base/pak%03d.pk4", i));
+        }
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            String[] parts = suffix.split("/", -1);
+            if (parts.length != 2 || !"q4base".equalsIgnoreCase(parts[0]) ||
+                    !parts[1].toLowerCase(java.util.Locale.ROOT).endsWith(".pk4")) continue;
+            String key = "q4base/" + parts[1].toLowerCase(java.util.Locale.ROOT);
+            if (found.put(key, entry) != null) {
+                toast("Duplicate or case-colliding Quake 4 package detected: " + key);
+                return;
+            }
+        }
+        for (String key : required) {
+            if (!found.containsKey(key)) {
+                toast("Quake 4 installation is incomplete. Missing required package: " + key);
+                return;
+            }
+        }
+        if (found.size() > 128) {
+            toast("Quake 4 q4base contains too many PK4 packages; import a clean retail installation.");
+            return;
+        }
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
+            StorageRepository.FileEntry entry = item.getValue();
+            String fileName = item.getKey().substring("q4base/".length());
+            stageEntries.add(new StorageRepository.FileEntry(entry.name,
+                    "game-incoming/q4base/" + fileName, entry.uri, false));
+        }
+        toast("Preparing and validating the 22 required Quake 4 retail PK4 archives…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "idtech4", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, "q4base/pak001.pk4");
+                EngineLaunchRequest request = new EngineLaunchRequest("idtech4", game.id, incoming,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=idtech4 gameId=" + game.id
+                        + " profile=" + request.profileName + " retailPk4Count=" + found.size());
+            } catch (Exception e) {
+                Log.e("OAgin.Launch", "Quake 4 staging or native Activity hand-off failed.", e);
+                failure = safeError(e.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                    } catch (IOException cleanupError) {
+                        failure += " (staging cleanup also failed)";
+                    }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "openQ4 Activity hand-off accepted; native gameplay remains unconfirmed.");
+                    toast("Quake 4 launch request accepted. Native gameplay must still be verified on this device.");
+                } else {
+                    showLaunchFailureDialog("openQ4", launchFailure);
+                }
             });
         });
     }
