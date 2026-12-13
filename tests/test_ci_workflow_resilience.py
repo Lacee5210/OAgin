@@ -28,9 +28,19 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         restore = workflow.split(
             "name: Restore ten independently built ARM64 engine artifacts", 1
         )[1].split("\n      - name:", 1)[0]
+        selector = workflow.split(
+            "name: Validate ten successful isolated engine run IDs", 1
+        )[1].split("\n\n  package-arm64-apk:", 1)[0]
         self.assertIn("scripts/download_engine_release_artifact.py", restore)
         self.assertIn("for engine, key in engines.items()", restore)
         self.assertNotIn("scripts/build_one_android_arm64.sh", restore)
+        # A combined engine workflow can fail in its later APK job even though
+        # every isolated engine build job succeeded. Validate the matching job,
+        # not the aggregate workflow conclusion.
+        self.assertIn('expected_job = f"Build {engine} (ARM64)"', selector)
+        self.assertIn('job.get("status") == "completed"', selector)
+        self.assertIn('job.get("conclusion") == "success"', selector)
+        self.assertIn("jobs_by_run = {}", selector)
 
 
 if __name__ == "__main__":
