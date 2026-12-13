@@ -157,6 +157,12 @@ public class GameCatalogTest {
         assertTrue(openjk instanceof com.oagin.app.engine.openjk.OpenJkRuntimeAdapter);
         assertTrue(openjk.supportsGame("jko"));
         assertTrue(openjk.supportsGame("jka"));
+        assertTrue(openjk.supportsGame("jka-mp"));
+        assertFalse(openjk.supportsGame("jko-mp"));
+        EngineAdapter outcastMultiplayer = EngineRegistry.get("openjk-jko-mp");
+        assertTrue(outcastMultiplayer instanceof com.oagin.app.engine.EngineDescriptor);
+        assertTrue(outcastMultiplayer.supportsGame("jko-mp"));
+        assertFalse(outcastMultiplayer.isRuntimeBundled());
         assertFalse(openjk.isRuntimeBundled());
         assertTrue(openjk.supportedModExtensions().isEmpty());
     }
