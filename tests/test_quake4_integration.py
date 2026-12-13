@@ -39,6 +39,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('lower.startsWith("gamex")', spec)
         self.assertIn("isIgnoredRetailGameCode", plan)
         self.assertIn('"pak001.pk4"', plan)
+        self.assertIn("Quake4RuntimeSpec.isIgnoredRetailGameCode(packageName)", activity)
+        self.assertIn("pak023..pak025/q4cmp/zpak files are optional", activity)
         self.assertIn("REQUIRED_RETAIL_PACKAGES", plan)
         self.assertIn("External Quake 4 mods are disabled", plan)
         self.assertIn("ZipFile", plan)
