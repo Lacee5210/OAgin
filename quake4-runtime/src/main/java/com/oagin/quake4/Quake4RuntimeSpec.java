@@ -15,7 +15,9 @@ public final class Quake4RuntimeSpec {
     public static final String OPENAL_VERSION = "1.25.2";
     public static final String OPENAL_ARCHIVE_SHA256 = "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894";
     public static final String PROVENANCE_ASSET = "quake4/oagin-quake4-runtime.json";
-    public static final String SDL_ACTIVITY_CLASS = "org.libsdl.app.SDLActivity";
+    public static final String SDL_JAVA_PACKAGE = "com.oagin.quake4.sdl";
+    public static final String SDL_JNI_PREFIX = "com_oagin_quake4_sdl";
+    public static final String SDL_ACTIVITY_CLASS = "com.oagin.quake4.sdl.SDLActivity";
     public static final String GAME_ACTIVITY = "com.oagin.quake4.Quake4Activity";
     public static final String EXTRA_DATA_DIRECTORY = "com.oagin.quake4.extra.DATA_DIRECTORY";
     public static final String EXTRA_USER_DIRECTORY = "com.oagin.quake4.extra.USER_DIRECTORY";
