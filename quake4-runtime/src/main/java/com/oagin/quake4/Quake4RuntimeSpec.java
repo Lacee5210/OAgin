@@ -28,6 +28,14 @@ public final class Quake4RuntimeSpec {
             "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so"));
 
     public static final int MAX_RETAIL_PACKAGES = 128;
+    public static boolean isIgnoredRetailGameCode(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("game000.pk4") || lower.equals("game100.pk4")
+                || lower.equals("game200.pk4") || lower.equals("game300.pk4")
+                || (lower.startsWith("gamex") && lower.endsWith(".pk4"));
+    }
+
     public static final List<String> REQUIRED_RETAIL_PACKAGES;
     static {
         List<String> packages = new ArrayList<>();
