@@ -65,6 +65,18 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
                 self.assertIn(descriptor, verifier)
         self.assertIn("APK contains no DEX bytecode", verifier)
         self.assertIn("APK is missing the imported GZDoom Android host class", verifier)
+        self.assertIn("stale_gzdoom_sdl_references", verifier)
+        self.assertIn("Lorg/libsdl/app2012/SDLActivity;", verifier)
+
+    def test_gzdoom_importer_checks_relocated_game_superclass_and_shrinker_rules(self):
+        importer = (ROOT / "scripts/import_gzdoom_runtime.sh").read_text(encoding="utf-8")
+        rules = (ROOT / "gzdoom-runtime/consumer-rules.pro").read_text(encoding="utf-8")
+        self.assertIn("com/oagin/gzdoom/sdl2012/SDLActivity.java", importer)
+        self.assertIn("import com.oagin.gzdoom.sdl2012.SDLActivity", importer)
+        self.assertIn("legacy GZDoom SDL namespace remains", importer)
+        self.assertIn("com.oagin.gzdoom.sdl.NativeLib", rules)
+        self.assertIn("com.oagin.gzdoom.sdl2012.**", rules)
+        self.assertNotIn("org.libsdl.app2012", rules)
 
     def test_xash3d_helper_scripts_are_invoked_through_bash(self):
         builder = (ROOT / "scripts/build_xash3d_upstream_android.sh").read_text(encoding="utf-8")

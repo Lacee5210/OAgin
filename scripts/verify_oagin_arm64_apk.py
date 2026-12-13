@@ -129,6 +129,20 @@ def main() -> int:
             if descriptor not in dex_data:
                 fail("APK is missing the imported GZDoom Android host class: " + descriptor.decode("ascii"))
 
+        # Xash3D deliberately retains org.libsdl.app, but GZDoom's SDL 2.32.10
+        # classes must be relocated. Reject the old app2012 descriptor even when
+        # the new class is also present: the stale Game superclass breaks startup.
+        stale_gzdoom_sdl_references = (
+            b"Lorg/libsdl/app2012/SDLActivity;",
+            b"org.libsdl.app2012",
+            b"org/libsdl/app2012",
+            b"Java_org_libsdl_app2012_",
+        )
+        for stale_reference in stale_gzdoom_sdl_references:
+            if stale_reference in dex_data:
+                fail("APK retains a stale GZDoom SDL namespace reference: "
+                     + stale_reference.decode("ascii", errors="replace"))
+
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
             for name in names

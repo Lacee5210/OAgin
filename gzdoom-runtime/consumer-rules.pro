@@ -1,5 +1,5 @@
-# Keep JNI entry points and SDL subclasses when consumer apps enable shrinking.
--keep class org.libsdl.app.NativeLib { *; }
--keep class org.libsdl.app2012.** { *; }
+# Keep the relocated GZDoom SDL JNI entry points and Activity subclasses.
+-keep class com.oagin.gzdoom.sdl.NativeLib { *; }
+-keep class com.oagin.gzdoom.sdl2012.** { *; }
 -keep class com.msa.freedoom.Game { *; }
 -keep class com.msa.freedoom.AppSettings { *; }

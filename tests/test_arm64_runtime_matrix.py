@@ -333,7 +333,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertIn('Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeInit', native_text)
             self.assertNotIn('org.libsdl.app', native_text)
 
-    def _run_combined_apk_verifier_fixture(self, tamper_asset=False):
+    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_sdl_reference=False):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
         module = importlib.util.module_from_spec(spec)
@@ -377,11 +377,14 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The combined APK verifier now requires the actual GZDoom Android host
             # classes, so synthetic package fixtures must include their DEX descriptors.
-            apk_entries['classes.dex'] = (
+            dex_data = (
                 b'Lcom/msa/freedoom/Game;'
                 b'Lcom/oagin/gzdoom/sdl2012/SDLActivity;'
                 b'Lcom/oagin/gzdoom/sdl/NativeLib;'
             )
+            if stale_gzdoom_sdl_reference:
+                dex_data += b'Lorg/libsdl/app2012/SDLActivity;'
+            apk_entries['classes.dex'] = dex_data
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
@@ -390,6 +393,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
 
     def test_combined_apk_verifier_checks_asset_hashes_as_well_as_library_hashes(self):
         self.assertEqual(self._run_combined_apk_verifier_fixture(), 0)
+
+    def test_combined_apk_verifier_rejects_legacy_gzdoom_sdl_superclass(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(stale_gzdoom_sdl_reference=True)
+        self.assertIn('stale GZDoom SDL namespace reference', str(error.exception))
 
     def test_combined_apk_verifier_rejects_tampered_engine_asset(self):
         with self.assertRaises(SystemExit) as error:

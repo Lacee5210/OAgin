@@ -231,6 +231,48 @@ python3 "$ROOT/tools/relocate_sdl_java_package.py" \
   --native-root "$RUNTIME/jni" \
   --from-package org.libsdl.app \
   --to-package com.oagin.gzdoom.sdl
+
+# Verify the actual upstream Game superclass and both relocated SDL host classes.
+# The APK must not retain org.libsdl.app2012: that exact stale superclass causes
+# Android to abort while linking com.msa.freedoom.Game before SDL can start.
+python3 - "$RUNTIME/java" "$TOUCH/java" "$RUNTIME/jni" <<'PYVERIFYSDL'
+from pathlib import Path
+import sys
+
+java_root, touch_root, native_root = map(Path, sys.argv[1:])
+game = java_root / "com/msa/freedoom/Game.kt"
+activity = java_root / "com/oagin/gzdoom/sdl2012/SDLActivity.java"
+native_lib = java_root / "com/oagin/gzdoom/sdl/NativeLib.java"
+for required in (game, activity, native_lib):
+    if not required.is_file() or required.stat().st_size == 0:
+        raise SystemExit(f"ERROR: relocated GZDoom SDL host file is missing or empty: {required}")
+
+game_text = game.read_text(encoding="utf-8")
+expected_import = "import com.oagin.gzdoom.sdl2012.SDLActivity"
+if expected_import not in game_text or "class Game : SDLActivity()" not in game_text:
+    raise SystemExit("ERROR: GZDoom Game.kt does not extend the relocated OAgin SDLActivity.")
+
+legacy_tokens = (
+    "org.libsdl.app2012",
+    "org/libsdl/app2012",
+    "Java_org_libsdl_app2012_",
+)
+source_extensions = {".java", ".kt", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".m", ".mm"}
+leftovers = []
+for root in (java_root, touch_root, native_root):
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in source_extensions:
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if any(token in source for token in legacy_tokens):
+            leftovers.append(str(path))
+if leftovers:
+    raise SystemExit("ERROR: legacy GZDoom SDL namespace remains in imported sources: " + ", ".join(leftovers[:12]))
+print("PASS: GZDoom Game superclass, SDL host classes and Java/JNI namespace are isolated.")
+PYVERIFYSDL
 python3 - "$RUNTIME/java" "$TOUCH/java" <<'PYFINALSDL'
 from pathlib import Path
 import sys
