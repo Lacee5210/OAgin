@@ -1944,7 +1944,7 @@ public class MainActivity extends Activity {
             String packageName = suffix.substring("q4base/".length());
             // Only stage direct q4base archives. This includes required pak001..pak022,
             // localization zpak files, multiplayer packs and later compatibility patches.
-            if (packageName.contains("/") || packageName.contains("\\\\")
+            if (packageName.contains("/") || packageName.contains("\\")
                     || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)) {
                 continue;
             }
@@ -1978,7 +1978,7 @@ public class MainActivity extends Activity {
             StorageRepository.FileEntry entry = item.getValue();
             String fileName = entry.name;
             if (fileName == null || fileName.isEmpty() || fileName.contains("/")
-                    || fileName.contains("\\\\") || ".".equals(fileName) || "..".equals(fileName)) {
+                    || fileName.contains("\\") || ".".equals(fileName) || "..".equals(fileName)) {
                 toast("The Quake 4 source contains an unsafe PK4 filename.");
                 return;
             }
