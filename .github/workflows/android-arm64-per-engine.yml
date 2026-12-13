@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       engine:
-        description: Build one engine, or the remaining seven pending engines
+        description: Build one isolated engine or the selected pending set
         type: choice
         required: true
         default: all-pending
@@ -20,8 +20,9 @@ on:
           - fteqw
           - gzdoom
           - openjk
+          - openq4
   push:
-    branches: [main]
+    branches: [main, feat/quake4-openq4-android-arm64]
     paths:
       - '.oagin-build-engine-matrix'
 
@@ -67,7 +68,8 @@ jobs:
               {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"},
               {"id":"fteqw","ndk":"28.2.13676358","native_dir":"fteqw-runtime/src/main/jniLibs/arm64-v8a","manifest":"fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"},
               {"id":"gzdoom","ndk":"27.2.12479018","native_dir":"gzdoom-runtime/src/main/jniLibs/arm64-v8a","manifest":"gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"},
-              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"}
+              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
+              {"id":"openq4","ndk":"30.0.16248370","native_dir":"openq4-runtime/src/main/jniLibs/arm64-v8a","manifest":"openq4-runtime/src/main/assets/openq4/oagin-openq4-runtime.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
@@ -284,8 +286,15 @@ jobs:
           test -d "$NATIVE_DIR"
           compgen -G "$NATIVE_DIR/*.so" >/dev/null
           test -s "$ENGINE_MANIFEST"
-          tar --sort=name --owner=0 --group=0 --numeric-owner \
-            -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          if [[ "$ENGINE_ID" == "openq4" ]]; then
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" \
+              openq4-runtime/src/main/java \
+              openq4-runtime/src/main/assets/openq4
+          else
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          fi
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 

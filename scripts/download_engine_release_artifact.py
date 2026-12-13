@@ -64,7 +64,7 @@ ENGINES: dict[str, tuple[str, str]] = {
     ),
     "openjk": (
         "openjk-runtime/src/main/jniLibs/arm64-v8a",
-        "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+        "openjk-runtime/src/main/assets/openjk/oagin-openq4-runtime.json",
     ),
 }
 
@@ -164,7 +164,15 @@ def allowed_file(name: str, native_dir: str, manifest: str) -> bool:
     if name == manifest:
         return True
     prefix = native_dir.rstrip("/") + "/"
-    return name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]
+    native_library = name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]
+    if native_library:
+        return True
+    if native_dir.startswith("openq4-runtime/"):
+        return (
+            name.startswith("openq4-runtime/src/main/java/")
+            or name.startswith("openq4-runtime/src/main/assets/openq4/")
+        )
+    return False
 
 
 def safe_relative(name: str) -> PurePosixPath:
@@ -259,6 +267,26 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         fail(f"Native provenance manifest is invalid: {exc}")
     if not isinstance(metadata, dict):
         fail("Native provenance manifest must be a JSON object.")
+    if native_dir.startswith("openq4-runtime/"):
+        required_java = (
+            root / "openq4-runtime/src/main/java/com/oagin/openq4/OpenQ4Activity.java",
+            root / "openq4-runtime/src/main/java/com/oagin/openq4/RetailData.java",
+            root / "openq4-runtime/src/main/java/com/oagin/openq4/sdl/SDLActivity.java",
+        )
+        for path in required_java:
+            if not path.is_file() or path.stat().st_size == 0:
+                fail(f"openQ4 imported Android Java source is missing: {path}")
+        asset_root = root / "openq4-runtime/src/main/assets"
+        asset_names = metadata.get("engineAssets")
+        asset_hashes = metadata.get("engineAssetSha256")
+        if not isinstance(asset_names, list) or not isinstance(asset_hashes, dict):
+            fail("openQ4 engine asset inventory is missing or malformed.")
+        for name in asset_names:
+            if not isinstance(name, str) or not name or ".." in PurePosixPath(name).parts:
+                fail("openQ4 manifest contains an unsafe support-asset path.")
+            asset = asset_root / name
+            if not asset.is_file() or hashlib.sha256(asset.read_bytes()).hexdigest() != asset_hashes.get(name):
+                fail(f"openQ4 support asset is missing or has a checksum mismatch: {name}")
     print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
 
 

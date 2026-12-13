@@ -73,6 +73,11 @@ ENGINES = {
         "manifest": "src/main/assets/yamagi/oagin-yamagi-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "openQ4 / Quake 4": {
+        "module": "openq4-runtime",
+        "manifest": "src/main/assets/openq4/oagin-openq4-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -94,6 +99,7 @@ SDL_ALIASES = {
     "ioquake3": ("libQ3SL.so", "Q3SL", "com.oagin.ioquake3.sdl"),
     "dhewm3": ("libD3SL.so", "D3SL", "com.oagin.dhewm3.sdl"),
     "Yamagi Quake II": ("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl"),
+    "openQ4 / Quake 4": ("libSDL3.so", "SDL3", "com.oagin.openq4.sdl"),
 }
 
 
@@ -272,7 +278,7 @@ def main() -> int:
         print("FAIL: SDL SONAME declarations or Java/JNI packages are not unique")
         declared_conflict = True
     else:
-        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all eleven runtime modules)")
+        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all integrated runtime modules)")
         declared_conflict = False
 
     collision_names: set[str] = set()

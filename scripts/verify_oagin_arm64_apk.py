@@ -23,6 +23,7 @@ MANIFESTS = {
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    "openQ4 / Quake 4": "openq4-runtime/src/main/assets/openq4/oagin-openq4-runtime.json",
 }
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -36,6 +37,7 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+    "openQ4 / Quake 4": "openq4-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -167,6 +169,31 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
+def verify_openq4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/openq4/OpenQ4Activity;"
+    sdl_activity = "Lcom/oagin/openq4/sdl/SDLActivity;"
+    classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            hierarchy, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking openQ4: {error}")
+        for descriptor, superclass in hierarchy.items():
+            if descriptor in (activity, sdl_activity):
+                if descriptor in classes:
+                    fail("APK defines a duplicate openQ4/SDL class: " + descriptor)
+                classes[descriptor] = superclass
+    if activity not in classes:
+        fail("APK is missing the OAgin openQ4 Android Activity.")
+    if sdl_activity not in classes:
+        fail("APK is missing the relocated openQ4 SDL3 Activity.")
+    if classes[activity] != sdl_activity:
+        fail("OpenQ4 Activity does not directly extend its isolated SDL3 Activity.")
+    if classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Relocated openQ4 SDLActivity does not directly extend android.app.Activity.")
+    print("PASS: OpenQ4 Activity extends only its isolated SDL3 Java host.")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         fail("Usage: verify_oagin_arm64_apk.py path/to/app-debug.apk")
@@ -219,6 +246,8 @@ def main() -> int:
         if not isinstance(asset_hashes, dict):
             fail(f"{engine} engineAssetSha256 inventory is malformed")
         module_asset_root = ROOT / LIBRARY_DIRS[engine].replace("/jniLibs/arm64-v8a", "/assets")
+        manifest_asset = "assets/" + path.relative_to(module_asset_root).as_posix()
+        expected_assets[manifest_asset] = digest(path.read_bytes())
         for asset in asset_items:
             if not isinstance(asset, str) or not asset or asset.startswith("/") or ".." in Path(asset).parts:
                 fail(f"{engine} manifest contains an unsafe engine asset path: {asset!r}")
@@ -242,6 +271,7 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        verify_openq4_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]

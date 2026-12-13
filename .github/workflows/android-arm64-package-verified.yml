@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feat/quake4-openq4-android-arm64]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -30,6 +30,11 @@ on:
       - 'scripts/verify_oagin_arm64_apk.py'
       - 'scripts/publish_github_release.py'
       - 'gzdoom-runtime/**'
+      - 'openq4-runtime/**'
+      - 'scripts/build_openq4_android_arm64.sh'
+      - 'scripts/import_openq4_android_sources.py'
+      - 'scripts/patch_openq4_cxx_identity.py'
+      - 'scripts/verify_openq4_android_runtime.py'
 
 permissions:
   contents: write
@@ -63,7 +68,7 @@ jobs:
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
 
-      - name: Validate ten successful isolated engine run IDs
+      - name: Validate eleven successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -86,6 +91,7 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "openq4": "openq4",
           }
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
@@ -196,7 +202,7 @@ jobs:
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
             app tests scripts tools gradle .github docs third_party \
-            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime openq4-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
@@ -349,6 +355,7 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "openq4": "openq4",
           }
           for engine, key in engines.items():
               run_id = runs.get(key)

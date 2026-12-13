@@ -42,7 +42,7 @@ def main() -> int:
                                  capture_output=True).stdout
         if "libc++_shared.so" in dynamic:
             raise SystemExit("ERROR: stale libc++ reference in " + so.name)
-        soname_match = re.search(r"SONAME.*\\[([^]]+)\\]", dynamic)
+        soname_match = re.search(r"SONAME.*\[([^]]+)\]", dynamic)
         if not soname_match or soname_match.group(1) != so.name:
             raise SystemExit("ERROR: DT_SONAME does not match " + so.name)
         for dep in re.findall(r"Shared library: \[([^]]+)\]", dynamic):

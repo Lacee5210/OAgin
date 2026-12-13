@@ -1,3 +1,3 @@
-engine=openjk
-reason=fix-relocated-hidapi-jni-namespace-verified-lfs-and-cross-platform-elf-checks
-revision=14
+engine=openq4
+reason=integrate-openq4-android-arm64-runtime-as-independent-motor-build
+revision=15
