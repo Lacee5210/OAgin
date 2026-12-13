@@ -5,7 +5,7 @@
 - App package target: 0.5.49 / versionCode 57.
 - Upstream: themuffinator/openQ4 v0.15.0, pinned commit 0fc858e6e7ea771859c122249a255a402f9c6363.
 - Native build: separate NDK 30.0.16248370 ARM64 job. The Quake 4 C++ runtime is renamed to libOQ4Cxx.so and isolated in the :quake4 Android process; the existing eleven verified engine artifacts are reused unchanged.
-- Game data: retail pak001.pk4 through pak022.pk4 are required and staged to a private per-profile directory. Commercial retail data is not bundled.
+- Game data: upstream-required retail pak001.pk4 through pak022.pk4 are staged privately; optional q4base media PK4s (including q4cmp and zpak language packs) are retained, while obsolete game-code PK4s are ignored. Commercial retail data is not bundled.
 - Runtime verification: seven-library inventory, SDL3 namespace/source hashes, complete redistributable overlay checksums, ELF dependency closure and 16 KB PT_LOAD alignment.
 - External mods remain disabled. Multiplayer, renderer, audio, touch controls and gameplay require physical-device validation.
 - Status: implementation and CI wiring are in progress. No Quake 4 native build, combined APK build or 0.5.49 release is claimed complete yet. The 0.5.48 APK remains the latest published package.
