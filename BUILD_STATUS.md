@@ -18,7 +18,7 @@
 - App package target: `0.5.46` / versionCode `54`.
 - Native build policy: reuse previously verified ARM64 per-engine artifacts; do not rebuild successful native engines for this application-layer correction.
 - Clean-source build correction: added an idempotent SDL diagnostics patch after the pinned SDL Java importer, because clean packaging reimports upstream SDL and replaces the checked-in `SDLActivity.java`.
-- APK package verification passed on workflow [49134098515](https://github.com/Lacee5210/OAgin/actions/runs/49134098515), including the 11/11 native engine matrix and 16 KB alignment. The release publish step then failed with `HTTP 408 Request Timeout` while uploading the ~484 MB APK; no file is yet available on the release. The publisher retry patch is being prepared; do not rebuild native engines.
+- APK package verification passed on workflow [49134098515](https://github.com/Lacee5210/OAgin/actions/runs/49134098515), including the 11/11 native engine matrix and 16 KB alignment. The first large APK upload returned HTTP 408; the retry correction then successfully published the 0.5.46 APK and SHA-256 sidecar in workflow [49135622071](https://github.com/Lacee5210/OAgin/actions/runs/49135622071). The 0.5.47 HID JNI issue was discovered afterward from the device log.
 
 ---
 # OAgin 0.5.45 — GZDoom SDL Activity launch fix
