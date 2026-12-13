@@ -137,10 +137,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Prepare isolated Python and CMake environment from the runner's system Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
+          VENV="$RUNNER_TEMP/oagin-arm64-venv"
+          python3 -m venv "$VENV"
+          "$VENV/bin/python" -m pip install --upgrade pip
+          "$VENV/bin/python" -m pip install 'cmake==3.31.6'
+          echo "$VENV/bin" >> "$GITHUB_PATH"
 
       - name: Run project regression suite before native compilation
         shell: bash
@@ -183,8 +190,6 @@ jobs:
           for tool in git curl wget unzip zip python3 java cmake ninja pkg-config; do
             command -v "$tool" >/dev/null 2>&1 || { echo "Missing required host tool: $tool" >&2; exit 1; }
           done
-          python -m pip install --upgrade pip
-          python -m pip install 'cmake==3.31.6'
           git lfs install
           df -h /
 
@@ -225,8 +230,50 @@ jobs:
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
 
-      - name: Upload this engine's native libraries, provenance and build log
+      - name: Pack verified native runtime for durable Release storage
+        id: engine_asset
+        if: success()
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          NATIVE_DIR: ${{ matrix.native_dir }}
+          ENGINE_MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oagin-engine-assets"
+          ARCHIVE="$RUNNER_TEMP/oagin-engine-assets/OAgin-ARM64-${ENGINE_ID}-${GITHUB_RUN_ID}.tar.gz"
+          test -d "$NATIVE_DIR"
+          compgen -G "$NATIVE_DIR/*.so" >/dev/null
+          test -s "$ENGINE_MANIFEST"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+
+      - name: Publish independently verifiable native engine Release asset
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: oagin-engine-${{ matrix.id }}-${{ github.run_id }}
+          name: OAgin native engine ${{ matrix.id }} (run ${{ github.run_id }})
+          body: |
+            Independently built and verified OAgin Android ARM64 native runtime.
+            Engine: ${{ matrix.id }}
+            Source commit: ${{ github.sha }}
+            Workflow run: ${{ github.run_id }}
+            This asset is reused by the APK packaging workflow; native engines are not rebuilt during packaging.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.engine_asset.outputs.archive }}
+            ${{ steps.engine_asset.outputs.archive }}.sha256
+
+      - name: Upload optional Actions artifact (Release asset is authoritative)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: OAgin-ARM64-${{ matrix.id }}
@@ -256,10 +303,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Validate runner system Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
 
       - name: Install Android packaging tools and one NDK for C++ runtime unification
         shell: bash
@@ -300,12 +349,15 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Download this run's ten isolated engine artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: OAgin-ARM64-*
-          path: .
-          merge-multiple: true
+      - name: Restore this run's ten isolated engine Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for engine in chocolate-doom uhexen2 serioussam quakespasm ioquake3 dhewm3 yamagi fteqw gzdoom openjk; do
+            python3 scripts/download_engine_release_artifact.py "$engine" "$GITHUB_RUN_ID"
+          done
 
       - name: Restore previously verified native runtime files
         shell: bash
