@@ -1,3 +1,18 @@
+# OAgin 0.5.48 — SDL 16:9 no-stretch viewport
+
+> The user's 1536x695 landscape screenshots showed Jedi Outcast, Jedi Academy and OpenArena content filling a roughly 2.21:1 SurfaceView. OpenJK and ioquake3 inherited that full-width ratio from their SDL SurfaceView. The new shared OaginGameViewport keeps the Android window full-screen but constrains the SDL layout (SurfaceView + touch HUD) to a centered 16:9 contain rectangle, with black bars instead of image stretching.
+
+- App package target: 0.5.48 / versionCode 56.
+- Scope: Java/UI and clean-source integration only. No C/C++, native library, SONAME, engine manifest or native checksum changes.
+- Affected launches: Jedi Outcast SP, Jedi Academy SP, Jedi Academy MP and OpenArena (ioquake3).
+- Unaffected runtime profiles keep their current full-size SDL view.
+- Clean-source coverage: OpenJK bootstrap reapplies the viewport patch after the pinned SDL import; ioquake3 preparation reapplies it after SDL Java relocation.
+- Native build policy: reuse all eleven currently verified ARM64 engine artefacts; do not rebuild any engine for this task.
+- Build / validation state: pending Python regression, Gradle packaging, combined 11-engine APK verification and 16 KB checks.
+- Physical-device rendering: pending. The 16:9 calculation is regression-tested, but the new APK must still be checked on the target device.
+
+---
+
 # OAgin 0.5.47 — OpenJK HID JNI startup correction
 
 > The user's 2026-12-13 device log identifies the first failing call: HIDDeviceManager.HIDDeviceRegisterCallback() throws UnsatisfiedLinkError in the isolated OpenJK process. Source comparison confirms that Java SDL classes are relocated to com.oagin.openjk.sdl, while the hidapi JNI export macro in SDL2/src/hidapi/android/hid.cpp retained org_libsdl_app. The 0.5.47 correction applies the package rewrite to both SDL JNI source files and adds regression tests for the core and HID callback namespaces.
