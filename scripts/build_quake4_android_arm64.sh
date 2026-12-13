@@ -19,9 +19,11 @@ for tool in git curl sha256sum tar python3 patchelf; do command -v "$tool" >/dev
 python3 -c 'import mesonbuild' >/dev/null 2>&1 || fail "Meson Python module is required."
 command -v ninja >/dev/null 2>&1 || fail "Ninja is required."
 
-NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-READELF="$NDK_BIN/llvm-readelf"
-STRIP="$NDK_BIN/llvm-strip"
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || exit $?
+NDK_BIN="$OAGIN_NDK_BIN"
+READELF="$OAGIN_NDK_READELF"
+STRIP="$NDK_BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
 [[ -x "$READELF" && -x "$STRIP" ]] || fail "NDK r30 host ELF tools are missing."
 
 CACHE="$ROOT/.cache/openq4-v0.15.0"
