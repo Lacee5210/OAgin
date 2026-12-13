@@ -12,11 +12,28 @@ from version_assertions import assert_app_version_contract
 
 
 class OpenJkIntegrationTests(unittest.TestCase):
-    def test_both_jedi_titles_are_catalogued_to_openjk(self):
+    def test_supported_jedi_runtime_titles_are_catalogued_to_openjk(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         self.assertIn('game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk"', catalog)
+
+    def test_jedi_outcast_multiplayer_is_visible_but_not_misrepresented_as_launchable(self):
+        catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
+        registry = (ROOT / 'app/src/main/java/com/oagin/app/engine/EngineRegistry.java').read_text()
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        inspector = (ROOT / 'app/src/main/java/com/oagin/app/catalog/JediGameDataInspector.java').read_text()
+        main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer"', catalog)
+        self.assertIn('"openjk-jko-mp"', catalog)
+        self.assertIn('descriptor("openjk-jko-mp"', registry)
+        self.assertIn('new String[]{"jko-mp"}', registry)
+        self.assertIn('OUTCAST_MP_ID = "jko-mp"', inspector)
+        self.assertIn('addMatch(matches, OUTCAST_MP_ID, group.assets0Path)', inspector)
+        # The real Android OpenJK client remains limited to JK2 SP and Academy SP/MP.
+        self.assertNotIn('"jko-mp"', spec)
+        self.assertIn('engine.supportsGame(game.id)', main)
+        self.assertIn('this game mode has no integrated Android launch target', main)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
