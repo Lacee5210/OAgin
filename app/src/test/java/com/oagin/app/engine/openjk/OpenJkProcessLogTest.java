@@ -108,8 +108,8 @@ public class OpenJkProcessLogTest {
         File root = temporaryFolder.newFolder("snapshot");
         File current = new File(root, OpenJkProcessLog.FILE_NAME);
         File rotated = new File(root, OpenJkProcessLog.FILE_NAME + ".1");
-        Files.write(current.toPath(), "current process event\\n".getBytes(StandardCharsets.UTF_8));
-        Files.write(rotated.toPath(), "previous process event\\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(current.toPath(), "current process event\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(rotated.toPath(), "previous process event\n".getBytes(StandardCharsets.UTF_8));
 
         String snapshot = OpenJkProcessLog.readSnapshot(current, rotated, OpenJkProcessLog.MAX_LOG_BYTES);
 
