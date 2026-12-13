@@ -661,7 +661,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
 
         self.assertIn('FILE_NAME = "oagin-process.log"', logger)
-        self.assertIn('FileChannel.lock()', logger)
+        self.assertIn('FileLock ignored = channel.lock()', logger)
         self.assertIn('MAX_LOG_BYTES = 2L * 1024L * 1024L', logger)
         self.assertIn('EXTRA_LOG_FILE = "oagin.openjk.log_file"', spec)
         self.assertIn('OpenJkProcessLog.inGameRoot(plan.gameRoot)', adapter)
