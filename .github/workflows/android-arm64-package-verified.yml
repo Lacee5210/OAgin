@@ -110,7 +110,11 @@ jobs:
           git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
           trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
-          git fetch --prune --no-tags origin "+$GITHUB_REF:$GITHUB_REF"
+          case "$GITHUB_REF" in
+            refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
+            *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
+          esac
+          git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
             app tests scripts tools gradle .github docs third_party \
@@ -124,7 +128,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git reset --hard "$GITHUB_SHA"
           git lfs install --local
-          git lfs fetch origin "$GITHUB_REF"
+          git lfs fetch origin "$remote_ref"
           git lfs checkout
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
