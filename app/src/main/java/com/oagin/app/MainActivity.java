@@ -2385,8 +2385,7 @@ public class MainActivity extends Activity {
                 .append("Exported: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US)
                         .format(new java.util.Date())).append("\n")
                 .append("Note: Android Activity acceptance does not prove that native gameplay reached the game menu.\n");
-        appendDiagnosticFile(output, "Previous OAgin process log", entry.rotatedProcessLog, 2L * 1024L * 1024L);
-        appendDiagnosticFile(output, "Current OAgin process log", entry.processLog, 2L * 1024L * 1024L);
+        appendOpenJkProcessLogs(output, entry.rotatedProcessLog, entry.processLog);
         appendDiagnosticFile(output, "Native OpenJK qconsole.log", entry.nativeConsoleLog, 4L * 1024L * 1024L);
         pendingLogExportContent = output.toString();
 
@@ -2400,16 +2399,34 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, REQ_LOG_EXPORT);
     }
 
-    private void appendDiagnosticFile(StringBuilder output, String label, File source, long maxBytes) {
-        output.append("\n\n================ ").append(label).append(" ================\n");
-        if (source == null || !source.isFile()) {
-            output.append("[File not created by this run.]\n");
+    private void appendOpenJkProcessLogs(StringBuilder output, File rotated, File current) {
+        output.append("\n\n================ OAgin process logs (locked snapshot) ================\n");
+        if (current == null) {
+            output.append("[Current OAgin process log path is unavailable.]\n");
             return;
         }
-        File lockPath = new File(source.getParentFile(), source.getName() + ".lock");
+        File lockPath = new File(current.getParentFile(), current.getName() + ".lock");
         try (RandomAccessFile lockAccess = new RandomAccessFile(lockPath, "rw");
-             FileLock ignored = lockAccess.getChannel().lock();
-             RandomAccessFile input = new RandomAccessFile(source, "r")) {
+             FileLock ignored = lockAccess.getChannel().lock()) {
+            appendDiagnosticFileContents(output, "Previous OAgin process log", rotated, 2L * 1024L * 1024L);
+            appendDiagnosticFileContents(output, "Current OAgin process log", current, 2L * 1024L * 1024L);
+        } catch (IOException | RuntimeException e) {
+            output.append("[Could not obtain a consistent OAgin process-log snapshot: ")
+                    .append(safeError(e.getMessage())).append("]\n");
+        }
+    }
+
+    private void appendDiagnosticFile(StringBuilder output, String label, File source, long maxBytes) {
+        output.append("\n\n================ ").append(label).append(" ================\n");
+        appendDiagnosticFileContents(output, label, source, maxBytes);
+    }
+
+    private void appendDiagnosticFileContents(StringBuilder output, String label, File source, long maxBytes) {
+        if (source == null || !source.isFile()) {
+            output.append("[File not created by this run: ").append(label).append(".]\n");
+            return;
+        }
+        try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
             long length = input.length();
             long start = Math.max(0L, length - maxBytes);
             if (start > 0) {
@@ -2426,27 +2443,8 @@ public class MainActivity extends Activity {
                 output.append(new String(buffer, 0, count, StandardCharsets.UTF_8));
                 remaining -= count;
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException e) {
             output.append("[Could not read log: ").append(safeError(e.getMessage())).append("]\n");
-        }
-    }
-
-    private void beginProfileExport(String profileId) {
-        try {
-            pendingExportProfileJson = mods.exportProfile(profileId);
-            JSONObject profile = mods.profile(profileId);
-            String profileName = profile == null ? "profile" : profile.optString("name", "profile");
-            String safeName = profileName.replaceAll("[^A-Za-z0-9._-]", "_");
-            if (safeName.isEmpty()) safeName = "profile";
-            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("application/json");
-            intent.putExtra(Intent.EXTRA_TITLE, "OAgin_" + safeName + ".oagin-profile.json");
-            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            startActivityForResult(intent, REQ_PROFILE_EXPORT);
-        } catch (JSONException e) {
-            pendingExportProfileJson = null;
-            toast("Profile export failed: " + safeError(e.getMessage()));
         }
     }
 
