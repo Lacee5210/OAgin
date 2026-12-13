@@ -30,8 +30,8 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn('data["nativeLibrarySha256"] = hashes', verifier)
         self.assertIn("sorted(hashes) != expected", verifier)
         import_step = workflow.index("name: Prepare OpenJK and GZDoom Android host sources (no native compilation)")
-        restore_step = workflow.index("name: Restore ten independently built ARM64 engine artifacts")
-        matrix_step = workflow.index("name: Unify libc++ and verify full eleven-engine matrix")
+        restore_step = workflow.index("name: Restore eleven independently built ARM64 engine artifacts")
+        matrix_step = workflow.index("name: Unify libc++ and verify full twelve-engine matrix")
         attest_step = workflow.index("name: Attest complete ARM64 native-library SHA-256 inventories")
         assemble_step = workflow.index("name: Assemble combined ARM64 debug APK")
         self.assertLess(import_step, restore_step)
@@ -109,7 +109,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         )
         for module in ("fteqw-runtime", "gzdoom-runtime", "openjk-runtime"):
             self.assertNotIn(f"restore_previous_runtime {module} ", restore_step)
-        # Ten independently built engine payloads are restored from their own run IDs;
+        # Eleven independently built engine payloads are restored from their own run IDs;
         # the previous diagnostic artifact is used only for Xash3D.
         restore_engines = workflow.split(
             "name: Restore ten independently built ARM64 engine artifacts", 1
