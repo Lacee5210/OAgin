@@ -42,6 +42,7 @@ import com.oagin.app.engine.xash3d.Xash3dLaunchPlan;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkLaunchPlan;
 import com.oagin.app.engine.openjk.OpenJkGameDataStager;
+import com.oagin.app.engine.openjk.OpenJkProfileDataStore;
 import com.oagin.app.engine.openjk.OpenJkRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkRuntimeStatus;
 import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeAdapter;
@@ -1293,70 +1294,79 @@ public class MainActivity extends Activity {
             }
         }
 
-        GameDetectionResult detection = detectionResults.get(game.id);
-        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
-            toast("No unambiguous Jedi game-data signature was detected. Import the full GameData folder and scan again.");
-            return;
-        }
-        StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
-        if (gameSource == null || gameSource.uri == null) {
-            toast("The detected Jedi assets0.pk3 cannot be opened. Re-import the game folder.");
-            return;
-        }
-        String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
-        if (sourcePath == null || !sourcePath.substring(sourcePath.lastIndexOf('/') + 1)
-                .equalsIgnoreCase("assets0.pk3")) {
-            toast("The detected Jedi game-data marker is not the required assets0.pk3 archive.");
-            return;
-        }
-        // Preserve the complete tree rooted at the detected assets0.pk3 parent.
-        // The parent may have any name, but OpenJK always expects it beneath private base/.
-        List<OpenJkGameDataStager.SourceFile<StorageRepository.FileEntry>> sourceFiles = new ArrayList<>();
-        for (StorageRepository.FileEntry entry : scannedFiles) {
-            if (entry == null || entry.directory || entry.uri == null) continue;
-            sourceFiles.add(new OpenJkGameDataStager.SourceFile<>(
-                    entry.name, entry.relativePath, entry));
-        }
-
-        final List<OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry>> selectedFiles;
-        try {
-            selectedFiles = OpenJkGameDataStager.selectFiles(sourcePath, sourceFiles);
-        } catch (IOException stagingError) {
-            toast("Jedi game-data staging failed: " + safeError(stagingError.getMessage()));
-            return;
-        }
-
+        // Source import is only a first-run fallback. A profile that already has
+        // private base/ data must be launched from that directory without copying
+        // or overwriting files from the SAF source again.
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
-        for (OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry> selected : selectedFiles) {
-            StorageRepository.FileEntry source = selected.source;
-            stageEntries.add(new StorageRepository.FileEntry(
-                    source.name, selected.stagedRelativePath, source.uri, false));
+        String sourceFailure = "No Jedi title/base/assets0.pk3 folder was detected. Select the full Jedi Knight II or Jedi Academy installation folder.";
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty()) {
+            StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
+            if (gameSource == null || gameSource.uri == null) {
+                sourceFailure = "The detected Jedi assets0.pk3 cannot be opened. Re-select the full game folder.";
+            } else {
+                String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
+                List<OpenJkGameDataStager.SourceFile<StorageRepository.FileEntry>> sourceFiles = new ArrayList<>();
+                for (StorageRepository.FileEntry entry : scannedFiles) {
+                    if (entry == null || entry.directory || entry.uri == null) continue;
+                    sourceFiles.add(new OpenJkGameDataStager.SourceFile<>(
+                            entry.name, entry.relativePath, entry));
+                }
+                try {
+                    List<OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry>> selectedFiles =
+                            OpenJkGameDataStager.selectFiles(sourcePath, sourceFiles);
+                    for (OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry> selected : selectedFiles) {
+                        StorageRepository.FileEntry source = selected.source;
+                        stageEntries.add(new StorageRepository.FileEntry(
+                                source.name, selected.stagedRelativePath, source.uri, false));
+                    }
+                    if (stageEntries.isEmpty()) {
+                        sourceFailure = "The detected base/ directory does not contain any readable game files.";
+                    } else {
+                        Log.i("OAgin.Launch", "OpenJK first-import candidate contains " + stageEntries.size()
+                                + " files beneath " + sourcePath);
+                    }
+                } catch (IOException stagingError) {
+                    sourceFailure = safeError(stagingError.getMessage());
+                }
+            }
         }
-        Log.i("OAgin.Launch", "OpenJK staging selected " + stageEntries.size()
-                + " files from the complete data subtree rooted at " + sourcePath);
+        final String stageFailure = sourceFailure;
 
         toast("Preparing Jedi Knight game data for OpenJK…");
         executor.execute(() -> {
             java.io.File session = null;
+            OpenJkProfileDataStore.Layout layout = null;
             String failure = null;
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "openjk", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
-                java.io.File gameRoot = new java.io.File(session, "game-incoming");
-                java.io.File primary = new java.io.File(gameRoot, "base/assets0.pk3");
-                EngineLaunchRequest request = new EngineLaunchRequest("openjk", game.id, gameRoot,
-                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                layout = OpenJkProfileDataStore.resolve(session);
+
+                if (layout.baseDirectoryExisted) {
+                    Log.i("OAgin.Launch", "Reusing existing OpenJK base/ directory: "
+                            + layout.baseDirectory.getAbsolutePath() + " (read-only staging path selection).");
+                } else {
+                    if (stageEntries.isEmpty()) throw new IOException(stageFailure);
+                    com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                    Log.i("OAgin.Launch", "Created profile-private OpenJK base/ directory and imported "
+                            + stageEntries.size() + " files.");
+                }
+
+                java.io.File primary = new java.io.File(layout.baseDirectory, "assets0.pk3");
+                EngineLaunchRequest request = new EngineLaunchRequest("openjk", game.id,
+                        layout.gameRootDirectory, primary, Collections.emptyList(),
+                        profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
-                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
+                Log.e("OAgin.Launch", "Game-data reuse/import or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
+                // Never delete game-incoming/: it may contain a previous valid Jedi installation.
+                if (layout != null && !layout.baseDirectoryExisted) {
+                    try { OpenJkProfileDataStore.removeEmptyCreatedDirectories(layout); }
+                    catch (IOException cleanupError) { failure += " (empty first-import directory cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -1364,13 +1374,12 @@ public class MainActivity extends Activity {
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "OpenJK Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("OpenJK launch request accepted by Android; native gameplay has not yet been confirmed.");
-                }
-                else showLaunchFailureDialog("OpenJK", launchFailure);
+                } else showLaunchFailureDialog("OpenJK", launchFailure);
             });
         });
     }
 
-    private static String xashGameDirectoryName(String gameId) {
+        private static String xashGameDirectoryName(String gameId) {
         if ("half-life".equals(gameId)) return "valve";
         if ("half-life-opfor".equals(gameId)) return "gearbox";
         if ("half-life-blueshift".equals(gameId)) return "bshift";
@@ -2423,12 +2432,11 @@ public class MainActivity extends Activity {
                 else regularFiles++;
             }
 
-            // Read the PK3 central directories, not the containing folder names.
-            // The original 165-byte retail product-id key is validated inside
-            // assets0.pk3 (Outcast) or assets2.pk3 (Academy), not inferred from a folder name.
-            // This ZIP inspection stays on the existing background executor.
+            // Restore the original folder-based contract: Jedi title directories
+            // identify Outcast/Academy, and assets0.pk3 must be beneath their base/ folder.
+            // The scan does not open or decompress the commercial PK3 archives.
             JediGameDataInspector.Result jediResult =
-                    JediGameDataInspector.inspect(getContentResolver(), files);
+                    JediGameDataInspector.inspect(null, files);
             List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
             Map<String, String> detected = GameCatalog.detectFromResults(detailed);
             Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();

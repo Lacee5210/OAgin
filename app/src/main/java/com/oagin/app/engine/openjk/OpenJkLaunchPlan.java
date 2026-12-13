@@ -53,19 +53,22 @@ public final class OpenJkLaunchPlan {
             throw new IOException("The launch request is not assigned to OpenJK.");
         }
         OpenJkLaunchPlan template = forGame(request.gameId);
-        if (request.gameDirectory == null || !request.gameDirectory.isDirectory()) {
-            throw new IOException("The private OpenJK game-data directory is missing.");
+        if (request.gameDirectory == null || !"game-incoming".equals(request.gameDirectory.getName())) {
+            throw new IOException("OpenJK game data must use the private game-incoming directory.");
         }
         if (request.enabledMods != null && !request.enabledMods.isEmpty()) {
             throw new IOException("OpenJK archive mods are disabled until the Android filesystem and fs_game integration is completed.");
         }
 
-        File root = request.gameDirectory.getCanonicalFile();
-        // OAgin's launch importer always stages the game below a profile-owned game-incoming directory.
-        if (!"game-incoming".equals(root.getName())) {
-            throw new IOException("OpenJK game data must be staged in the private game-incoming directory.");
+        // Resolve/create the profile layout without deleting or overwriting existing base/ files.
+        File requestedRoot = request.gameDirectory.getCanonicalFile();
+        File session = requestedRoot.getParentFile();
+        OpenJkProfileDataStore.Layout layout = OpenJkProfileDataStore.resolve(session);
+        File root = layout.gameRootDirectory.getCanonicalFile();
+        if (!root.equals(requestedRoot)) {
+            throw new IOException("OpenJK game data path does not match the selected private profile.");
         }
-        File base = new File(root, "base").getCanonicalFile();
+        File base = layout.baseDirectory.getCanonicalFile();
         requireChildDirectory(root, base, "base");
         File assets0 = new File(base, "assets0.pk3").getCanonicalFile();
         if (!isInside(assets0, base) || !assets0.isFile() || assets0.length() < 22) {

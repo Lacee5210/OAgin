@@ -9,13 +9,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Builds a safe, folder-name-independent OpenJK staging set from the complete
- * directory tree containing the detected assets0.pk3 package.
+ * Builds a safe staging set from the complete source base/ directory.
  *
- * The original importer retained every descendant below base/. The 0.5.40
- * folder-independent importer accidentally narrowed this to direct siblings,
- * dropping nested files. This helper restores the complete subtree while
- * always mapping its root to OpenJK's required private base/ directory.
+ * The legacy title-folder contract requires assets0.pk3 directly inside base/.
+ * The complete base subtree is imported once into profile-private base/ and
+ * reused on later launches without clearing or recopying existing files.
  */
 public final class OpenJkGameDataStager {
     private static final String DESTINATION_ROOT = "game-incoming/base/";
@@ -61,8 +59,14 @@ public final class OpenJkGameDataStager {
         if (!"assets0.pk3".equalsIgnoreCase(markerName)) {
             throw new IOException("The OpenJK staging marker must be assets0.pk3.");
         }
+        int sourceDirectorySlash = sourceDirectory.lastIndexOf('/');
+        String sourceDirectoryName = sourceDirectorySlash < 0
+                ? sourceDirectory : sourceDirectory.substring(sourceDirectorySlash + 1);
+        if (!"base".equalsIgnoreCase(sourceDirectoryName)) {
+            throw new IOException("The detected Jedi assets0.pk3 must be directly inside the game's base/ directory.");
+        }
 
-        String sourcePrefix = sourceDirectory.isEmpty() ? "" : sourceDirectory + "/";
+        String sourcePrefix = sourceDirectory + "/";
         Set<String> seen = new HashSet<>();
         List<StagedFile<T>> staged = new ArrayList<>();
         boolean primaryIncluded = false;
