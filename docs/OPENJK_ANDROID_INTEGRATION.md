@@ -23,7 +23,7 @@ The OpenJK integration has moved beyond the original launcher adapter: the bundl
 - OAgin catalog and runtime adapter: integrated.
 - Jedi Outcast and Jedi Academy SP variants: separate native CMake targets and launch library lists.
 - Android Java host: a non-exported `OpenJkActivity` validation gate starts `OpenJkSdlActivity`, which extends SDL2 `SDLActivity` relocated to the private `com.oagin.openjk.sdl` package to avoid the Xash3D module placeholder collision.
-- SDL2 JNI registration: `SDL_android.c` is patched to register the relocated Java package; Java package relocation without this native change is rejected.
+- SDL2 JNI registration: both `SDL_android.c` and `hidapi/android/hid.cpp` are patched to use the relocated `com.oagin.openjk.sdl` namespace; regression tests reject stale `org_libsdl_app` prefixes.
 - Native loader: the main engine SONAME and the dynamically loaded game/renderer modules support modern uncompressed-in-APK native library packaging.
 - APK DEX verifier: checks the relocated SDL class and both OpenJK Activities.
 - Touch control overlay: implemented as an initial input layer; actual control feel and key mapping still require device testing.
