@@ -10,7 +10,7 @@ import argparse
 import json
 import struct
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
@@ -172,6 +172,10 @@ def inspect_resource_stream(stream: BinaryIO, file_size: int) -> ResourceContain
 
 def inspect_resource_file(path: Path) -> ResourceContainer:
     try:
+        if path.is_symlink():
+            raise ResourceFormatError(f"symbolic links are not allowed: {path}")
+        if not path.is_file():
+            raise ResourceFormatError(f"not a regular file: {path}")
         file_size = path.stat().st_size
         with path.open("rb") as stream:
             return inspect_resource_stream(stream, file_size)
