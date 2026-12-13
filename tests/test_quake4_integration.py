@@ -32,7 +32,7 @@ class Quake4IntegrationTests(unittest.TestCase):
 
     def test_quake4_retail_data_contract_requires_all_22_packages_and_no_external_mods(self):
         spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
-        plan = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4LaunchPlan.java")
+        plan = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4LaunchPlan.java")
         self.assertIn("for (int i = 1; i <= 22; i++)", spec)
         self.assertIn('"pak001.pk4"', plan)
         self.assertIn("REQUIRED_RETAIL_PACKAGES", plan)
@@ -55,7 +55,7 @@ class Quake4IntegrationTests(unittest.TestCase):
     def test_quake4_native_host_isolated_and_fails_closed_until_provenance_is_verified(self):
         manifest = self.read("quake4-runtime/src/main/AndroidManifest.xml")
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
-        status = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeStatus.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
         spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
         self.assertIn('android:process=":quake4"', manifest)
         self.assertIn('android:exported="false"', manifest)
