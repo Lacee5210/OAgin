@@ -61,6 +61,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("com.oagin.quake4.sdl.SDLActivity", host)
         self.assertIn('new String[]{"OQ4Cxx", "SDL3", "quake4"}', host)
         self.assertIn("OPENQ4_CONTENT_ROOT", host)
+        self.assertIn("public float[] getTouchSetup() { return null; }", host)
         self.assertIn("Quake4RuntimeSpec.REQUIRED_NATIVE_LIBRARIES", status)
         self.assertIn("native16kAligned", status)
         self.assertIn("nativeLibrariesPackagedVerified", status)
