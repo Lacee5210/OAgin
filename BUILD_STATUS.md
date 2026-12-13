@@ -39,7 +39,7 @@ This is Java/Android diagnostics work plus launch arguments. No native game engi
 
 ## Validation status
 
-Automated source-contract tests passed: **292 Python tests, 2 skipped**, plus shell syntax checks in PR workflow [49112194603](https://github.com/Lacee5210/OAgin/actions/runs/49112194603). The package workflow [49112194602](https://github.com/Lacee5210/OAgin/actions/runs/49112194602) is now restoring the previously verified engine artefacts and will run the Gradle/JVM log tests, assemble the APK and verify the ARM64 package. No native engine is rebuilt. No device launch or gameplay validation is claimed at this point.
+Automated source-contract tests passed: **292 Python tests, 2 skipped**, plus shell syntax checks in PR workflow [49112950779](https://github.com/Lacee5210/OAgin/actions/runs/49112950779). The package workflow [49112194602](https://github.com/Lacee5210/OAgin/actions/runs/49112194602) is now restoring the previously verified engine artefacts and will run the Gradle/JVM log tests, assemble the APK and verify the ARM64 package. No native engine is rebuilt. No device launch or gameplay validation is claimed at this point.
 
 ---
 
