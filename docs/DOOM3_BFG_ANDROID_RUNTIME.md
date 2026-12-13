@@ -66,6 +66,18 @@ The Activity remains OAgin-owned. It must not import or launch the upstream idTe
 
 The Q3E native loader is a reference implementation for the engine interface, not a complete OAgin integration. Its Java package, callback class, JNI method names and native symbol references must be relocated together. OAgin must use a unique BFG loader basename and package namespace; do not copy the default `com.n0n3m4.q3e` class tree unmodified into the APK.
 
+### Q3E callback contract that must be adapted
+
+The inspected `q3e.c` does not only call a single start function. During callback-object registration it resolves methods by name and JNI signature, including:
+
+- audio: `init(int)`, `writeAudio(ByteBuffer,int,int)`, `writeAudio_array(byte[],int,int)`;
+- runtime state/input: `setState(int)`, `PullEvent(int)`, `GrabMouse(boolean)`, `SetupSmoothJoystick(boolean)`, `ShowCursor(boolean)`;
+- Android services: `CopyToClipboard(String)`, `GetClipboardText()`, `ShowToast(String)`, `OpenVKB()`, `CloseVKB()`, `OpenURL(String)`, `OpenDialog(String,String,String[])`, `Finish()`, `Backtrace(int,int,int,int,String[])`, `CopyDLLToCache(String,String)`.
+
+The Java `Q3EJNI` class separately exposes native initialization, surface, key/analog/mouse/text events, pause/resume, shutdown and thread-control methods, and currently loads `q3eloader`. Any reduced OAgin host must either implement the complete callback contract or patch the native bridge so that unused callbacks are not looked up or invoked. Missing a looked-up method can fail JNI initialization before the game reaches its menu.
+
+Prefer an OAgin-owned callback interface and a uniquely named native loader (for example, an OAgin-specific BFG loader DSO) over importing the full idTech4A++ launcher/UI. Add a regression test that compares every native `GetMethodID` lookup with the Java callback declaration and checks that no old `com.n0n3m4.q3e` JNI symbol or DEX class remains in the final APK.
+
 Keep the BFG native engine in its own process. This reduces process-global renderer/audio state conflicts with the original DOOM 3, Quake 4 and other engines. Android still packages all same-ABI shared libraries into one APK namespace, so every final `DT_SONAME` and `DT_NEEDED` edge must be checked for collisions.
 
 ## CMake and native build strategy
