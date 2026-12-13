@@ -31,10 +31,13 @@ This is an app-side Java/storage correction. The OpenJK C/C++ source, its prebui
 
 ## Validation status
 
-- Added JVM tests for legacy title-folder identification, required base/ placement, full subtree staging, first-time directory creation, existing directory reuse and cleanup limited to newly created empty directories.
-- Added Python source-contract tests that reject any OpenJK launch path which clears game-incoming/.
-- Android Gradle/JVM tests and 0.5.43 APK packaging are pending CI.
-- Physical-device launch/gameplay validation remains separate and is not claimed by a successful APK build.
+- Python regression suite: **290 passed, 2 skipped** on main workflow [49108982728](https://github.com/Lacee5210/OAgin/actions/runs/49108982728).
+- Android package workflow [49108982718](https://github.com/Lacee5210/OAgin/actions/runs/49108982718): **passed**. Gradle `:app:testDebugUnitTest` and `:app:assembleDebug` completed successfully, including the Jedi folder/staging/profile-store/launch-plan JVM tests.
+- All eleven independently built ARM64 engine artefacts passed the runtime manifest, ELF/dependency, SHA-256 and 16 KB alignment audit. The workflow reuses these verified artefacts; it does not rebuild the native game engines.
+- APK native-library verification, 16 KB ZIP alignment and publication passed.
+- Published release: [OAgin 0.5.43](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.43).
+- APK: [OAgin-v0.5.43-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.43/OAgin-v0.5.43-Android-ARM64-debug.apk), 483,598,193 bytes; SHA-256: `469c9ffef64c51f1dd706a51f7bf4bdef2ae2ee73a2667b8d78ba02e63ce9600`.
+- Physical-device launch/gameplay validation is still pending. A successful Gradle build, APK audit or release publication does not prove that Outcast or Academy reaches gameplay on the target Android device.
 
 ---
 
