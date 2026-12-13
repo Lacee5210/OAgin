@@ -94,6 +94,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("com.oagin.quake4.sdl", builder)
         self.assertIn("libOQ4Cxx.so", builder)
         self.assertIn("libOQ4OpenAL.so", builder)
+        self.assertIn('"libgame-mp_arm64.so", "libOQ4OpenAL.so"', builder)
+        self.assertNotIn('"libgame-mp_arm64.so", "libopenal.so"', builder)
         self.assertIn("patchelf --replace-needed libc++_shared.so libOQ4Cxx.so", builder)
         self.assertIn("patchelf --replace-needed libopenal.so libOQ4OpenAL.so", builder)
         self.assertIn('"libgame-mp_arm64.so", "libOQ4OpenAL.so"', verifier)
