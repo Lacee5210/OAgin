@@ -274,9 +274,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_sdl_host_preloads_the_correct_engine_and_dynamic_modules_per_game(self):
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
-        self.assertIn('new String[] {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"}', host)
-        self.assertIn('new String[] {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"}', host)
-        self.assertIn('new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"}', host)
+        self.assertIn('String[] libraries = {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"};', host)
+        self.assertIn('String[] libraries = {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"};', host)
+        self.assertIn('String[] libraries = {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"};', host)
+        self.assertIn('Selected Jedi Outcast single-player library set:', host)
+        self.assertIn('Selected Jedi Academy single-player library set:', host)
+        self.assertIn('Selected Jedi Academy multiplayer library set:', host)
         self.assertIn('System.mapLibraryName(libraries[libraries.length - 1])', host)
         for library in ('libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so',
                         'libopenjk_sp.so', 'libjospgame.so', 'librdjosp-vanilla.so',
