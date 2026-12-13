@@ -71,6 +71,60 @@ public final class OpenJkProcessLog {
         }
     }
 
+    /**
+     * Reads the current and rotated files while holding the same in-process and
+     * cross-process locks used by write(). This keeps rotation from splitting an export.
+     */
+    public static String readSnapshot(File current, File rotated, long maxBytesPerFile) throws IOException {
+        if (current == null) throw new IOException("Current process-log path is unavailable.");
+        if (maxBytesPerFile < 0) throw new IOException("Snapshot size limit must not be negative.");
+        synchronized (PROCESS_LOCK) {
+            File parent = current.getAbsoluteFile().getParentFile();
+            if (parent == null || (!parent.isDirectory() && !parent.mkdirs())) {
+                throw new IOException("Could not create the process-log directory.");
+            }
+            File lockPath = new File(parent, current.getName() + ".lock");
+            try (RandomAccessFile lockAccess = new RandomAccessFile(lockPath, "rw")) {
+                FileChannel channel = lockAccess.getChannel();
+                try (FileLock ignored = channel.lock()) {
+                    StringBuilder snapshot = new StringBuilder();
+                    appendSnapshotFile(snapshot, "Previous OAgin process log", rotated, maxBytesPerFile);
+                    appendSnapshotFile(snapshot, "Current OAgin process log", current, maxBytesPerFile);
+                    return snapshot.toString();
+                }
+            } catch (RuntimeException failure) {
+                throw new IOException("Could not obtain a consistent OAgin process-log snapshot.", failure);
+            }
+        }
+    }
+
+    private static void appendSnapshotFile(StringBuilder snapshot, String label,
+                                           File source, long maxBytes) throws IOException {
+        snapshot.append("\\n\\n================ ").append(label).append(" ================\\n");
+        if (source == null || !source.isFile()) {
+            snapshot.append("[File not created by this run.]\\n");
+            return;
+        }
+        try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
+            long length = input.length();
+            long start = Math.max(0L, length - maxBytes);
+            if (start > 0) {
+                snapshot.append("[Earlier bytes omitted; showing the most recent ")
+                        .append(maxBytes).append(" bytes.]\\n");
+            }
+            input.seek(start);
+            byte[] buffer = new byte[8192];
+            long remaining = length - start;
+            while (remaining > 0) {
+                int count = input.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+                if (count < 0) break;
+                if (count == 0) continue;
+                snapshot.append(new String(buffer, 0, count, StandardCharsets.UTF_8));
+                remaining -= count;
+            }
+        }
+    }
+
     private static boolean rotateIfNeeded(File destination) {
         if (!destination.isFile() || destination.length() < MAX_LOG_BYTES) return true;
         File previous = new File(destination.getParentFile(), destination.getName() + ".1");
