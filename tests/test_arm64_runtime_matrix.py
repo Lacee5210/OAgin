@@ -276,6 +276,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 manifest_path = module_root / engine_spec['manifest']
                 manifest_path.parent.mkdir(parents=True)
                 source_manifest = ROOT / engine_spec['module'] / engine_spec['manifest']
+                # Quake 4 is built in a separate job; source-only regression fixtures
+                # must still exercise the collision check before that artifact exists.
+                if engine == 'Quake 4' and not source_manifest.is_file():
+                    continue
                 shutil.copyfile(source_manifest, manifest_path)
                 (module_root / engine_spec['library_dir']).mkdir(parents=True)
             fte_manifest_path = root / module.ENGINES['FTEQW']['module'] / module.ENGINES['FTEQW']['manifest']
