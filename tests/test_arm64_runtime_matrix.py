@@ -151,7 +151,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     self.assertNotIn(f'restore_previous_runtime {module} ', source)
                 self.assertIn('scripts/download_engine_release_artifact.py', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
-        self.assertIn('Restore ten independently built ARM64 engine artifacts', package_workflow)
+        self.assertIn('Restore eleven independently built ARM64 engine artifacts', package_workflow)
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
@@ -194,14 +194,14 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_requires_all_eleven_engines(self):
+    def test_strict_matrix_audit_requires_all_twelve_engines(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/11'.format(11 if require_native else 0), result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(12 if require_native else 0), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
