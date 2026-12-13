@@ -95,6 +95,7 @@ public final class Quake4RuntimeStatus {
             }
             if (manifest.optBoolean("nativeBuildCompleted", false) && manifest.optBoolean("nativeLibrariesPackagedVerified", false)) {
                 verifyNativeLibraries(context, manifest, errors);
+                verifyEngineAssets(context, manifest, errors);
             }
             if (!manifest.optBoolean("androidDeviceSmokeTested", false)) {
                 notices.add("Physical Android GLES3, audio, SP/MP and touch-control smoke testing has not been recorded.");
@@ -136,6 +137,44 @@ public final class Quake4RuntimeStatus {
         Set<String> actual = new HashSet<>();
         for (int i = 0; i < array.length(); i++) if (!actual.add(array.optString(i, ""))) return false;
         return actual.equals(new HashSet<>(expected));
+    }
+
+    private static void verifyEngineAssets(Context context, JSONObject manifest, List<String> errors) {
+        JSONArray assets = manifest.optJSONArray("engineAssets");
+        JSONObject hashes = manifest.optJSONObject("engineAssetSha256");
+        if (assets == null || assets.length() == 0 || hashes == null || hashes.length() != assets.length()) {
+            errors.add("Quake 4 runtime asset SHA-256 inventory is incomplete.");
+            return;
+        }
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < assets.length(); i++) {
+            String name = assets.optString(i, "");
+            if (name.isEmpty() || !name.matches("[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")) {
+                errors.add("Quake 4 runtime asset manifest contains an unsafe path.");
+                continue;
+            }
+            boolean safe = true;
+            for (String part : name.split("/")) {
+                if (".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) safe = false;
+            }
+            if (!safe || !seen.add(name)) {
+                errors.add("Quake 4 runtime asset manifest contains an unsafe or duplicate path: " + name);
+                continue;
+            }
+            String expected = hashes.optString(name, "");
+            if (!expected.matches("(?i)[0-9a-f]{64}")) {
+                errors.add("Quake 4 runtime asset has no valid SHA-256: " + name);
+                continue;
+            }
+            try (InputStream input = context.getAssets().open(name, android.content.res.AssetManager.ACCESS_STREAMING)) {
+                String actual = sha256(input);
+                if (!expected.equalsIgnoreCase(actual)) {
+                    errors.add("Quake 4 runtime asset SHA-256 mismatch: " + name);
+                }
+            } catch (IOException failure) {
+                errors.add("Quake 4 runtime asset is missing or unreadable: " + name);
+            }
+        }
     }
 
     private static void verifyNativeLibraries(Context context, JSONObject manifest, List<String> errors) {
