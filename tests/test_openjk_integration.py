@@ -49,6 +49,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertLess(gate.index('validate(getIntent())'), gate.index('startActivity(nativeHost)'))
         self.assertIn('extends SDLActivity', host)
 
+    def test_openjk_launch_gate_and_sdl_host_emit_diagnostic_startup_markers(self):
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('OAgin.OpenJK', gate)
+        self.assertIn('Launch gate received gameId=', gate)
+        self.assertIn('Validated request forwarded to OpenJkSdlActivity', gate)
+        self.assertIn('Could not start OpenJkSdlActivity', gate)
+        self.assertIn('SDL Activity onCreate entered', host)
+        self.assertIn('brokenLibraries=', host)
+        self.assertIn('SDL main object resolution:', host)
+        self.assertIn('SDL Activity resumed;', host)
+
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         self.assertFalse(manifest['nativeBuildCompleted'])
