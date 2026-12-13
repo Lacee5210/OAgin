@@ -17,8 +17,10 @@ public class JediGameDataInspectorTest {
             JediGameDataInspector.Result result = JediGameDataInspector.classify(Collections.singletonList(
                     marker(folder + "/base/assets0.pk3", "assets0.pk3", true, "jko", null)));
             assertEquals(Status.DETECTED, result.statusFor("jko"));
+            assertEquals(Status.DETECTED, result.statusFor("jko-mp"));
             assertEquals(Status.NOT_DETECTED, result.statusFor("jka"));
             assertTrue(result.matchesFor("jko").get(0).endsWith("assets0.pk3"));
+            assertTrue(result.noteFor("jko-mp").contains("catalog-only"));
         }
     }
 
