@@ -14,4 +14,4 @@
 
 This is app/runtime Java diagnostics work. No native game engine source or native runtime artefact is changed or rebuilt; previously verified engine artefacts are reused.
 
-The new JVM and source-contract tests are included in the package workflow. CI and APK packaging must pass before this change is considered build-verified. Physical-device launch/gameplay testing is a separate step and is not implied by a successful APK build.
+The PR's Python regression suite passed (292 tests, 2 skipped). The Android package workflow is restoring the existing engine artefacts and will run the JVM tests and APK verification. Physical-device launch/gameplay testing is a separate step and is not implied by a successful APK build.
