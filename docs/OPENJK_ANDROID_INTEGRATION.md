@@ -1,3 +1,5 @@
+> **OAgin 0.5.41 launch-contract update:** Jedi Outcast Multiplayer is now a separate, detected catalogue entry, but remains deliberately non-launchable. The current Android binary inventory includes JK2 single-player, Jedi Academy single-player and Jedi Academy multiplayer only; it does not include a JK2 multiplayer client. The Library blocks PLAY whenever the selected adapter does not support the game's ID. OpenJK launch-gate and SDL lifecycle diagnostics use the `OAgin.OpenJK` logcat tag. Native package verification is not a physical-device launch attestation.
+
 # OpenJK Android integration status — OAgin 0.5.13
 
 > **Status update for OAgin 0.5.14:** a separate uploaded OpenJK runtime archive is now included and its nine ARM64 shared libraries passed ELF64/AArch64/ET_DYN, 16 KB `PT_LOAD` alignment and complete non-system `DT_NEEDED` closure checks. They are imported prebuilt outputs, not freshly compiled in this workspace. Final APK integration and physical-device smoke tests remain pending. See [`VALIDATION_0.5.14.md`](VALIDATION_0.5.14.md) and [`../BUILD_STATUS.md`](../BUILD_STATUS.md).
