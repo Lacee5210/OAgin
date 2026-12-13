@@ -44,6 +44,8 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn("record-engine-run:", workflow)
         self.assertIn("needs: [select-engines, build-engine]", workflow)
         self.assertIn("Record the successful per-engine Release asset", workflow)
+        self.assertIn("actions: write", workflow)
+        self.assertIn("/actions/workflows/android-arm64-package-verified.yml/dispatches", workflow)
         self.assertIn('"openq4": "openq4"', selector)
         updater = (ROOT / "scripts/update_engine_artifact_run.py").read_text(encoding="utf-8")
         self.assertIn("data[key] = args.run_id", updater)
