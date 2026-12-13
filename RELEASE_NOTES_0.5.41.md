@@ -15,7 +15,12 @@
 - The FTEQW, OpenJK and GZDoom ARM64 binaries are restored from their existing individually verified Release assets.
 - No native engine source was rebuilt for these Java/catalogue fixes.
 
-## Validation boundary
+## Validation and release
 
-- Static package/provenance verification and Java/Python regression tests are required before the new APK is published.
-- A native process can crash after Android accepts an Activity request; that failure cannot be caught by the launcher process. Confirming real gameplay still requires installation and testing on the target Android device with the new logcat markers.
+- Published as [GitHub Release v0.5.41](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.41).
+- APK: [OAgin-v0.5.41-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.41/OAgin-v0.5.41-Android-ARM64-debug.apk), 483,581,805 bytes.
+- SHA-256: `676b2c13fe75d1b72f3ddeaf7b11e8d6b38677cdb9e665457b83b9c11ee03dca`.
+- Python regression suite: 282 passed, 2 skipped. The package workflow and targeted JVM test classes, eleven-engine matrix, native hash attestation, APK content and 16 KB checks all passed.
+- Validation detail: [docs/VALIDATION_0.5.41.md](docs/VALIDATION_0.5.41.md).
+
+A native process can still crash after Android accepts an Activity request; that failure cannot be caught by the launcher process. Confirming real gameplay requires installation and testing on the target Android device with the new logcat markers. Physical-device launch testing remains pending.
