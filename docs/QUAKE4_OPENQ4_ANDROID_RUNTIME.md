@@ -1,0 +1,88 @@
+# Quake 4 Android runtime — openQ4 0.15.0
+
+## Status
+
+The OAgin 0.5.49 development branch contains the application adapter, private game-data staging, the isolated Android runtime module, a pinned one-engine ARM64 builder and artifact/package verification. The upstream Android port is experimental. The Quake 4 native build, final APK assembly and physical-device gameplay test remain pending until the dedicated CI jobs complete. The previously released OAgin 0.5.48 APK and its eleven verified engine artifacts are unchanged.
+
+Do not mark Quake 4 ready, publish 0.5.49, or enable multiplayer/mods based only on Java compilation or source presence. Runtime readiness remains fail-closed until the built native package and asset provenance are present and checked.
+
+## Upstream and build pin
+
+- Engine: themuffinator/openQ4
+- Release: v0.15.0
+- Source commit: 0fc858e6e7ea771859c122249a255a402f9c6363
+- Android ABI: arm64-v8a
+- Minimum OAgin API level: 29; native toolchain API level: 24.
+- NDK: 30.0.16248370
+- Renderer: SDL3 with GLES3.
+- SDL3: 3.4.18, source archive SHA-256 9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3.
+- OpenAL Soft: 1.25.2, source archive SHA-256 fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894.
+
+The builder checks out the pinned upstream commit, verifies the OpenAL source archive checksum, prepares SDL3/OpenAL for Android, and runs the upstream Meson build. It does not modify or rebuild any other OAgin engine module.
+
+## Native runtime isolation
+
+The openQ4 build uses NDK r30 and its own C++ shared runtime. Android places same-ABI native libraries in one APK namespace, so packaging another file named libc++_shared.so would be unsafe. OAgin renames the Quake 4 copy to libOQ4Cxx.so, rewrites the matching DT_NEEDED entries and SONAMEs, and launches the runtime in the dedicated :quake4 Android process.
+
+The expected Quake 4 native inventory is exactly:
+
+- libOQ4Cxx.so
+- libSDL3.so
+- libquake4.so
+- librenderer-gles_arm64.so
+- libgame-sp_arm64.so
+- libgame-mp_arm64.so
+- libopenal.so
+
+All seven files must be ELF64/AArch64 shared objects, have matching SONAMEs and a closed dependency graph, and pass the 16 KB PT_LOAD alignment check.
+
+### SDL3 Java/JNI namespace
+
+Xash3D already includes SDL2 classes under org.libsdl.app. Copying SDL3's default Java package into the same APK would create duplicate DEX class names. The Quake 4 builder therefore relocates the SDL3 Java package to com.oagin.quake4.sdl and changes the native SDL3 JNI registration prefix to com_oagin_quake4_sdl. It hashes the patched SDL Java and native source inputs and records these hashes in the runtime provenance manifest. The APK verifier confirms that Quake4Activity extends the relocated SDL3 Activity.
+
+## Game data and profile storage
+
+Commercial Quake 4 data is not included in the APK. The application scans for the real q4base/pak001.pk4 signature, finds the corresponding q4base directory independent of the parent folder name, and requires the complete retail 1.4.2 archive set pak001.pk4 through pak022.pk4.
+
+Before launch, OAgin copies those 22 packages into the selected private profile:
+
+    files/oagin/runtime-staging/quake4_quake4/<profileId>/game-incoming/q4base/
+
+The primary data file is q4base/pak001.pk4. The launch plan checks the canonical paths, file readability and ZIP/PK4 central directories, rejects unsafe archive entry names, and refuses partial or duplicate package sets. Saves, configuration and logs are stored separately under the profile's user-data directory. The native log path is user-data/logs/openq4.log.
+
+The upstream redistributable runtime overlay (baseoq4) and upstream license notices are packaged separately from the commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. On first launch the runtime extracts the overlay to app-private storage and re-verifies every file; corrupted or missing files are repaired from the packaged asset copy.
+
+## Launch behavior and current limitations
+
+The Quake 4 profile provides separate Single Player and Multiplayer actions. Both use the same validated retail data and isolated runtime Activity, with the respective game mode passed to the native host.
+
+- The native runtime is not considered ready until all seven native libraries and the complete provenance manifest are verified.
+- External profile mods are disabled until Android game search paths and mod compatibility are validated.
+- Multiplayer is integrated as a launch mode but remains unverified on a physical device; no network compatibility claim is made.
+- Native touch support uses the openQ4 Android input bridge. Actual touch layout, sensitivity and gameplay behavior still require device testing.
+- A successful CI build, ELF audit or APK assembly does not establish that the game reaches the menu or gameplay on a phone.
+
+## Independent build and artifact reuse
+
+Run the Quake 4 engine build on its own:
+
+    bash scripts/build_one_android_arm64.sh quake4
+
+The workflow selects NDK r30 only for this engine and publishes a dedicated OAgin-ARM64-quake4-<run-id>.tar.gz artifact/Release asset containing its native files, runtime overlay, licenses and relocated SDL3 host Java sources. The combined APK workflow restores this artifact alongside the previously verified eleven engine artifacts; it must not invoke those engines' native builders.
+
+To restore a published Quake 4 engine artifact during package assembly:
+
+    python3 scripts/download_engine_release_artifact.py quake4 <successful-quake4-run-id>
+
+The final package gates are scripts/verify_arm64_runtime_matrix.py --require-all, scripts/verify_oagin_arm64_apk.py <apk-path>, and the Android APK alignment checks in the package workflow. Publication is permitted only after those checks pass.
+
+## Required validation before release
+
+1. Dedicated Quake 4 NDK r30 build succeeds from the pinned source commit.
+2. All seven native libraries pass architecture, SONAME, dependency-closure and 16 KB segment-alignment checks.
+3. The Quake 4 asset and SDL3 Java/JNI source inventories match the SHA-256 provenance manifest.
+4. App unit tests, the Quake 4 regression tests, the 12-runtime matrix, the APK DEX hierarchy checks and APK ZIP alignment all pass.
+5. The release asset is downloaded again and its SHA-256 sidecar is independently verified.
+6. On the target ARM64 Android device: SDL3 host startup, GLES3 renderer, audio, retail data loading, single-player menu/gameplay, touch controls and multiplayer connection are tested. Record device model, Android version, logs and screenshots before changing the device-smoke-test flag.
+
+Until all release gates pass, retain OAgin 0.5.48 as the latest published APK.
