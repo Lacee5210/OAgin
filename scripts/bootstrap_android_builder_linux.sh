@@ -123,7 +123,8 @@ done
   'cmake;3.22.1' \
   'ndk;27.2.12479018' \
   'ndk;28.2.13676358' \
-  'ndk;29.0.14206865'
+  'ndk;29.0.14206865' \
+  'ndk;30.0.16248370'
 
 ANDROID_SDK_ROOT="$SDK_ROOT" ANDROID_HOME="$SDK_ROOT" \
   bash "$ROOT/scripts/verify_android_builder_env.sh"

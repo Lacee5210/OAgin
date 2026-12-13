@@ -81,6 +81,17 @@ else
     missing "Android NDK r28c at $ndk28"
   fi
 
+  ndk30="$SDK/ndk/30.0.16248370"
+  if [[ -s "$ndk30/source.properties" ]]; then
+    revision="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$ndk30/source.properties" | head -n1)"
+    if [[ "$revision" == '30.0.16248370' ]]; then ok "Android NDK 30.0.16248370 (openQ4)"; else missing "NDK expected 30.0.16248370, found $revision"; fi
+    check_file "$ndk30/build/cmake/android.toolchain.cmake" 'NDK r30 CMake toolchain'
+    check_file "$ndk30/toolchains/llvm/prebuilt/$HOST_TAG/bin/llvm-readelf$EXE_SUFFIX" 'NDK r30 llvm-readelf'
+    check_file "$ndk30/toolchains/llvm/prebuilt/$HOST_TAG/bin/clang$EXE_SUFFIX" 'NDK r30 host Clang'
+    check_file "$ndk30/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" 'NDK r30 ARM64 libc++_shared.so'
+  else
+    missing "Android NDK 30.0.16248370 at $ndk30 (openQ4)"
+  fi
   ndk29="$SDK/ndk/29.0.14206865"
   if [[ -s "$ndk29/source.properties" ]]; then
     revision="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$ndk29/source.properties" | head -n1)"
