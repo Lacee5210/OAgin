@@ -1,3 +1,0 @@
-SDL source: release-2.32.8
-SDL commit: 8e2c2497d177d85ac4bdd6fa097367a2d07e5b69
-SDL Java files imported: 8

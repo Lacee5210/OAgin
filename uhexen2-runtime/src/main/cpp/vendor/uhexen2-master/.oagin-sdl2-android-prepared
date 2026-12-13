@@ -1,3 +1,0 @@
-sourceArchiveSha256=4fd8f9e632d69df6cd39d7777d4122af7ceec61f2d309b6bad8c2bb8bda2cb71
-upstreamPatch=patches/sdl2.patch
-oaginPatch=UNIX_GetBasedir -basedir override; SDL_main Activity entrypoint

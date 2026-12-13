@@ -1,2 +1,0 @@
--keep class com.oagin.dhewm3.Dhewm3Activity { *; }
--keep class com.oagin.dhewm3.sdl.** { *; }

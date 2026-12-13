@@ -1,2 +1,0 @@
--keep class com.oagin.yamagi.YamagiActivity { *; }
--keep class com.oagin.yamagi.sdl.** { *; }

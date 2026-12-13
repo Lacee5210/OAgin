@@ -1,2 +1,0 @@
--keep class com.oagin.chocdoom.ChocolateDoomActivity { *; }
--keep class com.oagin.chocdoom.sdl.** { *; }
