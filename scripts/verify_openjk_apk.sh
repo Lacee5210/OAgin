@@ -87,8 +87,14 @@ PY
 # Verify that the relocated Java HIDDeviceManager methods have real exports in libOJK2.so.
 # Source-level patching alone is insufficient: this checks the actual packaged ELF.
 NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$SDK_ROOT/ndk/28.2.13676358}}"
-READELF="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-if [[ ! -x "$READELF" ]]; then
+READELF=""
+if [[ -n "$NDK_ROOT" && -f "$NDK_ROOT/source.properties" ]]; then
+  # Use the shared resolver so the APK verifier works with Linux, macOS and Windows NDK hosts.
+  # shellcheck source=scripts/android_ndk_host.sh
+  source "$ROOT/scripts/android_ndk_host.sh"
+  oagin_ndk_init "$NDK_ROOT"
+  READELF="$OAGIN_NDK_READELF"
+else
   READELF="$(command -v llvm-readelf || true)"
 fi
 [[ -n "$READELF" && -x "$READELF" ]] || {
