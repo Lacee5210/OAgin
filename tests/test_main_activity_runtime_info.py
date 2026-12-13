@@ -46,11 +46,19 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('blockers = status.blockers;', source)
         self.assertIn('warnings = status.warnings;', source)
 
-    def test_game_details_offer_play_only_when_data_and_runtime_are_ready(self) -> None:
+    def test_game_details_offer_play_only_when_the_engine_supports_the_game_and_runtime_is_ready(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        self.assertIn('if (runtimeAvailable && dataLaunchable)', source)
+        self.assertIn('boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);', source)
+        self.assertIn('if (engineSupportsGame && runtimeAvailable && dataLaunchable)', source)
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
+        self.assertIn('if (!engine.supportsGame(game.id))', source)
         self.assertIn('if (!engine.isRuntimeBundled())', source)
+
+    def test_library_never_labels_an_unsupported_game_mode_as_runtime_available(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('!engineSupportsGame', source)
+        self.assertIn('this game mode has no integrated Android launch target', source)
+        self.assertIn('first device launch test not yet confirmed', source)
 
 
 if __name__ == "__main__":
