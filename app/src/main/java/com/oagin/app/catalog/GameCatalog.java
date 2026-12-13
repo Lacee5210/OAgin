@@ -16,7 +16,6 @@ public final class GameCatalog {
     private static final List<String> QUAKE1_MODS = Arrays.asList("pak", "pk3", "cfg", "bsp", "dat");
     private static final List<String> QUAKE2_MODS = Arrays.asList("pak", "pk3", "cfg", "bsp");
     private static final List<String> QUAKE3_MODS = Arrays.asList("pk3", "pkz", "pak", "cfg", "bsp");
-    private static final List<String> IDTECH4_MODS = Arrays.asList("pk4", "pk3", "cfg");
     // OpenJK add-on loading stays disabled until the Android fs_game/profile bridge is verified.
     private static final List<String> JEDI_MODS = Collections.emptyList();
     private static final List<String> XASH_MODS = Collections.emptyList();
@@ -51,7 +50,7 @@ public final class GameCatalog {
         games.add(game("quake3-team-arena", "Quake III: Team Arena", "Quake III expansion", arr("ioquake3"), "Team Arena missionpack data", arr("missionpack/pak0.pk3"), QUAKE3_MODS));
         games.add(game("doom3", "DOOM 3", "id Tech 4", "dhewm3", "DOOM 3 retail 1.3.1 data; all nine base/pak000.pk4 through base/pak008.pk4 archives are required", arr("base/pak000.pk4"), Collections.emptyList()));
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
-        games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 game data", arr("q4base/pak001.pk4", "q4base/pak000.pk4"), IDTECH4_MODS));
+        games.add(game("quake4", "Quake 4", "id Tech 4", "idtech4", "Quake 4 1.4.2 retail data; all 22 required q4base PK4 archives are validated before launch", arr("q4base/pak001.pk4"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
                 "Jedi Outcast retail data is detected, but the current OAgin Android OpenJK runtime does not contain a Jedi Outcast multiplayer client. Catalogue-only until a dedicated JK2 multiplayer client and its native modules are integrated.",
