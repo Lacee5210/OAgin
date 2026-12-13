@@ -61,6 +61,13 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('this game mode has no integrated Android launch target', source)
         self.assertIn('first device launch test not yet confirmed', source)
 
+    def test_launch_failures_include_engine_details_and_success_toast_is_not_overclaimed(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);', source)
+        self.assertIn('private void showLaunchFailureDialog(String engineName, String message)', source)
+        self.assertIn('native process may have crashed', source)
+        self.assertIn('native gameplay has not yet been confirmed', source)
+
 
 if __name__ == "__main__":
     unittest.main()
