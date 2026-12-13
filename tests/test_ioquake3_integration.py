@@ -57,6 +57,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('String library = extracted.isFile() ? extracted.getAbsolutePath() : "libioquake3.so";', activity)
         self.assertIn('return library;', activity)
         self.assertIn('Log.i(TAG, "SDL main library: " + library)', activity)
+        self.assertIn('new OaginGameViewport(this, mLayout)', (package / 'SDLActivity.java').read_text(encoding='utf-8'))
 
     def test_java_launch_plan_compiles_and_passes_pk3_checks(self):
         if not shutil.which('javac') or not shutil.which('java'):
@@ -98,6 +99,9 @@ class Ioquake3IntegrationTests(unittest.TestCase):
             self.assertIn('com_oagin_ioquake3_sdl', (sdl / 'src/core/android/SDL_android.c').read_text())
             self.assertFalse((sdl / 'src/core/android/SDL_android.c').read_text().count('org_libsdl_app'))
             self.assertTrue((sdl / 'android-project/app/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java').is_file())
+            self.assertIn('tools/patch_sdl_aspect_viewport.py', self.read('scripts/prepare_ioquake3_source.py'))
+            module_sdl = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java')
+            self.assertIn('new OaginGameViewport(this, mLayout)', module_sdl)
 
     def test_native_verifier_rejects_missing_payload(self):
         with tempfile.TemporaryDirectory() as temporary:
