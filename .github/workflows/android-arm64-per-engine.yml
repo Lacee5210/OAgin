@@ -319,6 +319,36 @@ jobs:
             ${{ steps.engine_asset.outputs.archive }}
             ${{ steps.engine_asset.outputs.archive }}.sha256
 
+  record-engine-run:
+    name: Record completed isolated engine artifact run ID
+    needs: [select-engines, build-engine]
+    if: ${{ needs.select-engines.outputs.package != 'true' && needs.build-engine.result == 'success' }}
+    runs-on: [self-hosted, Linux, X64]
+    steps:
+      - name: Checkout the exact completed build commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Record the successful per-engine Release asset
+        shell: bash
+        env:
+          ENGINE_MATRIX: ${{ needs.select-engines.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          branch="${GITHUB_REF#refs/heads/}"
+          [[ -n "$branch" && "$branch" != "$GITHUB_REF" ]] || { echo "Expected a branch ref" >&2; exit 2; }
+          engine_id="$(python3 -c 'import json,os; rows=json.loads(os.environ["ENGINE_MATRIX"])["include"]; assert len(rows)==1; print(rows[0]["id"])')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch" "$GITHUB_SHA"
+          python3 scripts/update_engine_artifact_run.py --engine "$engine_id" --run-id "$GITHUB_RUN_ID"
+          git add .oagin-engine-artifact-runs.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Record successful $engine_id ARM64 engine artifact run [skip ci]"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
     needs: [select-engines, build-engine]
