@@ -1945,7 +1945,8 @@ public class MainActivity extends Activity {
             // Only stage direct q4base archives. This includes required pak001..pak022,
             // localization zpak files, multiplayer packs and later compatibility patches.
             if (packageName.contains("/") || packageName.contains("\\")
-                    || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)) {
+                    || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)
+                    || Quake4RuntimeSpec.isIgnoredRetailGameCode(packageName)) {
                 continue;
             }
             String key = packageName.toLowerCase(java.util.Locale.ROOT);
