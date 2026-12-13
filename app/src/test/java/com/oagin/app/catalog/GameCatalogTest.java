@@ -53,6 +53,7 @@ public class GameCatalogTest {
                     new StorageRepository.FileEntry("assets0.pk3", path, null, false));
             List<GameDetectionResult> results = GameCatalog.detectDetailed(files);
             assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko").status);
+            assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jko-mp").status);
             assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
             assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka-mp").status);
         }
