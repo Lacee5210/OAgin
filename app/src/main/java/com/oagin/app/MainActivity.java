@@ -2841,6 +2841,10 @@ public class MainActivity extends Activity {
             Ioquake3RuntimeStatus status = ((Ioquake3RuntimeAdapter) engine).status();
             blockers = status.blockers;
             warnings = status.warnings;
+        } else if (engine instanceof Quake4RuntimeAdapter) {
+            Quake4RuntimeStatus status = ((Quake4RuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
         }
         if (!blockers.isEmpty()) {
             message.append("\n\nBlocking checks:");
