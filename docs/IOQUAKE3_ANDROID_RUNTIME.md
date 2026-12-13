@@ -1,3 +1,5 @@
+> **OAgin 0.5.48 display correction:** OpenArena (and the other ioquake3 profiles) now use the same centered 16:9 contain viewport as OpenJK. The SDL SurfaceView and touchscreen HUD are children of the viewport, so the renderer receives 16:9 dimensions and the controls stay aligned with the visible game area. The source preparation script reapplies the patch after copying clean SDL Java classes. No native engine source or binary is changed for this display fix.
+
 # ioquake3 Android runtime integration (OAgin 0.5.21)
 
 ## Scope
