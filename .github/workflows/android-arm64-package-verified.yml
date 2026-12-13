@@ -63,7 +63,7 @@ jobs:
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
 
-      - name: Validate eleven successful isolated engine run IDs
+      - name: Validate twelve successful isolated engine run IDs
         id: read
         shell: bash
         run: |
