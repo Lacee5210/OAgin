@@ -91,13 +91,21 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
             "name: Restore previous engine payloads and check all native modules", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', restore_step)
-        for module, manifest in (
-            ("fteqw-runtime", "src/main/assets/fte/oagin-fteqw-runtime.json"),
-            ("gzdoom-runtime", "src/main/assets/oagin-gzdoom-runtime.json"),
-            ("xash3d-runtime", "src/main/assets/xash/oagin-xash3d-runtime.json"),
-            ("openjk-runtime", "src/main/assets/openjk/oagin-openjk-runtime.json"),
-        ):
-            self.assertIn(f"restore_previous_runtime {module} {manifest}", restore_step)
+        self.assertIn(
+            "restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json",
+            restore_step,
+        )
+        for module in ("fteqw-runtime", "gzdoom-runtime", "openjk-runtime"):
+            self.assertNotIn(f"restore_previous_runtime {module} ", restore_step)
+        # Ten independently built engine payloads are restored from their own run IDs;
+        # the previous diagnostic artifact is used only for Xash3D.
+        restore_engines = workflow.split(
+            "name: Restore ten independently built ARM64 engine artifacts", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("scripts/download_engine_release_artifact.py", restore_engines)
+        for engine in ("chocolate-doom", "uhexen2", "serioussam", "quakespasm",
+                       "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom", "openjk"):
+            self.assertIn(f'"{engine}"', restore_engines)
 
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
         import subprocess
