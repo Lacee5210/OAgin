@@ -63,7 +63,7 @@ public final class Quake4Activity extends SDLActivity {
     private File requirePrivateDirectory(String path, String expectedName) throws IOException {
         if (path == null || path.isEmpty()) throw new IOException("The private Quake 4 " + expectedName + " path is missing.");
         File candidate = new File(path).getCanonicalFile();
-        File allowed = new File(getFilesDir(), "runtime-staging/quake4_quake4").getCanonicalFile();
+        File allowed = new File(getFilesDir(), "oagin/runtime-staging/quake4_quake4").getCanonicalFile();
         if (!candidate.getName().equals(expectedName) ||
                 !candidate.getPath().startsWith(allowed.getPath() + File.separator) || !candidate.isDirectory()) {
             throw new IOException("The Quake 4 " + expectedName + " path is outside the OAgin profile.");
