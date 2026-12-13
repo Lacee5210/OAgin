@@ -42,9 +42,9 @@ Xash3D already includes SDL2 classes under org.libsdl.app. Copying SDL3's defaul
 
 ## Game data and profile storage
 
-Commercial Quake 4 data is not included in the APK. The application scans for the real q4base/pak001.pk4 signature, finds the corresponding q4base directory independent of the parent folder name, and requires the complete retail 1.4.2 base archive set pak001.pk4 through pak022.pk4, and also stages every additional direct q4base/*.pk4 archive present in the selected installation (including localization zpak files, multiplayer packs and later compatibility archives).
+Commercial Quake 4 data is not included in the APK. The application scans for the real q4base/pak001.pk4 signature, finds the corresponding q4base directory independent of the parent folder name, and requires the official base media set pak001.pk4 through pak022.pk4 (the openQ4 v0.15.0 retail scanner's required 1.4.2 set). It also stages optional direct q4base/*.pk4 media archives found in the selected installation, including later pak files, q4cmp multiplayer content and language zpak files. It intentionally ignores obsolete game000/game100/game200/game300 and gamex*.pk4 retail game-code archives, matching the upstream Android scanner.
 
-Before launch, OAgin copies those 22 packages into the selected private profile:
+Before launch, OAgin copies all 22 required archives and all discovered optional media PK4s into the selected private profile:
 
     files/oagin/runtime-staging/quake4_quake4/<profileId>/game-incoming/q4base/
 
@@ -54,7 +54,7 @@ The upstream redistributable runtime overlay (baseoq4) and upstream license noti
 
 ## Launch behavior and current limitations
 
-The Quake 4 profile provides separate Single Player and Multiplayer actions. Both use the same validated retail data and isolated runtime Activity, with the respective game mode passed to the native host. Optional q4base PK4 archives are retained so language and multiplayer assets are not silently omitted.
+The Quake 4 profile provides separate Single Player and Multiplayer actions. Both use the same validated retail data and isolated runtime Activity, with the respective game mode passed to the native host. Optional q4base media PK4 archives are retained so language, compatibility and multiplayer assets are not silently omitted; obsolete retail game-code PK4s are excluded per upstream.
 
 - The native runtime is not considered ready until all seven native libraries and the complete provenance manifest are verified.
 - External profile mods are disabled until Android game search paths and mod compatibility are validated.
