@@ -82,9 +82,4 @@ public final class Ioquake3Activity extends SDLActivity {
         super.onPause();
     }
 
-    @Override protected void onDestroy() {
-        if (touchControls != null) touchControls.releaseAll();
-        touchControls = null;
-        super.onDestroy();
-    }
 }
