@@ -53,4 +53,6 @@ Root cause: `scripts/bootstrap_openjk_android_dependencies.sh` invokes `tools/im
 
 Correction: a dedicated, version-anchored and idempotent `tools/patch_openjk_sdl_diagnostics.py` is now invoked immediately after SDL Java import. It re-adds the original-error field, logs failed library loads and SDL version mismatches, and marks native `SDL_main` entry/return. Its regression fixture runs the patch twice against a clean upstream-shaped SDLActivity and verifies that the changes are applied once.
 
+The first patcher regression-fixture run exposed a test-harness issue: the synthetic Java fixture contained literal backslash-n sequences rather than actual source newlines. The fixture now writes genuine newline-separated Java source and exercises the patcher's first and second (idempotent) passes. This was a Python test-fixture correction, not an SDL source or native-engine change.
+
 The 0.5.46 package run must be repeated. The previous failure happened before APK assembly and release upload; no 0.5.46 APK was published by that run. Native engine artefacts were all restored and verified successfully and remain reusable without native recompilation.
