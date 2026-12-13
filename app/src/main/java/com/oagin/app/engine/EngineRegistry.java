@@ -42,6 +42,10 @@ public final class EngineRegistry {
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());
+        // The current Android bundle has JK2 SP and Jedi Academy SP/MP, but no JK2 MP binary.
+        add(map, descriptor("openjk-jko-mp", "OpenJK (Jedi Outcast Multiplayer · catalogue only)",
+                new String[]{"jko-mp"}, new String[0], "GPL-2.0",
+                "https://github.com/JACoders/OpenJK"));
         ENGINES = Collections.unmodifiableMap(map);
     }
 
