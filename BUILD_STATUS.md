@@ -6,6 +6,7 @@
 - Native build scope: rebuild OpenJK ARM64 only, because the failing JNI symbol is compiled into the OpenJK/SDL native library. Retain the other ten engines' verified ARM64 artifacts.
 - Build sequence: run the isolated Build openjk (ARM64) job, validate the native library inventory and 16 KB alignment, then package the APK using the new OpenJK artifact plus the ten unchanged engine artifacts.
 - Package/release state: pending until the isolated OpenJK build and the subsequent combined APK workflow complete successfully.
+- First isolated attempt (workflow 49139581663) stopped before compilation: the per-engine checkout did not materialize six unrelated source archives consistently; the OpenJK JNI test passed. The per-engine workflow now explicitly fetches/checks out and fsck-verifies Git LFS objects before running the pre-build regression suite. No native engine was rebuilt by the failed attempt.
 - Physical-device test: pending. A successful native build and APK verification still do not prove that the Jedi titles reach their menus or gameplay on the target HONOR device.
 
 ---
