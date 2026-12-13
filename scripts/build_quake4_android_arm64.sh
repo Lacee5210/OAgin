@@ -122,10 +122,11 @@ rm -rf "$OUT"
 mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets" "$OUT/java/com/oagin/quake4/sdl"
 cp -a "$STAGE/lib/." "$OUT/jniLibs/arm64-v8a/"
 cp -a "$STAGE/baseoq4" "$OUT/assets/baseoq4"
-cp -a "$STAGE/licenses" "$OUT/assets/licenses"
+mkdir -p "$OUT/assets/quake4/licenses"
+cp -a "$STAGE/licenses/." "$OUT/assets/quake4/licenses/"
 for file in LICENSE LICENSING.md CONTRIBUTORS.md; do
   [[ -s "$STAGE/$file" ]] || fail "Missing upstream license/attribution file: $file"
-  cp -f "$STAGE/$file" "$OUT/assets/$file"
+  cp -f "$STAGE/$file" "$OUT/assets/quake4/$file"
 done
 
 mkdir -p "$OUT/java/com/oagin/quake4/sdl"
@@ -188,8 +189,13 @@ expected = sorted(["libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gl
 if names != expected: raise SystemExit(f"Unexpected openQ4 libraries: {names}")
 hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(libdir.glob("*.so"))}
 assets = root / "assets"
+asset_files = sorted(p for p in assets.rglob("*") if p.is_file()
+                     and p.relative_to(assets).as_posix() != "quake4/oagin-quake4-runtime.json")
+asset_hashes = {p.relative_to(assets).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in asset_files}
 manifest = {
     "schemaVersion": 1, "engine": "Quake 4 / openQ4", "upstreamVersion": "0.15.0", "sourceCommit": commit,
+    "engineAssets": sorted(asset_hashes), "engineAssetSha256": asset_hashes,
     "sdlVersion": "3.4.18", "sdlSourceArchiveSha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
     "sdlJavaPackage": "com.oagin.quake4.sdl", "sdlNativeJniPrefix": "com_oagin_quake4_sdl",
     "sdlNativeSourceSha256": hashlib.sha256((pathlib.Path(sdl_source) / "src/core/android/SDL_android.c").read_bytes()).hexdigest(),
@@ -230,11 +236,9 @@ rm -rf "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/sdl"
 mkdir -p "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4"
 cp -a "$LIB" "$ROOT/quake4-runtime/src/main/jniLibs/arm64-v8a"
 cp -a "$OUT/assets/baseoq4" "$ROOT/quake4-runtime/src/main/assets/"
-cp -a "$OUT/assets/licenses" "$ROOT/quake4-runtime/src/main/assets/"
 cp -a "$OUT/assets/quake4" "$ROOT/quake4-runtime/src/main/assets/"
 cp -f "$OUT/assets/openq4-package-manifest.txt" "$ROOT/quake4-runtime/src/main/assets/"
 cp -f "$OUT/assets/openq4-package-version.txt" "$ROOT/quake4-runtime/src/main/assets/"
-for file in LICENSE LICENSING.md CONTRIBUTORS.md; do cp -f "$OUT/assets/$file" "$ROOT/quake4-runtime/src/main/assets/"; done
 cp -a "$OUT/java/com/oagin/quake4/sdl" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/"
 
 echo "PASS: Quake 4 openQ4 $UPSTREAM_TAG built and verified independently; other OAgin engines were not modified."
