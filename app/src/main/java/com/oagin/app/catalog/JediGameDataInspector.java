@@ -118,7 +118,7 @@ public final class JediGameDataInspector {
             for (ArchiveMarker marker : markers) {
                 if (marker == null || !"assets0.pk3".equalsIgnoreCase(marker.name)) continue;
                 String path = normalizePath(marker.relativePath);
-                if (path.isEmpty() || !path.endsWith("/assets0.pk3")) continue;
+                if (path.isEmpty() || (!"assets0.pk3".equals(path) && !path.endsWith("/assets0.pk3"))) continue;
 
                 boolean baseLayout = isDirectlyInsideBase(path);
                 boolean outcastContext = hasJediTitleContext(path, "outcast", "jko", "jk2",

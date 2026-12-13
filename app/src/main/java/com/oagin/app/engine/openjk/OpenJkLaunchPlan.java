@@ -84,7 +84,6 @@ public final class OpenJkLaunchPlan {
             }
         }
 
-        File session = root.getParentFile();
         if (session == null || !session.isDirectory()) throw new IOException("OpenJK profile session directory is missing.");
         File home = new File(session, "openjk-home/" + template.gameId).getCanonicalFile();
         if (!isInside(home, session)) throw new IOException("OpenJK home directory escapes the private profile session.");
