@@ -811,6 +811,7 @@ public class MainActivity extends Activity {
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try {
@@ -822,7 +823,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("GZDoom SDL activity started. Watch for the game screen or an engine error.");
-                else toast("GZDoom launch failed: " + launchFailure);
+                else showLaunchFailureDialog("GZDoom", launchFailure);
             });
         });
     }
@@ -902,6 +903,7 @@ public class MainActivity extends Activity {
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try {
@@ -913,7 +915,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("Chocolate Doom SDL Activity started. Watch for the game screen or an engine error.");
-                else toast("Chocolate Doom launch failed: " + launchFailure);
+                else showLaunchFailureDialog("Chocolate Doom", launchFailure);
             });
         });
     }
@@ -1011,6 +1013,7 @@ public class MainActivity extends Activity {
                 // The adapter has copied the validated packs into uhexen2-data; remove transient imports.
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1020,7 +1023,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("uHexen2 SDL Activity started. Watch for the Hexen II screen or an engine error.");
-                else toast("uHexen2 launch failed: " + launchFailure);
+                else showLaunchFailureDialog("uHexen2", launchFailure);
             });
         });
     }
@@ -1104,6 +1107,7 @@ public class MainActivity extends Activity {
                         Collections.emptyList(), profile.optString("name", "Default")));
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1113,7 +1117,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("Serious Sam Android Activity started. Watch for the game screen or an engine error.");
-                else toast("Serious Sam launch failed: " + launchFailure);
+                else showLaunchFailureDialog("Serious Sam", launchFailure);
             });
         });
     }
@@ -1228,6 +1232,7 @@ public class MainActivity extends Activity {
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try {
@@ -1239,7 +1244,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("FTEQW native Activity started. Watch for the game screen or an engine error.");
-                else toast("FTEQW launch failed: " + launchFailure);
+                else showLaunchFailureDialog("FTEQW", launchFailure);
             });
         });
     }
@@ -1335,6 +1340,7 @@ public class MainActivity extends Activity {
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1344,7 +1350,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("OpenJK Android Activity started. Watch for the game screen or an engine error.");
-                else toast("OpenJK launch failed: " + launchFailure);
+                else showLaunchFailureDialog("OpenJK", launchFailure);
             });
         });
     }
@@ -1458,6 +1464,7 @@ public class MainActivity extends Activity {
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1467,7 +1474,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("ioquake3 native Activity started. Watch for the game screen or an engine error.");
-                else toast("ioquake3 launch failed: " + launchFailure);
+                else showLaunchFailureDialog("ioquake3", launchFailure);
             });
         });
     }
@@ -1567,6 +1574,7 @@ public class MainActivity extends Activity {
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1576,7 +1584,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("dhewm3 offline single-player Activity started.");
-                else toast("dhewm3 launch failed: " + launchFailure);
+                else showLaunchFailureDialog("dhewm3", launchFailure);
             });
         });
     }
@@ -1678,6 +1686,7 @@ public class MainActivity extends Activity {
                         profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1687,7 +1696,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("QuakeSpasm native Activity started. Watch for the game screen or an engine error.");
-                else toast("QuakeSpasm launch failed: " + launchFailure);
+                else showLaunchFailureDialog("QuakeSpasm", launchFailure);
             });
         });
     }
@@ -1784,6 +1793,7 @@ public class MainActivity extends Activity {
                         profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1793,7 +1803,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("Yamagi Quake II native Activity started.");
-                else toast("Yamagi launch failed: " + launchFailure);
+                else showLaunchFailureDialog("Yamagi Quake II", launchFailure);
             });
         });
     }
@@ -1883,6 +1893,7 @@ public class MainActivity extends Activity {
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
             } catch (Exception e) {
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
@@ -1892,7 +1903,7 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) toast("Xash3D native Activity started. Watch for the game screen or an engine error.");
-                else toast("Xash3D launch failed: " + launchFailure);
+                else showLaunchFailureDialog("Xash3D", launchFailure);
             });
         });
     }
@@ -2330,6 +2341,20 @@ public class MainActivity extends Activity {
                 throw new IOException("Profile file is not valid UTF-8.", e);
             }
         }
+    }
+
+    private void showLaunchFailureDialog(String engineName, String message) {
+        String detail = message == null || message.trim().isEmpty()
+                ? "No error message was returned by Android."
+                : message;
+        Log.e("OAgin.Launch", engineName + " launch request failed: " + detail);
+        new AlertDialog.Builder(this)
+                .setTitle(engineName + " launch failed")
+                .setMessage("OAgin could not complete the game-data staging or Android Activity hand-off.\n\n"
+                        + detail
+                        + "\n\nThis dialog reports Java-side launch errors. If the native game screen appears briefly and closes without this dialog, the native process may have crashed; the device logcat is then required to identify the engine error.")
+                .setPositiveButton("CLOSE", null)
+                .show();
     }
 
     private static String safeError(String value) {
