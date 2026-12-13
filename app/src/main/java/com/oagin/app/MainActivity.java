@@ -67,6 +67,8 @@ import com.oagin.app.mods.ModRepository;
 import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
+import com.oagin.openjk.diagnostics.OpenJkProcessLog;
+import java.io.RandomAccessFile;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -93,6 +95,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MOD_FILES = 1003;
     private static final int REQ_PROFILE_EXPORT = 1004;
     private static final int REQ_PROFILE_IMPORT = 1005;
+    private static final int REQ_LOG_EXPORT = 1007;
     private static final int REQ_MOD_RELINK = 1006;
     private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
 
@@ -115,6 +118,7 @@ public class MainActivity extends Activity {
     private String pendingExportProfileJson;
     private String pendingRelinkProfileId;
     private String pendingRelinkModId;
+    private String pendingLogExportContent;
     private Map<String, String> detectedGames = Collections.emptyMap();
     private Map<String, GameDetectionResult> detectionResults = Collections.emptyMap();
     private List<StorageRepository.FileEntry> scannedFiles = new ArrayList<>();
@@ -126,6 +130,29 @@ public class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private StorageRepository storage;
     private ModRepository mods;
+
+    private static final class OpenJkLogExportEntry {
+        final String gameId;
+        final String gameTitle;
+        final String profileId;
+        final String profileName;
+        final File processLog;
+        final File rotatedProcessLog;
+        final File nativeConsoleLog;
+
+        OpenJkLogExportEntry(String gameId, String gameTitle, String profileId, String profileName,
+                             File processLog, File rotatedProcessLog, File nativeConsoleLog) {
+            this.gameId = gameId;
+            this.gameTitle = gameTitle;
+            this.profileId = profileId;
+            this.profileName = profileName;
+            this.processLog = processLog;
+            this.rotatedProcessLog = rotatedProcessLog;
+            this.nativeConsoleLog = nativeConsoleLog;
+        }
+
+        String label() { return gameTitle + " · " + profileName; }
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -1267,19 +1294,29 @@ public class MainActivity extends Activity {
     }
 
     private void launchOpenJkProfile(String gameId, String profileId) {
+        File processLog = prepareOpenJkProcessLog(gameId, profileId);
+        writeOpenJkProcessLog(processLog, "INFO", "launch.request.received",
+                "gameId=" + gameId + ", profileId=" + profileId);
+
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
         if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            writeOpenJkProcessLog(processLog, "ERROR", "launch.preflight.profile_invalid",
+                    "Game definition or selected profile is unavailable.");
             toast("The selected Jedi Knight profile is no longer available.");
             return;
         }
         EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
         if (!(adapter instanceof OpenJkRuntimeAdapter)) {
+            writeOpenJkProcessLog(processLog, "ERROR", "launch.preflight.engine_mismatch",
+                    "Selected profile engine is not OpenJK: " + profile.optString("engineId", ""));
             toast("This profile is not assigned to OpenJK.");
             return;
         }
         OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) adapter).status();
         if (!runtimeStatus.ready) {
+            writeOpenJkProcessLog(processLog, "ERROR", "launch.preflight.runtime_not_ready",
+                    runtimeStatus.summary());
             toast("OpenJK runtime is not installed or verified: " + runtimeStatus.summary());
             return;
         }
@@ -1288,6 +1325,8 @@ public class MainActivity extends Activity {
             for (int i = 0; i < profileMods.length(); i++) {
                 JSONObject mod = profileMods.optJSONObject(i);
                 if (mod != null && mod.optBoolean("enabled", true)) {
+                    writeOpenJkProcessLog(processLog, "ERROR", "launch.preflight.mods_blocked",
+                            "OpenJK profile contains an enabled add-on; archive mod loading is not supported.");
                     toast("OpenJK add-on loading is disabled until the Android fs_game/profile bridge is verified.");
                     return;
                 }
@@ -1300,10 +1339,14 @@ public class MainActivity extends Activity {
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
         String sourceFailure = "No Jedi title/base/assets0.pk3 folder was detected. Select the full Jedi Knight II or Jedi Academy installation folder.";
         GameDetectionResult detection = detectionResults.get(game.id);
+        writeOpenJkProcessLog(processLog, "INFO", "game_data.detection.result",
+                "status=" + (detection == null ? "missing" : detection.status)
+                        + ", matchedFiles=" + (detection == null ? 0 : detection.matchedFiles.size()));
         if (detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty()) {
             StorageRepository.FileEntry gameSource = findMatchedGameFile(detection);
             if (gameSource == null || gameSource.uri == null) {
                 sourceFailure = "The detected Jedi assets0.pk3 cannot be opened. Re-select the full game folder.";
+                writeOpenJkProcessLog(processLog, "ERROR", "game_data.source_unavailable", sourceFailure);
             } else {
                 String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
                 List<OpenJkGameDataStager.SourceFile<StorageRepository.FileEntry>> sourceFiles = new ArrayList<>();
@@ -1322,35 +1365,62 @@ public class MainActivity extends Activity {
                     }
                     if (stageEntries.isEmpty()) {
                         sourceFailure = "The detected base/ directory does not contain any readable game files.";
+                        writeOpenJkProcessLog(processLog, "ERROR", "game_data.source_empty", sourceFailure);
                     } else {
+                        String detail = "fileCount=" + stageEntries.size() + ", sourceBase=" + sourcePath;
                         Log.i("OAgin.Launch", "OpenJK first-import candidate contains " + stageEntries.size()
                                 + " files beneath " + sourcePath);
+                        writeOpenJkProcessLog(processLog, "INFO", "game_data.source_selected", detail);
                     }
                 } catch (IOException stagingError) {
                     sourceFailure = safeError(stagingError.getMessage());
+                    writeOpenJkProcessLog(processLog, "ERROR", "game_data.source_selection_failed",
+                            sourceFailure, stagingError);
                 }
             }
         }
+
         final String stageFailure = sourceFailure;
+        final File firstProcessLog = processLog;
 
         toast("Preparing Jedi Knight game data for OpenJK…");
+        writeOpenJkProcessLog(processLog, "INFO", "launch.worker.queued",
+                "OpenJK storage/import/validation work queued on the background executor.");
         executor.execute(() -> {
             java.io.File session = null;
             OpenJkProfileDataStore.Layout layout = null;
+            File activeProcessLog = firstProcessLog;
             String failure = null;
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "openjk", game.id, profileId);
+                activeProcessLog = new File(new File(session, "game-incoming"), OpenJkProcessLog.FILE_NAME);
+                writeOpenJkProcessLog(activeProcessLog, "INFO", "profile.session.ready",
+                        "session=" + session.getAbsolutePath());
                 layout = OpenJkProfileDataStore.resolve(session);
+                writeOpenJkProcessLog(activeProcessLog, "INFO", "profile.layout.resolved",
+                        "gameRoot=" + layout.gameRootDirectory.getAbsolutePath()
+                                + ", base=" + layout.baseDirectory.getAbsolutePath()
+                                + ", gameRootExisted=" + layout.gameRootDirectoryExisted
+                                + ", baseExisted=" + layout.baseDirectoryExisted);
 
                 if (layout.baseDirectoryExisted) {
-                    Log.i("OAgin.Launch", "Reusing existing OpenJK base/ directory: "
-                            + layout.baseDirectory.getAbsolutePath() + " (read-only staging path selection).");
+                    String detail = "Reusing existing base/ without clearing, overwriting or copying source files: "
+                            + layout.baseDirectory.getAbsolutePath();
+                    Log.i("OAgin.Launch", detail);
+                    writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.base.reused", detail);
                 } else {
-                    if (stageEntries.isEmpty()) throw new IOException(stageFailure);
+                    if (stageEntries.isEmpty()) {
+                        writeOpenJkProcessLog(activeProcessLog, "ERROR", "game_data.import.blocked", stageFailure);
+                        throw new IOException(stageFailure);
+                    }
+                    writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.begin",
+                            "Copying " + stageEntries.size() + " selected files into the new private base/ directory.");
                     com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                             com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                             com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                    writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.completed",
+                            "Imported " + stageEntries.size() + " files into " + layout.baseDirectory.getAbsolutePath());
                     Log.i("OAgin.Launch", "Created profile-private OpenJK base/ directory and imported "
                             + stageEntries.size() + " files.");
                 }
@@ -1359,27 +1429,96 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("openjk", game.id,
                         layout.gameRootDirectory, primary, Collections.emptyList(),
                         profile.optString("name", "Default"));
+                writeOpenJkProcessLog(activeProcessLog, "INFO", "launch.validation.begin",
+                        "Validating assets0.pk3 and all present assets*.pk3 archives.");
+                writeOpenJkProcessLog(activeProcessLog, "INFO", "launch.adapter.begin",
+                        "Handing launch request to the OpenJK runtime adapter.");
                 adapter.launch(request);
+                writeOpenJkProcessLog(activeProcessLog, "INFO", "launch.adapter.returned",
+                        "Adapter returned; Android accepted an Activity request, native gameplay remains unconfirmed.");
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data reuse/import or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
+                writeOpenJkProcessLog(activeProcessLog, "ERROR", "launch.exception", failure, e);
                 // Never delete game-incoming/: it may contain a previous valid Jedi installation.
                 if (layout != null && !layout.baseDirectoryExisted) {
-                    try { OpenJkProfileDataStore.removeEmptyCreatedDirectories(layout); }
-                    catch (IOException cleanupError) { failure += " (empty first-import directory cleanup also failed)"; }
+                    try {
+                        OpenJkProfileDataStore.removeEmptyCreatedDirectories(layout);
+                        writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.rollback",
+                                "Only newly-created empty directories were removed; the process log and existing data were preserved.");
+                    } catch (IOException cleanupError) {
+                        failure += " (empty first-import directory cleanup also failed)";
+                        writeOpenJkProcessLog(activeProcessLog, "ERROR", "game_data.import.rollback_failed",
+                                cleanupError.getMessage(), cleanupError);
+                    }
                 }
             }
             final String launchFailure = failure;
+            final File completedProcessLog = activeProcessLog;
             runOnUiThread(() -> {
                 if (launchFailure == null) {
+                    writeOpenJkProcessLog(completedProcessLog, "INFO", "launch.java_result",
+                            "OpenJK Android Activity request returned without a Java-side error; native startup/gameplay is unconfirmed.");
                     Log.i("OAgin.Launch", "OpenJK Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("OpenJK launch request accepted by Android; native gameplay has not yet been confirmed.");
-                } else showLaunchFailureDialog("OpenJK", launchFailure);
+                } else {
+                    writeOpenJkProcessLog(completedProcessLog, "ERROR", "launch.java_result.failed", launchFailure);
+                    showLaunchFailureDialog("OpenJK", launchFailure);
+                }
             });
         });
     }
 
-        private static String xashGameDirectoryName(String gameId) {
+    private File prepareOpenJkProcessLog(String gameId, String profileId) {
+        if (gameId == null || profileId == null) return null;
+        try {
+            File session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                    this, "openjk", gameId, profileId);
+            File log = new File(new File(session, "game-incoming"), OpenJkProcessLog.FILE_NAME);
+            OpenJkProcessLog.write(log, "INFO", "app.profile.log.ready",
+                    "gameId=" + gameId + ", profileId=" + profileId);
+            return log;
+        } catch (IOException | RuntimeException e) {
+            Log.e("OAgin.Launch", "Could not prepare the OpenJK process log.", e);
+            return null;
+        }
+    }
+
+    private void writeOpenJkProcessLog(File file, String level, String stage, String detail) {
+        writeOpenJkProcessLog(file, level, stage, detail, null);
+    }
+
+    private void writeOpenJkProcessLog(File file, String level, String stage,
+                                       String detail, Throwable failure) {
+        if (!OpenJkProcessLog.write(file, level, stage, detail, failure)) {
+            Log.w("OAgin.Launch", "Could not append OpenJK diagnostic event: " + stage + " — " + detail);
+        }
+    }
+
+    private void logOpenJkProfiles(String level, String stage, String detail) {
+        if (mods == null) return;
+        String[] gameIds = {"jko", "jka", "jka-mp"};
+        for (String gameId : gameIds) {
+            JSONArray profiles = mods.profilesForGame(gameId);
+            for (int index = 0; index < profiles.length(); index++) {
+                JSONObject profile = profiles.optJSONObject(index);
+                if (profile == null) continue;
+                String profileId = profile.optString("id", "");
+                if (profileId.isEmpty()) continue;
+                try {
+                    File session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                            this, "openjk", gameId, profileId);
+                    File log = new File(new File(session, "game-incoming"), OpenJkProcessLog.FILE_NAME);
+                    writeOpenJkProcessLog(log, level, stage,
+                            "gameId=" + gameId + ", profileId=" + profileId + ", " + detail);
+                } catch (IOException | RuntimeException e) {
+                    Log.w("OAgin.Launch", "Could not append profile scan log for " + gameId + "/" + profileId, e);
+                }
+            }
+        }
+    }
+
+    private static String xashGameDirectoryName(String gameId) {
         if ("half-life".equals(gameId)) return "valve";
         if ("half-life-opfor".equals(gameId)) return "gearbox";
         if ("half-life-blueshift".equals(gameId)) return "bshift";
@@ -2012,6 +2151,18 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, dp(44)); clp.topMargin = dp(10); storageCard.addView(change, clp);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2); slp.topMargin = dp(10); content.addView(storageCard, slp);
 
+        LinearLayout diagnostics = card();
+        diagnostics.addView(text("GAME PROCESS DIAGNOSTICS", 11, ORANGE, true));
+        diagnostics.addView(text("OpenJK app and native-engine logs are saved beside game-incoming/base/. Export them here as one .log file without connecting the phone by USB.", 12, MUTED, false));
+        Button exportLogs = button("EXPORT OPENJK LOG", true);
+        exportLogs.setOnClickListener(v -> chooseOpenJkLogExport());
+        LinearLayout.LayoutParams exportLp = new LinearLayout.LayoutParams(-1, dp(44));
+        exportLp.topMargin = dp(10);
+        diagnostics.addView(exportLogs, exportLp);
+        LinearLayout.LayoutParams diagnosticsLp = new LinearLayout.LayoutParams(-1, -2);
+        diagnosticsLp.topMargin = dp(10);
+        content.addView(diagnostics, diagnosticsLp);
+
         LinearLayout runtime = card();
         runtime.addView(text("ENGINE INTEGRATION STATUS", 11, ORANGE, true));
         runtime.addView(text("GZDoom, FTEQW, Xash3D, OpenJK, Chocolate Doom, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi Quake II have engine-specific Android adapters. dhewm3 uses a unique SDL2 SONAME/JNI namespace, static GL4ES over GLES2 and static OpenAL Soft; networking is compiled out, so the profile is offline single-player only. Its ARM64 libraries remain blocked until the pinned NDK build passes ELF and dependency verification.", 12, TEXT, false));
@@ -2181,6 +2332,100 @@ public class MainActivity extends Activity {
         startActivityForResult(intent, REQ_PROFILE_IMPORT);
     }
 
+    private void chooseOpenJkLogExport() {
+        List<OpenJkLogExportEntry> available = new ArrayList<>();
+        String[] gameIds = {"jko", "jka", "jka-mp"};
+        for (String gameId : gameIds) {
+            GameDefinition game = GameCatalog.byId(gameId);
+            if (game == null) continue;
+            JSONArray profiles = mods.profilesForGame(gameId);
+            for (int index = 0; index < profiles.length(); index++) {
+                JSONObject profile = profiles.optJSONObject(index);
+                if (profile == null) continue;
+                String profileId = profile.optString("id", "");
+                if (profileId.isEmpty()) continue;
+                try {
+                    File session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                            this, "openjk", gameId, profileId);
+                    File processLog = new File(new File(session, "game-incoming"), OpenJkProcessLog.FILE_NAME);
+                    File rotatedProcessLog = new File(processLog.getParentFile(), processLog.getName() + ".1");
+                    File nativeConsoleLog = new File(new File(session, "openjk-home/" + gameId + "/base"), "qconsole.log");
+                    if (processLog.isFile() || rotatedProcessLog.isFile() || nativeConsoleLog.isFile()) {
+                        available.add(new OpenJkLogExportEntry(gameId, game.title, profileId,
+                                profile.optString("name", "Default"), processLog, rotatedProcessLog, nativeConsoleLog));
+                    }
+                } catch (IOException | RuntimeException e) {
+                    Log.w("OAgin.Launch", "Could not locate logs for " + gameId + "/" + profileId, e);
+                }
+            }
+        }
+        if (available.isEmpty()) {
+            toast("No OpenJK log is available yet. Attempt to launch a Jedi game first.");
+            return;
+        }
+        if (available.size() == 1) {
+            requestOpenJkLogExport(available.get(0));
+            return;
+        }
+        String[] labels = new String[available.size()];
+        for (int i = 0; i < available.size(); i++) labels[i] = available.get(i).label();
+        OpenJkLogExportEntry[] entries = available.toArray(new OpenJkLogExportEntry[0]);
+        new AlertDialog.Builder(this).setTitle("Choose OpenJK profile log")
+                .setItems(labels, (dialog, which) -> requestOpenJkLogExport(entries[which]))
+                .setNegativeButton("CANCEL", null).show();
+    }
+
+    private void requestOpenJkLogExport(OpenJkLogExportEntry entry) {
+        StringBuilder output = new StringBuilder();
+        output.append("OAgin OpenJK diagnostics\n")
+                .append("Game: ").append(entry.gameTitle).append(" (").append(entry.gameId).append(")\n")
+                .append("Profile: ").append(entry.profileName).append(" (").append(entry.profileId).append(")\n")
+                .append("Exported: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US)
+                        .format(new java.util.Date())).append("\n")
+                .append("Note: Android Activity acceptance does not prove that native gameplay reached the game menu.\n");
+        appendDiagnosticFile(output, "Previous OAgin process log", entry.rotatedProcessLog, 2L * 1024L * 1024L);
+        appendDiagnosticFile(output, "Current OAgin process log", entry.processLog, 2L * 1024L * 1024L);
+        appendDiagnosticFile(output, "Native OpenJK qconsole.log", entry.nativeConsoleLog, 4L * 1024L * 1024L);
+        pendingLogExportContent = output.toString();
+
+        String safeGame = entry.gameId.replaceAll("[^A-Za-z0-9._-]", "_");
+        String safeProfile = entry.profileId.replaceAll("[^A-Za-z0-9._-]", "_");
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TITLE, "OAgin_" + safeGame + "_" + safeProfile + "_diagnostics.log");
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        startActivityForResult(intent, REQ_LOG_EXPORT);
+    }
+
+    private void appendDiagnosticFile(StringBuilder output, String label, File source, long maxBytes) {
+        output.append("\n\n================ ").append(label).append(" ================\n");
+        if (source == null || !source.isFile()) {
+            output.append("[File not created by this run.]\n");
+            return;
+        }
+        try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
+            long length = input.length();
+            long start = Math.max(0L, length - maxBytes);
+            if (start > 0) {
+                output.append("[Earlier bytes omitted; showing the most recent ")
+                        .append(maxBytes).append(" bytes.]\n");
+            }
+            input.seek(start);
+            byte[] buffer = new byte[8192];
+            long remaining = length - start;
+            while (remaining > 0) {
+                int count = input.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+                if (count < 0) break;
+                if (count == 0) continue;
+                output.append(new String(buffer, 0, count, StandardCharsets.UTF_8));
+                remaining -= count;
+            }
+        } catch (IOException e) {
+            output.append("[Could not read log: ").append(safeError(e.getMessage())).append("]\n");
+        }
+    }
+
     private void beginProfileExport(String profileId) {
         try {
             pendingExportProfileJson = mods.exportProfile(profileId);
@@ -2204,6 +2449,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == REQ_PROFILE_EXPORT) pendingExportProfileJson = null;
+            if (requestCode == REQ_LOG_EXPORT) pendingLogExportContent = null;
             if (requestCode == REQ_MOD_RELINK) { pendingRelinkProfileId = null; pendingRelinkModId = null; }
             return;
         }
@@ -2280,6 +2526,24 @@ public class MainActivity extends Activity {
                     outcome = "Profile backup exported. Source mod files were not copied.";
                 } catch (Exception e) {
                     outcome = "Profile export failed: " + safeError(e.getMessage());
+                }
+                final String message = outcome;
+                runOnUiThread(() -> toast(message));
+            });
+        } else if (requestCode == REQ_LOG_EXPORT && data.getData() != null) {
+            Uri destination = data.getData();
+            String content = pendingLogExportContent;
+            pendingLogExportContent = null;
+            executor.execute(() -> {
+                String outcome;
+                try (OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                    if (out == null) throw new IOException("Android could not open the selected log destination.");
+                    if (content == null) throw new IOException("No diagnostic content was prepared for export.");
+                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                    outcome = "OpenJK diagnostic log exported. Attach the .log file to your support message.";
+                } catch (Exception e) {
+                    outcome = "Log export failed: " + safeError(e.getMessage());
                 }
                 final String message = outcome;
                 runOnUiThread(() -> toast(message));
@@ -2417,6 +2681,7 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             List<StorageRepository.FileEntry> files = new ArrayList<>();
             String scanError = null;
+            logOpenJkProfiles("INFO", "library.scan.begin", "showToast=" + showToast);
             try {
                 files.addAll(storage.scanSavedTree());
             } catch (Exception e) {
@@ -2441,6 +2706,18 @@ public class MainActivity extends Activity {
             Map<String, String> detected = GameCatalog.detectFromResults(detailed);
             Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
             for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
+            StringBuilder scanSummary = new StringBuilder("files=").append(regularFiles)
+                    .append(", directories=").append(directories)
+                    .append(", detectedGames=").append(detected.size())
+                    .append(", scanError=").append(scanError == null ? "none" : scanError);
+            for (String openJkId : new String[]{"jko", "jka", "jka-mp"}) {
+                GameDetectionResult result = byId.get(openJkId);
+                scanSummary.append(", ").append(openJkId).append('=')
+                        .append(result == null ? "missing" : result.status)
+                        .append("(matches=").append(result == null ? 0 : result.matchedFiles.size()).append(')');
+            }
+            logOpenJkProfiles(scanError == null ? "INFO" : "ERROR",
+                    "library.scan.completed", scanSummary.toString());
             final String resultScanError = scanError;
             final String resultDetectionWarning = jediResult.warningSummary();
             final int resultRegularFiles = regularFiles;
