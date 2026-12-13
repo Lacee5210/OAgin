@@ -1,0 +1,16 @@
+OpenArena Android support-package provenance
+=============================================
+
+The file ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3 is copied
+unchanged from PlayFDroid/openarena-android:
+
+Repository: https://github.com/PlayFDroid/openarena-android
+Source path: project/jni/application/src/AndroidData/pak7-android.pk3
+Source commit: 9616037d5c0e49163b2ef96b89ff61b45f5f47d9
+Git blob SHA-1: 908a5a3e433b88dc40e9c15bca4e448688eb5cd9
+SHA-256: ebc5865e9f1251766f3d3a3c1daf68118467efd9b52d17a892e075f5bbdef0f9
+
+The upstream repository's README describes the engine/VM as GPL-2.0 and its
+libsdl-android framework as LGPL-2.1. The repository-level COPYING notice is
+preserved in COPYING.txt. OAgin uses this small Android support PK3 only for
+the OpenArena profile; it does not bundle commercial Quake III game data.

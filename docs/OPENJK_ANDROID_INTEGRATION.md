@@ -1,0 +1,56 @@
+> **OAgin 0.5.48 display correction:** the OpenJK SDL host now wraps its complete SDL RelativeLayout (native SurfaceView plus OAgin touch HUD) in `OaginGameViewport`. It centers a 16:9 contain viewport in the landscape Android window and paints unused space black, preventing the Jedi Outcast/Jedi Academy image and controls from being stretched across ultra-wide phone screens. `scripts/bootstrap_openjk_android_dependencies.sh` reapplies this wrapper after every clean SDL Java import. This is Java/UI-only; the verified OpenJK ARM64 libraries are reused without rebuilding.
+
+> **OAgin 0.5.47 HID JNI namespace correction:** the 2026-12-13 device log shows that all three supported OpenJK launch variants stop in HIDDeviceManager.HIDDeviceRegisterCallback() with UnsatisfiedLinkError. The Java SDL package is relocated to com.oagin.openjk.sdl, but the SDL hidapi backend in src/hidapi/android/hid.cpp still generated JNI exports for org.libsdl.app. The bootstrap now runs the idempotent JNI namespace patch against both SDL_android.c and hid.cpp. The OpenJK ARM64 native bundle must be rebuilt once; all other engine artifacts remain untouched. Device gameplay is not yet confirmed.
+
+> **OAgin 0.5.46 OpenJK SDL startup hotfix:** the new user `oagin(1).log` confirms that the library scan, private game-data staging and app-side Activity hand-off succeed for Outcast SP (`jko`), Academy SP (`jka`) and Academy MP (`jka-mp`). The previous app-side logger did not capture events from the isolated `:openjk` Android process, so the exact first native loader error was not visible. Source review found that the SDL host continued with `nativeSetenv()` even after SDL set `mBrokenLibraries=true`. The host now returns before further JNI calls, retains the original SDL loader error and records the OpenJK process lifecycle in the shared `OAgin/Logs/oagin.log` (with the same private fallback used by the app).
+>
+> No native engine source or `.so` artifact is rebuilt for this Java-side hotfix. Real-device Jedi gameplay remains pending; use [the 0.5.46 validation record](VALIDATION_0.5.46.md) to check the next run.
+
+> **Clean-source SDL diagnostics:** packaging always reimports SDL 2.32.10 from its checksum-pinned archive. The OpenJK-specific error/lifecycle patch is reapplied after that import by `tools/patch_openjk_sdl_diagnostics.py`; it is idempotent and regression-tested against a clean upstream-shaped SDLActivity. This prevents a clean CI build from silently dropping `mBrokenLibrariesError` or the `OPENJK_NATIVE_MAIN_*` diagnostics.
+> **OAgin 0.5.43 folder/data correction:** Jedi titles are again detected from the parent folder (Jedi Knight II / Outcast / JK2 or Jedi Academy / JKA), with the primary archive required at base/assets0.pk3. The private per-profile game-incoming/base/ directory is created on first import and reused on later launches. Existing game files are not cleared or recopied. A source tree without the title folder in its visible SAF path is reported as ambiguous; select the complete Jedi title folder.
+>
+> The Android native engine libraries are unchanged and reused from their previously verified artefacts. 0.5.43 Gradle/JVM tests, the combined ARM64 APK build, all eleven engine artefact audits and 16 KB alignment checks passed in workflow [49108982718](https://github.com/Lacee5210/OAgin/actions/runs/49108982718). The APK is published as [OAgin 0.5.43](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.43). Physical-device launch/gameplay validation remains pending.
+
+> **OAgin 0.5.41 launch-contract update:** Jedi Outcast Multiplayer is now a separate, detected catalogue entry, but remains deliberately non-launchable. The current Android binary inventory includes JK2 single-player, Jedi Academy single-player and Jedi Academy multiplayer only; it does not include a JK2 multiplayer client. The Library blocks PLAY whenever the selected adapter does not support the game's ID. OpenJK launch-gate and SDL lifecycle diagnostics use the OAgin.OpenJK logcat tag. Native package verification is not a physical-device launch attestation.
+
+# OpenJK Android integration status — OAgin 0.5.13
+
+> **Status update for OAgin 0.5.14:** a separate uploaded OpenJK runtime archive is now included and its nine ARM64 shared libraries passed ELF64/AArch64/ET_DYN, 16 KB `PT_LOAD` alignment and complete non-system `DT_NEEDED` closure checks. They are imported prebuilt outputs, not freshly compiled in this workspace. Final APK integration and physical-device smoke tests remain pending. See [`VALIDATION_0.5.14.md`](VALIDATION_0.5.14.md) and [`../BUILD_STATUS.md`](../BUILD_STATUS.md).
+
+
+The OpenJK integration has moved beyond the original launcher adapter: the bundled upstream source now has an Android shared-library build path for **Jedi Outcast single-player** and **Jedi Academy single-player**, with an SDL2 Android Activity host and GL4ES OpenGL compatibility layer. See [OPENJK_ANDROID_NATIVE_PORT.md](OPENJK_ANDROID_NATIVE_PORT.md) for the implementation, build procedure and validation requirements.
+
+## Current status
+
+- OAgin catalog and runtime adapter: integrated.
+- Jedi Outcast and Jedi Academy SP variants: separate native CMake targets and launch library lists.
+- Android Java host: a non-exported `OpenJkActivity` validation gate starts `OpenJkSdlActivity`, which extends SDL2 `SDLActivity` relocated to the private `com.oagin.openjk.sdl` package to avoid the Xash3D module placeholder collision.
+- SDL2 JNI registration: both `SDL_android.c` and `hidapi/android/hid.cpp` are patched to use the relocated `com.oagin.openjk.sdl` namespace; regression tests reject stale `org_libsdl_app` prefixes.
+- Native loader: the main engine SONAME and the dynamically loaded game/renderer modules support modern uncompressed-in-APK native library packaging.
+- APK DEX verifier: checks the relocated SDL class and both OpenJK Activities.
+- Touch control overlay: implemented as an initial input layer; actual control feel and key mapping still require device testing.
+- OpenJK CMake/C++ Android source patch: applied and idempotency-checked.
+- SDL2: bootstrap script pins the release archive checksum.
+- GL4ES: dependency lock pre-pins tag `v1.1.6` and commit `c9895df34cd466c23bc60c2bd3db3d87e98fcbe7`; bootstrap rejects any mismatch.
+- Native ARM64 libraries and APK: **not built in this environment**.
+- Android device smoke test: **not performed**.
+- Playable: **NO — runtime stays blocked until a native build is verified**.
+
+## Source provenance
+
+Reviewed source archive: `OpenJK-master.zip`
+
+SHA-256: `f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295`
+
+The supplied archive has no `.git` metadata; the archive hash is therefore the source identity used by this release. The build scripts preserve this reference and record the additional GL4ES Git revision after bootstrap.
+
+## Automated checks
+
+- `tools/patch_openjk_android.py` rejects an unknown source layout, includes the game/renderer SONAME fallback and is safe to run repeatedly.
+- `tools/import_openjk_sdl_java.py` and `tools/patch_openjk_sdl_jni.py` relocate the SDL Java/JNI package as a single checked contract.
+- `scripts/inspect_openjk_android_readiness.py` reports whether SDL2, GL4ES, SDK, NDK, CMake and adb are available.
+- `scripts/build_openjk_android.sh` performs the Android native build, native ELF verification, APK packaging and APK verification when the required SDK/NDK and network dependencies are present.
+- `scripts/verify_openjk_native.sh` invalidates stale success flags before checking output.
+- `scripts/verify_openjk_apk.sh` requires the exact game/runtime shared-library inventory and a matching SHA-256 record.
+
+The current environment reports the OpenJK source and CMake patch as present, but SDL2 and GL4ES source trees, Android SDK, Android NDK, CMake 3.22.1 and adb are absent. Host CMake 3.31.6 is installed and the project configure/generate gate was exercised with stub SDL2/GL4ES CMake targets; this is not a native compile. The full Android build script was attempted and stopped because `ANDROID_SDK_ROOT`/`ANDROID_HOME` is unset and no SDK installation is present. No successful Android build, APK or gameplay result is asserted. The current pre-build audit is recorded in [VALIDATION_0.5.13.md](VALIDATION_0.5.13.md).

@@ -1,0 +1,553 @@
+name: OAgin Android ARM64 — package verified runtimes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.oagin-engine-artifact-runs.json'
+      - '.github/workflows/android-arm64-package-verified.yml'
+      - '.github/workflows/android-arm64-per-engine.yml'
+      - 'scripts/build_one_android_arm64.sh'
+      - 'scripts/build_fteqw_native.sh'
+      - 'scripts/bootstrap_openjk_android_dependencies.sh'
+      - 'scripts/prepare_ioquake3_source.py'
+      - 'scripts/download_engine_release_artifact.py'
+      - 'tests/**'
+      - 'oagin-touchcontrols/src/**'
+      - 'app/src/**'
+      - 'ioquake3-runtime/src/**'
+      - 'app/build.gradle'
+      - 'openjk-runtime/src/**'
+      - 'tools/patch_openjk_android.py'
+      - 'tools/patch_sdl_aspect_viewport.py'
+      - 'scripts/build_openjk_android.sh'
+      - 'scripts/verify_openjk_native.sh'
+      - 'scripts/verify_openjk_apk.sh'
+      - 'scripts/verify_openjk_cmake_configure.sh'
+      - 'scripts/import_gzdoom_runtime.sh'
+      - 'scripts/patch_gzdoom_legacy_moga.py'
+      - 'scripts/verify_oagin_arm64_apk.py'
+      - 'scripts/publish_github_release.py'
+      - 'gzdoom-runtime/**'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: oagin-arm64-package-verified-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select-artifacts:
+    runs-on: [self-hosted, Linux, X64]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    outputs:
+      runs: ${{ steps.read.outputs.runs }}
+      ready: ${{ steps.read.outputs.ready }}
+    steps:
+      - name: Fetch artifact manifest without third-party checkout action
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest_root="$RUNNER_TEMP/oagin-manifest"
+          mkdir -p "$manifest_root"
+          git -C "$manifest_root" init -q
+          git -C "$manifest_root" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -C "$manifest_root" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
+            fetch --depth 1 origin "$GITHUB_SHA"
+          git -C "$manifest_root" show "FETCH_HEAD:.oagin-engine-artifact-runs.json" \
+            > "$manifest_root/.oagin-engine-artifact-runs.json"
+          echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
+
+      - name: Validate ten successful isolated engine run IDs
+        id: read
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, pathlib, sys, time, urllib.error, urllib.request
+          path = pathlib.Path(os.environ["OAGIN_ARTIFACT_MANIFEST"])
+          if not path.is_file():
+              raise SystemExit(f"Artifact manifest was not fetched: {path}")
+          print("Validated artifact run manifest from the exact workflow commit:", path, file=sys.stderr)
+          data = json.loads(path.read_text(encoding="utf-8"))
+          engines = {
+              "chocolate-doom": "chocolate_doom",
+              "uhexen2": "uhexen2",
+              "quakespasm": "quakespasm",
+              "ioquake3": "ioquake3",
+              "yamagi": "yamagi",
+              "serioussam": "serioussam",
+              "dhewm3": "dhewm3",
+              "fteqw": "fteqw",
+              "gzdoom": "gzdoom",
+              "openjk": "openjk",
+          }
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+
+          def github_json(url):
+              request = urllib.request.Request(url, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + token,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "OAgin-artifact-run-validator",
+              })
+              last_error = None
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(request, timeout=45) as response:
+                          return json.loads(response.read().decode("utf-8"))
+                  except urllib.error.HTTPError as error:
+                      if error.code not in (408, 425, 429, 500, 502, 503, 504):
+                          raise
+                      last_error = error
+                  except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+                      last_error = error
+                  if attempt < 4:
+                      delay = min(30, 2 ** attempt)
+                      print(f"WARN: GitHub job-status API temporarily unavailable: {last_error}; retrying in {delay}s.",
+                            file=sys.stderr)
+                      time.sleep(delay)
+              raise last_error
+
+          missing = []
+          valid = {}
+          jobs_by_run = {}
+          failed_runs = set()
+          for engine, key in engines.items():
+              run_id = data.get(key)
+              if not isinstance(run_id, int) or isinstance(run_id, bool) or run_id <= 0:
+                  missing.append(f"{engine}: invalid workflow run ID")
+                  continue
+              if run_id not in jobs_by_run and run_id not in failed_runs:
+                  jobs_url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"
+                  try:
+                      jobs_by_run[run_id] = github_json(jobs_url).get("jobs", [])
+                  except Exception as error:
+                      failed_runs.add(run_id)
+                      print(f"WARN: could not validate engine jobs for run {run_id}: {error}",
+                            file=sys.stderr)
+              if run_id in failed_runs:
+                  missing.append(f"{engine}: could not validate workflow run {run_id}")
+                  continue
+              jobs = jobs_by_run[run_id]
+              expected_job = f"Build {engine} (ARM64)"
+              matching = [job for job in jobs
+                          if isinstance(job, dict) and job.get("name") == expected_job]
+              successful = any(job.get("status") == "completed" and job.get("conclusion") == "success"
+                                for job in matching)
+              if not successful:
+                  states = ", ".join(
+                      f"{job.get('status')}/{job.get('conclusion')}" for job in matching
+                  ) or "matching build job not found"
+                  missing.append(f"{engine}: run {run_id} job {expected_job!r} is {states}")
+                  continue
+              valid[key] = run_id
+              print(f"PASS {engine}: {expected_job} succeeded in workflow run {run_id}", file=sys.stderr)
+
+          print("ready=" + ("false" if missing else "true"))
+          if missing:
+              print("Package skipped; engine artifact sources are not independently verified:", file=sys.stderr)
+              for item in missing:
+                  print(" - " + item, file=sys.stderr)
+          print("runs=" + json.dumps(valid, separators=(",",":")))
+          PY
+
+  package-arm64-apk:
+    name: Assemble and verify combined ARM64 APK
+    needs: select-artifacts
+    if: ${{ needs.select-artifacts.outputs.ready == 'true' }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx3g
+    steps:
+      - name: Checkout source without downloading third-party GitHub Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+
+          if [[ ! -d .git ]]; then
+            if [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+              echo "Workspace is not empty and has no Git checkout; refusing destructive cleanup." >&2
+              exit 2
+            fi
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
+              clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          fi
+
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
+          trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
+          case "$GITHUB_REF" in
+            refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
+            *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
+          esac
+          git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
+          git sparse-checkout init --cone
+          git sparse-checkout set --cone \
+            app tests scripts tools gradle .github docs third_party \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            gzdoom-touchcontrols oagin-touchcontrols
+          git clean -ffdx
+          export GIT_LFS_SKIP_SMUDGE=1
+          git checkout --force --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git reset --hard "$GITHUB_SHA"
+          git lfs install --local
+          git lfs fetch origin "$remote_ref"
+          git lfs checkout
+          test -s app/build.gradle
+          test -s tests/test_openjk_integration.py
+          test -s settings.gradle
+          echo "Checked out exact source commit $GITHUB_SHA without actions/checkout."
+
+      - name: Inspect self-hosted packaging host
+        shell: bash
+        run: |
+          set -euxo pipefail
+          uname -a
+          id
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Select cached JDK 21 without setup-java action
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_root="$(dirname "$(dirname "$GITHUB_WORKSPACE")")"
+          tool_root="${RUNNER_TOOL_CACHE:-$work_root/_tool}"
+          java_bin=""
+          for candidate in "$tool_root"/Java_Temurin-Hotspot_jdk/21*/x64/bin/java; do
+            if [[ -x "$candidate" ]]; then java_bin="$candidate"; fi
+          done
+          if [[ -z "$java_bin" ]]; then
+            echo "Cached Temurin JDK 21 is missing from $tool_root; no network action fallback will be attempted." >&2
+            exit 2
+          fi
+          java_home="${java_bin%/bin/java}"
+          java_version="$("$java_bin" -version 2>&1 | sed -nE 's/.*version "([0-9]+).*/\1/p' | head -n1)"
+          [[ "$java_version" == 21 ]] || { echo "Expected JDK 21, found ${java_version:-unknown}" >&2; exit 2; }
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+          echo "Using cached JDK 21 at $java_home"
+
+      - name: Validate self-hosted system Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
+
+      - name: Materialize required project sources from the sparse runner checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          git sparse-checkout set --cone \
+            app tests scripts tools gradle .github docs third_party \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            gzdoom-touchcontrols oagin-touchcontrols
+          git lfs checkout
+          test -s app/build.gradle
+          test -s tests/test_openjk_integration.py
+          test -s settings.gradle
+
+      - name: Run source syntax checks before native builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q app scripts tools tests
+          find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+      - name: Run clean-source regression suite before restoring native artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          # These tests intentionally assert that source-control manifests are fail-closed.
+          # Run them before downloaded/build-generated .so files and attestation manifests
+          # are restored into the workspace; native outputs are verified separately below.
+          python3 -m unittest discover -s tests -v
+
+      - name: Install Android SDK packaging tools and NDK 28.2
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Save current ioquake3 OpenArena support-pack provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oagin-source-metadata"
+          cp ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json \
+            "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
+          test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
+
+      - name: Restore the previously verified Xash3D runtime through GitHub REST API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/restore_legacy_xash3d_artifact.py \
+            --run-id 48264162000 --destination previous-engine-runtimes
+
+      - name: Prepare OpenJK and GZDoom Android host sources (no native compilation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/bootstrap_openjk_android_dependencies.sh
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
+
+      - name: Restore ten independently built ARM64 engine artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS_JSON: ${{ needs.select-artifacts.outputs.runs }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          runs = json.loads(os.environ["RUNS_JSON"])
+          engines = {
+              "chocolate-doom": "chocolate_doom",
+              "uhexen2": "uhexen2",
+              "serioussam": "serioussam",
+              "quakespasm": "quakespasm",
+              "ioquake3": "ioquake3",
+              "dhewm3": "dhewm3",
+              "yamagi": "yamagi",
+              "fteqw": "fteqw",
+              "gzdoom": "gzdoom",
+              "openjk": "openjk",
+          }
+          for engine, key in engines.items():
+              run_id = runs.get(key)
+              if not isinstance(run_id, int) or run_id <= 0:
+                  raise SystemExit(f"Missing successful artifact run ID for {engine}: {run_id!r}")
+              print(f"Restoring {engine} from workflow run {run_id}")
+              subprocess.run(
+                  [sys.executable, "scripts/download_engine_release_artifact.py", engine, str(run_id)],
+                  check=True,
+              )
+          PY
+
+      - name: Restore previous engine payloads and check all native modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Restore only verified native payloads and their matching manifests.
+          # Preserve the current module's build.gradle, Java/Kotlin and C++ source tree.
+          restore_previous_runtime() {
+            local module="$1"
+            local manifest="$2"
+            local previous="previous-engine-runtimes/$module"
+            local current="$module"
+            test -d "$previous/src/main/jniLibs/arm64-v8a" || {
+              echo "Missing previous native payload: $module" >&2; exit 1;
+            }
+            test -s "$previous/$manifest" || {
+              echo "Missing previous provenance manifest: $module/$manifest" >&2; exit 1;
+            }
+            mkdir -p "$current/src/main/jniLibs"
+            rm -rf "$current/src/main/jniLibs/arm64-v8a"
+            cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"
+            mkdir -p "$(dirname "$current/$manifest")"
+            cp -f "$previous/$manifest" "$current/$manifest"
+          }
+          # FTEQW, GZDoom and OpenJK are restored from independent artifacts above.
+          restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
+          for path in \
+            fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
+            xash3d-runtime/src/main/jniLibs/arm64-v8a/libxash.so \
+            openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so \
+            chocolate-doom-runtime/src/main/jniLibs/arm64-v8a/libCDSL.so \
+            uhexen2-runtime/src/main/jniLibs/arm64-v8a/libH2SL.so \
+            quakespasm-runtime/src/main/jniLibs/arm64-v8a/libQS2S.so \
+            ioquake3-runtime/src/main/jniLibs/arm64-v8a/libQ3SL.so \
+            yamagi-runtime/src/main/jniLibs/arm64-v8a/libYQ2S.so \
+            serioussam-runtime/src/main/jniLibs/arm64-v8a/libSeriousSamOagin.so \
+            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so; do
+            test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
+          done
+
+      - name: Restore checked-out OpenArena support metadata after native artifact extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          manifest_path = Path("ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json")
+          import os
+          source_path = Path(os.environ["RUNNER_TEMP"]) / "oagin-source-metadata/oagin-ioquake3-runtime.json"
+          source = json.loads(source_path.read_text(encoding="utf-8"))
+          artifact = json.loads(manifest_path.read_text(encoding="utf-8"))
+          support_fields = (
+              "androidSupportPackaged",
+              "androidSupportPackFilename",
+              "androidSupportPackAsset",
+              "androidSupportPackSourceRepository",
+              "androidSupportPackSourceCommit",
+              "androidSupportPackSourceBlobSha",
+              "androidSupportPackSha256",
+              "androidSupportPackSizeBytes",
+          )
+          for key in support_fields:
+              if key not in source:
+                  raise SystemExit(f"Current source manifest is missing support-pack field: {key}")
+              artifact[key] = source[key]
+
+          pack = Path("ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3")
+          if not pack.is_file() or pack.stat().st_size != artifact["androidSupportPackSizeBytes"]:
+              raise SystemExit("OpenArena Android support pak was lost during artifact extraction.")
+          digest = hashlib.sha256(pack.read_bytes()).hexdigest()
+          if digest != artifact["androidSupportPackSha256"]:
+              raise SystemExit("OpenArena Android support pak hash changed during artifact extraction.")
+          manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+          print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
+          PY
+
+      - name: Unify libc++ and verify full eleven-engine matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          bash scripts/verify_gzdoom_runtime.sh
+          python3 scripts/verify_arm64_runtime_matrix.py --require-all
+
+      - name: Attest complete ARM64 native-library SHA-256 inventories
+        shell: bash
+        run: python3 scripts/attest_arm64_native_hashes.py
+
+
+      - name: Re-verify pinned GZDoom engine-only assets after native build
+        shell: bash
+        run: bash scripts/import_gzdoom_assets_only.sh
+
+      - name: Assemble combined ARM64 debug APK
+        shell: bash
+        run: |
+          bash ./gradlew --no-daemon --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
+            :app:testDebugUnitTest \
+            --tests com.oagin.app.storage.ZipEntryInspectorTest \
+            --tests com.oagin.app.catalog.JediGameDataInspectorTest \
+            --tests com.oagin.app.engine.openjk.OpenJkGameDataStagerTest \
+            --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
+            --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
+            --tests com.oagin.app.catalog.GameCatalogTest \
+            :app:assembleDebug
+
+      - name: Verify APK, engine manifests and 16 KB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_oagin_arm64_apk.py "$APK"
+          bash scripts/verify_apk_16k.sh "$APK"
+          bash scripts/verify_openjk_apk.sh "$APK"
+          bash scripts/verify_fteqw_apk.sh "$APK"
+          bash scripts/verify_xash3d_apk.sh "$APK"
+          # GZDoom source hashes were attested before Gradle packaging. The APK-level
+          # verifier above checks every source and packaged native-library hash. Do not
+          # rerun the source attestation here: it resets the provenance manifest while
+          # the final package verification is in progress.
+          python3 scripts/verify_chocolate_doom_apk.py "$APK"
+          python3 scripts/verify_uhexen2_apk.py "$APK"
+          python3 scripts/verify_serioussam_apk.py "$APK"
+          python3 scripts/verify_quakespasm_native.py --directory quakespasm-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
+          python3 scripts/verify_quakespasm_apk.py "$APK" --readelf "$READELF"
+          python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$READELF"
+          python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
+
+      - name: Prepare versioned APK release asset
+        id: release_asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import shutil
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle").read_text(encoding="utf-8")
+          version = re.search(r"(?m)^\s*versionName\s+['\"]([^'\"]+)['\"]", gradle)
+          code = re.search(r"(?m)^\s*versionCode\s+(\d+)", gradle)
+          if not version or not code:
+              raise SystemExit("Could not read app versionName/versionCode from app/build.gradle")
+          version_name = version.group(1)
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version_name):
+              raise SystemExit(f"Unsafe or non-semantic app versionName: {version_name!r}")
+
+          source = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if not source.is_file() or source.stat().st_size == 0:
+              raise SystemExit(f"Verified APK is missing: {source}")
+
+          output_dir = Path("release-assets")
+          output_dir.mkdir(parents=True, exist_ok=True)
+          apk_name = f"OAgin-v{version_name}-Android-ARM64-debug.apk"
+          destination = output_dir / apk_name
+          shutil.copy2(source, destination)
+
+          digest = hashlib.sha256()
+          with destination.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          checksum = output_dir / f"{apk_name}.sha256"
+          checksum.write_text(f"{digest.hexdigest()}  {apk_name}\n", encoding="ascii")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version_name={version_name}\n")
+              output.write(f"version_code={code.group(1)}\n")
+              output.write(f"apk_name={apk_name}\n")
+          print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
+          PY
+
+      # GitHub Release is the authoritative APK distribution location. The optional
+      # Actions ZIP artifact upload is omitted to avoid another downloaded action.
+      - name: Publish versioned GitHub Release through GitHub REST API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "v${{ steps.release_asset.outputs.version_name }}" \
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
+            --target "$GITHUB_SHA"

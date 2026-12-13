@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Restore one isolated OAgin ARM64 engine artifact.
+
+Preferred transport is an immutable GitHub Release asset. If that release asset
+does not exist, fall back to the Actions artifact attached to the same run.
+Only the expected native .so files and the engine provenance manifest are
+extracted; paths are validated and symlinks are rejected.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import shutil
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+import urllib.parse
+import zipfile
+
+
+ENGINES: dict[str, tuple[str, str]] = {
+    "chocolate-doom": (
+        "chocolate-doom-runtime/src/main/jniLibs/arm64-v8a",
+        "chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json",
+    ),
+    "uhexen2": (
+        "uhexen2-runtime/src/main/jniLibs/arm64-v8a",
+        "uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json",
+    ),
+    "serioussam": (
+        "serioussam-runtime/src/main/jniLibs/arm64-v8a",
+        "serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json",
+    ),
+    "quakespasm": (
+        "quakespasm-runtime/src/main/jniLibs/arm64-v8a",
+        "quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json",
+    ),
+    "ioquake3": (
+        "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
+        "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
+    ),
+    "dhewm3": (
+        "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
+        "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
+    ),
+    "yamagi": (
+        "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+        "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    ),
+    "fteqw": (
+        "fteqw-runtime/src/main/jniLibs/arm64-v8a",
+        "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json",
+    ),
+    "gzdoom": (
+        "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
+        "gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json",
+    ),
+    "openjk": (
+        "openjk-runtime/src/main/jniLibs/arm64-v8a",
+        "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+    ),
+}
+
+
+def fail(message: str) -> "NoReturn":
+    raise SystemExit(f"ERROR: {message}")
+
+
+class _StripGitHubCredentialsOnCrossOriginRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not forward GitHub bearer credentials to release/blob storage hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        original = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        same_origin = (
+            original.scheme.lower() == target.scheme.lower()
+            and (original.hostname or "").lower() == (target.hostname or "").lower()
+            and original.port == target.port
+        )
+        if not same_origin:
+            # Request normalizes header spelling (for example X-GitHub-Api-Version
+            # becomes X-github-api-version), so strip by case-insensitive name.
+            sensitive = {"authorization", "x-github-api-version"}
+            for header_name in list(redirected.headers):
+                if header_name.lower() in sensitive:
+                    redirected.remove_header(header_name)
+            for header_name in list(redirected.unredirected_hdrs):
+                if header_name.lower() in sensitive:
+                    redirected.remove_header(header_name)
+        return redirected
+
+
+NETWORK_RETRY_ATTEMPTS = 5
+NETWORK_RETRY_INITIAL_SECONDS = 2
+NETWORK_RETRY_MAX_SECONDS = 30
+RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
+
+
+def request_bytes(url: str, token: str, accept: str) -> bytes:
+    """Fetch one GitHub asset with bounded retries for transient network failures.
+
+    Artifact restores are deliberately independent of engine compilation. A short
+    runner/network interruption must not force rebuilding an already verified
+    engine or immediately fail the complete APK packaging job.
+    """
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": accept,
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "OAgin-engine-artifact-downloader",
+        },
+    )
+    last_error: BaseException | None = None
+    for attempt in range(NETWORK_RETRY_ATTEMPTS):
+        opener = urllib.request.build_opener(_StripGitHubCredentialsOnCrossOriginRedirect)
+        try:
+            with opener.open(request, timeout=180) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_HTTP_STATUSES:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            last_error = exc
+
+        if attempt + 1 >= NETWORK_RETRY_ATTEMPTS:
+            break
+        delay = min(NETWORK_RETRY_MAX_SECONDS,
+                    NETWORK_RETRY_INITIAL_SECONDS * (2 ** attempt))
+        host = urllib.parse.urlsplit(url).hostname or "unknown host"
+        print(
+            f"WARN: transient download failure from {host}: {last_error}; "
+            f"retrying {attempt + 1}/{NETWORK_RETRY_ATTEMPTS - 1} in {delay}s.",
+            file=sys.stderr,
+        )
+        time.sleep(delay)
+
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError(f"Download failed without a response: {url}")
+
+
+def request_json(url: str, token: str) -> dict:
+    raw = request_bytes(url, token, "application/vnd.github+json")
+    value = json.loads(raw.decode("utf-8"))
+    if not isinstance(value, dict):
+        fail(f"GitHub API returned an unexpected response for {url}")
+    return value
+
+
+def allowed_file(name: str, native_dir: str, manifest: str) -> bool:
+    if name == manifest:
+        return True
+    prefix = native_dir.rstrip("/") + "/"
+    return name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]
+
+
+def safe_relative(name: str) -> PurePosixPath:
+    path = PurePosixPath(name)
+    if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
+        fail(f"Unsafe archive path: {name!r}")
+    if re.match(r"^[A-Za-z]:", name):
+        fail(f"Absolute archive path is not allowed: {name!r}")
+    return path
+
+
+def write_member(root: Path, relative: PurePosixPath, payload: bytes) -> None:
+    target = root.joinpath(*relative.parts)
+    resolved_root = root.resolve()
+    resolved_target = target.resolve()
+    if resolved_target != resolved_root and resolved_root not in resolved_target.parents:
+        fail(f"Archive member escapes workspace: {relative}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(payload)
+
+
+def extract_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
+    count = 0
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            if member.isdir():
+                continue
+            if member.issym() or member.islnk() or not member.isfile():
+                fail(f"Unsupported special file in release archive: {member.name}")
+            relative = safe_relative(member.name)
+            if not allowed_file(relative.as_posix(), native_dir, manifest):
+                fail(f"Unexpected file in release archive: {member.name}")
+            stream = archive.extractfile(member)
+            if stream is None:
+                fail(f"Unable to read release archive member: {member.name}")
+            write_member(root, relative, stream.read())
+            if relative.as_posix().startswith(native_dir.rstrip("/") + "/"):
+                count += 1
+    return count
+
+
+def extract_actions_zip(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
+    count = 0
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for member in archive.infolist():
+            if member.is_dir():
+                continue
+            relative = safe_relative(member.filename)
+            mode = (member.external_attr >> 16) & 0xFFFF
+            if stat.S_ISLNK(mode):
+                fail(f"Symlink is not allowed in Actions artifact: {member.filename}")
+            name = relative.as_posix()
+            if not allowed_file(name, native_dir, manifest):
+                # The Actions artifact also contains a build log at the repository root.
+                if name.startswith("engine-") and name.endswith("-build.log"):
+                    continue
+                fail(f"Unexpected file in Actions artifact: {member.filename}")
+            write_member(root, relative, archive.read(member))
+            if name.startswith(native_dir.rstrip("/") + "/"):
+                count += 1
+    return count
+
+
+def clear_native_output(root: Path, native_dir: str) -> None:
+    """Remove unverified/prebuilt .so files before installing the authoritative artifact."""
+    relative = safe_relative(native_dir)
+    target = root.joinpath(*relative.parts)
+    resolved_root = root.resolve()
+    if target.is_symlink():
+        fail(f"Refusing to replace a symlinked native output directory: {native_dir}")
+    resolved_target = target.resolve()
+    if resolved_target != resolved_root and resolved_root not in resolved_target.parents:
+        fail(f"Native output directory escapes the workspace: {native_dir}")
+    if target.exists():
+        if not target.is_dir():
+            fail(f"Native output path is not a directory: {native_dir}")
+        shutil.rmtree(target)
+    target.mkdir(parents=True, exist_ok=True)
+
+
+def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> None:
+    native_path = root / native_dir
+    manifest_path = root / manifest
+    libraries = sorted(native_path.glob("*.so")) if native_path.is_dir() else []
+    if not libraries or count != len(libraries):
+        fail(f"Expected ARM64 native libraries were not restored from the artifact ({count} extracted, {len(libraries)} present).")
+    if not manifest_path.is_file() or manifest_path.stat().st_size == 0:
+        fail(f"Native provenance manifest is missing: {manifest}")
+    try:
+        metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail(f"Native provenance manifest is invalid: {exc}")
+    if not isinstance(metadata, dict):
+        fail("Native provenance manifest must be a JSON object.")
+    print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
+
+
+def download_release(repo: str, engine: str, run_id: int, token: str) -> bytes | None:
+    tag = f"oagin-engine-{engine}-{run_id}"
+    url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+    try:
+        release = request_json(url, token)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    asset_name = f"OAgin-ARM64-{engine}-{run_id}.tar.gz"
+    checksum_name = asset_name + ".sha256"
+    assets = release.get("assets", [])
+    by_name = {item.get("name"): item for item in assets if isinstance(item, dict)}
+    if asset_name not in by_name or checksum_name not in by_name:
+        return None
+    archive_asset = by_name[asset_name]
+    checksum_asset = by_name[checksum_name]
+    archive = request_bytes(archive_asset["url"], token, "application/octet-stream")
+    checksum = request_bytes(checksum_asset["url"], token, "application/octet-stream").decode("ascii").strip()
+    match = re.fullmatch(r"([0-9a-f]{64})\s+.+", checksum)
+    if not match:
+        fail(f"Invalid SHA-256 sidecar for {asset_name}")
+    actual = hashlib.sha256(archive).hexdigest()
+    if actual != match.group(1):
+        fail(f"SHA-256 mismatch for {asset_name}: expected {match.group(1)}, got {actual}")
+    print(f"Verified Release asset {tag} (SHA-256 {actual}).")
+    return archive
+
+
+def download_actions_artifact(repo: str, engine: str, run_id: int, token: str) -> bytes:
+    url = f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"
+    data = request_json(url, token)
+    artifact_name = f"OAgin-ARM64-{engine}"
+    matches = [
+        item for item in data.get("artifacts", [])
+        if isinstance(item, dict) and item.get("name") == artifact_name and not item.get("expired")
+    ]
+    if not matches:
+        fail(f"No Release asset or unexpired Actions artifact named {artifact_name!r} exists in run {run_id}.")
+    matches.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+    return request_bytes(matches[0]["archive_download_url"], token, "application/vnd.github+json")
+
+
+def main() -> None:
+    if len(sys.argv) != 3:
+        fail("Usage: download_engine_release_artifact.py <engine-id> <workflow-run-id>")
+    engine, run_text = sys.argv[1:]
+    if engine not in ENGINES:
+        fail(f"Unsupported engine ID: {engine}")
+    if not run_text.isdecimal() or int(run_text) <= 0:
+        fail(f"Invalid workflow run ID: {run_text!r}")
+    run_id = int(run_text)
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    token = os.environ.get("GH_TOKEN", "").strip()
+    if not repo or "/" not in repo:
+        fail("GITHUB_REPOSITORY is not available.")
+    if not token:
+        fail("GH_TOKEN is not available.")
+    native_dir, manifest = ENGINES[engine]
+    root = Path.cwd()
+
+    archive = download_release(repo, engine, run_id, token)
+    if archive is not None:
+        clear_native_output(root, native_dir)
+        count = extract_tar(archive, root, native_dir, manifest)
+        verify_restored(root, native_dir, manifest, count)
+        return
+
+    print(f"Release asset was not found for {engine}/{run_id}; trying the matching Actions artifact.")
+    archive = download_actions_artifact(repo, engine, run_id, token)
+    clear_native_output(root, native_dir)
+    count = extract_actions_zip(archive, root, native_dir, manifest)
+    verify_restored(root, native_dir, manifest, count)
+
+
+if __name__ == "__main__":
+    main()

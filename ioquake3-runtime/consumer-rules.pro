@@ -1,0 +1,2 @@
+-keep class com.oagin.ioquake3.Ioquake3Activity { *; }
+-keep class com.oagin.ioquake3.sdl.** { *; }

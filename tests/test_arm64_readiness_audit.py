@@ -1,0 +1,35 @@
+import shutil
+from pathlib import Path
+
+from tools.audit_android_arm64_readiness import create_report
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_runtime_audit_counts_only_actual_verified_arm64_elfs():
+    report = create_report(ROOT, None, shutil.which("readelf"))
+    assert report["runtimeCount"] == 11
+    assert report["verifiedRuntimeCount"] == 1
+    states = {item["module"]: item["verified"] for item in report["runtimes"]}
+    assert states["openjk-runtime"] is True
+    assert sum(states.values()) == 1
+
+
+def test_retained_source_archives_all_match_manifest_hashes():
+    report = create_report(ROOT, None, shutil.which("readelf"))
+    assert len(report["sourceArchives"]) >= 17
+    assert report["sourceArchiveIssues"] == []
+    assert all(item["verified"] for item in report["sourceArchives"])
+
+
+def test_quake4_dependency_archive_is_not_misreported_as_engine_source():
+    report = create_report(ROOT, None, shutil.which("readelf"))
+    candidate = next(item for item in report["additionalCandidates"] if item["name"] == "Quake 4 / OpenQ4")
+    assert candidate["state"] == "dependency-source-only"
+    assert "not the OpenQ4/Quake 4 engine source" in candidate["detail"]
+
+
+def test_restricted_wolf3d_source_is_excluded_from_release_manifest():
+    report = create_report(ROOT, None, shutil.which("readelf"))
+    assert not (ROOT / "third_party/sources/wolf3d-master.zip").exists()
+    assert "wolf3d-master.zip" in (ROOT / "third_party/SOURCE_ARCHIVE_MANIFEST.json").read_text()

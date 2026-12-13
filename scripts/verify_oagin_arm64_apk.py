@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Verify that a merged OAgin APK contains the complete attested ARM64 runtimes."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFESTS = {
+    "GZDoom": "gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json",
+    "FTEQW": "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json",
+    "Xash3D": "xash3d-runtime/src/main/assets/xash/oagin-xash3d-runtime.json",
+    "OpenJK": "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+    "Chocolate Doom": "chocolate-doom-runtime/src/main/assets/chocolate/oagin-chocolate-doom-runtime.json",
+    "uHexen2": "uhexen2-runtime/src/main/assets/uhexen2/oagin-uhexen2-runtime.json",
+    "Serious Sam": "serioussam-runtime/src/main/assets/serioussam/oagin-serioussam-runtime.json",
+    "QuakeSpasm": "quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json",
+    "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
+    "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
+    "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+}
+LIBRARY_DIRS = {
+    "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
+    "FTEQW": "fteqw-runtime/src/main/jniLibs/arm64-v8a",
+    "Xash3D": "xash3d-runtime/src/main/jniLibs/arm64-v8a",
+    "OpenJK": "openjk-runtime/src/main/jniLibs/arm64-v8a",
+    "Chocolate Doom": "chocolate-doom-runtime/src/main/jniLibs/arm64-v8a",
+    "uHexen2": "uhexen2-runtime/src/main/jniLibs/arm64-v8a",
+    "Serious Sam": "serioussam-runtime/src/main/jniLibs/arm64-v8a",
+    "QuakeSpasm": "quakespasm-runtime/src/main/jniLibs/arm64-v8a",
+    "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
+    "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
+    "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+}
+
+
+def fail(message: str) -> None:
+    raise SystemExit("ERROR: " + message)
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
+    value = 0
+    shift = 0
+    for _ in range(5):
+        if offset >= len(data):
+            raise ValueError("truncated ULEB128 value")
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7f) << shift
+        if not (byte & 0x80):
+            return value, offset
+        shift += 7
+    raise ValueError("oversized ULEB128 value")
+
+
+def parse_dex_class_hierarchy(data: bytes) -> tuple[dict[str, str | None], set[str]]:
+    """Read DEX class_defs and direct superclass descriptors without external tools."""
+    if len(data) < 0x70 or data[:4] != b"dex\n" or data[7] != 0:
+        raise ValueError("invalid or truncated DEX header")
+    file_size, header_size, endian_tag = struct.unpack_from("<III", data, 0x20)
+    if file_size != len(data) or header_size != 0x70 or endian_tag != 0x12345678:
+        raise ValueError("unsupported DEX header size, file size or byte order")
+
+    string_count, string_offset = struct.unpack_from("<II", data, 0x38)
+    type_count, type_offset = struct.unpack_from("<II", data, 0x40)
+    class_count, class_offset = struct.unpack_from("<II", data, 0x60)
+
+    def check_section(offset: int, count: int, item_size: int, label: str) -> None:
+        if count == 0:
+            return
+        if offset < 0x70 or offset + count * item_size > len(data):
+            raise ValueError(f"{label} table is outside the DEX file")
+
+    check_section(string_offset, string_count, 4, "string_ids")
+    check_section(type_offset, type_count, 4, "type_ids")
+    check_section(class_offset, class_count, 32, "class_defs")
+
+    strings: list[str] = []
+    for index in range(string_count):
+        string_data_offset = struct.unpack_from("<I", data, string_offset + index * 4)[0]
+        if string_data_offset >= len(data):
+            raise ValueError("string_data offset is outside the DEX file")
+        _, cursor = read_uleb128(data, string_data_offset)
+        end = data.find(b"\0", cursor)
+        if end < 0:
+            raise ValueError("unterminated DEX string_data item")
+        strings.append(data[cursor:end].decode("utf-8", errors="replace"))
+
+    type_descriptors: list[str] = []
+    for index in range(type_count):
+        descriptor_index = struct.unpack_from("<I", data, type_offset + index * 4)[0]
+        if descriptor_index >= len(strings):
+            raise ValueError("type_id references a missing DEX string")
+        type_descriptors.append(strings[descriptor_index])
+
+    hierarchy: dict[str, str | None] = {}
+    for index in range(class_count):
+        class_index, _access, superclass_index = struct.unpack_from(
+            "<III", data, class_offset + index * 32
+        )
+        if class_index >= len(type_descriptors):
+            raise ValueError("class_def references a missing class type")
+        class_descriptor = type_descriptors[class_index]
+        if superclass_index == 0xffffffff:
+            superclass_descriptor = None
+        elif superclass_index < len(type_descriptors):
+            superclass_descriptor = type_descriptors[superclass_index]
+        else:
+            raise ValueError("class_def references a missing superclass type")
+        if class_descriptor in hierarchy:
+            raise ValueError(f"duplicate class definition in DEX: {class_descriptor}")
+        hierarchy[class_descriptor] = superclass_descriptor
+
+    return hierarchy, set(type_descriptors)
+
+
+def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    game_class = "Lcom/msa/freedoom/Game;"
+    sdl_activity = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
+    native_lib = "Lcom/oagin/gzdoom/sdl/NativeLib;"
+    old_sdl_activity = "Lorg/libsdl/app2012/SDLActivity;"
+    old_sdl_prefix = "Lorg/libsdl/app2012/"
+    all_classes: dict[str, str | None] = {}
+    all_types: set[str] = set()
+
+    for name, blob in dex_blobs:
+        try:
+            classes, descriptors = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class across DEX files: {descriptor}")
+            all_classes[descriptor] = superclass
+        all_types.update(descriptors)
+
+    for descriptor in (game_class, sdl_activity, native_lib):
+        if descriptor not in all_classes:
+            fail("APK is missing the imported GZDoom Android host class: " + descriptor)
+
+    actual_superclass = all_classes[game_class]
+    if actual_superclass != sdl_activity:
+        fail(
+            "GZDoom Game has the wrong direct SDL superclass: "
+            f"expected {sdl_activity}, found {actual_superclass!r}. "
+            "The SDL package relocation was not applied to Game.kt before DEX compilation."
+        )
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Relocated GZDoom SDLActivity does not directly extend android.app.Activity.")
+    stale_gzdoom_sdl_references = sorted(
+        descriptor for descriptor in all_types
+        if descriptor == old_sdl_activity or descriptor.startswith(old_sdl_prefix)
+    )
+    if stale_gzdoom_sdl_references:
+        fail("APK still references the upstream org.libsdl.app2012 namespace: "
+             + ", ".join(stale_gzdoom_sdl_references[:8]))
+
+    print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        fail("Usage: verify_oagin_arm64_apk.py path/to/app-debug.apk")
+    apk_path = Path(sys.argv[1]).resolve()
+    if not apk_path.is_file():
+        fail(f"APK not found: {apk_path}")
+
+    expected_files: dict[str, str] = {}
+    expected_assets: dict[str, str] = {}
+    for engine, relative in MANIFESTS.items():
+        path = ROOT / relative
+        if not path.is_file():
+            fail(f"{engine} provenance manifest is missing: {relative}")
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for field in ("nativeBuildCompleted", "native16kAligned"):
+            if manifest.get(field) is not True:
+                fail(f"{engine} manifest does not attest {field}=true")
+        if manifest.get("nativeBuildAbi") != "arm64-v8a":
+            fail(f"{engine} manifest does not attest arm64-v8a")
+        expected = manifest.get("nativeLibrariesExpected")
+        packaged = manifest.get("nativeLibrariesPackaged")
+        if not isinstance(expected, list) or not expected or sorted(expected) != sorted(packaged or []):
+            fail(f"{engine} manifest expected/packaged native-library inventory is inconsistent")
+        hashes = manifest.get("nativeLibrarySha256", {})
+        if not isinstance(hashes, dict):
+            fail(f"{engine} SHA-256 inventory is missing")
+        if sorted(hashes) != sorted(expected):
+            fail(f"{engine} SHA-256 inventory does not cover every native library")
+        for name in expected:
+            if not isinstance(name, str) or not re.fullmatch(r"lib[A-Za-z0-9_+.-]+\.so", name):
+                fail(f"{engine} manifest contains an invalid native filename: {name!r}")
+            digest_value = hashes.get(name, "") if isinstance(hashes, dict) else ""
+            source_library = ROOT / LIBRARY_DIRS[engine] / name
+            if not source_library.is_file():
+                fail(f"{engine} source native library is missing: {name}")
+            source_digest = digest(source_library.read_bytes())
+            if not re.fullmatch(r"[0-9a-f]{64}", digest_value or ""):
+                fail(f"{engine} manifest has no valid SHA-256 for native library: {name}")
+            if digest_value != source_digest:
+                fail(f"{engine} source native library checksum differs from its manifest: {name}")
+            previous = expected_files.get(name)
+            if previous and previous != source_digest:
+                fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
+            expected_files[name] = source_digest
+
+        asset_items = manifest.get("engineAssets", [])
+        if not isinstance(asset_items, list):
+            fail(f"{engine} engineAssets inventory is malformed")
+        asset_hashes = manifest.get("engineAssetSha256", {})
+        if not isinstance(asset_hashes, dict):
+            fail(f"{engine} engineAssetSha256 inventory is malformed")
+        module_asset_root = ROOT / LIBRARY_DIRS[engine].replace("/jniLibs/arm64-v8a", "/assets")
+        for asset in asset_items:
+            if not isinstance(asset, str) or not asset or asset.startswith("/") or ".." in Path(asset).parts:
+                fail(f"{engine} manifest contains an unsafe engine asset path: {asset!r}")
+            apk_asset = "assets/" + asset
+            source_asset = module_asset_root / asset
+            if not source_asset.is_file():
+                fail(f"{engine} source engine asset is missing: {asset}")
+            asset_hash = asset_hashes.get(asset, "")
+            source_asset_digest = digest(source_asset.read_bytes())
+            if asset_hash and asset_hash != source_asset_digest:
+                fail(f"{engine} source engine asset checksum differs from its manifest: {asset}")
+            previous_asset_hash = expected_assets.get(apk_asset, "")
+            if previous_asset_hash and source_asset_digest != previous_asset_hash:
+                fail(f"Two runtimes provide different content for the same APK asset path: {apk_asset}")
+            expected_assets[apk_asset] = source_asset_digest
+
+    with zipfile.ZipFile(apk_path) as archive:
+        names = set(archive.namelist())
+        dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
+        if not dex_files:
+            fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
+        dex_blobs = [(name, archive.read(name)) for name in dex_files]
+        verify_gzdoom_dex_hierarchy(dex_blobs)
+
+        actual_arm64 = sorted(
+            name.rsplit("/", 1)[-1]
+            for name in names
+            if name.startswith("lib/arm64-v8a/") and name.endswith(".so")
+        )
+        if len(actual_arm64) != len(set(actual_arm64)):
+            fail("APK contains duplicate native library basenames")
+        missing_libs = sorted(set(expected_files) - set(actual_arm64))
+        unexpected_libs = sorted(set(actual_arm64) - set(expected_files))
+        if missing_libs:
+            fail("APK is missing ARM64 runtime libraries: " + ", ".join(missing_libs))
+        if unexpected_libs:
+            fail("APK contains undeclared ARM64 runtime libraries: " + ", ".join(unexpected_libs))
+
+        for name, expected_hash in expected_files.items():
+            apk_name = "lib/arm64-v8a/" + name
+            content = archive.read(apk_name)
+            if expected_hash and digest(content) != expected_hash:
+                fail(f"APK native library differs from the attested runtime: {name}")
+
+        missing_assets = sorted(set(expected_assets) - names)
+        if missing_assets:
+            fail("APK is missing runtime support assets: " + ", ".join(missing_assets[:20]))
+        for asset_name, expected_hash in expected_assets.items():
+            if digest(archive.read(asset_name)) != expected_hash:
+                fail(f"APK runtime support asset differs from the imported source: {asset_name}")
+        if any(name.startswith("lib/") and name.endswith(".so") and not name.startswith("lib/arm64-v8a/") for name in names):
+            fail("APK unexpectedly contains non-ARM64 native libraries")
+
+    print(f"PASS: combined OAgin APK includes {len(expected_files)} declared ARM64 native libraries.")
+    print("PASS: native library names and attested checksums match the runtime manifests.")
+    print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "runtime": "UZDoom Android port (GZDoom-derived)",
+  "upstreamRepository": "https://github.com/manuelsiuro/GZDoom-Android-2026.git",
+  "upstreamCommit": "",
+  "oaginModuleMinSdk": 29,
+  "nativeLibrariesExpected": [
+    "libhidapi.so",
+    "libsaffal.so",
+    "libopenal.so",
+    "libzmusic_uz.so",
+    "libtouchcontrols.so",
+    "libGZDM.so",
+    "libuzdoom.so",
+    "libc++_shared.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "engineAssets": [
+    "uzdoom.pk3",
+    "uzdoom_game_support.pk3",
+    "lights.pk3",
+    "brightmaps.pk3",
+    "game_widescreen_gfx.pk3",
+    "gzdoom.sf2"
+  ],
+  "engineAssetSha256": {},
+  "commercialGameDataBundled": false,
+  "nativeBuildCompleted": false,
+  "nativeBuildAbi": "",
+  "nativeBuildMethod": "",
+  "native16kAligned": false,
+  "androidApi29Verified": false,
+  "sdlSoname": "libGZDM.so",
+  "sdlLoadLibraryName": "GZDM",
+  "sdlJavaPackage": "com.oagin.gzdoom.sdl"
+}

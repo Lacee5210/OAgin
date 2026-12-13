@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "runtime": "Hammer of Thyrion Hexen II Android runtime",
+  "upstreamRepository": "https://sourceforge.net/projects/uhexen2/",
+  "upstreamVersion": "1.5.10",
+  "sourceArchive": "third_party/sources/uhexen2-master.zip",
+  "sourceArchiveSha256": "4fd8f9e632d69df6cd39d7777d4122af7ceec61f2d309b6bad8c2bb8bda2cb71",
+  "upstreamSdl2Patch": "patches/sdl2.patch",
+  "upstreamSdl2PatchExperimental": true,
+  "oaginPatches": [
+    "app-private -basedir override using host_parms argv",
+    "SDL_main entrypoint for SDLActivity"
+  ],
+  "sdlVersion": "2.32.10",
+  "sdlSourceArchive": "third_party/sources/SDL2-2.32.10.tar.gz",
+  "sdlSourceArchiveSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+  "sdlSoname": "libH2SL.so",
+  "sdlLoadLibraryName": "H2SL",
+  "sdlJavaPackage": "com.oagin.uhexen2.sdl",
+  "oaginModuleMinSdk": 29,
+  "nativeBuildCompleted": false,
+  "nativeBuildMethod": "",
+  "nativeBuildAbi": "",
+  "native16kAligned": false,
+  "androidApi29Verified": false,
+  "androidDeviceSmokeTested": false,
+  "nativeLibrariesExpected": [
+    "libH2SL.so",
+    "libuhexen2.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "gameEntrypoints": {
+    "hexen2": "uhexen2",
+    "hexen2-portals": "uhexen2 -portals"
+  },
+  "renderer": "SDL2 software surface renderer",
+  "commercialGameDataBundled": false,
+  "androidTouchControlsIncluded": true
+}

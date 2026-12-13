@@ -1,0 +1,119 @@
+# OAgin GZDoom / UZDoom Android integration contract
+
+**OAgin release:** 0.5.3  
+**Minimum app API:** 29 (Android 10)  
+**Target native ABI:** arm64-v8a
+
+## Chosen reference port
+
+`https://github.com/manuelsiuro/GZDoom-Android-2026`
+
+This is a community Android port around UZDoom 5.0.0-pre and a GZDoom 4.15-derived engine branch. Its documented stack includes SDL2, OpenAL, ZMusic, touch controls, NDK r27 and a native `uzdoom` library. It is a reference implementation, not a complete drop-in Gradle library.
+
+The upstream repository has a minimum-SDK discrepancy: its README advertises 23, while the current app module Gradle configuration has been observed declaring 33. OAgin sets its adapter/library module to minSdk 29 to keep the requested Android 10 installation floor, but API-29 runtime compatibility is intentionally not assumed. The engine readiness gate remains closed on API 29 until the test recording script is run after a real API-29 smoke test.
+
+## Activity/JNI launch contract
+
+The upstream gameplay activity is `com.msa.freedoom.Game`, a subclass of upstream `org.libsdl.app2012.SDLActivity`. Before OAgin compiles the library, `tools/relocate_sdl_java_package.py` relocates both `org.libsdl.app` and the adjacent `org.libsdl.app2012` package to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, and updates the native JNI/FindClass namespace. The imported `Game.kt` must therefore extend `com.oagin.gzdoom.sdl2012.SDLActivity`; the importer now fails closed if it does not. The final merged APK verifier inspects DEX class definitions and checks the direct superclass, rather than relying on class-name presence alone. The mobile glue forces its GLES3 renderer, so the adapter checks for OpenGL ES 3.0 before launch. Its native library list, in order, is:
+
+1. `hidapi`
+2. `saffal`
+3. `openal`
+4. `zmusic_uz`
+5. `touchcontrols`
+6. `SDL2`
+7. `uzdoom`
+
+OAgin starts the activity with three extras:
+
+- `args`: engine command line, parsed by the upstream helper by splitting on spaces;
+- `game_path`: engine base directory;
+- `res_div`: resolution divider;
+
+The upstream SDL glue then calls `SDLOpenTouch.RunApplication`, which appends its GLES3 and display-size settings and calls `NativeLib.init(...)`. The current upstream implementation hardcodes the native touch-control game type to Doom (1); it does not read a `game` Intent extra. GZDoom still receives the actual IWAD through `-iwad`, but Heretic/Hexen/Strife input/UI behavior must be confirmed in device tests. Because the argument helper splits on literal spaces, OAgin creates private staging aliases (`game/iwad.wad`, `mods/mod_000.pk3`, etc.) and rejects any path with whitespace. Do not add shell-style quoting: the upstream helper does not implement shell tokenization.
+
+## Engine support files
+
+The runtime module expects these engine support files as root Android assets and installs them into `<game_path>/res/`:
+
+- `uzdoom.pk3`
+- `uzdoom_game_support.pk3`
+- `lights.pk3`
+- `brightmaps.pk3`
+- `game_widescreen_gfx.pk3`
+- `gzdoom.sf2`
+
+These are engine support resources, not user IWADs. The importer copies only these named resources and root-level `.png` touch assets. It does not package `doom.wad`, `doom2.wad`, Freedoom IWADs, commercial data or users' mods.
+
+## OAgin launch flow
+
+1. User selects a Doom-family game and a mod profile.
+2. OAgin resolves a scanned IWAD match to a persisted SAF document URI.
+3. OAgin obtains a stable per-game/profile directory under app-private `filesDir/oagin/runtime-staging/`.
+4. OAgin clears only `game/` and `mods/`; it never clears `user_files/` or `res/` as part of content refresh.
+5. Selected IWAD and enabled mods are copied into private paths. Enabled mod order is preserved from the profile array.
+6. The launch planner checks the IWAD magic, game ID, file containment, extension allow-list, duplicate file paths, non-empty files and whitespace-free paths.
+7. The adapter copies engine support assets to `res/`, creates `user_files/`, then starts the SDL Game Activity in its dedicated process.
+8. On launch failure, only staged `game/` and `mods/` are cleaned. Persistent save/config data is preserved.
+
+## Required native library checks
+
+The runtime gate expects each library in the APK's arm64-v8a native library set and verifies ELF64 + little-endian + `EM_AARCH64`:
+
+- `libhidapi.so`
+- `libsaffal.so`
+- `libopenal.so`
+- `libzmusic_uz.so`
+- `libtouchcontrols.so`
+- `libGZDM.so` (ELF SONAME; Java loader token `GZDM`)
+- `libuzdoom.so`
+
+`libc++_shared.so` or additional transitive libraries may also be required by the actual linked outputs. OAgin treats the seven-library allow-list as the explicit `Game.getLibraries()` load sequence, then enumerates every `.so` emitted by the NDK build, validates the complete `DT_NEEDED` closure and records the full packaged set in the provenance manifest.
+
+The importer relocates SDL Java/JNI sources from `org.libsdl.app` to `com.oagin.gzdoom.sdl` and rewrites JNI native symbol and class references. This prevents duplicate SDL Java classes when Xash3D is included in the same APK. The importer retains the upstream Internet/Wi-Fi/vibration permissions and the `largeHeap` application setting required by the reference port. The native verifier requires all `PT_LOAD` segments to have at least 16 KB alignment and validates the `GNU_RELRO` boundary against the official Android rule. Any failure stops the native build marker from being written. After Gradle packages the APK, run `scripts/verify_apk_16k.sh`; it checks for every `.so` recorded by the native build (including transitive dependencies), six engine assets, provenance file and `zipalign -c -P 16 4`. Runtime readiness validates the same full library set. A failed native verification clears any previous success markers. ELF alignment and APK ZIP alignment are separate gates. Since OAgin targets API 36, the runtime gate requires the native ELF result on every device, not only when the current phone happens to use 16 KB pages.
+
+Every engine resource also has a SHA-256 digest in `engineAssetSha256`. OAgin checks the resource stream against this imported-source digest before atomically replacing the profile's `res/` copy. The hash list is checked at runtime before launch.
+
+## Import/build procedure
+
+```bash
+./scripts/import_gzdoom_runtime.sh
+# If the upstream checkout contains verified prebuilt ARM64 libraries, the importer copies and checks them.
+# Otherwise compile from source with NDK r27:
+ANDROID_NDK_HOME=/path/to/android-ndk-r27 ./scripts/build_gzdoom_native.sh
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+The import script writes the upstream Git commit and SHA-256 digests of all six engine resources into `oagin-gzdoom-runtime.json`, copies available upstream license files and clears stale imported source/resource/native outputs before re-import. It never includes IWADs or user mods. Review all notices, source patches and license compatibility before distributing any binary. The upstream source checkout is not included in the OAgin source archive because it is a separate third-party project and was not reachable from the current build environment.
+
+## Device test gate
+
+### API 29 / Android 10
+
+- Install and launch the APK.
+- Launch a supported IWAD without mods.
+- Launch a PK3 mod and a DEH/BEX patch in a known-good order.
+- Verify touch input, hardware keyboard/gamepad input, back/escape, pause/resume, audio focus, orientation and clean process shutdown.
+- Save a game, force-stop OAgin, relaunch the same profile and load the save.
+
+Only after all steps pass, run:
+
+```bash
+./scripts/record_android10_smoke_test.sh --confirm-after-successful-api29-device-test
+```
+
+### Current Android / 16 KB page size
+
+- Confirm each native ELF `PT_LOAD` and `GNU_RELRO` segment with `scripts/verify_gzdoom_runtime.sh`.
+- After assembling the APK, run `scripts/verify_apk_16k.sh` to check package contents and ZIP alignment.
+- Install on an Android 15+ 16 KB page-size device/emulator where available.
+- Verify the native libraries load and run the same core gameplay checks.
+
+### Mod compatibility
+
+A valid archive header and supported extension do not prove that a mod is compatible. Maintain a versioned test matrix with exact UZDoom/GZDoom commit, IWAD, mod version, load order, device/GPU, renderer, result and known issues. Prioritize vanilla IWAD launch, Freedoom, Heretic, Hexen, Brutal Doom and Aliens: Eradication in separate tests.
+
+## Current honest state of OAgin 0.5.3
+
+The adapter, build modules, source importer (including optional upstream prebuilt ARM64 library import), launch planner, checksum-verifying engine-resource installer, native/ELF/RELRO verifier, APK ZIP-alignment verifier and UI launch gate are present. This development archive does not include the third-party native source checkout, `.so` output or engine support assets because the upstream repository could not be fetched in this workspace. No APK or real device launch has been verified. The GZDoom runtime is therefore not yet playable in this delivered package.

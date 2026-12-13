@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "runtime": "dhewm3 Android ARM64 offline single-player runtime",
+  "upstreamRepository": "https://github.com/dhewm/dhewm3",
+  "upstreamVersion": "1.5.5",
+  "sourceArchive": "third_party/sources/dhewm3-master.zip",
+  "sourceArchiveSha256": "cf8bc8f502b5d6a9ed86e63bb5cb71b8eb273002b84e201ab1b6f703ce720600",
+  "sourceArchiveRoot": "dhewm3-master/",
+  "sdlVersion": "2.32.10",
+  "sdlSourceArchive": "third_party/sources/SDL2-2.32.10.tar.gz",
+  "sdlSourceArchiveSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+  "sdlSoname": "libD3SL.so",
+  "sdlLoadLibraryName": "D3SL",
+  "sdlJavaPackage": "com.oagin.dhewm3.sdl",
+  "baseEngineSoname": "libdhewm3.so",
+  "roeEngineSoname": "libdhewm3roe.so",
+  "openalSoftVersion": "1.25.2",
+  "openalSoftSourceArchive": "third_party/sources/openal-soft-1.25.2.tar.gz",
+  "openalSoftSourceArchiveSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
+  "rendererBackend": "GL4ES static over SDL GLES2",
+  "rendererDlOpen": false,
+  "audioBackend": "OpenAL Soft static with Android OpenSL ES",
+  "networkingCompiledOut": true,
+  "multiplayerSupported": false,
+  "externalModsEnabled": false,
+  "oaginModuleMinSdk": 29,
+  "nativeBuildNdkVersionRequired": "28.2.13676358",
+  "nativeBuildCompleted": false,
+  "nativeBuildNdkVersion": "",
+  "nativeBuildAbi": "",
+  "native16kAligned": false,
+  "androidApi29BuildVerified": false,
+  "sdlJavaJniNamespaceRelocated": false,
+  "sourceCmakePatched": false,
+  "offlineNetworkStubVerified": false,
+  "nativeEntryPoint": "SDL_main",
+  "nativeEntryPointVerified": false,
+  "nativeSonameInventoryVerified": false,
+  "nativeLibrariesExpected": [
+    "libD3SL.so",
+    "libdhewm3.so",
+    "libdhewm3roe.so",
+    "libc++_shared.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {
+    "libc++_shared.so": "ab4e6c71b96b851de45a8a9bd86369e7dbc2130a44b3b4520564be94847910f2"
+  },
+  "supportedGames": [
+    "doom3",
+    "doom3-roe"
+  ],
+  "requiredBasePackages": [
+    "base/pak000.pk4",
+    "base/pak001.pk4",
+    "base/pak002.pk4",
+    "base/pak003.pk4",
+    "base/pak004.pk4",
+    "base/pak005.pk4",
+    "base/pak006.pk4",
+    "base/pak007.pk4",
+    "base/pak008.pk4"
+  ],
+  "requiredRoePackages": [
+    "d3xp/pak000.pk4",
+    "d3xp/pak001.pk4"
+  ],
+  "commercialGameDataBundled": false,
+  "androidTouchControlsIncluded": true,
+  "androidDeviceSmokeTested": false
+}

@@ -1,0 +1,2 @@
+-keep class com.oagin.quakespasm.QuakeSpasmActivity { *; }
+-keep class com.oagin.quakespasm.sdl.** { *; }

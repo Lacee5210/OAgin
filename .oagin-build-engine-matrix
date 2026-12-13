@@ -1,0 +1,3 @@
+engine=openjk
+reason=fix-relocated-hidapi-jni-namespace-verified-lfs-and-cross-platform-elf-checks
+revision=14
