@@ -5,14 +5,10 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UPSTREAM_TAG="v0.15.0"
 UPSTREAM_COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
-NDK="$ANDROID_NDK_HOME"
-[[ -n "$NDK" ]] || NDK="$ANDROID_NDK_ROOT"
-SDK="$ANDROID_SDK_ROOT"
-[[ -n "$SDK" ]] || SDK="$ANDROID_HOME"
-JOBS="$OAGIN_BUILD_JOBS"
-[[ -n "$JOBS" ]] || JOBS=4
-RUN_KEY="$GITHUB_RUN_ID"
-[[ -n "$RUN_KEY" ]] || RUN_KEY=local
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+JOBS="${OAGIN_BUILD_JOBS:-4}"
+RUN_KEY="${GITHUB_RUN_ID:-local}"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to Android NDK r30."
