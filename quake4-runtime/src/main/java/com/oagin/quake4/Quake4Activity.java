@@ -4,7 +4,7 @@ import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
 
-import org.libsdl.app.SDLActivity;
+import com.oagin.quake4.sdl.SDLActivity;
 
 import java.io.File;
 import java.io.IOException;
