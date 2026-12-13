@@ -10,8 +10,10 @@
 
 ## Validation
 
-- Repository regression and Android JVM validation: pending CI.
-- APK assembly, eleven-engine checksum/provenance audit and 16 KB alignment: pending CI.
+- Python regression suite: **passed** on PR run [49097398769](https://github.com/Lacee5210/OAgin/actions/runs/49097398769) and main-branch run [49097514195](https://github.com/Lacee5210/OAgin/actions/runs/49097514195).
+- Standalone Java 21 compile/smoke harness for `OpenJkGameDataStager`: **passed** (four focused scenarios: complete subtree, root-level marker, case collision and traversal rejection).
+- Android Gradle/JVM test and APK assembly: **not yet run**. Package attempt [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) failed during runner setup because the self-hosted machine could not reach `codeload.github.com`; the retry [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) is queued. This occurred before checkout or Gradle and is not an application compile failure.
+- Eleven-engine checksum/provenance audit and 16 KB APK alignment remain pending because no new APK has been produced.
 - Actual Jedi Outcast SP / Jedi Academy SP and MP gameplay on a physical Android device remains a separate validation step; CI cannot establish device gameplay.
 
 ---

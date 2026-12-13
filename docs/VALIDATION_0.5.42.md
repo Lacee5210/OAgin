@@ -10,7 +10,15 @@ Date: 2026-12-13
 
 ## CI results
 
-Pending.
+### Passed
+
+- Python regression suite: PR [49097398769](https://github.com/Lacee5210/OAgin/actions/runs/49097398769) and main [49097514195](https://github.com/Lacee5210/OAgin/actions/runs/49097514195).
+- Standalone Java 21 compile and four focused runtime-staging smoke scenarios passed.
+
+### Pending / blocked
+
+- The Android Gradle JVM test and combined APK packaging did not start. Package run [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) failed in Actions setup because the runner had `No route to host` for `codeload.github.com:443`; it did not reach checkout or Gradle. Retry [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) is queued.
+- APK native-library checksum/provenance and 16 KB alignment verification are pending.
 
 ## Device validation
 
