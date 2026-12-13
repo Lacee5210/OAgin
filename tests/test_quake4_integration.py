@@ -33,6 +33,7 @@ class Quake4IntegrationTests(unittest.TestCase):
     def test_quake4_retail_data_contract_requires_all_22_packages_and_no_external_mods(self):
         spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
         plan = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4LaunchPlan.java")
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("for (int i = 1; i <= 22; i++)", spec)
         self.assertIn("MAX_RETAIL_PACKAGES = 128", spec)
         self.assertIn('lower.equals("game000.pk4")', spec)
@@ -46,7 +47,6 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("ZipFile", plan)
         self.assertIn("replace('\\\\', '/')", plan)
         self.assertIn("entry.isDirectory()", plan)
-        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("base.listFiles((directory, name)", plan)
         self.assertIn("MAX_RETAIL_PACKAGES", plan)
         self.assertIn("name.toLowerCase(Locale.ROOT).endsWith(\".pk4\")", plan)
@@ -103,6 +103,19 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"libgame-mp_arm64.so", "libOQ4OpenAL.so"', verifier)
         self.assertIn("16 KB PT_LOAD alignment", verifier)
         self.assertIn("libgame-mp_arm64.so", verifier)
+
+    def test_quake4_builder_fetches_full_history_for_stable_version_generation(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        self.assertIn("rev-parse --is-shallow-repository", builder)
+        self.assertIn("fetch --unshallow origin", builder)
+        self.assertIn("+refs/heads/*:refs/remotes/origin/*", builder)
+        self.assertIn("rev-list --count HEAD", builder)
+        self.assertNotIn('fetch --depth 1 origin "$UPSTREAM_COMMIT"', builder)
+
+    def test_quake4_native_verifier_uses_the_error_collector_for_openal_conflicts(self):
+        verifier = self.read("scripts/verify_quake4_native.py")
+        self.assertIn('errors.append(f"{name}: conflicting shared libopenal.so dependency remains")', verifier)
+        self.assertNotIn("failures.append(", verifier)
 
     def test_quake4_engine_artifact_is_built_and_restored_separately(self):
         build_one = self.read("scripts/build_one_android_arm64.sh")
