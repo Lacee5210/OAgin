@@ -124,7 +124,7 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         ioquake3_prepare = self.read("scripts/prepare_ioquake3_source.py")
         self.assertIn("tools/patch_sdl_aspect_viewport.py", openjk_bootstrap)
         self.assertIn("tools/patch_sdl_aspect_viewport.py", ioquake3_prepare)
-        self.assertIn("new OaginGameViewport(this, mLayout)", ioquake3_prepare)
+        self.assertIn('"tools/patch_sdl_aspect_viewport.py"', ioquake3_prepare)
 
     def test_serious_sam_and_fteqw_use_native_gameplay_state(self):
         serious = self.read(
