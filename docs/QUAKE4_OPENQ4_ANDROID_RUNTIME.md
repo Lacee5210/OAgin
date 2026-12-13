@@ -22,7 +22,7 @@ The builder checks out the pinned upstream commit, verifies the OpenAL source ar
 
 ## Native runtime isolation
 
-The openQ4 build uses NDK r30 and its own C++ shared runtime. Android places same-ABI native libraries in one APK namespace, so packaging another file named libc++_shared.so would be unsafe. OAgin renames the Quake 4 copy to libOQ4Cxx.so, rewrites the matching DT_NEEDED entries and SONAMEs, and launches the runtime in the dedicated :quake4 Android process.
+The openQ4 build uses NDK r30 and its own C++ shared runtime. Its OpenAL Soft DSO is renamed to libOQ4OpenAL.so because GZDoom already packages libopenal.so; all Quake 4 DT_NEEDED links are rewritten and audited. Android places same-ABI native libraries in one APK namespace, so packaging another file named libc++_shared.so would be unsafe. OAgin renames the Quake 4 copy to libOQ4Cxx.so, rewrites the matching DT_NEEDED entries and SONAMEs, and launches the runtime in the dedicated :quake4 Android process.
 
 The expected Quake 4 native inventory is exactly:
 
@@ -32,7 +32,7 @@ The expected Quake 4 native inventory is exactly:
 - librenderer-gles_arm64.so
 - libgame-sp_arm64.so
 - libgame-mp_arm64.so
-- libopenal.so
+- libOQ4OpenAL.so
 
 All seven files must be ELF64/AArch64 shared objects, have matching SONAMEs and a closed dependency graph, and pass the 16 KB PT_LOAD alignment check.
 
