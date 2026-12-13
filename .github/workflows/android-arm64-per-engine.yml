@@ -187,7 +187,7 @@ jobs:
           VENV="$RUNNER_TEMP/oagin-arm64-venv"
           python3 -m venv "$VENV"
           "$VENV/bin/python" -m pip install --upgrade pip
-          "$VENV/bin/python" -m pip install 'cmake==3.31.6'
+          "$VENV/bin/python" -m pip install 'cmake==3.31.6' 'meson>=1.10,<2'
           echo "$VENV/bin" >> "$GITHUB_PATH"
 
       - name: Run project regression suite before native compilation
