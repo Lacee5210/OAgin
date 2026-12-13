@@ -58,7 +58,6 @@ public class GameCatalogTest {
 
         for (String path : new String[]{
                 "Games/renamed-install/base/assets0.pk3",
-                "Games/Jedi Knight II/GameData/assets0.pk3",
                 "base/assets0.pk3",
                 "assets0.pk3"
         }) {
@@ -70,6 +69,20 @@ public class GameCatalogTest {
             assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka").status);
             assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(results, "jka-mp").status);
         }
+
+        List<GameDetectionResult> misplacedOutcast = GameCatalog.detectDetailed(Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3",
+                        "Games/Jedi Knight II/GameData/assets0.pk3", null, false)));
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(misplacedOutcast, "jko").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(misplacedOutcast, "jko-mp").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(misplacedOutcast, "jka").status);
+
+        List<GameDetectionResult> misplacedAcademy = GameCatalog.detectDetailed(Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3",
+                        "Games/Jedi Academy/GameData/assets0.pk3", null, false)));
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(misplacedAcademy, "jka").status);
+        assertEquals(GameDetectionResult.Status.AMBIGUOUS, result(misplacedAcademy, "jka-mp").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(misplacedAcademy, "jko").status);
     }
 
     @Test public void manualJediAssets0SelectionIsReportedAsAmbiguousNotMissing() {
