@@ -604,6 +604,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
 
+    def test_openjk_apk_verifier_requires_relocated_hid_jni_exports(self):
+        verifier = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
+        self.assertIn('Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback', verifier)
+        self.assertIn('Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback', verifier)
+        self.assertIn('llvm-readelf', verifier)
+        self.assertIn('Java_org_libsdl_app_HIDDeviceManager_HIDDevice', verifier)
+
     def test_sdl_main_library_resolves_with_modern_uncompressed_packaging(self):
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
