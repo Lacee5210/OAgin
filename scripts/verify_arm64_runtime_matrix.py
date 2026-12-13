@@ -73,6 +73,11 @@ ENGINES = {
         "manifest": "src/main/assets/yamagi/oagin-yamagi-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "Quake 4": {
+        "module": "quake4-runtime",
+        "manifest": "src/main/assets/quake4/oagin-quake4-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -95,6 +100,7 @@ SDL_ALIASES = {
     "dhewm3": ("libD3SL.so", "D3SL", "com.oagin.dhewm3.sdl"),
     "Yamagi Quake II": ("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl"),
 }
+EXTRA_JAVA_PACKAGES = {"Quake 4": "com.oagin.quake4.sdl"}
 
 
 def sha256(path: Path) -> str:
@@ -266,13 +272,13 @@ def main() -> int:
 
     # The SDL engines have distinct fixed-width SONAMEs and Java/JNI packages.
     alias_values = [value[0] for value in SDL_ALIASES.values()]
-    java_package_values = [value[2] for value in SDL_ALIASES.values()]
+    java_package_values = [value[2] for value in SDL_ALIASES.values()] + list(EXTRA_JAVA_PACKAGES.values())
     if (len(alias_values) != len(set(alias_values)) or "libSDL2.so" in alias_values
             or len(java_package_values) != len(set(java_package_values))):
         print("FAIL: SDL SONAME declarations or Java/JNI packages are not unique")
         declared_conflict = True
     else:
-        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all eleven runtime modules)")
+        print("PASS: SDL SONAMEs and Java/JNI packages are unique across all runtime modules")
         declared_conflict = False
 
     collision_names: set[str] = set()
