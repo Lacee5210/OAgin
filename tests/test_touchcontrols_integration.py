@@ -67,6 +67,8 @@ class TouchControlsIntegrationTests(unittest.TestCase):
                 sdl = self.read(sdl_path)
                 activity = self.read(activity_path)
                 self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", sdl)
+                if sdl_path.startswith(("openjk-runtime/", "ioquake3-runtime/")):
+                    self.assertIn("new OaginGameViewport(this, mLayout)", sdl)
                 self.assertIn(
                     "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
                     sdl,
@@ -89,6 +91,40 @@ class TouchControlsIntegrationTests(unittest.TestCase):
                 source = self.read(path)
                 self.assertIn("patch_sdl_android_activity.py", source)
                 self.assertIn("SDLActivity.java", source)
+
+    def test_only_openjk_and_ioquake3_use_the_letterboxed_16_by_9_viewport(self):
+        for path in (
+            "openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java",
+            "ioquake3-runtime/src/main/java/com/oagin/ioquake3/sdl/SDLActivity.java",
+        ):
+            with self.subTest(path=path):
+                source = self.read(path)
+                self.assertIn("new OaginGameViewport(this, mLayout)", source)
+
+        for path in (
+            "dhewm3-runtime/src/main/java/com/oagin/dhewm3/sdl/SDLActivity.java",
+            "yamagi-runtime/src/main/java/com/oagin/yamagi/sdl/SDLActivity.java",
+            "uhexen2-runtime/src/main/java/com/oagin/uhexen2/sdl/SDLActivity.java",
+            "quakespasm-runtime/src/main/java/com/oagin/quakespasm/sdl/SDLActivity.java",
+            "chocolate-doom-runtime/src/main/java/com/oagin/chocdoom/sdl/SDLActivity.java",
+        ):
+            with self.subTest(path=path):
+                self.assertNotIn("OaginGameViewport", self.read(path))
+
+        geometry = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginViewportGeometry.java"
+        )
+        self.assertIn("DEFAULT_GAME_ASPECT_RATIO = 16.0f / 9.0f", geometry)
+        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginGameViewport.java"
+        ))
+
+    def test_clean_openjk_and_ioquake3_sdl_imports_reapply_the_aspect_viewport(self):
+        openjk_bootstrap = self.read("scripts/bootstrap_openjk_android_dependencies.sh")
+        ioquake3_prepare = self.read("scripts/prepare_ioquake3_source.py")
+        self.assertIn("tools/patch_sdl_aspect_viewport.py", openjk_bootstrap)
+        self.assertIn("tools/patch_sdl_aspect_viewport.py", ioquake3_prepare)
+        self.assertIn("new OaginGameViewport(this, mLayout)", ioquake3_prepare)
 
     def test_serious_sam_and_fteqw_use_native_gameplay_state(self):
         serious = self.read(
