@@ -74,6 +74,7 @@ public final class Quake4LaunchPlan {
                 ZipEntry entry = entries.nextElement();
                 if (++count > 200000) throw new IOException("Quake 4 package contains too many entries: " + archive.getName());
                 String name = entry.getName().replace('\\', '/');
+                if (entry.isDirectory() && name.endsWith("/")) name = name.substring(0, name.length() - 1);
                 if (name.isEmpty() || name.startsWith("/") || name.matches("^[A-Za-z]:.*")) {
                     throw new IOException("Quake 4 package has an absolute or empty entry path: " + archive.getName());
                 }
