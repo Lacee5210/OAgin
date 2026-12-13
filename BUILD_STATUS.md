@@ -1,3 +1,18 @@
+# OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
+
+> Development branch: integrate/quake4-openq4-0.15.0. The published release remains OAgin 0.5.48. This branch adds a dedicated Quake 4 Android runtime adapter, private retail-data staging, separate SP/MP launch actions, an isolated NDK r30 ARM64 build, and the SDL3 Java/JNI namespace relocation required to coexist with the existing SDL2 engine packages.
+
+- App package target: 0.5.49 / versionCode 57.
+- Upstream: themuffinator/openQ4 v0.15.0, pinned commit 0fc858e6e7ea771859c122249a255a402f9c6363.
+- Native build: separate NDK 30.0.16248370 ARM64 job. The Quake 4 C++ runtime is renamed to libOQ4Cxx.so and isolated in the :quake4 Android process; the existing eleven verified engine artifacts are reused unchanged.
+- Game data: retail pak001.pk4 through pak022.pk4 are required and staged to a private per-profile directory. Commercial retail data is not bundled.
+- Runtime verification: seven-library inventory, SDL3 namespace/source hashes, complete redistributable overlay checksums, ELF dependency closure and 16 KB PT_LOAD alignment.
+- External mods remain disabled. Multiplayer, renderer, audio, touch controls and gameplay require physical-device validation.
+- Status: implementation and CI wiring are in progress. No Quake 4 native build, combined APK build or 0.5.49 release is claimed complete yet. The 0.5.48 APK remains the latest published package.
+- Full plan and release gates: [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md) and [docs/VALIDATION_0.5.49.md](docs/VALIDATION_0.5.49.md).
+
+---
+
 # OAgin 0.5.48 — SDL 16:9 no-stretch viewport
 
 > The user's 1536x695 landscape screenshots showed Jedi Outcast, Jedi Academy and OpenArena content filling a roughly 2.21:1 SurfaceView. OpenJK and ioquake3 inherited that full-width ratio from their SDL SurfaceView. The new shared OaginGameViewport keeps the Android window full-screen but constrains the SDL layout (SurfaceView + touch HUD) to a centered 16:9 contain rectangle, with black bars instead of image stretching.
