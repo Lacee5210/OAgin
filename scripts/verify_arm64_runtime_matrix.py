@@ -173,13 +173,20 @@ def main() -> int:
     if "abiFilters 'arm64-v8a'" not in app_gradle:
         print("FAIL app: arm64-v8a ABI filter missing")
         return 2
+    # The new Quake 4 runtime is optional during source-only regression checks.
+    # Release packaging uses --require-all, which keeps all twelve runtimes mandatory.
+    runtime_specs = dict(ENGINES)
+    quake4_manifest = ROOT / ENGINES["Quake 4"]["module"] / ENGINES["Quake 4"]["manifest"]
+    if not args.require_all and not quake4_manifest.is_file():
+        runtime_specs.pop("Quake 4", None)
+
     incomplete: list[str] = []
     all_libs: dict[str, list[tuple[str, Path, str]]] = {}
     declared_owners: dict[str, list[str]] = {}
     declared_hashes: dict[str, list[tuple[str, str | None]]] = {}
     declared_ready: dict[str, list[bool]] = {}
 
-    for engine, spec in ENGINES.items():
+    for engine, spec in runtime_specs.items():
         module = spec["module"]
         gradle_path = ROOT / module / "build.gradle"
         manifest_path = ROOT / module / spec["manifest"]
@@ -391,7 +398,7 @@ def main() -> int:
     else:
         print("PASS: no cross-runtime native-library basename collisions in declared inventories or current outputs")
 
-    print(f"Runtime matrix: {len(ENGINES) - len(incomplete)}/{len(ENGINES)} native runtimes verified")
+    print(f"Runtime matrix: {len(runtime_specs) - len(incomplete)}/{len(runtime_specs)} native runtimes verified")
     if collision_count or declared_conflict or (args.require_all and incomplete):
         return 1
     return 0
