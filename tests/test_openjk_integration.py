@@ -611,6 +611,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('llvm-readelf', verifier)
         self.assertIn('Java_org_libsdl_app_HIDDeviceManager_HIDDevice', verifier)
 
+    def test_isolated_engine_workflow_materializes_verified_git_lfs_inputs(self):
+        workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
+        self.assertIn('lfs: false', workflow)
+        self.assertIn('git lfs fetch origin "$fetch_ref"', workflow)
+        self.assertIn('git lfs checkout', workflow)
+        self.assertIn('git lfs fsck --objects', workflow)
+        self.assertIn('Git LFS pointer files remain instead of materialized objects', workflow)
+
     def test_sdl_main_library_resolves_with_modern_uncompressed_packaging(self):
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
