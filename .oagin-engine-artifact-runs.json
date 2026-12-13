@@ -6,9 +6,9 @@
   "yamagi": 48358104203,
   "serioussam": 48358104203,
   "dhewm3": 48358104203,
-  "revision": 23,
-  "package_request": "2026-12-13-0.5.42-full-tree-jedi-staging-retry",
+  "revision": 24,
+  "package_request": "2026-12-13-0.5.47-openjk-hid-jni-rebuild-pending",
   "fteqw": 49090407738,
-  "openjk": 49090559929,
+  "openjk": 0,
   "gzdoom": 49090849350
 }
