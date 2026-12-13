@@ -69,6 +69,7 @@ import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.openjk.diagnostics.OpenJkProcessLog;
 import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -2405,7 +2406,10 @@ public class MainActivity extends Activity {
             output.append("[File not created by this run.]\n");
             return;
         }
-        try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
+        File lockPath = new File(source.getParentFile(), source.getName() + ".lock");
+        try (RandomAccessFile lockAccess = new RandomAccessFile(lockPath, "rw");
+             FileLock ignored = lockAccess.getChannel().lock();
+             RandomAccessFile input = new RandomAccessFile(source, "r")) {
             long length = input.length();
             long start = Math.max(0L, length - maxBytes);
             if (start > 0) {
@@ -2422,7 +2426,7 @@ public class MainActivity extends Activity {
                 output.append(new String(buffer, 0, count, StandardCharsets.UTF_8));
                 remaining -= count;
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             output.append("[Could not read log: ").append(safeError(e.getMessage())).append("]\n");
         }
     }
