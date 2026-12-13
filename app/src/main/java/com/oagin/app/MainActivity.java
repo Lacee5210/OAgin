@@ -822,7 +822,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("GZDoom SDL activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "GZDoom Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("GZDoom launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("GZDoom", launchFailure);
             });
         });
@@ -914,7 +917,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("Chocolate Doom SDL Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "Chocolate Doom Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("Chocolate Doom launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("Chocolate Doom", launchFailure);
             });
         });
@@ -1022,7 +1028,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("uHexen2 SDL Activity started. Watch for the Hexen II screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "uHexen2 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("uHexen2 launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("uHexen2", launchFailure);
             });
         });
@@ -1116,7 +1125,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("Serious Sam Android Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "Serious Sam Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("Serious Sam launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("Serious Sam", launchFailure);
             });
         });
@@ -1243,7 +1255,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("FTEQW native Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "FTEQW Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("FTEQW launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("FTEQW", launchFailure);
             });
         });
@@ -1349,7 +1364,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("OpenJK Android Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "OpenJK Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("OpenJK launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("OpenJK", launchFailure);
             });
         });
@@ -1473,7 +1491,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("ioquake3 native Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "ioquake3 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("ioquake3 launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("ioquake3", launchFailure);
             });
         });
@@ -1583,7 +1604,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("dhewm3 offline single-player Activity started.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "dhewm3 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("dhewm3 launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("dhewm3", launchFailure);
             });
         });
@@ -1695,7 +1719,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("QuakeSpasm native Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "QuakeSpasm Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("QuakeSpasm launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("QuakeSpasm", launchFailure);
             });
         });
@@ -1802,7 +1829,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("Yamagi Quake II native Activity started.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "Yamagi Quake II Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("Yamagi Quake II launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("Yamagi Quake II", launchFailure);
             });
         });
@@ -1902,7 +1932,10 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
-                if (launchFailure == null) toast("Xash3D native Activity started. Watch for the game screen or an engine error.");
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "Xash3D Android Activity request returned without a Java-side error; native startup is unconfirmed.");
+                    toast("Xash3D launch request accepted by Android; native gameplay has not yet been confirmed.");
+                }
                 else showLaunchFailureDialog("Xash3D", launchFailure);
             });
         });
