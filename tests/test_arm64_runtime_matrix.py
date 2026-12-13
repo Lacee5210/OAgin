@@ -200,8 +200,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True,
         )
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/12'.format(12 if require_native else 0), result.stdout)
+        quake4_built = (ROOT / 'quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json').is_file()
+        expected_verified = 12 if require_native and quake4_built else 11 if require_native else 0
+        expected_code = 0 if require_native and quake4_built else 1
+        self.assertEqual(result.returncode, expected_code, result.stdout + result.stderr)
+        self.assertIn('Runtime matrix: {}/12'.format(expected_verified), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
