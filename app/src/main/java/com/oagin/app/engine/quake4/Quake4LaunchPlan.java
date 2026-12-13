@@ -67,7 +67,7 @@ public final class Quake4LaunchPlan {
         if (discoveredArchives == null) throw new IOException("Could not enumerate Quake 4 q4base PK4 archives.");
         for (File candidate : discoveredArchives) {
             String name = candidate.getName();
-            if (name.isEmpty() || name.contains("/") || name.contains("\\\\")
+            if (name.isEmpty() || name.contains("/") || name.contains("\\")
                     || ".".equals(name) || "..".equals(name)) {
                 throw new IOException("Quake 4 q4base contains an unsafe PK4 filename.");
             }
