@@ -100,9 +100,9 @@ public final class OpenJkProcessLog {
 
     private static void appendSnapshotFile(StringBuilder snapshot, String label,
                                            File source, long maxBytes) throws IOException {
-        snapshot.append("\\n\\n================ ").append(label).append(" ================\\n");
+        snapshot.append("\n\n================ ").append(label).append(" ================\n");
         if (source == null || !source.isFile()) {
-            snapshot.append("[File not created by this run.]\\n");
+            snapshot.append("[File not created by this run.]\n");
             return;
         }
         try (RandomAccessFile input = new RandomAccessFile(source, "r")) {
@@ -110,7 +110,7 @@ public final class OpenJkProcessLog {
             long start = Math.max(0L, length - maxBytes);
             if (start > 0) {
                 snapshot.append("[Earlier bytes omitted; showing the most recent ")
-                        .append(maxBytes).append(" bytes.]\\n");
+                        .append(maxBytes).append(" bytes.]\n");
             }
             input.seek(start);
             byte[] buffer = new byte[8192];
