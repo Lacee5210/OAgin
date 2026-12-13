@@ -222,7 +222,7 @@ def create_report(root: Path, sdk: Path | None, readelf: str | None) -> dict[str
     return {
         "schemaVersion": 1,
         "project": "OAgin",
-        "release": "0.5.44",
+        "release": "0.5.49-dev",
         "sdkRoot": str(sdk) if sdk else None,
         "readelf": readelf,
         "runtimeCount": len(runtimes),
