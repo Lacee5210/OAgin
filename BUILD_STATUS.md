@@ -5,9 +5,10 @@
 - App package target: 0.5.47 / versionCode 55.
 - Native build scope: rebuild OpenJK ARM64 only, because the failing JNI symbol is compiled into the OpenJK/SDL native library. Retain the other ten engines' verified ARM64 artifacts.
 - Build sequence: run the isolated Build openjk (ARM64) job, validate the native library inventory and 16 KB alignment, then package the APK using the new OpenJK artifact plus the ten unchanged engine artifacts.
-- Package/release state: pending until the isolated OpenJK build and the subsequent combined APK workflow complete successfully.
-- First isolated attempt (workflow 49139581663) stopped before compilation: the per-engine checkout did not materialize six unrelated source archives consistently; the OpenJK JNI test passed. The per-engine workflow now explicitly fetches/checks out and fsck-verifies Git LFS objects before running the pre-build regression suite. No native engine was rebuilt by the failed attempt.
-- Physical-device test: pending. A successful native build and APK verification still do not prove that the Jedi titles reach their menus or gameplay on the target HONOR device.
+- OpenJK ARM64 isolated build: PASS in workflow [49140667702](https://github.com/Lacee5210/OAgin/actions/runs/49140667702). Both SDL2 JNI source patches were applied, CMake graph verification passed, all thirteen native libraries passed ELF64/AArch64 and 16 KB PT_LOAD checks, the DT_NEEDED closure and provenance manifest passed, and the engine archive was uploaded to [its dedicated Release](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-49140667702).
+- Package manifest: OpenJK now references run 49140667702; the ten other engine artifact run IDs are unchanged. Combined APK packaging is still pending its own workflow and final JNI dynamic-symbol verification.
+- First isolated attempt (workflow 49139581663) stopped before compilation due to six unrelated source-archive SHA-256 mismatches. The workflow now explicitly fetches, materializes and fsck-verifies Git LFS objects; the follow-up run confirmed LFS integrity.
+- Physical-device test: pending. A successful native build still does not prove that the Jedi titles reach their menus or gameplay on the target HONOR device.
 
 ---
 
