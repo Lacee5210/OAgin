@@ -20,7 +20,7 @@ class SdlAspectViewportTests(unittest.TestCase):
         if not javac or not java:
             self.skipTest("JDK is required to exercise the pure Java viewport geometry.")
         source = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginViewportGeometry.java"
-        harness = """public final class ViewportGeometryHarness {
+        harness = """package com.oagin.touchcontrols;\n\npublic final class ViewportGeometryHarness {
             private static void expect(int width, int height, int expectedWidth, int expectedHeight) {
                 OaginViewportGeometry.Size size = OaginViewportGeometry.fit(width, height);
                 if (size.width != expectedWidth || size.height != expectedHeight) {
@@ -61,7 +61,7 @@ class SdlAspectViewportTests(unittest.TestCase):
             )
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
             executed = subprocess.run(
-                [java, "-cp", str(output), "ViewportGeometryHarness"],
+                [java, "-cp", str(output), "com.oagin.touchcontrols.ViewportGeometryHarness"],
                 text=True, capture_output=True,
             )
             self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
@@ -106,7 +106,7 @@ class SdlAspectViewportTests(unittest.TestCase):
 
             unexpected = pathlib.Path(temporary) / "UnexpectedActivity.java"
             unexpected.write_text(
-                "package example; class UnexpectedActivity { void create() { setContentView(other); } }",
+                "package example;\\nclass UnexpectedActivity { void create() { setContentView(other); } }",
                 encoding="utf-8",
             )
             rejected = subprocess.run(
