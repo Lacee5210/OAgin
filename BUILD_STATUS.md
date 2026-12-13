@@ -1,3 +1,15 @@
+# Quake 4 / openQ4 — 2026-12-13
+
+- **Source integration:** implemented on feature branch `feat/quake4-openq4-android-arm64`; this includes the dedicated `idtech4` adapter, SDL3 Activity and JNI relocation, private profile staging, full retail-data validation and isolated build/packaging flow.
+- **Native build:** the `openq4` ARM64 job has been started independently with NDK `30.0.16248370`; its result must be read from the matching GitHub Actions run before marking it successful.
+- **APK:** not yet packaged with the new Quake 4 runtime. The package workflow waits for the successful engine artifact run ID.
+- **Device gameplay:** not verified. Rendering, audio, touch controls, save/load, suspend/resume and clean exit require physical-device testing.
+- **Existing engines:** their previously published artifacts are restored; this change does not request another engine build.
+
+See [docs/OPENQ4_ANDROID_RUNTIME.md](docs/OPENQ4_ANDROID_RUNTIME.md) and [ENGINE_INTEGRATION.md](ENGINE_INTEGRATION.md).
+
+---
+
 # OAgin 0.5.48 — SDL 16:9 no-stretch viewport
 
 > The user's 1536x695 landscape screenshots showed Jedi Outcast, Jedi Academy and OpenArena content filling a roughly 2.21:1 SurfaceView. OpenJK and ioquake3 inherited that full-width ratio from their SDL SurfaceView. The new shared OaginGameViewport keeps the Android window full-screen but constrains the SDL layout (SurfaceView + touch HUD) to a centered 16:9 contain rectangle, with black bars instead of image stretching.

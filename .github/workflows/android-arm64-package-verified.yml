@@ -261,7 +261,7 @@ jobs:
           set -euo pipefail
           git sparse-checkout set --cone \
             app tests scripts tools gradle .github docs third_party \
-            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime openq4-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
@@ -330,7 +330,7 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore ten independently built ARM64 engine artifacts
+      - name: Restore eleven independently built ARM64 engine artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

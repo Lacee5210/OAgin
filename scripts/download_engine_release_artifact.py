@@ -64,7 +64,11 @@ ENGINES: dict[str, tuple[str, str]] = {
     ),
     "openjk": (
         "openjk-runtime/src/main/jniLibs/arm64-v8a",
-        "openjk-runtime/src/main/assets/openjk/oagin-openq4-runtime.json",
+        "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
+    ),
+    "openq4": (
+        "openq4-runtime/src/main/jniLibs/arm64-v8a",
+        "openq4-runtime/src/main/assets/openq4/oagin-openq4-runtime.json",
     ),
 }
 

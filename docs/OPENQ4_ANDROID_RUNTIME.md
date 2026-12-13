@@ -77,3 +77,14 @@ proven gameplay.
   the engine-owned APK assets. The native engine release also records the exact
   source commit and immutable artifact checksum.
 - Commercial Quake 4 retail archives are not redistributed by OAgin.
+
+## CI status
+
+The independent ARM64 build is initiated through the `openq4` choice in
+`.github/workflows/android-arm64-per-engine.yml`. It is not part of an
+`all-pending` batch. A passing build is stored as its own immutable engine
+Release asset. The combined APK workflow waits for a successful run ID and
+restores that asset; it does not recompile openQ4 or the other engine modules.
+
+Do not set `androidDeviceSmokeTested` to true until this APK has been installed
+on a physical Android device and the full single-player smoke test has passed.
