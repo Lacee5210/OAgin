@@ -26,14 +26,24 @@ public class ZipEntryInspectorTest {
         }
     }
 
-    @Test public void entryNamesAreCaseInsensitiveButMustBeAtArchiveRoot() throws Exception {
+    @Test public void readsExactEntryAndDoesNotTreatNestedProductIdAsRootEntry() throws Exception {
         File archive = createZip("PRODUCTID.TXT", "metadata/productid.txt");
         try (RandomAccessFile input = new RandomAccessFile(archive, "r")) {
             assertTrue(ZipEntryInspector.containsEntry(source(input), "productid.txt"));
-            assertFalse(ZipEntryInspector.containsEntry(source(input), "metadata/productid.txt"));
-            assertNull(ZipEntryInspector.readEntry(source(input), "metadata/productid.txt", 4096));
+            assertTrue(ZipEntryInspector.containsEntry(source(input), "metadata/productid.txt"));
+            assertArrayEquals("fixture:PRODUCTID.TXT".getBytes(StandardCharsets.UTF_8),
+                    ZipEntryInspector.readEntry(source(input), "productid.txt", 4096));
         } finally {
             archive.delete();
+        }
+
+        // A nested productid.txt must not satisfy the root-level key lookup used by the game detector.
+        File nestedOnly = createZip("metadata/productid.txt");
+        try (RandomAccessFile input = new RandomAccessFile(nestedOnly, "r")) {
+            assertFalse(ZipEntryInspector.containsEntry(source(input), "productid.txt"));
+            assertNull(ZipEntryInspector.readEntry(source(input), "productid.txt", 4096));
+        } finally {
+            nestedOnly.delete();
         }
     }
 

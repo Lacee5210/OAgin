@@ -16,7 +16,7 @@ The detector reads the ZIP central directory and only the small `productid.txt` 
 - Android package version: **0.5.40** (versionCode 48).
 - Retains the verified OpenJK ARM64 SP/MP runtime and the other engine payloads.
 - Added unit tests for ZIP entry reads, exact retail product-id hashes, arbitrary directory names, wrong/mixed identifiers and incomplete installs.
-- Android Gradle unit tests are run in the package workflow before APK assembly.
+- The package workflow runs the ZIP product-id reader, Jedi data inspector and catalog JVM unit-test classes before APK assembly. The separate Python regression workflow continues to run the complete Python suite.
 - Physical-device SAF import and launch tests remain required.
 
 ---
