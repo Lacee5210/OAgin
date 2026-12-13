@@ -1931,10 +1931,10 @@ public class MainActivity extends Activity {
             return;
         }
 
-        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.LinkedHashMap<>();
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
         String prefixLower = sourcePrefix.toLowerCase(java.util.Locale.ROOT);
         for (StorageRepository.FileEntry entry : scannedFiles) {
-            if (entry == null || entry.directory || entry.uri == null) continue;
+            if (entry == null || entry.directory || entry.uri == null || entry.name == null) continue;
             String relative = normalizeGamePath(entry.relativePath, entry.name);
             if (relative == null) continue;
             String lower = relative.toLowerCase(java.util.Locale.ROOT);
@@ -1942,20 +1942,26 @@ public class MainActivity extends Activity {
             String suffix = lower.substring(prefixLower.length());
             if (!suffix.startsWith("q4base/")) continue;
             String packageName = suffix.substring("q4base/".length());
-            for (String required : Quake4RuntimeSpec.REQUIRED_RETAIL_PACKAGES) {
-                if (required.equalsIgnoreCase(packageName)) {
-                    String key = required.toLowerCase(java.util.Locale.ROOT);
-                    if (found.containsKey(key)) {
-                        toast("The Quake 4 source contains duplicate case-insensitive package names: " + required);
-                        return;
-                    }
-                    found.put(key, entry);
-                    break;
-                }
+            // Only stage direct q4base archives. This includes required pak001..pak022,
+            // localization zpak files, multiplayer packs and later compatibility patches.
+            if (packageName.contains("/") || packageName.contains("\\\\")
+                    || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)) {
+                continue;
+            }
+            String key = packageName.toLowerCase(java.util.Locale.ROOT);
+            if (found.containsKey(key)) {
+                toast("The Quake 4 source contains duplicate case-insensitive PK4 names: " + packageName);
+                return;
+            }
+            found.put(key, entry);
+            if (found.size() > Quake4RuntimeSpec.MAX_RETAIL_PACKAGES) {
+                toast("The Quake 4 q4base folder contains too many PK4 archives.");
+                return;
             }
         }
 
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        java.util.Set<String> stagedNames = new java.util.HashSet<>();
         for (String required : Quake4RuntimeSpec.REQUIRED_RETAIL_PACKAGES) {
             StorageRepository.FileEntry entry = found.get(required.toLowerCase(java.util.Locale.ROOT));
             if (entry == null) {
@@ -1965,6 +1971,19 @@ public class MainActivity extends Activity {
             }
             stageEntries.add(new StorageRepository.FileEntry(entry.name,
                     "game-incoming/q4base/" + required, entry.uri, false));
+            stagedNames.add(required.toLowerCase(java.util.Locale.ROOT));
+        }
+        for (java.util.Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
+            if (stagedNames.contains(item.getKey())) continue;
+            StorageRepository.FileEntry entry = item.getValue();
+            String fileName = entry.name;
+            if (fileName == null || fileName.isEmpty() || fileName.contains("/")
+                    || fileName.contains("\\\\") || ".".equals(fileName) || "..".equals(fileName)) {
+                toast("The Quake 4 source contains an unsafe PK4 filename.");
+                return;
+            }
+            stageEntries.add(new StorageRepository.FileEntry(entry.name,
+                    "game-incoming/q4base/" + fileName, entry.uri, false));
         }
 
         toast(multiplayer ? "Preparing Quake 4 multiplayer data…" : "Preparing Quake 4 single-player data…");
