@@ -1,7 +1,8 @@
 # Quake 4 / openQ4 — 2026-12-13
 
 - **Source integration:** implemented on feature branch `feat/quake4-openq4-android-arm64`; this includes the dedicated `idtech4` adapter, SDL3 Activity and JNI relocation, private profile staging, full retail-data validation and isolated build/packaging flow.
-- **Native build:** the `openq4` ARM64 job has been started independently with NDK `30.0.16248370`; its result must be read from the matching GitHub Actions run before marking it successful.
+- **Previous native-build attempt:** GitHub Actions run `49154867785` stopped in the regression suite because the matrix tests still assumed 11 engines and the NDK path was Linux-specific. Native compilation did not start.
+- **Current correction:** the pending runtime manifest, 12-engine fixtures, host-independent NDK tool lookup, dependency notices and successful-run-ID hand-off are now implemented. A fresh isolated `openq4` run is required to verify these corrections.
 - **APK:** not yet packaged with the new Quake 4 runtime. The package workflow waits for the successful engine artifact run ID.
 - **Device gameplay:** not verified. Rendering, audio, touch controls, save/load, suspend/resume and clean exit require physical-device testing.
 - **Existing engines:** their previously published artifacts are restored; this change does not request another engine build.

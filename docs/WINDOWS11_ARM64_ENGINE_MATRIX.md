@@ -15,6 +15,6 @@
 | Yamagi Quake II | `tools/build_yamagi_android_arm64.sh` | Integrated build step |
 | Zandronum | none | Catalogue-only; no native Android runtime build |
 | DarkPlaces | none | Catalogue-only; no native Android runtime build |
-| id Tech 4 / openQ4 | none | Dependency sources only; not a complete OAgin Quake 4 runtime |
+| id Tech 4 / openQ4 | `scripts/build_openq4_android_arm64.sh` | Dedicated Android arm64-v8a/GLES3 runtime; NDK r30; single-player adapter |
 
 This matrix distinguishes engine registration from a compiled, integrated Android runtime. The build orchestrator is strict: a runtime is not considered available just because the engine is listed in `EngineRegistry`.

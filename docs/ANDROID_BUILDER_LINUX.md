@@ -18,8 +18,9 @@ This guide documents the pinned Linux toolchain used by OAgin's per-engine Andro
 | Android NDK r27c | 27.2.12479018 | FTEQW, GZDoom and Chocolate Doom build paths |
 | Android NDK r28c | 28.2.13676358 | OpenJK, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi build paths |
 | Android NDK r29 | 29.0.14206865 | Exact NDK pinned by the upstream Xash3D Android Gradle project |
+| Android NDK r30 | 30.0.16248370 | openQ4 / Quake 4 only; SDL3/OpenAL Android ARM64 port |
 
-**Do not replace the two pinned NDK versions with NDK r30.** A newer NDK does not automatically satisfy the source/build assumptions encoded in the engine-specific scripts. The r27c and r28c packages are available via `sdkmanager`; r28c is also listed on Google's unsupported-version page. See the official [NDK downloads](https://developer.android.com/ndk/downloads) and [older NDK downloads](https://github.com/android/ndk/wiki/Unsupported-Downloads).
+**Keep all engine NDK pins separate.** NDK r30 is an additional, dedicated requirement for openQ4 and must not replace the r27c, r28c or r29 packages used by other engines. A newer NDK does not automatically satisfy another engine's build assumptions. The exact packages are available via `sdkmanager`; r28c is also listed on Google's unsupported-version page. See the official [NDK downloads](https://developer.android.com/ndk/downloads) and [older NDK downloads](https://github.com/android/ndk/wiki/Unsupported-Downloads).
 
 ## Reuse the uploaded SDK archives
 
@@ -49,6 +50,7 @@ platform-tools
 cmake;3.22.1
 ndk;27.2.12479018
 ndk;28.2.13676358
+ndk;30.0.16248370
 ```
 
 The two NDK packages are roughly 650–725 MB each. Keep several GB free for their extracted trees and native build output. The bootstrap script does not silently accept SDK licenses.
@@ -61,14 +63,25 @@ export ANDROID_HOME="$ANDROID_SDK_ROOT"
 export ANDROID_NDK_R27="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
 export ANDROID_NDK_OPENJK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
 export ANDROID_NDK_XASH="$ANDROID_SDK_ROOT/ndk/29.0.14206865"
+export ANDROID_NDK_OPENQ4="$ANDROID_SDK_ROOT/ndk/30.0.16248370"
 export PATH="$ANDROID_SDK_ROOT/platform-tools:$ANDROID_SDK_ROOT/build-tools/36.0.0:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
 
 bash scripts/verify_android_builder_env.sh
 ```
 
-The verifier checks JDK 21, host CMake, Ninja, SDK API 35/36, Build-Tools, `adb`, SDK CMake 3.22.1, all three exact NDK revisions, the NDK CMake toolchains and required LLVM/runtime files.
+The verifier checks JDK 21, host CMake, Ninja, SDK API 35/36, Build-Tools, `adb`, SDK CMake 3.22.1, all four exact NDK revisions, the NDK CMake toolchains and required LLVM/runtime files.
 
-## Additional source checkouts for the full 11-engine build
+## Build only the new Quake 4 runtime
+
+The openQ4 port uses its own NDK r30 toolchain and does not rebuild the other engine modules. On a prepared Linux host run:
+
+```bash
+bash scripts/build_one_android_arm64.sh openq4
+```
+
+The isolated workflow publishes a separate immutable motor artefact after native ELF, dependency, SONAME and 16 KB checks. The APK packaging workflow restores that artefact together with the previously verified engine artefacts; it does not compile them again.
+
+## Additional source checkouts for the full 12-engine build
 
 The supplied source ZIPs are retained for source inspection and offline preparation, but two upstream build paths deliberately require Git metadata/submodules, and GL4ES provenance also needs a full checkout:
 
@@ -91,7 +104,7 @@ Then run:
 bash scripts/build_oagin_all_arm64.sh
 ```
 
-This wrapper verifies the SDK/NDK prerequisites and the Git pin before invoking `scripts/build_all_arm64_runtimes.sh`. The aggregate build is intentionally fail-closed: it will not package the combined APK while any of the eleven native runtime manifests is incomplete or any native library fails the ARM64/16 KB/SONAME checks.
+This wrapper verifies the SDK/NDK prerequisites and the Git pin before invoking `scripts/build_all_arm64_runtimes.sh`. The aggregate build is intentionally fail-closed: it will not package the combined APK while any of the twelve native runtime manifests is incomplete or any native library fails the ARM64/16 KB/SONAME checks.
 
 ## Current validation boundary for this handoff
 

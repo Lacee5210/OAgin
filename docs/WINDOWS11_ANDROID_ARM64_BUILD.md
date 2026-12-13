@@ -46,7 +46,7 @@ A telepítéshez internetkapcsolat kell és legalább **10 GB szabad lemezterül
 .\scripts\windows\Invoke-OAginArm64Build.ps1 -PreflightOnly
 ```
 
-A preflight ellenőrzi a Windows hostot, MSYS2 Bash-t, JDK 21-et, CMake/Ninja/Git/Python eszközöket, Android SDK Platform 35/36-ot, Build Tools 36.0.0-t, valamint az NDK r27c/r28c/r29 pontos revízióját és a Windows host LLVM binárisait.
+A preflight ellenőrzi a Windows hostot, MSYS2 Bash-t, JDK 21-et, CMake/Ninja/Git/Python eszközöket, Android SDK Platform 35/36-ot, Build Tools 36.0.0-t, valamint az NDK r27c/r28c/r29/r30 pontos revízióját és a Windows host LLVM binárisait.
 
 A három NDK-revízió motoronként van rögzítve. A bootstrap a Windows hosthoz való NDK ZIP-eket használja; nem csomagolja át a korábban feltöltött Linux NDK-kat:
 
@@ -55,10 +55,11 @@ A három NDK-revízió motoronként van rögzítve. A bootstrap a Windows hostho
 | r27c | `27.2.12479018` | FTEQW, Chocolate Doom, GZDoom | `ac5f7762764b1f15341094e148ad4f847d050c38` |
 | r28c | `28.2.13676358` | OpenJK, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3, Yamagi | `086bba43ff2f5eb0e387b15c8278bb4e0d89ba1d` |
 | r29 | `29.0.14206865` | Xash3D upstream Android build | `ab3bb30fbb9e6903666d60c55d11e78b04e07472` |
+| r30 | `30.0.16248370` | openQ4 / Quake 4 only; separate SDL3/GLES3 engine build | installed by SDK Manager |
 
 A bootstrap Windows host csomagokat telepít. A projektbe korábban feltöltött `commandlinetools-linux`, `platform-tools-latest-linux` és `build-tools_r36_linux` archívumok Linux host binárisokat tartalmaznak, ezért **nem használhatók Windows SDK-ként**. Az Android SDK platformok, Build Tools és CMake telepítése a Windows `sdkmanager.bat` segítségével történik; az NDK ZIP-ek közvetlenül a hivatalos Google repositoryból érkeznek, ellenőrzött SHA-1 összeggel.
 
-**Verziómegjegyzés (2026-11-23):** az Android NDK aktuális LTS ága már r30, de a jelenlegi OAgin motorok r27c/r28c/r29 verziókra rögzített buildjeit nem frissítjük automatikusan. A r30-ra váltás külön motoronkénti kompatibilitási és ELF/runtime tesztet igényel.
+**Verziómegjegyzés (2026-12-13):** az openQ4 külön r30 buildet kap. Ez nem változtatja meg az r27c/r28c/r29 verziókra rögzített meglévő motorok eszközláncát; a Quake 4 külön artefaktumként készül.
 
 ## 4. Külső, teljes Git-források
 
@@ -84,7 +85,7 @@ A `GzdoomCommit` teljes, 40 karakteres SHA legyen. Ne branch-nevet vagy rövidí
   -Jobs 2
 ```
 
-Alapértelmezés szerint az összes jelenleg integrált natív motor lefordul, a kimenetek a runtime-modulok `src/main/jniLibs/arm64-v8a` könyvtáraiba kerülnek, majd az ARM64/ELF/16 KB/SONAME/provenance ellenőrzések lefutnak. A végső APK-összeállítás alapértelmezésben ki van hagyva; ehhez add hozzá az `-AssembleApk` kapcsolót.
+Az összesített build minden motort sorban újrafordít, beleértve a Quake 4-et is. A meglévő motorok megőrzéséhez és egyetlen motor frissítéséhez ne ezt a teljes rebuild útvonalat használd, hanem az izolált `scripts/build_one_android_arm64.sh openq4` parancsot. Alapértelmezés szerint az összes jelenleg integrált natív motor lefordul, a kimenetek a runtime-modulok `src/main/jniLibs/arm64-v8a` könyvtáraiba kerülnek, majd az ARM64/ELF/16 KB/SONAME/provenance ellenőrzések lefutnak. A végső APK-összeállítás alapértelmezésben ki van hagyva; ehhez add hozzá az `-AssembleApk` kapcsolót.
 
 A build új fordítás előtt érvényteleníti az adott runtime korábbi sikerességi állapotát és törli a régi natív outputot. Hibás vagy hiányos fordítás után nem szabad kézzel „sikeresre” állítani a runtime manifestet.
 
