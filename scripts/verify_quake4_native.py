@@ -37,6 +37,8 @@ def main():
         if not soname or soname.group(1) != name: errors.append(f"{name}: DT_SONAME does not match packaged filename")
         needed = set(re.findall(r"Shared library: \[([^]]+)\]", dynamic)); dependencies[name] = needed
         if "libc++_shared.so" in needed: errors.append(f"{name}: NDK r30 libc++ was not isolated as libOQ4Cxx.so")
+        if "libopenal.so" in needed:
+            failures.append(f"{name}: conflicting shared libopenal.so dependency remains")
         if "libSDL2.so" in needed: errors.append(f"{name}: unexpected SDL2 dependency")
         if "libGL.so" in needed: errors.append(f"{name}: desktop GL dependency is forbidden on Android")
     for name, needed in dependencies.items():
