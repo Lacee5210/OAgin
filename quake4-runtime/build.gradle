@@ -29,7 +29,7 @@ android {
     packaging {
         jniLibs {
             // openQ4 dlopens its renderer and SP/MP game modules from nativeLibraryDir.
-            useLegacyPackaging = true
+            useLegacyPackaging = false
             keepDebugSymbols += ['**/*.so']
         }
     }
