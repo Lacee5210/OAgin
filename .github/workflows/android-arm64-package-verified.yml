@@ -465,6 +465,7 @@ jobs:
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
       - name: Publish versioned GitHub Release through GitHub REST API
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         shell: bash
         run: |
           set -euo pipefail
