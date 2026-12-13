@@ -64,6 +64,38 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('SDL main object resolution:', host)
         self.assertIn('SDL Activity resumed;', host)
 
+
+    def test_openjk_sdl_stops_after_native_library_load_failure_before_jni_calls(self):
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        sdl = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
+        failure = host.index('if (mBrokenLibraries)')
+        error_event = host.index('OPENJK_SDL_LIBRARY_LOAD_FAILED', failure)
+        abort_return = host.index('return;', error_event)
+        jni_setup = host.index('SDLActivity.nativeSetenv("OAGIN_OPENJK_NATIVE_LIB_DIR"')
+        self.assertLess(failure, error_event)
+        self.assertLess(error_event, abort_return)
+        self.assertLess(abort_return, jni_setup)
+        self.assertIn('mBrokenLibrariesError = errorMsgBrokenLib', sdl)
+        self.assertIn('OPENJK_SDL_NATIVE_LIBRARY_LOAD_ERROR', sdl)
+
+    def test_openjk_isolated_process_writes_startup_and_native_main_events_to_oagin_log(self):
+        diagnostics = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkDiagnostics.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        sdl = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
+        self.assertIn('OPENJK_GATE_ENTER', (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text())
+        self.assertIn('OPENJK_SDL_CREATE_BEGIN', host)
+        self.assertIn('OPENJK_NATIVE_MAIN_ENTER', sdl)
+        self.assertIn('OPENJK_NATIVE_MAIN_RETURN', sdl)
+        self.assertIn('Environment.isExternalStorageManager()', diagnostics)
+        self.assertIn('new File(context.getFilesDir(), "oagin")', diagnostics)
+        self.assertIn('"oagin.log"', diagnostics)
+
+    def test_openjk_sdl_oncreate_linkage_errors_are_captured(self):
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('catch (RuntimeException | LinkageError failure)', host)
+        self.assertIn('OPENJK_SDL_CREATE_EXCEPTION', host)
+        self.assertIn('showStartupDiagnostic', host)
+
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
         self.assertFalse(manifest['nativeBuildCompleted'])

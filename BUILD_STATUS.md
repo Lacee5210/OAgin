@@ -1,3 +1,12 @@
+# OAgin 0.5.46 — OpenJK SDL startup failure handling
+
+> The uploaded `oagin(1).log` confirms successful game scanning, private staging and app-side Activity hand-off for `jko`, `jka` and `jka-mp`. The main app logger did not capture the isolated `:openjk` process. Source review found that `OpenJkSdlActivity` continued to JNI environment setup after SDL had already reported `mBrokenLibraries=true`. The 0.5.46 Java-side hotfix stops safely on this path, preserves the first SDL load error and adds isolated-process events to `OAgin/Logs/oagin.log`. Physical-device gameplay remains to be verified.
+
+- App package target: `0.5.46` / versionCode `54`.
+- Native build policy: reuse previously verified ARM64 per-engine artifacts; do not rebuild successful native engines for this application-layer correction.
+- Validation and device checklist: [`docs/VALIDATION_0.5.46.md`](docs/VALIDATION_0.5.46.md).
+
+---
 # OAgin 0.5.45 — GZDoom SDL Activity launch fix
 
 - The uploaded log shows successful shared-game-library scanning and file staging. The SDL crash is a Java/DEX Activity-superclass mismatch in the GZDoom launch path, not a game-data scan or native `.so` restore failure.

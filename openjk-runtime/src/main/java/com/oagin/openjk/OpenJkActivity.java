@@ -24,13 +24,17 @@ public final class OpenJkActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         String gameId = getIntent() == null ? "(missing)" : getIntent().getStringExtra(EXTRA_GAME_ID);
-        Log.i(TAG, "Launch gate received gameId=" + gameId + ", pid=" + android.os.Process.myPid());
+        String identity = "gameId=" + gameId + " pid=" + android.os.Process.myPid();
+        Log.i(TAG, "Launch gate received " + identity);
+        OpenJkDiagnostics.info(this, "OPENJK_GATE_ENTER", identity);
         String error = validate(getIntent());
         if (error != null) {
             Log.e(TAG, "Launch gate rejected request: " + error);
+            OpenJkDiagnostics.error(this, "OPENJK_GATE_REJECTED", "gameId=" + gameId + " reason=" + error, null);
             showDiagnostic(error);
             return;
         }
+        OpenJkDiagnostics.info(this, "OPENJK_GATE_VALIDATED", "gameId=" + gameId);
 
         Intent nativeHost = new Intent(this, OpenJkSdlActivity.class);
         Bundle extras = getIntent().getExtras();
@@ -38,9 +42,11 @@ public final class OpenJkActivity extends Activity {
         try {
             startActivity(nativeHost);
             Log.i(TAG, "Validated request forwarded to OpenJkSdlActivity for " + gameId);
+            OpenJkDiagnostics.info(this, "OPENJK_GATE_HANDOFF", "gameId=" + gameId + " result=accepted");
             finish();
         } catch (RuntimeException launchError) {
             Log.e(TAG, "Could not start OpenJkSdlActivity for " + gameId, launchError);
+            OpenJkDiagnostics.error(this, "OPENJK_GATE_HANDOFF_FAILED", "gameId=" + gameId, launchError);
             showDiagnostic("Az SDL natív Activity nem indítható: "
                     + (launchError.getMessage() == null ? launchError.getClass().getSimpleName() : launchError.getMessage()));
         }

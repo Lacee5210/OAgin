@@ -53,6 +53,8 @@ import android.widget.Toast;
 import java.util.Hashtable;
 import java.util.Locale;
 
+import com.oagin.openjk.OpenJkDiagnostics;
+
 
 /**
     SDL Activity
@@ -206,6 +208,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
     /** If shared libraries (e.g. SDL or the native application) could not be loaded. */
     public static boolean mBrokenLibraries = true;
+    /** Original SDL native-library load/version error for the OAgin launch gate. */
+    public static String mBrokenLibrariesError = "";
 
     // Main components
     protected static SDLActivity mSingleton;
@@ -332,17 +336,22 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         // Load shared libraries
         String errorMsgBrokenLib = "";
+        mBrokenLibrariesError = "";
         try {
             loadLibraries();
             mBrokenLibraries = false; /* success */
         } catch(UnsatisfiedLinkError e) {
             System.err.println(e.getMessage());
             mBrokenLibraries = true;
-            errorMsgBrokenLib = e.getMessage();
+            errorMsgBrokenLib = e.getMessage() == null ? e.toString() : e.getMessage();
+            mBrokenLibrariesError = errorMsgBrokenLib;
+            OpenJkDiagnostics.error(this, "OPENJK_SDL_NATIVE_LIBRARY_LOAD_ERROR", errorMsgBrokenLib, e);
         } catch(Exception e) {
             System.err.println(e.getMessage());
             mBrokenLibraries = true;
-            errorMsgBrokenLib = e.getMessage();
+            errorMsgBrokenLib = e.getMessage() == null ? e.toString() : e.getMessage();
+            mBrokenLibrariesError = errorMsgBrokenLib;
+            OpenJkDiagnostics.error(this, "OPENJK_SDL_LIBRARY_LOAD_EXCEPTION", errorMsgBrokenLib, e);
         }
 
         if (!mBrokenLibraries) {
@@ -353,6 +362,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             if (!version.equals(expected_version)) {
                 mBrokenLibraries = true;
                 errorMsgBrokenLib = "SDL C/Java version mismatch (expected " + expected_version + ", got " + version + ")";
+                mBrokenLibrariesError = errorMsgBrokenLib;
+                OpenJkDiagnostics.error(this, "OPENJK_SDL_VERSION_MISMATCH", errorMsgBrokenLib, null);
             }
         }
 
@@ -1890,7 +1901,17 @@ class SDLMain implements Runnable {
 
         Log.v("SDL", "Running main function " + function + " from library " + library);
 
-        SDLActivity.nativeRunMain(library, function, arguments);
+        OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_NATIVE_MAIN_ENTER",
+                "library=" + library + " function=" + function + " argumentCount=" + arguments.length);
+        try {
+            int result = SDLActivity.nativeRunMain(library, function, arguments);
+            OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_NATIVE_MAIN_RETURN",
+                    "library=" + library + " function=" + function + " result=" + result);
+        } catch (RuntimeException | LinkageError failure) {
+            OpenJkDiagnostics.error(SDLActivity.mSingleton, "OPENJK_NATIVE_MAIN_EXCEPTION",
+                    "library=" + library + " function=" + function, failure);
+            throw failure;
+        }
 
         Log.v("SDL", "Finished main function");
 
