@@ -149,11 +149,13 @@ public final class OAginStorageLayout {
     }
 
     private static void createMarkerIfMissing(File file) throws IOException {
+        rejectSymbolicLink(file);
         if (!file.exists() && !file.createNewFile()) throw new IOException("Could not create OAgin file: " + file.getName());
         if (!file.isFile()) throw new IOException("OAgin marker path is not a regular file: " + file.getName());
     }
 
     private static void createReadmeIfMissing(File file) throws IOException {
+        rejectSymbolicLink(file);
         if (file.exists()) {
             if (!file.isFile()) throw new IOException("OAgin README path is not a regular file.");
             return;

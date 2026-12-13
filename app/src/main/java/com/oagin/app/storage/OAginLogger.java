@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -110,6 +111,9 @@ public final class OAginLogger {
                     sharedLogFile = new File(new File(root, OAginStorageLayout.LOGS_NAME),
                             OAginStorageLayout.LOG_FILE_NAME);
                     fallbackMigrationAttempted = false;
+                }
+                if (Files.isSymbolicLink(sharedLogFile.toPath())) {
+                    throw new IOException("The shared OAgin log path is a symbolic link.");
                 }
                 if (!fallbackMigrationAttempted) {
                     migrateFallbackLog(sharedLogFile);
