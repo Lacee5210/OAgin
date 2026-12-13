@@ -187,7 +187,7 @@ jobs:
           else
             echo "Unsupported host package manager; required tools must already be installed."
           fi
-          for tool in git curl wget unzip zip python3 java cmake ninja pkg-config; do
+          for tool in git python3 java cmake make ninja pkg-config; do
             command -v "$tool" >/dev/null 2>&1 || { echo "Missing required host tool: $tool" >&2; exit 1; }
           done
           git lfs install
@@ -270,19 +270,6 @@ jobs:
           files: |
             ${{ steps.engine_asset.outputs.archive }}
             ${{ steps.engine_asset.outputs.archive }}.sha256
-
-      - name: Upload optional Actions artifact (Release asset is authoritative)
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: OAgin-ARM64-${{ matrix.id }}
-          path: |
-            ${{ matrix.native_dir }}/*.so
-            ${{ matrix.manifest }}
-            engine-${{ matrix.id }}-build.log
-          if-no-files-found: warn
-          retention-days: 7
 
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
