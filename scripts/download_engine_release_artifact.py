@@ -15,6 +15,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import shutil
 import sys
 import tarfile
 import urllib.error
@@ -189,6 +190,23 @@ def extract_actions_zip(raw: bytes, root: Path, native_dir: str, manifest: str) 
     return count
 
 
+def clear_native_output(root: Path, native_dir: str) -> None:
+    """Remove unverified/prebuilt .so files before installing the authoritative artifact."""
+    relative = safe_relative(native_dir)
+    target = root.joinpath(*relative.parts)
+    resolved_root = root.resolve()
+    if target.is_symlink():
+        fail(f"Refusing to replace a symlinked native output directory: {native_dir}")
+    resolved_target = target.resolve()
+    if resolved_target != resolved_root and resolved_root not in resolved_target.parents:
+        fail(f"Native output directory escapes the workspace: {native_dir}")
+    if target.exists():
+        if not target.is_dir():
+            fail(f"Native output path is not a directory: {native_dir}")
+        shutil.rmtree(target)
+    target.mkdir(parents=True, exist_ok=True)
+
+
 def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> None:
     native_path = root / native_dir
     manifest_path = root / manifest
@@ -269,12 +287,14 @@ def main() -> None:
 
     archive = download_release(repo, engine, run_id, token)
     if archive is not None:
+        clear_native_output(root, native_dir)
         count = extract_tar(archive, root, native_dir, manifest)
         verify_restored(root, native_dir, manifest, count)
         return
 
     print(f"Release asset was not found for {engine}/{run_id}; trying the matching Actions artifact.")
     archive = download_actions_artifact(repo, engine, run_id, token)
+    clear_native_output(root, native_dir)
     count = extract_actions_zip(archive, root, native_dir, manifest)
     verify_restored(root, native_dir, manifest, count)
 
