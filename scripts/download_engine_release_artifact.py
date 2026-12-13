@@ -66,6 +66,10 @@ ENGINES: dict[str, tuple[str, str]] = {
         "openjk-runtime/src/main/jniLibs/arm64-v8a",
         "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
     ),
+    "quake4": (
+        "quake4-runtime/src/main/jniLibs/arm64-v8a",
+        "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
+    ),
 }
 
 
@@ -164,7 +168,21 @@ def allowed_file(name: str, native_dir: str, manifest: str) -> bool:
     if name == manifest:
         return True
     prefix = native_dir.rstrip("/") + "/"
-    return name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]
+    if name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]:
+        return True
+    if native_dir.startswith("quake4-runtime/"):
+        asset_root = "quake4-runtime/src/main/assets/"
+        java_root = "quake4-runtime/src/main/java/com/oagin/quake4/sdl/"
+        if name.startswith(asset_root + "baseoq4/") or name.startswith(asset_root + "quake4/"):
+            return True
+        if name in {
+            asset_root + "openq4-package-manifest.txt",
+            asset_root + "openq4-package-version.txt",
+        }:
+            return True
+        if name.startswith(java_root) and name.endswith(".java"):
+            return True
+    return False
 
 
 def safe_relative(name: str) -> PurePosixPath:
@@ -245,6 +263,29 @@ def clear_native_output(root: Path, native_dir: str) -> None:
     target.mkdir(parents=True, exist_ok=True)
 
 
+def remove_quake4_payload(root: Path) -> None:
+    """Clear only Quake 4-owned resources before restoring the signed-off artifact."""
+    targets = [
+        "quake4-runtime/src/main/assets/baseoq4",
+        "quake4-runtime/src/main/assets/quake4",
+        "quake4-runtime/src/main/assets/openq4-package-manifest.txt",
+        "quake4-runtime/src/main/assets/openq4-package-version.txt",
+        "quake4-runtime/src/main/java/com/oagin/quake4/sdl",
+    ]
+    resolved_root = root.resolve()
+    for relative in targets:
+        target = root / relative
+        if target.is_symlink():
+            fail(f"Refusing to replace a symlinked Quake 4 artifact path: {relative}")
+        resolved = target.resolve()
+        if resolved != resolved_root and resolved_root not in resolved.parents:
+            fail(f"Quake 4 artifact path escapes workspace: {relative}")
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
+
+
 def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> None:
     native_path = root / native_dir
     manifest_path = root / manifest
@@ -259,6 +300,49 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         fail(f"Native provenance manifest is invalid: {exc}")
     if not isinstance(metadata, dict):
         fail("Native provenance manifest must be a JSON object.")
+    if native_dir.startswith("quake4-runtime/"):
+        expected = {
+            "libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
+            "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so",
+        }
+        actual = {item.name for item in libraries}
+        if actual != expected:
+            fail(f"Quake 4 native inventory mismatch: missing={sorted(expected-actual)}, extra={sorted(actual-expected)}")
+        hashes = metadata.get("nativeLibrarySha256", {})
+        if not isinstance(hashes, dict) or set(hashes) != expected:
+            fail("Quake 4 native-library SHA-256 manifest is incomplete.")
+        for item in libraries:
+            digest = hashlib.sha256(item.read_bytes()).hexdigest()
+            if hashes.get(item.name) != digest:
+                fail(f"Quake 4 native library hash does not match manifest: {item.name}")
+        assets = metadata.get("engineAssets")
+        asset_hashes = metadata.get("engineAssetSha256")
+        if not isinstance(assets, list) or not assets or not isinstance(asset_hashes, dict) or set(assets) != set(asset_hashes):
+            fail("Quake 4 engine asset SHA-256 inventory is incomplete.")
+        asset_root = root / "quake4-runtime/src/main/assets"
+        for relative in assets:
+            if not isinstance(relative, str) or not relative or relative.startswith("/") or ".." in PurePosixPath(relative).parts:
+                fail(f"Unsafe Quake 4 engine asset path in manifest: {relative!r}")
+            item = asset_root / relative
+            if not item.is_file():
+                fail(f"Quake 4 engine asset was not restored: {relative}")
+            if hashlib.sha256(item.read_bytes()).hexdigest() != asset_hashes[relative]:
+                fail(f"Quake 4 engine asset SHA-256 mismatch: {relative}")
+        java_root = root / "quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+        java_files = sorted(java_root.rglob("*.java")) if java_root.is_dir() else []
+        if not java_files:
+            fail("Quake 4 relocated SDL3 Java Activity sources were not restored.")
+        if not any("package com.oagin.quake4.sdl;" in item.read_text(encoding="utf-8") for item in java_files):
+            fail("Quake 4 SDL3 Java package namespace is missing.")
+        if any("org.libsdl.app" in item.read_text(encoding="utf-8") for item in java_files):
+            fail("Quake 4 restored SDL3 Java sources still reference the conflicting org.libsdl.app namespace.")
+        for relative in ("baseoq4/mod.json", "baseoq4/pak0.pk4", "baseoq4/pak1.pk4", "baseoq4/pak2.pk4",
+                         "openq4-package-manifest.txt", "openq4-package-version.txt",
+                         "quake4/LICENSE", "quake4/LICENSING.md", "quake4/CONTRIBUTORS.md"):
+            if not (asset_root / relative).is_file():
+                fail(f"Quake 4 redistributable runtime/attribution file is missing: {relative}")
+        if metadata.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or metadata.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
+            fail("Quake 4 SDL3 Java/JNI namespace attestation is incorrect.")
     print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
 
 
@@ -323,6 +407,8 @@ def main() -> None:
     native_dir, manifest = ENGINES[engine]
     root = Path.cwd()
 
+    if engine == "quake4":
+        remove_quake4_payload(root)
     archive = download_release(repo, engine, run_id, token)
     if archive is not None:
         clear_native_output(root, native_dir)
