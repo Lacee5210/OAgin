@@ -66,7 +66,6 @@ public final class ZipEntryInspector {
             throw new IOException("The selected PK3 archive has no readable Android document URI.");
         }
         String wanted = normalizeWantedName(wantedEntry);
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return false;
         IOException randomAccessFailure;
 
         try {
@@ -109,7 +108,6 @@ public final class ZipEntryInspector {
             throw new IOException("The requested ZIP entry size limit is invalid.");
         }
         String wanted = normalizeWantedName(wantedEntry);
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return null;
         IOException randomAccessFailure;
         try {
             ParcelFileDescriptor descriptor = resolver.openFileDescriptor(uri, "r");
@@ -140,7 +138,6 @@ public final class ZipEntryInspector {
             throws IOException {
         if (input == null) throw new IOException("Missing ZIP input stream.");
         String wanted = normalizeWantedName(wantedEntry);
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return null;
         try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(input)))
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
@@ -157,7 +154,6 @@ public final class ZipEntryInspector {
 
     static byte[] readEntry(RandomAccessSource source, String wanted, int maximumBytes)
             throws IOException {
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return null;
         long fileSize = source.size();
         if (fileSize < EOCD_FIXED_BYTES) throw new IOException("The selected file is too small to be a ZIP/PK3 archive.");
         int tailLength = (int) Math.min(fileSize, EOCD_WINDOW_BYTES);
@@ -282,7 +278,6 @@ public final class ZipEntryInspector {
     static boolean containsEntry(RandomAccessSource source, String wantedEntry) throws IOException {
         if (source == null) throw new IOException("Missing random-access ZIP source.");
         String wanted = normalizeWantedName(wantedEntry);
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return false;
         long fileSize = source.size();
         if (fileSize < EOCD_FIXED_BYTES) throw new IOException("The selected file is too small to be a ZIP/PK3 archive.");
         int tailLength = (int) Math.min(fileSize, EOCD_WINDOW_BYTES);
@@ -294,7 +289,6 @@ public final class ZipEntryInspector {
     static boolean containsEntry(InputStream input, String wantedEntry) throws IOException {
         if (input == null) throw new IOException("Missing ZIP input stream.");
         String wanted = normalizeWantedName(wantedEntry);
-        if (wanted.isEmpty() || wanted.indexOf('/') >= 0) return false;
         TailBuffer tail = new TailBuffer(STREAM_TAIL_CAPACITY);
         byte[] buffer = new byte[128 * 1024];
         int count;
