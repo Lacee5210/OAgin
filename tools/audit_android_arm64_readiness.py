@@ -30,6 +30,7 @@ NDK_REQUIREMENTS = {
     "ioquake3-runtime": "28.2.13676358",
     "dhewm3-runtime": "28.2.13676358",
     "yamagi-runtime": "28.2.13676358",
+    "quake4-runtime": "30.0.16248370",
 }
 
 # The additional uploaded sources below are not integrated Android runtimes.
@@ -38,7 +39,7 @@ CANDIDATES = [
     {
         "name": "Quake 4 / OpenQ4",
         "state": "dependency-source-only",
-        "detail": "The retained ZIP contains SDL3 and OpenAL Soft source dependencies, not the OpenQ4/Quake 4 engine source. No Quake 4 ARM64 runtime can be built from it.",
+        "detail": "The retained ZIP contains SDL3 and OpenAL Soft dependency sources, not the OpenQ4 engine. The dedicated Quake 4 builder fetches the separately pinned openQ4 v0.15.0 Git commit and produces its own ARM64 runtime artifact.",
     },
     {
         "name": "Return to Castle Wolfenstein / iortcw",
