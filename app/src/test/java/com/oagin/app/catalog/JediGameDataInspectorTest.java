@@ -95,6 +95,7 @@ public class JediGameDataInspectorTest {
         JediGameDataInspector.Result result = JediGameDataInspector.classify(Collections.singletonList(
                 marker("random/base/assets0.pk3", "assets0.pk3", false, null, "permission denied")));
         assertEquals(Status.AMBIGUOUS, result.statusFor("jko"));
+        assertEquals(Status.AMBIGUOUS, result.statusFor("jko-mp"));
         assertEquals(Status.AMBIGUOUS, result.statusFor("jka"));
         assertTrue(result.noteFor("jko").contains("could not be inspected"));
     }
