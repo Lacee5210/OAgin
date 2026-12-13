@@ -49,7 +49,12 @@ public final class Ioquake3Activity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        Log.i(TAG, "SDL Activity onCreate entered; pid=" + android.os.Process.myPid());
         super.onCreate(savedInstanceState);
+        Log.i(TAG, "SDL onCreate returned; brokenLibraries=" + mBrokenLibraries + ", layoutCreated=" + (mLayout != null));
+        if (mBrokenLibraries) {
+            Log.e(TAG, "SDL reported a native library-load failure; inspect preceding SDL/UnsatisfiedLinkError log entries.");
+        }
         if (mLayout != null) {
             touchControls = new Ioquake3TouchControls(this);
             touchControls.setGameplayMode(false);
@@ -58,6 +63,18 @@ public final class Ioquake3Activity extends SDLActivity {
         } else {
             Log.e(TAG, "SDL layout was not created; the native runtime could not initialize its view.");
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Log.i(TAG, "SDL Activity resumed; nativeState=" + mCurrentNativeState + ", hasFocus=" + mHasFocus);
+    }
+
+    @Override protected void onDestroy() {
+        Log.i(TAG, "SDL Activity destroyed; finishing=" + isFinishing() + ", brokenLibraries=" + mBrokenLibraries);
+        if (touchControls != null) touchControls.releaseAll();
+        touchControls = null;
+        super.onDestroy();
     }
 
     @Override protected void onPause() {
