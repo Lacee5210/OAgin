@@ -84,6 +84,7 @@ else:
     print('PASS: device smoke-test attestation is present.')
 PY
 
+# OAgin 0.5.47 regression gate: the relocated Java HIDDeviceManager methods must resolve from libOJK2.so.
 # Verify that the relocated Java HIDDeviceManager methods have real exports in libOJK2.so.
 # Source-level patching alone is insufficient: this checks the actual packaged ELF.
 NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$SDK_ROOT/ndk/28.2.13676358}}"
