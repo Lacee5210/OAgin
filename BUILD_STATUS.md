@@ -9,7 +9,7 @@
 - Data: BFG uses a distinct `doom3bfg/base` tree and `.resources` format. The existing original DOOM 3 PK4 validator is not reusable. Commercial BFG data remains user-supplied and excluded from the APK.
 - Build: BFG-only OpenGL/GLES ARM64 builder and verifier are to be added. The upstream CMake tree enables both OpenGL and Vulkan subdirectories by default and exposes many other engine options; the OAgin build must explicitly disable unrelated targets and Vulkan.
 - Licensing: retain and review `LICENSE.md`, `LICENSE_EXCEPTIONS.md`, id Software additional terms and each third-party notice before source/binary redistribution.
-- BFG resource format groundwork: `tools/doom3bfg_resources.py` now validates the big-endian `0xD000000D` header, resource table bounds, mixed-endian path/offset records and unsafe/duplicate paths without extracting retail data. `tests/test_doom3bfg_resources.py` adds 12 synthetic regression cases. The pull-request Python CI is queued; no CI pass is claimed yet.
+- BFG resource format groundwork: `tools/doom3bfg_resources.py` now validates the big-endian `0xD000000D` header, resource table bounds, mixed-endian path/offset records and unsafe/duplicate paths without extracting retail data. `tests/test_doom3bfg_resources.py` adds 13 synthetic regression cases. The pull-request Python CI is queued; no CI pass is claimed yet.
 - Status: source feasibility and data-format tooling only. No BFG engine source has been imported into OAgin, no BFG `.so` has been compiled, and no APK or device test is claimed.
 - Details and release gates: [docs/DOOM3_BFG_ANDROID_RUNTIME.md](docs/DOOM3_BFG_ANDROID_RUNTIME.md), [docs/VALIDATION_DOOM3_BFG.md](docs/VALIDATION_DOOM3_BFG.md).
 
