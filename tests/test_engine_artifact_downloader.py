@@ -33,10 +33,11 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
             "https://productionresultssa1.blob.core.windows.net/signed-artifact",
         )
         self.assertIsNotNone(redirected)
-        self.assertIsNone(redirected.get_header("Authorization"))
-        self.assertIsNone(redirected.get_header("X-GitHub-Api-Version"))
-        self.assertEqual("application/vnd.github+json", redirected.get_header("Accept"))
-        self.assertEqual("OAgin-engine-artifact-downloader", redirected.get_header("User-agent"))
+        redirected_headers = {name.lower(): value for name, value in redirected.header_items()}
+        self.assertNotIn("authorization", redirected_headers)
+        self.assertNotIn("x-github-api-version", redirected_headers)
+        self.assertEqual("application/vnd.github+json", redirected_headers["accept"])
+        self.assertEqual("OAgin-engine-artifact-downloader", redirected_headers["user-agent"])
 
     def test_same_origin_github_redirect_keeps_authorization(self) -> None:
         request = Request(
@@ -51,8 +52,9 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
             "https://api.github.com/repos/Lacee5210/OAgin/actions/artifacts/123/zip",
         )
         self.assertIsNotNone(redirected)
-        self.assertEqual("Bearer same-origin-only", redirected.get_header("Authorization"))
-        self.assertEqual("2022-11-28", redirected.get_header("X-GitHub-Api-Version"))
+        redirected_headers = {name.lower(): value for name, value in redirected.header_items()}
+        self.assertEqual("Bearer same-origin-only", redirected_headers["authorization"])
+        self.assertEqual("2022-11-28", redirected_headers["x-github-api-version"])
 
 
 if __name__ == "__main__":
