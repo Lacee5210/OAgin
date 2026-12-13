@@ -20,6 +20,8 @@ Do not mark Quake 4 ready, publish 0.5.49, or enable multiplayer/mods based only
 
 The builder checks out the pinned upstream commit, verifies the OpenAL source archive checksum, prepares SDL3/OpenAL for Android, and runs the upstream Meson build. It does not modify or rebuild any other OAgin engine module.
 
+The upstream stable version generator also requires the complete Git commit history to derive savegame build numbers. Do not fetch the pinned commit with `--depth 1`: a shallow checkout fails during Meson configuration before native compilation starts. The OAgin builder fetches all upstream branch/tag refs, unshallows an existing persistent runner cache when needed, verifies that the pinned commit is present, and explicitly rejects a shallow checkout before configuring Meson.
+
 ## Native runtime isolation
 
 The openQ4 build uses NDK r30 and its own C++ shared runtime. Its OpenAL Soft DSO is renamed to libOQ4OpenAL.so because GZDoom already packages libopenal.so; all Quake 4 DT_NEEDED links are rewritten and audited. Android places same-ABI native libraries in one APK namespace, so packaging another file named libc++_shared.so would be unsafe. OAgin renames the Quake 4 copy to libOQ4Cxx.so, rewrites the matching DT_NEEDED entries and SONAMEs, and launches the runtime in the dedicated :quake4 Android process.
