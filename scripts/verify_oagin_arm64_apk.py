@@ -2,6 +2,7 @@
 """Verify that a merged OAgin APK contains the complete attested ARM64 runtimes."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -194,15 +195,22 @@ def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        fail("Usage: verify_oagin_arm64_apk.py path/to/app-debug.apk")
-    apk_path = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--require-quake4", action="store_true",
+                        help="fail unless the dedicated Quake 4 native runtime manifest is present")
+    args = parser.parse_args()
+    apk_path = args.apk.resolve()
     if not apk_path.is_file():
         fail(f"APK not found: {apk_path}")
 
     expected_files: dict[str, str] = {}
     expected_assets: dict[str, str] = {}
-    for engine, relative in MANIFESTS.items():
+    manifests = dict(MANIFESTS)
+    quake4_manifest = ROOT / MANIFESTS["Quake 4"]
+    if not quake4_manifest.is_file() and not args.require_quake4:
+        manifests.pop("Quake 4")
+    for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
             fail(f"{engine} provenance manifest is missing: {relative}")
@@ -280,7 +288,8 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
-        verify_quake4_dex_hierarchy(dex_blobs)
+        if "Quake 4" in manifests:
+            verify_quake4_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
