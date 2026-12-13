@@ -25,7 +25,7 @@ public final class OpenJkActivity extends Activity {
         super.onCreate(savedInstanceState);
         String gameId = getIntent() == null ? "(missing)" : getIntent().getStringExtra(EXTRA_GAME_ID);
         String identity = "gameId=" + gameId + " pid=" + android.os.Process.myPid();
-        Log.i(TAG, "Launch gate received " + identity);
+        Log.i(TAG, "Launch gate received gameId=" + gameId + ", pid=" + android.os.Process.myPid());
         OpenJkDiagnostics.info(this, "OPENJK_GATE_ENTER", identity);
         String error = validate(getIntent());
         if (error != null) {
