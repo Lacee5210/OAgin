@@ -19,6 +19,7 @@ import sys
 import tarfile
 import urllib.error
 import urllib.request
+import urllib.parse
 import zipfile
 
 
@@ -70,6 +71,26 @@ def fail(message: str) -> "NoReturn":
     raise SystemExit(f"ERROR: {message}")
 
 
+class _StripGitHubCredentialsOnCrossOriginRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not forward GitHub bearer credentials to release/blob storage hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is None:
+            return None
+        original = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        same_origin = (
+            original.scheme.lower() == target.scheme.lower()
+            and (original.hostname or "").lower() == (target.hostname or "").lower()
+            and original.port == target.port
+        )
+        if not same_origin:
+            redirected.remove_header("Authorization")
+            redirected.remove_header("X-GitHub-Api-Version")
+        return redirected
+
+
 def request_bytes(url: str, token: str, accept: str) -> bytes:
     request = urllib.request.Request(
         url,
@@ -80,7 +101,8 @@ def request_bytes(url: str, token: str, accept: str) -> bytes:
             "User-Agent": "OAgin-engine-artifact-downloader",
         },
     )
-    with urllib.request.urlopen(request, timeout=180) as response:
+    opener = urllib.request.build_opener(_StripGitHubCredentialsOnCrossOriginRedirect)
+    with opener.open(request, timeout=180) as response:
         return response.read()
 
 
