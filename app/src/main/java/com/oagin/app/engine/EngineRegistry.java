@@ -54,6 +54,10 @@ public final class EngineRegistry {
         return new EngineDescriptor(id, name, games, extensions, license, url, 29);
     }
     private static void add(Map<String, EngineAdapter> map, EngineAdapter engine) { map.put(engine.id(), engine); }
-    public static EngineAdapter get(String id) { return ENGINES.get(id); }
+    public static EngineAdapter get(String id) {
+        // Preserve profiles created before the dedicated openQ4 adapter replaced the catalogue-only idtech4 descriptor.
+        if ("idtech4".equals(id)) return ENGINES.get("quake4");
+        return ENGINES.get(id);
+    }
     public static Map<String, EngineAdapter> all() { return ENGINES; }
 }
