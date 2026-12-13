@@ -36,7 +36,8 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn("Catalogued only; Android runtime is not integrated", source)
         self.assertIn("Engine adapter integrated; ARM64 runtime verification pending", source)
         self.assertIn("Catalogued only · Android runtime not integrated", source)
-        self.assertIn("Android runtime verified and available", source)
+        self.assertIn("Native package verified · first device launch test not yet confirmed", source)
+        self.assertIn("Catalogued only · this game mode has no integrated Android launch target", source)
 
     def test_game_details_and_runtime_diagnostics_share_the_same_status_source(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
