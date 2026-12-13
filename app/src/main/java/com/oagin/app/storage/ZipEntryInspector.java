@@ -138,7 +138,7 @@ public final class ZipEntryInspector {
             throws IOException {
         if (input == null) throw new IOException("Missing ZIP input stream.");
         String wanted = normalizeWantedName(wantedEntry);
-        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(input)))
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(input))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 if (entry.getName() != null && wanted.equals(normalizeWantedName(entry.getName()))) {
