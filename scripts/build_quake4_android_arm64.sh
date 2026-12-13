@@ -29,12 +29,28 @@ STRIP="$NDK_BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
 CACHE="$ROOT/.cache/openq4-v0.15.0"
 if [[ ! -d "$CACHE/.git" ]]; then
   mkdir -p "$(dirname "$CACHE")"
-  git clone --filter=blob:none --single-branch --branch "$UPSTREAM_TAG" \
+  # The upstream stable version generator uses full Git history for savegame build numbers.
+  # Keep a partial-blob clone for bandwidth, but do not make the commit graph shallow.
+  git clone --filter=blob:none \
     https://github.com/themuffinator/openQ4.git "$CACHE"
 fi
-git -C "$CACHE" fetch --depth 1 origin "$UPSTREAM_COMMIT"
+FETCH_REFSPECS=(
+  '+refs/heads/*:refs/remotes/origin/*'
+  '+refs/tags/*:refs/tags/*'
+)
+if [[ "$(git -C "$CACHE" rev-parse --is-shallow-repository)" == "true" ]]; then
+  echo "openQ4 checkout is shallow; fetching complete upstream history before stable version generation."
+  git -C "$CACHE" fetch --unshallow origin "${FETCH_REFSPECS[@]}"
+else
+  git -C "$CACHE" fetch origin --tags "${FETCH_REFSPECS[@]}"
+fi
+git -C "$CACHE" cat-file -e "$UPSTREAM_COMMIT^{commit}" || fail "Pinned openQ4 commit is missing after full-history fetch."
 git -C "$CACHE" checkout --force --detach "$UPSTREAM_COMMIT"
 [[ "$(git -C "$CACHE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "openQ4 source commit does not match the reviewed pin."
+[[ "$(git -C "$CACHE" rev-parse --is-shallow-repository)" == "false" ]] || fail "openQ4 stable builds require a complete, non-shallow Git history."
+HISTORY_COUNT="$(git -C "$CACHE" rev-list --count HEAD)"
+[[ "$HISTORY_COUNT" =~ ^[0-9]+$ && "$HISTORY_COUNT" -gt 1 ]] || fail "openQ4 Git history is incomplete at the pinned source commit."
+echo "Verified complete openQ4 history: $HISTORY_COUNT commits at $UPSTREAM_COMMIT."
 
 WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
 mkdir -p "$WORK/sources" "$WORK/output"
