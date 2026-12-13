@@ -20,7 +20,7 @@ All three ELF aliases are exactly the same byte length as `libSDL2.so`. That per
 
 ## Java/JNI rewrite
 
-The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `org.libsdl.app` and app-prefixed subpackages (such as `org.libsdl.app2012`) to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, updates Java/Kotlin package and import declarations, rewrites JNI exported symbol prefixes (`Java_org_libsdl_app_*`) and native class-path strings (`org/libsdl/app/...`) in C/C++ sources, and fails if an old reference survives. Xash3D deliberately retains upstream `org.libsdl.app`; OpenJK already uses the separate `com.oagin.openjk.sdl` package and JNI prefix.
+The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `org.libsdl.app` and app-prefixed subpackages (such as `org.libsdl.app2012`) to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, updates Java/Kotlin package and import declarations, rewrites JNI exported symbol prefixes (`Java_org_libsdl_app_*`) and native class-path strings (`org/libsdl/app/...`) in C/C++ sources, and fails if an old reference survives. Xash3D deliberately retains upstream `org.libsdl.app`. OpenJK uses `com.oagin.openjk.sdl`; its bootstrap must relocate both the core SDL JNI registration in SDL_android.c and hidapi callback exports in hid.cpp so SDLActivity and HIDDeviceManager resolve consistently.
 
 ## Build integration and gates
 
