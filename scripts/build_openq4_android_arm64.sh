@@ -20,8 +20,12 @@ die() { echo "[openq4] ERROR: $*" >&2; exit 1; }
 for tool in git curl sha256sum tar cmake ninja python3; do command -v "$tool" >/dev/null 2>&1 || die "$tool is required"; done
 [ -n "$NDK" ] && [ -f "$NDK/source.properties" ] || die "ANDROID_NDK_HOME is required."
 grep -q "Pkg.Revision = $NDK_VERSION" "$NDK/source.properties" || die "Expected NDK $NDK_VERSION."
-READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+source "$ROOT/scripts/android_ndk_host.sh"
+if [ -z "${OAGIN_NDK_PREBUILT:-}" ]; then
+    oagin_ndk_init "$NDK" || die "Could not initialize NDK host tools."
+fi
+READELF="${OAGIN_NDK_READELF:?NDK llvm-readelf was not resolved}"
+STRIP="$OAGIN_NDK_BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
 [ -x "$READELF" ] && [ -x "$STRIP" ] || die "NDK LLVM tools missing."
 mkdir -p "$WORK"
 if [ ! -d "$SOURCE/.git" ]; then
@@ -117,6 +121,7 @@ print("PASS: seven required native libraries and the defined SDL_main entry poin
 PY
 python3 "$SOURCE/tools/build/android_elf.py" --api "$API" "$LIB"/*.so
 python3 "$ROOT/scripts/import_openq4_android_sources.py" --source-root "$SOURCE" --sdl-source "$SDL_PATCHED" \
-    --stage-root "$STAGE" --module-root "$ROOT/openq4-runtime" --openal-archive "$OPENAL_ARCHIVE" --ndk-version "$NDK_VERSION"
+    --stage-root "$STAGE" --module-root "$ROOT/openq4-runtime" --openal-archive "$OPENAL_ARCHIVE" \
+    --deps-root "$DEPS" --ndk-version "$NDK_VERSION"
 python3 "$ROOT/scripts/verify_openq4_android_runtime.py" --module-root "$ROOT/openq4-runtime" --readelf "$READELF" --api "$API"
 echo "PASS: openQ4 ARM64 build complete. Android device gameplay validation remains pending."

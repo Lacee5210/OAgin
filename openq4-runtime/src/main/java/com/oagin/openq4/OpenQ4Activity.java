@@ -132,21 +132,6 @@ public final class OpenQ4Activity extends SDLActivity {
         SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
     }
 
-    /** Preserves the low-memory level; the native bridge stores it atomically. */
-    private static native void nativeTrimMemoryLevel(int level);
-
-    @Override
-    public void onTrimMemory(int level) {
-        if (!mBrokenLibraries && mActivityCreated) {
-            try {
-                nativeTrimMemoryLevel(level);
-            } catch (UnsatisfiedLinkError unavailable) {
-                Log.w(TAG, "Native memory notification is not available yet.", unavailable);
-            }
-        }
-        super.onTrimMemory(level);
-    }
-
     @Override
     protected String[] getArguments() {
         try {

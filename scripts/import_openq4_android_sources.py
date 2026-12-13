@@ -130,6 +130,7 @@ def main() -> None:
     p.add_argument("--stage-root", type=Path, required=True)
     p.add_argument("--module-root", type=Path, required=True)
     p.add_argument("--openal-archive", type=Path, required=True)
+    p.add_argument("--deps-root", type=Path, required=True)
     p.add_argument("--ndk-version", required=True)
     a = p.parse_args()
     src, module = a.source_root.resolve(), a.module_root.resolve()
@@ -152,6 +153,14 @@ def main() -> None:
     licenses = asset_dir / "openq4/licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src / "LICENSE", licenses / "openQ4-GPL-3.0-or-later.txt")
+    dependency_licenses = a.deps_root.resolve() / "licenses"
+    if not dependency_licenses.is_dir():
+        die("Android dependency license inventory is missing: " + str(dependency_licenses))
+    for notice in sorted(dependency_licenses.rglob("*")):
+        if notice.is_file():
+            target = licenses / "dependencies" / notice.relative_to(dependency_licenses)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(notice, target)
     for candidate in (a.sdl_source / "LICENSE.txt", a.sdl_source / "LICENSE"):
         if candidate.is_file():
             shutil.copy2(candidate, licenses / "SDL3-license.txt")
