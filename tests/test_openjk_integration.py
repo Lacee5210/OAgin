@@ -609,6 +609,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback', verifier)
         self.assertIn('Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback', verifier)
         self.assertIn('llvm-readelf', verifier)
+        self.assertIn('android_ndk_host.sh', verifier)
+        self.assertIn('oagin_ndk_init', verifier)
         self.assertIn('Java_org_libsdl_app_HIDDeviceManager_HIDDevice', verifier)
 
     def test_isolated_engine_workflow_materializes_verified_git_lfs_inputs(self):
