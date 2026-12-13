@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -307,16 +308,20 @@ public class MainActivity extends Activity {
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
             left.addView(text(game.title, 16, TEXT, true));
-            left.addView(text(game.family + "  ·  " + engine.displayName()
+            left.addView(text(game.family + "  ·  " + (engine == null ? game.engineId : engine.displayName())
                     + (game.engineIds.size() > 1 ? " + " + (game.engineIds.size() - 1) + " engine option(s)" : ""), 11, MUTED, false));
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
             TextView badge = text(found ? "DATA FOUND" : (ambiguous ? "AMBIGUOUS" : "NOT IMPORTED"), 9,
                     found ? GREEN : (ambiguous ? ORANGE : MUTED), true);
             row.addView(badge);
             item.addView(row);
-            String runtimeLabel = engine.isRuntimeBundled() ? "Android runtime verified and available"
+            boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+            String runtimeLabel = !engineSupportsGame
+                    ? "Catalogued only · this game mode has no integrated Android launch target"
+                    : (engine.isRuntimeBundled()
+                    ? "Native package verified · first device launch test not yet confirmed"
                     : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
-                    : "Engine adapter integrated · ARM64 runtime verification pending");
+                    : "Engine adapter integrated · ARM64 runtime verification pending"));
             TextView runtime = text(runtimeLabel, 11, MUTED, false);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
@@ -2472,6 +2477,13 @@ public class MainActivity extends Activity {
             toast("No Android engine is registered for this game.");
             return;
         }
+        if (!engine.supportsGame(game.id)) {
+            new AlertDialog.Builder(this).setTitle("Game mode not integrated")
+                    .setMessage(game.title + " is present in the catalogue, but " + engine.displayName()
+                            + " does not provide an Android launch target for this game mode in the current build.")
+                    .setPositiveButton("CLOSE", null).show();
+            return;
+        }
         if (!engine.isRuntimeBundled()) {
             showRuntimeDiagnostics(engine);
             return;
@@ -2540,21 +2552,27 @@ public class MainActivity extends Activity {
         boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
-        boolean runtimeAvailable = engine != null && engine.isRuntimeBundled();
-        String runtimeLabel = runtimeAvailable ? "Available and verified"
+        boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+        boolean runtimeAvailable = engineSupportsGame && engine.isRuntimeBundled();
+        String runtimeLabel = !engineSupportsGame
+                ? "Catalogue entry only; this game mode has no integrated Android launch target"
+                : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Engine adapter integrated; ARM64 runtime verification pending"));
+                : "Engine adapter integrated; ARM64 runtime verification pending")));
         String engineName = engine == null ? game.engineId : engine.displayName();
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
+                + (engineSupportsGame ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
-                + "\n\nFilename detection is only a preliminary check. The engine must still validate game assets at launch.";
+                + "\n\nA detected signature and a verified native package do not prove successful gameplay on this device. The native engine must start and validate the complete game data.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
-        if (runtimeAvailable && dataLaunchable) {
+        if (engineSupportsGame && runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
+        } else if (!engineSupportsGame) {
+            dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(engine));
         } else {
             dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine));
         }
