@@ -3,6 +3,7 @@ package com.oagin.openjk;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
 
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 
 /** SDL2 native host. Only the validated OpenJkActivity gate starts this Activity. */
 public final class OpenJkSdlActivity extends SDLActivity {
+    private static final String TAG = "OAgin.OpenJK";
     private static final String EXTRA_GAME_ID = OpenJkActivity.EXTRA_GAME_ID;
     private static final String EXTRA_ARGUMENTS = OpenJkActivity.EXTRA_ARGUMENTS;
     private OpenJkTouchControls touchControls;
@@ -21,13 +23,19 @@ public final class OpenJkSdlActivity extends SDLActivity {
     @Override protected String[] getLibraries() {
         String gameId = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_GAME_ID);
         if ("jko".equals(gameId)) {
-            return new String[] {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"};
+            String[] libraries = {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"};
+            Log.i(TAG, "Selected Jedi Outcast single-player library set: " + java.util.Arrays.toString(libraries));
+            return libraries;
         }
         if ("jka".equals(gameId)) {
-            return new String[] {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"};
+            String[] libraries = {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"};
+            Log.i(TAG, "Selected Jedi Academy single-player library set: " + java.util.Arrays.toString(libraries));
+            return libraries;
         }
         if ("jka-mp".equals(gameId)) {
-            return new String[] {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"};
+            String[] libraries = {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"};
+            Log.i(TAG, "Selected Jedi Academy multiplayer library set: " + java.util.Arrays.toString(libraries));
+            return libraries;
         }
         // This is an internal, non-exported Activity; fail closed rather than loading the wrong engine.
         throw new IllegalStateException("OpenJK SDL host requires a validated jko, jka or jka-mp launch request.");
@@ -48,7 +56,10 @@ public final class OpenJkSdlActivity extends SDLActivity {
         }
         String soname = System.mapLibraryName(libraries[libraries.length - 1]);
         File extracted = new File(getApplicationInfo().nativeLibraryDir, soname);
-        return extracted.isFile() ? extracted.getAbsolutePath() : soname;
+        String resolved = extracted.isFile() ? extracted.getAbsolutePath() : soname;
+        Log.i(TAG, "SDL main object resolution: " + resolved + " (nativeLibraryDir="
+                + getApplicationInfo().nativeLibraryDir + ", extracted=" + extracted.isFile() + ")");
+        return resolved;
     }
 
     @Override protected String[] getArguments() {
@@ -61,11 +72,19 @@ public final class OpenJkSdlActivity extends SDLActivity {
                 safe.add(argument);
             }
         }
+        Log.i(TAG, "Forwarding " + safe.size() + " validated SDL main arguments for "
+                + (intent == null ? "(missing intent)" : intent.getStringExtra(EXTRA_GAME_ID)));
         return safe.toArray(new String[0]);
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        String gameId = getIntent() == null ? "(missing)" : getIntent().getStringExtra(EXTRA_GAME_ID);
+        Log.i(TAG, "SDL Activity onCreate entered for " + gameId + ", pid=" + android.os.Process.myPid());
         super.onCreate(savedInstanceState);
+        Log.i(TAG, "SDL onCreate returned; brokenLibraries=" + mBrokenLibraries + ", layoutCreated=" + (mLayout != null));
+        if (mBrokenLibraries) {
+            Log.e(TAG, "SDL reported a native library-load failure; inspect preceding SDL/UnsatisfiedLinkError log entries.");
+        }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -75,6 +94,8 @@ public final class OpenJkSdlActivity extends SDLActivity {
         File nativeDirectory = new File(getApplicationInfo().nativeLibraryDir);
         SDLActivity.nativeSetenv("OAGIN_OPENJK_NATIVE_LIB_DIR", nativeDirectory.getAbsolutePath());
         SDLActivity.nativeSetenv("HOME", getFilesDir().getAbsolutePath());
+        Log.i(TAG, "SDL environment configured; nativeLibraryDir=" + nativeDirectory.getAbsolutePath()
+                + ", HOME=" + getFilesDir().getAbsolutePath());
 
         if (mLayout != null) {
             touchControls = new OpenJkTouchControls(this);
@@ -84,6 +105,18 @@ public final class OpenJkSdlActivity extends SDLActivity {
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
                             android.widget.RelativeLayout.LayoutParams.MATCH_PARENT));
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Log.i(TAG, "SDL Activity resumed; nativeState=" + mCurrentNativeState + ", hasFocus=" + mHasFocus);
+    }
+
+    @Override protected void onDestroy() {
+        Log.i(TAG, "SDL Activity destroyed; finishing=" + isFinishing() + ", brokenLibraries=" + mBrokenLibraries);
+        if (touchControls != null) touchControls.releaseAll();
+        touchControls = null;
+        super.onDestroy();
     }
 
     @Override protected void onPause() {
