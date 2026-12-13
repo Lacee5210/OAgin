@@ -388,6 +388,7 @@ jobs:
             --tests com.oagin.app.storage.ZipEntryInspectorTest \
             --tests com.oagin.app.catalog.JediGameDataInspectorTest \
             --tests com.oagin.app.engine.openjk.OpenJkGameDataStagerTest \
+            --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
             :app:assembleDebug

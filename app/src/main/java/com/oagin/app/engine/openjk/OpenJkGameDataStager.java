@@ -43,12 +43,12 @@ public final class OpenJkGameDataStager {
     }
 
     /**
-     * Selects all files at or below the detected assets0.pk3 parent directory.
-     * The parent directory name is not interpreted as a game/title signal.
+     * Selects every file in the detected source base/ directory and maps it to
+     * the private game-incoming/base/ directory. The assets0.pk3 marker must be
+     * directly inside base/; title-folder identification is handled separately.
      *
-     * @throws IOException if the marker or primary package is missing, a path
-     *                     is unsafe, or two source files collide on Android's
-     *                     case-sensitive filesystem after staging.
+     * @throws IOException if the marker is misplaced, the primary package is
+     *                     missing, a path is unsafe, or two files collide after staging.
      */
     public static <T> List<StagedFile<T>> selectFiles(
             String assets0RelativePath, List<SourceFile<T>> files) throws IOException {
