@@ -3,7 +3,6 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$ROOT/.tmp/openq4-arm64"
-if [ -n "$OAGIN_OPENQ4_WORK_DIR" ]; then WORK="$OAGIN_OPENQ4_WORK_DIR"; fi
 SOURCE="$WORK/source"
 OPENAL_ARCHIVE="$WORK/openal-soft-1.25.2.tar.gz"
 OPENAL_SOURCE="$WORK/openal-soft-1.25.2"
@@ -15,10 +14,8 @@ API="29"
 COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
 OPENAL_URL="https://github.com/kcat/openal-soft/archive/refs/tags/1.25.2.tar.gz"
 OPENAL_SHA="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
-JOBS="$OAGIN_BUILD_JOBS"
-if [ -z "$JOBS" ]; then JOBS=2; fi
-NDK="$ANDROID_NDK_HOME"
-if [ -z "$NDK" ]; then NDK="$ANDROID_NDK_ROOT"; fi
+JOBS="${OAGIN_BUILD_JOBS:-2}"
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 die() { echo "[openq4] ERROR: $*" >&2; exit 1; }
 for tool in git curl sha256sum tar cmake ninja python3; do command -v "$tool" >/dev/null 2>&1 || die "$tool is required"; done
 [ -n "$NDK" ] && [ -f "$NDK/source.properties" ] || die "ANDROID_NDK_HOME is required."
@@ -99,6 +96,25 @@ for name in libSDL3.so libquake4.so librenderer-gles_arm64.so libgame-sp_arm64.s
 done
 while IFS= read -r file; do "$STRIP" --strip-unneeded "$file"; done < <(find "$LIB" -maxdepth 1 -type f -name '*.so' | sort)
 python3 "$ROOT/scripts/patch_openq4_cxx_identity.py" --directory "$LIB" --readelf "$READELF"
+python3 - "$LIB" "$READELF" <<'PY'
+from pathlib import Path
+import re, subprocess, sys
+directory, readelf = Path(sys.argv[1]), sys.argv[2]
+expected = {
+    "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
+    "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so", "libc++_q4.so",
+}
+actual = {p.name for p in directory.glob("*.so")}
+if actual != expected:
+    raise SystemExit(f"Native inventory mismatch: missing={sorted(expected-actual)}, extra={sorted(actual-expected)}")
+symbols = subprocess.run([readelf, "-Ws", str(directory / "libquake4.so")],
+                         check=True, text=True, capture_output=True).stdout
+defined = any(re.search(r"\bSDL_main$", line) and not re.search(r"\bUND\b", line)
+              for line in symbols.splitlines())
+if not defined:
+    raise SystemExit("libquake4.so has no defined SDL_main Android entry point.")
+print("PASS: seven required native libraries and the defined SDL_main entry point.")
+PY
 python3 "$SOURCE/tools/build/android_elf.py" --api "$API" "$LIB"/*.so
 python3 "$ROOT/scripts/import_openq4_android_sources.py" --source-root "$SOURCE" --sdl-source "$SDL_PATCHED" \
     --stage-root "$STAGE" --module-root "$ROOT/openq4-runtime" --openal-archive "$OPENAL_ARCHIVE" --ndk-version "$NDK_VERSION"

@@ -209,7 +209,7 @@ public final class Quake4RuntimeStatus {
                 errors.add("Invalid openQ4 support-asset checksum entry.");
                 continue;
             }
-            try (InputStream input = context.getAssets().open("openq4/" + name)) {
+            try (InputStream input = context.getAssets().open(name)) {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 update(input, digest);
                 if (!expected.equalsIgnoreCase(hex(digest.digest()))) errors.add("Support asset checksum mismatch: " + name);

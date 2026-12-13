@@ -162,7 +162,9 @@ public final class OpenQ4Activity extends SDLActivity {
             requireDirectory(new File(userRoot, "logs"));
             requireDirectory(new File(userRoot, "savegames"));
             requireDirectory(new File(userRoot, "screenshots"));
-            File cacheRoot = new File(getCacheDir(), "openq4");
+            File sessionRoot = userRoot.getParentFile();
+            if (sessionRoot == null) throw new IOException("The Quake 4 profile session directory is missing.");
+            File cacheRoot = new File(sessionRoot, "cache");
             requireDirectory(cacheRoot);
 
             // The engine's retail search path, writable data, packaged overlays and

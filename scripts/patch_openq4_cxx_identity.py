@@ -42,8 +42,9 @@ def main() -> int:
                                  capture_output=True).stdout
         if "libc++_shared.so" in dynamic:
             raise SystemExit("ERROR: stale libc++ reference in " + so.name)
-        if so.name == "libc++_q4.so" and "Library soname: [libc++_q4.so]" not in dynamic:
-            raise SystemExit("ERROR: libc++_q4.so DT_SONAME mismatch.")
+        soname_match = re.search(r"SONAME.*\\[([^]]+)\\]", dynamic)
+        if not soname_match or soname_match.group(1) != so.name:
+            raise SystemExit("ERROR: DT_SONAME does not match " + so.name)
         for dep in re.findall(r"Shared library: \[([^]]+)\]", dynamic):
             if dep not in names and dep not in SYSTEM:
                 raise SystemExit(so.name + " has unresolved DT_NEEDED " + dep)
