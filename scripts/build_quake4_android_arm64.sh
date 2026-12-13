@@ -128,9 +128,8 @@ for file in LICENSE LICENSING.md CONTRIBUTORS.md; do
   cp -f "$STAGE/$file" "$OUT/assets/$file"
 done
 
-SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
-[[ -d "$SDL_JAVA" ]] || fail "SDL3 Android Java Activity sources are missing."
-cp -a "$SDL_JAVA" "$OUT/java/org/libsdl/"
+mkdir -p "$OUT/java/com/oagin/quake4/sdl"
+cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"
 
 # Android's single APK libc++_shared.so cannot be replaced with NDK r30 without
 # changing the eleven already-attested runtimes. Quake 4 runs in :quake4 and
@@ -179,10 +178,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk = sys.argv[2:]
+commit, ndk, sdl_source = sys.argv[2:]
 libdir = root / "jniLibs/arm64-v8a"
 names = sorted(p.name for p in libdir.glob("*.so"))
 expected = sorted(["libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so"])
@@ -192,6 +191,9 @@ assets = root / "assets"
 manifest = {
     "schemaVersion": 1, "engine": "Quake 4 / openQ4", "upstreamVersion": "0.15.0", "sourceCommit": commit,
     "sdlVersion": "3.4.18", "sdlSourceArchiveSha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
+    "sdlJavaPackage": "com.oagin.quake4.sdl", "sdlNativeJniPrefix": "com_oagin_quake4_sdl",
+    "sdlNativeSourceSha256": hashlib.sha256((pathlib.Path(sdl_source) / "src/core/android/SDL_android.c").read_bytes()).hexdigest(),
+    "sdlJavaSourceSha256": (lambda files: hashlib.sha256(b"".join(p.relative_to(pathlib.Path(sdl_source) / "android-project/app/src/main/java/org/libsdl/app").as_posix().encode() + b"\0" + p.read_bytes() + b"\0" for p in files)).hexdigest())(sorted((pathlib.Path(sdl_source) / "android-project/app/src/main/java/org/libsdl/app").rglob("*.java"))),
     "openalVersion": "1.25.2", "openalSourceArchiveSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
     "ndkVersion": ndk, "nativeBuildAbi": "arm64-v8a", "androidApi": 24, "renderer": "GLES3",
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
@@ -224,7 +226,8 @@ rm -rf "$ROOT/quake4-runtime/src/main/assets/baseoq4" "$ROOT/quake4-runtime/src/
 rm -rf "$ROOT/quake4-runtime/src/main/assets/quake4"
 rm -f "$ROOT/quake4-runtime/src/main/assets/openq4-package-manifest.txt" "$ROOT/quake4-runtime/src/main/assets/openq4-package-version.txt"
 rm -rf "$ROOT/quake4-runtime/src/main/java/org/libsdl"
-mkdir -p "$ROOT/quake4-runtime/src/main/java/org"
+rm -rf "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+mkdir -p "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4"
 cp -a "$LIB" "$ROOT/quake4-runtime/src/main/jniLibs/arm64-v8a"
 cp -a "$OUT/assets/baseoq4" "$ROOT/quake4-runtime/src/main/assets/"
 cp -a "$OUT/assets/licenses" "$ROOT/quake4-runtime/src/main/assets/"
@@ -232,6 +235,6 @@ cp -a "$OUT/assets/quake4" "$ROOT/quake4-runtime/src/main/assets/"
 cp -f "$OUT/assets/openq4-package-manifest.txt" "$ROOT/quake4-runtime/src/main/assets/"
 cp -f "$OUT/assets/openq4-package-version.txt" "$ROOT/quake4-runtime/src/main/assets/"
 for file in LICENSE LICENSING.md CONTRIBUTORS.md; do cp -f "$OUT/assets/$file" "$ROOT/quake4-runtime/src/main/assets/"; done
-cp -a "$OUT/java/org/libsdl" "$ROOT/quake4-runtime/src/main/java/org/"
+cp -a "$OUT/java/com/oagin/quake4/sdl" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/"
 
 echo "PASS: Quake 4 openQ4 $UPSTREAM_TAG built and verified independently; other OAgin engines were not modified."
