@@ -71,7 +71,8 @@ class GitHubReleasePublisherTests(unittest.TestCase):
                     apk)
             self.assertEqual(result["state"], "uploaded")
             self.assertEqual(urlopen.call_count, 2)
-            self.assertEqual(api.call_count, 2)
+            # Initial check, post-timeout reconciliation, and retry preflight.
+            self.assertEqual(api.call_count, 3)
             self.assertGreaterEqual(sleep.call_count, 1)
             request = urlopen.call_args_list[0].args[0]
             self.assertEqual(request.get_header("Content-length"), str(apk.stat().st_size))
@@ -80,14 +81,15 @@ class GitHubReleasePublisherTests(unittest.TestCase):
     def test_upload_does_not_repeat_if_github_completed_asset_before_timeout_response(self):
         with tempfile.TemporaryDirectory() as tmp:
             apk, _checksum = self.write_assets(pathlib.Path(tmp))
-            release = {"assets": [{
+            empty = {"assets": []}
+            complete = {"assets": [{
                 "id": 99,
                 "name": apk.name,
                 "size": apk.stat().st_size,
                 "state": "uploaded",
             }]}
             error = urllib.error.HTTPError("upload", 408, "Request Timeout", {}, None)
-            with mock.patch.object(PUBLISHER, "api_request", return_value=release) as api, \
+            with mock.patch.object(PUBLISHER, "api_request", side_effect=[empty, complete]) as api, \
                  mock.patch.object(PUBLISHER.urllib.request, "urlopen", side_effect=[error]) as urlopen:
                 result = PUBLISHER.upload_asset(
                     "token", "https://api.github.com/repos/Lacee5210/OAgin/releases",
@@ -95,7 +97,7 @@ class GitHubReleasePublisherTests(unittest.TestCase):
                     apk)
             self.assertEqual(result["state"], "uploaded")
             self.assertEqual(urlopen.call_count, 1)
-            self.assertEqual(api.call_count, 1)
+            self.assertEqual(api.call_count, 2)
 
     def test_upload_removes_incomplete_asset_before_retrying(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,7 +111,9 @@ class GitHubReleasePublisherTests(unittest.TestCase):
             complete = {"assets": []}
             response = {"name": apk.name, "size": apk.stat().st_size, "state": "uploaded"}
             error = urllib.error.HTTPError("upload", 408, "Request Timeout", {}, None)
-            with mock.patch.object(PUBLISHER, "api_request", side_effect=[incomplete, complete, complete]) as api, \
+            # First read sees the incomplete asset; DELETE succeeds. The two
+            # following reads confirm it is gone after the timeout and before retry.
+            with mock.patch.object(PUBLISHER, "api_request", side_effect=[incomplete, {}, {}, {}]) as api, \
                  mock.patch.object(PUBLISHER.urllib.request, "urlopen",
                                    side_effect=[error, FakeResponse(response)]) as urlopen, \
                  mock.patch.object(PUBLISHER.time, "sleep"):
