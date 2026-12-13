@@ -643,5 +643,39 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(digest, manifest['sourceArchiveSha256'])
 
 
+    def test_openjk_process_logs_cover_android_and_native_lifecycle_and_can_be_exported(self):
+        main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        adapter = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeAdapter.java').read_text()
+        spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
+        plan = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkLaunchPlan.java').read_text()
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        logger = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/diagnostics/OpenJkProcessLog.java').read_text()
+        logger_test = (ROOT / 'app/src/test/java/com/oagin/app/engine/openjk/OpenJkProcessLogTest.java').read_text()
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+
+        self.assertIn('FILE_NAME = "oagin-process.log"', logger)
+        self.assertIn('FileChannel.lock()', logger)
+        self.assertIn('MAX_LOG_BYTES = 2L * 1024L * 1024L', logger)
+        self.assertIn('EXTRA_LOG_FILE = "oagin.openjk.log_file"', spec)
+        self.assertIn('OpenJkProcessLog.inGameRoot(plan.gameRoot)', adapter)
+        self.assertIn('EXTRA_LOG_FILE, validatedLog.getAbsolutePath()', adapter)
+        self.assertIn('"+set", "logfile", "2"', plan)
+        self.assertIn('resolveLogFile(getIntent())', gate)
+        self.assertIn('launch.gate.rejected', gate)
+        self.assertIn('native.libraries.selected', host)
+        self.assertIn('sdl.activity.on_create.returned', host)
+        self.assertIn('nativeConsoleLogFile()', host)
+        self.assertIn('EXPORT OPENJK LOG', main)
+        self.assertIn('REQ_LOG_EXPORT', main)
+        self.assertIn('Native OpenJK qconsole.log', main)
+        self.assertIn('library.scan.completed', main)
+        self.assertIn('game_data.import.completed', main)
+        self.assertIn('launch.exception', main)
+        self.assertIn('rotatesCurrentLogBeforeItExceedsConfiguredLimit', logger_test)
+        self.assertIn('serializesConcurrentWritersWithoutLosingRecords', logger_test)
+        self.assertIn('--tests com.oagin.app.engine.openjk.OpenJkProcessLogTest', workflow)
+
+
 if __name__ == '__main__':
     unittest.main()
