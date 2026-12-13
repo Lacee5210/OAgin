@@ -42,19 +42,19 @@ Xash3D already includes SDL2 classes under org.libsdl.app. Copying SDL3's defaul
 
 ## Game data and profile storage
 
-Commercial Quake 4 data is not included in the APK. The application scans for the real q4base/pak001.pk4 signature, finds the corresponding q4base directory independent of the parent folder name, and requires the complete retail 1.4.2 archive set pak001.pk4 through pak022.pk4.
+Commercial Quake 4 data is not included in the APK. The application scans for the real q4base/pak001.pk4 signature, finds the corresponding q4base directory independent of the parent folder name, and requires the complete retail 1.4.2 base archive set pak001.pk4 through pak022.pk4, and also stages every additional direct q4base/*.pk4 archive present in the selected installation (including localization zpak files, multiplayer packs and later compatibility archives).
 
 Before launch, OAgin copies those 22 packages into the selected private profile:
 
     files/oagin/runtime-staging/quake4_quake4/<profileId>/game-incoming/q4base/
 
-The primary data file is q4base/pak001.pk4. The launch plan checks the canonical paths, file readability and ZIP/PK4 central directories, rejects unsafe archive entry names, and refuses partial or duplicate package sets. Saves, configuration and logs are stored separately under the profile's user-data directory. The native log path is user-data/logs/openq4.log.
+The primary data file is q4base/pak001.pk4. The launch plan checks the canonical paths, file readability and ZIP/PK4 central directories for all staged archives, rejects unsafe archive entry names, and refuses partial or duplicate package sets. A hard limit of 128 q4base PK4 archives prevents unbounded input. Saves, configuration and logs are stored separately under the profile's user-data directory. The native log path is user-data/logs/openq4.log.
 
 The upstream redistributable runtime overlay (baseoq4) and upstream license notices are packaged separately from the commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. On first launch the runtime extracts the overlay to app-private storage and re-verifies every file; corrupted or missing files are repaired from the packaged asset copy.
 
 ## Launch behavior and current limitations
 
-The Quake 4 profile provides separate Single Player and Multiplayer actions. Both use the same validated retail data and isolated runtime Activity, with the respective game mode passed to the native host.
+The Quake 4 profile provides separate Single Player and Multiplayer actions. Both use the same validated retail data and isolated runtime Activity, with the respective game mode passed to the native host. Optional q4base PK4 archives are retained so language and multiplayer assets are not silently omitted.
 
 - The native runtime is not considered ready until all seven native libraries and the complete provenance manifest are verified.
 - External profile mods are disabled until Android game search paths and mod compatibility are validated.
