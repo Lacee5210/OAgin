@@ -67,11 +67,54 @@ def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;
     return bytes(dex)
 
 
+def make_openq4_test_dex():
+    activity = "Lcom/oagin/openq4/OpenQ4Activity;"
+    sdl = "Lcom/oagin/openq4/sdl/SDLActivity;"
+    android_activity = "Landroid/app/Activity;"
+    strings = sorted({activity, sdl, android_activity})
+    index = {value: i for i, value in enumerate(strings)}
+    string_ids_off = 0x70
+    type_ids_off = string_ids_off + len(strings) * 4
+    class_defs_off = type_ids_off + len(strings) * 4
+    data_off = class_defs_off + 2 * 32
+
+    string_data = bytearray()
+    string_offsets = []
+    for value in strings:
+        string_offsets.append(data_off + len(string_data))
+        encoded = value.encode("utf-8")
+        string_data.append(len(value))
+        string_data.extend(encoded)
+        string_data.append(0)
+
+    dex = bytearray(data_off)
+    dex.extend(string_data)
+    dex[:8] = b"dex\n039\0"
+    struct.pack_into("<III", dex, 0x20, len(dex), 0x70, 0x12345678)
+    struct.pack_into("<II", dex, 0x38, len(strings), string_ids_off)
+    struct.pack_into("<II", dex, 0x40, len(strings), type_ids_off)
+    struct.pack_into("<II", dex, 0x60, 2, class_defs_off)
+    struct.pack_into("<II", dex, 0x68, len(string_data), data_off)
+
+    for i, offset in enumerate(string_offsets):
+        struct.pack_into("<I", dex, string_ids_off + i * 4, offset)
+        struct.pack_into("<I", dex, type_ids_off + i * 4, i)
+
+    for i, (class_name, superclass) in enumerate(sorted(
+        ((activity, sdl), (sdl, android_activity)), key=lambda item: index[item[0]]
+    )):
+        struct.pack_into(
+            "<8I", dex, class_defs_off + i * 32,
+            index[class_name], 1, index[superclass], 0, 0xffffffff, 0, 0, 0,
+        )
+    return bytes(dex)
+
+
 class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_all_integrated_runtime_modules_are_arm64_restricted(self):
         app = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("abiFilters 'arm64-v8a'", app)
-        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime')
+        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime', 'openq4-runtime')
         for module in modules:
             with self.subTest(module=module):
                 gradle = (ROOT / module / 'build.gradle').read_text()
@@ -90,6 +133,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json',
             'dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json',
             'yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json',
+            'openq4-runtime/src/main/assets/openq4/oagin-openq4-runtime.json',
         )
         for relative in manifests:
             with self.subTest(manifest=relative):
@@ -170,7 +214,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
             self.assertIn(status + engine + ':', result.stdout)
-        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
+        self.assertIn('PENDING openQ4 / Quake 4:', result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_runtime_matrix_checks_manifest_declared_library_name_collisions(self):
@@ -194,7 +239,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_requires_all_eleven_engines(self):
+    def test_strict_matrix_audit_requires_all_twelve_engines(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
@@ -231,6 +276,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'ioquake3': ('libQ3SL.so', 'Q3SL', 'com.oagin.ioquake3.sdl'),
             'dhewm3': ('libD3SL.so', 'D3SL', 'com.oagin.dhewm3.sdl'),
             'Yamagi Quake II': ('libYQ2S.so', 'YQ2S', 'com.oagin.yamagi.sdl'),
+            'openQ4 / Quake 4': ('libSDL3.so', 'SDL3', 'com.oagin.openq4.sdl'),
         }
         sonames = []
         packages = []
@@ -244,6 +290,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             ('ioquake3', 'ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json'),
             ('dhewm3', 'dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json'),
             ('Yamagi Quake II', 'yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json'),
+            ('openQ4 / Quake 4', 'openq4-runtime/src/main/assets/openq4/oagin-openq4-runtime.json'),
         ):
             data = json.loads((ROOT / manifest_path).read_text())
             soname, loader, package = aliases[engine]
@@ -415,19 +462,28 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('Xash3D', 'xash3d-runtime'), ('OpenJK', 'openjk-runtime'),
                 ('Chocolate Doom', 'chocolate-doom-runtime'), ('uHexen2', 'uhexen2-runtime'),
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
-                ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
+                ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'),
+                ('Yamagi Quake II', 'yamagi-runtime'), ('openQ4 / Quake 4', 'openq4-runtime'),
             ):
-                library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
-                library_data = (engine + '-native-fixture').encode()
+                library_names = (
+                    ['libSDL3.so', 'libquake4.so', 'librenderer-gles_arm64.so',
+                     'libgame-sp_arm64.so', 'libgame-mp_arm64.so', 'libopenal.so', 'libc++_q4.so']
+                    if engine == 'openQ4 / Quake 4'
+                    else ['lib' + engine.lower().replace(' ', '_') + '.so']
+                )
                 library_dir = root / module.LIBRARY_DIRS[engine]
                 library_dir.mkdir(parents=True, exist_ok=True)
-                (library_dir / library_name).write_bytes(library_data)
+                library_hashes = {}
+                for library_name in library_names:
+                    library_data = (engine + '-' + library_name + '-native-fixture').encode()
+                    (library_dir / library_name).write_bytes(library_data)
+                    library_hashes[library_name] = hashlib.sha256(library_data).hexdigest()
+                    apk_entries['lib/arm64-v8a/' + library_name] = library_data
                 asset_name = engine.lower() + '/fixture/engine.dat'
                 asset_data = (engine + '-asset-fixture').encode()
                 asset_dir = root / module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
                 (asset_dir / asset_name).parent.mkdir(parents=True, exist_ok=True)
                 (asset_dir / asset_name).write_bytes(asset_data)
-                digest_lib = hashlib.sha256(library_data).hexdigest()
                 digest_asset = hashlib.sha256(asset_data).hexdigest()
                 manifest_path = root / module.MANIFESTS[engine]
                 manifest_path.parent.mkdir(parents=True, exist_ok=True)
@@ -435,19 +491,22 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     'nativeBuildCompleted': True,
                     'native16kAligned': True,
                     'nativeBuildAbi': 'arm64-v8a',
-                    'nativeLibrariesExpected': [library_name],
-                    'nativeLibrariesPackaged': [library_name],
-                    'nativeLibrarySha256': {library_name: digest_lib},
+                    'nativeLibrariesExpected': library_names,
+                    'nativeLibrariesPackaged': library_names,
+                    'nativeLibrarySha256': library_hashes,
                     'engineAssets': [asset_name],
                     'engineAssetSha256': {asset_name: digest_asset},
                 }))
-                apk_entries['lib/arm64-v8a/' + library_name] = library_data
+                asset_root = root / module.LIBRARY_DIRS[engine].replace('/jniLibs/arm64-v8a', '/assets')
+                manifest_entry = 'assets/' + manifest_path.relative_to(asset_root).as_posix()
+                apk_entries[manifest_entry] = manifest_path.read_bytes()
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The verifier checks the actual Game -> relocated SDLActivity
             # superclass relationship from DEX class_defs, not just string presence.
             game_super = ('Lorg/libsdl/app2012/SDLActivity;' if stale_gzdoom_super
                           else 'Lcom/oagin/gzdoom/sdl2012/SDLActivity;')
             apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super)
+            apk_entries['classes2.dex'] = make_openq4_test_dex()
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)

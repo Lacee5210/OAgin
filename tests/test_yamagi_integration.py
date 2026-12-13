@@ -122,7 +122,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('"Yamagi Quake II"', audit)
         self.assertIn('("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl")', audit)
         self.assertIn("build_yamagi_android_arm64.sh", build)
-        self.assertIn("eleven runtime manifests", build)
+        self.assertIn("twelve runtime manifests", build)
         self.assertIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"', apk)
 
     def test_full_matrix_reports_pending_native_yamagi_not_playable(self):
@@ -132,7 +132,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         require_native = os.environ.get("OAGIN_REQUIRE_OPENJK_NATIVE") == "1"
         self.assertIn(("PASS Yamagi Quake II:" if require_native else "PENDING Yamagi Quake II:"), result.stdout)
         expected = 11 if require_native else 0
-        self.assertIn("Runtime matrix: {}/11".format(expected), result.stdout)
+        self.assertIn("Runtime matrix: {}/12".format(expected), result.stdout)
 
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
