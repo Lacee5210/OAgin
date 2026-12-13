@@ -10,7 +10,7 @@ NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
-[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi>"
+[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|gzdoom|openjk>"
 [[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT must point to the installed Android SDK."
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to the selected Android NDK."
 command -v cmake >/dev/null 2>&1 || fail "CMake is required."
@@ -19,8 +19,8 @@ command -v python3 >/dev/null 2>&1 || fail "Python 3 is required."
 command -v git >/dev/null 2>&1 || fail "Git is required."
 
 case "$ENGINE" in
-  chocolate-doom) EXPECTED_NDK="27.2.12479018" ;;
-  uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi) EXPECTED_NDK="28.2.13676358" ;;
+  chocolate-doom|gzdoom) EXPECTED_NDK="27.2.12479018" ;;
+  uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|openjk) EXPECTED_NDK="28.2.13676358" ;;
   *) fail "Unknown or not-yet-enabled engine: $ENGINE" ;;
 esac
 ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
@@ -107,6 +107,18 @@ PY
     ;;
   yamagi)
     bash "$ROOT/tools/build_yamagi_android_arm64.sh"
+    ;;
+  fteqw)
+    bash "$ROOT/scripts/build_fteqw_native.sh"
+    ;;
+  openjk)
+    OAGIN_SKIP_APK_BUILD=1 bash "$ROOT/scripts/build_openjk_android.sh"
+    ;;
+  gzdoom)
+    OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+      bash "$ROOT/scripts/import_gzdoom_runtime.sh"
+    ANDROID_NDK_HOME="$NDK" ANDROID_NDK_ROOT="$NDK" \
+      bash "$ROOT/scripts/build_gzdoom_native.sh"
     ;;
 esac
 
