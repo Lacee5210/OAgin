@@ -17,6 +17,9 @@ on:
           - ioquake3
           - dhewm3
           - yamagi
+          - fteqw
+          - gzdoom
+          - openjk
   push:
     branches: [main]
     paths:
@@ -61,7 +64,10 @@ jobs:
               {"id":"quakespasm","ndk":"28.2.13676358","native_dir":"quakespasm-runtime/src/main/jniLibs/arm64-v8a","manifest":"quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json"},
               {"id":"ioquake3","ndk":"28.2.13676358","native_dir":"ioquake3-runtime/src/main/jniLibs/arm64-v8a","manifest":"ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json"},
               {"id":"dhewm3","ndk":"28.2.13676358","native_dir":"dhewm3-runtime/src/main/jniLibs/arm64-v8a","manifest":"dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json"},
-              {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"}
+              {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"},
+              {"id":"fteqw","ndk":"28.2.13676358","native_dir":"fteqw-runtime/src/main/jniLibs/arm64-v8a","manifest":"fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"},
+              {"id":"gzdoom","ndk":"27.2.12479018","native_dir":"gzdoom-runtime/src/main/jniLibs/arm64-v8a","manifest":"gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"},
+              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
@@ -191,6 +197,7 @@ jobs:
             'platforms;android-36' \
             'build-tools;36.0.0' \
             'platform-tools' \
+            'cmake;3.22.1' \
             "ndk;$ENGINE_NDK"
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
@@ -270,7 +277,15 @@ jobs:
           github-token: ${{ github.token }}
           path: previous-engine-runtimes
 
-      - name: Download this run's seven isolated engine artifacts
+      - name: Prepare OpenJK and GZDoom Android host sources without compiling native engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/bootstrap_openjk_android_dependencies.sh
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
+
+      - name: Download this run's ten isolated engine artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: OAgin-ARM64-*
@@ -300,14 +315,15 @@ jobs:
             mkdir -p "$(dirname "$current/$manifest")"
             cp -f "$previous/$manifest" "$current/$manifest"
           }
-          restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json
-          restore_previous_runtime gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json
+          # FTEQW, GZDoom and OpenJK now come from this run's isolated engine artifacts.
           restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
-          restore_previous_runtime openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json
-          test -s fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so
-          test -s gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so
           test -s xash3d-runtime/src/main/jniLibs/arm64-v8a/libxash.so
-          test -s openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so
+          for path in \
+            fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
+            openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so; do
+            test -s "$path" || { echo "Missing isolated native artifact: $path" >&2; exit 1; }
+          done
 
       - name: Unify libc++_shared.so and verify the complete eleven-engine matrix
         shell: bash
