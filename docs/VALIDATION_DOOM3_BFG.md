@@ -32,6 +32,10 @@ This record tracks the proposed standalone RBDoom3BFG 1.4.0 Android runtime. It 
 - [ ] Q3E JNI and Java host classes are minimized, relocated to OAgin namespaces and checked for duplicate/stale class names and JNI symbols.
 - [ ] `:doom3bfg-runtime` and the OAgin-owned Activity compile with the app.
 - [ ] BFG resource archive format and the exact mandatory retail package set are established from the pinned engine parser and an appropriately licensed test fixture.
+- [ ] BFG `.resources` header parser verifies big-endian magic `0xD000000D`, table offset/length and every resource-entry offset/length without extracting retail data.
+- [ ] Resource path string serialization is confirmed against the pinned engine's `idFile::ReadString`; parser tests cover truncated headers/tables, count/size caps, invalid paths, duplicates and out-of-bounds entries.
+- [ ] The four names in the upstream `extract_resources.cfg` (`_common.resources`, `_ordered.resources`, `_sound_pc.resources`, `_sound_pc_en.resources`) are treated as candidates only until the actual required retail package set is confirmed.
+
 - [ ] Game discovery validates a BFG `base/` tree regardless of its parent directory name and rejects original DOOM 3 data as BFG.
 - [ ] Commercial BFG retail assets are absent from all source/native/APK release artefacts.
 - [ ] Runtime manifest includes source, dependency, Java/JNI and native SHA-256 provenance.
