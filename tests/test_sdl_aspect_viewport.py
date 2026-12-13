@@ -106,7 +106,7 @@ class SdlAspectViewportTests(unittest.TestCase):
 
             unexpected = pathlib.Path(temporary) / "UnexpectedActivity.java"
             unexpected.write_text(
-                "package example;\\nclass UnexpectedActivity { void create() { setContentView(other); } }",
+                "package example;\nclass UnexpectedActivity { void create() { setContentView(other); } }",
                 encoding="utf-8",
             )
             rejected = subprocess.run(
