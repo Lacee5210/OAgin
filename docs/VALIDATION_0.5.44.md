@@ -18,15 +18,21 @@ Date: 2026-12-13
 - Python source-contract tests for manifest permission, special-access flow, public directory scanning, file-URI handling, symlink/path boundaries, file logging and app version increment.
 - Library UI status now distinguishes the automatically available OAgin/Games folder from a separately selected SAF tree and does not prompt users to select a second folder when automatic public scanning is active.
 
-## CI status
+## CI status — complete
 
-The Python regression workflow for the initial 0.5.44 commit passed. The Android package workflow passed source syntax checks, the Python pre-package regression suite, Android SDK/NDK provisioning and restoration of three engine payloads, then failed during the QuakeSpasm Actions-artifact download with `OSError: [Errno 113] No route to host`. No native compile failed or was started.
+- Final source commit: [`7779e31544474cd752a8c1cba2259d37315f03d0`](https://github.com/Lacee5210/OAgin/commit/7779e31544474cd752a8c1cba2259d37315f03d0).
+- Python regression workflow [49117374302](https://github.com/Lacee5210/OAgin/actions/runs/49117374302): **304 tests passed, 2 skipped**; shell syntax checks passed.
+- Android package workflow [49117374180](https://github.com/Lacee5210/OAgin/actions/runs/49117374180): **success**.
+- The per-engine artifact selector confirmed the exact successful `Build <engine> (ARM64)` job for each of the ten restored engines. Xash3D's previously verified ARM64 payload was also restored and checked. No native engine compilation was run for this app-only update.
+- Final runtime matrix: **11/11 verified**, **48 ARM64 native libraries** packaged. All declared native inventories and SHA-256 hashes, AArch64 ELF headers, SONAME/DT_NEEDED closures, GNU_RELRO and 16 KB `PT_LOAD` alignments passed.
+- Gradle `:app:testDebugUnitTest` and `:app:assembleDebug` passed. APK native inventory and 16 KB ZIP alignment checks passed. The APK contains the intended Jedi Outcast SP and Jedi Academy SP/MP runtime assets/classes and no bundled commercial Jedi game data.
+- GitHub Release: [OAgin 0.5.44](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.44).
+- APK: [`OAgin-v0.5.44-Android-ARM64-debug.apk`](https://github.com/Lacee5210/OAgin/releases/download/v0.5.44/OAgin-v0.5.44-Android-ARM64-debug.apk).
+- Size: **483,614,609 bytes**.
+- SHA-256: `bd919bf3c2a63637e69be016bac7ba8a9d9a791e7f69af17aa51f88c81f9467d`.
+- Checksum: [`OAgin-v0.5.44-Android-ARM64-debug.apk.sha256`](https://github.com/Lacee5210/OAgin/releases/download/v0.5.44/OAgin-v0.5.44-Android-ARM64-debug.apk.sha256).
 
-The downloader now uses bounded retries for transient network failures and has dedicated regression tests. The self-hosted Python workflow was also changed to use direct Git/Git-LFS checkout plus the runner's cached JDK 21, avoiding external GitHub Action downloads that the runner could not reach. A workflow-resilience test protects that setup. The Android package selector now validates the exact per-engine build job result instead of treating an aggregate workflow failure as an engine failure; multiple engine artifacts from one workflow run share a cached job-status query. The updated commit triggers both the Python regression and Android ARM64 verified-package workflows. The package workflow must reuse the previously successful independently built engine artifacts; it must not start any native engine build.
-
-Do not mark this release build-verified until the updated workflow reports success and the APK verification checks pass.
-
-## Physical-device validation checklist
+## Physical-device validation checklist — still pending
 
 - Install the resulting APK on Android 15/16.
 - On first launch, confirm the one-time explanation opens Android's app-specific all-files access setting.
@@ -40,6 +46,6 @@ Do not mark this release build-verified until the updated workflow reports succe
 
 ## Native and log limitations
 
-- No native engine source, binary, runtime hash manifest or previously successful per-engine build artifact is changed by this patch.
-- CI can verify APK assembly and native payload integrity; physical gameplay still requires a device test.
+- No native engine source, binary, runtime hash manifest or previously successful per-engine build artifact was rebuilt or changed by this patch.
+- CI verifies APK assembly and native payload integrity; physical gameplay still requires a device test.
 - The OAgin file logger records Java/application-side diagnostics. For native process crashes and SDL/C/C++ output, collect Android logcat separately.

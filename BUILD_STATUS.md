@@ -29,12 +29,25 @@ This feature changes only the Android application Java layer, manifest, app test
 - Hardened the package workflow's engine-artifact selector: it now checks the exact `Build <engine> (ARM64)` job conclusion for every run ID, and caches job lists when several engines share one workflow run. A combined workflow may be marked failed by a later APK job while all individual engine builds are successful; selection now distinguishes those states correctly.
 - Corrected the Library status card so it reports the automatically scanned `/storage/emulated/0/OAgin/Games` source even when the user has not selected a separate SAF tree; SAF-only errors are distinguished from failures to read the public game library.
 
-## Validation status
+## Validation status — complete
 
-- Source-level review completed; CI packaging and automated tests are pending for this commit.
-- No APK build, release publication or physical-device permission/file-scan test is claimed until the corresponding workflow and device checks complete.
+- Final source commit: [`7779e31544474cd752a8c1cba2259d37315f03d0`](https://github.com/Lacee5210/OAgin/commit/7779e31544474cd752a8c1cba2259d37315f03d0).
+- Python regression workflow [49117374302](https://github.com/Lacee5210/OAgin/actions/runs/49117374302): **304 tests passed, 2 skipped**; Bash syntax checks passed.
+- Android ARM64 package workflow [49117374180](https://github.com/Lacee5210/OAgin/actions/runs/49117374180): **success**. The combined package restored all ten separately built engine artifacts plus the retained Xash3D bundle, verified the eleven-engine matrix and assembled/published the APK.
+- Runtime matrix: **11/11 verified**. All 48 declared ARM64 native libraries were present in the APK; runtime manifests, per-library SHA-256 inventories, SONAME/dependency checks, AArch64 ELF checks, GNU_RELRO/16 KB load-segment checks and APK ZIP 16 KB alignment passed. No non-ARM64 or undeclared native library was packaged.
+- Gradle `:app:testDebugUnitTest` and `:app:assembleDebug` completed successfully. The APK-level checks also confirmed the Jedi Outcast SP, Jedi Academy SP/MP SDL host classes and native payloads, and confirmed that commercial Jedi PK3 game data was not bundled.
+- Release: [OAgin 0.5.44](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.44).
+- APK: [`OAgin-v0.5.44-Android-ARM64-debug.apk`](https://github.com/Lacee5210/OAgin/releases/download/v0.5.44/OAgin-v0.5.44-Android-ARM64-debug.apk), **483,614,609 bytes**.
+- SHA-256: `bd919bf3c2a63637e69be016bac7ba8a9d9a791e7f69af17aa51f88c81f9467d`.
+- Checksum sidecar: [`OAgin-v0.5.44-Android-ARM64-debug.apk.sha256`](https://github.com/Lacee5210/OAgin/releases/download/v0.5.44/OAgin-v0.5.44-Android-ARM64-debug.apk.sha256).
+- No native engine source was rebuilt for this application-layer release. Every native payload was restored from a matching successful per-engine build artifact/release and re-verified in the final APK.
+- Physical-device permission, shared-folder discovery, game launch and gameplay tests remain **pending**. CI verifies package structure and provenance, not actual gameplay on a phone.
+
+## Known distribution and runtime limitations
+
 - All-files access is a special, user-controlled Android permission. Its availability does not imply Google Play eligibility; Google Play restricts broad shared-storage access. A distribution-specific SAF-only fallback may be required.
-- The app-side file logger cannot guarantee capture of native signal crashes or SDL/native engine process output. Use adb logcat for those failures.
+- The app-side file logger cannot guarantee capture of native signal crashes or SDL/native engine process output. Use Android logcat for those failures.
+- A successful APK/package verification is not a physical-device launch attestation. Complete the device checklist in [`docs/VALIDATION_0.5.44.md`](docs/VALIDATION_0.5.44.md).
 
 ---
 # OAgin 0.5.43 — Restore Jedi folder detection and persistent base data
