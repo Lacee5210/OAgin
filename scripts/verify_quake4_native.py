@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, re, subprocess, sys
 from pathlib import Path
-EXPECTED = {"libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so"}
+EXPECTED = {"libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libOQ4OpenAL.so"}
 SYSTEM = {"libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so", "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so", "libOpenSLES.so", "libaaudio.so", "libvulkan.so", "libjnigraphics.so", "libmediandk.so", "libnativewindow.so", "libsync.so", "libatomic.so", "libunwind.so", "libbinder_ndk.so", "libcamera2ndk.so", "libOpenMAXAL.so", "libdl_android.so"}
 def run(tool, *args):
     return subprocess.run([tool, *args], check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
