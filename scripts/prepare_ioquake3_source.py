@@ -192,6 +192,8 @@ def patch_ioquake3(source: Path, sdl_source: Path, output: Path) -> None:
     shutil.copytree(package_dir, module_sdl)
     patcher = ROOT / "tools/patch_sdl_android_activity.py"
     subprocess.run([sys.executable, str(patcher), "--activity", str(module_sdl / "SDLActivity.java")], check=True)
+    viewport_patcher = ROOT / "tools/patch_sdl_aspect_viewport.py"
+    subprocess.run([sys.executable, str(viewport_patcher), "--activity", str(module_sdl / "SDLActivity.java")], check=True)
 
     # Assert the exact patch surface before it can be used by the Android build.
     client_text = client.read_text(encoding="utf-8")
@@ -220,7 +222,9 @@ def main() -> int:
         content = java.read_text(encoding="utf-8") if java.is_file() else ""
         if "package com.oagin.ioquake3.sdl;" not in content:
             raise SystemExit("ioquake3 SDL Java namespace is absent or incorrect.")
-        print("PASS: ioquake3 and SDL source archive hashes and packaged Java namespace verified.")
+        if "new OaginGameViewport(this, mLayout)" not in content:
+            raise SystemExit("ioquake3 SDL Java Activity is missing the 16:9 contain viewport.")
+        print("PASS: ioquake3 and SDL source pins, Java namespace and 16:9 viewport verified.")
         return 0
 
     work = args.work_dir.resolve()
