@@ -226,6 +226,56 @@ def main() -> int:
                 failures.append(f"native library inventory does not contain engine SDL SONAME {alias}")
             if "libSDL2.so" in expected:
                 failures.append("legacy duplicate libSDL2.so is forbidden; use the engine-specific SDL SONAME")
+        if engine == "Quake 4":
+            required_libraries = {
+                "libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
+                "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so",
+            }
+            if set(expected) != required_libraries:
+                failures.append("Quake 4 native library inventory does not match the pinned openQ4 package")
+            if manifest.get("ndkVersion") != "30.0.16248370":
+                failures.append("Quake 4 must be built with the isolated NDK r30 toolchain")
+            if manifest.get("privateCxxSoname") != "libOQ4Cxx.so" or manifest.get("privateCxxIsolatedProcess") != ":quake4":
+                failures.append("Quake 4 private C++ runtime isolation is not attested")
+            if manifest.get("sdlVersion") != "3.4.18":
+                failures.append("Quake 4 SDL3 version is not the pinned 3.4.18")
+            if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or manifest.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
+                failures.append("Quake 4 SDL3 Java/JNI namespace is not unique")
+            for field in ("sdlNativeSourceSha256", "sdlJavaSourceSha256"):
+                if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get(field, ""))):
+                    failures.append(f"Quake 4 SDL3 namespace provenance hash is missing: {field}")
+            if "libSDL3.so" not in expected or "libSDL2.so" in expected:
+                failures.append("Quake 4 must package SDL3 only")
+            q4_java_root = ROOT / module / "src/main/java/com/oagin/quake4/sdl"
+            java_files = sorted(q4_java_root.rglob("*.java")) if q4_java_root.is_dir() else []
+            if not java_files:
+                failures.append("Quake 4 relocated SDL3 Java host is missing")
+            else:
+                java_text = [item.read_text(encoding="utf-8") for item in java_files]
+                if not any("package com.oagin.quake4.sdl;" in item for item in java_text):
+                    failures.append("Quake 4 relocated SDL3 package declaration is missing")
+                if any("org.libsdl.app" in item for item in java_text):
+                    failures.append("Quake 4 SDL3 Java source still references conflicting org.libsdl.app")
+            asset_root = ROOT / module / "src/main/assets"
+            for relative in ("baseoq4/mod.json", "baseoq4/pak0.pk4", "baseoq4/pak1.pk4", "baseoq4/pak2.pk4",
+                             "openq4-package-manifest.txt", "openq4-package-version.txt",
+                             "quake4/LICENSE", "quake4/LICENSING.md", "quake4/CONTRIBUTORS.md"):
+                if not (asset_root / relative).is_file():
+                    failures.append(f"Quake 4 runtime/attribution asset is missing: {relative}")
+            asset_items = manifest.get("engineAssets")
+            asset_hashes = manifest.get("engineAssetSha256")
+            if not isinstance(asset_items, list) or not asset_items or not isinstance(asset_hashes, dict) or set(asset_items) != set(asset_hashes):
+                failures.append("Quake 4 runtime asset SHA-256 inventory is incomplete")
+            else:
+                for relative in asset_items:
+                    if not isinstance(relative, str) or not relative or relative.startswith("/") or ".." in Path(relative).parts:
+                        failures.append(f"Quake 4 manifest contains an unsafe asset path: {relative!r}")
+                        continue
+                    asset = asset_root / relative
+                    if not asset.is_file():
+                        failures.append(f"Quake 4 attested runtime asset is missing: {relative}")
+                    elif sha256(asset) != asset_hashes[relative]:
+                        failures.append(f"Quake 4 runtime asset checksum mismatch: {relative}")
 
         if not completed:
             failures.append("nativeBuildCompleted is not true")
