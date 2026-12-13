@@ -48,23 +48,23 @@ SDL_SOURCE="$CACHE/subprojects/$SDL_DIR"
 
 # Isolate SDL3's JNI and Java namespace from the SDL2 engine packages already in OAgin.
 python3 - "$SDL_SOURCE" <<'PY'
-import pathlib, re, sys
+import pathlib, sys
 source = pathlib.Path(sys.argv[1]).resolve()
-native = source / "src/core/android/SDL_android.c"
-if not native.is_file():
-    raise SystemExit("Missing SDL3 Android JNI source: " + str(native))
-text = native.read_text(encoding="utf-8")
-text, macro_count = re.subn(
-    r"(?m)^#define SDL_JAVA_PREFIX\s+org_libsdl_app\s*$",
-    "#define SDL_JAVA_PREFIX com_oagin_quake4_sdl",
-    text,
-)
-if macro_count != 1:
-    raise SystemExit(f"Expected one SDL_JAVA_PREFIX definition, found {macro_count}")
-text, class_count = re.subn(r"org/libsdl/app", "com/oagin/quake4/sdl", text)
-if class_count < 5:
-    raise SystemExit(f"SDL3 JNI class registration patch incomplete: {class_count} paths changed")
-native.write_text(text, encoding="utf-8")
+native_exts = {".c", ".h", ".cc", ".cpp", ".cxx", ".m", ".mm"}
+native_files = sorted(p for p in source.rglob("*")
+                      if p.is_file() and p.suffix.lower() in native_exts)
+native_reference_count = 0
+for path in native_files:
+    value = path.read_text(encoding="utf-8")
+    original = value
+    value = value.replace("org_libsdl_app", "com_oagin_quake4_sdl")
+    value = value.replace("org/libsdl/app", "com/oagin/quake4/sdl")
+    value = value.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+    native_reference_count += (original != value)
+    if value != original:
+        path.write_text(value, encoding="utf-8")
+if native_reference_count == 0:
+    raise SystemExit("SDL3 JNI sources contain no org.libsdl.app references to relocate; refusing an unverified JNI package move")
 java_root = source / "android-project/app/src/main/java/org/libsdl/app"
 java_files = sorted(java_root.rglob("*.java"))
 if not java_files:
@@ -72,13 +72,14 @@ if not java_files:
 for file in java_files:
     value = file.read_text(encoding="utf-8")
     value = value.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+    value = value.replace("org/libsdl/app", "com/oagin/quake4/sdl")
     file.write_text(value, encoding="utf-8")
 activity = java_root / "SDLActivity.java"
 if "package com.oagin.quake4.sdl;" not in activity.read_text(encoding="utf-8"):
     raise SystemExit("SDL3 SDLActivity was not relocated into the OAgin Quake 4 package")
 if any("org.libsdl.app" in file.read_text(encoding="utf-8") for file in java_files):
     raise SystemExit("Stale org.libsdl.app Java references remain")
-print(f"Relocated SDL3 JNI registration and {len(java_files)} Java source files.")
+print(f"Relocated {native_reference_count} native SDL3 JNI source files and {len(java_files)} Java source files.")
 PY
 
 SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
