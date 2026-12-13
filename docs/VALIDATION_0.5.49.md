@@ -20,6 +20,13 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 - [ ] Downloaded Release asset and SHA-256 sidecar are independently checked.
 - [ ] Target-device startup, GLES3, audio, SP menu/gameplay, native touch controls and MP connection are tested and logged.
 
+## CI attempt #117 — 2026-12-13
+
+- Workflow [49166633204](https://github.com/Lacee5210/OAgin/actions/runs/49166633204): engine selection and pre-build checks passed; the isolated Quake 4 job failed in Meson setup before compiling native engine sources.
+- Root cause: openQ4 stable version generation rejected the shallow upstream Git history created by the builder's depth-one fetch.
+- Fix: fetch complete upstream refs/history and assert a non-shallow pinned checkout before stable version generation. The native verifier's OpenAL conflict path and the corresponding regression tests were hardened in the same repair.
+- Status after correction: a new isolated Quake 4 build is pending; no previous engine artifacts were modified or rebuilt.
+
 ## Results
 
 **Pending.** No result is marked PASS until it is reported by the corresponding CI job or physical-device log. OAgin 0.5.48 remains the latest published APK while any required build/package gate is incomplete.
