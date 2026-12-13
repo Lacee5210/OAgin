@@ -40,6 +40,10 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("ZipFile", plan)
         self.assertIn("replace('\\\\', '/')", plan)
         self.assertIn("entry.isDirectory()", plan)
+        self.assertIn("base.listFiles((directory, name)", plan)
+        self.assertIn("MAX_RETAIL_PACKAGES", plan)
+        self.assertIn("name.toLowerCase(Locale.ROOT).endsWith(\".pk4\")", plan)
+        self.assertIn('endsWith(".pk4")', activity if False else self.read("app/src/main/java/com/oagin/app/MainActivity.java"))
         self.assertIn('".."', plan)
 
     def test_quake4_uses_private_profile_staging_and_separate_sp_mp_launch_modes(self):
