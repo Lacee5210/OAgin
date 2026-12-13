@@ -353,6 +353,10 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('Log.i(TAG, "Starting ioquake3 with "', activity)
         self.assertIn('Log.e(TAG, "Launch arguments are missing', activity)
         self.assertIn('Log.i(TAG, "SDL main library: "', activity)
+        self.assertIn('SDL Activity onCreate entered', activity)
+        self.assertIn('brokenLibraries=', activity)
+        self.assertIn('SDL Activity resumed;', activity)
+        self.assertEqual(activity.count('void onDestroy()'), 1)
 
 
 if __name__ == '__main__':
