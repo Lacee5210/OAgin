@@ -297,7 +297,7 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358' 'ndk;30.0.16248370'
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -441,7 +441,7 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
-      - name: Unify libc++ and verify full eleven-engine matrix
+      - name: Unify shared libc++ users and verify full twelve-engine matrix
         shell: bash
         run: |
           set -euo pipefail
