@@ -58,7 +58,7 @@ public final class OAginLogger {
                 fallbackMigrationAttempted = false;
                 migrateFallbackLog(destination);
                 fallbackMigrationAttempted = true;
-            } catch (IOException failure) {
+            } catch (IOException | SecurityException failure) {
                 Log.e(TAG, "Could not move the temporary private log into shared OAgin/Logs.", failure);
             }
         }
@@ -85,7 +85,14 @@ public final class OAginLogger {
             }
             line.append(System.lineSeparator());
 
-            File target = resolveLogFile();
+            File target;
+            try {
+                target = resolveLogFile();
+            } catch (RuntimeException failureToResolveLog) {
+                Log.e(TAG, "Could not resolve the OAgin diagnostic log path.", failureToResolveLog);
+                target = new File(new File(new File(appContext.getFilesDir(), "oagin"), "Logs"),
+                        OAginStorageLayout.LOG_FILE_NAME);
+            }
             try {
                 File parent = target.getParentFile();
                 if (parent == null || (!parent.exists() && !parent.mkdirs())) {
@@ -96,7 +103,7 @@ public final class OAginLogger {
                     output.write(line.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     output.flush();
                 }
-            } catch (IOException writeFailure) {
+            } catch (IOException | SecurityException writeFailure) {
                 Log.e(TAG, "Could not append diagnostic log event: " + event, writeFailure);
             }
         }
@@ -120,7 +127,7 @@ public final class OAginLogger {
                     fallbackMigrationAttempted = true;
                 }
                 return sharedLogFile;
-            } catch (IOException failure) {
+            } catch (IOException | SecurityException failure) {
                 Log.e(TAG, "Shared log directory is unavailable; using the private fallback.", failure);
             }
         } else {

@@ -30,6 +30,10 @@ public final class OAginPublicStorage {
         if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
             throw new IOException("Android shared storage is not mounted for reading and writing.");
         }
-        return OAginStorageLayout.ensureStructure(Environment.getExternalStorageDirectory());
+        try {
+            return OAginStorageLayout.ensureStructure(Environment.getExternalStorageDirectory());
+        } catch (SecurityException failure) {
+            throw new IOException("Android denied access to the shared OAgin folder.", failure);
+        }
     }
 }
