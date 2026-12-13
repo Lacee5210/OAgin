@@ -50,11 +50,20 @@ The HID callback is compiled into OpenJK's SDL native library. Therefore this co
 - Preserve the previously verified artifacts for FTEQW, GZDoom, Xash3D, Chocolate Doom, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi.
 - Keep the package artifact manifest fail-closed until the new OpenJK build succeeds; only then update its run ID and start the combined APK package workflow.
 
+## Isolated OpenJK artifact
+
+The corrected OpenJK ARM64 runtime was built and published independently in workflow 49140667702:
+
+- Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-49140667702
+- Archive: OAgin-ARM64-openjk-49140667702.tar.gz (42,350,561 bytes).
+- Archive SHA-256: b4678207a689d3e0040557a568a69bdc8494effa8bad940bd1406fc5d32e52d0.
+- The package artifact manifest now points only the OpenJK entry to run 49140667702; the ten other engine run IDs are unchanged.
+
 ## Validation status
 
-- [ ] Python regression suite, including both-source/idempotent JNI relocation.
-- [ ] OpenJK ARM64 native build and export-symbol inspection.
-- [ ] OpenJK native manifest, AArch64 dependency closure, SHA-256 and 16 KB ELF validation.
+- [x] Python regression suite: 319 tests passed, 2 skipped (run 49140556291); isolated per-engine pre-build regression suite also passed.
+- [x] OpenJK ARM64 native build completed in isolated run 49140667702. The bootstrap verified both SDL_android.c and hid.cpp JNI namespace rewrites. CMake configuration passed, all thirteen native libraries passed ELF64/AArch64 and 16 KB PT_LOAD checks, and DT_NEEDED closure plus native provenance validation passed. Final APK symbol-table export inspection remains pending.
+- [x] OpenJK native runtime manifest, AArch64 dependency closure, SHA-256 and 16 KB ELF validation.
 - [ ] Combined APK assembly and full 11-engine matrix / APK 16 KB verification.
 - [ ] Release publication for OAgin 0.5.47.
 - [ ] Physical-device launch of Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP.
