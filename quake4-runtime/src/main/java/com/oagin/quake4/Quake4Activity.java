@@ -40,7 +40,7 @@ public final class Quake4Activity extends SDLActivity {
             File contentRoot = Quake4PackageStorage.extract(getAssets(), getFilesDir());
             Os.setenv("OPENQ4_SAVE_ROOT", user.getAbsolutePath(), true);
             Os.setenv("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir, true);
-            Os.setenv("OPENQ4_CONTENT_ROOT", new File(contentRoot, "baseoq4").getAbsolutePath(), true);
+            Os.setenv("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath(), true);
             return new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
                     "+set", "fs_savepath", user.getAbsolutePath(),
