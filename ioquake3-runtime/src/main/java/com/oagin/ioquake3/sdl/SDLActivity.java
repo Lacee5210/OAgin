@@ -1,5 +1,7 @@
 package com.oagin.ioquake3.sdl;
 
+import com.oagin.touchcontrols.OaginGameViewport;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -414,7 +416,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         } catch(Exception ignored) {
         }
 
-        setContentView(mLayout);
+        setContentView(new OaginGameViewport(this, mLayout));
 
         setWindowStyle(false);
 
