@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       engine:
-        description: Build one engine, or the remaining seven pending engines
+        description: Build one engine or the pending engine set
         type: choice
         required: true
         default: all-pending
@@ -20,6 +20,7 @@ on:
           - fteqw
           - gzdoom
           - openjk
+          - quake4
   push:
     branches: [main]
     paths:
@@ -67,7 +68,8 @@ jobs:
               {"id":"yamagi","ndk":"28.2.13676358","native_dir":"yamagi-runtime/src/main/jniLibs/arm64-v8a","manifest":"yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"},
               {"id":"fteqw","ndk":"28.2.13676358","native_dir":"fteqw-runtime/src/main/jniLibs/arm64-v8a","manifest":"fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"},
               {"id":"gzdoom","ndk":"27.2.12479018","native_dir":"gzdoom-runtime/src/main/jniLibs/arm64-v8a","manifest":"gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"},
-              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"}
+              {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
+              {"id":"quake4","ndk":"30.0.16248370","native_dir":"quake4-runtime/src/main/jniLibs/arm64-v8a","manifest":"quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
@@ -203,7 +205,7 @@ jobs:
           if command -v pacman >/dev/null 2>&1; then
             if sudo -n true 2>/dev/null; then
               sudo -n pacman -Sy --noconfirm --needed \
-                base-devel git git-lfs curl wget unzip zip 7zip ninja pkgconf \
+                base-devel git git-lfs curl wget unzip zip 7zip ninja pkgconf patchelf \
                 python python-pip autoconf automake libtool gettext perl \
                 libx11 libxext libxrandr libxcursor libxinerama libxi mesa \
                 alsa-lib libpulse systemd-libs dbus ibus wayland libxkbcommon libdrm
@@ -214,7 +216,7 @@ jobs:
             if sudo -n true 2>/dev/null; then
               sudo -n apt-get update
               sudo -n apt-get install -y --no-install-recommends \
-                build-essential git git-lfs curl wget unzip zip p7zip-full \
+                build-essential git git-lfs curl wget unzip zip p7zip-full patchelf \
                 ninja-build pkg-config python3-dev autoconf automake libtool gettext perl \
                 libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
                 libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
@@ -226,7 +228,7 @@ jobs:
           else
             echo "Unsupported host package manager; required tools must already be installed."
           fi
-          for tool in git python3 java cmake make ninja pkg-config; do
+          for tool in git python3 java cmake make ninja pkg-config patchelf; do
             command -v "$tool" >/dev/null 2>&1 || { echo "Missing required host tool: $tool" >&2; exit 1; }
           done
           git lfs install
@@ -284,8 +286,20 @@ jobs:
           test -d "$NATIVE_DIR"
           compgen -G "$NATIVE_DIR/*.so" >/dev/null
           test -s "$ENGINE_MANIFEST"
-          tar --sort=name --owner=0 --group=0 --numeric-owner \
-            -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          if [[ "$ENGINE_ID" == "quake4" ]]; then
+            # Keep the redistributable overlay, attribution, manifest and relocated SDL3 Java host with this one-engine artifact.
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" \
+              "$NATIVE_DIR" \
+              quake4-runtime/src/main/assets/baseoq4 \
+              quake4-runtime/src/main/assets/openq4-package-manifest.txt \
+              quake4-runtime/src/main/assets/openq4-package-version.txt \
+              quake4-runtime/src/main/assets/quake4 \
+              quake4-runtime/src/main/java/com/oagin/quake4/sdl
+          else
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          fi
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
