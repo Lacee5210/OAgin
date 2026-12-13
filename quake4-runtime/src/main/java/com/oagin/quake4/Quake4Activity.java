@@ -16,8 +16,8 @@ public final class Quake4Activity extends SDLActivity {
         return new String[]{"OQ4Cxx", "SDL3", "quake4"};
     }
 
-    /** Native openQ4 Android input bridge: default preset, neutral sensitivity and scale. */
-    public float[] getTouchSetup() { return new float[]{0.0f, 1.0f, 1.0f}; }
+    /** No saved touch preference exists yet; let the engine apply its native defaults. */
+    public float[] getTouchSetup() { return null; }
     public String getTouchLayout() { return null; }
     public String getInterfaceSetup() { return null; }
 
