@@ -156,13 +156,13 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
         )
     if all_classes[sdl_activity] != "Landroid/app/Activity;":
         fail("Relocated GZDoom SDLActivity does not directly extend android.app.Activity.")
-    stale_types = sorted(
+    stale_gzdoom_sdl_references = sorted(
         descriptor for descriptor in all_types
         if descriptor == old_sdl_activity or descriptor.startswith(old_sdl_prefix)
     )
-    if stale_types:
+    if stale_gzdoom_sdl_references:
         fail("APK still references the upstream org.libsdl.app2012 namespace: "
-             + ", ".join(stale_types[:8]))
+             + ", ".join(stale_gzdoom_sdl_references[:8]))
 
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 

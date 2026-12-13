@@ -253,9 +253,10 @@ game = game_path.read_text(encoding="utf-8")
 sdl = sdl_path.read_text(encoding="utf-8")
 old_reference = "org.libsdl.app2012.SDLActivity"
 new_reference = "com.oagin.gzdoom.sdl2012.SDLActivity"
+expected_import = "import com.oagin.gzdoom.sdl2012.SDLActivity"
 if old_reference in game:
     raise SystemExit("ERROR: GZDoom Game.kt still references the upstream org.libsdl.app2012.SDLActivity; refusing to build an APK.")
-if f"import {new_reference}" not in game:
+if expected_import not in game or f"import {new_reference}" not in game:
     raise SystemExit("ERROR: GZDoom Game.kt does not import the relocated SDLActivity; refusing to build an APK.")
 if "class Game : SDLActivity()" not in game:
     raise SystemExit("ERROR: GZDoom Game.kt no longer extends the expected SDLActivity; refusing to build an APK.")
@@ -266,7 +267,7 @@ if "public class SDLActivity" not in sdl:
 for source in (*root.rglob("*.java"), *root.rglob("*.kt")):
     text = source.read_text(encoding="utf-8")
     if "org.libsdl.app2012" in text or "org/libsdl/app2012" in text:
-        raise SystemExit(f"ERROR: stale upstream app2012 namespace remains in {source}; refusing to build an APK.")
+        raise SystemExit(f"ERROR: legacy GZDoom SDL namespace remains in {source}; refusing to build an APK.")
 print("PASS: GZDoom Game.kt directly imports the relocated com.oagin.gzdoom.sdl2012.SDLActivity source.")
 PYGZDOOMACTIVITY
 
