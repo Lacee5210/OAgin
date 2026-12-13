@@ -64,8 +64,19 @@ The corrected OpenJK ARM64 runtime was built and published independently in work
 - [x] Python regression suite: 319 tests passed, 2 skipped (run 49140556291); isolated per-engine pre-build regression suite also passed.
 - [x] OpenJK ARM64 native build completed in isolated run 49140667702. The bootstrap verified both SDL_android.c and hid.cpp JNI namespace rewrites. CMake configuration passed, all thirteen native libraries passed ELF64/AArch64 and 16 KB PT_LOAD checks, and DT_NEEDED closure plus native provenance validation passed. Final APK symbol-table export inspection remains pending.
 - [x] OpenJK native runtime manifest, AArch64 dependency closure, SHA-256 and 16 KB ELF validation.
-- [ ] Combined APK assembly and full 11-engine matrix / APK 16 KB verification.
-- [ ] Release publication for OAgin 0.5.47.
+- [x] Combined APK assembly and full 11-engine matrix / APK 16 KB verification (workflow 49141823570).
+- [x] Release publication for OAgin 0.5.47 (release 480653181, published 2026-12-13 17:49:57 UTC).
 - [ ] Physical-device launch of Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP.
 
 A successful CI native build or APK verification is not a physical-device gameplay attestation. Do not mark the Jedi variants playable until the device log reaches OPENJK_NATIVE_MAIN_ENTER and OPENJK_NATIVE_MAIN_RETURN, and the game displays its own menu/gameplay. If native main is entered but does not return, collect Android logcat for native crash/signal information.
+
+## Published APK
+
+- Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.47
+- APK: https://github.com/Lacee5210/OAgin/releases/download/v0.5.47/OAgin-v0.5.47-Android-ARM64-debug.apk
+- SHA-256 file: https://github.com/Lacee5210/OAgin/releases/download/v0.5.47/OAgin-v0.5.47-Android-ARM64-debug.apk.sha256
+- Version: 0.5.47 / versionCode 55.
+- APK size: 483,630,997 bytes.
+- APK SHA-256 (publisher log and GitHub asset digest): 026309a57c596c52b83eaa7d1539fabc576ab5d5860f77ed7afb7f941c4e8deb.
+
+The final packaged ELF gate passed for both relocated HID callbacks in libOJK2.so: Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback and Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback. The release workflow completed successfully. Physical-device launch remains unverified.
