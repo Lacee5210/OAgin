@@ -84,6 +84,41 @@ else:
     print('PASS: device smoke-test attestation is present.')
 PY
 
+# Verify that the relocated Java HIDDeviceManager methods have real exports in libOJK2.so.
+# Source-level patching alone is insufficient: this checks the actual packaged ELF.
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$SDK_ROOT/ndk/28.2.13676358}}"
+READELF="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+if [[ ! -x "$READELF" ]]; then
+  READELF="$(command -v llvm-readelf || true)"
+fi
+[[ -n "$READELF" && -x "$READELF" ]] || {
+  echo "ERROR: llvm-readelf is required to verify OpenJK HID JNI exports." >&2; exit 5;
+}
+TMP_NATIVE_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_NATIVE_DIR"' EXIT
+unzip -p "$APK" lib/arm64-v8a/libOJK2.so > "$TMP_NATIVE_DIR/libOJK2.so"
+SYMBOL_TABLE="$("$READELF" --dyn-syms --wide "$TMP_NATIVE_DIR/libOJK2.so")"
+for symbol in \
+  Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceRegisterCallback \
+  Java_com_oagin_openjk_sdl_HIDDeviceManager_HIDDeviceReleaseCallback; do
+  if ! awk -v expected="$symbol" '
+      $4 == "FUNC" && $5 == "GLOBAL" && $6 == "DEFAULT" && $8 == expected { found = 1 }
+      END { exit !found }
+    ' <<< "$SYMBOL_TABLE"; then
+    echo "ERROR: libOJK2.so does not export the required relocated JNI symbol: $symbol" >&2
+    exit 6
+  fi
+  echo "PASS: libOJK2.so exports $symbol"
+done
+if awk '
+    $4 == "FUNC" && $5 == "GLOBAL" && $6 == "DEFAULT" &&
+    $8 ~ /^Java_org_libsdl_app_HIDDeviceManager_HIDDevice(Register|Release)Callback$/ { stale = 1 }
+    END { exit !stale }
+  ' <<< "$SYMBOL_TABLE"; then
+  echo "ERROR: libOJK2.so still exports stale org.libsdl.app HID JNI symbols." >&2
+  exit 7
+fi
+
 if [[ -n "$SDK_ROOT" ]]; then
   ZIPALIGN="$(python3 - "$SDK_ROOT/build-tools" <<'PYZIP'
 import pathlib, re, sys
