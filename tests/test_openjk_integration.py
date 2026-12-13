@@ -94,7 +94,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
         host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
         self.assertIn('catch (RuntimeException | LinkageError failure)', host)
         self.assertIn('OPENJK_SDL_CREATE_EXCEPTION', host)
+        self.assertIn('OPENJK_ENVIRONMENT_SETUP_EXCEPTION', host)
         self.assertIn('showStartupDiagnostic', host)
+        env_failure = host.index('OPENJK_ENVIRONMENT_SETUP_EXCEPTION')
+        env_return = host.index('return;', env_failure)
+        touch_overlay = host.index('new OpenJkTouchControls(this)')
+        self.assertLess(env_failure, env_return)
+        self.assertLess(env_return, touch_overlay)
 
     def test_runtime_is_fail_closed_until_native_port_is_attested(self):
         manifest = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json').read_text())
