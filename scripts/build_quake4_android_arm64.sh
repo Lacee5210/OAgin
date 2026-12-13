@@ -222,7 +222,19 @@ assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLi
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
 for rel in ["assets/baseoq4/mod.json","assets/baseoq4/pak0.pk4","assets/baseoq4/pak1.pk4","assets/baseoq4/pak2.pk4","assets/openq4-package-manifest.txt","assets/openq4-package-version.txt"]:
     assert (root / rel).is_file() and (root / rel).stat().st_size > 0, rel
-assert list((root / "java/com/oagin/quake4/sdl").glob("*.java"))
+java_root = root / "java/com/oagin/quake4/sdl"
+java_files = sorted(java_root.rglob("*.java"))
+assert java_files, "Relocated SDL3 Java classes are missing."
+assert any("package com.oagin.quake4.sdl;" in p.read_text(encoding="utf-8") for p in java_files)
+assert not any("org.libsdl.app" in p.read_text(encoding="utf-8") for p in java_files)
+assets = root / "assets"
+for relative, expected_hash in doc["engineAssetSha256"].items():
+    file = assets / relative
+    assert file.is_file(), f"Missing attested Quake 4 asset: {relative}"
+    import hashlib
+    assert hashlib.sha256(file.read_bytes()).hexdigest() == expected_hash, f"Quake 4 asset hash mismatch: {relative}"
+assert doc["sdlJavaPackage"] == "com.oagin.quake4.sdl"
+assert doc["sdlNativeJniPrefix"] == "com_oagin_quake4_sdl"
 PY
 
 # Publish into the Android module only after compiler, content and ELF checks pass.
