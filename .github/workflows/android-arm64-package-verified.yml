@@ -441,7 +441,7 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
-      - name: Unify shared libc++ users and verify full twelve-engine matrix
+      - name: Unify libc++ and verify full twelve-engine matrix
         shell: bash
         run: |
           set -euo pipefail
