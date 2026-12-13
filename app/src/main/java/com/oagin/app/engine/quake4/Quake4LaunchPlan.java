@@ -59,9 +59,9 @@ public final class Quake4LaunchPlan {
             allArchives.put(name.toLowerCase(Locale.ROOT), archive);
         }
 
-        // Preserve localization packs, multiplayer add-ons, post-release pak files and
-        // game*.pk4 packages. openQ4 may need these even though only pak001..pak022
-        // are the mandatory base-game set.
+        // Preserve optional localization, multiplayer and post-release pak files.
+        // Match openQ4 RetailData: obsolete game000/game100/game200/game300 and
+        // gamex*.pk4 payloads are retail game-code archives and are intentionally ignored.
         File[] discoveredArchives = base.listFiles((directory, name) ->
                 name.toLowerCase(Locale.ROOT).endsWith(".pk4"));
         if (discoveredArchives == null) throw new IOException("Could not enumerate Quake 4 q4base PK4 archives.");
