@@ -11,7 +11,7 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 - [ ] The seven expected native libraries pass ELF64/AArch64, SONAME, DT_NEEDED closure and 16 KB PT_LOAD checks.
 - [ ] The SDL3 Java package and JNI prefix are relocated and source hashes match the manifest.
 - [ ] The openQ4 redistributable overlay, package manifest, license notices and all runtime asset hashes are present.
-- [ ] All 22 Quake 4 retail packages are discovered, staged and validated; no commercial retail data is included in the APK.
+- [ ] All 22 upstream-required Quake 4 base packages are discovered and validated; optional direct q4base media archives (later pak files, q4cmp and zpak language packs) are retained; obsolete game-code PK4s are ignored. No commercial retail data is included in the APK.
 - [ ] Quake 4 adapter and profile UI tests pass.
 - [ ] All 12 runtime modules pass the ARM64 readiness matrix.
 - [ ] Final APK contains the exact native-library and asset inventories with matching SHA-256 values.
