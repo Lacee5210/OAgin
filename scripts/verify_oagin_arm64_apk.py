@@ -23,6 +23,7 @@ MANIFESTS = {
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
 }
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -36,6 +37,7 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+    "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -167,6 +169,30 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
+def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/quake4/Quake4Activity;"
+    sdl_activity = "Lcom/oagin/quake4/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking Quake 4: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking Quake 4: {descriptor}")
+            all_classes[descriptor] = superclass
+    if activity not in all_classes:
+        fail("APK is missing the Quake 4 Android Activity.")
+    if sdl_activity not in all_classes:
+        fail("APK is missing the relocated Quake 4 SDL3 Activity.")
+    if all_classes[activity] != sdl_activity:
+        fail("Quake4Activity does not directly extend the isolated Quake 4 SDL3 Activity.")
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Quake 4 SDL3 Activity does not directly extend android.app.Activity.")
+    print("PASS: Quake4Activity extends the uniquely namespaced SDL3 host; no DEX class collision detected.")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         fail("Usage: verify_oagin_arm64_apk.py path/to/app-debug.apk")
@@ -212,6 +238,18 @@ def main() -> int:
                 fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
             expected_files[name] = source_digest
 
+        if engine == "Quake 4":
+            if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
+                fail("Quake 4 manifest does not attest its unique SDL3 Java package.")
+            if manifest.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
+                fail("Quake 4 manifest does not attest its unique SDL3 JNI prefix.")
+            if manifest.get("ndkVersion") != "30.0.16248370":
+                fail("Quake 4 manifest does not attest the isolated NDK r30 build.")
+            if manifest.get("privateCxxSoname") != "libOQ4Cxx.so" or manifest.get("privateCxxIsolatedProcess") != ":quake4":
+                fail("Quake 4 private NDK r30 C++ runtime isolation is missing.")
+            if manifest.get("singlePlayerAvailable") is not True or manifest.get("multiplayerAvailable") is not True:
+                fail("Quake 4 SP/MP support is not attested.")
+
         asset_items = manifest.get("engineAssets", [])
         if not isinstance(asset_items, list):
             fail(f"{engine} engineAssets inventory is malformed")
@@ -242,6 +280,7 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        verify_quake4_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
