@@ -96,7 +96,10 @@ public final class GzdoomLaunchPlan {
         if (value == null || value.isEmpty()) throw new IOException(label + " is empty.");
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (Character.isWhitespace(c) || c == '"' || c == '\'' || c < 0x20) {
+            if (Character.isWhitespace(c)) {
+                throw new IOException(label + " contains whitespace unsupported by the upstream SDL argument parser.");
+            }
+            if (c == '"' || c == '\'' || c < 0x20) {
                 throw new IOException(label + " contains characters unsupported by the upstream SDL argument parser.");
             }
         }

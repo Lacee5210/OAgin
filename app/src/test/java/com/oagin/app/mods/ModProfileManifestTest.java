@@ -195,6 +195,8 @@ public class ModProfileManifestTest {
     private static JSONObject mod(String name, String uri, int order, boolean enabled) throws Exception {
         JSONObject mod = new JSONObject();
         mod.put("name", name);
+        mod.put("extension", name.substring(name.lastIndexOf('.') + 1));
+        mod.put("format", name.substring(name.lastIndexOf('.') + 1).toUpperCase(java.util.Locale.ROOT));
         mod.put("uri", uri);
         mod.put("loadOrder", order);
         mod.put("enabled", enabled);

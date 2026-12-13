@@ -66,21 +66,20 @@ public class Xash3dLaunchPlanTest {
         }
     }
 
-    @Test public void expansionRequiresBaseHalfLifePakFiles() throws Exception {
-        File root = temporaryFolder.newFolder("opfor");
+    @Test public void expansionAllowsOptionalBaseHalfLifePak1WhenBasePak0IsPresent() throws Exception {
+        File root = temporaryFolder.newFolder("blueshift-base-optional-pak1");
         File bshift = new File(root, "bshift");
         File valve = new File(root, "valve");
         assertTrue(bshift.mkdirs());
         assertTrue(valve.mkdirs());
-        writePak(new File(bshift, "pak0.pak")); // Blue Shift commonly needs only pak0 in its own directory.
+        writePak(new File(bshift, "pak0.pak"));
         writePak(new File(valve, "pak0.pak"));
-        try {
-            Xash3dLaunchPlan.create(new EngineLaunchRequest("xash3d", "half-life-blueshift", root,
-                    new File(bshift, "pak0.pak"), Collections.emptyList(), "Default"));
-            fail("Missing base pak1 must block an expansion launch.");
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("valve/pak1.pak"));
-        }
+        // pak1.pak is optional in the current GoldSrc data contract.
+        Xash3dLaunchPlan plan = Xash3dLaunchPlan.create(new EngineLaunchRequest(
+                "xash3d", "half-life-blueshift", root, new File(bshift, "pak0.pak"),
+                Collections.emptyList(), "Default"));
+        assertEquals("bshift", plan.gameDirectoryName);
+        assertEquals("valve", plan.baseGameDirectoryName);
     }
 
     @Test public void rejectsNonPakFileEvenWhenNamedPak0() throws Exception {
