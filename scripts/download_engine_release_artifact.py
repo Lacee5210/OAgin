@@ -18,6 +18,7 @@ import stat
 import shutil
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import urllib.parse
@@ -99,7 +100,19 @@ class _StripGitHubCredentialsOnCrossOriginRedirect(urllib.request.HTTPRedirectHa
         return redirected
 
 
+NETWORK_RETRY_ATTEMPTS = 5
+NETWORK_RETRY_INITIAL_SECONDS = 2
+NETWORK_RETRY_MAX_SECONDS = 30
+RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
+
+
 def request_bytes(url: str, token: str, accept: str) -> bytes:
+    """Fetch one GitHub asset with bounded retries for transient network failures.
+
+    Artifact restores are deliberately independent of engine compilation. A short
+    runner/network interruption must not force rebuilding an already verified
+    engine or immediately fail the complete APK packaging job.
+    """
     request = urllib.request.Request(
         url,
         headers={
@@ -109,9 +122,34 @@ def request_bytes(url: str, token: str, accept: str) -> bytes:
             "User-Agent": "OAgin-engine-artifact-downloader",
         },
     )
-    opener = urllib.request.build_opener(_StripGitHubCredentialsOnCrossOriginRedirect)
-    with opener.open(request, timeout=180) as response:
-        return response.read()
+    last_error: BaseException | None = None
+    for attempt in range(NETWORK_RETRY_ATTEMPTS):
+        opener = urllib.request.build_opener(_StripGitHubCredentialsOnCrossOriginRedirect)
+        try:
+            with opener.open(request, timeout=180) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_HTTP_STATUSES:
+                raise
+            last_error = exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            last_error = exc
+
+        if attempt + 1 >= NETWORK_RETRY_ATTEMPTS:
+            break
+        delay = min(NETWORK_RETRY_MAX_SECONDS,
+                    NETWORK_RETRY_INITIAL_SECONDS * (2 ** attempt))
+        host = urllib.parse.urlsplit(url).hostname or "unknown host"
+        print(
+            f"WARN: transient download failure from {host}: {last_error}; "
+            f"retrying {attempt + 1}/{NETWORK_RETRY_ATTEMPTS - 1} in {delay}s.",
+            file=sys.stderr,
+        )
+        time.sleep(delay)
+
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError(f"Download failed without a response: {url}")
 
 
 def request_json(url: str, token: str) -> dict:

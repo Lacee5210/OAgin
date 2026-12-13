@@ -19,7 +19,11 @@ Date: 2026-12-13
 
 ## CI status
 
-Pending. The commit is configured to trigger the existing Android ARM64 verified-package workflow and repository regression workflow. The package workflow reuses the previously successful independently built engine artifacts; it must not start any native engine build.
+The Python regression workflow for the initial 0.5.44 commit passed. The Android package workflow passed source syntax checks, the Python pre-package regression suite, Android SDK/NDK provisioning and restoration of three engine payloads, then failed during the QuakeSpasm Actions-artifact download with `OSError: [Errno 113] No route to host`. No native compile failed or was started.
+
+The downloader now uses bounded retries for transient network failures and has dedicated regression tests. The updated commit triggers both the Python regression and Android ARM64 verified-package workflows. The package workflow must reuse the previously successful independently built engine artifacts; it must not start any native engine build.
+
+Do not mark this release build-verified until the updated workflow reports success and the APK verification checks pass.
 
 Do not mark this release build-verified until the workflow reports success and the APK verification checks pass.
 

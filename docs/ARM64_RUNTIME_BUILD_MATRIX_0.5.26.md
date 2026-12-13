@@ -1,5 +1,7 @@
 # OAgin 0.5.26 — ARM64 runtime build handoff
 
+> **Historical snapshot:** this handoff records the build state observed for OAgin 0.5.26. Its 1/11 result predates the successful OAgin 0.5.43 combined-package validation, which checked all eleven independently built engine artifacts. For the current 0.5.44 app-only changes and APK packaging status, see [`../BUILD_STATUS.md`](../BUILD_STATUS.md), [`VALIDATION_0.5.43.md`](VALIDATION_0.5.43.md) and [`VALIDATION_0.5.44.md`](VALIDATION_0.5.44.md).
+
 ## Integrated runtime modules
 
 The application currently includes eleven dedicated Android runtime modules. Their expected output libraries and current build status are tracked by `tools/audit_android_arm64_readiness.py` and each module's `oagin-*-runtime.json` provenance manifest.

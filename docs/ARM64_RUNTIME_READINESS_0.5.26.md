@@ -1,5 +1,7 @@
 # OAgin 0.5.26 — ARM64 runtime readiness audit
 
+> **Historical snapshot:** the 1/11 result and missing SDK/NDK inventory below describe the OAgin 0.5.26 workspace at the time of that audit, not the later packaged release. OAgin 0.5.43 subsequently passed the combined eleven-engine artifact and APK verification workflow. OAgin 0.5.44 is an application-only update; its current package state is documented in [`../BUILD_STATUS.md`](../BUILD_STATUS.md) and [`VALIDATION_0.5.44.md`](VALIDATION_0.5.44.md).
+
 **Verified Android ARM64 runtimes: 1/11**
 
 This audit distinguishes source presence from a verified Android native runtime. It does not claim a build completed unless the manifest, actual JNI library inventory, ELF architecture, SHA-256 provenance and 16 KB PT_LOAD alignment all agree.

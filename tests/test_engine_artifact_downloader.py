@@ -5,6 +5,8 @@ import sys
 import unittest
 from email.message import Message
 from urllib.request import Request
+from urllib.error import HTTPError, URLError
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -12,6 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from download_engine_release_artifact import (
     _StripGitHubCredentialsOnCrossOriginRedirect,
     clear_native_output,
+    request_bytes,
 )
 
 
@@ -58,6 +61,89 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
             self.assertTrue(native.is_dir())
             self.assertEqual([], list(native.glob("*.so")))
             self.assertEqual([], list(native.iterdir()))
+
+
+    def test_request_retries_transient_no_route_to_host_and_succeeds(self) -> None:
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def read(self):
+                return b"verified-artifact"
+
+        class Opener:
+            def __init__(self):
+                self.calls = 0
+
+            def open(self, request, timeout):
+                self.calls += 1
+                if self.calls == 1:
+                    raise URLError(OSError(113, "No route to host"))
+                return Response()
+
+        opener = Opener()
+        with patch("download_engine_release_artifact.urllib.request.build_opener",
+                   return_value=opener), patch("download_engine_release_artifact.time.sleep") as sleep:
+            payload = request_bytes("https://api.github.com/repos/example/repo/artifact",
+                                    "test-token", "application/vnd.github+json")
+
+        self.assertEqual(b"verified-artifact", payload)
+        self.assertEqual(2, opener.calls)
+        sleep.assert_called_once_with(2)
+
+    def test_request_retries_temporary_github_server_error(self) -> None:
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def read(self):
+                return b"ok"
+
+        class Opener:
+            def __init__(self):
+                self.calls = 0
+
+            def open(self, request, timeout):
+                self.calls += 1
+                if self.calls == 1:
+                    raise HTTPError(request.full_url, 503, "Service Unavailable",
+                                    Message(), None)
+                return Response()
+
+        opener = Opener()
+        with patch("download_engine_release_artifact.urllib.request.build_opener",
+                   return_value=opener), patch("download_engine_release_artifact.time.sleep") as sleep:
+            payload = request_bytes("https://api.github.com/repos/example/repo/artifact",
+                                    "test-token", "application/vnd.github+json")
+
+        self.assertEqual(b"ok", payload)
+        self.assertEqual(2, opener.calls)
+        sleep.assert_called_once_with(2)
+
+    def test_request_does_not_retry_permanent_github_client_error(self) -> None:
+        class Opener:
+            def __init__(self):
+                self.calls = 0
+
+            def open(self, request, timeout):
+                self.calls += 1
+                raise HTTPError(request.full_url, 404, "Not Found", Message(), None)
+
+        opener = Opener()
+        with patch("download_engine_release_artifact.urllib.request.build_opener",
+                   return_value=opener), patch("download_engine_release_artifact.time.sleep") as sleep:
+            with self.assertRaises(HTTPError):
+                request_bytes("https://api.github.com/repos/example/repo/missing",
+                              "test-token", "application/vnd.github+json")
+
+        self.assertEqual(1, opener.calls)
+        sleep.assert_not_called()
 
     def test_same_origin_github_redirect_keeps_authorization(self) -> None:
         request = Request(

@@ -93,9 +93,9 @@ public final class StorageRepository {
         String rootId = DocumentsContract.getTreeDocumentId(tree);
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId);
         visitedDocumentIds.add(rootId);
-        // Preserve the selected root name only as a relative-path prefix so
-        // sibling archives can be grouped together. Jedi title identification
-        // is performed from the embedded PK3 product-id entry, never this name.
+        // Preserve the selected root name as a relative-path prefix. The
+        // Jedi inspector uses the recognised Jedi title-parent folder names
+        // and requires assets0.pk3 directly beneath that installation's base/.
         String rootName = readDocumentDisplayName(root);
         walk(tree, root, rootName, 0, result, visitedDocumentIds);
         return result;

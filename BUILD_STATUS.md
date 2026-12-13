@@ -18,6 +18,14 @@ Create an OAgin folder at the Android shared-storage root next to common folders
 
 This feature changes only the Android application Java layer, manifest, app tests and documentation. No engine-specific C/C++ source, native library, engine checksum manifest or independently built ARM64 engine artifact is modified. The package workflow is expected to reuse the existing verified runtime artifacts and assemble/test the application. Do not run any native engine rebuild for this change.
 
+## Build-tool hardening and project-wide review
+
+- The previous package run [49114816024](https://github.com/Lacee5210/OAgin/actions/runs/49114816024) passed source syntax checks, Python regressions, Android SDK/NDK provisioning and the first three engine artifact restores, then failed while retrieving the QuakeSpasm Actions artifact with `OSError: [Errno 113] No route to host`.
+- `scripts/download_engine_release_artifact.py` now retries transient URL/network errors and HTTP 408/425/429/500/502/503/504 responses up to five attempts with bounded exponential backoff; permanent client errors such as 404 are not retried.
+- New downloader regression tests cover recovery from `No route to host`, temporary HTTP 503 recovery and immediate failure for permanent HTTP 404 responses.
+- Corrected the stale Jedi detection comment in `StorageRepository` and updated outdated engine-matrix/build-tool documentation so historical 0.5.23/0.5.26 reports are not presented as current 0.5.44 build state.
+- Updated the readiness audit report's release identifier to 0.5.44.
+
 ## Validation status
 
 - Source-level review completed; CI packaging and automated tests are pending for this commit.

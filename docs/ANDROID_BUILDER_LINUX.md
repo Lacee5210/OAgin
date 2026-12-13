@@ -1,6 +1,6 @@
 # OAgin Android ARM64 Builder — Linux setup
 
-This guide prepares the exact toolchain expected by the OAgin 0.5.25 native build scripts. It does not claim that a runtime is playable until its native ELF, APK packaging and physical-device checks pass.
+This guide documents the pinned Linux toolchain used by OAgin's per-engine Android ARM64 build scripts. Always treat the exact NDK selected by each engine builder as authoritative; do not infer that one installed NDK can replace another. It does not claim that a runtime is playable until its native ELF, APK packaging and physical-device checks pass.
 
 ## Pinned toolchain
 
