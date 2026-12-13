@@ -87,14 +87,14 @@ class WindowsArm64BuildSystemTests(unittest.TestCase):
         matrix = self.read("docs/WINDOWS11_ARM64_ENGINE_MATRIX.md")
         self.assertIn('| Zandronum | none | Catalogue-only', matrix)
         self.assertIn('| DarkPlaces | none | Catalogue-only', matrix)
-        self.assertIn('| id Tech 4 / openQ4 | none | Dependency sources only', matrix)
+        self.assertIn('| id Tech 4 / openQ4 | `scripts/build_openq4_android_arm64.sh` | Isolated Android ARM64/GLES3 build; NDK r30', matrix)
         aggregate = self.read("scripts/build_all_arm64_runtimes.sh")
         for engine_script in (
             "build_fteqw_native.sh", "build_gzdoom_native.sh", "build_xash3d_upstream_android.sh",
             "build_openjk_android.sh", "build_chocolate_doom_android_arm64.sh",
             "build_uhexen2_android_arm64.sh", "build_serioussam_android_arm64.sh",
             "build_quakespasm_android_arm64.sh", "build_ioquake3_android_arm64.sh",
-            "build_dhewm3_android_arm64.sh", "tools/build_yamagi_android_arm64.sh",
+            "build_dhewm3_android_arm64.sh", "tools/build_yamagi_android_arm64.sh", "build_openq4_android_arm64.sh",
         ):
             self.assertIn(engine_script, aggregate)
 
