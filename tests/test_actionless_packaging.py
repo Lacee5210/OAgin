@@ -102,9 +102,13 @@ class ActionlessPackagingTests(unittest.TestCase):
 
     def test_package_workflow_never_invokes_an_engine_build_script(self):
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
-        self.assertNotIn("scripts/build_one_android_arm64.sh", workflow)
-        self.assertNotIn("scripts/build_all_arm64_runtimes.sh", workflow)
-        self.assertIn("Restoring {engine} from successful isolated run", workflow)
+        # Engine build script names may appear in trigger path filters; they must never
+        # be invoked by a package-only workflow run.
+        self.assertNotRegex(
+            workflow,
+            r"(?m)^\\s+(?:bash )?scripts/build_(?:one_android_arm64|all_arm64_runtimes)\\.sh",
+        )
+        self.assertIn("Restoring {engine} from workflow run {run_id}", workflow)
         self.assertIn("scripts/verify_arm64_runtime_matrix.py --require-all", workflow)
 
 
