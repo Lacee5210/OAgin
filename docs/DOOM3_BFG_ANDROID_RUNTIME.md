@@ -98,6 +98,12 @@ The upstream BFG game directory is `doom3bfg/base/`. The RBDoom3BFG Android sour
 
 OAgin should discover the `base` directory by content, not by requiring the parent directory to be named `doom3bfg`. It must not treat original DOOM 3 `.pk4` files as BFG data. BFG uses its own `.resources` package format and additional engine-specific files.
 
+The pinned engine parser has now been inspected. In `neo/framework/File_Resource.h`, BFG declares `RESOURCE_FILE_MAGIC = 0xD000000D`. `idResourceContainer::Init` reads a big-endian 32-bit magic value, big-endian table offset and table length, then a table containing a big-endian resource count and records of a resource path plus big-endian offset and length. The record type stores a 256-byte path field and 32-bit offset/length values. This is a BFG-specific container format; it is not ZIP, PK4 or the original DOOM 3 package format.
+
+OAgin's eventual scanner can safely validate the fixed header and directory table without extracting content: check file length before reads, verify the magic, bound table offset/length and every resource offset/length, cap the resource count, reject invalid/duplicate/case-colliding paths, and normalize/restrict paths before staging. The exact serialized string-length format must be implemented from the matching BFG `idFile::ReadString` code and tested with generated fixtures before the scanner is accepted.
+
+The upstream `base/extract_resources.cfg` references `_common.resources`, `_ordered.resources`, `_sound_pc.resources` and `_sound_pc_en.resources`. This is useful source evidence for candidate archive names, but that developer extraction script alone does not prove that the four files form the complete mandatory retail set. Confirm the mandatory list against the BFG filesystem startup path and a legitimately owned BFG installation before enabling game detection.
+
 The exact required BFG retail archive set and valid format signatures still need to be established from the pinned BFG virtual-filesystem/parser code and a test fixture made only from redistributable metadata. Until then, detection must remain a candidate result, not a launch-ready profile. The final scanner should:
 
 - require a BFG-specific mandatory package set, including the verified core resource archive(s);
