@@ -1,4 +1,5 @@
 import shutil
+import shutil
 from pathlib import Path
 
 from tools.audit_android_arm64_readiness import create_report
@@ -32,7 +33,8 @@ def test_quake4_dependency_archive_is_not_misreported_as_engine_source():
     report = create_report(ROOT, None, shutil.which("readelf"))
     candidate = next(item for item in report["additionalCandidates"] if item["name"] == "Quake 4 / OpenQ4")
     assert candidate["state"] == "dependency-source-only"
-    assert "not the OpenQ4/Quake 4 engine source" in candidate["detail"]
+    assert "not the OpenQ4 engine" in candidate["detail"]
+    assert "pinned openQ4 v0.15.0 Git commit" in candidate["detail"]
 
 
 def test_restricted_wolf3d_source_is_excluded_from_release_manifest():
