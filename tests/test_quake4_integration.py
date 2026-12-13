@@ -106,6 +106,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Quake 4 runtime asset checksum mismatch", matrix)
         self.assertIn('"Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"', apk)
         self.assertIn("verify_quake4_dex_hierarchy(dex_blobs)", apk)
+        self.assertIn("--require-quake4", apk)
         self.assertIn('"quake4-runtime": "30.0.16248370"', audit)
 
     def test_runtime_manifest_does_not_claim_a_physical_device_smoke_test(self):
