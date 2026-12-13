@@ -56,3 +56,9 @@ Correction: a dedicated, version-anchored and idempotent `tools/patch_openjk_sdl
 The first patcher regression-fixture run exposed a test-harness issue: the synthetic Java fixture contained literal backslash-n sequences rather than actual source newlines. The fixture now writes genuine newline-separated Java source and exercises the patcher's first and second (idempotent) passes. This was a Python test-fixture correction, not an SDL source or native-engine change.
 
 The 0.5.46 package run must be repeated. The previous failure happened before APK assembly and release upload; no 0.5.46 APK was published by that run. Native engine artefacts were all restored and verified successfully and remain reusable without native recompilation.
+
+## Release-upload failure and retry correction
+
+The 0.5.46 APK build, DEX/native payload checks, 11/11 motor matrix and 16 KB alignment all passed in workflow [49134098515](https://github.com/Lacee5210/OAgin/actions/runs/49134098515). The publish script created the draft release but received `HTTP 408 Request Timeout` while uploading the approximately 484 MB APK. No 0.5.46 APK asset was published by that attempt.
+
+The publisher is being updated to stream the APK from disk with an explicit content length, reuse the existing draft release on retry, retry transient HTTP 408/425/429/5xx errors and check release metadata before retransmitting a file that GitHub may already have accepted. The package workflow is configured to trigger when this publisher script changes. This is a release-upload-only correction: the APK and independently built native engine artifacts do not need source or native recompilation.
