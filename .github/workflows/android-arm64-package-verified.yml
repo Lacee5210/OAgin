@@ -11,6 +11,7 @@ on:
       - 'scripts/build_one_android_arm64.sh'
       - 'scripts/build_fteqw_native.sh'
       - 'scripts/bootstrap_openjk_android_dependencies.sh'
+      - 'scripts/download_engine_release_artifact.py'
       - 'tests/**'
       - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
@@ -183,85 +184,42 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore Chocolate Doom
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-chocolate-doom
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).chocolate_doom }}
-          github-token: ${{ github.token }}
-          path: .
+      - name: Restore ten independently built ARM64 engine artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS_JSON: ${{ needs.select-artifacts.outputs.runs }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
 
-      - name: Restore uHexen2
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-uhexen2
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).uhexen2 }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore QuakeSpasm
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-quakespasm
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).quakespasm }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore ioquake3
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-ioquake3
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).ioquake3 }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore Yamagi Quake II
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-yamagi
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).yamagi }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore Serious Sam
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-serioussam
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).serioussam }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore dhewm3
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-dhewm3
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).dhewm3 }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore FTEQW
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-fteqw
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).fteqw }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore GZDoom
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-gzdoom
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).gzdoom }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Restore OpenJK
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-ARM64-openjk
-          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).openjk }}
-          github-token: ${{ github.token }}
-          path: .
+          runs = json.loads(os.environ["RUNS_JSON"])
+          engines = {
+              "chocolate-doom": "chocolate_doom",
+              "uhexen2": "uhexen2",
+              "serioussam": "serioussam",
+              "quakespasm": "quakespasm",
+              "ioquake3": "ioquake3",
+              "dhewm3": "dhewm3",
+              "yamagi": "yamagi",
+              "fteqw": "fteqw",
+              "gzdoom": "gzdoom",
+              "openjk": "openjk",
+          }
+          for engine, key in engines.items():
+              run_id = runs.get(key)
+              if not isinstance(run_id, int) or run_id <= 0:
+                  raise SystemExit(f"Missing successful artifact run ID for {engine}: {run_id!r}")
+              print(f"Restoring {engine} from workflow run {run_id}")
+              subprocess.run(
+                  [sys.executable, "scripts/download_engine_release_artifact.py", engine, str(run_id)],
+                  check=True,
+              )
+          PY
 
       - name: Restore previous engine payloads and check all native modules
         shell: bash
