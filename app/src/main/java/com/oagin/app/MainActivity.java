@@ -1942,8 +1942,9 @@ public class MainActivity extends Activity {
             String suffix = lower.substring(prefixLower.length());
             if (!suffix.startsWith("q4base/")) continue;
             String packageName = suffix.substring("q4base/".length());
-            // Only stage direct q4base archives. This includes required pak001..pak022,
-            // localization zpak files, multiplayer packs and later compatibility patches.
+            // Only stage direct q4base media archives: pak001..pak022 are mandatory,
+            // pak023..pak025/q4cmp/zpak files are optional. Match upstream by ignoring
+            // obsolete game000/game100/game200/game300 and gamex*.pk4 game-code archives.
             if (packageName.contains("/") || packageName.contains("\\")
                     || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)
                     || Quake4RuntimeSpec.isIgnoredRetailGameCode(packageName)) {
