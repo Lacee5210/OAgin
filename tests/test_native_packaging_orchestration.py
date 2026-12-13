@@ -112,11 +112,11 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         # Eleven independently built engine payloads are restored from their own run IDs;
         # the previous diagnostic artifact is used only for Xash3D.
         restore_engines = workflow.split(
-            "name: Restore ten independently built ARM64 engine artifacts", 1
+            "name: Restore eleven independently built ARM64 engine artifacts", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertIn("scripts/download_engine_release_artifact.py", restore_engines)
         for engine in ("chocolate-doom", "uhexen2", "serioussam", "quakespasm",
-                       "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom", "openjk"):
+                       "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom", "openjk", "quake4"):
             self.assertIn(f'"{engine}"', restore_engines)
 
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
