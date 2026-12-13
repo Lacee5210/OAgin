@@ -86,8 +86,15 @@ class _StripGitHubCredentialsOnCrossOriginRedirect(urllib.request.HTTPRedirectHa
             and original.port == target.port
         )
         if not same_origin:
-            redirected.remove_header("Authorization")
-            redirected.remove_header("X-GitHub-Api-Version")
+            # Request normalizes header spelling (for example X-GitHub-Api-Version
+            # becomes X-github-api-version), so strip by case-insensitive name.
+            sensitive = {"authorization", "x-github-api-version"}
+            for header_name in list(redirected.headers):
+                if header_name.lower() in sensitive:
+                    redirected.remove_header(header_name)
+            for header_name in list(redirected.unredirected_hdrs):
+                if header_name.lower() in sensitive:
+                    redirected.remove_header(header_name)
         return redirected
 
 
