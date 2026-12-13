@@ -33,6 +33,8 @@ public final class GzdoomRuntimeAdapter implements EngineAdapter {
         Context context = applicationContext;
         GzdoomRuntimeStatus status = GzdoomRuntimeStatus.inspect(context);
         if (!status.ready) {
+            OAginLogger.warn("GZDOOM_RUNTIME_BLOCKED",
+                    "blockers=" + String.join("; ", status.blockers));
             String first = status.blockers.isEmpty() ? "Runtime prerequisites are not satisfied." : status.blockers.get(0);
             throw new EngineNotAvailableException("GZDoom runtime is not ready. " + first);
         }

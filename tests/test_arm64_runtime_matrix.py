@@ -370,6 +370,12 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 'package org.libsdl.app;\nimport org.libsdl.app.SDL;\nclass SDLActivity {}\n', encoding='utf-8')
             (old2012 / 'SDLActivity.java').write_text(
                 'package org.libsdl.app2012;\nclass SDLActivity2012 {}\n', encoding='utf-8')
+            game_package = java / 'com/msa/freedoom'
+            game_package.mkdir(parents=True)
+            (game_package / 'Game.kt').write_text(
+                'package com.msa.freedoom\\n'
+                'import org.libsdl.app2012.SDLActivity\\n'
+                'class Game : SDLActivity()\\n', encoding='utf-8')
             (native / 'SDL_android.c').write_text(
                 'Java_org_libsdl_app_SDLActivity_nativeInit\n'
                 'FindClass("org/libsdl/app/SDLActivity")\n'
@@ -385,6 +391,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertTrue(moved2012.is_file())
             self.assertIn('package com.oagin.gzdoom.sdl;', moved.read_text())
             self.assertIn('package com.oagin.gzdoom.sdl2012;', moved2012.read_text())
+            game_text = (game_package / 'Game.kt').read_text()
+            self.assertIn('import com.oagin.gzdoom.sdl2012.SDLActivity', game_text)
+            self.assertIn('class Game : SDLActivity()', game_text)
+            self.assertNotIn('org.libsdl.app2012', game_text)
             native_text = (native / 'SDL_android.c').read_text()
             self.assertIn('Java_com_oagin_gzdoom_sdl_SDLActivity_nativeInit', native_text)
             self.assertIn('com/oagin/gzdoom/sdl/SDLActivity', native_text)
@@ -559,6 +569,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertNotIn('Class.forName("org.libsdl.app2012.SDLActivity"', status_source)
         adapter = (ROOT / 'app/src/main/java/com/oagin/app/engine/gzdoom/GzdoomRuntimeAdapter.java').read_text(encoding="utf-8")
         self.assertIn('GZDOOM_ACTIVITY_PREFLIGHT', adapter)
+        self.assertIn('GZDOOM_RUNTIME_BLOCKED', adapter)
         consumer_rules = (ROOT / 'gzdoom-runtime/consumer-rules.pro').read_text(encoding='utf-8')
         self.assertIn('com.oagin.gzdoom.sdl2012.**', consumer_rules)
         self.assertIn('com.oagin.gzdoom.sdl.NativeLib', consumer_rules)
