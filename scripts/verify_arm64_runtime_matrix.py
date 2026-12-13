@@ -236,7 +236,7 @@ def main() -> int:
         if engine == "Quake 4":
             required_libraries = {
                 "libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
-                "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libopenal.so",
+                "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libOQ4OpenAL.so",
             }
             if set(expected) != required_libraries:
                 failures.append("Quake 4 native library inventory does not match the pinned openQ4 package")
