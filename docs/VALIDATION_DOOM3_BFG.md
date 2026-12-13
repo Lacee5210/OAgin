@@ -21,6 +21,14 @@ This record tracks the proposed standalone RBDoom3BFG 1.4.0 Android runtime. It 
 
 ## Required gates
 
+## Resource parser groundwork
+
+- [x] Pin and inspect the BFG resource-container binary layout in the source reader.
+- [x] Add a read-only developer validator that checks the BFG resource header and resource table without extracting proprietary payloads.
+- [x] Add synthetic metadata-only tests for valid containers, endian layout, corrupt/truncated headers and tables, path traversal, duplicate paths and invalid payload ranges.
+- [ ] Run the new tests in the repository's GitHub Actions Python regression workflow. The current PR check is queued; no CI pass is recorded yet.
+- [ ] Confirm the mandatory BFG retail archive set against a legitimately owned installation and the engine startup path.
+
 - [ ] Source subtree is fetched at the reviewed immutable commit and its actual Git tree SHA is recorded.
 - [ ] Required CMake sources and dependencies are inventoried; unrelated engine families and external submodules are excluded.
 - [ ] `LICENSE.md`, `LICENSE_EXCEPTIONS.md`, id Software additional terms and all third-party notices are retained and reviewed.
