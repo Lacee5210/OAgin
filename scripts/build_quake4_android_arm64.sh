@@ -139,11 +139,19 @@ LIB="$OUT/jniLibs/arm64-v8a"
 [[ -s "$LIB/libc++_shared.so" ]] || fail "The openQ4 stage did not include its NDK r30 C++ runtime."
 mv "$LIB/libc++_shared.so" "$LIB/libOQ4Cxx.so"
 patchelf --set-soname libOQ4Cxx.so "$LIB/libOQ4Cxx.so"
+# GZDoom already ships its own libopenal.so in the APK. Give Quake 4's
+# NDK-r30 OpenAL build a unique SONAME and rewrite every Q4 DT_NEEDED edge.
+[[ -s "$LIB/libopenal.so" ]] || fail "The openQ4 stage did not include its OpenAL Soft runtime."
+mv "$LIB/libopenal.so" "$LIB/libOQ4OpenAL.so"
+patchelf --set-soname libOQ4OpenAL.so "$LIB/libOQ4OpenAL.so"
 for so in "$LIB"/*.so; do
   name="$(basename "$so")"
   [[ "$name" == "libOQ4Cxx.so" ]] && continue
   if patchelf --print-needed "$so" | grep -Fxq 'libc++_shared.so'; then
     patchelf --replace-needed libc++_shared.so libOQ4Cxx.so "$so"
+  fi
+  if patchelf --print-needed "$so" | grep -Fxq 'libopenal.so'; then
+    patchelf --replace-needed libopenal.so libOQ4OpenAL.so "$so"
   fi
   patchelf --set-soname "$name" "$so"
   "$STRIP" --strip-unneeded "$so"
