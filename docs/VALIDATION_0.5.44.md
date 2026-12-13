@@ -21,7 +21,7 @@ Date: 2026-12-13
 
 The Python regression workflow for the initial 0.5.44 commit passed. The Android package workflow passed source syntax checks, the Python pre-package regression suite, Android SDK/NDK provisioning and restoration of three engine payloads, then failed during the QuakeSpasm Actions-artifact download with `OSError: [Errno 113] No route to host`. No native compile failed or was started.
 
-The downloader now uses bounded retries for transient network failures and has dedicated regression tests. The updated commit triggers both the Python regression and Android ARM64 verified-package workflows. The package workflow must reuse the previously successful independently built engine artifacts; it must not start any native engine build.
+The downloader now uses bounded retries for transient network failures and has dedicated regression tests. The self-hosted Python workflow was also changed to use direct Git/Git-LFS checkout plus the runner's cached JDK 21, avoiding external GitHub Action downloads that the runner could not reach. A workflow-resilience test protects that setup. The updated commit triggers both the Python regression and Android ARM64 verified-package workflows. The package workflow must reuse the previously successful independently built engine artifacts; it must not start any native engine build.
 
 Do not mark this release build-verified until the updated workflow reports success and the APK verification checks pass.
 

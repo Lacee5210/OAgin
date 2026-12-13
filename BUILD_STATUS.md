@@ -25,6 +25,7 @@ This feature changes only the Android application Java layer, manifest, app test
 - New downloader regression tests cover recovery from `No route to host`, temporary HTTP 503 recovery and immediate failure for permanent HTTP 404 responses.
 - Corrected the stale Jedi detection comment in `StorageRepository` and updated outdated engine-matrix/build-tool documentation so historical 0.5.23/0.5.26 reports are not presented as current 0.5.44 build state.
 - Updated the readiness audit report's release identifier to 0.5.44.
+- Reworked the self-hosted Python regression workflow to use direct Git/Git-LFS checkout and the cached JDK 21, avoiding external `actions/checkout` / `actions/setup-java` downloads that were blocking the runner; added workflow-resilience regression tests.
 
 ## Validation status
 
