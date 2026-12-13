@@ -17,8 +17,10 @@ Date: 2026-12-13
 
 ### Pending / blocked
 
-- The Android Gradle JVM test and combined APK packaging did not start. Package run [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) failed in Actions setup because the runner had `No route to host` for `codeload.github.com:443`; it did not reach checkout or Gradle. Retry [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) is queued.
-- APK native-library checksum/provenance and 16 KB alignment verification are pending.
+- The Android Gradle JVM test and combined APK packaging did not start in the first attempts. Package runs [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) and [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) failed during Actions setup because the self-hosted runner could not download actions/checkout from codeload.github.com:443. The jobs did not reach Gradle.
+- An action-free packaging correction is being prepared on [fix/actionless-apk-packaging-0.5.42](https://github.com/Lacee5210/OAgin/tree/fix/actionless-apk-packaging-0.5.42). It replaces external Action downloads with direct Git/LFS checkout, the runner-cached Temurin JDK 21, a checksum-verifying legacy Xash3D REST downloader, and a GitHub REST release publisher.
+- The Xash3D REST extraction helper was tested against the actual retained legacy artifact: all 7 Xash3D ARM64 libraries and their provenance manifest were restored and SHA-256 verified. Automated helper tests also pass for clean extraction, hash mismatch rejection, ZIP traversal rejection and APK checksum-sidecar validation.
+- The revised workflow reuses all ten independently built, checksummed engine Release assets plus the attested Xash3D bundle. It does not rebuild any native engine. The revised CI package run has not yet executed, so Gradle/JVM checks, the complete 11-engine APK audit and 16 KB APK verification remain pending.
 
 ## Device validation
 

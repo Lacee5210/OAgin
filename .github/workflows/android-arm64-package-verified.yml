@@ -37,14 +37,27 @@ concurrency:
 jobs:
   select-artifacts:
     runs-on: [self-hosted, Linux, X64]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-          fetch-depth: 1
+      - name: Fetch artifact manifest without third-party checkout action
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest_root="$RUNNER_TEMP/oagin-manifest"
+          mkdir -p "$manifest_root"
+          git -C "$manifest_root" init -q
+          git -C "$manifest_root" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -C "$manifest_root" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
+            fetch --depth 1 origin "$GITHUB_SHA"
+          git -C "$manifest_root" show "FETCH_HEAD:.oagin-engine-artifact-runs.json" \
+            > "$manifest_root/.oagin-engine-artifact-runs.json"
+          echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
+
       - name: Validate ten successful isolated engine run IDs
         id: read
         shell: bash
@@ -52,19 +65,11 @@ jobs:
           set -euo pipefail
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, pathlib, subprocess, sys
-          path = pathlib.Path(".oagin-engine-artifact-runs.json")
-          if path.is_file():
-              raw = path.read_text(encoding="utf-8")
-              print("Using checked-out artifact run manifest:", path, file=sys.stderr)
-          else:
-              revision = os.environ.get("GITHUB_SHA", "")
-              if not revision:
-                  raise SystemExit("GITHUB_SHA is unavailable and the artifact manifest is absent.")
-              raw = subprocess.check_output(
-                  ["git", "show", f"{revision}:.oagin-engine-artifact-runs.json"],
-                  text=True,
-              )
-              print("Recovered artifact run manifest from the checked-out Git commit.", file=sys.stderr)
+          path = pathlib.Path(os.environ["OAGIN_ARTIFACT_MANIFEST"])
+          if not path.is_file():
+              raise SystemExit(f"Artifact manifest was not fetched: {path}")
+          raw = path.read_text(encoding="utf-8")
+          print("Validated artifact run manifest from the exact workflow commit:", path, file=sys.stderr)
           data = json.loads(raw)
           keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3","fteqw","gzdoom","openjk")
           missing = [key for key in keys if not isinstance(data.get(key), int) or data[key] <= 0]
@@ -81,12 +86,54 @@ jobs:
     if: ${{ needs.select-artifacts.outputs.ready == 'true' }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx3g
     steps:
-      - name: Checkout complete source and Gradle LFS object
-        uses: actions/checkout@v4
-        with:
-          lfs: true
-          fetch-depth: 0
+      - name: Checkout source without downloading third-party GitHub Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+
+          if [[ ! -d .git ]]; then
+            if [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+              echo "Workspace is not empty and has no Git checkout; refusing destructive cleanup." >&2
+              exit 2
+            fi
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
+              clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          fi
+
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
+          trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
+          case "$GITHUB_REF" in
+            refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
+            *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
+          esac
+          git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
+          git sparse-checkout init --cone
+          git sparse-checkout set --cone \
+            app tests scripts tools gradle .github docs third_party \
+            gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
+            chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            gzdoom-touchcontrols oagin-touchcontrols
+          git clean -ffdx
+          export GIT_LFS_SKIP_SMUDGE=1
+          git checkout --force --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git reset --hard "$GITHUB_SHA"
+          git lfs install --local
+          git lfs fetch origin "$remote_ref"
+          git lfs checkout
+          test -s app/build.gradle
+          test -s tests/test_openjk_integration.py
+          test -s settings.gradle
+          echo "Checked out exact source commit $GITHUB_SHA without actions/checkout."
 
       - name: Inspect self-hosted packaging host
         shell: bash
@@ -96,10 +143,26 @@ jobs:
           id
           df -h "$GITHUB_WORKSPACE"
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+      - name: Select cached JDK 21 without setup-java action
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_root="$(dirname "$(dirname "$GITHUB_WORKSPACE")")"
+          tool_root="${RUNNER_TOOL_CACHE:-$work_root/_tool}"
+          java_bin=""
+          for candidate in "$tool_root"/Java_Temurin-Hotspot_jdk/21*/x64/bin/java; do
+            if [[ -x "$candidate" ]]; then java_bin="$candidate"; fi
+          done
+          if [[ -z "$java_bin" ]]; then
+            echo "Cached Temurin JDK 21 is missing from $tool_root; no network action fallback will be attempted." >&2
+            exit 2
+          fi
+          java_home="${java_bin%/bin/java}"
+          java_version="$("$java_bin" -version 2>&1 | sed -nE 's/.*version "([0-9]+).*/\1/p' | head -n1)"
+          [[ "$java_version" == 21 ]] || { echo "Expected JDK 21, found ${java_version:-unknown}" >&2; exit 2; }
+          echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+          echo "$java_home/bin" >> "$GITHUB_PATH"
+          echo "Using cached JDK 21 at $java_home"
 
       - name: Validate self-hosted system Python
         shell: bash
@@ -168,13 +231,12 @@ jobs:
             "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
-      - name: Restore the previously verified Xash3D runtime (legacy artifact)
-        uses: actions/download-artifact@v4
-        with:
-          name: OAgin-0.5.27-ARM64-build-diagnostics
-          run-id: 48264162000
-          github-token: ${{ github.token }}
-          path: previous-engine-runtimes
+      - name: Restore the previously verified Xash3D runtime through GitHub REST API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/restore_legacy_xash3d_artifact.py \
+            --run-id 48264162000 --destination previous-engine-runtimes
 
       - name: Prepare OpenJK and GZDoom Android host sources (no native compilation)
         shell: bash
@@ -397,28 +459,15 @@ jobs:
           print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
           PY
 
-      - name: Upload versioned APK artifact
-        # The Release upload below is authoritative; Actions artifact storage may be quota-limited.
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug
-          path: |
-            release-assets/${{ steps.release_asset.outputs.apk_name }}
-            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Publish versioned GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.release_asset.outputs.version_name }}
-          name: OAgin ${{ steps.release_asset.outputs.version_name }}
-          generate_release_notes: true
-          files: |
-            release-assets/${{ steps.release_asset.outputs.apk_name }}
-            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
-          fail_on_unmatched_files: true
-          make_latest: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # GitHub Release is the authoritative APK distribution location. The optional
+      # Actions ZIP artifact upload is omitted to avoid another downloaded action.
+      - name: Publish versioned GitHub Release through GitHub REST API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "v${{ steps.release_asset.outputs.version_name }}" \
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
+            --target "$GITHUB_SHA"

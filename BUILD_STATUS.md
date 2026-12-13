@@ -12,8 +12,10 @@
 
 - Python regression suite: **passed** on PR run [49097398769](https://github.com/Lacee5210/OAgin/actions/runs/49097398769) and main-branch run [49097514195](https://github.com/Lacee5210/OAgin/actions/runs/49097514195).
 - Standalone Java 21 compile/smoke harness for `OpenJkGameDataStager`: **passed** (four focused scenarios: complete subtree, root-level marker, case collision and traversal rejection).
-- Android Gradle/JVM test and APK assembly: **not yet run**. Package attempt [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) failed during runner setup because the self-hosted machine could not reach `codeload.github.com`; the retry [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) is queued. This occurred before checkout or Gradle and is not an application compile failure.
-- Eleven-engine checksum/provenance audit and 16 KB APK alignment remain pending because no new APK has been produced.
+- Android Gradle/JVM test and APK assembly: **not yet run**. Package attempts [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) and [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) failed during runner setup because the self-hosted machine could not download actions/checkout from codeload.github.com:443. The failure happened before source checkout or Gradle and is not an application compile failure.
+- A follow-up action-free packaging workflow is being introduced on branch [fix/actionless-apk-packaging-0.5.42](https://github.com/Lacee5210/OAgin/tree/fix/actionless-apk-packaging-0.5.42). It uses direct authenticated Git/LFS checkout, the cached Temurin JDK 21 and GitHub REST API helpers, avoiding third-party action archive downloads. This removes the observed codeload.github.com dependency; remaining SDK/source downloads are still checked by the build itself.
+- The package workflow restores the ten individually verified engine Release assets and the earlier checksum-attested Xash3D artifact; it does not invoke any native engine build script. New helper tests cover Xash3D hash/path validation, APK sidecar validation and the no-engine-rebuild workflow contract.
+- Eleven-engine checksum/provenance audit, Android Gradle/JVM tests and 16 KB APK alignment are still pending until the revised packaging workflow completes. No 0.5.42 APK has been produced yet.
 - Actual Jedi Outcast SP / Jedi Academy SP and MP gameplay on a physical Android device remains a separate validation step; CI cannot establish device gameplay.
 
 ---
