@@ -553,18 +553,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
             tmp = pathlib.Path(tmp)
             core = tmp / 'SDL_android.c'
             core.write_text(
-                '#define SDL_JAVA_PREFIX                               org_libsdl_app\\n'
-                'register_methods(env, "org/libsdl/app/SDLActivity", a, 1);\\n'
-                'register_methods(env, "org/libsdl/app/SDLInputConnection", a, 1);\\n'
-                'register_methods(env, "org/libsdl/app/SDLAudioManager", a, 1);\\n'
-                'register_methods(env, "org/libsdl/app/SDLControllerManager", a, 1);\\n',
+                '#define SDL_JAVA_PREFIX                               org_libsdl_app\n'
+                'register_methods(env, "org/libsdl/app/SDLActivity", a, 1);\n'
+                'register_methods(env, "org/libsdl/app/SDLInputConnection", a, 1);\n'
+                'register_methods(env, "org/libsdl/app/SDLAudioManager", a, 1);\n'
+                'register_methods(env, "org/libsdl/app/SDLControllerManager", a, 1);\n',
                 encoding='utf-8')
             hid = tmp / 'hid.cpp'
             hid.write_text(
-                '#define SDL_JAVA_PREFIX                                 org_libsdl_app\\n'
-                '#define HID_DEVICE_MANAGER_JAVA_INTERFACE(function) CONCAT1(SDL_JAVA_PREFIX, HIDDeviceManager, function)\\n'
-                'JNIEXPORT void JNICALL HID_DEVICE_MANAGER_JAVA_INTERFACE(HIDDeviceRegisterCallback)(JNIEnv*, jobject);\\n'
-                'JNIEXPORT void JNICALL HID_DEVICE_MANAGER_JAVA_INTERFACE(HIDDeviceReleaseCallback)(JNIEnv*, jobject);\\n',
+                '#define SDL_JAVA_PREFIX                                 org_libsdl_app\n'
+                '#define HID_DEVICE_MANAGER_JAVA_INTERFACE(function) CONCAT1(SDL_JAVA_PREFIX, HIDDeviceManager, function)\n'
+                'JNIEXPORT void JNICALL HID_DEVICE_MANAGER_JAVA_INTERFACE(HIDDeviceRegisterCallback)(JNIEnv*, jobject);\n'
+                'JNIEXPORT void JNICALL HID_DEVICE_MANAGER_JAVA_INTERFACE(HIDDeviceReleaseCallback)(JNIEnv*, jobject);\n',
                 encoding='utf-8')
             script = ROOT / 'tools/patch_openjk_sdl_jni.py'
             command = [
@@ -597,7 +597,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
             self.assertNotIn('org_libsdl_app', hid_output)
 
             unknown = tmp / 'unknown.c'
-            unknown.write_text('/* unknown SDL source */\\n', encoding='utf-8')
+            unknown.write_text('/* unknown SDL source */\n', encoding='utf-8')
             result = subprocess.run(
                 ['python3', str(script), '--source', str(unknown)],
                 capture_output=True, text=True,
