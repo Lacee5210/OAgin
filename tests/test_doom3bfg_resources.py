@@ -123,6 +123,24 @@ class Doom3BfgResourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ResourceFormatError, "overlaps the directory table"):
             self.inspect(data)
 
+    def test_file_symlink_is_rejected(self):
+        import os
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target = root / "target.resources"
+            target.write_bytes(make_container([]))
+            link = root / "link.resources"
+            try:
+                os.symlink(target, link)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is not supported on this host")
+            with self.assertRaisesRegex(ResourceFormatError, "symbolic links are not allowed"):
+                from tools.doom3bfg_resources import inspect_resource_file
+                inspect_resource_file(link)
+
     def test_empty_resource_directory_is_structurally_valid(self):
         data = make_container([])
         result = self.inspect(data)
