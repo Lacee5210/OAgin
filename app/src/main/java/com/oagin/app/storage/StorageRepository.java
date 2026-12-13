@@ -53,9 +53,9 @@ public final class StorageRepository {
         String rootId = DocumentsContract.getTreeDocumentId(tree);
         Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId);
         visitedDocumentIds.add(rootId);
-        // Keep the selected directory's own name. SAF paths are otherwise
-        // relative to the selected root, which discards "Jedi Academy" or
-        // "Jedi Knight II" and makes the shared assets0.pk3 signature ambiguous.
+        // Preserve the selected root name only as a relative-path prefix so
+        // sibling archives can be grouped together. Jedi title identification
+        // is performed from the embedded PK3 product-id entry, never this name.
         String rootName = readDocumentDisplayName(root);
         walk(tree, root, rootName, 0, result, visitedDocumentIds);
         return result;

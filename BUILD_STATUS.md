@@ -1,3 +1,28 @@
+# OAgin 0.5.40 — Folder-independent Jedi game identification
+
+## Detection contract
+
+Jedi titles are identified from the original product-id bytes embedded in their PK3 archives; the selected directory name is not used as a title signal.
+
+- Jedi Outcast: byte-exact 165-byte retail product ID in `assets0.pk3`.
+- Jedi Academy: byte-exact 165-byte retail product ID in `assets2.pk3`, with sibling `assets0.pk3` present in that same data directory.
+- Jedi Academy SP and MP are listed for the same verified data set.
+- Unknown or modified product IDs, wrong archive placement, conflicting identifiers, missing required Academy base data or unreadable archives produce an ambiguous result rather than a guessed title.
+
+The detector reads the ZIP central directory and only the small `productid.txt` entry; it does not unpack the game PK3s. The OpenJK launch staging code maps sibling PK3 files into the private `base/` directory regardless of the source directory's name. OpenJK performs its own product ID and archive validation again at launch.
+
+## Version and verification
+
+- Android package version: **0.5.40** (versionCode 48).
+- Retains the verified OpenJK ARM64 SP/MP runtime and the other engine payloads.
+- Added unit tests for ZIP entry reads, exact retail product-id hashes, arbitrary directory names, wrong/mixed identifiers and incomplete installs.
+- Android Gradle unit tests are run in the package workflow before APK assembly.
+- Physical-device SAF import and launch tests remain required.
+
+---
+
+---
+
 # OAgin 0.5.39 — Jedi game-data detection and folder-scan repair
 
 ## Root cause and correction

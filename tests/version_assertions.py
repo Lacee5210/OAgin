@@ -9,6 +9,6 @@ def assert_app_version_contract(test_case, gradle_text: str) -> None:
     name = re.search(r"""(?m)^\s*versionName\s+['"]([0-9]+\.[0-9]+\.[0-9]+)['"]""", gradle_text)
     test_case.assertIsNotNone(code, "app/build.gradle must declare versionCode")
     test_case.assertIsNotNone(name, "app/build.gradle must declare a semantic versionName")
-    test_case.assertGreaterEqual(int(code.group(1)), 47, "Android versionCode must not regress")
+    test_case.assertGreaterEqual(int(code.group(1)), 48, "Android versionCode must not regress")
     version = tuple(int(part) for part in name.group(1).split("."))
-    test_case.assertGreaterEqual(version, (0, 5, 39), "Android versionName must not regress below 0.5.39")
+    test_case.assertGreaterEqual(version, (0, 5, 40), "Android versionName must not regress below 0.5.40")

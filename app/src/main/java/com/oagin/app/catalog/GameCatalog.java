@@ -79,8 +79,19 @@ public final class GameCatalog {
     }
 
     public static List<GameDetectionResult> detectDetailed(List<StorageRepository.FileEntry> files) {
+        return detectDetailed(files, JediGameDataInspector.uninspected(files));
+    }
+
+    public static List<GameDetectionResult> detectDetailed(List<StorageRepository.FileEntry> files,
+                                                             JediGameDataInspector.Result jediResult) {
+        if (jediResult == null) jediResult = JediGameDataInspector.uninspected(files);
         List<GameDetectionResult> results = new ArrayList<>();
         for (GameDefinition game : GAMES) {
+            if (isJediGame(game.id)) {
+                results.add(new GameDetectionResult(game, jediResult.statusFor(game.id),
+                        jediResult.matchesFor(game.id), jediResult.noteFor(game.id)));
+                continue;
+            }
             List<String> matches = new ArrayList<>();
             boolean ambiguous = false;
             for (StorageRepository.FileEntry file : files) {
@@ -100,33 +111,9 @@ public final class GameCatalog {
                     }
                     continue;
                 }
-                boolean signatureMatch = game.matches(file.relativePath, file.name);
-                boolean jediAssetsCandidate = "assets0.pk3".equalsIgnoreCase(file.name)
-                        || path.endsWith("/assets0.pk3");
-                if ("jko".equals(game.id)) {
-                    boolean outcastContext = hasJediTitleContext(path, "outcast", "jko", "jk2",
-                            "jedioutcast", "jediknightii", "jediknight2");
-                    if (!outcastContext) {
-                        if (signatureMatch || jediAssetsCandidate) ambiguous = true;
-                        continue;
-                    }
-                }
-                if ("jka".equals(game.id) || "jka-mp".equals(game.id)) {
-                    boolean academyContext = hasJediTitleContext(path, "academy", "jka",
-                            "jediacademy", "jediknightacademy", "jediknightjediacademy");
-                    if (!academyContext) {
-                        if (signatureMatch || jediAssetsCandidate) ambiguous = true;
-                        continue;
-                    }
-                }
-                if (signatureMatch) {
+                if (game.matches(file.relativePath, file.name)) {
                     String found = file.relativePath == null || file.relativePath.isEmpty() ? file.name : file.relativePath;
                     if (!matches.contains(found)) matches.add(found);
-                } else if (("jko".equals(game.id) || "jka".equals(game.id) || "jka-mp".equals(game.id))
-                        && jediAssetsCandidate) {
-                    // The marker exists but was selected without its base/ path;
-                    // retain an actionable AMBIGUOUS result instead of NOT_IMPORTED.
-                    ambiguous = true;
                 }
             }
             GameDetectionResult.Status status = !matches.isEmpty()
@@ -141,16 +128,8 @@ public final class GameCatalog {
     }
 
 
-    private static boolean hasJediTitleContext(String path, String... candidates) {
-        if (path == null || path.isEmpty()) return false;
-        String[] segments = path.split("/");
-        for (String segment : segments) {
-            String normalized = segment.replaceAll("[^a-z0-9]", "");
-            for (String candidate : candidates) {
-                if (candidate.equals(normalized) || normalized.contains(candidate)) return true;
-            }
-        }
-        return false;
+    private static boolean isJediGame(String gameId) {
+        return "jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId);
     }
 
     private static boolean hasPathSegmentContext(String path, String... candidates) {
@@ -164,23 +143,25 @@ public final class GameCatalog {
     }
 
     private static String ambiguityNote(String gameId) {
-        if ("jko".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId)) {
-            return "assets0.pk3 was found, but Outcast and Academy share this filename. Select the parent game folder named 'Jedi Knight II'/'Outcast' or 'Jedi Academy' (not only the base folder or individual file) so OAgin can identify the title.";
-        }
         if ("quake1-rogue".equals(gameId) || "quake2-rogue".equals(gameId)) {
             return "The 'rogue/pak0.pak' signature is shared by Quake I: Dissolution of Eternity and Quake II: Ground Zero. Keep it beneath a clearly named 'Quake' or 'Quake II' parent folder.";
         }
         return "Matching asset filename found, but the game identity is ambiguous. Add a parent folder that identifies the game.";
     }
 
-    /** Backwards-compatible convenience map used by the library UI. */
-    public static Map<String, String> detect(List<StorageRepository.FileEntry> files) {
+    /** Build the library's detected-game map from the exact detailed scan result. */
+    public static Map<String, String> detectFromResults(List<GameDetectionResult> results) {
         Map<String, String> found = new LinkedHashMap<>();
-        for (GameDetectionResult result : detectDetailed(files)) {
+        for (GameDetectionResult result : results) {
             if (result.isDetected() && !result.matchedFiles.isEmpty()) {
                 found.put(result.game.id, result.matchedFiles.get(0));
             }
         }
         return found;
+    }
+
+    /** Backwards-compatible convenience map used by callers without content access. */
+    public static Map<String, String> detect(List<StorageRepository.FileEntry> files) {
+        return detectFromResults(detectDetailed(files));
     }
 }

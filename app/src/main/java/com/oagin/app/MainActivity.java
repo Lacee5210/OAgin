@@ -26,6 +26,7 @@ import android.widget.Toast;
 
 import com.oagin.app.catalog.GameCatalog;
 import com.oagin.app.catalog.GameDefinition;
+import com.oagin.app.catalog.JediGameDataInspector;
 import com.oagin.app.catalog.GameDetectionResult;
 import com.oagin.app.engine.EngineAdapter;
 import com.oagin.app.engine.EngineDescriptor;
@@ -115,6 +116,7 @@ public class MainActivity extends Activity {
     private Map<String, GameDetectionResult> detectionResults = Collections.emptyMap();
     private List<StorageRepository.FileEntry> scannedFiles = new ArrayList<>();
     private String libraryScanError;
+    private String libraryDetectionWarning;
     private int scannedRegularFileCount;
     private int scannedDirectoryCount;
     private int manualFileCount;
@@ -277,6 +279,12 @@ public class MainActivity extends Activity {
                     + " folders" + (manualFileCount > 0 ? " · " + manualFileCount + " manual file reference(s)" : "") + ".";
         }
         status.addView(text(folderDetails, 12, libraryScanError == null ? MUTED : RED, false));
+        if (libraryDetectionWarning != null && !libraryDetectionWarning.isEmpty()) {
+            TextView detectionWarning = text(libraryDetectionWarning, 10, ORANGE, false);
+            LinearLayout.LayoutParams warningLp = new LinearLayout.LayoutParams(-1, -2);
+            warningLp.topMargin = dp(5);
+            status.addView(detectionWarning, warningLp);
+        }
         Button scan = button("SCAN LIBRARY", false);
         scan.setOnClickListener(v -> refreshLibrary(true));
         LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(-1, dp(42));
@@ -1270,35 +1278,38 @@ public class MainActivity extends Activity {
             return;
         }
         String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
-        String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
-        if (sourcePrefix == null) {
-            toast("The detected Jedi package must be directly inside the game's base/ directory.");
+        if (sourcePath == null || !sourcePath.substring(sourcePath.lastIndexOf('/') + 1)
+                .equalsIgnoreCase("assets0.pk3")) {
+            toast("The detected Jedi game-data marker is not the required assets0.pk3 archive.");
             return;
         }
+        // Keep only files that are siblings of the detected assets0.pk3. The source
+        // directory may have any name; OAgin maps those files into OpenJK's required
+        // private base/ directory instead of requiring a source folder named "base".
+        int sourceSlash = sourcePath.lastIndexOf('/');
+        String sourceDirectory = sourceSlash < 0 ? "" : sourcePath.substring(0, sourceSlash);
 
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (StorageRepository.FileEntry entry : scannedFiles) {
             if (entry == null || entry.directory || entry.uri == null) continue;
             String relative = normalizeGamePath(entry.relativePath, entry.name);
-            if (relative == null || !relative.startsWith(sourcePrefix)) continue;
-            String suffix = relative.substring(sourcePrefix.length());
-            String[] parts = suffix.split("/", -1);
-            if (parts.length < 2 || !"base".equalsIgnoreCase(parts[0])) continue;
-            boolean unsafe = false;
-            for (String part : parts) {
-                if (part.isEmpty() || ".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) unsafe = true;
-            }
-            if (unsafe) continue;
-            StringBuilder safeSuffix = new StringBuilder("base");
-            for (int i = 1; i < parts.length; i++) safeSuffix.append('/').append(parts[i]);
-            String stagedPath = "game-incoming/" + safeSuffix;
-            if (seen.add(stagedPath)) {
+            if (relative == null) continue;
+            int slash = relative.lastIndexOf('/');
+            String entryDirectory = slash < 0 ? "" : relative.substring(0, slash);
+            if (!sourceDirectory.equalsIgnoreCase(entryDirectory)) continue;
+            String fileName = slash < 0 ? relative : relative.substring(slash + 1);
+            if (fileName.isEmpty() || ".".equals(fileName) || "..".equals(fileName)
+                    || fileName.indexOf(':') >= 0 || fileName.indexOf('/') >= 0) continue;
+            String targetName = fileName.matches("(?i)assets[0-9]+\\.pk3")
+                    ? fileName.toLowerCase(java.util.Locale.ROOT) : fileName;
+            String stagedPath = "game-incoming/base/" + targetName;
+            if (seen.add(stagedPath.toLowerCase(java.util.Locale.ROOT))) {
                 stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
             }
         }
         if (!seen.contains("game-incoming/base/assets0.pk3")) {
-            toast("The required base/assets0.pk3 could not be included in the private staging set.");
+            toast("The required assets0.pk3 could not be included from the detected data directory.");
             return;
         }
 
@@ -2351,11 +2362,19 @@ public class MainActivity extends Activity {
                 if (file.directory) directories++;
                 else regularFiles++;
             }
-            List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files);
-            Map<String, String> detected = GameCatalog.detect(files);
+
+            // Read the PK3 central directories, not the containing folder names.
+            // The original 165-byte retail product-id key is validated inside
+            // assets0.pk3 (Outcast) or assets2.pk3 (Academy), not inferred from a folder name.
+            // This ZIP inspection stays on the existing background executor.
+            JediGameDataInspector.Result jediResult =
+                    JediGameDataInspector.inspect(getContentResolver(), files);
+            List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
+            Map<String, String> detected = GameCatalog.detectFromResults(detailed);
             Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
             for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
             final String resultScanError = scanError;
+            final String resultDetectionWarning = jediResult.warningSummary();
             final int resultRegularFiles = regularFiles;
             final int resultDirectories = directories;
             final int resultManualFiles = manualFiles.size();
@@ -2364,6 +2383,7 @@ public class MainActivity extends Activity {
                 detectedGames = detected;
                 detectionResults = byId;
                 libraryScanError = resultScanError;
+                libraryDetectionWarning = resultDetectionWarning;
                 scannedRegularFileCount = resultRegularFiles;
                 scannedDirectoryCount = resultDirectories;
                 manualFileCount = resultManualFiles;
@@ -2373,6 +2393,9 @@ public class MainActivity extends Activity {
                             ? "Scan complete: " + detectedGames.size() + " game data set(s) detected from "
                                     + resultRegularFiles + " files."
                             : "Folder scan failed: " + resultScanError;
+                    if (resultDetectionWarning != null && !resultDetectionWarning.isEmpty()) {
+                        message += " " + resultDetectionWarning;
+                    }
                     toast(message);
                 }
             });
