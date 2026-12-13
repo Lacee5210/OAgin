@@ -43,12 +43,10 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn("jobs_by_run = {}", selector)
         self.assertIn("record-engine-run:", workflow)
         self.assertIn("needs: [select-engines, build-engine]", workflow)
-        updater = (ROOT / "scripts/update_engine_artifact_run.py").read_text(encoding="utf-8")
-        self.assertIn("data[key] = args.run_id", updater)
+        self.assertIn("Record the successful per-engine Release asset", workflow)
         self.assertIn('"openq4": "openq4"', selector)
         updater = (ROOT / "scripts/update_engine_artifact_run.py").read_text(encoding="utf-8")
         self.assertIn("data[key] = args.run_id", updater)
-        self.assertIn("Record successful engine artifact run ID", workflow)
 
 
 if __name__ == "__main__":

@@ -94,7 +94,7 @@ class WindowsArm64BuildSystemTests(unittest.TestCase):
             "build_openjk_android.sh", "build_chocolate_doom_android_arm64.sh",
             "build_uhexen2_android_arm64.sh", "build_serioussam_android_arm64.sh",
             "build_quakespasm_android_arm64.sh", "build_ioquake3_android_arm64.sh",
-            "build_dhewm3_android_arm64.sh", "tools/build_yamagi_android_arm64.sh", "build_openq4_android_arm64.sh", "build_openq4_android_arm64.sh",
+            "build_dhewm3_android_arm64.sh", "tools/build_yamagi_android_arm64.sh", "build_openq4_android_arm64.sh",
         ):
             self.assertIn(engine_script, aggregate)
 

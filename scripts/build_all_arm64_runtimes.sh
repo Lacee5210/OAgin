@@ -106,7 +106,7 @@ export ANDROID_NDK_HOME="$NDK_OPENJK"
 export ANDROID_NDK_ROOT="$NDK_OPENJK"
 bash tools/build_yamagi_android_arm64.sh
 
-printf '\\n[12/12] openQ4 / Quake 4 Android ARM64 build (SDL3/GLES3, NDK r30)\\n'
+printf '\n[12/12] openQ4 / Quake 4 Android ARM64 build (SDL3/GLES3, NDK r30)\n'
 export ANDROID_NDK_HOME="$NDK_OPENQ4"
 export ANDROID_NDK_ROOT="$NDK_OPENQ4"
 bash scripts/build_openq4_android_arm64.sh
@@ -146,5 +146,5 @@ python3 scripts/verify_quakespasm_apk.py app/build/outputs/apk/debug/app-debug.a
 python3 scripts/verify_ioquake3_apk.py app/build/outputs/apk/debug/app-debug.apk --readelf "$READELF_OPENJK"
 python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF_OPENJK"
 
-echo "PASS: all eleven ARM64 runtimes built, independently verified, collision-free and packaged."
+echo "PASS: all twelve ARM64 runtimes built, independently verified, collision-free and packaged."
 echo "PENDING: physical-device testing remains required for renderer, audio, controls and suspend/resume."
