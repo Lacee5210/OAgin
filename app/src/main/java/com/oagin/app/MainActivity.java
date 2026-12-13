@@ -2530,7 +2530,21 @@ public class MainActivity extends Activity {
             toast("The selected game is no longer available.");
             return;
         }
-        EngineAdapter engine = EngineRegistry.get(game.engineId);
+        // Honour the selected Mods-tab profile when it belongs to this game and its engine
+        // is explicitly supported by the catalogue. Otherwise use the catalogue's primary engine.
+        EngineAdapter engine = null;
+        JSONObject preferredProfile = null;
+        if (selectedProfileId != null) {
+            JSONObject selected = mods.profile(selectedProfileId);
+            if (selected != null && game.id.equals(selected.optString("gameId"))) {
+                EngineAdapter candidate = EngineRegistry.get(selected.optString("engineId", ""));
+                if (candidate != null && game.supportsEngine(candidate.id()) && candidate.supportsGame(game.id)) {
+                    engine = candidate;
+                    preferredProfile = selected;
+                }
+            }
+        }
+        if (engine == null) engine = EngineRegistry.get(game.engineId);
         if (engine == null) {
             toast("No Android engine is registered for this game.");
             return;
@@ -2552,8 +2566,8 @@ public class MainActivity extends Activity {
             return;
         }
 
-        JSONObject profile = null;
-        if (selectedProfileId != null) {
+        JSONObject profile = preferredProfile;
+        if (profile == null && selectedProfileId != null) {
             JSONObject selected = mods.profile(selectedProfileId);
             if (selected != null
                     && game.id.equals(selected.optString("gameId"))
