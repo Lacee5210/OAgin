@@ -9,6 +9,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -47,11 +50,39 @@ public final class Quake4LaunchPlan {
         File user = new File(session, "user-data").getCanonicalFile();
         requireInside(session, user, "profile user-data");
 
-        List<File> packages = new ArrayList<>();
+        Map<String, File> allArchives = new TreeMap<>();
         for (String name : Quake4RuntimeSpec.REQUIRED_RETAIL_PACKAGES) {
             File archive = child(base, name);
             if (!archive.isFile() || !archive.canRead() || archive.length() < 64 || archive.length() > 4L * 1024 * 1024 * 1024) {
                 throw new IOException("Required Quake 4 retail package is missing, unreadable or invalid in size: " + name);
+            }
+            allArchives.put(name.toLowerCase(Locale.ROOT), archive);
+        }
+
+        // Preserve localization packs, multiplayer add-ons, post-release pak files and
+        // game*.pk4 packages. openQ4 may need these even though only pak001..pak022
+        // are the mandatory base-game set.
+        File[] discoveredArchives = base.listFiles((directory, name) ->
+                name.toLowerCase(Locale.ROOT).endsWith(".pk4"));
+        if (discoveredArchives == null) throw new IOException("Could not enumerate Quake 4 q4base PK4 archives.");
+        for (File candidate : discoveredArchives) {
+            String name = candidate.getName();
+            if (name.isEmpty() || name.contains("/") || name.contains("\\\\")
+                    || ".".equals(name) || "..".equals(name)) {
+                throw new IOException("Quake 4 q4base contains an unsafe PK4 filename.");
+            }
+            File archive = child(base, name);
+            allArchives.putIfAbsent(name.toLowerCase(Locale.ROOT), archive);
+            if (allArchives.size() > Quake4RuntimeSpec.MAX_RETAIL_PACKAGES) {
+                throw new IOException("Quake 4 q4base contains too many PK4 archives.");
+            }
+        }
+
+        List<File> packages = new ArrayList<>();
+        for (Map.Entry<String, File> item : allArchives.entrySet()) {
+            File archive = item.getValue();
+            if (!archive.isFile() || !archive.canRead() || archive.length() < 64 || archive.length() > 4L * 1024 * 1024 * 1024) {
+                throw new IOException("Quake 4 PK4 archive is missing, unreadable or invalid in size: " + archive.getName());
             }
             validatePk4(archive);
             packages.add(archive);
