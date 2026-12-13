@@ -27,7 +27,7 @@ The implementation does not change or rebuild native engine libraries. The exist
 - Python regression suite: **292 tests passed, 2 skipped** in PR workflow run [49112950779](https://github.com/Lacee5210/OAgin/actions/runs/49112950779).
 - Shell script syntax checks: passed in the same workflow.
 - Gradle/JVM unit tests: pending the ARM64 package workflow.
-- Android ARM64 APK packaging and package verification: in progress in workflow [49112194602](https://github.com/Lacee5210/OAgin/actions/runs/49112194602).
+- Android ARM64 APK packaging and package verification: in progress in workflow [49112950768](https://github.com/Lacee5210/OAgin/actions/runs/49112950768).
 - Physical-device install, game launch, native gameplay and crash-capture validation: pending; no device verification is claimed.
 
 A native failure before OpenJK's filesystem/console logger initializes may not produce `qconsole.log`, but the OAgin process file still records the last validated Android-side startup stage.
