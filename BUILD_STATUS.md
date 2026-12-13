@@ -1,3 +1,24 @@
+# OAgin 0.5.41 — Game-mode launch gating and Android startup diagnostics
+
+## Reported defects addressed
+
+- Added a separate **Jedi Knight II: Jedi Outcast Multiplayer** catalogue entry. The existing byte-exact Outcast retail product ID in `assets0.pk3` also marks this entry as DATA FOUND, regardless of the parent folder name.
+- The current Android OpenJK binary set does not include a Jedi Outcast multiplayer client. The new entry therefore uses a metadata-only descriptor, is clearly marked catalogue-only, and never offers PLAY. No unsupported native game mode is claimed to work.
+- The PLAY gate now checks `EngineAdapter.supportsGame(game.id)` as well as native-package readiness and data detection. Unsupported game/mode combinations are blocked before profile creation or Activity launch.
+- Direct launch now honours a currently selected profile when its engine is an allowed option for the selected game; otherwise it falls back to the catalogue's primary engine.
+- Launch hand-off exceptions are logged under `OAgin.Launch` and displayed in a failure dialog rather than a short toast. Success copy now states that Android accepted the Activity request; it no longer claims the native game has started.
+- OpenJK's launch gate/SDL host and ioquake3's SDL Activity record library selection, SDL library-load state, process/lifecycle events and native Activity hand-off under `OAgin.OpenJK` and `OAgin.ioquake3`.
+
+## Runtime and validation boundary
+
+- FTEQW, OpenJK and GZDoom native libraries are reused from their individually verified, checksum-protected GitHub Release assets. They are **not rebuilt** for this application-source update.
+- Android package version: **0.5.41** (versionCode 49).
+- Native ELF/provenance checks prove that the packaged libraries meet the static ARM64 inventory and alignment contract; they do not prove that every engine starts successfully on a physical Android device.
+- SDL/native process crashes that happen after Android accepts `startActivity()` cannot be caught by the launcher process. The new log tags make the failing stage identifiable; device-side launch and gameplay smoke tests remain required.
+- The combined APK is not considered delivered until the package workflow passes its app/JVM tests, runtime-matrix audit, APK signature/content checks and versioned Release publication.
+
+---
+
 # OAgin 0.5.40 — Folder-independent Jedi game identification
 
 ## Detection contract
