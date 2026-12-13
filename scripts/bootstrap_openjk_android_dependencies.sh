@@ -116,6 +116,8 @@ $PYTHON "$ROOT/tools/import_openjk_sdl_java.py" --source "$SDL_JAVA_SRC" --desti
 # The importer replaces SDLActivity.java from upstream on each clean package build.
 # Reapply the OpenJK startup diagnostics after that replacement, before javac runs.
 $PYTHON "$ROOT/tools/patch_openjk_sdl_diagnostics.py" --activity "$ROOT/openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java"
+# Reapply the shared 16:9 contain viewport after the pinned SDL import as well.
+$PYTHON "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$ROOT/openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java"
 
 $PYTHON - "$SDL_DIR" "$GL4ES_DIR" "$DEPS_LOCK" "$PROVENANCE" <<'PY'
 import json, pathlib, subprocess, sys
