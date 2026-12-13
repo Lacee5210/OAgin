@@ -18,7 +18,7 @@ For each OpenJK game/profile:
     │       └── ...
     └── openjk-home/<gameId>/base/qconsole.log
 
-- `oagin-process.log` records timestamped events from the OAgin app process and the isolated `:openjk` Android process.
+- `oagin-process.log` records timestamped events from the OAgin app process and the isolated `:openjk` Android process, including each imported file's relative path, byte size and SHA-256 digest.
 - Writers coordinate through a file lock. The current log is capped at 2 MiB and one previous log is retained.
 - OpenJK's native `logfile 2` option enables flush-after-each-print output in `qconsole.log`.
 - Logging is kept outside `base/`; it does not overwrite or alter imported commercial game data.
