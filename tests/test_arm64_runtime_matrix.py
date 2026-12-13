@@ -83,14 +83,17 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
-                for manifest in (
-                    'fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json',
-                    'gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json',
-                    'xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
-                    'openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json',
-                ):
-                    self.assertIn(f'restore_previous_runtime {manifest}', source)
+                # Only Xash3D is still taken from the older diagnostic bundle.
+                # All other engines are restored from independent, checksummed per-engine assets.
+                self.assertIn(
+                    'restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                    source,
+                )
+                for module in ('fteqw-runtime', 'gzdoom-runtime', 'openjk-runtime'):
+                    self.assertNotIn(f'restore_previous_runtime {module} ', source)
+                self.assertIn('scripts/download_engine_release_artifact.py', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
+        self.assertIn('Restore ten independently built ARM64 engine artifacts', package_workflow)
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
