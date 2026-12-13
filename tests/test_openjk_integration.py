@@ -82,6 +82,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('archive mods are disabled', plan)
         self.assertIn('validatePk3(assets0)', plan)
 
+    def test_openjk_game_data_stager_preserves_the_complete_detected_parent_tree(self):
+        main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        helper = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkGameDataStager.java').read_text()
+        java_test = (ROOT / 'app/src/test/java/com/oagin/app/engine/openjk/OpenJkGameDataStagerTest.java').read_text()
+        self.assertIn('OpenJkGameDataStager.selectFiles(sourcePath, sourceFiles)', main)
+        self.assertIn('DESTINATION_ROOT = "game-incoming/base/"', helper)
+        self.assertIn('startsWithIgnoreCase(candidatePath, sourcePrefix)', helper)
+        self.assertIn('Textures/Custom/extra.pk3', java_test)
+        self.assertIn('Custom Jedi Install/GameData/assets0.pk3', java_test)
+        self.assertNotIn('!sourceDirectory.equalsIgnoreCase(entryDirectory)', main)
+
     def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)

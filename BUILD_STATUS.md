@@ -1,3 +1,21 @@
+# OAgin 0.5.42 — Restore complete Jedi game-data staging
+
+## Regression diagnosis and correction
+
+- The 0.5.40 folder-independent Jedi importer selected only files whose immediate parent exactly matched the directory containing the detected `assets0.pk3`. This differed from the previous importer, which retained the complete subtree below the game's `base/` directory, and could omit nested game-data files.
+- Added `OpenJkGameDataStager`: it selects the complete subtree below the detected `assets0.pk3` parent (regardless of that directory's name) and maps the preserved relative paths into OAgin's private `game-incoming/base/` directory.
+- The staging contract still requires the primary `assets0.pk3`, rejects traversal/control-character paths and case-colliding destination paths, and retains the existing PK3 validation in `OpenJkLaunchPlan`.
+- Added JVM regression tests for ordinary `base/` layouts, arbitrary source-folder names, nested files, case-insensitive source matching, path traversal, duplicate paths and a missing primary package.
+- This is an app-side staging correction. The OpenJK native C/C++ source and its attested ARM64 libraries are unchanged; the combined APK packaging workflow restores all eleven previously verified per-engine runtimes and does not rebuild them.
+
+## Validation
+
+- Repository regression and Android JVM validation: pending CI.
+- APK assembly, eleven-engine checksum/provenance audit and 16 KB alignment: pending CI.
+- Actual Jedi Outcast SP / Jedi Academy SP and MP gameplay on a physical Android device remains a separate validation step; CI cannot establish device gameplay.
+
+---
+
 # OAgin 0.5.41 — Game-mode launch gating and Android startup diagnostics
 
 ## Reported defects addressed
