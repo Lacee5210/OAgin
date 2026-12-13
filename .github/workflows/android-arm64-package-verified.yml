@@ -63,7 +63,7 @@ jobs:
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
 
-      - name: Validate ten successful isolated engine run IDs
+      - name: Validate eleven successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -86,6 +86,7 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "quake4": "quake4",
           }
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
@@ -198,7 +199,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git clean -ffdx
           export GIT_LFS_SKIP_SMUDGE=1
@@ -324,7 +325,7 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore ten independently built ARM64 engine artifacts
+      - name: Restore eleven independently built ARM64 engine artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
