@@ -1,3 +1,3 @@
 engine=openq4
-reason=integrate-openq4-android-arm64-runtime-as-independent-motor-build
-revision=15
+reason=retry-openq4-native-arm64-build-after-12-engine-regression-and-host-toolchain-fixes
+revision=16
