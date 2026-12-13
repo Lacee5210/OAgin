@@ -11,7 +11,6 @@
 - Combined package workflow [49141823570](https://github.com/Lacee5210/OAgin/actions/runs/49141823570) completed successfully. It restored the eleven independent native runtimes without recompiling the other ten engines, verified all 48 ARM64 libraries and their SHA-256 provenance, confirmed 16 KB alignment, and verified the two relocated HID JNI exports in packaged `libOJK2.so`.
 - Physical-device test: pending. The native entry points are now present in the APK, but launch to the Jedi game menu/gameplay still needs on-device confirmation.
 - First isolated attempt (workflow 49139581663) stopped before compilation due to six unrelated source-archive SHA-256 mismatches. The workflow now explicitly fetches, materializes and fsck-verifies Git LFS objects; the follow-up run confirmed LFS integrity.
-- Physical-device test: pending. A successful native build still does not prove that the Jedi titles reach their menus or gameplay on the target HONOR device.
 
 ---
 
