@@ -34,6 +34,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
         plan = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4LaunchPlan.java")
         self.assertIn("for (int i = 1; i <= 22; i++)", spec)
+        self.assertIn("MAX_RETAIL_PACKAGES = 128", spec)
         self.assertIn('"pak001.pk4"', plan)
         self.assertIn("REQUIRED_RETAIL_PACKAGES", plan)
         self.assertIn("External Quake 4 mods are disabled", plan)
@@ -45,6 +46,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("MAX_RETAIL_PACKAGES", plan)
         self.assertIn("name.toLowerCase(Locale.ROOT).endsWith(\".pk4\")", plan)
         self.assertIn('endsWith(".pk4")', activity)
+        self.assertIn('localization zpak files', activity)
         self.assertIn('".."', plan)
 
     def test_quake4_uses_private_profile_staging_and_separate_sp_mp_launch_modes(self):
