@@ -3,7 +3,7 @@
 ## OpenJK diagnostics and log export
 
 - Creates a per-profile `oagin-process.log` beside `game-incoming/base/` for Jedi Outcast and Jedi Academy.
-- Records library scans, title detection, first import/reuse decisions, game-data staging, PK3 validation, Android launch hand-off, launch failures and stack traces.
+- Records library scans, title detection, first import/reuse decisions, each imported file's relative path/size/SHA-256, game-data staging, PK3 validation, Android launch hand-off, launch failures and stack traces.
 - Shares the same log between the app process and the isolated OpenJK process using an inter-process file lock.
 - Rotates the current process log at 2 MiB and retains one previous log.
 - Enables OpenJK native `qconsole.log` output with `+set logfile 2`, flushing each console print.
