@@ -36,6 +36,12 @@ Its HID_DEVICE_MANAGER_JAVA_INTERFACE macro therefore exported Java_org_libsdl_a
 - Extend the final APK verifier to inspect libOJK2.so's dynamic symbol table and require both relocated HIDDeviceManager JNI exports, rejecting the stale org.libsdl.app callbacks.
 - Update the OpenJK/SDL namespace documentation and increment the app package version to 0.5.47 / versionCode 55.
 
+## Isolated build preflight finding
+
+The first isolated OpenJK workflow attempt (run 49139581663, job 151161482380) stopped before native compilation in the repository regression gate. Six checks reported SHA-256 mismatches or missing source archives for unrelated engines (uHexen2, Chocolate Doom, dhewm3, ioquake3 and Yamagi). The OpenJK-specific HID JNI regression itself passed in the same suite. This was not an OpenJK compiler error and no engine binary was produced by that attempt.
+
+The passing general Python workflow explicitly fetched Git LFS objects for the exact branch ref and ran git lfs checkout. The isolated engine workflow previously relied on actions/checkout with implicit LFS smudging. The latter produced non-matching upstream source archive bytes on the persistent runner. The isolated workflow now disables implicit smudging and explicitly fetches, materializes, fsck-verifies and checks every tracked LFS path for leftover pointer content before running tests. A regression test requires this LFS integrity gate to remain in the per-engine workflow.
+
 ## Native build isolation
 
 The HID callback is compiled into OpenJK's SDL native library. Therefore this correction requires a new OpenJK ARM64 native build and a new attested OpenJK runtime bundle.
