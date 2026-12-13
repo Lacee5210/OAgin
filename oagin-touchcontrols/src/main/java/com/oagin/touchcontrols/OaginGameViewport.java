@@ -43,8 +43,8 @@ public final class OaginGameViewport extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int measuredWidth = resolveSize(getSuggestedMinimumWidth(), widthMeasureSpec);
-        int measuredHeight = resolveSize(getSuggestedMinimumHeight(), heightMeasureSpec);
+        int measuredWidth = getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec);
+        int measuredHeight = getDefaultSize(getSuggestedMinimumHeight(), heightMeasureSpec);
         int availableWidth = Math.max(0, measuredWidth - getPaddingLeft() - getPaddingRight());
         int availableHeight = Math.max(0, measuredHeight - getPaddingTop() - getPaddingBottom());
 
