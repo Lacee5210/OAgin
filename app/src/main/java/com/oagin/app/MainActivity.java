@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.os.Build;
+import android.provider.Settings;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -67,6 +68,8 @@ import com.oagin.app.mods.ModRepository;
 import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
+import com.oagin.app.storage.OAginLogger;
+import com.oagin.app.storage.OAginPublicStorage;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -126,9 +129,12 @@ public class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private StorageRepository storage;
     private ModRepository mods;
+    private boolean sharedStorageReady;
+    private boolean sharedStoragePromptShown;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        OAginLogger.initialize(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -155,7 +161,77 @@ public class MainActivity extends Activity {
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
         buildShell();
-        refreshLibrary(false);
+        promptForOaginSharedStorageAccess();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (!OAginPublicStorage.hasAccess(this)) {
+            if (sharedStorageReady) {
+                OAginLogger.warn("SHARED_STORAGE_PERMISSION_REVOKED",
+                        "Shared OAgin folder access is no longer available.");
+            }
+            sharedStorageReady = false;
+        } else {
+            try {
+                java.io.File sharedRoot = OAginPublicStorage.ensureCreated(this);
+                if (!sharedStorageReady) {
+                    sharedStorageReady = true;
+                    OAginLogger.onSharedStorageReady(this);
+                    OAginLogger.info("SHARED_STORAGE_INITIALIZED",
+                            "path=" + sharedRoot.getAbsolutePath());
+                    if ("settings".equals(currentTab) && content != null) renderTab();
+                }
+            } catch (IOException failure) {
+                sharedStorageReady = false;
+                OAginLogger.error("SHARED_STORAGE_SETUP_FAILED", failure.getMessage(), failure);
+            }
+        }
+        // Re-scan on return to the foreground so files copied with a file manager
+        // while OAgin was paused are detected without requiring a USB connection.
+        if (storage != null) refreshLibrary(false);
+    }
+
+    private void promptForOaginSharedStorageAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+                || OAginPublicStorage.hasAccess(this) || sharedStoragePromptShown) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("oagin_shared_storage", MODE_PRIVATE);
+        if (prefs.getBoolean("permission_prompted", false)) return;
+        prefs.edit().putBoolean("permission_prompted", true).apply();
+        sharedStoragePromptShown = true;
+        root.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("Set up shared OAgin folder")
+                    .setMessage("Android requires one-time 'Allow access to manage all files' approval so OAgin can create /storage/emulated/0/OAgin, scan Games and save Logs/oagin.log. Game data is still copied into private profiles before an engine starts. You can continue using the existing folder picker if you skip this.")
+                    .setPositiveButton("OPEN SETTINGS", (dialog, which) -> openSharedStorageSettings())
+                    .setNegativeButton("NOT NOW", (dialog, which) ->
+                            OAginLogger.warn("SHARED_STORAGE_PERMISSION_DEFERRED",
+                                    "The user chose not to grant all-files access yet."))
+                    .show();
+        });
+    }
+
+    private void openSharedStorageSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            chooseGameFolder();
+            return;
+        }
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception firstFailure) {
+            OAginLogger.warn("SHARED_STORAGE_SETTINGS_FALLBACK",
+                    safeError(firstFailure.getMessage()));
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Exception fallbackFailure) {
+                OAginLogger.error("SHARED_STORAGE_SETTINGS_FAILED",
+                        fallbackFailure.getMessage(), fallbackFailure);
+                toast("Android could not open the storage permission screen. You can still import a folder manually.");
+            }
+        }
     }
 
     private void buildShell() {
@@ -812,6 +888,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("gzdoom", game.id, session, primaryWad,
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -907,6 +985,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("chocolate-doom", game.id, session, primaryWad,
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1018,6 +1098,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("uhexen2", game.id, session, primary, base,
                         Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
                 // The adapter has copied the validated packs into uhexen2-data; remove transient imports.
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
@@ -1242,6 +1324,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("fteqw", game.id, session, primary, base,
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
                 // Incoming copies are temporary; the persistent fteqw-data directory retains the imported game files.
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
@@ -1360,6 +1444,8 @@ public class MainActivity extends Activity {
                         layout.gameRootDirectory, primary, Collections.emptyList(),
                         profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data reuse/import or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1487,6 +1573,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("ioquake3", game.id, incoming,
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1600,6 +1688,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("dhewm3", game.id, incoming,
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1715,6 +1805,8 @@ public class MainActivity extends Activity {
                         "quake1".equals(game.id) ? null : basePak0, Collections.emptyList(),
                         profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1825,6 +1917,8 @@ public class MainActivity extends Activity {
                         "quake2".equals(game.id) ? null : basePak0, Collections.emptyList(),
                         profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1928,6 +2022,8 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("xash3d", game.id, gameRoot,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
+                        + " gameId=" + request.gameId + " profile=" + request.profileName);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1998,6 +2094,54 @@ public class MainActivity extends Activity {
 
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
+
+        LinearLayout publicStorageCard = card();
+        publicStorageCard.addView(text("SHARED OAGIN STORAGE", 11, ORANGE, true));
+        boolean publicStorageGranted = OAginPublicStorage.hasAccess(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            publicStorageCard.addView(text(publicStorageGranted
+                    ? "ACCESS GRANTED · OAgin/Games is scanned automatically."
+                    : "ACCESS NOT GRANTED · Android all-files access is required for automatic shared folders.",
+                    12, publicStorageGranted ? GREEN : ORANGE, true));
+            publicStorageCard.addView(text("Game folder: "
+                    + OAginPublicStorage.rootDirectory(this).getAbsolutePath() + "/Games", 11, MUTED, false));
+            publicStorageCard.addView(text("Diagnostic log: "
+                    + OAginPublicStorage.rootDirectory(this).getAbsolutePath()
+                    + "/Logs/oagin.log", 11, MUTED, false));
+        } else {
+            publicStorageCard.addView(text("Android 10 uses the existing SAF game-folder picker. Automatic shared-root creation is unavailable on this Android version.",
+                    12, MUTED, false));
+        }
+        Button publicStorageAction = button(Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+                ? "SELECT GAME FOLDER" : (publicStorageGranted ? "CHECK / CREATE FOLDERS" : "GRANT ALL-FILES ACCESS"), true);
+        publicStorageAction.setOnClickListener(v -> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                chooseGameFolder();
+                return;
+            }
+            if (!OAginPublicStorage.hasAccess(this)) {
+                openSharedStorageSettings();
+                return;
+            }
+            try {
+                java.io.File sharedRoot = OAginPublicStorage.ensureCreated(this);
+                OAginLogger.onSharedStorageReady(this);
+                OAginLogger.info("SHARED_STORAGE_REPAIRED", "path=" + sharedRoot.getAbsolutePath());
+                sharedStorageReady = true;
+                refreshLibrary(true);
+                renderTab();
+            } catch (IOException failure) {
+                OAginLogger.error("SHARED_STORAGE_SETUP_FAILED", failure.getMessage(), failure);
+                toast("Could not create OAgin folders: " + safeError(failure.getMessage()));
+            }
+        });
+        LinearLayout.LayoutParams publicActionLp = new LinearLayout.LayoutParams(-1, dp(44));
+        publicActionLp.topMargin = dp(10);
+        publicStorageCard.addView(publicStorageAction, publicActionLp);
+        LinearLayout.LayoutParams publicStorageLp = new LinearLayout.LayoutParams(-1, -2);
+        publicStorageLp.topMargin = dp(8);
+        content.addView(publicStorageCard, publicStorageLp);
+
         LinearLayout about = card();
         about.addView(text("PLATFORM REQUIREMENTS", 11, ORANGE, true));
         about.addView(text("Minimum Android version: Android 10 (API 29)\nNative architecture target: ARM64 (arm64-v8a)\nCompile SDK: Android 16 / API 36\nApp version: " + BuildConfig.VERSION_NAME, 13, TEXT, false));
@@ -2145,6 +2289,7 @@ public class MainActivity extends Activity {
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
     private void chooseGameFolder() {
+        OAginLogger.info("SAF_GAME_FOLDER_PICKER_OPENED", "request=ACTION_OPEN_DOCUMENT_TREE");
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent, REQ_GAME_TREE);
@@ -2202,6 +2347,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        OAginLogger.info("ACTIVITY_RESULT", "requestCode=" + requestCode + " resultCode=" + resultCode
+                + " hasData=" + (data != null));
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == REQ_PROFILE_EXPORT) pendingExportProfileJson = null;
             if (requestCode == REQ_MOD_RELINK) { pendingRelinkProfileId = null; pendingRelinkModId = null; }
@@ -2387,6 +2534,7 @@ public class MainActivity extends Activity {
                 ? "No error message was returned by Android."
                 : message;
         Log.e("OAgin.Launch", engineName + " launch request failed: " + detail);
+        OAginLogger.error("GAME_LAUNCH_FAILURE", engineName + " " + detail, null);
         new AlertDialog.Builder(this)
                 .setTitle(engineName + " launch failed")
                 .setMessage("OAgin could not complete the game-data staging or Android Activity hand-off.\n\n"
@@ -2414,13 +2562,23 @@ public class MainActivity extends Activity {
 
     private void refreshLibrary(boolean showToast) {
         if (showToast) toast("Scanning game data…");
+        OAginLogger.info("LIBRARY_SCAN_START", "sharedAccess=" + OAginPublicStorage.hasAccess(this)
+                + " safTreeSelected=" + (storage.getTree() != null));
         executor.execute(() -> {
             List<StorageRepository.FileEntry> files = new ArrayList<>();
             String scanError = null;
             try {
+                files.addAll(storage.scanOaginGamesDirectory());
+            } catch (Exception e) {
+                scanError = "OAgin/Games: " + safeError(e.getMessage());
+                OAginLogger.error("SHARED_GAME_FOLDER_SCAN_FAILED", scanError, e);
+            }
+            try {
                 files.addAll(storage.scanSavedTree());
             } catch (Exception e) {
-                scanError = safeError(e.getMessage());
+                String safError = "SAF: " + safeError(e.getMessage());
+                scanError = scanError == null ? safError : scanError + "; " + safError;
+                OAginLogger.error("SAF_GAME_FOLDER_SCAN_FAILED", safError, e);
             }
             List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
             files.addAll(manualFiles);
@@ -2456,6 +2614,9 @@ public class MainActivity extends Activity {
                 scannedDirectoryCount = resultDirectories;
                 manualFileCount = resultManualFiles;
                 if ("library".equals(currentTab)) renderTab();
+                OAginLogger.info("LIBRARY_SCAN_COMPLETE", "files=" + resultRegularFiles
+                        + " directories=" + resultDirectories + " detected=" + detected.size()
+                        + " error=" + (resultScanError == null ? "none" : resultScanError));
                 if (showToast) {
                     String message = resultScanError == null
                             ? "Scan complete: " + detectedGames.size() + " game data set(s) detected from "
@@ -2607,6 +2768,8 @@ public class MainActivity extends Activity {
         selectedGameId = game.id;
         selectedEngineId = engine.id();
         selectedProfileId = profileId;
+        OAginLogger.info("GAME_LAUNCH_REQUEST", "gameId=" + game.id + " engineId="
+                + engine.id() + " profileId=" + profileId);
         if (engine instanceof GzdoomRuntimeAdapter) launchGzdoomProfile(game.id, profileId);
         else if (engine instanceof FteqwRuntimeAdapter) launchFteqwProfile(game.id, profileId);
         else if (engine instanceof Xash3dRuntimeAdapter) launchXash3dProfile(game.id, profileId);
@@ -2697,5 +2860,9 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
-    @Override protected void onDestroy() { executor.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
+        executor.shutdownNow();
+        super.onDestroy();
+    }
 }

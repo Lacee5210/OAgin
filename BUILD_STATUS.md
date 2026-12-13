@@ -1,3 +1,31 @@
+# OAgin 0.5.44 — Public shared game folders and persistent diagnostic log
+
+## User request
+
+Create an OAgin folder at the Android shared-storage root next to common folders such as DCIM and Download, pre-create a structured game-data library, automatically scan it, and save the application log inside it.
+
+## Implemented app-side change
+
+- On Android 11+, request the user-approved MANAGE_EXTERNAL_STORAGE special access only for the public shared-root workflow.
+- On permission grant, idempotently create /storage/emulated/0/OAgin/, Games/, Logs/, a layout README, .nomedia markers and the game-specific directories for the current catalog.
+- Scan OAgin/Games automatically alongside the saved SAF folder and manually selected files. Shared files are converted to local file URIs only inside the storage scanner; the existing FileStager still copies them into the app-private per-profile runtime directories before engine launch.
+- Preserve the prior SAF folder picker when permission is declined and on Android 10, where the modern all-files-access flow is unavailable.
+- Add OAgin/Logs/oagin.log. Until public access is available, buffer logs in app-private storage and migrate the fallback log after permission is granted. Rotate the public log at 5 MiB.
+- Log application lifecycle, permission/setup, scan, staging, game launch, Java-side launch failure and uncaught Java exception events.
+- Add unit and repository-level regression tests; increment app version to 0.5.44 / versionCode 52.
+
+## Native engine build policy
+
+This feature changes only the Android application Java layer, manifest, app tests and documentation. No engine-specific C/C++ source, native library, engine checksum manifest or independently built ARM64 engine artifact is modified. The package workflow is expected to reuse the existing verified runtime artifacts and assemble/test the application. Do not run any native engine rebuild for this change.
+
+## Validation status
+
+- Source-level review completed; CI packaging and automated tests are pending for this commit.
+- No APK build, release publication or physical-device permission/file-scan test is claimed until the corresponding workflow and device checks complete.
+- All-files access is a special, user-controlled Android permission. Its availability does not imply Google Play eligibility; Google Play restricts broad shared-storage access. A distribution-specific SAF-only fallback may be required.
+- The app-side file logger cannot guarantee capture of native signal crashes or SDL/native engine process output. Use adb logcat for those failures.
+
+---
 # OAgin 0.5.43 — Restore Jedi folder detection and persistent base data
 
 ## User-reported launch regression

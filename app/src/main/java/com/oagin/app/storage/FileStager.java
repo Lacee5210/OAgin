@@ -117,6 +117,8 @@ public final class FileStager {
         if (maxFileBytes <= 0 || maxTotalBytes <= 0) throw new IOException("Staging limits must be positive.");
         if (entries.size() > MAX_STAGED_FILES) throw new IOException("The selected file count exceeds OAgin's staging limit.");
         validateSessionRoot(context, sessionRoot);
+        OAginLogger.info("FILE_STAGING_START", "entries=" + entries.size()
+                + " target=" + sessionRoot.getName());
         ContentResolver resolver = context.getContentResolver();
         List<StagedFile> staged = new ArrayList<>();
         long total = 0;
@@ -131,8 +133,11 @@ public final class FileStager {
                 if (total > maxTotalBytes) throw new IOException("Staging size limit exceeded.");
                 staged.add(stagedFile);
             }
+            OAginLogger.info("FILE_STAGING_COMPLETE", "files=" + staged.size() + " bytes=" + total
+                    + " target=" + sessionRoot.getName());
             return new StageResult(sessionRoot, staged, total);
         } catch (IOException | RuntimeException failure) {
+            OAginLogger.error("FILE_STAGING_FAILED", "target=" + sessionRoot.getName(), failure);
             // Roll back only files written by this transaction. A persistent GZDoom profile may
             // already contain user_files/ saves and engine resources that must survive a failed import.
             for (StagedFile item : staged) {

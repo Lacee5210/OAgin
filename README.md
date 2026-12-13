@@ -35,6 +35,24 @@ OAgin does not include commercial game data, copyrighted assets, paid game files
 
 Some integrations have deliberate platform limitations, such as offline-only play or restricted mod support. Check the selected game's requirements and compatibility before importing its data.
 
+## Shared Android game library
+
+On Android 11 and later, after the user grants OAgin the system **All files access** permission, the app automatically creates this public folder tree beside `DCIM` and `Download`:
+
+```text
+/storage/emulated/0/OAgin/
+├── Games/       # game-specific folders and user-provided game data
+├── Logs/
+│   └── oagin.log
+└── README.txt   # folder layout and import guidance
+```
+
+OAgin pre-creates game folders for the catalogued Doom, Heretic, Hexen, Half-Life, Quake, DOOM 3, Jedi Knight, Serious Sam and OpenArena families. The `Games` folder is scanned automatically. Existing SAF game-folder and file pickers remain available when permission is declined or on Android 10. The shared directory is only the user-visible source library: before native launch, OAgin continues to stage the required files into the existing app-private per-profile directory.
+
+The file log records app start/exit, shared-storage permission and setup, game-library scans, file staging, launch requests, Java-side launch failures and uncaught Java exceptions. If shared access has not been granted, the app writes to an app-private fallback and migrates that log after access is granted. Native process crashes/signals are not guaranteed to appear in this Java-side file log; use Android logcat for native crash diagnostics.
+
+**Permission and distribution note:** Android 11+ requires a separate user-approved all-files access setting for automatic creation and scanning at the shared-storage root. Google Play restricts this high-risk permission to apps whose core use case qualifies. A Play Store build may need a SAF-only distribution variant or a different user-selected folder workflow. See [Shared storage layout](docs/SHARED_STORAGE_LAYOUT.md).
+
 ## Project goal
 
 The goal of OAgin is to provide a practical, maintainable Android home for classic PC game engines: a consistent launcher, safer game-data handling, isolated runtime integrations and mobile-friendly controls without replacing the original game content or the work of the upstream engine projects.

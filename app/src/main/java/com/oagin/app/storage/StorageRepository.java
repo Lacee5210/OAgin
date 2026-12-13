@@ -10,12 +10,17 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONException;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** SAF-only storage access; OAgin does not request broad filesystem permissions. */
+/** SAF and managed OAgin shared-storage access. */
 public final class StorageRepository {
     public static final String PREFS = "oagin_storage";
     public static final String TREE_URI = "game_tree_uri";
@@ -45,6 +50,41 @@ public final class StorageRepository {
         String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE_URI, null);
         return raw == null ? null : Uri.parse(raw);
     }
+    /**
+     * Scans OAgin/Games when Android's all-files access is enabled. Shared files are
+     * exposed as file:// URIs; FileStager copies them into the same private profile
+     * directories used by the existing SAF import path.
+     */
+    public List<FileEntry> scanOaginGamesDirectory() throws IOException {
+        List<FileEntry> result = new ArrayList<>();
+        if (!OAginPublicStorage.hasAccess(context)) return result;
+        File gamesRoot = new File(OAginPublicStorage.ensureCreated(context), OAginStorageLayout.GAMES_NAME)
+                .getCanonicalFile();
+        if (!gamesRoot.isDirectory()) throw new IOException("OAgin/Games is not available.");
+        walkSharedDirectory(gamesRoot, gamesRoot, "", 0, result);
+        return result;
+    }
+
+    private void walkSharedDirectory(File root, File directory, String parentPath,
+                                     int depth, List<FileEntry> out) throws IOException {
+        if (depth > MAX_DEPTH || out.size() >= MAX_FILES) return;
+        File[] children = directory.listFiles();
+        if (children == null) throw new IOException("Could not read the OAgin/Games folder.");
+        Arrays.sort(children, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+        String rootPrefix = root.getPath() + File.separator;
+        for (File child : children) {
+            if (out.size() >= MAX_FILES) break;
+            if (Files.isSymbolicLink(child.toPath())) continue;
+            File canonical = child.getCanonicalFile();
+            if (!canonical.getPath().startsWith(rootPrefix)) continue;
+            boolean isDirectory = child.isDirectory();
+            if (!isDirectory && !child.isFile()) continue;
+            String path = parentPath.isEmpty() ? child.getName() : parentPath + "/" + child.getName();
+            out.add(new FileEntry(child.getName(), path, Uri.fromFile(canonical), isDirectory));
+            if (isDirectory) walkSharedDirectory(root, canonical, path, depth + 1, out);
+        }
+    }
+
     public List<FileEntry> scanSavedTree() throws Exception {
         Uri tree = getTree();
         if (tree == null) return new ArrayList<>();
