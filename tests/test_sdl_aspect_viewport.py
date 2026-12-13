@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class SdlAspectViewportTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_viewport_geometry_keeps_16_by_9_without_cropping_or_stretching(self):
+        javac = shutil.which("javac")
+        java = shutil.which("java")
+        if not javac or not java:
+            self.skipTest("JDK is required to exercise the pure Java viewport geometry.")
+        source = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginViewportGeometry.java"
+        harness = """public final class ViewportGeometryHarness {
+            private static void expect(int width, int height, int expectedWidth, int expectedHeight) {
+                OaginViewportGeometry.Size size = OaginViewportGeometry.fit(width, height);
+                if (size.width != expectedWidth || size.height != expectedHeight) {
+                    throw new AssertionError(width + "x" + height + " -> " +
+                        size.width + "x" + size.height + ", expected " +
+                        expectedWidth + "x" + expectedHeight);
+                }
+                if (size.width > width || size.height > height) {
+                    throw new AssertionError("Viewport exceeded available bounds.");
+                }
+            }
+
+            public static void main(String[] args) {
+                expect(1536, 695, 1236, 695);
+                expect(1920, 1080, 1920, 1080);
+                expect(1440, 900, 1440, 810);
+                expect(800, 600, 800, 450);
+                expect(695, 1536, 695, 391);
+                expect(0, 695, 0, 0);
+
+                boolean rejected = false;
+                try {
+                    OaginViewportGeometry.fit(1536, 695, Float.NaN);
+                } catch (IllegalArgumentException expected) {
+                    rejected = true;
+                }
+                if (!rejected) throw new AssertionError("Invalid aspect ratio was accepted.");
+                System.out.println("PASS: 6 contain geometries and invalid-ratio rejection.");
+            }
+        }"""
+        with tempfile.TemporaryDirectory(prefix="oagin-viewport-") as temporary:
+            output = pathlib.Path(temporary)
+            harness_path = output / "ViewportGeometryHarness.java"
+            harness_path.write_text(harness, encoding="utf-8")
+            compiled = subprocess.run(
+                [javac, "-Xlint:all", "-d", str(output), str(source), str(harness_path)],
+                text=True, capture_output=True,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+            executed = subprocess.run(
+                [java, "-cp", str(output), "ViewportGeometryHarness"],
+                text=True, capture_output=True,
+            )
+            self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
+            self.assertIn("6 contain geometries", executed.stdout)
+
+    def test_android_viewport_centers_content_and_paints_letterbox_black(self):
+        source = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginGameViewport.java"
+        )
+        self.assertIn("setBackgroundColor(Color.BLACK)", source)
+        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", source)
+        self.assertIn("content.measure(childWidthSpec, childHeightSpec)", source)
+        self.assertIn("(availableWidth - viewportWidth) / 2", source)
+        self.assertIn("(availableHeight - viewportHeight) / 2", source)
+        self.assertIn("content.layout(childLeft, childTop", source)
+
+    def test_sdl_aspect_viewport_patcher_is_idempotent_and_fails_closed(self):
+        script = ROOT / "tools/patch_sdl_aspect_viewport.py"
+        with tempfile.TemporaryDirectory(prefix="oagin-sdl-viewport-patch-") as temporary:
+            activity = pathlib.Path(temporary) / "SDLActivity.java"
+            activity.write_text(
+                "package com.oagin.openjk.sdl;\n"
+                "import android.widget.RelativeLayout;\n"
+                "class SDLActivity {\n"
+                "  void create() {\n"
+                "    mLayout.addView(mSurface, new RelativeLayout.LayoutParams("
+                "RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));\n"
+                "    setContentView(mLayout);\n"
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            command = [sys.executable, str(script), "--activity", str(activity)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            patched = activity.read_text(encoding="utf-8")
+            self.assertEqual(patched.count("import com.oagin.touchcontrols.OaginGameViewport;"), 1)
+            self.assertEqual(patched.count("new OaginGameViewport(this, mLayout)"), 1)
+            self.assertNotIn("setContentView(mLayout);", patched)
+
+            unexpected = pathlib.Path(temporary) / "UnexpectedActivity.java"
+            unexpected.write_text(
+                "package example; class UnexpectedActivity { void create() { setContentView(other); } }",
+                encoding="utf-8",
+            )
+            rejected = subprocess.run(
+                [sys.executable, str(script), "--activity", str(unexpected)],
+                text=True, capture_output=True,
+            )
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("Unexpected SDL root content view", rejected.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
