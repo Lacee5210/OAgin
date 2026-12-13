@@ -8,7 +8,7 @@ UPSTREAM_COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-4}"
-RUN_KEY="${GITHUB_RUN_ID:-local}"
+RUN_KEY="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to Android NDK r30."
@@ -109,6 +109,8 @@ bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
   --wrap-mode=forcefallback "-Dandroid_deps_root=$WORK/deps" \
   -Dversion_track=stable -Dversion_base_override=0.15.0
 bash tools/build/meson_setup.sh compile -C "$BUILD_DIR" -j "$JOBS"
+# Remove only this engine's own staged install tree before each retry/install.
+rm -rf "$CACHE/.install/android/arm64-v8a"
 bash tools/build/meson_setup.sh install -C "$BUILD_DIR" --no-rebuild --skip-subprojects
 python3 tools/build/verify_release_source_provenance.py --project-root "$CACHE" \
   --expected-project-commit "$UPSTREAM_COMMIT" --build-dir "$BUILD_DIR"
