@@ -7,6 +7,10 @@ on:
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
+      - '.github/workflows/android-arm64-per-engine.yml'
+      - 'scripts/build_one_android_arm64.sh'
+      - 'scripts/build_fteqw_native.sh'
+      - 'scripts/bootstrap_openjk_android_dependencies.sh'
       - 'tests/**'
       - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
@@ -40,7 +44,7 @@ jobs:
         with:
           lfs: false
           fetch-depth: 1
-      - name: Validate seven successful engine run IDs
+      - name: Validate ten successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -61,7 +65,7 @@ jobs:
               )
               print("Recovered artifact run manifest from the checked-out Git commit.", file=sys.stderr)
           data = json.loads(raw)
-          keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3")
+          keys = ("chocolate_doom","uhexen2","quakespasm","ioquake3","yamagi","serioussam","dhewm3","fteqw","gzdoom","openjk")
           missing = [key for key in keys if not isinstance(data.get(key), int) or data[key] <= 0]
           print("ready=" + ("false" if missing else "true"))
           if missing:
@@ -163,13 +167,21 @@ jobs:
             "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
-      - name: Restore previously verified FTEQW, GZDoom, Xash3D and OpenJK
+      - name: Restore the previously verified Xash3D runtime (legacy artifact)
         uses: actions/download-artifact@v4
         with:
           name: OAgin-0.5.27-ARM64-build-diagnostics
           run-id: 48264162000
           github-token: ${{ github.token }}
           path: previous-engine-runtimes
+
+      - name: Prepare OpenJK and GZDoom Android host sources (no native compilation)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/bootstrap_openjk_android_dependencies.sh
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
 
       - name: Restore Chocolate Doom
         uses: actions/download-artifact@v4
@@ -227,6 +239,30 @@ jobs:
           github-token: ${{ github.token }}
           path: .
 
+      - name: Restore FTEQW
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-fteqw
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).fteqw }}
+          github-token: ${{ github.token }}
+          path: .
+
+      - name: Restore GZDoom
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-gzdoom
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).gzdoom }}
+          github-token: ${{ github.token }}
+          path: .
+
+      - name: Restore OpenJK
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-ARM64-openjk
+          run-id: ${{ fromJSON(needs.select-artifacts.outputs.runs).openjk }}
+          github-token: ${{ github.token }}
+          path: .
+
       - name: Restore previous engine payloads and check all native modules
         shell: bash
         run: |
@@ -250,10 +286,8 @@ jobs:
             mkdir -p "$(dirname "$current/$manifest")"
             cp -f "$previous/$manifest" "$current/$manifest"
           }
-          restore_previous_runtime fteqw-runtime src/main/assets/fte/oagin-fteqw-runtime.json
-          restore_previous_runtime gzdoom-runtime src/main/assets/oagin-gzdoom-runtime.json
+          # FTEQW, GZDoom and OpenJK are restored from independent artifacts above.
           restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
-          restore_previous_runtime openjk-runtime src/main/assets/openjk/oagin-openjk-runtime.json
           for path in \
             fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
             gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
@@ -306,30 +340,6 @@ jobs:
           manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
-
-      - name: Build and verify OpenJK ARM64 runtime (Jedi Academy MP + both SP variants)
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Rebuild only OpenJK from source; every other engine remains a previously verified artifact.
-          OAGIN_SKIP_APK_BUILD=1 bash scripts/build_openjk_android.sh
-
-      - name: Import pinned GZDoom Android host, SDL Java sources and engine assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
-            bash scripts/import_gzdoom_runtime.sh
-
-      - name: Build and verify GZDoom ARM64 native runtime with pinned NDK r27
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$ANDROID_SDK_ROOT"
-          GZDOOM_NDK="$SDK_ROOT/ndk/27.2.12479018"
-          test -s "$GZDOOM_NDK/source.properties"
-          ANDROID_NDK_HOME="$GZDOOM_NDK" ANDROID_NDK_ROOT="$GZDOOM_NDK" \
-            bash scripts/build_gzdoom_native.sh
 
       - name: Unify libc++ and verify full eleven-engine matrix
         shell: bash
