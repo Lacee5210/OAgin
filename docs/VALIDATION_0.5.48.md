@@ -38,12 +38,24 @@ This change modifies only the shared Java viewport helper, the OpenJK/ioquake3 S
 
 ## Validation status
 
-- [ ] Pure-Java viewport geometry harness: ultra-wide, 16:9, 16:10, 4:3 and portrait cases.
-- [ ] SDL viewport patcher: clean input, repeat/idempotency and fail-closed behavior.
-- [ ] Full Python regression suite and Bash syntax checks.
-- [ ] Gradle app unit tests and combined ARM64 APK assembly.
-- [ ] All eleven native runtime inventories and SHA-256 provenance remain unchanged.
-- [ ] APK ELF/AArch64/16 KB and ZIP 16 KB checks pass.
+- [x] Pure-Java viewport geometry harness: ultra-wide 1536x695, 16:9, 16:10, 4:3 and portrait cases, plus invalid-aspect rejection.
+- [x] SDL viewport patcher: clean input, repeat/idempotency and fail-closed behavior.
+- [x] Full Python regression suite: **325 tests passed, 2 skipped** (workflow [49148484999](https://github.com/Lacee5210/OAgin/actions/runs/49148484999)); Bash syntax checks passed.
+- [x] Gradle `:app:testDebugUnitTest` and `:app:assembleDebug` completed successfully (package workflow [49148484969](https://github.com/Lacee5210/OAgin/actions/runs/49148484969)).
+- [x] All eleven native runtime inventories and SHA-256 provenance remain unchanged; package selection confirmed 11/11 runtimes.
+- [x] APK ELF/AArch64/dependency, native 16 KB PT_LOAD and APK ZIP 16 KB checks passed.
+- [x] Versioned GitHub Release published successfully: [OAgin 0.5.48](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.48).
 - [ ] Physical-device screenshots confirm undistorted Jedi Outcast SP, Jedi Academy SP/MP and OpenArena rendering; verify the touch HUD remains within the viewport.
+
+## Published APK
+
+- Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.48
+- APK: https://github.com/Lacee5210/OAgin/releases/download/v0.5.48/OAgin-v0.5.48-Android-ARM64-debug.apk
+- SHA-256 sidecar: https://github.com/Lacee5210/OAgin/releases/download/v0.5.48/OAgin-v0.5.48-Android-ARM64-debug.apk.sha256
+- Version: 0.5.48 / versionCode 56.
+- APK size: 483,630,997 bytes.
+- APK SHA-256 (publisher log and GitHub asset digest): `589e4f538117f1164f972cd378876457312550ff2670e9a1b861bb286394aaaa`.
+- Packaging workflow: [49148484969](https://github.com/Lacee5210/OAgin/actions/runs/49148484969), completed successfully.
+- No native engine was rebuilt for this Java/UI correction; the packaging workflow restored all eleven existing verified runtime artefacts.
 
 A successful CI build verifies the contain geometry and APK packaging but cannot visually attest the target device. The device smoke test remains pending until the 0.5.48 APK is installed and screenshots are reviewed.
