@@ -256,6 +256,12 @@ def main() -> int:
                     failures.append("Quake 4 relocated SDL3 package declaration is missing")
                 if any("org.libsdl.app" in item for item in java_text):
                     failures.append("Quake 4 SDL3 Java source still references conflicting org.libsdl.app")
+                java_hash = hashlib.sha256()
+                for item in java_files:
+                    java_hash.update(item.relative_to(q4_java_root).as_posix().encode("utf-8") + b"\\0")
+                    java_hash.update(item.read_bytes() + b"\\0")
+                if java_hash.hexdigest() != manifest.get("sdlJavaSourceSha256"):
+                    failures.append("Quake 4 SDL3 relocated Java source SHA-256 mismatch")
             asset_root = ROOT / module / "src/main/assets"
             for relative in ("baseoq4/mod.json", "baseoq4/pak0.pk4", "baseoq4/pak1.pk4", "baseoq4/pak2.pk4",
                              "openq4-package-manifest.txt", "openq4-package-version.txt",
