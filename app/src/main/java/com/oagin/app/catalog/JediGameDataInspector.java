@@ -23,6 +23,8 @@ public final class JediGameDataInspector {
     private static final String OUTCAST_ID = "jko";
     private static final String ACADEMY_ID = "jka";
     private static final String ACADEMY_MP_ID = "jka-mp";
+    // The retail data is identifiable, but the current OpenJK Android bundle has no JK2 MP client.
+    private static final String OUTCAST_MP_ID = "jko-mp";
     private static final String PRODUCT_ID_ENTRY = "productid.txt";
     private static final int PRODUCT_ID_BYTES = 165;
 
@@ -216,8 +218,11 @@ public final class JediGameDataInspector {
 
             if (outcastKey) {
                 addMatch(matches, OUTCAST_ID, group.assets0Path);
+                addMatch(matches, OUTCAST_MP_ID, group.assets0Path);
                 notes.put(OUTCAST_ID,
                         "The 165-byte product-id key in assets0.pk3 matches the original Jedi Outcast retail identity.");
+                notes.put(OUTCAST_MP_ID,
+                        "Jedi Outcast retail data was found. This entry is catalog-only: the current OAgin OpenJK Android runtime does not include a Jedi Outcast multiplayer client.");
                 continue;
             }
 
@@ -252,7 +257,7 @@ public final class JediGameDataInspector {
         }
 
         Map<String, GameDetectionResult.Status> statuses = new LinkedHashMap<>();
-        for (String id : new String[]{OUTCAST_ID, ACADEMY_ID, ACADEMY_MP_ID}) {
+        for (String id : new String[]{OUTCAST_ID, OUTCAST_MP_ID, ACADEMY_ID, ACADEMY_MP_ID}) {
             List<String> paths = matches.get(id);
             if (paths != null && !paths.isEmpty()) {
                 statuses.put(id, GameDetectionResult.Status.DETECTED);
@@ -268,9 +273,11 @@ public final class JediGameDataInspector {
     private static void markAmbiguous(java.util.Set<String> ambiguous, Map<String, String> notes,
                                       String message) {
         ambiguous.add(OUTCAST_ID);
+        ambiguous.add(OUTCAST_MP_ID);
         ambiguous.add(ACADEMY_ID);
         ambiguous.add(ACADEMY_MP_ID);
         notes.put(OUTCAST_ID, message);
+        notes.put(OUTCAST_MP_ID, message);
         notes.put(ACADEMY_ID, message);
         notes.put(ACADEMY_MP_ID, message);
     }
