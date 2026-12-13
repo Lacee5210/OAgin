@@ -8,8 +8,11 @@
 - Unaffected runtime profiles keep their current full-size SDL view.
 - Clean-source coverage: OpenJK bootstrap reapplies the viewport patch after the pinned SDL import; ioquake3 preparation reapplies it after SDL Java relocation.
 - Native build policy: reuse all eleven currently verified ARM64 engine artefacts; do not rebuild any engine for this task.
-- Build / validation state: pending Python regression, Gradle packaging, combined 11-engine APK verification and 16 KB checks.
-- Physical-device rendering: pending. The 16:9 calculation is regression-tested, but the new APK must still be checked on the target device.
+- Python regression workflow [49148484999](https://github.com/Lacee5210/OAgin/actions/runs/49148484999): **325 tests passed, 2 skipped**; Bash syntax checks passed.
+- Combined package workflow [49148484969](https://github.com/Lacee5210/OAgin/actions/runs/49148484969): **success**. Gradle `:app:testDebugUnitTest` and `:app:assembleDebug` passed, the 11/11 runtime matrix and all native SHA-256 provenance checks passed, and both native ELF and APK ZIP 16 KB alignment checks passed.
+- No native engine was rebuilt. The packaging workflow restored all eleven existing verified ARM64 runtime artefacts.
+- OAgin 0.5.48 APK: [published GitHub Release](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.48), versionCode 56. APK size **483,630,997 bytes**; SHA-256 `589e4f538117f1164f972cd378876457312550ff2670e9a1b861bb286394aaaa`.
+- Physical-device rendering: pending. CI verified geometry, compilation and APK packaging, but the new APK still needs screenshot confirmation on the target device.
 
 ---
 
