@@ -69,7 +69,6 @@ import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.openjk.diagnostics.OpenJkProcessLog;
 import java.io.RandomAccessFile;
-import java.nio.channels.FileLock;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -2401,16 +2400,9 @@ public class MainActivity extends Activity {
 
     private void appendOpenJkProcessLogs(StringBuilder output, File rotated, File current) {
         output.append("\n\n================ OAgin process logs (locked snapshot) ================\n");
-        if (current == null) {
-            output.append("[Current OAgin process log path is unavailable.]\n");
-            return;
-        }
-        File lockPath = new File(current.getParentFile(), current.getName() + ".lock");
-        try (RandomAccessFile lockAccess = new RandomAccessFile(lockPath, "rw");
-             FileLock ignored = lockAccess.getChannel().lock()) {
-            appendDiagnosticFileContents(output, "Previous OAgin process log", rotated, 2L * 1024L * 1024L);
-            appendDiagnosticFileContents(output, "Current OAgin process log", current, 2L * 1024L * 1024L);
-        } catch (IOException | RuntimeException e) {
+        try {
+            output.append(OpenJkProcessLog.readSnapshot(current, rotated, 2L * 1024L * 1024L));
+        } catch (IOException e) {
             output.append("[Could not obtain a consistent OAgin process-log snapshot: ")
                     .append(safeError(e.getMessage())).append("]\n");
         }
