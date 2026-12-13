@@ -15,7 +15,9 @@
 - Android package version: **0.5.41** (versionCode 49).
 - Native ELF/provenance checks prove that the packaged libraries meet the static ARM64 inventory and alignment contract; they do not prove that every engine starts successfully on a physical Android device.
 - SDL/native process crashes that happen after Android accepts `startActivity()` cannot be caught by the launcher process. The new log tags make the failing stage identifiable; device-side launch and gameplay smoke tests remain required.
-- The combined APK is not considered delivered until the package workflow passes its app/JVM tests, runtime-matrix audit, APK signature/content checks and versioned Release publication.
+- **Published successfully:** the combined APK passed its app/JVM checks, full eleven-engine runtime-matrix audit, native SHA-256 attestation, APK content checks and 16 KB alignment verification. Release: [OAgin 0.5.41](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.41). APK: [OAgin-v0.5.41-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.41/OAgin-v0.5.41-Android-ARM64-debug.apk) (483,581,805 bytes; SHA-256: `676b2c13fe75d1b72f3ddeaf7b11e8d6b38677cdb9e665457b83b9c11ee03dca`).
+- Validation record: [docs/VALIDATION_0.5.41.md](docs/VALIDATION_0.5.41.md). Full Python regression suite: 282 passed, 2 skipped; package workflow: success.
+- Physical-device smoke tests remain pending. A successful ARM64/ELF/APK validation does not establish that a native engine starts and reaches gameplay on the target device.
 
 ---
 
