@@ -258,8 +258,8 @@ def main() -> int:
                     failures.append("Quake 4 SDL3 Java source still references conflicting org.libsdl.app")
                 java_hash = hashlib.sha256()
                 for item in java_files:
-                    java_hash.update(item.relative_to(q4_java_root).as_posix().encode("utf-8") + b"\\0")
-                    java_hash.update(item.read_bytes() + b"\\0")
+                    java_hash.update(item.relative_to(q4_java_root).as_posix().encode("utf-8") + b"\0")
+                    java_hash.update(item.read_bytes() + b"\0")
                 if java_hash.hexdigest() != manifest.get("sdlJavaSourceSha256"):
                     failures.append("Quake 4 SDL3 relocated Java source SHA-256 mismatch")
             asset_root = ROOT / module / "src/main/assets"
