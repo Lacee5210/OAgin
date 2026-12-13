@@ -1,59 +1,37 @@
-# OAgin 0.5.45 — GZDoom SDL startup namespace fix
+# OAgin 0.5.45 — GZDoom SDL Activity launch validation
 
-Date: 2026-12-13  
-Android package: `versionName=0.5.45`, `versionCode=53`
+Date: 2026-12-13
 
-## Reported failure
+## Evidence reviewed
 
-The Android device showed an SDL startup dialog stating that it could not find
-`org.libsdl.app2012.SDLActivity`. The app-side `oagin.log` records successful
-game discovery, private profile staging and an Activity hand-off for
-`gameId=doom1`, `engineId=gzdoom`. The failure therefore occurs after OAgin has
-staged the selected game data, while Android resolves the GZDoom SDL Activity
-class hierarchy.
+- User screenshots show a runtime class-resolution error for `org.libsdl.app2012.SDLActivity`.
+- Uploaded `oagin.log`: shared library scan completed with 129 files, 46 directories and 7 detected game profiles; the log records successful file staging and activity hand-offs. It records a GZDoom request (`doom1` / `gzdoom`) immediately before the reported SDL error context.
+- The separate Jedi Outcast Multiplayer detail screen is not the same failure: it accurately identifies that title as catalogue-only because the current Android OpenJK client does not bundle a JK2 multiplayer engine. The `jka-mp` profile in the log is Jedi Academy Multiplayer, a distinct target.
 
-## Root cause and gap
+## Root cause
 
-OAgin's GZDoom runtime contract already expects
-`com.oagin.gzdoom.sdl2012.SDLActivity`; the importer relocates the upstream
-`org.libsdl.app` and `org.libsdl.app2012` packages. However, the APK verifier
-only checked for the presence of the new class descriptors. It did not reject
-the old `org.libsdl.app2012` descriptor if it survived in DEX bytecode.
-Consequently, a package could pass the positive class-presence check while
-retaining the exact stale superclass reference reported by Android.
+The upstream GZDoom `com.msa.freedoom.Game` Activity inherits from `org.libsdl.app2012.SDLActivity`. OAgin imports and relocates that package to `com.oagin.gzdoom.sdl2012.SDLActivity`. The previous combined APK verifier checked for the presence of the expected classes but not the DEX `superclass_idx` connecting `Game` to the relocated Activity, so a stale upstream superclass could pass APK verification.
 
-## Changes
+## Fixes and automated tests
 
-- The GZDoom import step now fails closed unless the relocated
-  `SDLActivity.java` and `NativeLib.java` exist and `Game.kt` imports and
-  extends the relocated SDL Activity.
-- The import step scans the GZDoom Java, Kotlin and JNI source trees and rejects
-  legacy `org.libsdl.app2012` package paths and JNI prefixes.
-- The runtime consumer shrinker rules now preserve the relocated
-  `com.oagin.gzdoom.sdl` and `com.oagin.gzdoom.sdl2012` classes.
-- The final merged-APK verifier now rejects legacy GZDoom SDL class/package
-  references in DEX, even if the new Activity descriptor is also present.
-- A synthetic APK regression test inserts
-  `Lorg/libsdl/app2012/SDLActivity;` and verifies that packaging is rejected.
-- The app version is advanced to 0.5.45 / versionCode 53 so the fixed APK can be
-  installed as an update over 0.5.44.
+- Import-time source check verifies the relocated Game import, direct Activity inheritance and absence of old `org.libsdl.app2012` references.
+- Runtime readiness checks the Game Activity's direct superclass before launch.
+- APK verifier parses the DEX `class_defs` table and checks the direct class hierarchy and old package references.
+- Synthetic DEX tests cover both the accepted relocated hierarchy and rejection of the stale upstream superclass.
+- Updated consumer rules preserve the relocated SDL JNI and Activity classes.
+- Added `GZDOOM_ACTIVITY_PREFLIGHT` to the per-launch file log.
+- App version: `0.5.45`, versionCode `53`.
 
-## Native-build isolation
+## Build and verification status
 
-This is an Android Java/Gradle packaging and verification correction. No
-engine C/C++ source, `.so` binary, engine provenance manifest or individual
-native engine artifact is rebuilt. The verified packaging workflow restores
-the previously successful per-engine artifacts and assembles the application
-APK after the updated source and DEX checks pass.
+Pending. The final package must restore previous verified engine artifacts, not rebuild native engines. It must pass all Python regressions, Gradle tests/assembly, the combined DEX/native inventory verifier, 16 KB APK alignment and publication checksum validation before a 0.5.45 APK is declared ready.
 
-## Validation status
+## Device validation still required
 
-- Repository-level source checks and regression tests are included in this
-  commit.
-- Android package workflow and final APK verification: pending for this commit.
-- Physical-device installation and Doom launch test: pending. A successful CI
-  package proves the DEX guard and APK contents, not a real-device gameplay
-  result.
-- Native process diagnostics still require Android logcat; the app-side log
-  records the application-side Activity hand-off but cannot capture all SDL or
-  native child-process output.
+- Install OAgin 0.5.45 on the HONOR CRT-NX1 / Android 15 device.
+- Launch a supported GZDoom profile and confirm the SDL class-resolution dialog no longer appears.
+- Confirm `oagin.log` includes `GZDOOM_ACTIVITY_PREFLIGHT` immediately before the GZDoom launch.
+- Confirm pause/resume, landscape surface rendering, audio and touch controls.
+- Confirm Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP separately. Do not select Jedi Outcast MP as a playable target; it remains catalogue-only until a JK2 multiplayer runtime is integrated.
+
+CI can prove the compiled DEX class hierarchy and packaged native integrity, but it cannot prove gameplay on the physical phone.

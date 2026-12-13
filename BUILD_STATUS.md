@@ -1,3 +1,16 @@
+# OAgin 0.5.45 — GZDoom SDL Activity launch fix
+
+- The uploaded log shows successful shared-game-library scanning and file staging. The SDL crash is a Java/DEX Activity-superclass mismatch in the GZDoom launch path, not a game-data scan or native `.so` restore failure.
+- The source importer now requires GZDoom `Game.kt` to directly extend `com.oagin.gzdoom.sdl2012.SDLActivity` after relocation and rejects old `org.libsdl.app2012` references before Gradle.
+- The runtime gate and final APK verifier now check the direct superclass; the DEX verifier also rejects stale `app2012` type descriptors.
+- Corrected GZDoom consumer rules and added an `oagin.log` preflight launch record.
+- Added positive/negative DEX regression fixtures and bumped app version to 0.5.45 / versionCode 53.
+- No native engine source or independently built engine artifact is modified; the APK workflow must reuse verified per-engine artifacts.
+- CI/build/release status: pending until validation in `docs/VALIDATION_0.5.45.md` completes.
+- Jedi Outcast Multiplayer remains catalogue-only because there is no JK2 multiplayer client in the Android OpenJK runtime; Jedi Academy Multiplayer (`jka-mp`) is a separate profile.
+
+---
+
 # OAgin 0.5.44 — Public shared game folders and persistent diagnostic log
 
 ## User request

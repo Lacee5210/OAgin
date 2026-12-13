@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,56 @@ import zipfile
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;"):
+    game = "Lcom/msa/freedoom/Game;"
+    sdl = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
+    native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
+    activity = "Landroid/app/Activity;"
+    object_class = "Ljava/lang/Object;"
+    strings = sorted({game, sdl, native, activity, object_class, game_superclass})
+    index = {value: i for i, value in enumerate(strings)}
+    string_ids_off = 0x70
+    type_ids_off = string_ids_off + len(strings) * 4
+    class_defs_off = type_ids_off + len(strings) * 4
+    data_off = class_defs_off + 3 * 32
+
+    string_data = bytearray()
+    string_offsets = []
+    for value in strings:
+        string_offsets.append(data_off + len(string_data))
+        encoded = value.encode("utf-8")
+        string_data.append(len(value))
+        string_data.extend(encoded)
+        string_data.append(0)
+
+    dex = bytearray(data_off)
+    dex.extend(string_data)
+    dex[:8] = b"dex\n039\0"
+    struct.pack_into("<III", dex, 0x20, len(dex), 0x70, 0x12345678)
+    struct.pack_into("<II", dex, 0x38, len(strings), string_ids_off)
+    struct.pack_into("<II", dex, 0x40, len(strings), type_ids_off)
+    struct.pack_into("<II", dex, 0x60, 3, class_defs_off)
+    struct.pack_into("<II", dex, 0x68, len(string_data), data_off)
+
+    for i, offset in enumerate(string_offsets):
+        struct.pack_into("<I", dex, string_ids_off + i * 4, offset)
+        struct.pack_into("<I", dex, type_ids_off + i * 4, i)
+
+    class_items = sorted((
+        (game, game_superclass),
+        (sdl, activity),
+        (native, object_class),
+    ), key=lambda item: index[item[0]])
+    for i, (class_name, superclass) in enumerate(class_items):
+        class_index = index[class_name]
+        superclass_index = index[superclass]
+        struct.pack_into(
+            "<8I", dex, class_defs_off + i * 32,
+            class_index, 1, superclass_index, 0, 0xffffffff, 0, 0, 0,
+        )
+    return bytes(dex)
 
 
 class Arm64RuntimeMatrixTests(unittest.TestCase):
@@ -298,6 +349,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('--native-root "$RUNTIME/jni"', script)
         self.assertIn('libGZDM.so', (ROOT / 'gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json').read_text())
 
+    def test_gzdoom_importer_fails_closed_on_unrelocated_game_superclass(self):
+        script = (ROOT / 'scripts/import_gzdoom_runtime.sh').read_text(encoding='utf-8')
+        self.assertIn('com/oagin/gzdoom/sdl2012/SDLActivity.java', script)
+        self.assertIn('new_reference = "com.oagin.gzdoom.sdl2012.SDLActivity"', script)
+        self.assertIn('org.libsdl.app2012.SDLActivity', script)
+        self.assertIn('refusing to build an APK', script)
+
     def test_sdl_package_relocator_moves_java_tree_and_rewrites_jni_symbols(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)
@@ -333,7 +391,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertIn('Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeInit', native_text)
             self.assertNotIn('org.libsdl.app', native_text)
 
-    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_sdl_reference=False):
+    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_super=False):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
         module = importlib.util.module_from_spec(spec)
@@ -375,16 +433,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 }))
                 apk_entries['lib/arm64-v8a/' + library_name] = library_data
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
-            # The combined APK verifier now requires the actual GZDoom Android host
-            # classes, so synthetic package fixtures must include their DEX descriptors.
-            dex_data = (
-                b'Lcom/msa/freedoom/Game;'
-                b'Lcom/oagin/gzdoom/sdl2012/SDLActivity;'
-                b'Lcom/oagin/gzdoom/sdl/NativeLib;'
-            )
-            if stale_gzdoom_sdl_reference:
-                dex_data += b'Lorg/libsdl/app2012/SDLActivity;'
-            apk_entries['classes.dex'] = dex_data
+            # The verifier checks the actual Game -> relocated SDLActivity
+            # superclass relationship from DEX class_defs, not just string presence.
+            game_super = ('Lorg/libsdl/app2012/SDLActivity;' if stale_gzdoom_super
+                          else 'Lcom/oagin/gzdoom/sdl2012/SDLActivity;')
+            apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super)
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
@@ -394,10 +447,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_combined_apk_verifier_checks_asset_hashes_as_well_as_library_hashes(self):
         self.assertEqual(self._run_combined_apk_verifier_fixture(), 0)
 
-    def test_combined_apk_verifier_rejects_legacy_gzdoom_sdl_superclass(self):
+    def test_combined_apk_verifier_rejects_gzdoom_game_with_old_sdl_superclass(self):
         with self.assertRaises(SystemExit) as error:
-            self._run_combined_apk_verifier_fixture(stale_gzdoom_sdl_reference=True)
-        self.assertIn('stale GZDoom SDL namespace reference', str(error.exception))
+            self._run_combined_apk_verifier_fixture(stale_gzdoom_super=True)
+        self.assertIn("GZDoom Game has the wrong direct SDL superclass", str(error.exception))
 
     def test_combined_apk_verifier_rejects_tampered_engine_asset(self):
         with self.assertRaises(SystemExit) as error:
@@ -502,7 +555,14 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('com.oagin.gzdoom.sdl2012.SDLActivity', spec_source)
         self.assertIn('arrayMatchesAsSet(manifest.optJSONArray("nativeLibrariesExpected"), GzdoomRuntimeSpec.REQUIRED_NATIVE_LIBRARY_FILES)', status_source)
         self.assertIn('Class.forName(GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS', status_source)
+        self.assertIn('gameActivity.getSuperclass() == sdlActivity', status_source)
         self.assertNotIn('Class.forName("org.libsdl.app2012.SDLActivity"', status_source)
+        adapter = (ROOT / 'app/src/main/java/com/oagin/app/engine/gzdoom/GzdoomRuntimeAdapter.java').read_text(encoding="utf-8")
+        self.assertIn('GZDOOM_ACTIVITY_PREFLIGHT', adapter)
+        consumer_rules = (ROOT / 'gzdoom-runtime/consumer-rules.pro').read_text(encoding='utf-8')
+        self.assertIn('com.oagin.gzdoom.sdl2012.**', consumer_rules)
+        self.assertIn('com.oagin.gzdoom.sdl.NativeLib', consumer_rules)
+        self.assertNotIn('org.libsdl.app2012', consumer_rules)
 
         if not shutil.which('javac') or not shutil.which('java'):
             self.skipTest('JDK is required for the GZDoom native inventory harness.')

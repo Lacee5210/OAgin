@@ -14,7 +14,7 @@ The upstream repository has a minimum-SDK discrepancy: its README advertises 23,
 
 ## Activity/JNI launch contract
 
-The upstream gameplay activity is `com.msa.freedoom.Game`, a subclass of `org.libsdl.app2012.SDLActivity`. The mobile glue forces its GLES3 renderer, so the adapter checks for OpenGL ES 3.0 before launch. Its native library list, in order, is:
+The upstream gameplay activity is `com.msa.freedoom.Game`, a subclass of upstream `org.libsdl.app2012.SDLActivity`. Before OAgin compiles the library, `tools/relocate_sdl_java_package.py` relocates both `org.libsdl.app` and the adjacent `org.libsdl.app2012` package to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, and updates the native JNI/FindClass namespace. The imported `Game.kt` must therefore extend `com.oagin.gzdoom.sdl2012.SDLActivity`; the importer now fails closed if it does not. The final merged APK verifier inspects DEX class definitions and checks the direct superclass, rather than relying on class-name presence alone. The mobile glue forces its GLES3 renderer, so the adapter checks for OpenGL ES 3.0 before launch. Its native library list, in order, is:
 
 1. `hidapi`
 2. `saffal`

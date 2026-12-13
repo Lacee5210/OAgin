@@ -196,9 +196,13 @@ public final class GzdoomRuntimeStatus {
 
     private static boolean isValidGameActivity(Context context) {
         try {
-            Class<?> sdlActivity = Class.forName(GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS, false, context.getClassLoader());
-            Class<?> gameActivity = Class.forName(GzdoomRuntimeSpec.GAME_ACTIVITY, false, context.getClassLoader());
-            return sdlActivity.isAssignableFrom(gameActivity);
+            ClassLoader loader = context.getClassLoader();
+            Class<?> sdlActivity = Class.forName(GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS, false, loader);
+            Class<?> gameActivity = Class.forName(GzdoomRuntimeSpec.GAME_ACTIVITY, false, loader);
+            // Resolve the direct superclass explicitly. A lazy Activity class-load
+            // can otherwise pass a class-presence check while ART only discovers
+            // the stale upstream org.libsdl.app2012 reference during process start.
+            return gameActivity.getSuperclass() == sdlActivity;
         } catch (ClassNotFoundException | LinkageError | SecurityException e) { return false; }
     }
 

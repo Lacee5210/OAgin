@@ -7,6 +7,7 @@ import android.content.Intent;
 import com.oagin.app.engine.EngineAdapter;
 import com.oagin.app.engine.EngineLaunchRequest;
 import com.oagin.app.engine.EngineNotAvailableException;
+import com.oagin.app.storage.OAginLogger;
 
 import java.io.IOException;
 import java.util.List;
@@ -35,6 +36,10 @@ public final class GzdoomRuntimeAdapter implements EngineAdapter {
             String first = status.blockers.isEmpty() ? "Runtime prerequisites are not satisfied." : status.blockers.get(0);
             throw new EngineNotAvailableException("GZDoom runtime is not ready. " + first);
         }
+        OAginLogger.info("GZDOOM_ACTIVITY_PREFLIGHT",
+                "gameActivity=" + GzdoomRuntimeSpec.GAME_ACTIVITY
+                        + " expectedDirectSuperclass=" + GzdoomRuntimeSpec.SDL_ACTIVITY_CLASS
+                        + " verified=true");
         try {
             GzdoomLaunchPlan plan = GzdoomLaunchPlan.create(request);
             GzdoomRuntimeInstaller.prepareGameDirectory(context, plan.gameDirectory);

@@ -25,6 +25,8 @@ on:
       - 'scripts/verify_openjk_cmake_configure.sh'
       - 'scripts/import_gzdoom_runtime.sh'
       - 'scripts/patch_gzdoom_legacy_moga.py'
+      - 'scripts/verify_oagin_arm64_apk.py'
+      - 'gzdoom-runtime/**'
 
 permissions:
   contents: write

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -44,6 +45,126 @@ def fail(message: str) -> None:
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
+    value = 0
+    shift = 0
+    for _ in range(5):
+        if offset >= len(data):
+            raise ValueError("truncated ULEB128 value")
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7f) << shift
+        if not (byte & 0x80):
+            return value, offset
+        shift += 7
+    raise ValueError("oversized ULEB128 value")
+
+
+def parse_dex_class_hierarchy(data: bytes) -> tuple[dict[str, str | None], set[str]]:
+    """Read DEX class_defs and direct superclass descriptors without external tools."""
+    if len(data) < 0x70 or data[:4] != b"dex\n" or data[7] != 0:
+        raise ValueError("invalid or truncated DEX header")
+    file_size, header_size, endian_tag = struct.unpack_from("<III", data, 0x20)
+    if file_size != len(data) or header_size != 0x70 or endian_tag != 0x12345678:
+        raise ValueError("unsupported DEX header size, file size or byte order")
+
+    string_count, string_offset = struct.unpack_from("<II", data, 0x38)
+    type_count, type_offset = struct.unpack_from("<II", data, 0x40)
+    class_count, class_offset = struct.unpack_from("<II", data, 0x60)
+
+    def check_section(offset: int, count: int, item_size: int, label: str) -> None:
+        if count == 0:
+            return
+        if offset < 0x70 or offset + count * item_size > len(data):
+            raise ValueError(f"{label} table is outside the DEX file")
+
+    check_section(string_offset, string_count, 4, "string_ids")
+    check_section(type_offset, type_count, 4, "type_ids")
+    check_section(class_offset, class_count, 32, "class_defs")
+
+    strings: list[str] = []
+    for index in range(string_count):
+        string_data_offset = struct.unpack_from("<I", data, string_offset + index * 4)[0]
+        if string_data_offset >= len(data):
+            raise ValueError("string_data offset is outside the DEX file")
+        _, cursor = read_uleb128(data, string_data_offset)
+        end = data.find(b"\0", cursor)
+        if end < 0:
+            raise ValueError("unterminated DEX string_data item")
+        strings.append(data[cursor:end].decode("utf-8", errors="replace"))
+
+    type_descriptors: list[str] = []
+    for index in range(type_count):
+        descriptor_index = struct.unpack_from("<I", data, type_offset + index * 4)[0]
+        if descriptor_index >= len(strings):
+            raise ValueError("type_id references a missing DEX string")
+        type_descriptors.append(strings[descriptor_index])
+
+    hierarchy: dict[str, str | None] = {}
+    for index in range(class_count):
+        class_index, _access, superclass_index = struct.unpack_from(
+            "<III", data, class_offset + index * 32
+        )
+        if class_index >= len(type_descriptors):
+            raise ValueError("class_def references a missing class type")
+        class_descriptor = type_descriptors[class_index]
+        if superclass_index == 0xffffffff:
+            superclass_descriptor = None
+        elif superclass_index < len(type_descriptors):
+            superclass_descriptor = type_descriptors[superclass_index]
+        else:
+            raise ValueError("class_def references a missing superclass type")
+        if class_descriptor in hierarchy:
+            raise ValueError(f"duplicate class definition in DEX: {class_descriptor}")
+        hierarchy[class_descriptor] = superclass_descriptor
+
+    return hierarchy, set(type_descriptors)
+
+
+def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    game_class = "Lcom/msa/freedoom/Game;"
+    sdl_activity = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
+    native_lib = "Lcom/oagin/gzdoom/sdl/NativeLib;"
+    old_sdl_activity = "Lorg/libsdl/app2012/SDLActivity;"
+    old_sdl_prefix = "Lorg/libsdl/app2012/"
+    all_classes: dict[str, str | None] = {}
+    all_types: set[str] = set()
+
+    for name, blob in dex_blobs:
+        try:
+            classes, descriptors = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class across DEX files: {descriptor}")
+            all_classes[descriptor] = superclass
+        all_types.update(descriptors)
+
+    for descriptor in (game_class, sdl_activity, native_lib):
+        if descriptor not in all_classes:
+            fail("APK is missing the imported GZDoom Android host class: " + descriptor)
+
+    actual_superclass = all_classes[game_class]
+    if actual_superclass != sdl_activity:
+        fail(
+            "GZDoom Game has the wrong direct SDL superclass: "
+            f"expected {sdl_activity}, found {actual_superclass!r}. "
+            "The SDL package relocation was not applied to Game.kt before DEX compilation."
+        )
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Relocated GZDoom SDLActivity does not directly extend android.app.Activity.")
+    stale_types = sorted(
+        descriptor for descriptor in all_types
+        if descriptor == old_sdl_activity or descriptor.startswith(old_sdl_prefix)
+    )
+    if stale_types:
+        fail("APK still references the upstream org.libsdl.app2012 namespace: "
+             + ", ".join(stale_types[:8]))
+
+    print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
 def main() -> int:
@@ -119,29 +240,8 @@ def main() -> int:
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
-        dex_data = b"".join(archive.read(name) for name in dex_files)
-        required_gzdoom_classes = (
-            b"Lcom/msa/freedoom/Game;",
-            b"Lcom/oagin/gzdoom/sdl2012/SDLActivity;",
-            b"Lcom/oagin/gzdoom/sdl/NativeLib;",
-        )
-        for descriptor in required_gzdoom_classes:
-            if descriptor not in dex_data:
-                fail("APK is missing the imported GZDoom Android host class: " + descriptor.decode("ascii"))
-
-        # Xash3D deliberately retains org.libsdl.app, but GZDoom's SDL 2.32.10
-        # classes must be relocated. Reject the old app2012 descriptor even when
-        # the new class is also present: the stale Game superclass breaks startup.
-        stale_gzdoom_sdl_references = (
-            b"Lorg/libsdl/app2012/SDLActivity;",
-            b"org.libsdl.app2012",
-            b"org/libsdl/app2012",
-            b"Java_org_libsdl_app2012_",
-        )
-        for stale_reference in stale_gzdoom_sdl_references:
-            if stale_reference in dex_data:
-                fail("APK retains a stale GZDoom SDL namespace reference: "
-                     + stale_reference.decode("ascii", errors="replace"))
+        dex_blobs = [(name, archive.read(name)) for name in dex_files]
+        verify_gzdoom_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]

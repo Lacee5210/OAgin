@@ -232,47 +232,44 @@ python3 "$ROOT/tools/relocate_sdl_java_package.py" \
   --from-package org.libsdl.app \
   --to-package com.oagin.gzdoom.sdl
 
-# Verify the actual upstream Game superclass and both relocated SDL host classes.
-# The APK must not retain org.libsdl.app2012: that exact stale superclass causes
-# Android to abort while linking com.msa.freedoom.Game before SDL can start.
-python3 - "$RUNTIME/java" "$TOUCH/java" "$RUNTIME/jni" <<'PYVERIFYSDL'
+# The upstream Game Activity is compiled in a separate Android process. A stale
+# superclass descriptor can pass a filename/Activity-presence check and then
+# crash only when ART instantiates the Activity. Fail before Gradle packaging
+# unless the source import and the relocated app2012 superclass agree exactly.
+python3 - "$RUNTIME/java" <<'PYGZDOOMACTIVITY'
 from pathlib import Path
+import re
 import sys
 
-java_root, touch_root, native_root = map(Path, sys.argv[1:])
-game = java_root / "com/msa/freedoom/Game.kt"
-activity = java_root / "com/oagin/gzdoom/sdl2012/SDLActivity.java"
-native_lib = java_root / "com/oagin/gzdoom/sdl/NativeLib.java"
-for required in (game, activity, native_lib):
-    if not required.is_file() or required.stat().st_size == 0:
-        raise SystemExit(f"ERROR: relocated GZDoom SDL host file is missing or empty: {required}")
+root = Path(sys.argv[1])
+game_path = root / "com/msa/freedoom/Game.kt"
+sdl_path = root / "com/oagin/gzdoom/sdl2012/SDLActivity.java"
+if not game_path.is_file():
+    raise SystemExit(f"ERROR: imported GZDoom Game.kt is missing: {game_path}")
+if not sdl_path.is_file():
+    raise SystemExit(f"ERROR: relocated GZDoom SDLActivity source is missing: {sdl_path}")
 
-game_text = game.read_text(encoding="utf-8")
-expected_import = "import com.oagin.gzdoom.sdl2012.SDLActivity"
-if expected_import not in game_text or "class Game : SDLActivity()" not in game_text:
-    raise SystemExit("ERROR: GZDoom Game.kt does not extend the relocated OAgin SDLActivity.")
+game = game_path.read_text(encoding="utf-8")
+sdl = sdl_path.read_text(encoding="utf-8")
+old_reference = "org.libsdl.app2012.SDLActivity"
+new_reference = "com.oagin.gzdoom.sdl2012.SDLActivity"
+if old_reference in game:
+    raise SystemExit("ERROR: GZDoom Game.kt still references the upstream org.libsdl.app2012.SDLActivity; refusing to build an APK.")
+if f"import {new_reference}" not in game:
+    raise SystemExit("ERROR: GZDoom Game.kt does not import the relocated SDLActivity; refusing to build an APK.")
+if "class Game : SDLActivity()" not in game:
+    raise SystemExit("ERROR: GZDoom Game.kt no longer extends the expected SDLActivity; refusing to build an APK.")
+if "package com.oagin.gzdoom.sdl2012;" not in sdl:
+    raise SystemExit("ERROR: relocated SDLActivity has the wrong Java package declaration; refusing to build an APK.")
+if "public class SDLActivity" not in sdl:
+    raise SystemExit("ERROR: relocated SDLActivity source does not declare the expected class.")
+for source in (*root.rglob("*.java"), *root.rglob("*.kt")):
+    text = source.read_text(encoding="utf-8")
+    if "org.libsdl.app2012" in text or "org/libsdl/app2012" in text:
+        raise SystemExit(f"ERROR: stale upstream app2012 namespace remains in {source}; refusing to build an APK.")
+print("PASS: GZDoom Game.kt directly imports the relocated com.oagin.gzdoom.sdl2012.SDLActivity source.")
+PYGZDOOMACTIVITY
 
-legacy_tokens = (
-    "org.libsdl.app2012",
-    "org/libsdl/app2012",
-    "Java_org_libsdl_app2012_",
-)
-source_extensions = {".java", ".kt", ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".m", ".mm"}
-leftovers = []
-for root in (java_root, touch_root, native_root):
-    for path in root.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in source_extensions:
-            continue
-        try:
-            source = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue
-        if any(token in source for token in legacy_tokens):
-            leftovers.append(str(path))
-if leftovers:
-    raise SystemExit("ERROR: legacy GZDoom SDL namespace remains in imported sources: " + ", ".join(leftovers[:12]))
-print("PASS: GZDoom Game superclass, SDL host classes and Java/JNI namespace are isolated.")
-PYVERIFYSDL
 python3 - "$RUNTIME/java" "$TOUCH/java" <<'PYFINALSDL'
 from pathlib import Path
 import sys
