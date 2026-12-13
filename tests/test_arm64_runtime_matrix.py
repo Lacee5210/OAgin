@@ -81,6 +81,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 self.assertIn('rm -rf "$current/src/main/jniLibs/arm64-v8a"', source)
                 self.assertIn('cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"', source)
                 self.assertIn('cp -f "$previous/$manifest" "$current/$manifest"', source)
+                self.assertIn(
+                    'restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json',
+                    source,
+                )
+                for module in ('fteqw-runtime', 'gzdoom-runtime', 'openjk-runtime'):
+                    self.assertNotIn(f'restore_previous_runtime {module} ', source)
+                self.assertIn('scripts/download_engine_release_artifact.py', source)
                 self.assertNotIn('rm -rf "$module"', source)
                 self.assertNotIn('cp -a "previous-engine-runtimes/$module" "$module"', source)
                 # Only Xash3D is still taken from the older diagnostic bundle.
