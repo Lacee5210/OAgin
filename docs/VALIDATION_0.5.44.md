@@ -24,7 +24,7 @@ The implementation does not change or rebuild native engine libraries. The exist
 ## Verification status
 
 - Repository source changes and static assertions: added.
-- Python regression suite: **292 tests passed, 2 skipped** in PR workflow run [49112194603](https://github.com/Lacee5210/OAgin/actions/runs/49112194603).
+- Python regression suite: **292 tests passed, 2 skipped** in PR workflow run [49112950779](https://github.com/Lacee5210/OAgin/actions/runs/49112950779).
 - Shell script syntax checks: passed in the same workflow.
 - Gradle/JVM unit tests: pending the ARM64 package workflow.
 - Android ARM64 APK packaging and package verification: in progress in workflow [49112194602](https://github.com/Lacee5210/OAgin/actions/runs/49112194602).
