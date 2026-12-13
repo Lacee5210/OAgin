@@ -3,6 +3,7 @@ package com.oagin.openjk;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.widget.TextView;
 
@@ -13,6 +14,7 @@ import java.io.File;
  * SDLActivity gets a chance to load any engine/game/renderer shared libraries.
  */
 public final class OpenJkActivity extends Activity {
+    private static final String TAG = "OAgin.OpenJK";
     static final String EXTRA_GAME_ID = "oagin.openjk.game_id";
     static final String EXTRA_GAME_ROOT = "oagin.openjk.game_root";
     static final String EXTRA_BASE_DIRECTORY = "oagin.openjk.base_directory";
@@ -21,8 +23,11 @@ public final class OpenJkActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        String gameId = getIntent() == null ? "(missing)" : getIntent().getStringExtra(EXTRA_GAME_ID);
+        Log.i(TAG, "Launch gate received gameId=" + gameId + ", pid=" + android.os.Process.myPid());
         String error = validate(getIntent());
         if (error != null) {
+            Log.e(TAG, "Launch gate rejected request: " + error);
             showDiagnostic(error);
             return;
         }
@@ -30,8 +35,15 @@ public final class OpenJkActivity extends Activity {
         Intent nativeHost = new Intent(this, OpenJkSdlActivity.class);
         Bundle extras = getIntent().getExtras();
         if (extras != null) nativeHost.putExtras(extras);
-        startActivity(nativeHost);
-        finish();
+        try {
+            startActivity(nativeHost);
+            Log.i(TAG, "Validated request forwarded to OpenJkSdlActivity for " + gameId);
+            finish();
+        } catch (RuntimeException launchError) {
+            Log.e(TAG, "Could not start OpenJkSdlActivity for " + gameId, launchError);
+            showDiagnostic("Az SDL natív Activity nem indítható: "
+                    + (launchError.getMessage() == null ? launchError.getClass().getSimpleName() : launchError.getMessage()));
+        }
     }
 
     private static String validate(Intent intent) {
