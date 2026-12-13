@@ -41,14 +41,27 @@ public class GameCatalogTest {
         assertEquals(GameDetectionResult.Status.AMBIGUOUS, academy.status);
     }
 
-    @Test public void JediDetectionDoesNotUseContainingFolderNames() {
-        List<String> paths = Arrays.asList(
-                "Games/Jedi Knight II/base/assets0.pk3",
-                "Games/Jedi Academy/base/assets0.pk3",
+    @Test public void JediDetectionUsesLegacyTitleFolderNamesAndRequiresBaseSubdirectory() {
+        List<StorageRepository.FileEntry> outcastFiles = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Knight II/base/assets0.pk3", null, false));
+        List<GameDetectionResult> outcastResults = GameCatalog.detectDetailed(outcastFiles);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(outcastResults, "jko").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(outcastResults, "jko-mp").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(outcastResults, "jka").status);
+
+        List<StorageRepository.FileEntry> academyFiles = Arrays.asList(
+                new StorageRepository.FileEntry("assets0.pk3", "Games/Jedi Academy/base/assets0.pk3", null, false));
+        List<GameDetectionResult> academyResults = GameCatalog.detectDetailed(academyFiles);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(academyResults, "jka").status);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(academyResults, "jka-mp").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(academyResults, "jko").status);
+
+        for (String path : new String[]{
                 "Games/renamed-install/base/assets0.pk3",
+                "Games/Jedi Knight II/GameData/assets0.pk3",
                 "base/assets0.pk3",
-                "assets0.pk3");
-        for (String path : paths) {
+                "assets0.pk3"
+        }) {
             List<StorageRepository.FileEntry> files = Arrays.asList(
                     new StorageRepository.FileEntry("assets0.pk3", path, null, false));
             List<GameDetectionResult> results = GameCatalog.detectDetailed(files);

@@ -9,13 +9,11 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Builds a safe, folder-name-independent OpenJK staging set from the complete
- * directory tree containing the detected assets0.pk3 package.
+ * Builds a safe staging set from the complete source base/ directory.
  *
- * The original importer retained every descendant below base/. The 0.5.40
- * folder-independent importer accidentally narrowed this to direct siblings,
- * dropping nested files. This helper restores the complete subtree while
- * always mapping its root to OpenJK's required private base/ directory.
+ * The legacy title-folder contract requires assets0.pk3 directly inside base/.
+ * The complete base subtree is imported once into profile-private base/ and
+ * reused on later launches without clearing or recopying existing files.
  */
 public final class OpenJkGameDataStager {
     private static final String DESTINATION_ROOT = "game-incoming/base/";
@@ -45,12 +43,12 @@ public final class OpenJkGameDataStager {
     }
 
     /**
-     * Selects all files at or below the detected assets0.pk3 parent directory.
-     * The parent directory name is not interpreted as a game/title signal.
+     * Selects every file in the detected source base/ directory and maps it to
+     * the private game-incoming/base/ directory. The assets0.pk3 marker must be
+     * directly inside base/; title-folder identification is handled separately.
      *
-     * @throws IOException if the marker or primary package is missing, a path
-     *                     is unsafe, or two source files collide on Android's
-     *                     case-sensitive filesystem after staging.
+     * @throws IOException if the marker is misplaced, the primary package is
+     *                     missing, a path is unsafe, or two files collide after staging.
      */
     public static <T> List<StagedFile<T>> selectFiles(
             String assets0RelativePath, List<SourceFile<T>> files) throws IOException {
@@ -61,8 +59,14 @@ public final class OpenJkGameDataStager {
         if (!"assets0.pk3".equalsIgnoreCase(markerName)) {
             throw new IOException("The OpenJK staging marker must be assets0.pk3.");
         }
+        int sourceDirectorySlash = sourceDirectory.lastIndexOf('/');
+        String sourceDirectoryName = sourceDirectorySlash < 0
+                ? sourceDirectory : sourceDirectory.substring(sourceDirectorySlash + 1);
+        if (!"base".equalsIgnoreCase(sourceDirectoryName)) {
+            throw new IOException("The detected Jedi assets0.pk3 must be directly inside the game's base/ directory.");
+        }
 
-        String sourcePrefix = sourceDirectory.isEmpty() ? "" : sourceDirectory + "/";
+        String sourcePrefix = sourceDirectory + "/";
         Set<String> seen = new HashSet<>();
         List<StagedFile<T>> staged = new ArrayList<>();
         boolean primaryIncluded = false;

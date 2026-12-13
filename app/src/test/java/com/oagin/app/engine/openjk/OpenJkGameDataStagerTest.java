@@ -14,14 +14,14 @@ import static org.junit.Assert.fail;
 public class OpenJkGameDataStagerTest {
     @Test public void preservesEveryDescendantOfAnOrdinaryBaseDirectory() throws Exception {
         List<OpenJkGameDataStager.SourceFile<String>> files = Arrays.asList(
-                source("GameData/base/assets0.pk3", "assets0"),
-                source("GameData/base/assets1.pk3", "assets1"),
-                source("GameData/base/Textures/Custom/extra.pk3", "nested"),
-                source("GameData/README.txt", "outside"),
-                source("OtherGame/base/assets2.pk3", "other"));
+                source("GameData/Jedi Knight II/base/assets0.pk3", "assets0"),
+                source("GameData/Jedi Knight II/base/assets1.pk3", "assets1"),
+                source("GameData/Jedi Knight II/base/Textures/Custom/extra.pk3", "nested"),
+                source("GameData/Jedi Knight II/README.txt", "outside"),
+                source("GameData/Jedi Academy/base/assets0.pk3", "other"));
 
         List<OpenJkGameDataStager.StagedFile<String>> staged =
-                OpenJkGameDataStager.selectFiles("GameData/base/assets0.pk3", files);
+                OpenJkGameDataStager.selectFiles("GameData/Jedi Knight II/base/assets0.pk3", files);
 
         assertEquals(3, staged.size());
         assertEquals("game-incoming/base/assets0.pk3", staged.get(0).stagedRelativePath);
@@ -30,14 +30,16 @@ public class OpenJkGameDataStagerTest {
         assertEquals("nested", staged.get(2).source);
     }
 
-    @Test public void mapsAnArbitrarilyNamedSourceDirectoryIntoPrivateBase() throws Exception {
+    @Test public void mapsAnArbitrarilyNamedInstallRootButRequiresItsBaseDirectory() throws Exception {
         List<OpenJkGameDataStager.SourceFile<String>> files = Arrays.asList(
-                source("Custom Jedi Install/GameData/assets0.pk3", "primary"),
-                source("Custom Jedi Install/GameData/assets2.pk3", "academy"),
-                source("Custom Jedi Install/GameData/shaders/subdir/example.pk3", "nested"));
+                source("Custom Jedi Install/Jedi Academy/GameData/base/assets0.pk3", "primary"),
+                source("Custom Jedi Install/Jedi Academy/GameData/base/assets2.pk3", "academy"),
+                source("Custom Jedi Install/Jedi Academy/GameData/base/shaders/subdir/example.pk3", "nested"),
+                source("Custom Jedi Install/Jedi Academy/README.txt", "outside"));
 
         List<OpenJkGameDataStager.StagedFile<String>> staged =
-                OpenJkGameDataStager.selectFiles("Custom Jedi Install/GameData/assets0.pk3", files);
+                OpenJkGameDataStager.selectFiles(
+                        "Custom Jedi Install/Jedi Academy/GameData/base/assets0.pk3", files);
 
         assertEquals(3, staged.size());
         assertEquals("game-incoming/base/assets0.pk3", staged.get(0).stagedRelativePath);
@@ -45,14 +47,15 @@ public class OpenJkGameDataStagerTest {
         assertEquals("game-incoming/base/shaders/subdir/example.pk3", staged.get(2).stagedRelativePath);
     }
 
-    @Test public void matchesTheMarkerParentWithoutDependingOnLetterCase() throws Exception {
+    @Test public void matchesTheBaseDirectoryWithoutDependingOnLetterCase() throws Exception {
         List<OpenJkGameDataStager.SourceFile<String>> files = Arrays.asList(
-                source("JEDIDATA/BASE/ASSETS0.PK3", "primary"),
-                source("JediData/Base/Assets1.Pk3", "secondary"),
-                source("JediData/Base/Nested/file.dat", "nested"));
+                source("JEDIDATA/JEDI KNIGHT II/BASE/ASSETS0.PK3", "primary"),
+                source("JediData/Jedi Knight II/Base/Assets1.Pk3", "secondary"),
+                source("JediData/Jedi Knight II/Base/Nested/file.dat", "nested"));
 
         List<OpenJkGameDataStager.StagedFile<String>> staged =
-                OpenJkGameDataStager.selectFiles("JediData/Base/assets0.pk3", files);
+                OpenJkGameDataStager.selectFiles(
+                        "JediData/Jedi Knight II/Base/assets0.pk3", files);
 
         assertEquals("game-incoming/base/assets0.pk3", staged.get(0).stagedRelativePath);
         assertEquals("game-incoming/base/assets1.pk3", staged.get(1).stagedRelativePath);
@@ -61,11 +64,11 @@ public class OpenJkGameDataStagerTest {
 
     @Test public void rejectsCaseCollidingStagedPaths() throws Exception {
         List<OpenJkGameDataStager.SourceFile<String>> files = Arrays.asList(
-                source("base/assets0.pk3", "primary"),
-                source("base/Assets1.pk3", "one"),
-                source("base/assets1.pk3", "two"));
+                source("Jedi Knight II/base/assets0.pk3", "primary"),
+                source("Jedi Knight II/base/Assets1.pk3", "one"),
+                source("Jedi Knight II/base/assets1.pk3", "two"));
         try {
-            OpenJkGameDataStager.selectFiles("base/assets0.pk3", files);
+            OpenJkGameDataStager.selectFiles("Jedi Knight II/base/assets0.pk3", files);
             fail("Case-colliding staged paths must be rejected.");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("Duplicate case-insensitive"));
@@ -74,36 +77,41 @@ public class OpenJkGameDataStagerTest {
 
     @Test public void rejectsTraversalAndRequiresThePrimaryPackage() throws Exception {
         try {
-            OpenJkGameDataStager.selectFiles("base/assets0.pk3", Arrays.asList(
-                    source("base/assets0.pk3", "primary"),
-                    source("base/../escape.dat", "unsafe")));
+            OpenJkGameDataStager.selectFiles("Jedi Knight II/base/assets0.pk3", Arrays.asList(
+                    source("Jedi Knight II/base/assets0.pk3", "primary"),
+                    source("Jedi Knight II/base/../escape.dat", "unsafe")));
             fail("Traversal in the selected subtree must be rejected.");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("Unsafe"));
         }
 
         try {
-            OpenJkGameDataStager.selectFiles("base/assets0.pk3", Arrays.asList(
-                    source("base/assets1.pk3", "secondary")));
+            OpenJkGameDataStager.selectFiles("Jedi Knight II/base/assets0.pk3", Arrays.asList(
+                    source("Jedi Knight II/base/assets1.pk3", "secondary")));
             fail("A staging set without assets0.pk3 must be rejected.");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("assets0.pk3"));
         }
     }
 
-    @Test public void includesNestedFilesWhenTheMarkerIsAtTheImportRoot() throws Exception {
-        List<OpenJkGameDataStager.SourceFile<String>> files = Arrays.asList(
-                source("assets0.pk3", "primary"),
-                source("assets1.pk3", "secondary"),
-                source("subdirectory/configs/default.cfg", "nested"));
+    @Test public void rejectsAnAssetsZeroMarkerOutsideTheBaseDirectory() throws Exception {
+        try {
+            OpenJkGameDataStager.selectFiles("Jedi Academy/assets0.pk3", Arrays.asList(
+                    source("Jedi Academy/assets0.pk3", "primary")));
+            fail("The title-folder root must not replace its required base/ subdirectory.");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("directly inside"));
+        }
+    }
 
-        List<OpenJkGameDataStager.StagedFile<String>> staged =
-                OpenJkGameDataStager.selectFiles("assets0.pk3", files);
-
-        assertEquals(3, staged.size());
-        assertEquals("game-incoming/base/subdirectory/configs/default.cfg",
-                staged.get(2).stagedRelativePath);
-        assertFalse(staged.get(2).stagedRelativePath.contains(".."));
+    @Test public void rejectsAnAssetsZeroMarkerAtTheSelectedRoot() throws Exception {
+        try {
+            OpenJkGameDataStager.selectFiles("assets0.pk3", Arrays.asList(
+                    source("assets0.pk3", "primary")));
+            fail("A selected file or base-only folder cannot satisfy the legacy title/base layout.");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("base/"));
+        }
     }
 
     private static OpenJkGameDataStager.SourceFile<String> source(String path, String token) {

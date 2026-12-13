@@ -4,24 +4,26 @@ Date: 2026-12-13
 
 ## Scope
 
-- Restored full-tree staging for Jedi data imports beneath the detected `assets0.pk3` parent.
-- JVM regression tests cover standard `base/` and arbitrary folder layouts, nested file retention, case-insensitive root matching, path traversal, duplicate destinations and missing `assets0.pk3`.
-- The OpenJK native source and verified ARM64 artefact are unchanged. The package workflow reuses the ten other independently verified engine artefacts and the previously verified OpenJK artefact; no native engine is rebuilt for this Java-side correction.
+- Restored full-tree staging for Jedi data imports beneath the detected assets0.pk3 parent while mapping data into the private OpenJK base/ directory.
+- JVM regression tests covered ordinary and arbitrarily named source folders, nested files, case-insensitive paths, path traversal, duplicate destinations and a missing primary package.
+- The OpenJK native source and verified ARM64 artefact were unchanged. The package workflow reused the ten independently verified engine artefacts and the previously verified OpenJK and Xash3D artefacts; no native engine was rebuilt.
 
-## CI results
+## CI results — passed
 
-### Passed
+- Python regression suite: 289 tests passed in the successful main package workflow.
+- Package workflow [49102976959](https://github.com/Lacee5210/OAgin/actions/runs/49102976959) completed successfully.
+- Gradle app/JVM verification and combined ARM64 debug APK assembly passed.
+- All eleven runtime manifests and native-library SHA-256 inventories passed.
+- APK native-library ELF/SONAME/dependency checks and 16 KB ZIP alignment passed.
+- Jedi Outcast SP, Jedi Academy SP/MP host classes are present in the APK. This is a package-content check, not a physical game launch test.
 
-- Python regression suite: PR [49097398769](https://github.com/Lacee5210/OAgin/actions/runs/49097398769) and main [49097514195](https://github.com/Lacee5210/OAgin/actions/runs/49097514195).
-- Standalone Java 21 compile and four focused runtime-staging smoke scenarios passed.
+## Published artefact
 
-### Pending / blocked
-
-- The Android Gradle JVM test and combined APK packaging did not start in the first attempts. Package runs [49097514096](https://github.com/Lacee5210/OAgin/actions/runs/49097514096) and [49098004552](https://github.com/Lacee5210/OAgin/actions/runs/49098004552) failed during Actions setup because the self-hosted runner could not download actions/checkout from codeload.github.com:443. The jobs did not reach Gradle.
-- An action-free packaging correction is being prepared on [fix/actionless-apk-packaging-0.5.42](https://github.com/Lacee5210/OAgin/tree/fix/actionless-apk-packaging-0.5.42). It replaces external Action downloads with direct Git/LFS checkout, the runner-cached Temurin JDK 21, a checksum-verifying legacy Xash3D REST downloader, and a GitHub REST release publisher.
-- The Xash3D REST extraction helper was tested against the actual retained legacy artifact: all 7 Xash3D ARM64 libraries and their provenance manifest were restored and SHA-256 verified. Automated helper tests also pass for clean extraction, hash mismatch rejection, ZIP traversal rejection and APK checksum-sidecar validation.
-- The revised workflow reuses all ten independently built, checksummed engine Release assets plus the attested Xash3D bundle. It does not rebuild any native engine. The revised CI package run has not yet executed, so Gradle/JVM checks, the complete 11-engine APK audit and 16 KB APK verification remain pending.
+- Release: [OAgin 0.5.42](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.42).
+- APK: [OAgin-v0.5.42-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.42/OAgin-v0.5.42-Android-ARM64-debug.apk).
+- Size: 483,598,193 bytes.
+- SHA-256: 52bdf75855a9feb9604b5dab3c072a8d9007d6b7962a40ece0ada7f92dfb0f74.
 
 ## Device validation
 
-Pending. Static staging tests and APK verification do not prove that the Jedi games reach gameplay on a physical Android device.
+Pending. Static staging tests and APK verification do not prove that Jedi Outcast SP or Jedi Academy SP/MP reach gameplay on a physical Android device.

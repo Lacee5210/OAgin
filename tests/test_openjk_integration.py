@@ -29,7 +29,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('descriptor("openjk-jko-mp"', registry)
         self.assertIn('new String[]{"jko-mp"}', registry)
         self.assertIn('OUTCAST_MP_ID = "jko-mp"', inspector)
-        self.assertIn('addMatch(matches, OUTCAST_MP_ID, group.assets0Path)', inspector)
+        self.assertIn('hasJediTitleContext(path, "outcast", "jko", "jk2"', inspector)
+        self.assertIn('isDirectlyInsideBase(path)', inspector)
+        self.assertNotIn('PRODUCT_ID_ENTRY', inspector)
+        self.assertNotIn('ZipEntryInspector', inspector)
         # The real Android OpenJK client remains limited to JK2 SP and Academy SP/MP.
         self.assertNotIn('"jko-mp"', spec)
         self.assertIn('engine.supportsGame(game.id)', main)
@@ -90,8 +93,24 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('DESTINATION_ROOT = "game-incoming/base/"', helper)
         self.assertIn('startsWithIgnoreCase(candidatePath, sourcePrefix)', helper)
         self.assertIn('Textures/Custom/extra.pk3', java_test)
-        self.assertIn('Custom Jedi Install/GameData/assets0.pk3', java_test)
-        self.assertNotIn('!sourceDirectory.equalsIgnoreCase(entryDirectory)', main)
+        self.assertIn('Custom Jedi Install/Jedi Academy/GameData/base/assets0.pk3', java_test)
+        self.assertIn('directly inside the game\'s base/', helper)
+        self.assertNotIn('clearStagingSubdirectory', main[main.index('private void launchOpenJkProfile'):main.index('private static String xashGameDirectoryName')])
+        self.assertIn('OpenJkProfileDataStore.resolve(session)', main)
+
+    def test_jedi_private_base_is_created_once_and_reused_without_clearing(self):
+        main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        store = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkProfileDataStore.java').read_text()
+        launch_method = main[main.index('private void launchOpenJkProfile'):main.index('private static String xashGameDirectoryName')]
+        self.assertIn('if (layout.baseDirectoryExisted)', launch_method)
+        self.assertIn('FileStager.stageEntries(this, stageEntries, session', launch_method)
+        self.assertIn('OpenJkProfileDataStore.removeEmptyCreatedDirectories(layout)', launch_method)
+        self.assertNotIn('clearStagingSubdirectory', launch_method)
+        self.assertIn('new File(root, "base")', store)
+        self.assertIn('baseDirectoryExisted', store)
+        self.assertIn('if (!base.exists() && !base.mkdirs())', store)
+        self.assertIn('if (!layout.baseDirectoryExisted && base.isDirectory())', store)
+        self.assertIn('if (!layout.gameRootDirectoryExisted && root.isDirectory())', store)
 
     def test_native_verifier_rejects_unpinned_zip_and_clears_success_flags(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -56,6 +56,34 @@ public class OpenJkLaunchPlanTest {
         assertEquals("jk2-sp", plan.engineVariant);
     }
 
+    @Test public void createsMissingGameIncomingAndBaseBeforeCheckingFirstImport() throws Exception {
+        File session = temporaryFolder.newFolder("first-import-profile");
+        File root = new File(session, "game-incoming");
+        assertFalse(root.exists());
+        try {
+            OpenJkLaunchPlan.create(new EngineLaunchRequest("openjk", "jka", root,
+                    Collections.emptyList(), "First Import"));
+            fail("Missing assets0.pk3 must still block native launch.");
+        } catch (Exception expected) {
+            assertTrue(expected.getMessage().contains("assets0.pk3"));
+        }
+        assertTrue(root.isDirectory());
+        assertTrue(new File(root, "base").isDirectory());
+    }
+
+    @Test public void leavesExistingBaseFilesUntouchedDuringLaunchPlanValidation() throws Exception {
+        File session = temporaryFolder.newFolder("persistent-profile");
+        File root = new File(session, "game-incoming");
+        File base = new File(root, "base");
+        assertTrue(base.mkdirs());
+        File primary = createPk3(new File(base, "assets0.pk3"), "menu/menus.txt");
+        byte[] before = java.nio.file.Files.readAllBytes(primary.toPath());
+        OpenJkLaunchPlan plan = OpenJkLaunchPlan.create(new EngineLaunchRequest(
+                "openjk", "jka", root, primary, Collections.emptyList(), "Persistent"));
+        assertEquals(primary.getCanonicalFile(), plan.primaryPackage);
+        assertTrue(java.util.Arrays.equals(before, java.nio.file.Files.readAllBytes(primary.toPath())));
+    }
+
     @Test public void rejectsWrongGameEngineAndMissingAssets() throws Exception {
         try {
             OpenJkLaunchPlan.forGame("quake3");
