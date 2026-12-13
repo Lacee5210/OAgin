@@ -634,6 +634,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug', workflow)
         self.assertIn('bash scripts/build_openjk_android.sh', aggregate)
 
+    def test_openjk_log_export_reads_a_locked_snapshot(self):
+        main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
+        self.assertIn('import java.nio.channels.FileLock;', main)
+        self.assertIn('source.getName() + ".lock"', main)
+        self.assertIn('FileLock ignored = lockAccess.getChannel().lock()', main)
+
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
         source = pathlib.Path('/mnt/data/OpenJK-master.zip')
         if not source.exists():
