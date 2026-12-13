@@ -25,6 +25,29 @@ on:
       - 'scripts/verify_openjk_cmake_configure.sh'
       - 'scripts/import_gzdoom_runtime.sh'
       - 'scripts/patch_gzdoom_legacy_moga.py'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.oagin-engine-artifact-runs.json'
+      - '.github/workflows/android-arm64-package-verified.yml'
+      - '.github/workflows/android-arm64-per-engine.yml'
+      - 'scripts/build_one_android_arm64.sh'
+      - 'scripts/build_fteqw_native.sh'
+      - 'scripts/bootstrap_openjk_android_dependencies.sh'
+      - 'scripts/download_engine_release_artifact.py'
+      - 'tests/**'
+      - 'oagin-touchcontrols/src/**'
+      - 'app/src/**'
+      - 'ioquake3-runtime/src/**'
+      - 'app/build.gradle'
+      - 'openjk-runtime/src/**'
+      - 'tools/patch_openjk_android.py'
+      - 'scripts/build_openjk_android.sh'
+      - 'scripts/verify_openjk_native.sh'
+      - 'scripts/verify_openjk_apk.sh'
+      - 'scripts/verify_openjk_cmake_configure.sh'
+      - 'scripts/import_gzdoom_runtime.sh'
+      - 'scripts/patch_gzdoom_legacy_moga.py'
 
 permissions:
   contents: write
@@ -53,7 +76,7 @@ jobs:
           git -C "$manifest_root" remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git -C "$manifest_root" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
-            fetch --depth 1 origin "$GITHUB_SHA"
+            fetch --depth 1 origin "$GITHUB_REF"
           git -C "$manifest_root" show "FETCH_HEAD:.oagin-engine-artifact-runs.json" \
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
@@ -112,7 +135,8 @@ jobs:
           trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
           case "$GITHUB_REF" in
             refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
-            *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
+            refs/pull/*/merge) remote_ref="refs/remotes/origin/oagin-pull-merge" ;;
+            *) echo "Packaging workflow expects a branch or pull-request merge ref, got $GITHUB_REF" >&2; exit 2 ;;
           esac
           git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
           git sparse-checkout init --cone
@@ -390,6 +414,7 @@ jobs:
             --tests com.oagin.app.engine.openjk.OpenJkGameDataStagerTest \
             --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
+            --tests com.oagin.app.engine.openjk.OpenJkProcessLogTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
             :app:assembleDebug
 
@@ -464,6 +489,7 @@ jobs:
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
       - name: Publish versioned GitHub Release through GitHub REST API
+        if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         shell: bash
         run: |
           set -euo pipefail

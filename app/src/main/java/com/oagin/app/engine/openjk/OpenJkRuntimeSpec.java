@@ -16,6 +16,7 @@ public final class OpenJkRuntimeSpec {
     public static final String EXTRA_BASE_DIRECTORY = "oagin.openjk.base_directory";
     public static final String EXTRA_HOME_DIRECTORY = "oagin.openjk.home_directory";
     public static final String EXTRA_ARGUMENTS = "oagin.openjk.arguments";
+    public static final String EXTRA_LOG_FILE = "oagin.openjk.log_file";
     public static final int MIN_ANDROID_API = 29;
     public static final List<String> SUPPORTED_GAMES = Collections.unmodifiableList(
             Arrays.asList("jko", "jka", "jka-mp"));

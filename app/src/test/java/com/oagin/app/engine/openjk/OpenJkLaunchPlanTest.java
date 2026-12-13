@@ -43,6 +43,11 @@ public class OpenJkLaunchPlanTest {
         assertTrue(plan.arguments.contains("fs_basepath"));
         assertTrue(plan.arguments.contains("fs_homepath"));
         assertTrue(plan.arguments.contains("fs_game"));
+        assertTrue(plan.arguments.contains("logfile"));
+        assertTrue(plan.arguments.contains("2"));
+        int logfileIndex = plan.arguments.indexOf("logfile");
+        assertEquals("+set", plan.arguments.get(logfileIndex - 1));
+        assertEquals("2", plan.arguments.get(logfileIndex + 1));
     }
 
     @Test public void buildsLaunchPlanForJediOutcast() throws Exception {

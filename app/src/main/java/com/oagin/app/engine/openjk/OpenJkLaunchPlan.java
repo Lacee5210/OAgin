@@ -94,7 +94,9 @@ public final class OpenJkLaunchPlan {
         Collections.addAll(args,
                 "+set", "fs_basepath", root.getAbsolutePath(),
                 "+set", "fs_homepath", home.getAbsolutePath(),
-                "+set", "fs_game", "base");
+                "+set", "fs_game", "base",
+                // OpenJK writes its native console output to fs_homepath/base/qconsole.log.
+                "+set", "logfile", "2");
         return new OpenJkLaunchPlan(template.gameId, template.engineVariant, template.displayName,
                 root, base, assets0, home, args);
     }
