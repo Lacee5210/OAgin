@@ -33,6 +33,7 @@ Its HID_DEVICE_MANAGER_JAVA_INTERFACE macro therefore exported Java_org_libsdl_a
 - Make the patcher accept repeated --source arguments, validate each source's expected upstream structure, reject any stale upstream namespace, and remain idempotent.
 - Update scripts/bootstrap_openjk_android_dependencies.sh to patch SDL_android.c and hid.cpp on every clean dependency bootstrap.
 - Add a regression fixture that patches both files twice and verifies the SDLActivity and HID callback namespaces agree.
+- Extend the final APK verifier to inspect libOJK2.so's dynamic symbol table and require both relocated HIDDeviceManager JNI exports, rejecting the stale org.libsdl.app callbacks.
 - Update the OpenJK/SDL namespace documentation and increment the app package version to 0.5.47 / versionCode 55.
 
 ## Native build isolation
