@@ -66,6 +66,14 @@ public final class Quake4RuntimeStatus {
                     !Quake4RuntimeSpec.SDL_ARCHIVE_SHA256.equalsIgnoreCase(manifest.optString("sdlSourceArchiveSha256", ""))) {
                 errors.add("Quake 4 SDL3 source provenance does not match the pinned SDL 3.4.18 source.");
             }
+            if (!Quake4RuntimeSpec.SDL_JAVA_PACKAGE.equals(manifest.optString("sdlJavaPackage", "")) ||
+                    !Quake4RuntimeSpec.SDL_JNI_PREFIX.equals(manifest.optString("sdlNativeJniPrefix", ""))) {
+                errors.add("Quake 4 SDL3 Java and JNI namespaces are not isolated from the other OAgin engines.");
+            }
+            if (!manifest.optString("sdlNativeSourceSha256", "").matches("(?i)[0-9a-f]{64}") ||
+                    !manifest.optString("sdlJavaSourceSha256", "").matches("(?i)[0-9a-f]{64}")) {
+                errors.add("Quake 4 SDL3 Java/JNI namespace patch provenance hashes are missing.");
+            }
             if (!Quake4RuntimeSpec.OPENAL_VERSION.equals(manifest.optString("openalVersion", "")) ||
                     !Quake4RuntimeSpec.OPENAL_ARCHIVE_SHA256.equalsIgnoreCase(manifest.optString("openalSourceArchiveSha256", ""))) {
                 errors.add("Quake 4 OpenAL Soft source provenance does not match the pinned 1.25.2 source.");
