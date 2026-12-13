@@ -41,6 +41,7 @@ import com.oagin.app.engine.fteqw.FteqwRuntimeAdapter;
 import com.oagin.app.engine.xash3d.Xash3dLaunchPlan;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkLaunchPlan;
+import com.oagin.app.engine.openjk.OpenJkGameDataStager;
 import com.oagin.app.engine.openjk.OpenJkRuntimeAdapter;
 import com.oagin.app.engine.openjk.OpenJkRuntimeStatus;
 import com.oagin.app.engine.chocolate.ChocolateDoomRuntimeAdapter;
@@ -1308,35 +1309,31 @@ public class MainActivity extends Activity {
             toast("The detected Jedi game-data marker is not the required assets0.pk3 archive.");
             return;
         }
-        // Keep only files that are siblings of the detected assets0.pk3. The source
-        // directory may have any name; OAgin maps those files into OpenJK's required
-        // private base/ directory instead of requiring a source folder named "base".
-        int sourceSlash = sourcePath.lastIndexOf('/');
-        String sourceDirectory = sourceSlash < 0 ? "" : sourcePath.substring(0, sourceSlash);
-
-        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        // Preserve the complete tree rooted at the detected assets0.pk3 parent.
+        // The parent may have any name, but OpenJK always expects it beneath private base/.
+        List<OpenJkGameDataStager.SourceFile<StorageRepository.FileEntry>> sourceFiles = new ArrayList<>();
         for (StorageRepository.FileEntry entry : scannedFiles) {
             if (entry == null || entry.directory || entry.uri == null) continue;
-            String relative = normalizeGamePath(entry.relativePath, entry.name);
-            if (relative == null) continue;
-            int slash = relative.lastIndexOf('/');
-            String entryDirectory = slash < 0 ? "" : relative.substring(0, slash);
-            if (!sourceDirectory.equalsIgnoreCase(entryDirectory)) continue;
-            String fileName = slash < 0 ? relative : relative.substring(slash + 1);
-            if (fileName.isEmpty() || ".".equals(fileName) || "..".equals(fileName)
-                    || fileName.indexOf(':') >= 0 || fileName.indexOf('/') >= 0) continue;
-            String targetName = fileName.matches("(?i)assets[0-9]+\\.pk3")
-                    ? fileName.toLowerCase(java.util.Locale.ROOT) : fileName;
-            String stagedPath = "game-incoming/base/" + targetName;
-            if (seen.add(stagedPath.toLowerCase(java.util.Locale.ROOT))) {
-                stageEntries.add(new StorageRepository.FileEntry(entry.name, stagedPath, entry.uri, false));
-            }
+            sourceFiles.add(new OpenJkGameDataStager.SourceFile<>(
+                    entry.name, entry.relativePath, entry));
         }
-        if (!seen.contains("game-incoming/base/assets0.pk3")) {
-            toast("The required assets0.pk3 could not be included from the detected data directory.");
+
+        final List<OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry>> selectedFiles;
+        try {
+            selectedFiles = OpenJkGameDataStager.selectFiles(sourcePath, sourceFiles);
+        } catch (IOException stagingError) {
+            toast("Jedi game-data staging failed: " + safeError(stagingError.getMessage()));
             return;
         }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (OpenJkGameDataStager.StagedFile<StorageRepository.FileEntry> selected : selectedFiles) {
+            StorageRepository.FileEntry source = selected.source;
+            stageEntries.add(new StorageRepository.FileEntry(
+                    source.name, selected.stagedRelativePath, source.uri, false));
+        }
+        Log.i("OAgin.Launch", "OpenJK staging selected " + stageEntries.size()
+                + " files from the complete data subtree rooted at " + sourcePath);
 
         toast("Preparing Jedi Knight game data for OpenJK…");
         executor.execute(() -> {
