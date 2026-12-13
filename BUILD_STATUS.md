@@ -1,4 +1,17 @@
-# OAgin 0.5.46 — OpenJK SDL startup failure handling
+# OAgin 0.5.47 — OpenJK HID JNI startup correction
+
+> The user's 2026-12-13 device log identifies the first failing call: HIDDeviceManager.HIDDeviceRegisterCallback() throws UnsatisfiedLinkError in the isolated OpenJK process. Source comparison confirms that Java SDL classes are relocated to com.oagin.openjk.sdl, while the hidapi JNI export macro in SDL2/src/hidapi/android/hid.cpp retained org_libsdl_app. The 0.5.47 correction applies the package rewrite to both SDL JNI source files and adds regression tests for the core and HID callback namespaces.
+
+- App package target: 0.5.47 / versionCode 55.
+- Native build scope: rebuild OpenJK ARM64 only, because the failing JNI symbol is compiled into the OpenJK/SDL native library. Retain the other ten engines' verified ARM64 artifacts.
+- Build sequence: run the isolated Build openjk (ARM64) job, validate the native library inventory and 16 KB alignment, then package the APK using the new OpenJK artifact plus the ten unchanged engine artifacts.
+- Package/release state: pending until the isolated OpenJK build and the subsequent combined APK workflow complete successfully.
+- Physical-device test: pending. A successful native build and APK verification still do not prove that the Jedi titles reach their menus or gameplay on the target HONOR device.
+
+---
+
+## Historical build status (0.5.46 and earlier; superseded by the 0.5.47 diagnosis)
+
 
 > The uploaded `oagin(1).log` confirms successful game scanning, private staging and app-side Activity hand-off for `jko`, `jka` and `jka-mp`. The main app logger did not capture the isolated `:openjk` process. Source review found that `OpenJkSdlActivity` continued to JNI environment setup after SDL had already reported `mBrokenLibraries=true`. The 0.5.46 Java-side hotfix stops safely on this path, preserves the first SDL load error and adds isolated-process events to `OAgin/Logs/oagin.log`. Physical-device gameplay remains to be verified.
 
