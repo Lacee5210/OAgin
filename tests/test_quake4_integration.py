@@ -48,6 +48,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("launchQuake4Profile(launchGameId, launchProfileId, true)", activity)
         self.assertIn('getOrCreatePersistentSessionDirectory(\n                        this, "quake4", game.id, profileId)', activity)
         self.assertIn('"game-incoming/q4base/" + required', activity)
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn('new File(getFilesDir(), "oagin/runtime-staging/quake4_quake4")', host)
         self.assertIn('new EngineLaunchRequest("quake4", game.id, incoming', activity)
         self.assertIn("adapter.launch(request, multiplayer)", activity)
         self.assertIn("Quake4RuntimeAdapter.initialize(getApplicationContext())", activity)
