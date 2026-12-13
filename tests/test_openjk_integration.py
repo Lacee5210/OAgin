@@ -637,8 +637,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
     def test_openjk_log_export_reads_a_locked_snapshot(self):
         main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
         self.assertIn('import java.nio.channels.FileLock;', main)
-        self.assertIn('source.getName() + ".lock"', main)
+        self.assertIn('current.getName() + ".lock"', main)
         self.assertIn('FileLock ignored = lockAccess.getChannel().lock()', main)
+        self.assertIn('appendOpenJkProcessLogs(output, entry.rotatedProcessLog, entry.processLog)', main)
+        self.assertIn('locked snapshot', main)
 
     def test_uploaded_openjk_archive_hash_matches_provenance(self):
         source = pathlib.Path('/mnt/data/OpenJK-master.zip')
