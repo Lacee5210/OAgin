@@ -118,6 +118,8 @@ A first read-only developer validator is now present at `tools/doom3bfg_resource
 
 The upstream `base/extract_resources.cfg` references `_common.resources`, `_ordered.resources`, `_sound_pc.resources` and `_sound_pc_en.resources`. This is useful source evidence for candidate archive names, but that developer extraction script alone does not prove that the four files form the complete mandatory retail set. Confirm the mandatory list against the BFG filesystem startup path and a legitimately owned BFG installation before enabling game detection.
 
+The pinned `FileSystem.cpp` startup path calls `SetupGameDirectories(BASE_GAMEDIR)`. The directory loader enumerates `.resources` containers in the game-directory root and in `maps/`; when resource containers are present, that code path deliberately ignores legacy `.pak` files for the same directory. The Android importer must therefore preserve the complete BFG `base/` tree, including nested map resource files, instead of staging a short hard-coded list of root archives. This source behavior confirms the directory layout, but not the complete mandatory retail file list.
+
 The exact required BFG retail archive set and valid format signatures still need to be established from the pinned BFG virtual-filesystem/parser code and a test fixture made only from redistributable metadata. Until then, detection must remain a candidate result, not a launch-ready profile. The final scanner should:
 
 - require a BFG-specific mandatory package set, including the verified core resource archive(s);
