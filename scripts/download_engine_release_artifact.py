@@ -332,6 +332,12 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         java_files = sorted(java_root.rglob("*.java")) if java_root.is_dir() else []
         if not java_files:
             fail("Quake 4 relocated SDL3 Java Activity sources were not restored.")
+        java_hash = hashlib.sha256()
+        for item in java_files:
+            java_hash.update(item.relative_to(java_root).as_posix().encode("utf-8") + b"\\0")
+            java_hash.update(item.read_bytes() + b"\\0")
+        if java_hash.hexdigest() != metadata.get("sdlJavaSourceSha256"):
+            fail("Quake 4 SDL3 relocated Java sources do not match the recorded SHA-256.")
         if not any("package com.oagin.quake4.sdl;" in item.read_text(encoding="utf-8") for item in java_files):
             fail("Quake 4 SDL3 Java package namespace is missing.")
         if any("org.libsdl.app" in item.read_text(encoding="utf-8") for item in java_files):
