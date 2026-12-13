@@ -339,15 +339,48 @@ public class MainActivity extends Activity {
 
         LinearLayout status = card();
         Uri tree = storage.getTree();
-        String folderHeadline = tree == null ? "NO GAME DATA FOLDER SELECTED"
-                : (libraryScanError != null ? "FOLDER ACCESS ERROR" : "DATA FOLDER CONNECTED");
-        int folderColor = tree == null ? MUTED : (libraryScanError != null ? RED : GREEN);
+        boolean sharedGamesAccess = OAginPublicStorage.hasAccess(this);
+        boolean sharedGamesScanFailed = libraryScanError != null
+                && libraryScanError.contains("OAgin/Games:");
+        String folderHeadline;
+        int folderColor;
+        if (sharedGamesAccess) {
+            folderHeadline = sharedGamesScanFailed ? "OAGIN/GAMES ACCESS ERROR"
+                    : (tree == null ? "OAGIN/GAMES CONNECTED" : "OAGIN/GAMES + SAF CONNECTED");
+            folderColor = sharedGamesScanFailed ? RED : GREEN;
+        } else if (tree == null) {
+            folderHeadline = "NO GAME DATA FOLDER SELECTED";
+            folderColor = MUTED;
+        } else {
+            folderHeadline = libraryScanError != null ? "FOLDER ACCESS ERROR" : "DATA FOLDER CONNECTED";
+            folderColor = libraryScanError != null ? RED : GREEN;
+        }
         status.addView(text(folderHeadline, 11, folderColor, true));
         String folderDetails;
-        if (tree == null) {
+        if (sharedGamesAccess) {
+            StringBuilder details = new StringBuilder(
+                    "Automatic game library: /storage/emulated/0/OAgin/Games");
+            if (sharedGamesScanFailed) {
+                details.append(" · could not scan this folder: ")
+                        .append(libraryScanError);
+            } else if (scannedRegularFileCount > 0) {
+                details.append(" · ").append(scannedRegularFileCount).append(" files in ")
+                        .append(scannedDirectoryCount).append(" folders");
+            } else {
+                details.append(" · no game files detected yet; copy your legally obtained files here.");
+            }
+            if (tree != null) details.append(" · an additional SAF folder is connected");
+            if (manualFileCount > 0) {
+                details.append(" · ").append(manualFileCount).append(" manual file reference(s)");
+            }
+            if (libraryScanError != null && !sharedGamesScanFailed) {
+                details.append(" · additional SAF scan warning: ").append(libraryScanError);
+            }
+            folderDetails = details.toString();
+        } else if (tree == null) {
             folderDetails = manualFileCount > 0
                     ? "No folder selected · " + manualFileCount + " manually selected file(s) retained."
-                    : "Choose the parent folder containing your legally obtained game files.";
+                    : "Choose a game folder, or enable automatic OAgin/Games scanning in Settings.";
         } else if (libraryScanError != null) {
             folderDetails = "Could not read the selected folder: " + libraryScanError
                     + ". Re-select the game folder to restore Android access.";
@@ -357,7 +390,9 @@ public class MainActivity extends Activity {
             folderDetails = "Last scan: " + scannedRegularFileCount + " files in " + scannedDirectoryCount
                     + " folders" + (manualFileCount > 0 ? " · " + manualFileCount + " manual file reference(s)" : "") + ".";
         }
-        status.addView(text(folderDetails, 12, libraryScanError == null ? MUTED : RED, false));
+        int folderDetailsColor = sharedGamesScanFailed || (!sharedGamesAccess && libraryScanError != null)
+                ? RED : MUTED;
+        status.addView(text(folderDetails, 12, folderDetailsColor, false));
         if (libraryDetectionWarning != null && !libraryDetectionWarning.isEmpty()) {
             TextView detectionWarning = text(libraryDetectionWarning, 10, ORANGE, false);
             LinearLayout.LayoutParams warningLp = new LinearLayout.LayoutParams(-1, -2);

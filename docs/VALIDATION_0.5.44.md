@@ -16,6 +16,7 @@ Date: 2026-12-13
 - Preservation of an existing user-edited README and user game file.
 - Rejection of an unavailable shared-storage root.
 - Python source-contract tests for manifest permission, special-access flow, public directory scanning, file-URI handling, symlink/path boundaries, file logging and app version increment.
+- Library UI status now distinguishes the automatically available OAgin/Games folder from a separately selected SAF tree and does not prompt users to select a second folder when automatic public scanning is active.
 
 ## CI status
 
@@ -24,8 +25,6 @@ The Python regression workflow for the initial 0.5.44 commit passed. The Android
 The downloader now uses bounded retries for transient network failures and has dedicated regression tests. The self-hosted Python workflow was also changed to use direct Git/Git-LFS checkout plus the runner's cached JDK 21, avoiding external GitHub Action downloads that the runner could not reach. A workflow-resilience test protects that setup. The Android package selector now validates the exact per-engine build job result instead of treating an aggregate workflow failure as an engine failure; multiple engine artifacts from one workflow run share a cached job-status query. The updated commit triggers both the Python regression and Android ARM64 verified-package workflows. The package workflow must reuse the previously successful independently built engine artifacts; it must not start any native engine build.
 
 Do not mark this release build-verified until the updated workflow reports success and the APK verification checks pass.
-
-Do not mark this release build-verified until the workflow reports success and the APK verification checks pass.
 
 ## Physical-device validation checklist
 

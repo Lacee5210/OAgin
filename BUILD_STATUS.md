@@ -27,6 +27,7 @@ This feature changes only the Android application Java layer, manifest, app test
 - Updated the readiness audit report's release identifier to 0.5.44.
 - Reworked the self-hosted Python regression workflow to use direct Git/Git-LFS checkout and the cached JDK 21, avoiding external `actions/checkout` / `actions/setup-java` downloads that were blocking the runner; added workflow-resilience regression tests.
 - Hardened the package workflow's engine-artifact selector: it now checks the exact `Build <engine> (ARM64)` job conclusion for every run ID, and caches job lists when several engines share one workflow run. A combined workflow may be marked failed by a later APK job while all individual engine builds are successful; selection now distinguishes those states correctly.
+- Corrected the Library status card so it reports the automatically scanned `/storage/emulated/0/OAgin/Games` source even when the user has not selected a separate SAF tree; SAF-only errors are distinguished from failures to read the public game library.
 
 ## Validation status
 

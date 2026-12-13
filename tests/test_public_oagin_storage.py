@@ -40,6 +40,15 @@ class PublicOaginStorageTests(unittest.TestCase):
         self.assertIn("storage.scanOaginGamesDirectory()", source)
         self.assertIn("SAF_GAME_FOLDER_PICKER_OPENED", source)
 
+    def test_library_status_reports_automatic_public_game_folder_without_saf_tree(self) -> None:
+        source = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn('folderHeadline = sharedGamesScanFailed ? "OAGIN/GAMES ACCESS ERROR"', source)
+        self.assertIn('"OAGIN/GAMES CONNECTED"', source)
+        self.assertIn('"OAGIN/GAMES + SAF CONNECTED"', source)
+        self.assertIn('Automatic game library: /storage/emulated/0/OAgin/Games', source)
+        self.assertIn('no game files detected yet; copy your legally obtained files here.', source)
+        self.assertIn('additional SAF scan warning:', source)
+
     def test_shared_directory_scanner_returns_guarded_file_uris(self) -> None:
         source = self.read("app/src/main/java/com/oagin/app/storage/StorageRepository.java")
         self.assertIn("scanOaginGamesDirectory()", source)
