@@ -15,7 +15,7 @@ The implementation does not change or rebuild native engine libraries. The exist
 
 ## Expected storage
 
-- `game-incoming/oagin-process.log`: OAgin scan/import/launch and Android process lifecycle.
+- `game-incoming/oagin-process.log`: OAgin scan/import/launch and Android process lifecycle; each first-import file has its relative path, byte size and SHA-256 recorded.
 - `game-incoming/oagin-process.log.1`: one rotated backup after 2 MiB.
 - `openjk-home/<gameId>/base/qconsole.log`: OpenJK native engine console output.
 
