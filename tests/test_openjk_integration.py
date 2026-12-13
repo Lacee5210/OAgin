@@ -548,6 +548,15 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('--source "$SDL_DIR/src/core/android/SDL_android.c"', bootstrap)
         self.assertIn('--source "$SDL_DIR/src/hidapi/android/hid.cpp"', bootstrap)
 
+    def test_openjk_clean_sdl_import_reapplies_the_aspect_ratio_viewport(self):
+        bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        patcher = (ROOT / 'tools/patch_sdl_aspect_viewport.py').read_text()
+        sdl = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
+        self.assertIn('patch_sdl_aspect_viewport.py', bootstrap)
+        self.assertIn('OaginGameViewport', patcher)
+        self.assertIn('new OaginGameViewport(this, mLayout)', sdl)
+        self.assertIn('com.oagin.touchcontrols.OaginGameViewport', sdl)
+
     def test_sdl_jni_patch_updates_core_and_hid_sources_idempotently(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
