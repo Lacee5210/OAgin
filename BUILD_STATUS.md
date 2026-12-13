@@ -1,5 +1,17 @@
 # OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
 
+## Quake 4 isolated ARM64 build attempt #117 — diagnosed
+
+- Failed workflow: [49166633204](https://github.com/Lacee5210/OAgin/actions/runs/49166633204), source commit `ef008beb01d33c8ea50a353a40726702b962de40`.
+- The isolated `Build quake4 (ARM64)` job passed checkout, Git LFS materialization, host/toolchain setup and all pre-build regression tests. Meson identified the target as `aarch64` with Android NDK `30.0.16248370`.
+- The job stopped during Meson configuration, before any Quake 4 C/C++ target compilation. The pinned upstream `tools/build/openq4_version.py` stable-track generator requires complete Git history to generate savegame build numbers. The OAgin builder had fetched the pinned commit with `git fetch --depth 1`, leaving the upstream checkout shallow.
+- Correction: `scripts/build_quake4_android_arm64.sh` now fetches complete upstream branch/tag history, expands an existing shallow cache with `git fetch --unshallow`, verifies the pinned commit, and rejects shallow/incomplete history before running Meson.
+- Additional pre-build hardening: corrected the Quake 4 native verifier's OpenAL dependency error collector and extended regression coverage for full-history preparation and dependency error reporting. The retail-profile regression test now initializes its Activity source before assertions.
+- Rerun: pending. Only the Quake 4 isolated motor job will be started; no other engine will be rebuilt. The combined APK and the 0.5.49 release remain blocked until the Q4 artifact, 12-engine matrix and package checks succeed.
+
+---
+
+
 > Development branch: integrate/quake4-openq4-0.15.0. The published release remains OAgin 0.5.48. This branch adds a dedicated Quake 4 Android runtime adapter, private retail-data staging, separate SP/MP launch actions, an isolated NDK r30 ARM64 build, and the SDL3 Java/JNI namespace relocation required to coexist with the existing SDL2 engine packages.
 
 - App package target: 0.5.49 / versionCode 57.
