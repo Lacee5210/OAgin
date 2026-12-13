@@ -4,7 +4,7 @@
 
 - App package target: `0.5.46` / versionCode `54`.
 - Native build policy: reuse previously verified ARM64 per-engine artifacts; do not rebuild successful native engines for this application-layer correction.
-- Validation and device checklist: [`docs/VALIDATION_0.5.46.md`](docs/VALIDATION_0.5.46.md).
+- Clean-source build correction: added an idempotent SDL diagnostics patch after the pinned SDL Java importer, because clean packaging reimports upstream SDL and replaces the checked-in `SDLActivity.java`.
 
 ---
 # OAgin 0.5.45 — GZDoom SDL Activity launch fix

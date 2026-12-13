@@ -430,6 +430,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("SDL_RES=", bootstrap)
         self.assertIn("SDL2 Android resources are not in the Android source set", bootstrap)
         self.assertIn('patch_openjk_sdl_jni.py', bootstrap)
+        self.assertIn('patch_openjk_sdl_diagnostics.py', bootstrap)
         self.assertIn('com_oagin_openjk_sdl', bootstrap)
 
 
@@ -444,6 +445,70 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('com.oagin.openjk.sdl.SDLActivity', runtime_spec)
         self.assertIn('com.oagin.openjk.OpenJkSdlActivity', runtime_spec)
         self.assertTrue((ROOT / 'xash3d-runtime/src/main/java/org/libsdl/app/SDLActivity.java').is_file())
+
+
+    def test_openjk_sdl_diagnostics_patcher_is_idempotent_on_clean_upstream_activity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            activity = pathlib.Path(tmp) / 'SDLActivity.java'
+            activity.write_text(
+                'package com.oagin.openjk.sdl;\\n'
+                'import java.util.Hashtable;\\n'
+                'import java.util.Locale;\\n'
+                'public class SDLActivity {\\n'
+                '    public static boolean mBrokenLibraries = true;\\n'
+                '    protected void onCreate() {\\n'
+                '        String errorMsgBrokenLib = "";\\n'
+                '        try {\\n'
+                '            loadLibraries();\\n'
+                '            mBrokenLibraries = false; /* success */\\n'
+                '        } catch(UnsatisfiedLinkError e) {\\n'
+                '            System.err.println(e.getMessage());\\n'
+                '            mBrokenLibraries = true;\\n'
+                '            errorMsgBrokenLib = e.getMessage();\\n'
+                '        } catch(Exception e) {\\n'
+                '            System.err.println(e.getMessage());\\n'
+                '            mBrokenLibraries = true;\\n'
+                '            errorMsgBrokenLib = e.getMessage();\\n'
+                '        }\\n'
+                '        if (!mBrokenLibraries) {\\n'
+                '            String expected_version = "2.32.10";\\n'
+                '            String version = nativeGetVersion();\\n'
+                '            if (!version.equals(expected_version)) {\\n'
+                '                mBrokenLibraries = true;\\n'
+                '                errorMsgBrokenLib = "SDL C/Java version mismatch (expected " + expected_version + ", got " + version + ")";\\n'
+                '            }\\n'
+                '        }\\n'
+                '    }\\n'
+                '}\\n'
+                'class SDLMain implements Runnable {\\n'
+                '    public void run() {\\n'
+                '        String library = "libopenjk_sp.so";\\n'
+                '        String function = "SDL_main";\\n'
+                '        String[] arguments = new String[0];\\n'
+                '        SDLActivity.nativeRunMain(library, function, arguments);\\n'
+                '    }\\n'
+                '}\\n',
+                encoding='utf-8')
+            patcher = ROOT / 'tools/patch_openjk_sdl_diagnostics.py'
+            for _ in range(2):
+                subprocess.run(
+                    ['python3', str(patcher), '--activity', str(activity)],
+                    check=True, capture_output=True, text=True)
+            result = activity.read_text(encoding='utf-8')
+            self.assertEqual(result.count('public static String mBrokenLibrariesError'), 1)
+            self.assertEqual(result.count('OPENJK_SDL_NATIVE_LIBRARY_LOAD_ERROR'), 1)
+            self.assertEqual(result.count('OPENJK_NATIVE_MAIN_ENTER'), 1)
+            self.assertIn('mBrokenLibrariesError = errorMsgBrokenLib', result)
+            self.assertIn('import com.oagin.openjk.OpenJkDiagnostics;', result)
+
+    def test_clean_openjk_sdl_bootstrap_reapplies_diagnostics_after_import(self):
+        bootstrap = (ROOT / 'scripts/bootstrap_openjk_android_dependencies.sh').read_text()
+        importer = bootstrap.index('import_openjk_sdl_java.py')
+        diagnostics = bootstrap.index('patch_openjk_sdl_diagnostics.py')
+        provenance = bootstrap.index('provenance_path.write_text')
+        self.assertLess(importer, diagnostics)
+        self.assertLess(diagnostics, provenance)
+        self.assertIn('patch_openjk_sdl_diagnostics.py', (ROOT / 'tests/test_openjk_integration.py').read_text())
 
     def test_sdl_java_importer_relocates_package_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:

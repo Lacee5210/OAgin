@@ -43,3 +43,14 @@ This is a Java/Android Activity lifecycle and diagnostics hotfix. No OpenJK C/C+
 2. Launch Jedi Outcast SP, Jedi Academy SP and Jedi Academy MP separately.
 3. Inspect `OAgin/Logs/oagin.log` for each `OPENJK_*` sequence and its first `ERROR` event.
 4. Confirm each title reaches its own menu/gameplay before marking that variant playable.
+
+
+## Clean-source package regression and correction
+
+The first 0.5.46 package attempt passed the 310-test Python suite, restored all ten isolated engine artefacts plus Xash3D, verified the eleven-engine ARM64 matrix and SHA-256 inventories, then failed at `:openjk-runtime:compileDebugJavaWithJavac`: `OpenJkSdlActivity` referenced `SDLActivity.mBrokenLibrariesError`, but the field was absent in the freshly imported SDL Java source.
+
+Root cause: `scripts/bootstrap_openjk_android_dependencies.sh` invokes `tools/import_openjk_sdl_java.py` during every clean package build. That importer replaces the checked-in SDLActivity source with pristine SDL 2.32.10 files and only reapplies the existing fullscreen/touch patch. The earlier hand-edited diagnostics in the checked-in copy were therefore not part of a reproducible clean build.
+
+Correction: a dedicated, version-anchored and idempotent `tools/patch_openjk_sdl_diagnostics.py` is now invoked immediately after SDL Java import. It re-adds the original-error field, logs failed library loads and SDL version mismatches, and marks native `SDL_main` entry/return. Its regression fixture runs the patch twice against a clean upstream-shaped SDLActivity and verifies that the changes are applied once.
+
+The 0.5.46 package run must be repeated. The previous failure happened before APK assembly and release upload; no 0.5.46 APK was published by that run. Native engine artefacts were all restored and verified successfully and remain reusable without native recompilation.
