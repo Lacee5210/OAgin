@@ -114,11 +114,50 @@ jobs:
       GRADLE_OPTS: -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=2 -Dorg.gradle.jvmargs=-Xmx3g
 
     steps:
-      - name: Checkout complete source and Git LFS objects
+      - name: Checkout complete source without implicit LFS smudging
         uses: actions/checkout@v4
         with:
-          lfs: true
+          lfs: false
           fetch-depth: 0
+
+      - name: Materialize and verify exact Git LFS inputs for this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs install --local
+          case "$GITHUB_REF" in
+            refs/heads/*) fetch_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
+            *) echo "Unsupported build ref for Git LFS materialization: $GITHUB_REF" >&2; exit 2 ;;
+          esac
+          git config filter.lfs.smudge "git-lfs smudge --skip -- %f"
+          git config filter.lfs.process "git-lfs filter-process --skip"
+          git checkout --force --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git reset --hard "$GITHUB_SHA"
+          git lfs fetch origin "$fetch_ref"
+          git lfs checkout
+          git lfs fsck --objects
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+
+          names = subprocess.check_output(
+              ["git", "lfs", "ls-files", "-n"], text=True
+          ).splitlines()
+          missing = []
+          for name in names:
+              path = Path(name)
+              try:
+                  prefix = path.open("rb").read(120)
+              except OSError:
+                  missing.append(name)
+                  continue
+              if prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                  missing.append(name)
+          if missing:
+              raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
+          print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
+          PY
 
       - name: Inspect persistent self-hosted build host (do not delete SDK or caches)
         shell: bash
