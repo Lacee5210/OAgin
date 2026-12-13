@@ -1,3 +1,19 @@
+# OAgin — DOOM 3 BFG Edition Android integration (research/design in progress)
+
+> Development branch: `integrate/doom3-bfg-rbdoom-arm64`. The published release remains OAgin 0.5.48. This branch is isolated from the openQ4 / Quake 4 development branch.
+
+- Target: a dedicated RBDoom3BFG 1.4.0 Android ARM64 runtime, not a mode of `dhewm3`.
+- Reviewed Android source reference: `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`.
+- Feasibility: the pinned reference tree contains an Android native entry point, Android EGL/GLES renderer, Android input/window layer and Q3E native loader bridge. This is source evidence only, not a successful OAgin build.
+- Design: separate `:doom3bfg-runtime`, `:doom3bfg` Android process, OAgin-owned Activity and relocated JNI/Java bridge. First target is offline single-player with OpenGL ES 3.0.
+- Data: BFG uses a distinct `doom3bfg/base` tree and `.resources` format. The existing original DOOM 3 PK4 validator is not reusable. Commercial BFG data remains user-supplied and excluded from the APK.
+- Build: BFG-only OpenGL/GLES ARM64 builder and verifier are to be added. The upstream CMake tree enables both OpenGL and Vulkan subdirectories by default and exposes many other engine options; the OAgin build must explicitly disable unrelated targets and Vulkan.
+- Licensing: retain and review `LICENSE.md`, `LICENSE_EXCEPTIONS.md`, id Software additional terms and each third-party notice before source/binary redistribution.
+- Status: documentation/source feasibility only. No BFG source has been imported into OAgin, no BFG `.so` has been compiled, and no APK or device test is claimed.
+- Details and release gates: [docs/DOOM3_BFG_ANDROID_RUNTIME.md](docs/DOOM3_BFG_ANDROID_RUNTIME.md), [docs/VALIDATION_DOOM3_BFG.md](docs/VALIDATION_DOOM3_BFG.md).
+
+---
+
 # OAgin 0.5.48 — SDL 16:9 no-stretch viewport
 
 > The user's 1536x695 landscape screenshots showed Jedi Outcast, Jedi Academy and OpenArena content filling a roughly 2.21:1 SurfaceView. OpenJK and ioquake3 inherited that full-width ratio from their SDL SurfaceView. The new shared OaginGameViewport keeps the Android window full-screen but constrains the SDL layout (SurfaceView + touch HUD) to a centered 16:9 contain rectangle, with black bars instead of image stretching.
