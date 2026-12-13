@@ -681,6 +681,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Native OpenJK qconsole.log', main)
         self.assertIn('library.scan.completed', main)
         self.assertIn('game_data.import.completed', main)
+        self.assertIn('game_data.import.file.completed', main)
+        self.assertIn('sha256=' , main)
         self.assertIn('launch.exception', main)
         self.assertIn('rotatesCurrentLogBeforeItExceedsConfiguredLimit', logger_test)
         self.assertIn('serializesConcurrentWritersWithoutLosingRecords', logger_test)
