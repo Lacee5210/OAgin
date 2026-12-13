@@ -104,6 +104,22 @@ public class OpenJkProcessLogTest {
         assertEquals(workers * eventsPerWorker, records);
     }
 
+    @Test public void readsCurrentAndRotatedLogsUnderOneSharedSnapshotLock() throws Exception {
+        File root = temporaryFolder.newFolder("snapshot");
+        File current = new File(root, OpenJkProcessLog.FILE_NAME);
+        File rotated = new File(root, OpenJkProcessLog.FILE_NAME + ".1");
+        Files.write(current.toPath(), "current process event\\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(rotated.toPath(), "previous process event\\n".getBytes(StandardCharsets.UTF_8));
+
+        String snapshot = OpenJkProcessLog.readSnapshot(current, rotated, OpenJkProcessLog.MAX_LOG_BYTES);
+
+        assertTrue(snapshot.contains("Previous OAgin process log"));
+        assertTrue(snapshot.contains("previous process event"));
+        assertTrue(snapshot.contains("Current OAgin process log"));
+        assertTrue(snapshot.contains("current process event"));
+        assertTrue(root.listFiles(file -> file.getName().equals(OpenJkProcessLog.FILE_NAME + ".lock")).length == 1);
+    }
+
     @Test public void rejectsNullDestinationWithoutThrowing() {
         assertFalse(OpenJkProcessLog.write(null, "INFO", "test", "no destination"));
         assertNotNull(OpenJkProcessLog.FILE_NAME);
