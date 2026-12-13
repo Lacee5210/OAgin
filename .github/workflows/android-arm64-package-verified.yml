@@ -258,7 +258,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
@@ -350,6 +350,7 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "quake4": "quake4",
           }
           for engine, key in engines.items():
               run_id = runs.get(key)
