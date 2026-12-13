@@ -1417,11 +1417,18 @@ public class MainActivity extends Activity {
                     }
                     writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.begin",
                             "Copying " + stageEntries.size() + " selected files into the new private base/ directory.");
-                    com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
-                            com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                    com.oagin.app.storage.FileStager.StageResult importResult =
+                            com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                                    com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                                    com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                    for (com.oagin.app.storage.FileStager.StagedFile importedFile : importResult.files) {
+                        writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.file.completed",
+                                "path=" + importedFile.relativePath + ", bytes=" + importedFile.sizeBytes
+                                        + ", sha256=" + importedFile.sha256);
+                    }
                     writeOpenJkProcessLog(activeProcessLog, "INFO", "game_data.import.completed",
-                            "Imported " + stageEntries.size() + " files into " + layout.baseDirectory.getAbsolutePath());
+                            "Imported " + importResult.files.size() + " files, totalBytes=" + importResult.totalBytes
+                                    + " into " + layout.baseDirectory.getAbsolutePath());
                     Log.i("OAgin.Launch", "Created profile-private OpenJK base/ directory and imported "
                             + stageEntries.size() + " files.");
                 }
