@@ -119,7 +119,7 @@ STAGE="$CACHE/.install/android/arm64-v8a"
 [[ -d "$STAGE/lib" && -d "$STAGE/baseoq4" && -d "$STAGE/licenses" ]] || fail "Meson install did not stage native libraries, openQ4 content and license notices."
 OUT="$WORK/output/quake4-runtime"
 rm -rf "$OUT"
-mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets" "$OUT/java/org/libsdl"
+mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets" "$OUT/java/com/oagin/quake4/sdl"
 cp -a "$STAGE/lib/." "$OUT/jniLibs/arm64-v8a/"
 cp -a "$STAGE/baseoq4" "$OUT/assets/baseoq4"
 cp -a "$STAGE/licenses" "$OUT/assets/licenses"
@@ -216,7 +216,7 @@ assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLi
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
 for rel in ["assets/baseoq4/mod.json","assets/baseoq4/pak0.pk4","assets/baseoq4/pak1.pk4","assets/baseoq4/pak2.pk4","assets/openq4-package-manifest.txt","assets/openq4-package-version.txt"]:
     assert (root / rel).is_file() and (root / rel).stat().st_size > 0, rel
-assert list((root / "java/org/libsdl/app").glob("*.java"))
+assert list((root / "java/com/oagin/quake4/sdl").glob("*.java"))
 PY
 
 # Publish into the Android module only after compiler, content and ELF checks pass.
