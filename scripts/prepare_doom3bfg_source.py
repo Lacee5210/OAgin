@@ -77,6 +77,38 @@ endif()''',
         "Android GLES-only backend selection",
     )
 
+    # Upstream skips find_package(SDL2) on Android but otherwise leaves SDLx_LIBRARY
+    # empty. Explicitly link the static SDL2 target prepared by the Q3E parent.
+    patch_once(
+        bfg_cmake,
+        '''if(NOT ANDROID)
+		if(SDL2)
+			find_package(SDL2 REQUIRED)
+			include_directories(${SDL2_INCLUDE_DIRS})
+			set(SDLx_LIBRARY ${SDL2_LIBRARIES})
+		else()
+			find_package(SDL REQUIRED)
+			include_directories(${SDL_INCLUDE_DIR})
+			set(SDLx_LIBRARY ${SDL_LIBRARY})
+		endif()
+		endif()''',
+        '''if(ANDROID)
+			# OAgin: link the static SDL2 target configured by the Q3E parent.
+			set(SDLx_LIBRARY SDL2)
+		else()
+			if(SDL2)
+				find_package(SDL2 REQUIRED)
+				include_directories(${SDL2_INCLUDE_DIRS})
+				set(SDLx_LIBRARY ${SDL2_LIBRARIES})
+			else()
+				find_package(SDL REQUIRED)
+				include_directories(${SDL_INCLUDE_DIR})
+				set(SDLx_LIBRARY ${SDL_LIBRARY})
+			endif()
+		endif()''',
+        "explicit Android SDL2 target link",
+    )
+
     # Oboe is consumed by the static OpenAL Soft target. Keep it static too so
     # the runtime has no generic liboboe.so that can collide with another engine.
     patch_once(
