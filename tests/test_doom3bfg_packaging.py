@@ -39,6 +39,12 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('"quake4": (', downloader)
         self.assertIn('"doom3bfg": (', downloader)
         self.assertIn("verify_doom3bfg_native.py", workflow)
+        self.assertIn("actions/upload-artifact@v4", workflow)
+        self.assertIn("matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main'", workflow)
+        native_verifier = self.read("scripts/verify_doom3bfg_native.py")
+        self.assertIn("expected_license_assets", native_verifier)
+        self.assertIn("engineAssetSha256", native_verifier)
+        self.assertIn("BFG license asset SHA-256 mismatch", native_verifier)
         self.assertIn("--require-quake4 --require-doom3bfg", workflow)
         restore = workflow.split(
             "name: Restore twelve independently built ARM64 engine artifacts", 1
