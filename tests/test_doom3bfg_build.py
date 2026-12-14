@@ -13,19 +13,28 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8")
 
-    def test_build_uses_home_cache_and_preserves_matching_native_build_tree(self):
+    def test_build_reuses_matching_engine_only_cmake_cache(self):
         script = self.read("scripts/build_doom3bfg_android_arm64.sh")
-        self.assertIn('${HOME}/.cache/oagin/doom3bfg', script)
+        self.assertIn('SOURCE="${OAGIN_DOOM3BFG_SOURCE:-$ROOT/.cache/doom3bfg-upstream}"', script)
+        self.assertIn('BUILD_DIR="${OAGIN_DOOM3BFG_BUILD_DIR:-$ROOT/.cache/doom3bfg-build/arm64-v8a}"', script)
+        self.assertIn("cache_matches_expected_config()", script)
+        self.assertIn("Adopted and reusing compatible DOOM 3 BFG cache from attempt #123", script)
         self.assertIn("Reusing persistent DOOM 3 BFG CMake/Ninja cache", script)
-        self.assertIn('if [[ ! -f "$CONFIG_STAMP" || "$(cat "$CONFIG_STAMP")" != "$EXPECTED_CONFIG" ]]', script)
         self.assertNotIn('rm -rf "$BUILD_DIR" "$NATIVE_DIR"', script)
-        self.assertIn('printf \'%s\' "$EXPECTED_CONFIG" > "$CONFIG_STAMP"', script)
+        self.assertIn('rm -rf "$BUILD_DIR"', script)
 
-    def test_build_does_not_find_ndk_readelf_only_by_regular_file_type(self):
+    def test_build_uses_the_symlink_safe_ndk_readelf_helper(self):
         script = self.read("scripts/build_doom3bfg_android_arm64.sh")
-        self.assertIn('for candidate in "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-readelf', script)
+        self.assertIn('READELF="$("$ROOT/scripts/find_ndk_llvm_readelf.sh" "$NDK")"', script)
         self.assertNotIn('find "$NDK/toolchains/llvm/prebuilt" -type f -name llvm-readelf', script)
-        self.assertIn('[[ -n "$READELF" && -x "$READELF" ]]', script)
+        self.assertTrue((ROOT / "scripts/find_ndk_llvm_readelf.sh").is_file())
+
+    def test_workflow_preserves_only_the_bfg_build_workspace(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        checkout = workflow.split(
+            "name: Checkout complete source without implicit LFS smudging", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", checkout)
 
     def test_ndk_readelf_helper_finds_regular_binary(self):
         with tempfile.TemporaryDirectory(prefix="oagin-bfg-ndk-") as temp:

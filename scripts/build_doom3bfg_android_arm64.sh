@@ -4,20 +4,17 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Keep the expensive source checkout and Ninja object tree outside the Actions
-# workspace. actions/checkout runs git clean -ffdx and removes ignored in-tree
-# caches between jobs; the HOME cache survives and enables BFG-only retries to
-# reuse already compiled objects after a verifier or packaging-only failure.
-CACHE_ROOT="${OAGIN_DOOM3BFG_CACHE_ROOT:-${HOME}/.cache/oagin/doom3bfg}"
-SOURCE="${OAGIN_DOOM3BFG_SOURCE:-$CACHE_ROOT/upstream}"
+# Keep the BFG-only source and Ninja cache in this engine's ignored workspace
+# cache. The workflow disables checkout cleaning only for this isolated engine,
+# allowing a verifier-only retry to reuse its previously compiled objects.
+SOURCE="${OAGIN_DOOM3BFG_SOURCE:-$ROOT/.cache/doom3bfg-upstream}"
+EXPECTED_COMMIT="413a7b318078286ce5c4f2c4c1923491586999c1"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
-BUILD_DIR="${OAGIN_DOOM3BFG_BUILD_DIR:-$CACHE_ROOT/build/arm64-v8a}"
+BUILD_DIR="${OAGIN_DOOM3BFG_BUILD_DIR:-$ROOT/.cache/doom3bfg-build/arm64-v8a}"
 NATIVE_DIR="$ROOT/doom3bfg-runtime/src/main/jniLibs/arm64-v8a"
 MANIFEST="$ROOT/doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
-export OAGIN_DOOM3BFG_CACHE_ROOT="$CACHE_ROOT"
 export OAGIN_DOOM3BFG_SOURCE="$SOURCE"
-
 fail() { echo "ERROR: $*" >&2; exit 2; }
 
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to Android NDK r28c."
@@ -53,18 +50,45 @@ PYINVALIDATE
 CONFIG_STAMP="$BUILD_DIR/.oagin-doom3bfg-config"
 EXPECTED_CONFIG="$(printf 'source=%s\nsource_commit=%s\nndk=%s\nabi=arm64-v8a\napi=29\nstl=c++_shared\n' \
   "$SOURCE" "$EXPECTED_COMMIT" "$NDK")"
+
+cache_matches_expected_config() {
+  local cache="$BUILD_DIR/CMakeCache.txt"
+  [[ -s "$cache" ]] || return 1
+  local cached_source cached_toolchain cached_ndk
+  cached_source="$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$cache" | tail -n1)"
+  cached_toolchain="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$cache" | tail -n1)"
+  cached_ndk="$(sed -n 's/^CMAKE_ANDROID_NDK:PATH=//p' "$cache" | tail -n1)"
+  [[ "$cached_source" == "$SOURCE/Q3E/src/main/jni" ]] || return 1
+  [[ "$cached_toolchain" == "$NDK/build/cmake/android.toolchain.cmake" ]] || return 1
+  [[ -n "$cached_ndk" && "$cached_ndk" == "$NDK" ]] || return 1
+  grep -Eq '^(ANDROID_ABI|CMAKE_ANDROID_ARCH_ABI):[^=]*=arm64-v8a$' "$cache" || return 1
+  grep -Eq '^(ANDROID_PLATFORM|CMAKE_SYSTEM_VERSION):[^=]*=(android-29|29)$' "$cache" || return 1
+  return 0
+}
+
 if [[ -d "$BUILD_DIR" && -f "$BUILD_DIR/CMakeCache.txt" ]]; then
-  if [[ ! -f "$CONFIG_STAMP" || "$(cat "$CONFIG_STAMP")" != "$EXPECTED_CONFIG" ]]; then
-    echo "BFG cache configuration changed; invalidating only $BUILD_DIR."
-    rm -rf "$BUILD_DIR"
+  if [[ -f "$CONFIG_STAMP" ]]; then
+    if [[ "$(cat "$CONFIG_STAMP")" != "$EXPECTED_CONFIG" ]]; then
+      echo "BFG cache stamp changed; invalidating only $BUILD_DIR."
+      rm -rf "$BUILD_DIR"
+    else
+      echo "Reusing persistent DOOM 3 BFG CMake/Ninja cache: $BUILD_DIR"
+    fi
+  elif cache_matches_expected_config; then
+    # Adopt the pre-stamp cache from attempt #123 after independently checking
+    # the source tree, toolchain, NDK, ABI and Android API values.
+    printf '%s' "$EXPECTED_CONFIG" > "$CONFIG_STAMP"
+    echo "Adopted and reusing compatible DOOM 3 BFG cache from attempt #123."
   else
-    echo "Reusing persistent DOOM 3 BFG CMake/Ninja cache: $BUILD_DIR"
+    echo "Existing BFG CMake cache does not match the pinned build; invalidating only $BUILD_DIR."
+    rm -rf "$BUILD_DIR"
   fi
-elif [[ -e "$BUILD_DIR" && ! -f "$BUILD_DIR/CMakeCache.txt" ]]; then
+elif [[ -e "$BUILD_DIR" ]]; then
   echo "Incomplete BFG CMake cache; invalidating only $BUILD_DIR."
   rm -rf "$BUILD_DIR"
 fi
 mkdir -p "$BUILD_DIR" "$NATIVE_DIR"
+
 
 echo "============================================================"
 echo "OAgin isolated DOOM 3 BFG native build"
@@ -137,19 +161,9 @@ CXX_RUNTIME="$(find "$NDK/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr
 [[ -n "$CXX_RUNTIME" && -s "$CXX_RUNTIME" ]] || fail "Pinned NDK libc++_shared.so was not found."
 install -m 0644 "$CXX_RUNTIME" "$NATIVE_DIR/libc++_shared.so"
 
-# NDK tool binaries may be symlinks. find -type f silently misses those,
-# so probe every host-tag candidate with -x instead of requiring a regular file.
-READELF=""
-for candidate in "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-readelf; do
-  if [[ -x "$candidate" ]]; then
-    READELF="$candidate"
-    break
-  fi
-done
-if [[ -z "$READELF" ]] && command -v llvm-readelf >/dev/null 2>&1; then
-  READELF="$(command -v llvm-readelf)"
-fi
-[[ -n "$READELF" && -x "$READELF" ]] || fail "NDK llvm-readelf is missing or not executable under $NDK/toolchains/llvm/prebuilt/*/bin."
+# Resolve symlinked NDK tools by executable permission, not regular-file type.
+READELF="$("$ROOT/scripts/find_ndk_llvm_readelf.sh" "$NDK")" || fail "NDK llvm-readelf could not be resolved."
+[[ -x "$READELF" ]] || fail "Resolved NDK llvm-readelf is not executable: $READELF"
 python3 "$ROOT/scripts/verify_doom3bfg_native.py" \
   --directory "$NATIVE_DIR" \
   --readelf "$READELF" \

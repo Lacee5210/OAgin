@@ -128,6 +128,9 @@ jobs:
         with:
           lfs: false
           fetch-depth: 0
+          # Preserve the previous BFG-only Ninja object cache after a post-link
+          # verification failure. Other engines keep checkout's default clean.
+          clean: ${{ matrix.id != 'doom3bfg' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
         shell: bash
