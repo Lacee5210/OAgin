@@ -53,6 +53,19 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn("Keep ignored per-engine CMake/Ninja caches", selector)
         self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", engine)
 
+    def test_isolated_engine_release_does_not_depend_on_actions_artifact_quota(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        build_job = workflow.split("  build-engine:", 1)[1].split(
+            "  package-arm64-apk:", 1
+        )[0]
+        self.assertNotIn("actions/upload-artifact@v4", build_job)
+        self.assertIn("Pack verified native runtime for durable Release storage", build_job)
+        self.assertIn("contents: write", workflow)
+        self.assertIn(
+            "success() && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main')",
+            build_job,
+        )
+
     def test_app_packages_verified_bfg_native_bundle_without_exposing_a_launch_entry(self):
         import json
         app_gradle = self.read("app/build.gradle")
