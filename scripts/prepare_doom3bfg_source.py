@@ -94,7 +94,7 @@ endif()''',
 		endif()''',
         '''if(ANDROID)
 			# OAgin: link the static SDL2 target configured by the Q3E parent.
-			set(SDLx_LIBRARY SDL2)
+			set(SDLx_LIBRARY SDL2-static)
 		else()
 			if(SDL2)
 				find_package(SDL2 REQUIRED)
