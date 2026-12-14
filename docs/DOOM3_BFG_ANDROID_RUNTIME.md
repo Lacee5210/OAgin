@@ -26,6 +26,13 @@ The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 
 - The artifact map is updated to `doom3bfg=49367346653`; Quake 4 stays `quake4=49219816681`. The package-only workflow uses those immutable Release assets and does not rebuild Quake 4 or BFG.
 - The APK is not confirmed by the isolated workflow. Wait for the package-only job's `Assemble and verify combined ARM64 APK`, APK verifier, 16 KB ZIP alignment and Release publication steps to complete successfully before reporting an updated APK.
 
+### 2026-12-14 package-only validation failure #447
+
+- Package run [#447 / 49376352144](https://github.com/Lacee5210/OAgin/actions/runs/49376352144) successfully selected the current 12-engine artifact manifest, including the verified Q4 #120 and BFG #130 bundles.
+- The Android packaging job failed before SDK/NDK installation because one Python regression still asserted that `doom3bfg` was null. The current manifest correctly pins it to `49367346653`; the failing assertion was stale, not a Release download or native build failure.
+- Updated `tests/test_doom3bfg_packaging.py` to assert the current immutable BFG run ID alongside the unchanged Quake 4 #120 ID. No engine build is needed for this correction.
+- APK assembly and on-device readiness remain unverified until a fresh package-only run passes the source regression gate, restores both Release assets, completes Gradle/DEX and APK verification, and publishes the APK.
+
 ## Why this is a separate engine
 
 The existing `:dhewm3-runtime` targets the original DOOM 3 1.3.1 data format and Resurrection of Evil. It is not a BFG Edition runtime. DOOM 3 BFG uses different package and game-data formats, so routing BFG files to `dhewm3` is not a valid compatibility strategy.

@@ -55,6 +55,15 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - Workflow [49337057762](https://github.com/Lacee5210/OAgin/actions/runs/49337057762) stopped in the clean-source Python regression gate. The missing executable NDK readelf helper, Gradle packaging assertion and obsolete publisher CLI expectation were corrected. A later suite [49340035489](https://github.com/Lacee5210/OAgin/actions/runs/49340035489) then caught one stale assertion that expected clone --no-checkout; the package workflow had deliberately moved to clean Git metadata plus exact-SHA fetch/tree verification. The corresponding test was updated to assert the safer approach. The latest PR regression run is required before merge.
 - Main-branch isolated run #130 has now published the refreshed BFG Release, and `.oagin-engine-artifact-runs.json` pins that successful run ID. The package-only workflow restores BFG #130 plus Quake 4 #120 and the other pinned engine artifacts; it must not invoke any native builder.
 
+
+### 2026-12-14 package workflow #447 regression correction
+
+- Package workflow [#447 / 49376352144](https://github.com/Lacee5210/OAgin/actions/runs/49376352144) successfully validated the 12 pinned isolated engine run IDs, including Quake 4 #120 and BFG #130.
+- The packaging job then stopped at `Run clean-source regression suite before restoring native artifacts`, before SDK installation, artifact restoration, Gradle/DEX work or APK assembly. The suite ran 368 tests: 367 passed, 1 failed, 2 were skipped.
+- The sole failure was `test_package_restores_q4_and_bfg_releases_without_running_native_builders`: its old assertion expected `doom3bfg` to remain null. That assertion was obsolete after the successful immutable BFG Release #130 was added to `.oagin-engine-artifact-runs.json`; the observed manifest value `49367346653` was correct.
+- Corrected the package regression test to require `quake4=49219816681` and `doom3bfg=49367346653`. This is a test expectation correction only; no native engine source, binary, NDK configuration or build cache is changed.
+- The next package-only workflow must pass the clean-source regression gate before restoring the two existing Release assets and performing Gradle/DEX/APK verification. Neither Quake 4 nor BFG should be rebuilt.
+
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.

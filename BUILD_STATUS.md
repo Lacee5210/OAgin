@@ -18,7 +18,9 @@
 - **Previously successful package workflow:** https://github.com/Lacee5210/OAgin/actions/runs/49295336755.
 - **Previously published candidate:** https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.51-49295336755.
 - That snapshot contained 57 declared ARM64 native libraries across 13 runtime bundles, passed native hash and 16 KB alignment checks, and recorded 357 Python regressions passed with 2 skipped. It predates the latest BFG Activity/JNI source integration and must not be treated as validation of the current branch head.
-- Main package-selector run #445 (https://github.com/Lacee5210/OAgin/actions/runs/49367290809) also skipped APK assembly because it ran before the new BFG #130 run ID was added to the artifact map. The manifest now points to #130; the resulting package-only workflow must be checked for Gradle/DEX/APK validation before claiming a new APK.
+- Main package-selector run #445 (https://github.com/Lacee5210/OAgin/actions/runs/49367290809) ran before the BFG #130 run ID was added and skipped APK assembly.
+- Package run #447 (https://github.com/Lacee5210/OAgin/actions/runs/49376352144) successfully validated the 12 artifact run IDs but then failed its clean-source Python regression gate: 367 tests passed, 1 failed, 2 skipped. The sole failure was a stale `assertIsNone(doom3bfg)` in `tests/test_doom3bfg_packaging.py`; the manifest correctly contained BFG #130. SDK/NDK setup, artifact downloads, Gradle/DEX and APK assembly were therefore skipped.
+- The stale test expectation is now corrected to assert BFG #130 and Quake 4 #120. A fresh package-only run is required; neither engine needs rebuilding.
 - Python regression run #475 (https://github.com/Lacee5210/OAgin/actions/runs/49367273616) passed all 368 tests, including the new check that isolated engine publication does not depend on Actions artifact storage. Shell syntax validation also passed.
 - **The package workflow restores independently built per-engine Release assets. It does not invoke native engine compilers during packaging.**
 
