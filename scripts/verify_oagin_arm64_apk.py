@@ -211,6 +211,40 @@ def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: Quake4Activity extends the uniquely namespaced SDL3 host; no DEX class collision detected.")
 
 
+def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/doom3bfg/Doom3BfgActivity;"
+    host = "Lcom/oagin/doom3bfg/runtime/Q3EMain;"
+    jni = "Lcom/oagin/doom3bfg/runtime/Q3EJNI;"
+    callbacks = "Lcom/oagin/doom3bfg/runtime/Q3ECallbackObj;"
+    sdl_activity = "Lcom/oagin/doom3bfg/runtime/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking DOOM 3 BFG: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking DOOM 3 BFG: {descriptor}")
+            all_classes[descriptor] = superclass
+
+    required = (activity, host, jni, callbacks, sdl_activity)
+    missing = [descriptor for descriptor in required if descriptor not in all_classes]
+    if missing:
+        fail("APK is missing DOOM 3 BFG Android host DEX classes: " + ", ".join(missing))
+    if all_classes[activity] != host:
+        fail("Doom3BfgActivity does not directly extend the isolated OAgin Q3E host Activity.")
+    if all_classes[host] != "Landroid/app/Activity;":
+        fail("OAgin Q3EMain does not directly extend android.app.Activity.")
+    stale = sorted(
+        descriptor for descriptor in all_classes
+        if descriptor.startswith("Lcom/n0n3m4/q3e/")
+    )
+    if stale:
+        fail("APK contains stale upstream Q3E DEX classes: " + ", ".join(stale[:8]))
+    print("PASS: DOOM 3 BFG Activity/JNI/SDL host classes are present in the OAgin namespace; no stale Q3E DEX classes detected.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
@@ -317,6 +351,8 @@ def main() -> int:
         verify_gzdoom_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
+        if "DOOM 3 BFG (native bundle only)" in manifests:
+            verify_doom3bfg_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
