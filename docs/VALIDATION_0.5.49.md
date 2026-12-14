@@ -22,9 +22,11 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 
 ## CI attempt #119 — 2026-12-14
 
-- Workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) completed the engine selector successfully and selected only `Build quake4 (ARM64)`. The motor job was still queued; no Quake 4 native compilation or validation result was produced.
-- Follow-up source inspection found the test requires both the exact optional-package comment contract and the localization-zpak wording. The comment-only fix is committed in the current branch; a fresh isolated Quake 4 run is required.
-- Attempt #119 is not a PASS and must not be used as evidence of a native build.
+- PR workflow [49219503081](https://github.com/Lacee5210/OAgin/actions/runs/49219503081) failed one assertion in the 336-test Python suite: the MainActivity comment no longer contained the exact required `pak023..pak025/q4cmp/zpak files are optional` phrase.
+- Push workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) selected only the Quake 4 ARM64 job but uses the same pre-correction commit. It proceeded to Git LFS materialization and is not a valid test of the correction.
+- Fixed both required phrases in commit `215a432ce73d5befcbd676f8377c6189e44231bb`; only a source comment changed, not package discovery or staging logic.
+- Corrected isolated retry [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) and PR regression [49219818965](https://github.com/Lacee5210/OAgin/actions/runs/49219818965) use commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2`. At the latest check both were waiting for the self-hosted runner / prior run.
+- **Pending:** regression suite, native NDK/Meson build, seven-library verification, engine artifact publication, APK assembly and physical-device tests. Attempt #119 is not a PASS.
 
 ## CI attempt #117 — 2026-12-13
 
