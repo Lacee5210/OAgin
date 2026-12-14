@@ -5,17 +5,14 @@ plugins {
 android {
     namespace 'com.oagin.doom3bfg.runtime'
     compileSdk 36
-    ndkVersion '28.2.13676358'
 
     defaultConfig {
         minSdk 29
-        consumerProguardFiles 'consumer-rules.pro'
         ndk { abiFilters 'arm64-v8a' }
     }
 
     sourceSets {
         main {
-            assets.srcDirs = ['src/main/assets']
             jniLibs.srcDirs = ['src/main/jniLibs']
         }
     }
@@ -27,13 +24,11 @@ android {
 
     packaging {
         jniLibs {
-            // Q3E dynamically loads the BFG engine library from the native library directory.
-            useLegacyPackaging = true
-            keepDebugSymbols += ['**/*.so']
+            useLegacyPackaging true
         }
     }
 }
 
 dependencies {
-    // Native-bundle preview only. No BFG Activity/JNI host is exposed to the launcher yet.
+    implementation project(':oagin-touchcontrols')
 }
