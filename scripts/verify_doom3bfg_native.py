@@ -128,7 +128,7 @@ def main() -> int:
     )
     failures.extend(
         f"libq3eloader.so: {issue}"
-        for issue in verify_required_symbols(loader, args.readelf, ("JNI_OnLoad", "Java_com_n0n3m4_q3e_Q3EJNI_init"))
+        for issue in verify_required_symbols(loader, args.readelf, ("JNI_OnLoad", "Java_com_oagin_doom3bfg_runtime_Q3EJNI_setCallbackObject", "Java_com_oagin_doom3bfg_runtime_Q3EJNI_init", "Java_com_oagin_doom3bfg_runtime_Q3EJNI_PreInit", "Java_com_oagin_doom3bfg_runtime_Q3EJNI_StartThread", "Java_com_oagin_doom3bfg_runtime_Q3EJNI_SetSurface"))
     )
 
     own = set(actual)
@@ -155,6 +155,8 @@ def main() -> int:
         "nativeLibrarySha256": hashes,
         "commercialGameDataBundled": False,
         "androidLaunchHostIntegrated": False,
+        "q3eJniNamespaceRelocated": True,
+        "q3eJniPackage": "com.oagin.doom3bfg.runtime",
         "androidDeviceSmokeTested": False,
     })
     MANIFEST.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

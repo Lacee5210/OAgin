@@ -34,6 +34,7 @@ def main() -> int:
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
     sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
     q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
+    q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
     for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)'):
@@ -63,9 +64,22 @@ def main() -> int:
     if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
         raise SystemExit("ERROR: upstream Android shared engine target is missing.")
 
+    if "Java_com_oagin_doom3bfg_runtime_Q3EJNI_init" not in q3e_jni:
+        raise SystemExit("ERROR: Q3E JNI init export has not been relocated to the OAgin namespace.")
+    if "Java_com_n0n3m4_q3e_Q3EJNI_" in q3e_jni:
+        raise SystemExit("ERROR: stale upstream Q3E JNI exports remain.")
+    if "com/oagin/doom3bfg/runtime/sdl/SDLControllerManager" not in q3e_sdl:
+        raise SystemExit("ERROR: SDL controller manager lookup path was not relocated.")
+    if "com/oagin/doom3bfg/runtime/sdl/Q3ESDL" not in q3e_sdl:
+        raise SystemExit("ERROR: Q3ESDL lookup path was not relocated.")
+    if "com/n0n3m4/q3e/sdl/" in q3e_sdl:
+        raise SystemExit("ERROR: stale upstream SDL Java package lookup remains.")
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if manifest.get("upstreamCommit") != EXPECTED_COMMIT:
         raise SystemExit("ERROR: runtime manifest source commit does not match the reviewed pin.")
+    if manifest.get("q3eJniNamespaceRelocated") is not True or manifest.get("q3eJniPackage") != "com.oagin.doom3bfg.runtime":
+        raise SystemExit("ERROR: the runtime manifest does not attest the relocated OAgin JNI namespace.")
     if manifest.get("sourceImportCompleted") is not True or manifest.get("sourceCmakePrepared") is not True:
         raise SystemExit("ERROR: runtime manifest does not attest successful source preparation.")
     if manifest.get("nativeBuildCompleted") is not False:
@@ -74,6 +88,7 @@ def main() -> int:
     print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
     print("PASS: SDL2-static is linked and the dlsym-required SDL_Android_GetAPI export is force-retained.")
     print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
+    print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
     print("PASS: no native build success is asserted.")
     return 0
 

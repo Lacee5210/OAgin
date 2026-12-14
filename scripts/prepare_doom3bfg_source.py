@@ -186,12 +186,42 @@ endif()''',
         "static q3e backtrace helper",
     )
 
+    # Relocate the Q3E JNI export namespace and the SDL Java bridge class paths.
+    # The Android host is OAgin-owned; legacy upstream package symbols are not shipped.
+    q3e_bridge = source / "Q3E/src/main/jni/q3e/q3e.c"
+    q3e_sdl_bridge = source / "Q3E/src/main/jni/q3e/q3esdl2.c"
+    legacy_jni = "Java_com_n0n3m4_q3e_Q3EJNI_"
+    oagin_jni = "Java_com_oagin_doom3bfg_runtime_Q3EJNI_"
+    bridge_text = q3e_bridge.read_text(encoding="utf-8")
+    if legacy_jni in bridge_text:
+        bridge_text = bridge_text.replace(legacy_jni, oagin_jni)
+        q3e_bridge.write_text(bridge_text, encoding="utf-8")
+    elif oagin_jni not in bridge_text:
+        raise RuntimeError("Q3E JNI export namespace was not found in the pinned q3e.c source.")
+    if legacy_jni in bridge_text:
+        raise RuntimeError("Legacy Q3E JNI exports remain after namespace relocation.")
+
+    sdl_text = q3e_sdl_bridge.read_text(encoding="utf-8")
+    sdl_relocations = {
+        "com/n0n3m4/q3e/sdl/SDLControllerManager": "com/oagin/doom3bfg/runtime/sdl/SDLControllerManager",
+        "com/n0n3m4/q3e/sdl/Q3ESDL": "com/oagin/doom3bfg/runtime/sdl/Q3ESDL",
+    }
+    for old_name, new_name in sdl_relocations.items():
+        if old_name in sdl_text:
+            sdl_text = sdl_text.replace(old_name, new_name)
+        elif new_name not in sdl_text:
+            raise RuntimeError(f"SDL JNI class relocation anchor is missing: {old_name}")
+    q3e_sdl_bridge.write_text(sdl_text, encoding="utf-8")
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest.update(
         {
             "upstreamCommit": commit,
             "sourceImportCompleted": True,
             "sourceCmakePrepared": True,
+            "q3eJniNamespaceRelocated": True,
+            "q3eJniPackage": "com.oagin.doom3bfg.runtime",
+            "sdlJavaPackage": "com.oagin.doom3bfg.runtime.sdl",
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
                 "Force-retain SDL_Android_GetAPI from SDL2-static for Q3E dynamic lookup",
@@ -199,6 +229,8 @@ endif()''',
                 "OpenAL Soft static; Android openal interface target forwards to its static OpenAL target",
                 "Oboe static",
                 "Q3E backtrace helper static",
+                "Relocate Q3EJNI native exports into the OAgin-owned Java namespace",
+                "Relocate SDLControllerManager and Q3ESDL JNI class lookup paths",
             ],
             "nativeBuildCompleted": False,
             "nativeBuildNdkVersion": "",
