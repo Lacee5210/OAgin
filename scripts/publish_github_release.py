@@ -182,7 +182,8 @@ def upload_asset(token: str, release_base: str, release_id: int,
 
 
 def publish(repo: str, token: str, tag: str, name: str, target: str,
-            apk: Path, checksum: Path) -> tuple[str, str]:
+            apk: Path, checksum: Path, *, notes: str | None = None,
+            prerelease: bool = False, make_latest: str = "true") -> tuple[str, str]:
     digest = validate_assets(apk, checksum)
     release_base = f"{API}/repos/{repo}/releases"
     release = find_release(token, release_base, tag)
@@ -195,9 +196,10 @@ def publish(repo: str, token: str, tag: str, name: str, target: str,
                 "tag_name": tag,
                 "target_commitish": target,
                 "name": name,
-                "generate_release_notes": True,
+                "generate_release_notes": notes is None,
+                "body": notes,
                 "draft": True,
-                "prerelease": False,
+                "prerelease": prerelease,
             },
         )
         print(f"Created draft GitHub Release {tag} (id {release['id']}).")
@@ -216,7 +218,8 @@ def publish(repo: str, token: str, tag: str, name: str, target: str,
         token,
         f"{release_base}/{release_id}",
         method="PATCH",
-        payload={"name": name, "draft": False, "prerelease": False, "make_latest": "true"},
+        payload={"name": name, "draft": False, "prerelease": prerelease, "make_latest": make_latest,
+                 **({"body": notes} if notes is not None else {})},
     )
     if release.get("draft") is not False:
         raise ValueError("GitHub Release remained a draft after publishing")
@@ -230,6 +233,9 @@ def main() -> None:
     parser.add_argument("--tag", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--target", required=True)
+    parser.add_argument("--notes", type=Path, help="Release notes file to publish as the release body.")
+    parser.add_argument("--prerelease", action="store_true", help="Mark this release as a prerelease.")
+    parser.add_argument("--make-latest", choices=("true", "false", "legacy"), default="true")
     args = parser.parse_args()
 
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
@@ -239,7 +245,9 @@ def main() -> None:
     if not token:
         raise SystemExit("ERROR: GH_TOKEN is not available")
 
-    url, digest = publish(repo, token, args.tag, args.name, args.target, args.apk, args.checksum)
+    notes = args.notes.read_text(encoding="utf-8") if args.notes else None
+    url, digest = publish(repo, token, args.tag, args.name, args.target, args.apk, args.checksum,
+                          notes=notes, prerelease=args.prerelease, make_latest=args.make_latest)
     print(f"PASS: published {url}")
     print(f"SHA-256: {digest}")
 

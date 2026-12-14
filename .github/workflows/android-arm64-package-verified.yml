@@ -557,5 +557,8 @@ jobs:
             --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "v${{ steps.release_asset.outputs.version_name }}" \
-            --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
-            --target "$GITHUB_SHA"
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }} (DOOM 3 BFG native bundle preview)" \
+            --target "$GITHUB_SHA" \
+            --notes RELEASE_NOTES_0.5.49.md \
+            --prerelease \
+            --make-latest false
