@@ -31,6 +31,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
     def test_package_restores_q4_and_bfg_releases_without_running_native_builders(self):
         runs = json.loads(self.read(".oagin-engine-artifact-runs.json"))
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
         self.assertEqual(runs["quake4"], 49219816681)
         self.assertIsNone(runs["doom3bfg"])  # Refresh on main; the older bundle lacks the new license-asset inventory.
@@ -39,8 +40,8 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('"quake4": (', downloader)
         self.assertIn('"doom3bfg": (', downloader)
         self.assertIn("verify_doom3bfg_native.py", workflow)
-        self.assertIn("actions/upload-artifact@v4", workflow)
-        self.assertIn("matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main'", workflow)
+        self.assertIn("actions/upload-artifact@v4", build_workflow)
+        self.assertIn("matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main'", build_workflow)
         native_verifier = self.read("scripts/verify_doom3bfg_native.py")
         self.assertIn("expected_license_assets", native_verifier)
         self.assertIn("engineAssetSha256", native_verifier)
