@@ -145,6 +145,27 @@ def main() -> int:
     data = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if data.get("sourceImportCompleted") is not True or data.get("sourceCmakePrepared") is not True:
         raise SystemExit("FAIL: pinned source preparation is not attested in the runtime manifest.")
+    expected_license_assets = {
+        "doom3bfg/licenses/LICENSE.md",
+        "doom3bfg/licenses/LICENSE_EXCEPTIONS.md",
+        "doom3bfg/licenses/README.md",
+    }
+    asset_names = data.get("engineAssets")
+    asset_hashes = data.get("engineAssetSha256")
+    if not isinstance(asset_names, list) or set(asset_names) != expected_license_assets:
+        raise SystemExit("FAIL: BFG manifest does not declare the complete three-file license asset inventory.")
+    if not isinstance(asset_hashes, dict) or set(asset_hashes) != expected_license_assets:
+        raise SystemExit("FAIL: BFG manifest does not declare SHA-256 values for every license asset.")
+    asset_root = ROOT / "doom3bfg-runtime/src/main/assets"
+    for relative in sorted(expected_license_assets):
+        asset_path = asset_root / relative
+        expected_hash = asset_hashes[relative]
+        if not asset_path.is_file():
+            raise SystemExit(f"FAIL: required BFG license asset is missing: {relative}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(expected_hash)):
+            raise SystemExit(f"FAIL: invalid SHA-256 in BFG manifest for {relative}")
+        if sha256(asset_path) != expected_hash:
+            raise SystemExit(f"FAIL: BFG license asset SHA-256 mismatch: {relative}")
     data.update({
         "nativeBuildCompleted": True,
         "nativeBuildNdkVersion": args.ndk_version,
