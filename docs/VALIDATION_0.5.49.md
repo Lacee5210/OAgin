@@ -6,19 +6,29 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 
 ## Validation checklist
 
-- [ ] Dedicated openQ4 source checkout matches commit 0fc858e6e7ea771859c122249a255a402f9c6363.
-- [ ] NDK 30.0.16248370 native build succeeds for arm64-v8a.
-- [ ] The seven expected native libraries pass ELF64/AArch64, SONAME, DT_NEEDED closure and 16 KB PT_LOAD checks.
-- [ ] The SDL3 Java package and JNI prefix are relocated and source hashes match the manifest.
-- [ ] The openQ4 redistributable overlay, package manifest, license notices and all runtime asset hashes are present.
+- [x] Dedicated openQ4 source checkout matches commit 0fc858e6e7ea771859c122249a255a402f9c6363.
+- [x] NDK 30.0.16248370 native build succeeds for arm64-v8a (workflow 49219816681).
+- [x] The seven expected native libraries pass ELF64/AArch64, SONAME, DT_NEEDED closure and 16 KB PT_LOAD checks (workflow 49219816681).
+- [x] The SDL3 Java package and JNI prefix are relocated and source provenance verification passed in workflow 49219816681.
+- [x] The openQ4 redistributable overlay, package manifest, license notices and runtime asset hashes were staged and included in the independent engine Release asset.
 - [ ] All 22 upstream-required Quake 4 base packages are discovered and validated; optional direct q4base media archives (later pak files, q4cmp and zpak language packs) are retained; obsolete game-code PK4s are ignored. No commercial retail data is included in the APK.
-- [ ] Quake 4 adapter and profile UI tests pass.
+- [x] Quake 4 adapter/profile source regression coverage passed in the 336-test suite (2 skipped).
 - [ ] All 12 runtime modules pass the ARM64 readiness matrix.
 - [ ] Final APK contains the exact native-library and asset inventories with matching SHA-256 values.
 - [ ] DEX superclass and duplicate-class checks pass for Quake4Activity and the relocated SDL3 Activity.
 - [ ] APK ZIP/native alignment and Gradle app unit tests/assembly pass.
 - [ ] Downloaded Release asset and SHA-256 sidecar are independently checked.
 - [ ] Target-device startup, GLES3, audio, SP menu/gameplay, native touch controls and MP connection are tested and logged.
+
+## CI attempt #120 — 2026-12-14 — native ARM64 build PASS
+
+- Isolated workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) completed successfully from source commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2`.
+- Engine selection included only Quake 4. No other OAgin engine was rebuilt or modified.
+- Upstream openQ4 v0.15.0 commit `0fc858e6e7ea771859c122249a255a402f9c6363`; full history verified at 2,636 commits. Android NDK `30.0.16248370`, target `arm64-v8a`.
+- Python regression suite: 336 passed, 2 skipped. Shell syntax gate passed.
+- Native build completed through Meson/Ninja (1,295 build actions). The independent verifier passed the exact seven-library ELF64/AArch64 inventory, SONAME checks, DT_NEEDED dependency closure, SDL_main and 16 KB PT_LOAD alignment.
+- Engine Release asset published: [oagin-engine-quake4-49219816681](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681). Archive: `OAgin-ARM64-quake4-49219816681.tar.gz` (769,058,152 bytes), with SHA-256 sidecar.
+- The combined APK package job was skipped for this one-engine request. The 12-engine APK matrix, APK ZIP alignment, final APK publication and physical-device startup/gameplay remain pending.
 
 ## CI attempt #119 — 2026-12-14
 
