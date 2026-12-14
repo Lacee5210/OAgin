@@ -82,6 +82,19 @@ def main() -> int:
         raise SystemExit("ERROR: the runtime manifest does not attest the relocated OAgin JNI namespace.")
     if manifest.get("sourceImportCompleted") is not True or manifest.get("sourceCmakePrepared") is not True:
         raise SystemExit("ERROR: runtime manifest does not attest successful source preparation.")
+    expected_notices = {
+        "doom3bfg/licenses/LICENSE.md",
+        "doom3bfg/licenses/LICENSE_EXCEPTIONS.md",
+        "doom3bfg/licenses/README.md",
+    }
+    if set(manifest.get("engineAssets", [])) != expected_notices:
+        raise SystemExit("ERROR: BFG license asset inventory is incomplete.")
+    if set(manifest.get("engineAssetSha256", {})) != expected_notices:
+        raise SystemExit("ERROR: BFG license asset SHA-256 inventory is incomplete.")
+    for asset in expected_notices:
+        path = ROOT / "doom3bfg-runtime/src/main/assets" / asset
+        if not path.is_file():
+            raise SystemExit(f"ERROR: required BFG license asset is missing: {asset}")
     if manifest.get("nativeBuildCompleted") is not False:
         raise SystemExit("ERROR: native build status must remain false before the isolated build.")
 
