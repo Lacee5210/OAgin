@@ -16,8 +16,8 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 57
-        versionName '0.5.49'
+        versionCode 58
+        versionName '0.5.50'
 
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         ndk {
@@ -38,7 +38,9 @@ android {
     // The runtime matrix requires byte-identical SHA-256 provenance for every provider.
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // openQ4 dlopens renderer and SP/MP modules from nativeLibraryDir.
+            // Extract APK .so files at install time so those filesystem paths exist.
+            useLegacyPackaging = true
             pickFirsts += ['**/libc++_shared.so']
             // Preserve the pinned NDK runtime byte-for-byte for provenance SHA-256 verification.
             // Preserve all attested native libraries byte-for-byte; APK verification compares exact SHA-256 values.

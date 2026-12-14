@@ -1,13 +1,25 @@
-# OAgin 0.5.49 — Quake 4 native ARM64 build complete (APK validation pending)
+# OAgin 0.5.50 — Quake 4 renderer extraction correction
 
-## Quake 4 combined APK build — test-candidate workflow queued
+## Device failure diagnosis
 
-- The Quake 4 native engine is already built and independently published by workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); no motor rebuild is required for APK assembly.
-- Verified engine-run manifest revision 26 records all eleven independently built engine sources, including Quake 4 run `49219816681`. All eleven expected `Build <engine> (ARM64)` jobs were independently checked as successful before packaging was queued.
-- Updated `.github/workflows/android-arm64-package-verified.yml` so the integration branch can build and verify an APK without merging PR #11. The integration branch publishes only a non-latest prerelease candidate; only `main` may publish the stable `v0.5.49` release.
-- Updated `scripts/publish_github_release.py` with explicit prerelease/latest controls and added a regression test that checks a candidate remains non-latest.
-- Package workflow [49229968985](https://github.com/Lacee5210/OAgin/actions/runs/49229968985), source commit `dacf4ef9a02b6d67e049a0718d968e11fdac8586`, has selected its artifact-validation job and is queued for the self-hosted runner. An older PR regression job [49229883293](https://github.com/Lacee5210/OAgin/actions/runs/49229883293) still holds that runner in an `in_progress` state without publishing job steps/logs; the package job has not started yet.
-- **APK status: not yet built.** The 12-runtime matrix, Gradle tests/assembly, final APK verification and test-candidate release remain pending. The stable release is not published, and PR #11 remains draft.
+- The OAgin 0.5.49 test candidate passed the combined package workflow [49231640207](https://github.com/Lacee5210/OAgin/actions/runs/49231640207), including all 55 native-library hashes and the Quake 4 DEX/ELF checks.
+- The device log shows that game archives were staged and the Quake 4 file system initialized, but openQ4 could not `dlopen()` `librenderer-gles_arm64.so` from `/data/app/.../lib/arm64`.
+- The Quake 4 host sets `OPENQ4_NATIVE_LIBS` to `ApplicationInfo.nativeLibraryDir`; openQ4 dynamically loads the renderer and SP/MP game modules from this directory.
+- The candidate used `useLegacyPackaging = false`. APK inspection proved that the native libraries were present in the APK, but did not prove that Android had extracted ordinary files into the directory required by `dlopen()`. The previous runtime preflight also accepted an APK-ZIP fallback when extracted files were absent.
+
+## 0.5.50 correction
+
+- Set `useLegacyPackaging = true` in the app packaging configuration and the Quake 4 runtime module. This makes the Android installer extract native libraries to `nativeLibraryDir`.
+- Changed the Quake 4 preflight to require each of the seven native libraries to exist in `nativeLibraryDir` and match its attested ELF/architecture/SHA-256 checks; an APK-only entry no longer passes the launch gate.
+- Strengthened `scripts/verify_oagin_arm64_apk.py` to require all seven Quake 4 native libraries to use ZIP deflate compression, so a future packaging regression fails CI before publication.
+- Bumped the application to versionCode 58 / versionName 0.5.50 and added targeted regression assertions.
+- **Native build policy:** package-only correction. Reuse Quake 4 isolated ARM64 build run [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) plus the eleven previously verified engine artifacts. Do not rebuild any engine.
+
+## Validation status
+
+- Source changes are committed in the Quake 4 integration branch.
+- The 0.5.50 package workflow, Gradle tests and APK ZIP/compression verifier must pass before publishing a candidate.
+- Physical-device renderer startup, game menu and gameplay are still pending. The 0.5.49 test candidate is not considered playable.
 
 ---
 

@@ -26,6 +26,16 @@ MANIFESTS = {
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
 }
+QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
+    "libOQ4Cxx.so",
+    "libSDL3.so",
+    "libquake4.so",
+    "librenderer-gles_arm64.so",
+    "libgame-sp_arm64.so",
+    "libgame-mp_arm64.so",
+    "libOQ4OpenAL.so",
+}
+
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
     "FTEQW": "fteqw-runtime/src/main/jniLibs/arm64-v8a",
@@ -307,6 +317,12 @@ def main() -> int:
 
         for name, expected_hash in expected_files.items():
             apk_name = "lib/arm64-v8a/" + name
+            info = archive.getinfo(apk_name)
+            if name in QUAKE4_EXTRACTED_NATIVE_LIBRARIES and info.compress_type != zipfile.ZIP_DEFLATED:
+                fail(
+                    f"Quake 4 library is not compressed for install-time extraction: {name}. "
+                    "openQ4 loads renderer/game modules from nativeLibraryDir using dlopen."
+                )
             content = archive.read(apk_name)
             if expected_hash and digest(content) != expected_hash:
                 fail(f"APK native library differs from the attested runtime: {name}")

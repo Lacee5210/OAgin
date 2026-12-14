@@ -18,11 +18,25 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 57", app)
-        self.assertIn("versionName '0.5.49'", app)
-        self.assertIn("useLegacyPackaging = false", app)
+        self.assertIn("versionCode 58", app)
+        self.assertIn("versionName '0.5.50'", app)
+        self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
+
+    def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
+        app = self.read("app/build.gradle")
+        runtime = self.read("quake4-runtime/build.gradle")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        self.assertIn("useLegacyPackaging = true", app)
+        self.assertIn("useLegacyPackaging = true", runtime)
+        self.assertIn('Os.setenv("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir, true);', host)
+        self.assertIn("not extracted into nativeLibraryDir (required for dlopen)", status)
+        self.assertNotIn("ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)", status)
+        self.assertIn("QUAKE4_EXTRACTED_NATIVE_LIBRARIES", verifier)
+        self.assertIn("info.compress_type != zipfile.ZIP_DEFLATED", verifier)
 
     def test_quake4_catalogue_points_at_the_dedicated_engine_and_real_data_marker(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")

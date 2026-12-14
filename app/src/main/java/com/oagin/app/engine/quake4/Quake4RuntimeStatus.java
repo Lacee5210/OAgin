@@ -24,8 +24,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 /** Runtime readiness is fail-closed until all seven native libraries are attested. */
 public final class Quake4RuntimeStatus {
@@ -185,30 +183,27 @@ public final class Quake4RuntimeStatus {
             return;
         }
         String nativeDir = context.getApplicationInfo().nativeLibraryDir;
+        if (nativeDir == null || nativeDir.isEmpty()) {
+            errors.add("Quake 4 nativeLibraryDir is unavailable; extracted libraries are required for dlopen.");
+            return;
+        }
         for (String name : Quake4RuntimeSpec.REQUIRED_NATIVE_LIBRARIES) {
             String expected = hashes.optString(name, "");
             if (!expected.matches("(?i)[0-9a-f]{64}")) {
                 errors.add("Quake 4 manifest has an invalid SHA-256 for " + name);
                 continue;
             }
+            File file = new File(nativeDir, name);
+            if (!file.isFile()) {
+                errors.add("Quake 4 library is not extracted into nativeLibraryDir (required for dlopen): " + name);
+                continue;
+            }
             try {
-                File file = nativeDir == null ? null : new File(nativeDir, name);
-                if (file != null && file.isFile()) {
-                    if (!NativeElfInspector.isAarch64Elf(file)) errors.add("Quake 4 library is not ELF64/AArch64: " + name);
-                    else if (!expected.equalsIgnoreCase(sha256(file))) errors.add("Quake 4 library SHA-256 mismatch: " + name);
-                } else {
-                    try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
-                        ZipEntry entry = apk.getEntry("lib/arm64-v8a/" + name);
-                        if (entry == null) { errors.add("Quake 4 library is missing from the APK: " + name); continue; }
-                        try (InputStream input = apk.getInputStream(entry)) {
-                            if (!NativeElfInspector.isAarch64Elf(input)) errors.add("Quake 4 APK library is not ELF64/AArch64: " + name);
-                        }
-                        try (InputStream input = apk.getInputStream(entry)) {
-                            if (!expected.equalsIgnoreCase(sha256(input))) errors.add("Quake 4 APK library SHA-256 mismatch: " + name);
-                        }
-                    }
-                }
-            } catch (IOException failure) { errors.add("Could not verify Quake 4 native library: " + name); }
+                if (!NativeElfInspector.isAarch64Elf(file)) errors.add("Quake 4 library is not ELF64/AArch64: " + name);
+                else if (!expected.equalsIgnoreCase(sha256(file))) errors.add("Quake 4 library SHA-256 mismatch: " + name);
+            } catch (IOException failure) {
+                errors.add("Could not verify extracted Quake 4 native library: " + name);
+            }
         }
     }
 

@@ -2,9 +2,11 @@
 
 ## Status
 
-The OAgin 0.5.49 development branch contains the application adapter, private game-data staging, the isolated Android runtime module, a pinned one-engine ARM64 builder and artifact/package verification. The upstream Android port is experimental. The Quake 4 native ARM64 build and seven-library ELF verification are complete in workflow 49219816681, and the independent engine Release asset is published. The combined APK assembly and physical-device gameplay test remain pending. OAgin 0.5.48 remains the latest stable APK.
+The OAgin 0.5.49 test candidate was assembled and passed the 12-runtime APK/ELF/provenance checks in workflow 49231640207. The first device log then exposed a packaging/runtime contract mismatch: openQ4 calls `dlopen()` for `librenderer-gles_arm64.so` and the SP/MP game modules using `OPENQ4_NATIVE_LIBS`, which is set to Android's `nativeLibraryDir`. The candidate used `useLegacyPackaging = false`; therefore the APK verifier could find the ELF entries inside the APK even when those files were not extracted as ordinary files under `nativeLibraryDir`.
 
-Do not mark Quake 4 ready, publish 0.5.49, or enable multiplayer/mods based only on Java compilation or source presence. Runtime readiness remains fail-closed until the built native package and asset provenance are present and checked.
+The 0.5.50 correction switches the application and Quake 4 runtime packaging to `useLegacyPackaging = true`, requires the seven Quake 4 libraries to exist in `nativeLibraryDir` before launch, and checks that all seven Q4 ELF entries are ZIP-compressed for install-time extraction. This is a package/runtime-contract fix only: the successful, independently verified Quake 4 ARM64 engine artifact from workflow 49219816681 is reused. Do not rebuild Quake 4 or any other engine for this correction.
+
+The 0.5.49 APK remains a test candidate, not a validated playable release. The corrected 0.5.50 APK must pass the fresh package workflow and still requires a physical-device launch/gameplay retest.
 
 ## Upstream and build pin
 
@@ -36,7 +38,7 @@ The expected Quake 4 native inventory is exactly:
 - libgame-mp_arm64.so
 - libOQ4OpenAL.so
 
-All seven files must be ELF64/AArch64 shared objects, have matching SONAMEs and a closed dependency graph, and pass the 16 KB PT_LOAD alignment check.
+All seven files must be ELF64/AArch64 shared objects, have matching SONAMEs and a closed dependency graph, and pass the 16 KB PT_LOAD alignment check. The application must set `useLegacyPackaging = true`: Android must extract these files into `ApplicationInfo.nativeLibraryDir`, because openQ4 resolves the GLES renderer and SP/MP game modules by filesystem path and loads them with `dlopen()`. An APK entry or successful `System.loadLibrary()` alone is not sufficient.
 
 ### SDL3 Java/JNI namespace
 
@@ -87,4 +89,4 @@ The final package gates are scripts/verify_arm64_runtime_matrix.py --require-all
 5. The release asset is downloaded again and its SHA-256 sidecar is independently verified.
 6. On the target ARM64 Android device: SDL3 host startup, GLES3 renderer, audio, retail data loading, single-player menu/gameplay, touch controls and multiplayer connection are tested. Record device model, Android version, logs and screenshots before changing the device-smoke-test flag.
 
-Until all release gates pass, retain OAgin 0.5.48 as the latest published APK.
+Until the corrected 0.5.50 package passes CI and the target-device renderer/gameplay retest, retain OAgin 0.5.48 as the latest stable APK.
