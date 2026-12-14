@@ -136,7 +136,7 @@ class GitHubReleasePublisherTests(unittest.TestCase):
                 "upload_url": "https://uploads.github.com/repos/Lacee5210/OAgin/releases/55/assets{?name,label}",
                 "assets": [],
             }
-            final = {"html_url": "https://github.com/Lacee5210/OAgin/releases/tag/v0.5.49"}
+            final = {"html_url": "https://github.com/Lacee5210/OAgin/releases/tag/v0.5.49", "draft": False}
             with mock.patch.object(PUBLISHER, "api_request", side_effect=[{}, [], created, final]) as api, \
                  mock.patch.object(PUBLISHER, "upload_asset", return_value={"state": "uploaded"}):
                 url, digest = PUBLISHER.publish(

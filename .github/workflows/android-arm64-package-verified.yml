@@ -366,6 +366,13 @@ jobs:
               )
           PY
 
+      - name: Verify restored DOOM 3 BFG native runtime before matrix unification
+        shell: bash
+        run: |
+          set -euo pipefail
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_doom3bfg_native.py --directory doom3bfg-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF" --ndk-version 28.2.13676358
+
       - name: Restore previous engine payloads and check all native modules
         shell: bash
         run: |
@@ -500,7 +507,6 @@ jobs:
           python3 scripts/verify_quakespasm_apk.py "$APK" --readelf "$READELF"
           python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$READELF"
           python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF"
-          python3 scripts/verify_doom3bfg_native.py --directory doom3bfg-runtime/src/main/jniLibs/arm64-v8a --readelf "$READELF" --ndk-version 28.2.13676358
 
       - name: Prepare versioned APK release asset
         id: release_asset
