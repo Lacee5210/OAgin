@@ -23,6 +23,18 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn("python3 -m unittest discover -s tests -v", workflow)
         self.assertIn("find scripts tools -type f -name '*.sh'", workflow)
 
+    def test_android_packaging_workflow_rebuilds_clean_git_metadata_and_fetches_exact_sha(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        checkout = workflow.split(
+            "name: Checkout source without downloading third-party GitHub Actions", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("rm -rf .git", checkout)
+        self.assertIn('git init -q', checkout)
+        self.assertIn('git fetch --no-tags origin "$GITHUB_SHA"', checkout)
+        self.assertIn('git cat-file -e "$GITHUB_SHA^{tree}"', checkout)
+        self.assertIn('git checkout --force --detach "$GITHUB_SHA"', checkout)
+        self.assertIn("git clean -ffdx", checkout)
+
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         restore = workflow.split(
