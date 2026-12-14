@@ -1,5 +1,15 @@
 # OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
 
+## Quake 4 isolated ARM64 build attempt #119 — second regression assertion found
+
+- Workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) selected only `Build quake4 (ARM64)`; the native job remained queued and no compilation step had started at the time of review.
+- A source-level review of `tests/test_quake4_integration.py` found that the regression test checks for both the legacy literal `pak023..pak025/q4cmp/zpak files are optional` and the separate phrase `localization zpak files`. Attempt #118's comment rewrite included only the latter, so the first assertion would still fail.
+- Correction: the comment now preserves the exact legacy contract phrase and separately states that discovered localization zpak files are retained. This is comment-only; package discovery/staging behavior is unchanged.
+- The stale attempt #119 was created from the pre-correction commit and must not be counted as a valid native build. A new revision will trigger only the Quake 4 motor job after this documentation update.
+- No native compilation, ELF verification, engine asset publication, combined APK assembly or device validation has passed yet.
+
+---
+
 ## Quake 4 isolated ARM64 build attempt #118 — regression gate correction
 
 - Previous run: [49175563890](https://github.com/Lacee5210/OAgin/actions/runs/49175563890), source commit `f13133694586d2165cfca37250d3054c78b38f5b`.
