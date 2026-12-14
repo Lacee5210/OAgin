@@ -23,6 +23,7 @@ MANIFESTS = {
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -36,6 +37,7 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 

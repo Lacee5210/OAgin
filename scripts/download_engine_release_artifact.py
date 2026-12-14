@@ -66,6 +66,10 @@ ENGINES: dict[str, tuple[str, str]] = {
         "openjk-runtime/src/main/jniLibs/arm64-v8a",
         "openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json",
     ),
+    "doom3bfg": (
+        "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+        "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+    ),
 }
 
 

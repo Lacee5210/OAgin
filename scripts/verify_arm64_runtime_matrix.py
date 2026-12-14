@@ -73,6 +73,11 @@ ENGINES = {
         "manifest": "src/main/assets/yamagi/oagin-yamagi-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "DOOM 3 BFG (native bundle only)": {
+        "module": "doom3bfg-runtime",
+        "manifest": "src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -272,7 +277,7 @@ def main() -> int:
         print("FAIL: SDL SONAME declarations or Java/JNI packages are not unique")
         declared_conflict = True
     else:
-        print("PASS: SDL SONAMEs and Java/JNI packages are unique (all eleven runtime modules)")
+        print("PASS: SDL SONAMEs and Java/JNI packages are unique (twelve native bundles; BFG has no Java host yet)")
         declared_conflict = False
 
     collision_names: set[str] = set()
