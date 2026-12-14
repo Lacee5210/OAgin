@@ -186,6 +186,10 @@ def allowed_file(name: str, native_dir: str, manifest: str) -> bool:
             return True
         if name.startswith(java_root) and name.endswith(".java"):
             return True
+    if native_dir.startswith("doom3bfg-runtime/"):
+        license_root = "doom3bfg-runtime/src/main/assets/doom3bfg/licenses/"
+        if name in {license_root + "LICENSE.md", license_root + "LICENSE_EXCEPTIONS.md", license_root + "README.md"}:
+            return True
     return False
 
 
