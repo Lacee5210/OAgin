@@ -20,6 +20,17 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Immutable native bundle: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672
 - Native inventory: libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so
 
+## Combined-branch native build and Release publication
+
+- Combined Quake 4 + BFG integration branch BFG-only workflow: [49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095).
+- The BFG source import, pre-compilation project regression gate, NDK setup and isolated CMake/Ninja build all completed. The build produced exactly the three expected libraries and the native verifier passed AArch64/ELF64, dependency closure, defined dynamic JNI/SDL exports and 16 KB PT_LOAD alignment.
+- The workflow packed the native directory, manifest, three upstream legal notices and SHA-256 sidecar successfully. Only GitHub Release creation failed with HTTP 403 `Resource not accessible by integration` on the open PR branch. No source compile or ELF check failed.
+- The current per-engine workflow therefore retains the run bundle as a 30-day GitHub Actions artifact on PR branches and creates the immutable engine Release only from `main`. On merge, the marker still selects only `doom3bfg`; Quake 4 build #120 is not rebuilt.
+- The old Release #125 is intentionally not referenced by the package map because it predates the manifest-verified Android asset copies of `LICENSE.md`, `LICENSE_EXCEPTIONS.md` and `README.md`. The current branch's `.oagin-engine-artifact-runs.json` keeps `quake4=49219816681` and `doom3bfg=null` until the new main-branch BFG Release succeeds.
+- `scripts/verify_doom3bfg_native.py` now requires all three legal notices in the Android asset tree and validates their SHA-256 values before a native bundle can be attested or restored.
+- The package workflow reinitializes Git metadata in the persistent self-hosted checkout, explicitly fetches `$GITHUB_SHA`, and verifies its tree object before sparse checkout. This addresses the earlier runner failure `fatal: unable to read tree`.
+
+
 The previous #125 run was executed from the BFG source branch, before the combined branch received the new importer/license-asset changes. The combined branch must run its own BFG-only workflow and publish a fresh immutable asset before its new build pipeline is considered validated. The earlier #125 result remains valid evidence for the pinned native source/build design; it is not evidence that the copied pipeline has run successfully on the combined branch.
 
 ## Combined branch source integration
@@ -39,9 +50,8 @@ The previous #125 run was executed from the BFG source branch, before the combin
 ## CI findings and corrections
 
 - Previous combined package snapshot [49295336755](https://github.com/Lacee5210/OAgin/actions/runs/49295336755) passed the 13-runtime ARM64 package matrix before the latest Activity/JNI source update. It restored Quake 4 #120 and BFG #125 assets without rebuilding those native engines.
-- Workflow [49337057762](https://github.com/Lacee5210/OAgin/actions/runs/49337057762) stopped in the clean-source Python regression gate, before artifact restore, Gradle assembly or APK publication. Five new BFG assertions failed: the NDK readelf helper had not been copied to the combined branch (three affected tests), the Gradle legacy-packaging test over-escaped its regex, and a release test expected an obsolete publisher CLI argument.
-- Those issues are corrected in the later combined-branch commits: executable scripts/find_ndk_llvm_readelf.sh, a valid Gradle DSL regex, and the current --no-make-latest publisher spelling. A new complete CI run is still required; the earlier failure must not be represented as a successful APK build.
-- The next isolated BFG job must build only BFG and publish a new run-specific asset including the three legal-notice files. The package-only workflow must then restore that BFG artifact plus the already verified Quake 4 #120 artifact and the other pinned engine artifacts; it must not invoke any native builder.
+- Workflow [49337057762](https://github.com/Lacee5210/OAgin/actions/runs/49337057762) stopped in the clean-source Python regression gate. The missing executable NDK readelf helper, Gradle packaging assertion and obsolete publisher CLI expectation were corrected. A later suite [49340035489](https://github.com/Lacee5210/OAgin/actions/runs/49340035489) then caught one stale assertion that expected clone --no-checkout; the package workflow had deliberately moved to clean Git metadata plus exact-SHA fetch/tree verification. The corresponding test was updated to assert the safer approach. The latest PR regression run is required before merge.
+- After merging to main, the marker triggers a BFG-only build and immutable Release. Only after that succeeds should the BFG run ID replace null in .oagin-engine-artifact-runs.json. The package-only workflow will then restore that BFG asset plus the already verified Quake 4 #120 asset and the other pinned engine artifacts; it must not invoke any native builder.
 
 ## Native verification record
 
