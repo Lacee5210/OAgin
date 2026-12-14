@@ -20,6 +20,12 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 - [ ] Downloaded Release asset and SHA-256 sidecar are independently checked.
 - [ ] Target-device startup, GLES3, audio, SP menu/gameplay, native touch controls and MP connection are tested and logged.
 
+## CI attempt #119 — 2026-12-14
+
+- Workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) completed the engine selector successfully and selected only `Build quake4 (ARM64)`. The motor job was still queued; no Quake 4 native compilation or validation result was produced.
+- Follow-up source inspection found the test requires both the exact optional-package comment contract and the localization-zpak wording. The comment-only fix is committed in the current branch; a fresh isolated Quake 4 run is required.
+- Attempt #119 is not a PASS and must not be used as evidence of a native build.
+
 ## CI attempt #117 — 2026-12-13
 
 - Workflow [49166633204](https://github.com/Lacee5210/OAgin/actions/runs/49166633204): engine selection and pre-build checks passed; the isolated Quake 4 job failed in Meson setup before compiling native engine sources.
