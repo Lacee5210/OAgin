@@ -1,4 +1,25 @@
-# OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
+# OAgin 0.5.49 — Quake 4 native ARM64 build complete (APK validation pending)
+
+## Quake 4 isolated ARM64 build attempt #120 — SUCCESS
+
+- Successful isolated build workflow: [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681), source commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2` (revision 20).
+- The selector chose only `Build quake4 (ARM64)`; all other engine jobs were excluded. The build job completed successfully on the self-hosted Linux x64 runner.
+- Toolchain: Android NDK `30.0.16248370`, ABI `arm64-v8a`, upstream openQ4 v0.15.0 pinned at `0fc858e6e7ea771859c122249a255a402f9c6363`. The builder verified the complete, non-shallow upstream history (2,636 commits).
+- Pre-build regression gate: 336 tests passed, 2 skipped. The source checkout, Git LFS materialization, host dependencies, JDK 21, CMake/Meson and NDK setup all completed successfully.
+- Meson/Ninja completed the native build (1,295 build actions). The final independent verifier passed the exact seven-library inventory, ELF64/AArch64 architecture, SONAMEs, DT_NEEDED dependency closure, SDL_main and 16 KB PT_LOAD alignment:
+  - `libOQ4Cxx.so`
+  - `libSDL3.so`
+  - `libquake4.so`
+  - `librenderer-gles_arm64.so`
+  - `libgame-sp_arm64.so`
+  - `libgame-mp_arm64.so`
+  - `libOQ4OpenAL.so`
+- The builder reported: `PASS: Quake 4 openQ4 v0.15.0 built and verified independently; other OAgin engines were not modified.`
+- Published engine Release: [oagin-engine-quake4-49219816681](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681). It contains `OAgin-ARM64-quake4-49219816681.tar.gz` (769,058,152 bytes) and its `.sha256` sidecar.
+- The combined APK job was intentionally skipped because this workflow was requested for one engine only. OAgin 0.5.49 APK assembly, final 12-runtime package verification and physical-device Quake 4 startup/gameplay remain pending.
+- The isolated engine run ID is recorded in `.oagin-engine-artifact-runs.json` for the separate verified-APK packaging workflow.
+
+---
 
 ## Quake 4 isolated ARM64 build attempt #119 — stale source run and corrected retry
 
