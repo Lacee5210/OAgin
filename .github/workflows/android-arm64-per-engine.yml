@@ -308,11 +308,12 @@ jobs:
               quake4-runtime/src/main/assets/quake4 \
               quake4-runtime/src/main/java/com/oagin/quake4/sdl
           elif [[ "$ENGINE_ID" == "doom3bfg" ]]; then
-            # Preserve the upstream license notices alongside this isolated native bundle.
-            test -s third_party/licenses/doom3bfg/LICENSE.md
-            test -s third_party/licenses/doom3bfg/LICENSE_EXCEPTIONS.md
+            # Include license notices in the Android asset tree and the source provenance bundle.
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/LICENSE.md
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/LICENSE_EXCEPTIONS.md
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/README.md
             tar --sort=name --owner=0 --group=0 --numeric-owner \
-              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" third_party/licenses/doom3bfg
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" doom3bfg-runtime/src/main/assets/doom3bfg/licenses
           else
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
