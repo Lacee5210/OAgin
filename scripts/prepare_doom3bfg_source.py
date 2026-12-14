@@ -41,6 +41,7 @@ def prepare(source: Path) -> None:
         source / "Q3E/src/main/jni/q3e/CMakeLists.txt",
         source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt",
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
+        source / "Q3E/src/main/jni/common/bt/CMakeLists.txt",
         source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt",
         source / "doom3/neo/sys/android/sys_android.h",
     ]
