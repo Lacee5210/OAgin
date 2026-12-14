@@ -17,10 +17,22 @@
 
 ## Validation status
 
-- Source changes are committed in the Quake 4 integration branch.
-- The 0.5.50 package workflow, Gradle tests and APK ZIP/compression verifier must pass before publishing a candidate.
-- First Python regression run [49241078514](https://github.com/Lacee5210/OAgin/actions/runs/49241078514) executed 340 tests and found one stale test expectation in `tests/test_public_oagin_storage.py` (`0.5.49`); the Quake 4 extraction regression itself passed. Updated the generic version assertion to `0.5.50`; the full rerun is pending.
-- Physical-device renderer startup, game menu and gameplay are still pending. The 0.5.49 test candidate is not considered playable.
+- The combined 0.5.50 package workflow [49241306912](https://github.com/Lacee5210/OAgin/actions/runs/49241306912) completed successfully. It restored the eleven existing isolated engine artifacts, verified the twelve-runtime package matrix and assembled the test APK without rebuilding Quake 4 or any other engine.
+- The Python regression workflow [49241313991](https://github.com/Lacee5210/OAgin/actions/runs/49241313991) passed 340 tests (338 passed, 2 skipped); the Quake 4 native-library extraction regression and shell syntax checks passed.
+- The APK verifier confirmed 55 declared ARM64 native libraries, SHA-256 provenance, the compressed Quake 4 renderer entry and 16 KB APK ZIP alignment. The 0.5.50 test candidate and SHA-256 sidecar were published in [release oagin-apk-rc-0.5.49-49241306912](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.49-49241306912).
+- The user subsequently reported that Quake 4 launches successfully on the target device. This is a user-reported smoke test; the CI pipeline itself does not emulate device gameplay.
+
+---
+
+## DOOM 3 BFG Edition — isolated runtime groundwork
+
+- BFG development now continues on `integrate/doom3bfg-rbdoom-arm64-q4`, based on the Quake 4 branch that contains the verified 0.5.50 renderer packaging correction. The working Quake 4 runtime files, independent engine artefact and versioned APK packaging configuration are retained.
+- BFG remains a separate engine/profile (`doom3bfg`); original DOOM 3 and Resurrection of Evil continue to use `dhewm3`. BFG files must never be routed through the original DOOM 3 PK4 validator or launch Activity.
+- Carried over the read-only `tools/doom3bfg_resources.py` parser and its 13 synthetic metadata-only tests. The parser validates BFG magic `0xD000000D`, the mixed-endian directory format, bounded resource ranges and safe/collision-free paths; it does not extract or include retail payloads.
+- The user's DOOM 3 `base/` screenshot shows BFG-style `_common.resources`, `_ordered.resources` and sound `.resources` archives. This supports a BFG candidate classification only; it does not establish the complete mandatory retail file set or a launch-ready installation.
+- Not implemented yet: `:doom3bfg-runtime`, OAgin-owned Activity and Q3E JNI relocation, BFG-specific runtime installer/launch planner, pinned BFG source import, BFG-only CMake/NDK build, native ELF/provenance manifest and APK integration.
+- Build isolation: the next native build must select only `doom3bfg`. Reuse the already verified dhewm3 and all other native artifacts; do not rebuild them. Quake 4's native engine artefact is also unchanged.
+- See [docs/DOOM3_BFG_ANDROID_RUNTIME.md](docs/DOOM3_BFG_ANDROID_RUNTIME.md) and [docs/VALIDATION_DOOM3_BFG.md](docs/VALIDATION_DOOM3_BFG.md).
 
 ---
 
