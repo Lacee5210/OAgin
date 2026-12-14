@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "runtime": "DOOM 3 BFG Edition Android ARM64 source-prepared runtime",
-  "status": "source-prepared",
+  "status": "preparation-defined",
   "upstreamRepository": "https://github.com/glKarin/com.n0n3m4.diii4a",
   "upstreamBranch": "master",
   "upstreamCommit": "413a7b318078286ce5c4f2c4c1923491586999c1",
