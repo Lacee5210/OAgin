@@ -2,21 +2,28 @@
 
 > **Branch:** `feature/doom3bfg-arm64-source-prep`  
 > **Target:** only `doom3bfg`, ARM64 (`arm64-v8a`), Android API 29, NDK r28c.  
-> **Packaging:** disabled; this workflow does not assemble an APK.  
-> **Quake 4:** its existing engine integration and native artifacts are out of scope and untouched.
+> **Packaging:** disabled; no combined APK is assembled by this workflow.  
+> **Quake 4:** its existing integration and verified native artifacts remain untouched.
 
-## First isolated build attempt — failed before CMake configuration
+## Attempt #121 — source preparation stopped
 
 - Workflow: [49267677471](https://github.com/Lacee5210/OAgin/actions/runs/49267677471).
-- Repository checkout, all 18 Git LFS objects, host dependency setup, JDK/Python/CMake setup, project regression suite, and Android SDK/NDK installation all passed.
-- The BFG source importer stopped in `prepare_doom3bfg_source.py`: it searched for the SDL selection block in `doom3bfg/CMakeLists.txt`, but the pinned upstream actually defines it in `doom3bfg/neo/CMakeLists.txt`.
-- **No CMake configure, C++ compilation, native ELF verification, Release upload, or APK packaging occurred.**
+- Checkout, LFS, host preparation, regression suite and Android SDK/NDK installation passed.
+- The importer failed because the SDL link patch searched in the wrong upstream CMake file. No CMake configuration or C++ compilation occurred.
 
-## Correction and retry
+## Attempt #122 — C++ compile completed; final BFG link failed
 
-- Moved the SDL Android link patch to the actual upstream BFG renderer CMake file, `doom3bfg/neo/CMakeLists.txt`.
-- Added a fail-fast check that the pinned SDL2 source really defines `SDL2-static`; updated the source verifier to validate the real target and file location.
-- Retry is triggered by the following dedicated marker commit. It must again select only the BFG engine and keep packaging disabled. The result is pending until the Actions job finishes.
+- Workflow: [49268543163](https://github.com/Lacee5210/OAgin/actions/runs/49268543163).
+- Pinned source import, all 18 LFS objects, source patch verification, project regression suite and Android SDK/NDK setup passed.
+- The native build reached the final link stage. The Q3E loader shared library linked successfully, and the BFG source objects compiled.
+- The BFG link command contained `-lopenal` twice, and LLD reported `unable to find library -lopenal`. No verified BFG engine library or Release asset was produced.
+- Root cause: the pinned OpenAL Soft CMake creates an Android `openal` interface target only in its SHARED branch. OAgin selects `LIBTYPE=STATIC`, so the BFG link references remain unresolved library-search tokens instead of depending on the static `OpenAL` CMake target.
+
+## Attempt #123 — static OpenAL target bridge
+
+- The source preparation now adds the same Android `openal` interface target inside OpenAL Soft's STATIC branch, forwarding to the actual static `OpenAL` target.
+- The source verifier checks that this target bridge exists in the pinned source before CMake configuration.
+- The next workflow is triggered by a BFG-only marker; the package job remains disabled. Its result is pending.
 
 ---
 

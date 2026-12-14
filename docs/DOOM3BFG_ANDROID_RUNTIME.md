@@ -2,11 +2,11 @@
 
 ## Status
 
-**The first isolated workflow (run 49267677471) passed source checkout, LFS, host preparation and project checks, but failed before CMake configuration because the SDL link patch targeted the wrong upstream CMake file. The patch now targets `doom3bfg/neo/CMakeLists.txt`, where the SDL selection actually resides. A BFG-only retry is being triggered; APK packaging remains disabled. The module is not launchable until the separate Android host integration is complete.**
+**Two isolated BFG build attempts have been made. Run 49267677471 stopped before CMake because the SDL patch targeted the wrong file. Run 49268543163 passed CMake and compiled the BFG objects, but failed at final linking because `-lopenal` did not resolve: the pinned OpenAL Soft source omits its Android `openal` interface target in STATIC mode. The third attempt adds that interface target to the static branch and verifies it before configuring. APK packaging remains disabled; the module is not launchable until the separate Android host integration is complete.**
 
 This is a separate doom3bfg-runtime engine target. It does not replace or modify dhewm3, the working Quake 4 path, or any of the existing verified engine artifacts. The module is included in Gradle settings for its isolated build configuration, but is deliberately not a dependency of :app; no incomplete BFG Activity or native library is packaged.
 
-The first native build attempt did not reach CMake configuration or C++ compilation. No native engine artifact, Gradle build or APK was produced in that run.
+The first native build attempt stopped before CMake configuration. The second reached the final BFG link step but failed on the missing `-lopenal` target. No verified BFG native engine artifact, Gradle build or APK has been produced.
 
 ## Reviewed upstream source
 
@@ -59,7 +59,7 @@ The explicit single-engine native build command is:
 
 That command requires the Android SDK, NDK 28.2.13676358, CMake and Ninja. It builds only this engine's own targets and writes only to doom3bfg-runtime/src/main/jniLibs/arm64-v8a. It does not invoke other engine builders or assemble an APK. The manual option is also separated in the per-engine GitHub Actions workflow; all-pending does not include BFG. For this branch, a push changing `.oagin-build-engine-matrix` also triggers the same workflow, and the marker value `engine=doom3bfg` selects only the BFG target. The build workflow sets packaging to false.
 
-The source verifier now checks that `SDL2-static` exists in the pinned SDL source and that the BFG renderer selects it in `doom3bfg/neo/CMakeLists.txt`. After a successful native build, scripts/verify_doom3bfg_native.py checks ELF64/AArch64, required exported entry points, the full DT_NEEDED closure and 16 KB PT_LOAD alignment before setting the manifest's native build-complete fields.
+The source verifier checks that `SDL2-static` exists and the BFG renderer selects it in `doom3bfg/neo/CMakeLists.txt`. It also verifies that the pinned OpenAL Soft STATIC branch exposes an Android `openal` interface target forwarding to the actual static `OpenAL` target. After a successful native build, scripts/verify_doom3bfg_native.py checks ELF64/AArch64, required exported entry points, the full DT_NEEDED closure and 16 KB PT_LOAD alignment before setting the manifest's native build-complete fields.
 
 ## Remaining work before OAgin can launch BFG
 

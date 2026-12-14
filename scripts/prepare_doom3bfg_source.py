@@ -34,6 +34,7 @@ def prepare(source: Path) -> None:
     bfg_cmake = source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt"
     bfg_neo_cmake = source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt"
     sdl_cmake = source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt"
+    openal_cmake = source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt"
     oboe_cmake = source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt"
     required = [
         root_cmake,
@@ -44,7 +45,7 @@ def prepare(source: Path) -> None:
         sdl_cmake,
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
         source / "Q3E/src/main/jni/common/bt/CMakeLists.txt",
-        source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt",
+        openal_cmake,
         source / "doom3/neo/sys/android/sys_android.h",
     ]
     missing = [str(path.relative_to(source)) for path in required if not path.is_file()]
@@ -119,6 +120,32 @@ endif()''',
     if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl_text:
         raise RuntimeError("Pinned SDL2 CMake does not define the expected SDL2-static target.")
 
+    # OpenAL Soft's pinned CMakeLists only creates the Android `openal`
+    # interface target in its SHARED branch. OAgin builds it as STATIC, while
+    # the upstream BFG link list still references `openal` (twice). Expose the
+    # same interface target for the static implementation so CMake links the
+    # actual OpenAL target instead of emitting a dangling -lopenal search flag.
+    patch_once(
+        openal_cmake,
+        """if(LIBTYPE STREQUAL "STATIC")
+    add_library(${IMPL_TARGET} STATIC ${COMMON_OBJS} ${OPENAL_OBJS} ${ALC_OBJS} ${CORE_OBJS})
+    target_compile_definitions(${IMPL_TARGET} PUBLIC AL_LIBTYPE_STATIC)
+    target_link_libraries(${IMPL_TARGET} PRIVATE ${LINKER_FLAGS} ${EXTRA_LIBS} ${MATH_LIB})
+""",
+        """if(LIBTYPE STREQUAL "STATIC")
+    add_library(${IMPL_TARGET} STATIC ${COMMON_OBJS} ${OPENAL_OBJS} ${ALC_OBJS} ${CORE_OBJS})
+    target_compile_definitions(${IMPL_TARGET} PUBLIC AL_LIBTYPE_STATIC)
+    target_link_libraries(${IMPL_TARGET} PRIVATE ${LINKER_FLAGS} ${EXTRA_LIBS} ${MATH_LIB})
+
+    if(ANDROID)
+        # OAgin: keep the upstream Android link name when OpenAL Soft is static.
+        add_library(openal INTERFACE)
+        target_link_libraries(openal INTERFACE ${IMPL_TARGET})
+    endif()
+""",
+        "Android OpenAL Soft static interface target",
+    )
+
     # Oboe is consumed by the static OpenAL Soft target. Keep it static too so
     # the runtime has no generic liboboe.so that can collide with another engine.
     patch_once(
@@ -147,7 +174,7 @@ endif()''',
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
                 "Android OpenGL ES only; Vulkan subdirectory disabled",
-                "OpenAL Soft static is selected by the isolated CMake configure arguments",
+                "OpenAL Soft static; Android openal interface target forwards to its static OpenAL target",
                 "Oboe static",
                 "Q3E backtrace helper static",
             ],

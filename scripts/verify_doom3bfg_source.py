@@ -28,6 +28,7 @@ def main() -> int:
     root = (source / "Q3E/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8")
     bfg = (source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt").read_text(encoding="utf-8")
     sdl = (source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt").read_text(encoding="utf-8")
+    openal_source = (source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt").read_text(encoding="utf-8")
     oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
     backtrace = (source / "Q3E/src/main/jni/common/bt/CMakeLists.txt").read_text(encoding="utf-8")
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
@@ -42,6 +43,11 @@ def main() -> int:
         raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 static target in neo/CMakeLists.txt.")
     if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl:
         raise SystemExit("ERROR: pinned SDL2 source does not define the SDL2-static target.")
+    static_openal = openal_source.split('if(LIBTYPE STREQUAL "STATIC")', 1)[1].split('\nelse()\n    set(RC_CONFIG', 1)[0]
+    if "add_library(openal INTERFACE)" not in static_openal or "target_link_libraries(openal INTERFACE ${IMPL_TARGET})" not in static_openal:
+        raise SystemExit("ERROR: Android OpenAL Soft static branch does not expose the openal interface target required by BFG.")
+    if 'set(OPENAL_LIBRARY "openal")' not in engine or 'set(RBDoom3BFG_sys_libs openal android z log)' not in engine:
+        raise SystemExit("ERROR: BFG Android OpenAL consumers changed; re-review the static target bridge.")
     if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
         raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
     if "add_library(q3e_bt STATIC" not in backtrace:
