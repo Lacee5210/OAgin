@@ -21,8 +21,9 @@ on:
           - gzdoom
           - openjk
           - quake4
+          - doom3bfg
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-build-engine-matrix'
 
@@ -47,6 +48,7 @@ jobs:
         with:
           lfs: false
           fetch-depth: 1
+          clean: ${{ github.event.inputs.engine == 'doom3bfg' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[engine:doom3bfg]')) }}
 
       - name: Select isolated engine jobs
         id: select
@@ -90,6 +92,14 @@ jobs:
           if choice == "all-pending":
               selected = engines
               package = "true"
+          elif choice == "doom3bfg":
+              selected = [{
+                  "id": "doom3bfg",
+                  "ndk": "28.2.13676358",
+                  "native_dir": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+                  "manifest": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+              }]
+              package = "false"
           else:
               selected = [item for item in engines if item["id"] == choice]
               if len(selected) != 1:
@@ -121,6 +131,7 @@ jobs:
         with:
           lfs: false
           fetch-depth: 0
+          clean: ${{ matrix.id != 'doom3bfg' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
         shell: bash
@@ -296,6 +307,12 @@ jobs:
               quake4-runtime/src/main/assets/openq4-package-version.txt \
               quake4-runtime/src/main/assets/quake4 \
               quake4-runtime/src/main/java/com/oagin/quake4/sdl
+          elif [[ "$ENGINE_ID" == "doom3bfg" ]]; then
+            # Preserve the upstream license notices alongside this isolated native bundle.
+            test -s third_party/licenses/doom3bfg/LICENSE.md
+            test -s third_party/licenses/doom3bfg/LICENSE_EXCEPTIONS.md
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" third_party/licenses/doom3bfg
           else
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
