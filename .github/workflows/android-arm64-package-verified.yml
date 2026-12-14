@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, integrate/quake4-openq4-0.15.0]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -543,7 +543,8 @@ jobs:
 
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
-      - name: Publish versioned GitHub Release through GitHub REST API
+      - name: Publish stable versioned GitHub Release (main only)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -552,4 +553,18 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "v${{ steps.release_asset.outputs.version_name }}" \
             --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
-            --target "$GITHUB_SHA"
+            --target "$GITHUB_SHA" \
+            --no-prerelease --make-latest
+
+      - name: Publish Quake 4 integration APK as a non-latest test candidate
+        if: github.ref == 'refs/heads/integrate/quake4-openq4-0.15.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.49-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.49 Quake 4 test candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
