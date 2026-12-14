@@ -90,7 +90,10 @@ class ActionlessPackagingTests(unittest.TestCase):
     def test_package_workflow_does_not_download_any_third_party_actions(self):
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"(?m)^\s+uses\s*:", workflow))
-        self.assertIn("clone --no-checkout", workflow)
+        self.assertIn("rm -rf .git", workflow)
+        self.assertIn("git init -q", workflow)
+        self.assertIn('git fetch --no-tags origin "$GITHUB_SHA"', workflow)
+        self.assertIn('git cat-file -e "$GITHUB_SHA^{tree}"', workflow)
         self.assertIn("Select cached JDK 21 without setup-java action", workflow)
         self.assertIn("restore_legacy_xash3d_artifact.py", workflow)
         self.assertIn("scripts/download_engine_release_artifact.py", workflow)
