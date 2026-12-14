@@ -20,6 +20,15 @@ This release candidate adds the openQ4 v0.15.0 Android ARM64 runtime. Its source
 - [ ] Downloaded Release asset and SHA-256 sidecar are independently checked.
 - [ ] Target-device startup, GLES3, audio, SP menu/gameplay, native touch controls and MP connection are tested and logged.
 
+## CI attempt #121 — Quake 4 APK candidate packaging queued
+
+- Native Quake 4 build and seven-library verification remain PASS in isolated engine workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681).
+- All eleven independently built engine run IDs in `.oagin-engine-artifact-runs.json` were checked for successful matching `Build <engine> (ARM64)` jobs, including Quake 4 run 49219816681.
+- The package workflow has been extended to run on the integration branch and publish a non-latest prerelease candidate instead of creating the stable `v0.5.49` release. The stable release remains restricted to `main`.
+- Publisher regression coverage now exercises `prerelease=true` and `make_latest=false`.
+- Package workflow [49229968985](https://github.com/Lacee5210/OAgin/actions/runs/49229968985) is queued for the self-hosted runner. At the latest check, an earlier PR regression job [49229883293](https://github.com/Lacee5210/OAgin/actions/runs/49229883293) was still marked in progress on `Ghostware-laptop` without any published steps/logs. The package selector and APK assembly have not run yet.
+- **APK not built yet.** Keep all package, DEX, 12-runtime and APK alignment gates unchecked until this workflow completes. No stable APK release has been created.
+
 ## CI attempt #120 — 2026-12-14 — native ARM64 build PASS
 
 - Isolated workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) completed successfully from source commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2`.
