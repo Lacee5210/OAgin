@@ -55,7 +55,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("--require-doom3bfg", verifier)
         self.assertIn("DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES", verifier)
         self.assertIn("zipfile.ZIP_DEFLATED", verifier)
-        self.assertIn("useLegacyPackaging = true", module)
+        self.assertRegex(module, r"useLegacyPackaging\\s*(?:=\\s*)?true")
 
 
 if __name__ == "__main__":
