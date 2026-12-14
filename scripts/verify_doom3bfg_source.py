@@ -28,6 +28,7 @@ def main() -> int:
     root = (source / "Q3E/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8")
     bfg = (source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt").read_text(encoding="utf-8")
     oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
+    backtrace = (source / "Q3E/src/main/jni/common/bt/CMakeLists.txt").read_text(encoding="utf-8")
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
     for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
@@ -40,6 +41,8 @@ def main() -> int:
         raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 target.")
     if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
         raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
+    if "add_library(q3e_bt STATIC" not in backtrace:
+        raise SystemExit("ERROR: Q3E backtrace helper is not configured as a static dependency.")
     if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
         raise SystemExit("ERROR: upstream Android shared engine target is missing.")
 
