@@ -183,23 +183,30 @@ jobs:
           test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
           basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
 
-          if [[ ! -d .git ]]; then
-            if [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
-              echo "Workspace is not empty and has no Git checkout; refusing destructive cleanup." >&2
-              exit 2
-            fi
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
-              clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          # This self-hosted runner reuses workspace directories. Reinitialize only
+          # Git metadata so stale/incomplete object stores cannot poison an exact-SHA
+          # checkout; the working files are preserved until sparse checkout is applied.
+          if [[ -d .git ]]; then
+            rm -rf .git
+          elif [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+            echo "Workspace has files but no Git metadata; refusing destructive cleanup." >&2
+            exit 2
           fi
-
-          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
           trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
           case "$GITHUB_REF" in
             refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
             *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
           esac
-          git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
+          export GIT_LFS_SKIP_SMUDGE=1
+          git fetch --no-tags origin "+$GITHUB_REF:$remote_ref"
+          # Fetch the workflow event's immutable source commit explicitly and
+          # verify the tree before sparse checkout or destructive workspace cleanup.
+          git fetch --no-tags origin "$GITHUB_SHA"
+          git cat-file -e "$GITHUB_SHA^{tree}"
+          test "$(git rev-parse "$GITHUB_SHA^{tree}")" != ""
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
             app tests scripts tools gradle .github docs third_party \
