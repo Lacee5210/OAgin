@@ -1,3 +1,21 @@
+# DOOM 3 BFG Edition — isolated Android ARM64 preparation
+
+> **Preparation branch:** `feature/doom3bfg-arm64-source-prep`  
+> **Upstream:** `glKarin/com.n0n3m4.diii4a`, pinned commit `413a7b318078286ce5c4f2c4c1923491586999c1`.  
+> **State:** Module/build scaffolding and source-patching scripts are committed. The source importer has not been executed; no native, Gradle or APK build has been run.
+
+- A separate `:doom3bfg-runtime` Gradle library is defined for `arm64-v8a`, Android API 29+, using NDK 28.2.13676358. It is not yet a dependency of `:app`.
+- The first target is BFG 1.4.0 with OpenGL ES 3. The separate Vulkan target is deferred. Static SDL2, OpenAL Soft, Oboe and Q3E backtrace linkage avoids generic shared-library collisions in the combined APK.
+- `scripts/import_doom3bfg_runtime.sh` pins and sparsely imports the upstream sources; `scripts/prepare_doom3bfg_source.py` applies OAgin-specific Android CMake changes; `scripts/verify_doom3bfg_source.py` validates that preparation without building.
+- `scripts/build_doom3bfg_android_arm64.sh` and `scripts/verify_doom3bfg_native.py` are reserved for a later explicit isolated BFG build. `scripts/build_one_android_arm64.sh doom3bfg` and the manual per-engine workflow choice will select only BFG; the existing `all-pending` engine list excludes it.
+- The Q3E Java/Activity/JNI namespace relocation, OAgin launch adapter, touch controls, commercial game-data staging and on-device tests remain outstanding. BFG is not launchable.
+- Quake 4 is already working and is intentionally not changed by this BFG-only preparation.
+
+Detailed source/build design and outstanding tasks: [`docs/DOOM3BFG_ANDROID_RUNTIME.md`](docs/DOOM3BFG_ANDROID_RUNTIME.md).
+
+---
+
+
 > **Current OAgin 0.5.44 status (2026-12-13):** published as [GitHub Release v0.5.44](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.44). The application-only shared-storage/logging update reuses the previously successful motor builds; no native engine was rebuilt. The final package workflow [49117374180](https://github.com/Lacee5210/OAgin/actions/runs/49117374180) passed the 11/11 runtime matrix, 48 ARM64 native-library inventory and SHA-256 attestations, Gradle tests and assembly, APK content checks and 16 KB ZIP alignment. The Python regression workflow [49117374302](https://github.com/Lacee5210/OAgin/actions/runs/49117374302) passed 304 tests (2 skipped). APK SHA-256: `bd919bf3c2a63637e69be016bac7ba8a9d9a791e7f69af17aa51f88c81f9467d`. Physical-device permissions and gameplay checks remain pending. See [`BUILD_STATUS.md`](BUILD_STATUS.md), [`docs/VALIDATION_0.5.44.md`](docs/VALIDATION_0.5.44.md), [`docs/ANDROID_BUILDER_LINUX.md`](docs/ANDROID_BUILDER_LINUX.md) and [`docs/VALIDATION_0.5.43.md`](docs/VALIDATION_0.5.43.md).
 
 # OAgin engine integration plan
