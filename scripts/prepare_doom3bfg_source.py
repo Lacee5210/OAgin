@@ -32,6 +32,8 @@ def prepare(source: Path) -> None:
 
     root_cmake = source / "Q3E/src/main/jni/CMakeLists.txt"
     bfg_cmake = source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt"
+    bfg_neo_cmake = source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt"
+    sdl_cmake = source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt"
     oboe_cmake = source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt"
     required = [
         root_cmake,
@@ -39,7 +41,7 @@ def prepare(source: Path) -> None:
         oboe_cmake,
         source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt",
         source / "Q3E/src/main/jni/q3e/CMakeLists.txt",
-        source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt",
+        sdl_cmake,
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
         source / "Q3E/src/main/jni/common/bt/CMakeLists.txt",
         source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt",
@@ -78,11 +80,12 @@ endif()''',
         "Android GLES-only backend selection",
     )
 
-    # Upstream skips find_package(SDL2) on Android but otherwise leaves SDLx_LIBRARY
-    # empty. Explicitly link the static SDL2 target prepared by the Q3E parent.
+    # Upstream's SDL selection lives in the BFG renderer CMakeLists, not
+    # doom3bfg/CMakeLists.txt. Keep desktop discovery unchanged, but make Android
+    # link the Q3E parent's SDL2-static target explicitly.
     patch_once(
-        bfg_cmake,
-        '''if(NOT ANDROID)
+        bfg_neo_cmake,
+        """if(NOT ANDROID)
 		if(SDL2)
 			find_package(SDL2 REQUIRED)
 			include_directories(${SDL2_INCLUDE_DIRS})
@@ -92,9 +95,9 @@ endif()''',
 			include_directories(${SDL_INCLUDE_DIR})
 			set(SDLx_LIBRARY ${SDL_LIBRARY})
 		endif()
-		endif()''',
-        '''if(ANDROID)
-			# OAgin: link the static SDL2 target configured by the Q3E parent.
+		endif()""",
+        """if(ANDROID)
+			# OAgin: use the static SDL2 target created by Q3E's SDL subdirectory.
 			set(SDLx_LIBRARY SDL2-static)
 		else()
 			if(SDL2)
@@ -106,9 +109,15 @@ endif()''',
 				include_directories(${SDL_INCLUDE_DIR})
 				set(SDLx_LIBRARY ${SDL_LIBRARY})
 			endif()
-		endif()''',
+		endif()""",
         "explicit Android SDL2 target link",
     )
+
+    # Fail during source preparation, rather than at Ninja generation, if the
+    # pinned SDL CMake no longer declares the static target we link above.
+    sdl_text = sdl_cmake.read_text(encoding="utf-8")
+    if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl_text:
+        raise RuntimeError("Pinned SDL2 CMake does not define the expected SDL2-static target.")
 
     # Oboe is consumed by the static OpenAL Soft target. Keep it static too so
     # the runtime has no generic liboboe.so that can collide with another engine.
@@ -136,7 +145,7 @@ endif()''',
             "sourceImportCompleted": True,
             "sourceCmakePrepared": True,
             "sourceCmakePatches": [
-                "SDL2 static/PIC and explicitly linked to the Android BFG target",
+                "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
                 "Android OpenGL ES only; Vulkan subdirectory disabled",
                 "OpenAL Soft static is selected by the isolated CMake configure arguments",
                 "Oboe static",

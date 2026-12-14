@@ -1,26 +1,22 @@
-# DOOM 3 BFG Edition ARM64 — isolated native build attempt
+# DOOM 3 BFG Edition ARM64 — isolated native build
 
 > **Branch:** `feature/doom3bfg-arm64-source-prep`  
-> **Trigger:** dedicated marker commit (`engine=doom3bfg`) on this feature branch.  
-> **Build scope:** only `doom3bfg`, ARM64 (`arm64-v8a`), Android API 29, NDK r28c.  
-> **Packaging:** disabled for this run; no combined APK build is requested.  
-> **Result:** confirm the GitHub Actions run before recording native build success or failure.
+> **Target:** only `doom3bfg`, ARM64 (`arm64-v8a`), Android API 29, NDK r28c.  
+> **Packaging:** disabled; this workflow does not assemble an APK.  
+> **Quake 4:** its existing engine integration and native artifacts are out of scope and untouched.
 
----
+## First isolated build attempt — failed before CMake configuration
 
-# DOOM 3 BFG Edition ARM64 — preparation only
+- Workflow: [49267677471](https://github.com/Lacee5210/OAgin/actions/runs/49267677471).
+- Repository checkout, all 18 Git LFS objects, host dependency setup, JDK/Python/CMake setup, project regression suite, and Android SDK/NDK installation all passed.
+- The BFG source importer stopped in `prepare_doom3bfg_source.py`: it searched for the SDL selection block in `doom3bfg/CMakeLists.txt`, but the pinned upstream actually defines it in `doom3bfg/neo/CMakeLists.txt`.
+- **No CMake configure, C++ compilation, native ELF verification, Release upload, or APK packaging occurred.**
 
-> **Branch:** `feature/doom3bfg-arm64-source-prep`  
-> **State:** Porting/build scaffolding prepared. The pinned upstream checkout/import script has not been run, and no native build, Gradle build, APK build or GitHub Actions workflow was triggered.
+## Correction and retry
 
-- Reviewed and pinned the Android-capable idTech4A++ BFG source at commit `413a7b318078286ce5c4f2c4c1923491586999c1` (2026-12-11).
-- Added the isolated `:doom3bfg-runtime` module, ARM64/API 29/NDK r28c target metadata, provenance manifest, source importer and source-only verifier.
-- Prepared an independent BFG native builder and ELF/16 KB/dependency verifier. The planned native targets are `RBDoom3BFG` and `q3eloader`; SDL2, OpenAL Soft, Oboe and the Q3E backtrace helper are configured for static linkage, with OpenGL ES 3 as the initial renderer.
-- Added a manual `doom3bfg` choice to the isolated per-engine workflow. It is not in the `all-pending` matrix and does not trigger APK packaging.
-- The module is listed in Gradle settings but is not a dependency of `:app`. No BFG Java/JNI Activity host, adapter, game-data staging or touch-control integration has been enabled yet, so the port is **not launchable**.
-- Existing Quake 4 integration and all previously verified motor artifacts are unchanged. The current released APK and the existing all-engine packaging path are not modified by this preparation branch.
-
-See [`docs/DOOM3BFG_ANDROID_RUNTIME.md`](docs/DOOM3BFG_ANDROID_RUNTIME.md). The first remaining integration task is to isolate and relocate the upstream Q3E Java/JNI host into an OAgin-specific Activity and callback namespace, still without starting a build.
+- Moved the SDL Android link patch to the actual upstream BFG renderer CMake file, `doom3bfg/neo/CMakeLists.txt`.
+- Added a fail-fast check that the pinned SDL2 source really defines `SDL2-static`; updated the source verifier to validate the real target and file location.
+- Retry is triggered by the following dedicated marker commit. It must again select only the BFG engine and keep packaging disabled. The result is pending until the Actions job finishes.
 
 ---
 

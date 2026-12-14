@@ -27,6 +27,7 @@ def main() -> int:
 
     root = (source / "Q3E/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8")
     bfg = (source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt").read_text(encoding="utf-8")
+    sdl = (source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt").read_text(encoding="utf-8")
     oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
     backtrace = (source / "Q3E/src/main/jni/common/bt/CMakeLists.txt").read_text(encoding="utf-8")
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
@@ -37,8 +38,10 @@ def main() -> int:
             raise SystemExit(f"ERROR: missing source preparation marker: {marker}")
     if 'if(NOT ANDROID)' not in bfg or 'add_subdirectory (neo "vkdoom3bfg")' not in bfg:
         raise SystemExit("ERROR: Android Vulkan target has not been fenced off.")
-    if 'set(SDLx_LIBRARY SDL2-static)' not in bfg:
-        raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 target.")
+    if 'set(SDLx_LIBRARY SDL2-static)' not in engine or "if(ANDROID)" not in engine:
+        raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 static target in neo/CMakeLists.txt.")
+    if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl:
+        raise SystemExit("ERROR: pinned SDL2 source does not define the SDL2-static target.")
     if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
         raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
     if "add_library(q3e_bt STATIC" not in backtrace:
@@ -55,7 +58,8 @@ def main() -> int:
         raise SystemExit("ERROR: native build status must remain false before the isolated build.")
 
     print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
-    print("PASS: static SDL2/OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
+    print("PASS: SDL2-static exists and the Android BFG renderer links it from neo/CMakeLists.txt.")
+    print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: no native build success is asserted.")
     return 0
 
