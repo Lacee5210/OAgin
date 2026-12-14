@@ -1943,7 +1943,7 @@ public class MainActivity extends Activity {
             if (!suffix.startsWith("q4base/")) continue;
             String packageName = suffix.substring("q4base/".length());
             // Only stage direct q4base media archives: pak001..pak022 are mandatory,
-            // pak023..pak025, q4cmp and localization zpak files are optional. Match upstream by ignoring
+            // pak023..pak025/q4cmp/zpak files are optional; discovered localization zpak files are retained.
             // obsolete game000/game100/game200/game300 and gamex*.pk4 game-code archives.
             if (packageName.contains("/") || packageName.contains("\\")
                     || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)
