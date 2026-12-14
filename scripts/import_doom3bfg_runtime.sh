@@ -37,6 +37,15 @@ git -C "$SOURCE" checkout --detach "$EXPECTED_COMMIT"
 ACTUAL_COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
 [[ "$ACTUAL_COMMIT" == "$EXPECTED_COMMIT" ]] || fail "Source commit mismatch: $ACTUAL_COMMIT"
 
+# Preserve upstream licensing and provenance notices beside the runtime.
+LICENSE_DIR="$ROOT/third_party/licenses/doom3bfg"
+BFG_SOURCE="$SOURCE/Q3E/src/main/jni/doom3bfg"
+mkdir -p "$LICENSE_DIR"
+for notice in LICENSE.md LICENSE_EXCEPTIONS.md README.md; do
+  [[ -s "$BFG_SOURCE/$notice" ]] || fail "Required BFG source notice is missing: $notice"
+  cp -f "$BFG_SOURCE/$notice" "$LICENSE_DIR/$notice"
+done
+
 python3 "$ROOT/scripts/prepare_doom3bfg_source.py" --source "$SOURCE"
 python3 "$ROOT/scripts/verify_doom3bfg_source.py" --source "$SOURCE"
 
