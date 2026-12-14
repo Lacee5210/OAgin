@@ -1,5 +1,17 @@
 # OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
 
+## Quake 4 isolated ARM64 build attempt #118 — regression gate correction
+
+- Previous run: [49175563890](https://github.com/Lacee5210/OAgin/actions/runs/49175563890), source commit `f13133694586d2165cfca37250d3054c78b38f5b`.
+- The build matrix selected only `Build quake4 (ARM64)`, but native compilation did not start because the complete Python regression suite failed one source-contract assertion.
+- Failing test: `test_quake4_retail_data_contract_requires_all_22_packages_and_no_external_mods`. It expected the MainActivity source comment to mention optional localization zpak files. The implementation already treated the optional `pak023..pak025/q4cmp/zpak` archives as non-mandatory, but the comment did not use the test's explicit wording.
+- Correction: clarified the existing comment to state that `pak023..pak025`, `q4cmp` and localization `zpak` files are optional. No game-data acceptance or launch behavior changed.
+- Next: rerun the complete regression gate and then the Quake 4 ARM64 build only. A passing test run is not a successful native build; Meson/Ninja compilation, library verification and Release publication remain separate gates.
+
+---
+
+# OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
+
 ## Quake 4 isolated ARM64 build attempt #117 — diagnosed
 
 - Failed workflow: [49166633204](https://github.com/Lacee5210/OAgin/actions/runs/49166633204), source commit `ef008beb01d33c8ea50a353a40726702b962de40`.
