@@ -49,8 +49,8 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         engine = workflow.split(
             "name: Checkout complete source without implicit LFS smudging", 1
         )[1].split("\n      - name:", 1)[0]
-        self.assertIn("github.event.inputs.engine == 'doom3bfg'", selector)
-        self.assertIn("contains(github.event.head_commit.message, '[engine:doom3bfg]')", selector)
+        self.assertIn("clean: false", selector)
+        self.assertIn("Keep ignored per-engine CMake/Ninja caches", selector)
         self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", engine)
 
     def test_app_packages_verified_bfg_native_bundle_without_exposing_a_launch_entry(self):
