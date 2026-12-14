@@ -19,6 +19,7 @@
 
 - Source changes are committed in the Quake 4 integration branch.
 - The 0.5.50 package workflow, Gradle tests and APK ZIP/compression verifier must pass before publishing a candidate.
+- First Python regression run [49241078514](https://github.com/Lacee5210/OAgin/actions/runs/49241078514) executed 340 tests and found one stale test expectation in `tests/test_public_oagin_storage.py` (`0.5.49`); the Quake 4 extraction regression itself passed. Updated the generic version assertion to `0.5.50`; the full rerun is pending.
 - Physical-device renderer startup, game menu and gameplay are still pending. The 0.5.49 test candidate is not considered playable.
 
 ---
