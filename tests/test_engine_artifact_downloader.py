@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from download_engine_release_artifact import (
     _StripGitHubCredentialsOnCrossOriginRedirect,
+    ENGINES,
     clear_native_output,
     extract_tar,
     request_bytes,
@@ -20,6 +21,14 @@ from download_engine_release_artifact import (
 
 
 class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
+    def test_doom3bfg_release_artifact_maps_to_its_own_native_bundle_module(self) -> None:
+        native_dir, manifest = ENGINES["doom3bfg"]
+        self.assertEqual(native_dir, "doom3bfg-runtime/src/main/jniLibs/arm64-v8a")
+        self.assertEqual(
+            manifest,
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+        )
+
     def setUp(self) -> None:
         self.handler = _StripGitHubCredentialsOnCrossOriginRedirect()
         self.headers = Message()

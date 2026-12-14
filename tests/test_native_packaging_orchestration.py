@@ -30,8 +30,8 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn('data["nativeLibrarySha256"] = hashes', verifier)
         self.assertIn("sorted(hashes) != expected", verifier)
         import_step = workflow.index("name: Prepare OpenJK and GZDoom Android host sources (no native compilation)")
-        restore_step = workflow.index("name: Restore eleven independently built ARM64 engine artifacts")
-        matrix_step = workflow.index("name: Unify libc++ and verify full twelve-engine matrix")
+        restore_step = workflow.index("name: Restore twelve independently built ARM64 engine artifacts")
+        matrix_step = workflow.index("name: Unify libc++ and verify full thirteen-engine matrix")
         attest_step = workflow.index("name: Attest complete ARM64 native-library SHA-256 inventories")
         assemble_step = workflow.index("name: Assemble combined ARM64 debug APK")
         self.assertLess(import_step, restore_step)
@@ -112,11 +112,11 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         # Eleven independently built engine payloads are restored from their own run IDs;
         # the previous diagnostic artifact is used only for Xash3D.
         restore_engines = workflow.split(
-            "name: Restore eleven independently built ARM64 engine artifacts", 1
+            "name: Restore twelve independently built ARM64 engine artifacts", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertIn("scripts/download_engine_release_artifact.py", restore_engines)
         for engine in ("chocolate-doom", "uhexen2", "serioussam", "quakespasm",
-                       "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom", "openjk", "quake4"):
+                       "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom", "openjk", "quake4", "doom3bfg"):
             self.assertIn(f'"{engine}"', restore_engines)
 
     def test_packaging_helpers_pass_python_and_shell_syntax_checks(self):
