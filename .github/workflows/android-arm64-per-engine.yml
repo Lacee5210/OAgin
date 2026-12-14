@@ -47,6 +47,9 @@ jobs:
         with:
           lfs: false
           fetch-depth: 1
+          # The selector and engine job share this self-hosted workspace. Keep
+          # the BFG cache only for BFG manual/push runs; all other selections clean.
+          clean: ${{ github.event.inputs.engine == 'doom3bfg' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[engine:doom3bfg]')) }}
 
       - name: Select isolated engine jobs
         id: select

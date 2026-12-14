@@ -31,10 +31,15 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
 
     def test_workflow_preserves_only_the_bfg_build_workspace(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
-        checkout = workflow.split(
+        selector = workflow.split("name: Checkout build matrix marker", 1)[1].split(
+            "\n\n      - name:", 1
+        )[0]
+        engine = workflow.split(
             "name: Checkout complete source without implicit LFS smudging", 1
         )[1].split("\n      - name:", 1)[0]
-        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", checkout)
+        self.assertIn("github.event.inputs.engine == 'doom3bfg'", selector)
+        self.assertIn("contains(github.event.head_commit.message, '[engine:doom3bfg]')", selector)
+        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", engine)
 
     def test_ndk_readelf_helper_finds_regular_binary(self):
         with tempfile.TemporaryDirectory(prefix="oagin-bfg-ndk-") as temp:
