@@ -64,6 +64,15 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - Corrected the package regression test to require `quake4=49219816681` and `doom3bfg=49367346653`. This is a test expectation correction only; no native engine source, binary, NDK configuration or build cache is changed.
 - The next package-only workflow must pass the clean-source regression gate before restoring the two existing Release assets and performing Gradle/DEX/APK verification. Neither Quake 4 nor BFG should be rebuilt.
 
+
+### 2026-12-14 Gradle Java-host compile failure #448
+
+- Package workflow [#448 / 49377363052](https://github.com/Lacee5210/OAgin/actions/runs/49377363052) passed artifact selection, the clean-source regression suite, Android SDK/NDK installation, restoration of all 12 engine bundles, the complete 13-engine native matrix, SHA-256 attestation and GZDoom asset verification.
+- APK assembly then failed in `:doom3bfg-runtime:compileDebugJavaWithJavac` before DEX/APK output. Javac reported 26 diagnostics, all explained by five source issues: wrong `KeyCodesD3BFG` package import; missing `Doom3BfgActivity` import in `Q3ECallbackObj`; wrong `InputMethodManager` package; using `AudioTrack.AUDIO_SESSION_ID_GENERATE` instead of `AudioManager.AUDIO_SESSION_ID_GENERATE`; and an undeclared `mouseButtons` state in `Doom3BfgActivity.EngineInputSink`.
+- Corrected the keycode import to `com.oagin.doom3bfg.runtime.keycode`, imported the BFG Activity into the callback class, corrected the Android API imports/constant, and moved mouse-button transition state into the input sink that uses it. Removed the unused duplicate mouse-button field from `Q3ECallbackObj`.
+- Added a targeted Python source-contract regression test for these Java package/API/state declarations. No native `.so`, engine artifact, NDK configuration or engine run ID was changed. Quake 4 remains #120 and BFG remains #130.
+- A fresh package-only run must now repeat the Java compile, merge DEX, verify the final APK native inventory/hashes and 16 KB ZIP alignment, and publish the versioned APK. The failed #448 run did not produce an APK.
+
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.

@@ -7,17 +7,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.InputMethodManager;
+import android.view.inputmethod.InputMethodManager;
 import android.view.PointerIcon;
 import android.view.View;
 import android.widget.Toast;
 
+import com.oagin.doom3bfg.Doom3BfgActivity;
 import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import java.io.File;
@@ -39,7 +41,6 @@ public final class Q3ECallbackObj {
     private final Queue<Runnable> events = new ArrayDeque<>();
     private AudioTrack audioTrack;
     private volatile int state;
-    private int mouseButtons;
 
     public Q3ECallbackObj(Doom3BfgActivity activity) {
         this.activity = activity;
@@ -61,7 +62,7 @@ public final class Q3ECallbackObj {
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .build();
         audioTrack = new AudioTrack(attributes, format, bufferSize,
-                AudioTrack.MODE_STREAM, AudioTrack.AUDIO_SESSION_ID_GENERATE);
+                AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
         if (audioTrack.getState() == AudioTrack.STATE_INITIALIZED) audioTrack.play();
         else releaseAudio();
     }

@@ -56,6 +56,33 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("--prerelease --no-make-latest", workflow)
         self.assertIn("Quake 4 plus DOOM 3 BFG native-bundle preview", workflow)
 
+    def test_bfg_java_host_uses_resolvable_keycode_and_android_api_types(self):
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        callback = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java"
+        )
+        keycodes = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/KeyCodesD3BFG.java"
+        )
+        self.assertIn("package com.oagin.doom3bfg.runtime.keycode;", keycodes)
+        self.assertIn(
+            "import com.oagin.doom3bfg.runtime.keycode.KeyCodesD3BFG;",
+            activity,
+        )
+        self.assertIn("private int mouseButtons;", activity.split(
+            "private final class EngineInputSink", 1
+        )[1])
+        self.assertIn("import com.oagin.doom3bfg.Doom3BfgActivity;", callback)
+        self.assertIn(
+            "import android.view.inputmethod.InputMethodManager;",
+            callback,
+        )
+        self.assertNotIn("import android.view.InputMethodManager;", callback)
+        self.assertIn("import android.media.AudioManager;", callback)
+        self.assertIn("AudioManager.AUDIO_SESSION_ID_GENERATE", callback)
+
     def test_bfg_apk_verifier_checks_the_oagin_dex_host_hierarchy(self):
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         self.assertIn("verify_doom3bfg_dex_hierarchy(dex_blobs)", verifier)

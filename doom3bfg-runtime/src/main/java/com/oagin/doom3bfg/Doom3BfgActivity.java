@@ -11,7 +11,7 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
-import com.oagin.doom3bfg.runtime.KeyCodesD3BFG;
+import com.oagin.doom3bfg.runtime.keycode.KeyCodesD3BFG;
 import com.oagin.doom3bfg.runtime.Q3E;
 import com.oagin.doom3bfg.runtime.Q3ECallbackObj;
 import com.oagin.doom3bfg.runtime.Q3EJNI;
@@ -278,6 +278,8 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     }
 
     private final class EngineInputSink implements OaginTouchControlsView.InputSink {
+        private int mouseButtons;
+
         @Override public void keyDown(int keyCode) {
             if (nativeInitialized) {
                 int mapped = mapKey(keyCode);

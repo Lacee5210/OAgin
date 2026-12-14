@@ -33,6 +33,13 @@ The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 
 - Updated `tests/test_doom3bfg_packaging.py` to assert the current immutable BFG run ID alongside the unchanged Quake 4 #120 ID. No engine build is needed for this correction.
 - APK assembly and on-device readiness remain unverified until a fresh package-only run passes the source regression gate, restores both Release assets, completes Gradle/DEX and APK verification, and publishes the APK.
 
+### 2026-12-14 Java-host compile corrections after package run #448
+
+- Run [#448 / 49377363052](https://github.com/Lacee5210/OAgin/actions/runs/49377363052) restored and verified the full native artifact matrix, including current BFG #130 and Quake 4 #120, then failed at BFG Java compilation before DEX/APK assembly.
+- Compiler diagnostics reduced to five root causes: keycode package mismatch (`runtime.keycode`); missing import for `com.oagin.doom3bfg.Doom3BfgActivity`; `InputMethodManager` belongs to `android.view.inputmethod`; the generated audio session ID constant is `AudioManager.AUDIO_SESSION_ID_GENERATE`; and `EngineInputSink` needed its own `mouseButtons` field.
+- Fixed all five source issues and added a regression assertion that pins the package names, Android API references and input-state ownership. The native engine artifacts are unchanged and must be restored again rather than rebuilt.
+- The next package-only workflow is the required proof of Java compilation, DEX class hierarchy, combined APK verification and publication. BFG remains fail-closed in the launcher until the separate data and device gates pass.
+
 ## Why this is a separate engine
 
 The existing `:dhewm3-runtime` targets the original DOOM 3 1.3.1 data format and Resurrection of Evil. It is not a BFG Edition runtime. DOOM 3 BFG uses different package and game-data formats, so routing BFG files to `dhewm3` is not a valid compatibility strategy.
