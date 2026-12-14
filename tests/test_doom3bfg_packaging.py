@@ -33,7 +33,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
         self.assertEqual(runs["quake4"], 49219816681)
-        self.assertEqual(runs["doom3bfg"], 49277208672)
+        self.assertIsNone(runs["doom3bfg"])  # Refresh on main; the older bundle lacks the new license-asset inventory.
         self.assertIn('"quake4": "quake4"', workflow)
         self.assertIn('"doom3bfg": "doom3bfg"', workflow)
         self.assertIn('"quake4": (', downloader)
