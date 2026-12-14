@@ -1,3 +1,19 @@
+# DOOM 3 BFG Edition ARM64 — preparation only
+
+> **Branch:** `feature/doom3bfg-arm64-source-prep`  
+> **State:** Porting/build scaffolding prepared. The pinned upstream checkout/import script has not been run, and no native build, Gradle build, APK build or GitHub Actions workflow was triggered.
+
+- Reviewed and pinned the Android-capable idTech4A++ BFG source at commit `413a7b318078286ce5c4f2c4c1923491586999c1` (2026-12-11).
+- Added the isolated `:doom3bfg-runtime` module, ARM64/API 29/NDK r28c target metadata, provenance manifest, source importer and source-only verifier.
+- Prepared an independent BFG native builder and ELF/16 KB/dependency verifier. The planned native targets are `RBDoom3BFG` and `q3eloader`; SDL2, OpenAL Soft, Oboe and the Q3E backtrace helper are configured for static linkage, with OpenGL ES 3 as the initial renderer.
+- Added a manual `doom3bfg` choice to the isolated per-engine workflow. It is not in the `all-pending` matrix and does not trigger APK packaging.
+- The module is listed in Gradle settings but is not a dependency of `:app`. No BFG Java/JNI Activity host, adapter, game-data staging or touch-control integration has been enabled yet, so the port is **not launchable**.
+- Existing Quake 4 integration and all previously verified motor artifacts are unchanged. The current released APK and the existing all-engine packaging path are not modified by this preparation branch.
+
+See [`docs/DOOM3BFG_ANDROID_RUNTIME.md`](docs/DOOM3BFG_ANDROID_RUNTIME.md). The first remaining integration task is to isolate and relocate the upstream Q3E Java/JNI host into an OAgin-specific Activity and callback namespace, still without starting a build.
+
+---
+
 # OAgin 0.5.48 — SDL 16:9 no-stretch viewport
 
 > The user's 1536x695 landscape screenshots showed Jedi Outcast, Jedi Academy and OpenArena content filling a roughly 2.21:1 SurfaceView. OpenJK and ioquake3 inherited that full-width ratio from their SDL SurfaceView. The new shared OaginGameViewport keeps the Android window full-screen but constrains the SDL layout (SurfaceView + touch HUD) to a centered 16:9 contain rectangle, with black bars instead of image stretching.
