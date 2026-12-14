@@ -554,7 +554,7 @@ jobs:
             --tag "v${{ steps.release_asset.outputs.version_name }}" \
             --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
             --target "$GITHUB_SHA" \
-            --no-prerelease --make-latest
+            --make-latest
 
       - name: Publish Quake 4 integration APK as a non-latest test candidate
         if: github.ref == 'refs/heads/integrate/quake4-openq4-0.15.0'
