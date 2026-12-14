@@ -321,8 +321,19 @@ jobs:
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
-      - name: Publish independently verifiable native engine Release asset
+      - name: Retain isolated ARM64 engine bundle as a workflow artifact
         if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-ARM64-${{ matrix.id }}-${{ github.run_id }}
+          path: |
+            ${{ steps.engine_asset.outputs.archive }}
+            ${{ steps.engine_asset.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish independently verifiable native engine Release asset
+        if: ${{ success() && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: oagin-engine-${{ matrix.id }}-${{ github.run_id }}
