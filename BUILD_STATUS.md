@@ -1,5 +1,16 @@
 # OAgin 0.5.49 — Quake 4 native ARM64 build complete (APK validation pending)
 
+## Quake 4 combined APK build — test-candidate workflow queued
+
+- The Quake 4 native engine is already built and independently published by workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); no motor rebuild is required for APK assembly.
+- Verified engine-run manifest revision 26 records all eleven independently built engine sources, including Quake 4 run `49219816681`. All eleven expected `Build <engine> (ARM64)` jobs were independently checked as successful before packaging was queued.
+- Updated `.github/workflows/android-arm64-package-verified.yml` so the integration branch can build and verify an APK without merging PR #11. The integration branch publishes only a non-latest prerelease candidate; only `main` may publish the stable `v0.5.49` release.
+- Updated `scripts/publish_github_release.py` with explicit prerelease/latest controls and added a regression test that checks a candidate remains non-latest.
+- Package workflow [49229968985](https://github.com/Lacee5210/OAgin/actions/runs/49229968985), source commit `dacf4ef9a02b6d67e049a0718d968e11fdac8586`, has selected its artifact-validation job and is queued for the self-hosted runner. An older PR regression job [49229883293](https://github.com/Lacee5210/OAgin/actions/runs/49229883293) still holds that runner in an `in_progress` state without publishing job steps/logs; the package job has not started yet.
+- **APK status: not yet built.** The 12-runtime matrix, Gradle tests/assembly, final APK verification and test-candidate release remain pending. The stable release is not published, and PR #11 remains draft.
+
+---
+
 ## Quake 4 isolated ARM64 build attempt #120 — SUCCESS
 
 - Successful isolated build workflow: [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681), source commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2` (revision 20).
