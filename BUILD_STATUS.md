@@ -1,3 +1,13 @@
+# DOOM 3 BFG Edition ARM64 — isolated native build attempt
+
+> **Branch:** `feature/doom3bfg-arm64-source-prep`  
+> **Trigger:** dedicated marker commit (`engine=doom3bfg`) on this feature branch.  
+> **Build scope:** only `doom3bfg`, ARM64 (`arm64-v8a`), Android API 29, NDK r28c.  
+> **Packaging:** disabled for this run; no combined APK build is requested.  
+> **Result:** confirm the GitHub Actions run before recording native build success or failure.
+
+---
+
 # DOOM 3 BFG Edition ARM64 — preparation only
 
 > **Branch:** `feature/doom3bfg-arm64-source-prep`  

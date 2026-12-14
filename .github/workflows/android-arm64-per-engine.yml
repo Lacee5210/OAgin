@@ -22,7 +22,7 @@ on:
           - openjk
           - doom3bfg
   push:
-    branches: [main]
+    branches: [main, feature/doom3bfg-arm64-source-prep]
     paths:
       - '.oagin-build-engine-matrix'
 
