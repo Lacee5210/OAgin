@@ -126,6 +126,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('bash "$ROOT/scripts/build_quake4_android_arm64.sh"', build_one)
         self.assertIn('"id":"quake4","ndk":"30.0.16248370"', build_workflow)
         self.assertIn("quake4-runtime/src/main/assets/baseoq4", build_workflow)
+        pack_step = build_workflow.split("name: Pack verified native runtime for durable Release storage", 1)[1]
+        self.assertNotIn('"$ENGINE_MANIFEST" \\\n              quake4-runtime/src/main/assets/quake4', pack_step)
         self.assertIn('"quake4": (', downloader)
         self.assertIn("Quake 4 engine asset SHA-256 mismatch", downloader)
         self.assertIn('"quake4": "quake4"', package_workflow)
