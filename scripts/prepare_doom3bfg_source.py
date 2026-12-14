@@ -135,10 +135,11 @@ endif()''',
             "sourceImportCompleted": True,
             "sourceCmakePrepared": True,
             "sourceCmakePatches": [
-                "SDL2 static/PIC",
+                "SDL2 static/PIC and explicitly linked to the Android BFG target",
                 "Android OpenGL ES only; Vulkan subdirectory disabled",
-                "Oboe static",
                 "OpenAL Soft static is selected by the isolated CMake configure arguments",
+                "Oboe static",
+                "Q3E backtrace helper static";
             ],
             "nativeBuildCompleted": False,
             "nativeBuildNdkVersion": "",
