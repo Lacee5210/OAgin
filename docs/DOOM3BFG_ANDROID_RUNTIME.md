@@ -2,7 +2,7 @@
 
 ## Status
 
-**Source-prepared; not built; not launchable yet.**
+**Porting and isolated-build scaffolding prepared; upstream checkout, native build and APK build not run. Not launchable yet.**
 
 This is a separate doom3bfg-runtime engine target. It does not replace or modify dhewm3, the working Quake 4 path, or any of the existing verified engine artifacts. The module is included in Gradle settings for its isolated build configuration, but is deliberately not a dependency of :app; no incomplete BFG Activity or native library is packaged.
 
@@ -23,7 +23,7 @@ The selected source is the Android-focused idTech4A++ repository:
 
 The upstream README explicitly lists DOOM 3 BFG as an Android title and documents ARM64 Android builds with an OpenGL ES 3 renderer. The source also contains an Android-native platform layer and the RBDoom3BFG shared-library target. The BFG code is not being inferred from the classic DOOM 3 or Quake 4 targets.
 
-The importer fetches only the reviewed commit and sparse-checks out the engine plus its build-time dependencies. The checkout is stored in .cache/doom3bfg-upstream and is not committed to OAgin.
+The importer script is pinned to the reviewed commit and sparse-checks out the engine plus its build-time dependencies when explicitly run. In this preparation task the upstream checkout/import script was not executed; the source layout was reviewed read-only. The checkout will be stored in .cache/doom3bfg-upstream and will not be committed to OAgin.
 
 ## Isolated native design
 
@@ -35,13 +35,13 @@ The importer fetches only the reviewed commit and sparse-checks out the engine p
 | NDK | 28.2.13676358 |
 | Renderer | OpenGL ES 3 |
 | Vulkan | Excluded from the initial Android target; upstream builds it as a separate backend |
-| SDL2 | Static/PIC, linked into libRBDoom3BFG.so |
+| SDL2 | Static/PIC, explicitly linked into libRBDoom3BFG.so |
 | OpenAL Soft | Static |
 | Oboe | Static |
 | Native targets | RBDoom3BFG and q3eloader only |
 | Expected native inventory | libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so |
 
-Static SDL2 avoids adding a generic libSDL2.so to the combined OAgin APK, where other engine runtimes already use their own isolated SDL names. Static OpenAL and Oboe likewise avoid introducing generic extra shared libraries into the application.
+Static SDL2 avoids adding a generic libSDL2.so to the combined OAgin APK, where other engine runtimes already use their own isolated SDL names. Static OpenAL, Oboe and the Q3E backtrace helper likewise avoid introducing generic extra shared libraries into the application.
 
 The BFG Vulkan target is excluded only for this first Android path. Vulkan is not required for the OpenGL ES port and can be evaluated separately after the GLES runtime works.
 
@@ -52,7 +52,7 @@ Source checkout and CMake preparation, without building:
     bash scripts/import_doom3bfg_runtime.sh
     python3 scripts/verify_doom3bfg_source.py
 
-The later native build is an explicit single-engine action:
+The later native build is an explicit single-engine action (not run in this task):
 
     bash scripts/build_one_android_arm64.sh doom3bfg
 
