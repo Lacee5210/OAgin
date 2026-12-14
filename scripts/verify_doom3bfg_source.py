@@ -55,7 +55,7 @@ def main() -> int:
         raise SystemExit("ERROR: native build status must remain false before the isolated build.")
 
     print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
-    print("PASS: static SDL2/OpenAL/Oboe strategy and Android GLES-only selection are present.")
+    print("PASS: static SDL2/OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: no native build success is asserted.")
     return 0
 
