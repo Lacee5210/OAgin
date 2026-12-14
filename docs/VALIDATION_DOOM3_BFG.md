@@ -22,12 +22,12 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 
 ## Combined-branch native build and Release publication
 
-- Combined Quake 4 + BFG integration branch BFG-only workflow: [49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095).
-- The BFG source import, pre-compilation project regression gate, NDK setup and isolated CMake/Ninja build all completed. The build produced exactly the three expected libraries and the native verifier passed AArch64/ELF64, dependency closure, defined dynamic JNI/SDL exports and 16 KB PT_LOAD alignment.
-- The workflow packed the native directory, manifest, three upstream legal notices and SHA-256 sidecar successfully. Only GitHub Release creation failed with HTTP 403 `Resource not accessible by integration` on the open PR branch. No source compile or ELF check failed.
-- The current per-engine workflow therefore retains the run bundle as a 30-day GitHub Actions artifact on PR branches and creates the immutable engine Release only from `main`. On merge, the marker still selects only `doom3bfg`; Quake 4 build #120 is not rebuilt.
-- The old Release #125 is intentionally not referenced by the package map because it predates the manifest-verified Android asset copies of `LICENSE.md`, `LICENSE_EXCEPTIONS.md` and `README.md`. The current branch's `.oagin-engine-artifact-runs.json` keeps `quake4=49219816681` and `doom3bfg=null` until the new main-branch BFG Release succeeds.
-- `scripts/verify_doom3bfg_native.py` now requires all three legal notices in the Android asset tree and validates their SHA-256 values before a native bundle can be attested or restored.
+- Integration-branch BFG-only run [#128 / 49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095) completed the CMake/Ninja native build, produced `libRBDoom3BFG.so`, `libq3eloader.so` and `libc++_shared.so`, and passed AArch64/ELF64, dependency-closure, required dynamic-export and 16 KB PT_LOAD checks. The native bundle, manifest, three legal notices and SHA-256 sidecar were packed successfully. The only failure was Release creation returning HTTP 403 on the non-main integration branch.
+- Main-branch BFG-only run [#129 / 49343089018](https://github.com/Lacee5210/OAgin/actions/runs/49343089018) independently repeated the native build, verification, archive packaging and checksum generation successfully. Its only failing step was the optional `actions/upload-artifact@v4` handoff, which GitHub rejected because the Actions storage quota was exhausted. The durable Release step was skipped as a result; this is not a native compiler or verifier failure.
+- **Workflow correction:** the isolated per-engine workflow no longer depends on Actions artifact storage. It packs the verified native bundle and SHA-256 sidecar, then publishes the immutable engine Release only from `main`. Non-main validation runs intentionally do not create or retain a quota-backed archive. The legacy Actions-artifact restore path is retained only for old runs.
+- The previous main package selector run [#441 / 49343088945](https://github.com/Lacee5210/OAgin/actions/runs/49343088945) passed its manifest-selection job but skipped `Assemble and verify combined ARM64 APK`, because `doom3bfg` remained null in `.oagin-engine-artifact-runs.json`. Therefore that green run did **not** assemble an APK. Main Python regression run [#474 / 49343088918](https://github.com/Lacee5210/OAgin/actions/runs/49343088918) passed, but does not establish APK or device validation.
+- The old Release #125 is intentionally not referenced by the package map because it predates the manifest-verified Android asset copies of `LICENSE.md`, `LICENSE_EXCEPTIONS.md` and `README.md`. Keep `doom3bfg=null` until a fresh main-branch BFG-only run publishes a release containing the current complete bundle and checksum. Quake 4 remains pinned to `49219816681` (#120).
+- `scripts/verify_doom3bfg_native.py` requires all three legal notices in the Android asset tree and validates their SHA-256 values before a native bundle can be attested or restored.
 - The package workflow reinitializes Git metadata in the persistent self-hosted checkout, explicitly fetches `$GITHUB_SHA`, and verifies its tree object before sparse checkout. This addresses the earlier runner failure `fatal: unable to read tree`.
 
 
@@ -63,8 +63,9 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - [x] Build the BFG engine and Q3E loader for arm64-v8a in the previous isolated run.
 - [x] Verify ELF64, little-endian AArch64, ET_DYN, expected SONAME inventory and dependency closure.
 - [x] Verify required defined dynamic symbols and 16 KB PT_LOAD alignment in the previous isolated run.
-- [ ] Re-run the BFG-only native build from this combined branch and publish the refreshed asset with legal notices.
-- [ ] Re-verify the copied importer, preparation and native verifier in the combined branch CI.
+- [x] Re-run the BFG-only native build from this combined branch and verify the current license-complete native bundle in run #129 (native build, verifier and archive packaging passed; Release publication was blocked by the optional Actions artifact quota step).
+- [x] Re-verify the copied importer, preparation and native verifier in main-branch isolated CI run #129.
+- [ ] Publish the refreshed main-branch BFG immutable Release after removing the quota-dependent Actions artifact step; only then set `doom3bfg` to that successful run ID in `.oagin-engine-artifact-runs.json`.
 
 ## Game-data and resource-format gates
 
