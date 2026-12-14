@@ -23,7 +23,7 @@ The selected source is the Android-focused idTech4A++ repository:
 
 The upstream README explicitly lists DOOM 3 BFG as an Android title and documents ARM64 Android builds with an OpenGL ES 3 renderer. The source also contains an Android-native platform layer and the RBDoom3BFG shared-library target. The BFG code is not being inferred from the classic DOOM 3 or Quake 4 targets.
 
-The importer script is pinned to the reviewed commit and sparse-checks out the engine plus its build-time dependencies when explicitly run. In this preparation task the upstream checkout/import script was not executed; the source layout was reviewed read-only. The checkout will be stored in .cache/doom3bfg-upstream and will not be committed to OAgin.
+The importer script is pinned to the reviewed commit and sparse-checks out the engine plus its build-time dependencies. The first isolated CI attempt did execute the importer and fetched the pinned source successfully; it then exposed an incorrect SDL patch anchor before CMake configuration. The corrected BFG-only retry runs the importer and source verifier again from a clean checkout. The checkout is stored in .cache/doom3bfg-upstream and is not committed to OAgin.
 
 ## Isolated native design
 
@@ -48,12 +48,12 @@ The BFG Vulkan target is excluded only for this first Android path. Vulkan is no
 
 ## Source and build commands
 
-Source checkout and CMake preparation, without building:
+Source checkout, CMake preparation and source verification are part of the isolated CI build job. The first CI attempt stopped at source preparation; the SDL link patch was corrected and the second BFG-only workflow is now running. To reproduce the source-only stage locally:
 
     bash scripts/import_doom3bfg_runtime.sh
     python3 scripts/verify_doom3bfg_source.py
 
-The later native build is an explicit single-engine action (not run in this task):
+The explicit single-engine native build command is:
 
     bash scripts/build_one_android_arm64.sh doom3bfg
 
