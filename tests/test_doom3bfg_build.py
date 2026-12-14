@@ -43,8 +43,10 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             tool.parent.mkdir(parents=True)
             tool.write_text("#!/usr/bin/env bash\necho synthetic-readelf\n", encoding="utf-8")
             tool.chmod(0o755)
+            helper = ROOT / "scripts/find_ndk_llvm_readelf.sh"
+            self.assertTrue(os.access(helper, os.X_OK), "NDK tool resolver must be executable in the repository.")
             result = subprocess.run(
-                ["bash", str(ROOT / "scripts/find_ndk_llvm_readelf.sh"), str(ndk)],
+                [str(helper), str(ndk)],
                 text=True, capture_output=True, timeout=10,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -60,8 +62,10 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             real_tool.chmod(0o755)
             tool_link = bin_dir / "llvm-readelf"
             tool_link.symlink_to(real_tool.name)
+            helper = ROOT / "scripts/find_ndk_llvm_readelf.sh"
+            self.assertTrue(os.access(helper, os.X_OK), "NDK tool resolver must be executable in the repository.")
             result = subprocess.run(
-                ["bash", str(ROOT / "scripts/find_ndk_llvm_readelf.sh"), str(ndk)],
+                [str(helper), str(ndk)],
                 text=True, capture_output=True, timeout=10,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

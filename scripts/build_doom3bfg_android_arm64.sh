@@ -57,10 +57,12 @@ cache_matches_expected_config() {
   local cached_source cached_toolchain cached_ndk
   cached_source="$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$cache" | tail -n1)"
   cached_toolchain="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$cache" | tail -n1)"
-  cached_ndk="$(sed -n 's/^CMAKE_ANDROID_NDK:PATH=//p' "$cache" | tail -n1)"
+  cached_ndk="$(sed -n 's/^CMAKE_ANDROID_NDK:[^=]*=//p' "$cache" | tail -n1)"
   [[ "$cached_source" == "$SOURCE/Q3E/src/main/jni" ]] || return 1
   [[ "$cached_toolchain" == "$NDK/build/cmake/android.toolchain.cmake" ]] || return 1
-  [[ -n "$cached_ndk" && "$cached_ndk" == "$NDK" ]] || return 1
+  # The toolchain file path is authoritative. Some NDK/CMake revisions do not
+  # persist CMAKE_ANDROID_NDK separately, so only compare it when present.
+  [[ -z "$cached_ndk" || "$cached_ndk" == "$NDK" ]] || return 1
   grep -Eq '^(ANDROID_ABI|CMAKE_ANDROID_ARCH_ABI):[^=]*=arm64-v8a$' "$cache" || return 1
   grep -Eq '^(ANDROID_PLATFORM|CMAKE_SYSTEM_VERSION):[^=]*=(android-29|29)$' "$cache" || return 1
   return 0
