@@ -118,6 +118,16 @@ endif()''',
         "static Oboe library",
     )
 
+    # The upstream Q3E loader links q3e_bt as a shared library by default.
+    # Make it static so the BFG runtime has no additional generic .so dependency.
+    backtrace_cmake = source / "Q3E/src/main/jni/common/bt/CMakeLists.txt"
+    patch_once(
+        backtrace_cmake,
+        "add_library(q3e_bt SHARED",
+        "add_library(q3e_bt STATIC",
+        "static q3e backtrace helper",
+    )
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest.update(
         {
