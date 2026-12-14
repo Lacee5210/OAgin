@@ -125,6 +125,34 @@ class GitHubReleasePublisherTests(unittest.TestCase):
             self.assertEqual(urlopen.call_count, 2)
             self.assertIn("/assets/77", api.call_args_list[1].args[1])
 
+    def test_publish_can_publish_native_bundle_preview_as_prerelease_without_changing_latest(self):
+        notes = "DOOM 3 BFG is bundled but not launchable yet."
+        with tempfile.TemporaryDirectory() as tmp:
+            apk, checksum = self.write_assets(pathlib.Path(tmp))
+            created = {
+                "id": 55,
+                "tag_name": "v0.5.49",
+                "draft": True,
+                "upload_url": "https://uploads.github.com/repos/Lacee5210/OAgin/releases/55/assets{?name,label}",
+                "assets": [],
+            }
+            final = {"html_url": "https://github.com/Lacee5210/OAgin/releases/tag/v0.5.49"}
+            with mock.patch.object(PUBLISHER, "api_request", side_effect=[{}, [], created, final]) as api, \
+                 mock.patch.object(PUBLISHER, "upload_asset", return_value={"state": "uploaded"}):
+                url, digest = PUBLISHER.publish(
+                    "Lacee5210/OAgin", "token", "v0.5.49", "OAgin 0.5.49",
+                    "commit", apk, checksum, notes=notes, prerelease=True, make_latest="false",
+                )
+            self.assertEqual(url, final["html_url"])
+            create_payload = api.call_args_list[2].kwargs["payload"]
+            final_payload = api.call_args_list[-1].kwargs["payload"]
+            self.assertTrue(create_payload["prerelease"])
+            self.assertEqual(create_payload["body"], notes)
+            self.assertTrue(final_payload["prerelease"])
+            self.assertEqual(final_payload["make_latest"], "false")
+            self.assertEqual(final_payload["body"], notes)
+            self.assertEqual(len(digest), 64)
+
     def test_validate_assets_rejects_a_mismatched_checksum_sidecar(self):
         with tempfile.TemporaryDirectory() as tmp:
             apk, checksum = self.write_assets(pathlib.Path(tmp))

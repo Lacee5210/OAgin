@@ -53,6 +53,28 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn("contains(github.event.head_commit.message, '[engine:doom3bfg]')", selector)
         self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", engine)
 
+    def test_app_packages_verified_bfg_native_bundle_without_exposing_a_launch_entry(self):
+        import json
+        app_gradle = self.read("app/build.gradle")
+        registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        manifest = json.loads(self.read(
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+        ))
+        self.assertIn("implementation project(':doom3bfg-runtime')", app_gradle)
+        self.assertNotIn("Doom3Bfg", registry)
+        self.assertFalse(manifest["androidLaunchHostIntegrated"])
+        self.assertFalse(manifest["androidDeviceSmokeTested"])
+
+    def test_verified_package_workflow_restores_bfg_without_rebuilding_other_engines(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        downloader = self.read("scripts/download_engine_release_artifact.py")
+        self.assertIn('"doom3bfg": "doom3bfg"', workflow)
+        self.assertIn('"doom3bfg": (', downloader)
+        self.assertIn("DOOM 3 BFG (native bundle only)", self.read("scripts/verify_arm64_runtime_matrix.py"))
+        self.assertIn("verify_doom3bfg_native.py", workflow)
+        self.assertIn("--prerelease", workflow)
+        self.assertIn("--make-latest false", workflow)
+
     def test_ndk_readelf_helper_finds_regular_binary(self):
         with tempfile.TemporaryDirectory(prefix="oagin-bfg-ndk-") as temp:
             ndk = pathlib.Path(temp)

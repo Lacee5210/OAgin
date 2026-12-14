@@ -15,10 +15,19 @@ from download_engine_release_artifact import (
     _StripGitHubCredentialsOnCrossOriginRedirect,
     clear_native_output,
     request_bytes,
+    ENGINES,
 )
 
 
 class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
+    def test_doom3bfg_release_artifact_maps_to_its_isolated_runtime(self):
+        native_dir, manifest = ENGINES["doom3bfg"]
+        self.assertEqual(native_dir, "doom3bfg-runtime/src/main/jniLibs/arm64-v8a")
+        self.assertEqual(
+            manifest,
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+        )
+
     def setUp(self) -> None:
         self.handler = _StripGitHubCredentialsOnCrossOriginRedirect()
         self.headers = Message()

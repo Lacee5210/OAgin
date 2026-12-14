@@ -71,7 +71,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_all_integrated_runtime_modules_are_arm64_restricted(self):
         app = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("abiFilters 'arm64-v8a'", app)
-        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime')
+        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime', 'doom3bfg-runtime')
         for module in modules:
             with self.subTest(module=module):
                 gradle = (ROOT / module / 'build.gradle').read_text()
@@ -90,6 +90,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json',
             'dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json',
             'yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json',
+            'doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json',
         )
         for relative in manifests:
             with self.subTest(manifest=relative):
@@ -170,7 +171,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
             self.assertIn(status + engine + ':', result.stdout)
-        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
+        self.assertIn('PENDING DOOM 3 BFG (native bundle only):', result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_runtime_matrix_checks_manifest_declared_library_name_collisions(self):
@@ -200,8 +202,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True,
         )
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/11'.format(11 if require_native else 0), result.stdout)
+        # BFG is deliberately not launch-integrated and its source manifest is fail-closed.
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('PENDING DOOM 3 BFG (native bundle only):', result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(11 if require_native else 0), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
@@ -416,6 +420,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('Chocolate Doom', 'chocolate-doom-runtime'), ('uHexen2', 'uhexen2-runtime'),
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
+                ('DOOM 3 BFG (native bundle only)', 'doom3bfg-runtime'),
             ):
                 library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
                 library_data = (engine + '-native-fixture').encode()
@@ -477,6 +482,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('QuakeSpasm', source)
         self.assertIn('ioquake3', source)
         self.assertIn('dhewm3', source)
+        self.assertIn('DOOM 3 BFG (native bundle only)', source)
         self.assertIn('nativeBuildCompleted', source)
         self.assertIn('native16kAligned', source)
         self.assertIn('non-ARM64 .so', source)
