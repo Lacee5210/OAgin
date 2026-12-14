@@ -35,9 +35,10 @@ The importer script is pinned to the reviewed commit and sparse-checks out the e
 | NDK | 28.2.13676358 |
 | Renderer | OpenGL ES 3 |
 | Vulkan | Excluded from the initial Android target; upstream builds it as a separate backend |
-| SDL2 | Static/PIC, explicitly linked into libRBDoom3BFG.so |
+| SDL2 | Static/PIC SDL2-static target, explicitly linked into libRBDoom3BFG.so |
 | OpenAL Soft | Static |
 | Oboe | Static |
+| Q3E backtrace helper | Static, linked into q3eloader |
 | Native targets | RBDoom3BFG and q3eloader only |
 | Expected native inventory | libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so |
 
