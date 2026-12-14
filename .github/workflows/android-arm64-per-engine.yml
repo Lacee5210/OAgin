@@ -294,7 +294,6 @@ jobs:
               quake4-runtime/src/main/assets/baseoq4 \
               quake4-runtime/src/main/assets/openq4-package-manifest.txt \
               quake4-runtime/src/main/assets/openq4-package-version.txt \
-              "$ENGINE_MANIFEST" \
               quake4-runtime/src/main/assets/quake4 \
               quake4-runtime/src/main/java/com/oagin/quake4/sdl
           else
