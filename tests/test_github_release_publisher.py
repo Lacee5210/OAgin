@@ -150,9 +150,11 @@ class GitHubReleasePublisherTests(unittest.TestCase):
                 "prerelease": True,
                 "html_url": "https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-test",
             }
-            with mock.patch.object(PUBLISHER, "find_release", return_value=None), \\
-                 mock.patch.object(PUBLISHER, "api_request", side_effect=[created, published]) as api, \\
-                 mock.patch.object(PUBLISHER, "upload_asset") as upload:
+            with (
+                mock.patch.object(PUBLISHER, "find_release", return_value=None),
+                mock.patch.object(PUBLISHER, "api_request", side_effect=[created, published]) as api,
+                mock.patch.object(PUBLISHER, "upload_asset") as upload,
+            ):
                 url, digest = PUBLISHER.publish(
                     "Lacee5210/OAgin", "token", "oagin-apk-rc-test",
                     "OAgin 0.5.49 Quake 4 test candidate", "abc123",
