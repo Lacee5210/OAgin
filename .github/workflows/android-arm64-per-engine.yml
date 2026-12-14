@@ -48,7 +48,8 @@ jobs:
         with:
           lfs: false
           fetch-depth: 1
-          clean: ${{ github.event.inputs.engine == 'doom3bfg' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[engine:doom3bfg]')) }}
+          # Keep ignored per-engine CMake/Ninja caches. The selected build job decides whether cleaning is safe.
+          clean: false
 
       - name: Select isolated engine jobs
         id: select
