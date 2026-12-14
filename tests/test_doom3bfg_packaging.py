@@ -40,7 +40,12 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('"doom3bfg": (', downloader)
         self.assertIn("verify_doom3bfg_native.py", workflow)
         self.assertIn("--require-quake4 --require-doom3bfg", workflow)
-        self.assertNotIn("build_one_android_arm64.sh", workflow)
+        restore = workflow.split(
+            "name: Restore twelve independently built ARM64 engine artifacts", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertNotIn("build_one_android_arm64.sh", restore)
+        self.assertNotIn("build_quake4_android_arm64.sh", restore)
+        self.assertNotIn("build_doom3bfg_android_arm64.sh", restore)
         self.assertIn("--prerelease --no-make-latest", workflow)
         self.assertIn("Quake 4 plus DOOM 3 BFG native-bundle preview", workflow)
 
