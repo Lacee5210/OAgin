@@ -1,14 +1,15 @@
 # OAgin 0.5.49 — Quake 4 / openQ4 Android integration (validation pending)
 
-## Quake 4 isolated ARM64 build attempt #119 — second regression assertion found
+## Quake 4 isolated ARM64 build attempt #119 — stale source run and corrected retry
 
-- Workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) selected only `Build quake4 (ARM64)`; the native job remained queued and no compilation step had started at the time of review.
-- A source-level review of `tests/test_quake4_integration.py` found that the regression test checks for both the legacy literal `pak023..pak025/q4cmp/zpak files are optional` and the separate phrase `localization zpak files`. Attempt #118's comment rewrite included only the latter, so the first assertion would still fail.
-- Correction: the comment now preserves the exact legacy contract phrase and separately states that discovered localization zpak files are retained. This is comment-only; package discovery/staging behavior is unchanged.
-- The stale attempt #119 was created from the pre-correction commit and must not be counted as a valid native build. A new revision will trigger only the Quake 4 motor job after this documentation update.
-- No native compilation, ELF verification, engine asset publication, combined APK assembly or device validation has passed yet.
+- The PR regression workflow [49219503081](https://github.com/Lacee5210/OAgin/actions/runs/49219503081) checked source commit `45452daab85b96d75e37937ade84d822ca97b50e` and failed the complete Python suite at `test_quake4_retail_data_contract_requires_all_22_packages_and_no_external_mods`. The failing assertion required the exact literal `pak023..pak025/q4cmp/zpak files are optional`; the previous edit had replaced that phrase. The suite reported 336 tests with one failure and two skips.
+- The push workflow [49219497419](https://github.com/Lacee5210/OAgin/actions/runs/49219497419) also uses that pre-correction commit. Its selector chose only `Build quake4 (ARM64)`; it subsequently entered Git LFS materialization. It is a stale attempt and cannot validate the source correction or count as a successful native build.
+- Corrected `app/src/main/java/com/oagin/app/MainActivity.java` in commit `215a432ce73d5befcbd676f8377c6189e44231bb`: the comment now retains the exact optional-package contract phrase and separately states that discovered localization zpak files are retained. The change is comment-only; game-data discovery and staging behavior did not change.
+- Updated the build marker to revision 20 in commit `77ff1d3057cde397b3b79aa1f7daba263c2161c2`. Corrected push workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) and PR regression workflow [49219818965](https://github.com/Lacee5210/OAgin/actions/runs/49219818965) were created for that commit. At the latest check, the push run was pending behind the stale run and the PR check was queued.
+- Current verified status: source correction committed; fresh full regression result pending; NDK/Meson native compilation has not started; seven-library verification, engine Release asset, combined APK and device validation remain pending.
 
 ---
+
 
 ## Quake 4 isolated ARM64 build attempt #118 — regression gate correction
 
