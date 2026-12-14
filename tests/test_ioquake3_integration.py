@@ -205,7 +205,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn(status + 'dhewm3:', result.stdout)
         self.assertIn(status + 'Yamagi Quake II:', result.stdout)
         expected = 11 if require_native else 0
-        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
     def test_aggregate_builder_verifies_all_eleven_before_apk(self):
         script = self.read('scripts/build_all_arm64_runtimes.sh')

@@ -39,7 +39,9 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertLess(matrix_step, attest_step)
         self.assertLess(attest_step, assemble_step)
         self.assertIn("bash scripts/verify_gzdoom_runtime.sh", workflow[matrix_step:attest_step])
-        self.assertIn("verify_doom3bfg_native.py", workflow[matrix_step:attest_step])
+        bfg_verify = workflow.index("python3 scripts/verify_doom3bfg_native.py", restore_step, matrix_step)
+        unifier = workflow.index("python3 tools/unify_android_cxx_runtime.py", matrix_step, attest_step)
+        self.assertLess(bfg_verify, unifier)
         # GZDoom is compiled in its own engine job, never in the package job.
         self.assertIn('{"id":"gzdoom","ndk":"27.2.12479018"', per_engine)
         self.assertIn("scripts/build_gzdoom_native.sh", (ROOT / "scripts/build_one_android_arm64.sh").read_text(encoding="utf-8"))

@@ -129,7 +129,7 @@ class ChocolateDoomIntegrationTests(unittest.TestCase):
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         self.assertIn(('PASS Chocolate Doom:' if require_native else 'PENDING Chocolate Doom:'), result.stdout)
         expected = 11 if require_native else 0
-        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
 
 

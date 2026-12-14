@@ -152,7 +152,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     self.assertNotIn(f'restore_previous_runtime {module} ', source)
                 self.assertIn('scripts/download_engine_release_artifact.py', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
-        self.assertIn('Restore ten independently built ARM64 engine artifacts', package_workflow)
+        self.assertIn('Restore eleven independently built ARM64 engine artifacts', package_workflow)
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
@@ -422,7 +422,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
                 ('DOOM 3 BFG (native bundle only)', 'doom3bfg-runtime'),
             ):
-                library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
+                library_name = ('libRBDoom3BFG.so' if engine == 'DOOM 3 BFG (native bundle only)' else
+                                'lib' + engine.lower().replace(' ', '_') + '.so')
                 library_data = (engine + '-native-fixture').encode()
                 library_dir = root / module.LIBRARY_DIRS[engine]
                 library_dir.mkdir(parents=True, exist_ok=True)
