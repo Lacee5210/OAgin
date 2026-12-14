@@ -2,10 +2,11 @@
 
 ## Status
 
-This branch continues a separate Android ARM64 port for **DOOM 3 BFG Edition** while preserving the working Quake 4 integration from `integrate/quake4-openq4-0.15.0`. It is still an engineering plan and source/data-format groundwork, not a completed native port. There is currently no `:doom3bfg-runtime` module, no OAgin BFG ARM64 shared library, no verified BFG native manifest and no BFG APK/device result.
+This combined branch preserves the Quake 4 / openQ4 ARM64 integration and now carries a distinct **DOOM 3 BFG Edition** source, native-build and Android-host implementation. The BFG native ARM64 engine was independently built and verified in run [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672) (#125), producing libRBDoom3BFG.so, libq3eloader.so and libc++_shared.so. The current branch now contains the pinned source importer, idempotent CMake preparation, source/native verifiers, single-engine build dispatcher, doom3bfg-runtime, the OAgin-namespaced Q3E Java/JNI host and Doom3BfgActivity, plus app-side launch and resource-inspection classes.
 
-The published stable OAgin 0.5.48 release remains unchanged; the 0.5.50 Quake 4 APK is a test-candidate release. BFG must be implemented as an independent engine and must not rebuild or replace Quake 4, dhewm3 or any other verified engine artefact. The `.resources` parser and tests are included on this combined development branch, but the BFG profile remains fail-closed.
+These are separate validation stages. The successful #125 native build predates the current combined-branch importer/license changes; the new isolated BFG pipeline must run on this branch before its asset is treated as current. The recent BFG Activity/JNI source also still needs a fresh Gradle/DEX/APK pass and a real ARM64 Android device launch. The manifest intentionally keeps androidLaunchHostIntegrated and androidDeviceSmokeTested false, and BFG remains absent from the playable engine registry.
 
+The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 combined package [49295336755](https://github.com/Lacee5210/OAgin/actions/runs/49295336755) passed the 13-runtime package matrix, but it predates the latest host-source changes. Workflow [49337057762](https://github.com/Lacee5210/OAgin/actions/runs/49337057762) stopped in the source regression gate before APK assembly; the five test-only failures have been corrected in later commits and a fresh run is required. Native builders remain isolated: a BFG-only retry builds BFG alone and must never rebuild the already verified Quake 4 runtime.
 ## Why this is a separate engine
 
 The existing `:dhewm3-runtime` targets the original DOOM 3 1.3.1 data format and Resurrection of Evil. It is not a BFG Edition runtime. DOOM 3 BFG uses different package and game-data formats, so routing BFG files to `dhewm3` is not a valid compatibility strategy.
@@ -44,27 +45,21 @@ This makes the Android fork a technically useful base. It does **not** prove tha
 
 The reference project's general Android workflows currently disable the BFG build option in their multi-engine build arguments. OAgin must therefore perform and verify its own dedicated BFG-only ARM64 build; a passing upstream workflow or the existence of Android source files is not accepted as proof.
 
-## Proposed OAgin integration
+## OAgin module and Android host source
 
-Create an isolated Gradle library module:
+The isolated Gradle library module and host-source tree are now present:
 
-- Module: `:doom3bfg-runtime`
-- Java namespace: `com.oagin.doom3bfg.runtime`
-- Activity: `com.oagin.doom3bfg.Doom3BfgActivity`
-- Android process: `:doom3bfg`
-- ABI: `arm64-v8a`
-- First renderer target: OpenGL ES 3.0
-- First gameplay target: offline single-player only
+- Module: doom3bfg-runtime
+- Java namespace: com.oagin.doom3bfg.runtime
+- Activity: com.oagin.doom3bfg.Doom3BfgActivity
+- Android process: :doom3bfg
+- ABI: arm64-v8a
+- Renderer target: OpenGL ES 3
+- Initial scope: offline single-player; no multiplayer claim
 
-The Activity remains OAgin-owned. It must not import or launch the upstream idTech4A++ launcher application. Reuse only the audited BFG engine/platform source and the minimum native host bridge needed to provide:
+The OAgin-owned Activity source extends the relocated Q3E host and connects the engine surface, lifecycle callbacks and OaginTouchControlsView. App-side classes are also present for runtime specification/status, launch planning, resource inspection and private runtime installation. The Android manifest declares the Activity in its isolated process. This documents source presence, not a successful final APK DEX merge or runtime test: the BFG manifest deliberately remains fail-closed until CI verifies the host and a device smoke test is recorded.
 
-1. an Android `Surface` / `ANativeWindow` lifecycle;
-2. engine initialization and controlled shutdown;
-3. touch, keyboard and gamepad event delivery;
-4. pause/resume and screen recreation;
-5. log forwarding into OAgin's per-game log directory.
-
-The Q3E native loader is a reference implementation for the engine interface, not a complete OAgin integration. Its Java package, callback class, JNI method names and native symbol references must be relocated together. OAgin must use a unique BFG loader basename and package namespace; do not copy the default `com.n0n3m4.q3e` class tree unmodified into the APK.
+The importer modifies the pinned Q3E native JNI names and Java lookup paths together, moving them into com.oagin.doom3bfg.runtime and its SDL subpackage. The source verifier checks the expected OAgin exports and rejects the old com.n0n3m4.q3e lookup paths. The current native DSO set retains the q3eloader filename; the loader's JNI namespace is OAgin-owned. Do not copy the upstream application/launcher or unmodified upstream Java classes into the APK.
 
 ### Q3E callback contract that must be adapted
 
@@ -76,28 +71,37 @@ The inspected `q3e.c` does not only call a single start function. During callbac
 
 The Java `Q3EJNI` class separately exposes native initialization, surface, key/analog/mouse/text events, pause/resume, shutdown and thread-control methods, and currently loads `q3eloader`. Any reduced OAgin host must either implement the complete callback contract or patch the native bridge so that unused callbacks are not looked up or invoked. Missing a looked-up method can fail JNI initialization before the game reaches its menu.
 
-Prefer an OAgin-owned callback interface and a uniquely named native loader (for example, an OAgin-specific BFG loader DSO) over importing the full idTech4A++ launcher/UI. Add a regression test that compares every native `GetMethodID` lookup with the Java callback declaration and checks that no old `com.n0n3m4.q3e` JNI symbol or DEX class remains in the final APK.
+The source preparation step now relocates the Q3E native JNI exports and SDL Java lookup names into the OAgin-owned namespace. The source verifier checks the expected relocated JNI exports and verifies that the old upstream package references are not left in the prepared bridge. This is not yet a substitute for a final DEX-level audit: the combined APK must still prove that every callback resolved by native GetMethodID lookups is present with the expected signature, and that no stale upstream Q3E classes or symbols remain.
 
 Keep the BFG native engine in its own process. This reduces process-global renderer/audio state conflicts with the original DOOM 3, Quake 4 and other engines. Android still packages all same-ABI shared libraries into one APK namespace, so every final `DT_SONAME` and `DT_NEEDED` edge must be checked for collisions.
 
 ## CMake and native build strategy
 
-Build only the BFG engine. The reviewed upstream CMake project has a `GAME_DOOM3BFG` option and an Android-specific shared-library path. However, the top-level BFG CMake file adds both the OpenGL and Vulkan subdirectories by default, while the top-level idTech4A++ Android CMake file exposes many other game options that default to ON.
+The pinned BFG-only builder is implemented in scripts/build_doom3bfg_android_arm64.sh and is reachable through scripts/build_one_android_arm64.sh doom3bfg. The importer fetches only the reviewed source/dependency paths at commit 413a7b318078286ce5c4f2c4c1923491586999c1; source preparation is idempotent and the verifier checks its patch anchors before the native build.
 
-The OAgin builder must:
+The isolated build configuration is:
 
-- use a pinned, immutable source commit;
-- fetch only the BFG engine, Q3E bridge and the dependency directories required by their CMake files;
-- verify source files and submodule state before configuring;
-- pass explicit options that disable every unrelated game target;
-- patch or wrap the BFG CMake entry so the first build generates only the OpenGL/GLES backend, not a second Vulkan target;
-- use Android NDK Clang for `arm64-v8a`;
-- initially evaluate NDK `28.2.13676358` to align with OAgin's existing dhewm3 toolchain, then pin the version only after a real configure/compile succeeds;
-- disable tools, editors, dedicated-server targets, unused media backends and unrelated game families;
-- preserve upstream notices and the complete dependency license inventory.
+| Setting | Value |
+|---|---|
+| ABI / API | arm64-v8a / Android API 29 |
+| NDK | 28.2.13676358 |
+| Renderer | OpenGL ES 3; Vulkan backend excluded |
+| Game selection | GAME_DOOM3BFG=ON; unrelated game families disabled |
+| SDL2 | Static/PIC; linked as SDL2-static; SDL_Android_GetAPI force-retained for Q3E dlsym() |
+| OpenAL Soft / Oboe / Q3E backtrace | Static |
+| Built native targets | q3eloader and RBDoom3BFG |
 
-Do not reuse dhewm3's `build_dhewm3_android_arm64.sh`, its CMake source tree or its native outputs. The BFG build gets its own script, build directory, Android module, verifier, provenance manifest and Actions selector.
+The per-engine GitHub Actions workflow exposes a BFG-only selector. It builds only this engine, uses a dedicated persistent BFG cache and publishes an immutable per-engine Release bundle. The packaging workflow restores verified engine Release assets; it does not invoke any engine compiler. A failed BFG build therefore cannot trigger a Quake 4 or dhewm3 rebuild. Quake 4 continues to use its separately pinned NDK 30 build and its existing artifact.
 
+Reproduce the two stages separately:
+
+~~~bash
+bash scripts/import_doom3bfg_runtime.sh
+python3 scripts/verify_doom3bfg_source.py
+bash scripts/build_one_android_arm64.sh doom3bfg
+~~~
+
+The build script verifies ELF64/AArch64, expected SONAME inventory, defined dynamic exports, Android dependency closure and 16 KB PT_LOAD alignment. Its generated manifest is an attestation of the native bundle only; it must not be interpreted as a device or gameplay result.
 ### Native packaging and collision rules
 
 The upstream BFG source creates a library target named `RBDoom3BFG`; the Q3E bridge creates `q3eloader`. These are source-level target names, not an approved final OAgin package inventory. The OAgin builder must determine the complete final shared-library set from the built outputs and `DT_NEEDED` edges, then assign private names where needed.
@@ -137,27 +141,21 @@ Commercial BFG game files are supplied by the user from a game installation they
 
 The reviewed BFG source tree contains both `LICENSE.md` and `LICENSE_EXCEPTIONS.md`. The source header refers to GPLv3 and additional id Software terms; the exception file documents third-party code with separate license conditions. A release must retain the full upstream and third-party notices and must not describe every source file as GPLv3 without checking the exception list.
 
-Before importing the source into OAgin, inventory every vendored dependency and its license. Bundle only source or support assets that are demonstrably redistributable. Do not copy the commercial BFG `base/` game data into the source archive, native artifact or APK.
+The BFG importer copies the upstream LICENSE.md, LICENSE_EXCEPTIONS.md and README.md into third_party/licenses/doom3bfg/ and the Android asset path doom3bfg/licenses/. The preparation step records SHA-256 hashes for these three Android assets, and the source verifier checks that the set exists. The isolated engine Release bundle includes those notices, and its restore allowlist admits only those exact three paths. This preserves the top-level BFG legal notices; a complete audit of every vendored dependency/exception remains a release gate.
+
+Bundle only source or support assets that are demonstrably redistributable. Do not copy the commercial BFG base/ game data into the source archive, native artifact or APK.
 
 ## Independent build and release policy
 
-The dedicated workflow must expose a single `doom3bfg` engine choice and invoke only:
+The dedicated workflow exposes the doom3bfg single-engine choice and invokes only:
 
-```bash
+~~~bash
 bash scripts/build_one_android_arm64.sh doom3bfg
-```
+~~~
 
-The implementation should create:
+The BFG importer/preparer/verifiers, doom3bfg-runtime, OAgin app-side BFG classes, isolated workflow selector and per-engine immutable Release asset path are now present. The current source manifest records the pinned upstream commit, toolchain and native inventory; the runtime verifier records ELF and 16 KB results. The native artifact's legal-notice assets are checksummed separately.
 
-- `scripts/build_doom3bfg_android_arm64.sh`
-- `scripts/verify_doom3bfg_native.py`
-- `scripts/write_doom3bfg_provenance.py`
-- `:doom3bfg-runtime`
-- `app/src/main/java/com/oagin/app/engine/doom3bfg/`
-- a BFG-only runtime manifest with source commit, toolchain, native inventory, JNI/Java source hashes, license/source hashes, ELF and 16 KB results.
-
-Publish the BFG native engine as its own immutable Release asset. A failed BFG build must not rebuild or overwrite the already verified dhewm3 or any other engine artifact. APK packaging should restore the separately verified BFG artefact and all existing engine artefacts, then run the complete matrix and APK checks.
-
+After a BFG-only build succeeds on this combined branch, update .oagin-engine-artifact-runs.json with that run ID and trigger the package-only workflow. Keep the Quake 4 run ID unchanged. Package restoration must not run build_one_android_arm64.sh, build_quake4_android_arm64.sh or build_doom3bfg_android_arm64.sh.
 ## Required tests before launch is enabled
 
 1. Source audit confirms the exact BFG version, source commit, license inventory and no unexpected submodules.
