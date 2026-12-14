@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "runtime": "DOOM 3 BFG Edition Android ARM64 source-prepared runtime",
+  "runtime": "DOOM 3 BFG Edition Android ARM64 isolated runtime preparation",
   "status": "preparation-defined",
   "upstreamRepository": "https://github.com/glKarin/com.n0n3m4.diii4a",
   "upstreamBranch": "master",
@@ -23,8 +23,8 @@
   "rendererBackend": "OpenGL ES 3",
   "vulkanBackend": "disabled for initial Android port; upstream Vulkan backend is separate and not required for GLES",
   "androidNativeEntryPoint": "Q3E JNI loader (libq3eloader.so) -> GetIDTechAPI -> RBDoom3BFG",
-  "sdlLinkage": "static inside libRBDoom3BFG.so to avoid a colliding libSDL2.so in the combined OAgin APK",
-  "openalLinkage": "static OpenAL Soft; Oboe is linked statically",
+  "sdlLinkage": "static PIC SDL2-static CMake target linked into libRBDoom3BFG.so",
+  "openalLinkage": "static OpenAL Soft; Oboe and Q3E backtrace helper are also static",
   "nativeLibrariesExpected": [
     "libRBDoom3BFG.so",
     "libq3eloader.so",
