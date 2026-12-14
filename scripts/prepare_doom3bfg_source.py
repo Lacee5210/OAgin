@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Apply the reviewed OAgin-only Android build configuration to pinned BFG sources."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+EXPECTED_COMMIT = "413a7b318078286ce5c4f2c4c1923491586999c1"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+
+
+def patch_once(path: Path, old: str, new: str, label: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if new in text:
+        return
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"Expected exactly one {label} patch anchor in {path}, found {count}.")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def prepare(source: Path) -> None:
+    source = source.resolve()
+    commit = subprocess.check_output(
+        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if commit != EXPECTED_COMMIT:
+        raise RuntimeError(f"Refusing unreviewed BFG source commit {commit}; expected {EXPECTED_COMMIT}.")
+
+    root_cmake = source / "Q3E/src/main/jni/CMakeLists.txt"
+    bfg_cmake = source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt"
+    oboe_cmake = source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt"
+    required = [
+        root_cmake,
+        bfg_cmake,
+        oboe_cmake,
+        source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt",
+        source / "Q3E/src/main/jni/q3e/CMakeLists.txt",
+        source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt",
+        source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
+        source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt",
+        source / "doom3/neo/sys/android/sys_android.h",
+    ]
+    missing = [str(path.relative_to(source)) for path in required if not path.is_file()]
+    if missing:
+        raise RuntimeError("Pinned BFG Android source checkout is incomplete: " + ", ".join(missing))
+
+    # SDL2 is linked statically into RBDoom3BFG. This prevents a second generic
+    # libSDL2.so from colliding with the isolated SDL runtimes already in OAgin.
+    patch_once(
+        root_cmake,
+        'if(Q3E_SDL)\n    set(Q3E_SDL2_INCLUDE_PATH',
+        '''if(Q3E_SDL)
+    # OAgin: statically link SDL2 into the BFG engine to avoid a generic libSDL2.so.
+    set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)
+    set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)
+    set(Q3E_SDL2_INCLUDE_PATH''',
+        "static SDL2 configuration",
+    )
+
+    # The initial OAgin port intentionally uses the Android GLES backend only.
+    # Upstream builds the Vulkan subdirectory as a second target; skip it on Android.
+    patch_once(
+        bfg_cmake,
+        '''# Vulkan backend
+set(RBDOOM3BFG_BACKEND "Vulkan")
+add_subdirectory (neo "vkdoom3bfg")''',
+        '''# OAgin: the first Android runtime is GLES-only; Vulkan is a separate follow-up.
+if(NOT ANDROID)
+    set(RBDOOM3BFG_BACKEND "Vulkan")
+    add_subdirectory (neo "vkdoom3bfg")
+endif()''',
+        "Android GLES-only backend selection",
+    )
+
+    # Oboe is consumed by the static OpenAL Soft target. Keep it static too so
+    # the runtime has no generic liboboe.so that can collide with another engine.
+    patch_once(
+        oboe_cmake,
+        "add_library(oboe SHARED ${oboe_sources})",
+        "add_library(oboe STATIC ${oboe_sources}) # OAgin BFG: link Oboe into static OpenAL",
+        "static Oboe library",
+    )
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest.update(
+        {
+            "upstreamCommit": commit,
+            "sourceImportCompleted": True,
+            "sourceCmakePrepared": True,
+            "sourceCmakePatches": [
+                "SDL2 static/PIC",
+                "Android OpenGL ES only; Vulkan subdirectory disabled",
+                "Oboe static",
+                "OpenAL Soft static is selected by the isolated CMake configure arguments",
+            ],
+            "nativeBuildCompleted": False,
+            "nativeBuildNdkVersion": "",
+            "nativeBuildAbi": "",
+            "native16kAligned": False,
+            "nativeSonameInventoryVerified": False,
+            "nativeLibrariesPackaged": [],
+            "nativeLibrarySha256": {},
+            "androidLaunchHostIntegrated": False,
+            "androidDeviceSmokeTested": False,
+        }
+    )
+    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print("PASS: pinned DOOM 3 BFG sources received the OAgin Android-only CMake preparation.")
+    print("NOTE: source preparation is not a native build and does not make the game launchable.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True, help="Pinned idTech4A++ checkout")
+    args = parser.parse_args()
+    prepare(args.source)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
