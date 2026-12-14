@@ -1,3 +1,3 @@
 engine=quake4
-reason=retry-quake4-after-optional-localization-zpak-regression-wording-fix
-revision=19
+reason=retry-quake4-after-full-optional-zpak-contract-wording-fix
+revision=20
