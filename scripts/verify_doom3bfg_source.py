@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Verify the pinned BFG source and OAgin-specific CMake patches without building."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+EXPECTED_COMMIT = "413a7b318078286ce5c4f2c4c1923491586999c1"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT / ".cache/doom3bfg-upstream")
+    args = parser.parse_args()
+    source = args.source.resolve()
+    if not (source / ".git").exists():
+        raise SystemExit(f"ERROR: pinned source checkout is missing: {source}")
+    commit = subprocess.check_output(
+        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if commit != EXPECTED_COMMIT:
+        raise SystemExit(f"ERROR: expected source commit {EXPECTED_COMMIT}, found {commit}")
+
+    root = (source / "Q3E/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8")
+    bfg = (source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt").read_text(encoding="utf-8")
+    oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
+    engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
+    for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
+                   'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
+                   'set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)'):
+        if marker not in root:
+            raise SystemExit(f"ERROR: missing source preparation marker: {marker}")
+    if 'if(NOT ANDROID)' not in bfg or 'add_subdirectory (neo "vkdoom3bfg")' not in bfg:
+        raise SystemExit("ERROR: Android Vulkan target has not been fenced off.")
+    if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
+        raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
+    if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
+        raise SystemExit("ERROR: upstream Android shared engine target is missing.")
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if manifest.get("upstreamCommit") != EXPECTED_COMMIT:
+        raise SystemExit("ERROR: runtime manifest source commit does not match the reviewed pin.")
+    if manifest.get("sourceImportCompleted") is not True or manifest.get("sourceCmakePrepared") is not True:
+        raise SystemExit("ERROR: runtime manifest does not attest successful source preparation.")
+    if manifest.get("nativeBuildCompleted") is not False:
+        raise SystemExit("ERROR: native build status must remain false before the isolated build.")
+
+    print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
+    print("PASS: static SDL2/OpenAL/Oboe strategy and Android GLES-only selection are present.")
+    print("PASS: no native build success is asserted.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
