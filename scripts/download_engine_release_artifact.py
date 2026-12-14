@@ -206,20 +206,41 @@ def write_member(root: Path, relative: PurePosixPath, payload: bytes) -> None:
 
 def extract_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
     count = 0
+    extracted_regular_files: set[str] = set()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
         for member in archive.getmembers():
             if member.isdir():
                 continue
-            if member.issym() or member.islnk() or not member.isfile():
-                fail(f"Unsupported special file in release archive: {member.name}")
+            if member.issym():
+                fail(f"Symlink is not allowed in release archive: {member.name}")
             relative = safe_relative(member.name)
-            if not allowed_file(relative.as_posix(), native_dir, manifest):
+            name = relative.as_posix()
+            if not allowed_file(name, native_dir, manifest):
                 fail(f"Unexpected file in release archive: {member.name}")
+
+            # GNU tar can encode a second occurrence of the exact same file as
+            # a hard-link header when the pack list names both the file and its
+            # parent directory. Accept only this harmless duplicate form: the
+            # same path must already have been extracted as a regular file.
+            # Cross-path hard links remain rejected to avoid link traversal.
+            if member.islnk():
+                link_relative = safe_relative(member.linkname)
+                link_name = link_relative.as_posix()
+                if link_name != name or name not in extracted_regular_files:
+                    fail(f"Unsupported hard link in release archive: {member.name} -> {member.linkname}")
+                target = root.joinpath(*relative.parts)
+                if target.is_symlink() or not target.is_file():
+                    fail(f"Hard-link duplicate does not refer to an extracted regular file: {member.name}")
+                continue
+
+            if not member.isfile():
+                fail(f"Unsupported special file in release archive: {member.name}")
             stream = archive.extractfile(member)
             if stream is None:
                 fail(f"Unable to read release archive member: {member.name}")
             write_member(root, relative, stream.read())
-            if relative.as_posix().startswith(native_dir.rstrip("/") + "/"):
+            extracted_regular_files.add(name)
+            if name.startswith(native_dir.rstrip("/") + "/"):
                 count += 1
     return count
 
