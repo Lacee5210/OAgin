@@ -2,7 +2,7 @@
 
 ## Status
 
-The OAgin 0.5.49 development branch contains the application adapter, private game-data staging, the isolated Android runtime module, a pinned one-engine ARM64 builder and artifact/package verification. The upstream Android port is experimental. The Quake 4 native build, final APK assembly and physical-device gameplay test remain pending until the dedicated CI jobs complete. The previously released OAgin 0.5.48 APK and its eleven verified engine artifacts are unchanged.
+The OAgin 0.5.49 development branch contains the application adapter, private game-data staging, the isolated Android runtime module, a pinned one-engine ARM64 builder and artifact/package verification. The upstream Android port is experimental. The Quake 4 native ARM64 build and seven-library ELF verification are complete in workflow 49219816681, and the independent engine Release asset is published. The combined APK assembly and physical-device gameplay test remain pending. OAgin 0.5.48 remains the latest stable APK.
 
 Do not mark Quake 4 ready, publish 0.5.49, or enable multiplayer/mods based only on Java compilation or source presence. Runtime readiness remains fail-closed until the built native package and asset provenance are present and checked.
 
