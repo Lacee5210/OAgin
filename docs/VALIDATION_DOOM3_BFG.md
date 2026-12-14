@@ -73,6 +73,15 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - Added a targeted Python source-contract regression test for these Java package/API/state declarations. No native `.so`, engine artifact, NDK configuration or engine run ID was changed. Quake 4 remains #120 and BFG remains #130.
 - A fresh package-only run must now repeat the Java compile, merge DEX, verify the final APK native inventory/hashes and 16 KB ZIP alignment, and publish the versioned APK. The failed #448 run did not produce an APK.
 
+### 2026-12-14 package run #449 — self-hosted disk exhaustion
+
+- Package workflow [#449 / 49379628231](https://github.com/Lacee5210/OAgin/actions/runs/49379628231) passed the clean-source regression suite, Android SDK/NDK setup, restoration of all 12 independently built engine artefacts, the complete 13-engine ARM64 matrix, SHA-256 attestation and GZDoom asset verification.
+- Gradle reached `:app:compressDebugAssets` and failed while packing its task output: `java.io.IOException: Nincs több hely a lemezen` (no space left on device). The same log shows 9.9 GiB free at job start with 98% filesystem utilisation, falling to 70 MiB free at job end.
+- The #449 host failure is not a native compiler, BFG Java/JNI, Quake 4 or artifact-verification failure. The Java-host fixes from commit `ee5a2680ea230814c9a7c46ab729ae71c2d456b9` compiled far enough for Gradle to reach asset compression; the APK was not completed or verified.
+- The package workflow now cleans only upstream source/staging directories after their last use and before Gradle; it enforces a 4 GiB free-space floor and invokes Gradle with `--no-build-cache`. Android SDK/NDK, Gradle dependency caches, native runtime payloads, and all per-engine CMake/Ninja caches remain intact.
+- Neither Quake 4 #120 nor BFG #130 is rebuilt during the retry. Once packaging passes, the remaining mandatory gates are APK/DEX, native hash inventory, 16 KB ZIP alignment and Release upload.
+
+
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.

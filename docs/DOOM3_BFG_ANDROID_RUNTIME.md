@@ -40,6 +40,15 @@ The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 
 - Fixed all five source issues and added a regression assertion that pins the package names, Android API references and input-state ownership. The native engine artifacts are unchanged and must be restored again rather than rebuilt.
 - The next package-only workflow is the required proof of Java compilation, DEX class hierarchy, combined APK verification and publication. BFG remains fail-closed in the launcher until the separate data and device gates pass.
 
+### 2026-12-14 package run #449 — packaging-host storage correction
+
+- Package run [#449 / 49379628231](https://github.com/Lacee5210/OAgin/actions/runs/49379628231) passed engine artifact restoration and all native verification stages, then failed in Gradle `:app:compressDebugAssets` with `No space left on device`. The runner began with 9.9 GiB free (98% used) and ended with 70 MiB free.
+- This is a persistent self-hosted disk-capacity failure. It does not invalidate the independent BFG #130 or Quake 4 #120 native bundles and does not require either engine to be rebuilt.
+- The package-only workflow now removes only the GZDoom upstream checkout, `.cache/openjk` download scratch and the copied Xash3D restore directory after those inputs have been consumed. The cleaner refuses tracked paths and has an enforced 4 GiB free-space floor.
+- The Android SDK/NDK, Gradle dependencies/wrapper, BFG/Quake 4/per-engine CMake/Ninja caches and verified native payload directories are preserved. Gradle is invoked with `--no-build-cache` to avoid duplicating the large asset-compression output in the task-output cache.
+- The APK is still not verified until the next package-only workflow completes DEX/native/APK and 16 KB checks and publishes its checksum-paired Release.
+
+
 ## Why this is a separate engine
 
 The existing `:dhewm3-runtime` targets the original DOOM 3 1.3.1 data format and Resurrection of Evil. It is not a BFG Edition runtime. DOOM 3 BFG uses different package and game-data formats, so routing BFG files to `dhewm3` is not a valid compatibility strategy.

@@ -23,6 +23,15 @@ The self-hosted runner must provide the already configured Android SDK/NDK packa
 
 This workflow removes the observed dependency on downloading action archives from codeload.github.com; it does not claim that every external source host is unnecessary. Any later network failure will be reported at the exact step where it occurs.
 
+## Disk budget and package-only cleanup
+
+Package run [#449 / 49379628231](https://github.com/Lacee5210/OAgin/actions/runs/49379628231) completed engine restoration, the 13-runtime ARM64 audit, native SHA-256 attestation and Gradle task setup, then failed at `:app:compressDebugAssets`: Gradle could not pack its task output because the self-hosted filesystem ran out of space. The host had 9.9 GiB free at job start (98% used) and only 70 MiB free at the end.
+
+Before Gradle, `scripts/cleanup_arm64_packaging_workspace.py` now removes only generated package scratch that has already been consumed: the external `third_party/GZDoom-Android-2026` checkout, `.cache/openjk` download scratch, and `previous-engine-runtimes` after its verified Xash3D payload has been copied. It refuses tracked paths, symlinks and paths outside the checkout, then requires at least 4 GiB free before starting Gradle.
+
+The cleanup deliberately preserves Android SDK/NDK packages, Gradle dependency and wrapper caches, tracked OpenJK source, all per-engine CMake/Ninja build caches (including Quake 4 and BFG), and every verified `jniLibs/arm64-v8a` payload. The Gradle command uses `--no-build-cache` so the large compressed-assets output is not duplicated into the Gradle task-output cache; dependency and wrapper caches remain enabled.
+
+
 ## Release handling
 
 actions/upload-artifact was an optional diagnostic convenience. The authoritative distribution remains the versioned GitHub Release, so the new workflow publishes the verified APK and its .sha256 sidecar directly through GitHub's Release REST API using scripts/publish_github_release.py. The publisher validates the sidecar before any network upload and verifies GitHub's response for both assets.

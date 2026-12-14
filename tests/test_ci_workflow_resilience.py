@@ -35,6 +35,25 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('git checkout --force --detach "$GITHUB_SHA"', checkout)
         self.assertIn("git clean -ffdx", checkout)
 
+    def test_android_packaging_reclaims_only_package_scratch_and_disables_gradle_output_cache(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        cleanup = (ROOT / "scripts/cleanup_arm64_packaging_workspace.py").read_text(encoding="utf-8")
+        source_verify = workflow.index("bash scripts/import_gzdoom_assets_only.sh")
+        cleanup_step = workflow.index("scripts/cleanup_arm64_packaging_workspace.py --minimum-free-gib 4")
+        assemble = workflow.index("name: Assemble combined ARM64 debug APK")
+        self.assertLess(source_verify, cleanup_step)
+        self.assertLess(cleanup_step, assemble)
+        self.assertIn("--no-build-cache", workflow)
+        self.assertIn('Path("third_party/GZDoom-Android-2026")', cleanup)
+        self.assertIn('Path(".cache/openjk")', cleanup)
+        self.assertIn('Path("previous-engine-runtimes")', cleanup)
+        self.assertIn("git ls-files", cleanup)
+        self.assertIn("at least {args.minimum_free_gib:.2f} GiB is required", cleanup)
+        self.assertNotIn(".cache/doom3bfg-build", cleanup)
+        self.assertNotIn(".cache/quake4-build", cleanup)
+        self.assertNotIn("ANDROID_SDK_ROOT", cleanup)
+        self.assertNotIn(".gradle/caches", cleanup)
+
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         restore = workflow.split(

@@ -480,10 +480,16 @@ jobs:
         shell: bash
         run: bash scripts/import_gzdoom_assets_only.sh
 
+      - name: Reclaim package-only source staging space without touching engine caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/cleanup_arm64_packaging_workspace.py --minimum-free-gib 4
+
       - name: Assemble combined ARM64 debug APK
         shell: bash
         run: |
-          bash ./gradlew --no-daemon --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
+          bash ./gradlew --no-daemon --no-build-cache --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
             :app:testDebugUnitTest \
             --tests com.oagin.app.storage.ZipEntryInspectorTest \
             --tests com.oagin.app.catalog.JediGameDataInspectorTest \
