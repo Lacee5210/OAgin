@@ -1,0 +1,62 @@
+name: OAgin Linux self-hosted runner disk cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/linux-runner-cleanup.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-linux-runner-cleanup-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Safely reclaim package-only runner scratch
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    steps:
+      - name: Verify the existing OAgin workspace and inspect disk usage
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is not set}"
+          root="$(realpath "$root")"
+          [[ "$(uname -s)" == "Linux" ]] || { echo "Refusing to run outside Linux." >&2; exit 2; }
+          git_root="$(git -C "$root" rev-parse --show-toplevel)"
+          [[ "$git_root" == "$root" ]] || { echo "Workspace is not the Git root: $git_root" >&2; exit 2; }
+          origin="$(git -C "$root" remote get-url origin)"
+          case "${origin,,}" in
+            *github.com/lacee5210/oagin*) ;;
+            *) echo "Refusing unexpected repository remote: $origin" >&2; exit 2 ;;
+          esac
+          git -C "$root" ls-files --error-unmatch scripts/cleanup_arm64_packaging_workspace.py >/dev/null
+          for marker in settings.gradle app/build.gradle .github/workflows/android-arm64-package-verified.yml; do
+            test -s "$root/$marker" || { echo "Missing OAgin marker: $marker" >&2; exit 2; }
+          done
+          echo "Verified Linux runner workspace: $root"
+          echo "Repository remote: $origin"
+          echo "Disk usage before cleanup:"
+          df -h "$root"
+          echo "Workspace top-level usage before cleanup:"
+          du -x -h -d1 "$root" 2>/dev/null | sort -h | tail -n 30 || true
+
+      - name: Remove only validated package scratch directories
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/cleanup_arm64_packaging_workspace.py" \
+            --root "$GITHUB_WORKSPACE" --minimum-free-gib 0
+
+      - name: Verify reclaimed space and preserved build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Disk usage after cleanup:"
+          df -h "$GITHUB_WORKSPACE"
+          echo "Workspace top-level usage after cleanup:"
+          du -x -h -d1 "$GITHUB_WORKSPACE" 2>/dev/null | sort -h | tail -n 30 || true
+          echo "No Gradle task, Android engine compiler, or Release publisher was invoked."

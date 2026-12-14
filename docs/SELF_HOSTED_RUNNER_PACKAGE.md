@@ -32,6 +32,12 @@ Before Gradle, `scripts/cleanup_arm64_packaging_workspace.py` now removes only g
 The cleanup deliberately preserves Android SDK/NDK packages, Gradle dependency and wrapper caches, tracked OpenJK source, all per-engine CMake/Ninja build caches (including Quake 4 and BFG), and every verified `jniLibs/arm64-v8a` payload. The Gradle command uses `--no-build-cache` so the large compressed-assets output is not duplicated into the Gradle task-output cache; dependency and wrapper caches remain enabled.
 
 
+## Direct Linux runner maintenance
+
+The one-purpose workflow `.github/workflows/linux-runner-cleanup.yml` runs only on the `[self-hosted, Linux, X64]` runner and only when that workflow file changes on `main`. It reuses the already checked-out OAgin workspace, validates the repository remote and required project markers, reports disk usage, and runs the existing allowlist-only cleanup helper with a zero free-space floor. This is a maintenance action only: it does not invoke Gradle, rebuild native engines, create an APK, or publish a Release.
+
+The helper removes only untracked, non-symlink package scratch paths after their inputs have been consumed: `third_party/GZDoom-Android-2026`, `.cache/openjk`, and `previous-engine-runtimes`. It refuses paths containing tracked files or paths that escape the checkout. The Android SDK/NDK, Gradle dependency and wrapper caches, tracked OpenJK source, Quake 4 and BFG CMake/Ninja build caches, and verified ARM64 native libraries remain preserved. The packaging workflow separately retains its 4 GiB minimum-free-space gate.
+
 ## Release handling
 
 actions/upload-artifact was an optional diagnostic convenience. The authoritative distribution remains the versioned GitHub Release, so the new workflow publishes the verified APK and its .sha256 sidecar directly through GitHub's Release REST API using scripts/publish_github_release.py. The publisher validates the sidecar before any network upload and verifies GitHub's response for both assets.
