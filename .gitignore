@@ -11,3 +11,9 @@ third_party/GZDoom-Android-2026/
 gzdoom-runtime/src/main/jniLibs/
 gzdoom-runtime/src/main/assets/*.pk3
 gzdoom-runtime/src/main/assets/*.sf2
+
+
+# Temporary source/build cache and native outputs for the isolated DOOM 3 BFG port
+.cache/doom3bfg-upstream/
+.cache/doom3bfg-build/
+doom3bfg-runtime/src/main/jniLibs/arm64-v8a/
