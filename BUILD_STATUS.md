@@ -1,3 +1,26 @@
+# OAgin 0.5.51 — Quake 4 + DOOM 3 BFG ARM64 native preview
+
+> **Version:** versionCode 59 / versionName 0.5.51.  
+> **Branch:** `integrate/doom3bfg-rbdoom-arm64-q4`.  
+> **Release type:** prerelease/test candidate; it does not replace stable OAgin 0.5.48.  
+> **Package goal:** one ARM64 APK containing all 13 verified native runtime bundles, including Quake 4 and DOOM 3 BFG. No engine is recompiled in this packaging run.
+
+## Existing isolated engine artifacts
+
+- **Quake 4 — PASS:** isolated build #120, workflow [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); independent Release [oagin-engine-quake4-49219816681](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681). The existing Q4 Activity, SDL3 namespace, data staging and `:quake4` process remain unchanged. The user has reported successful device launch.
+- **DOOM 3 BFG — PASS (native only):** isolated build #125, workflow [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672); independent Release [oagin-engine-doom3bfg-49277208672](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672). Its three native libraries passed ELF64/AArch64, dependency closure, defined dynamic export and 16 KB PT_LOAD checks.
+
+## APK packaging
+
+- The verified package workflow restores the Quake 4 #120 and BFG #125 Release assets by run ID. It does not invoke either engine's native build script.
+- The package matrix covers 13 native runtime bundles (the existing 11, Quake 4 and DOOM 3 BFG; Xash3D remains restored from its retained legacy bundle).
+- The BFG module is packaged as a **native-only preview**. Its Q3E Android Activity/JNI host, touch controls, game-data installer and launcher adapter are not integrated; BFG is not shown as playable.
+- The APK must pass native SHA-256 attestation, the 13-bundle ELF/dependency/16 KB matrix, Gradle tests, Q4 DEX checks, BFG native inventory checks and APK ZIP alignment before it can be published as a prerelease.
+
+**Current package status:** package workflow has been configured; final APK build, checksum and Release publication are not yet confirmed.
+
+---
+
 # OAgin 0.5.50 — Quake 4 renderer extraction correction
 
 ## Device failure diagnosis
@@ -24,17 +47,15 @@
 
 ---
 
-## DOOM 3 BFG Edition — isolated runtime groundwork
+## DOOM 3 BFG Edition — isolated ARM64 native bundle #125 — SUCCESS
 
-- BFG development now continues on `integrate/doom3bfg-rbdoom-arm64-q4`, based on the Quake 4 branch that contains the verified 0.5.50 renderer packaging correction. The working Quake 4 runtime files, independent engine artefact and versioned APK packaging configuration are retained.
-- BFG remains a separate engine/profile (`doom3bfg`); original DOOM 3 and Resurrection of Evil continue to use `dhewm3`. BFG files must never be routed through the original DOOM 3 PK4 validator or launch Activity.
-- Carried over the read-only `tools/doom3bfg_resources.py` parser and its 13 synthetic metadata-only tests. The parser validates BFG magic `0xD000000D`, the mixed-endian directory format, bounded resource ranges and safe/collision-free paths; it does not extract or include retail payloads.
-- The user's DOOM 3 `base/` screenshot shows BFG-style `_common.resources`, `_ordered.resources` and sound `.resources` archives. This supports a BFG candidate classification only; it does not establish the complete mandatory retail file set or a launch-ready installation.
-- Not implemented yet: `:doom3bfg-runtime`, OAgin-owned Activity and Q3E JNI relocation, BFG-specific runtime installer/launch planner, pinned BFG source import, BFG-only CMake/NDK build, native ELF/provenance manifest and APK integration.
-- Build isolation: the next native build must select only `doom3bfg`. Reuse the already verified dhewm3 and all other native artifacts; do not rebuild them. Quake 4's native engine artefact is also unchanged.
-- See [docs/DOOM3_BFG_ANDROID_RUNTIME.md](docs/DOOM3_BFG_ANDROID_RUNTIME.md) and [docs/VALIDATION_DOOM3_BFG.md](docs/VALIDATION_DOOM3_BFG.md).
-
----
+- Successful isolated build: workflow [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672), pinned upstream `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1` (RBDoom3BFG 1.4.0).
+- The build selected only DOOM 3 BFG, NDK `28.2.13676358`, Android API 29 and ABI `arm64-v8a`. The two previous failures in source patching/OpenAL linking and the later verifier/export issues were corrected before #125.
+- Exact native inventory: `libRBDoom3BFG.so`, `libq3eloader.so`, `libc++_shared.so`. The final verifier passed ELF64/AArch64, dependency closure, required defined `.dynsym` exports (`GetIDTechAPI`, `SDL_Android_GetAPI`, JNI loader entry points) and 16 KB PT_LOAD alignment.
+- The immutable engine bundle and SHA-256 sidecar were published in [oagin-engine-doom3bfg-49277208672](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672).
+- BFG is not yet a playable launcher entry. The Q3E Java Activity/JNI namespace relocation, OAgin-owned host, game-data staging and device testing remain pending. The app deliberately packages its native libraries only and keeps BFG out of `EngineRegistry`.
+- Combined package: the 0.5.51 workflow restores #120 Quake 4 and #125 BFG artifacts without recompiling either; a 13-runtime matrix verifies all native payloads. APK publication remains pending until the workflow completes.
+- Original DOOM 3 / Resurrection of Evil remains on `:dhewm3-runtime`; it is not rebuilt or replaced by BFG.
 
 ## Quake 4 isolated ARM64 build attempt #120 — SUCCESS
 

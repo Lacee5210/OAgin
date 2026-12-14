@@ -4,9 +4,9 @@
 
 The OAgin 0.5.49 test candidate was assembled and passed the 12-runtime APK/ELF/provenance checks in workflow 49231640207. The first device log then exposed a packaging/runtime contract mismatch: openQ4 calls `dlopen()` for `librenderer-gles_arm64.so` and the SP/MP game modules using `OPENQ4_NATIVE_LIBS`, which is set to Android's `nativeLibraryDir`. The candidate used `useLegacyPackaging = false`; therefore the APK verifier could find the ELF entries inside the APK even when those files were not extracted as ordinary files under `nativeLibraryDir`.
 
-The 0.5.50 correction switches the application and Quake 4 runtime packaging to `useLegacyPackaging = true`, requires the seven Quake 4 libraries to exist in `nativeLibraryDir` before launch, and checks that all seven Q4 ELF entries are ZIP-compressed for install-time extraction. This is a package/runtime-contract fix only: the successful, independently verified Quake 4 ARM64 engine artifact from workflow 49219816681 is reused. Do not rebuild Quake 4 or any other engine for this correction.
+The 0.5.50 correction switches the application and Quake 4 runtime packaging to `useLegacyPackaging = true`, requires the seven Quake 4 libraries to exist in `nativeLibraryDir` before launch, and checks that all seven Q4 ELF entries are ZIP-compressed for install-time extraction. The combined 0.5.51 package additionally restores the independently verified DOOM 3 BFG native-only bundle from run #125. This is package-only work: Quake 4 #120 and BFG #125 are both reused from their own Releases and neither engine is rebuilt.
 
-The 0.5.49 APK remains a test candidate, not a validated playable release. The corrected 0.5.50 APK must pass the fresh package workflow and still requires a physical-device launch/gameplay retest.
+The user has reported that Quake 4 launches successfully on the target device with the corrected extracted-native-library packaging. The 0.5.51 candidate retains the same Quake 4 module and native artifact; the additional BFG libraries are packaged as a separate native-only preview and do not alter the Quake 4 launch adapter.
 
 ## Upstream and build pin
 
@@ -72,7 +72,7 @@ Run the Quake 4 engine build on its own:
 
     bash scripts/build_one_android_arm64.sh quake4
 
-The workflow selects NDK r30 only for this engine and publishes a dedicated OAgin-ARM64-quake4-<run-id>.tar.gz artifact/Release asset containing its native files, runtime overlay, licenses and relocated SDL3 host Java sources. The combined APK workflow restores this artifact alongside the previously verified eleven engine artifacts; it must not invoke those engines' native builders.
+The workflow selects NDK r30 only for this engine and publishes a dedicated OAgin-ARM64-quake4-<run-id>.tar.gz artifact/Release asset containing its native files, runtime overlay, licenses and relocated SDL3 host Java sources. The combined APK workflow restores this artifact alongside the previously verified engine artifacts; it must not invoke those engines' native builders.
 
 To restore a published Quake 4 engine artifact during package assembly:
 
@@ -90,3 +90,10 @@ The final package gates are scripts/verify_arm64_runtime_matrix.py --require-all
 6. On the target ARM64 Android device: SDL3 host startup, GLES3 renderer, audio, retail data loading, single-player menu/gameplay, touch controls and multiplayer connection are tested. Record device model, Android version, logs and screenshots before changing the device-smoke-test flag.
 
 Until the corrected 0.5.50 package passes CI and the target-device renderer/gameplay retest, retain OAgin 0.5.48 as the latest stable APK.
+
+
+## Combined Quake 4 + DOOM 3 BFG preview package
+
+The OAgin 0.5.51 candidate uses the same successful Quake 4 native bundle from isolated run [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681). The package workflow also restores the separately verified DOOM 3 BFG native bundle from run [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672). Neither engine is recompiled during APK assembly.
+
+Quake 4 retains its dedicated SDL3 Activity, Java/JNI namespace, isolated `:quake4` process, retail-data staging and existing launch adapter. The BFG module is included only as a native library bundle; the Q3E Activity/JNI host, data staging and BFG launcher adapter remain future work. The package is a prerelease candidate and does not replace the stable APK until all combined package checks pass.
