@@ -36,6 +36,8 @@ def main() -> int:
             raise SystemExit(f"ERROR: missing source preparation marker: {marker}")
     if 'if(NOT ANDROID)' not in bfg or 'add_subdirectory (neo "vkdoom3bfg")' not in bfg:
         raise SystemExit("ERROR: Android Vulkan target has not been fenced off.")
+    if 'set(SDLx_LIBRARY SDL2)' not in bfg:
+        raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 target.")
     if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
         raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
     if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
