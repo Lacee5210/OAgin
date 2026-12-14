@@ -13,12 +13,22 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from download_engine_release_artifact import (
     _StripGitHubCredentialsOnCrossOriginRedirect,
+    ENGINES,
     clear_native_output,
+    extract_tar,
     request_bytes,
 )
 
 
 class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
+    def test_doom3bfg_release_artifact_maps_to_its_own_native_bundle_module(self) -> None:
+        native_dir, manifest = ENGINES["doom3bfg"]
+        self.assertEqual(native_dir, "doom3bfg-runtime/src/main/jniLibs/arm64-v8a")
+        self.assertEqual(
+            manifest,
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+        )
+
     def setUp(self) -> None:
         self.handler = _StripGitHubCredentialsOnCrossOriginRedirect()
         self.headers = Message()
@@ -162,6 +172,65 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
         self.assertEqual("Bearer same-origin-only", redirected_headers["authorization"])
         self.assertEqual("2022-11-28", redirected_headers["x-github-api-version"])
 
+
+    def test_extract_tar_accepts_only_same_path_hardlink_duplicates(self) -> None:
+        import io
+        import tarfile
+        import tempfile
+
+        member_name = "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"
+        payload = b'{"schemaVersion":1,"nativeBuildCompleted":true}'
+
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w:gz") as archive:
+            regular = tarfile.TarInfo(member_name)
+            regular.size = len(payload)
+            archive.addfile(regular, io.BytesIO(payload))
+
+            duplicate = tarfile.TarInfo(member_name)
+            duplicate.type = tarfile.LNKTYPE
+            duplicate.linkname = member_name
+            archive.addfile(duplicate)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            count = extract_tar(
+                archive_bytes.getvalue(),
+                root,
+                "quake4-runtime/src/main/jniLibs/arm64-v8a",
+                member_name,
+            )
+            restored = root / member_name
+            self.assertEqual(0, count)
+            self.assertEqual(payload, restored.read_bytes())
+            self.assertFalse(restored.is_symlink())
+
+    def test_extract_tar_rejects_cross_path_hardlinks(self) -> None:
+        import io
+        import tarfile
+        import tempfile
+
+        source_name = "quake4-runtime/src/main/assets/quake4/LICENSE"
+        target_name = "quake4-runtime/src/main/assets/quake4/LICENSING.md"
+        payload = b"license"
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w:gz") as archive:
+            regular = tarfile.TarInfo(source_name)
+            regular.size = len(payload)
+            archive.addfile(regular, io.BytesIO(payload))
+            duplicate = tarfile.TarInfo(target_name)
+            duplicate.type = tarfile.LNKTYPE
+            duplicate.linkname = source_name
+            archive.addfile(duplicate)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(SystemExit):
+                extract_tar(
+                    archive_bytes.getvalue(),
+                    pathlib.Path(temporary),
+                    "quake4-runtime/src/main/jniLibs/arm64-v8a",
+                    "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
+                )
 
 if __name__ == "__main__":
     unittest.main()

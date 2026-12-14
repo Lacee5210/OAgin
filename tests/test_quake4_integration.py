@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Quake4IntegrationTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_quake4_is_a_real_runtime_module_and_release_version_is_bumped(self):
+        settings = self.read("settings.gradle")
+        app = self.read("app/build.gradle")
+        registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        self.assertIn("':quake4-runtime'", settings)
+        self.assertIn("implementation project(':quake4-runtime')", app)
+        self.assertIn("versionCode 59", app)
+        self.assertIn("versionName '0.5.51'", app)
+        self.assertIn("useLegacyPackaging = true", app)
+        self.assertIn("new Quake4RuntimeAdapter()", registry)
+        self.assertNotIn('descriptor("idtech4"', registry)
+
+    def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
+        app = self.read("app/build.gradle")
+        runtime = self.read("quake4-runtime/build.gradle")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        self.assertIn("useLegacyPackaging = true", app)
+        self.assertIn("useLegacyPackaging = true", runtime)
+        self.assertIn('Os.setenv("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir, true);', host)
+        self.assertIn("not extracted into nativeLibraryDir (required for dlopen)", status)
+        self.assertNotIn("ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)", status)
+        self.assertIn("QUAKE4_EXTRACTED_NATIVE_LIBRARIES", verifier)
+        self.assertIn("info.compress_type != zipfile.ZIP_DEFLATED", verifier)
+
+    def test_quake4_catalogue_points_at_the_dedicated_engine_and_real_data_marker(self):
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        self.assertIn('"Quake 4", "id Tech 4", "quake4"', catalog)
+        self.assertIn('arr("q4base/pak001.pk4")', catalog)
+        self.assertNotIn('arr("q4base/pak001.pk4", "q4base/pak000.pk4")', catalog)
+
+    def test_quake4_retail_data_contract_requires_all_22_packages_and_no_external_mods(self):
+        spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
+        plan = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4LaunchPlan.java")
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("for (int i = 1; i <= 22; i++)", spec)
+        self.assertIn("MAX_RETAIL_PACKAGES = 128", spec)
+        self.assertIn('lower.equals("game000.pk4")', spec)
+        self.assertIn('lower.startsWith("gamex")', spec)
+        self.assertIn("isIgnoredRetailGameCode", plan)
+        self.assertIn('"pak001.pk4"', plan)
+        self.assertIn("Quake4RuntimeSpec.isIgnoredRetailGameCode(packageName)", activity)
+        self.assertIn("pak023..pak025/q4cmp/zpak files are optional", activity)
+        self.assertIn("REQUIRED_RETAIL_PACKAGES", plan)
+        self.assertIn("External Quake 4 mods are disabled", plan)
+        self.assertIn("ZipFile", plan)
+        self.assertIn("replace('\\\\', '/')", plan)
+        self.assertIn("entry.isDirectory()", plan)
+        self.assertIn("base.listFiles((directory, name)", plan)
+        self.assertIn("MAX_RETAIL_PACKAGES", plan)
+        self.assertIn("name.toLowerCase(Locale.ROOT).endsWith(\".pk4\")", plan)
+        self.assertIn('endsWith(".pk4")', activity)
+        self.assertIn('localization zpak files', activity)
+        self.assertIn('".."', plan)
+
+    def test_quake4_uses_private_profile_staging_and_separate_sp_mp_launch_modes(self):
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("launchQuake4Profile(launchGameId, launchProfileId, false)", activity)
+        self.assertIn("launchQuake4Profile(launchGameId, launchProfileId, true)", activity)
+        self.assertIn('getOrCreatePersistentSessionDirectory(\n                        this, "quake4", game.id, profileId)', activity)
+        self.assertIn('"game-incoming/q4base/" + required', activity)
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn('new File(getFilesDir(), "oagin/runtime-staging/quake4_quake4")', host)
+        self.assertIn('new EngineLaunchRequest("quake4", game.id, incoming', activity)
+        self.assertIn("adapter.launch(request, multiplayer)", activity)
+        self.assertIn("Quake4RuntimeAdapter.initialize(getApplicationContext())", activity)
+
+    def test_quake4_native_host_isolated_and_fails_closed_until_provenance_is_verified(self):
+        manifest = self.read("quake4-runtime/src/main/AndroidManifest.xml")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        spec = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4RuntimeSpec.java")
+        self.assertIn('android:process=":quake4"', manifest)
+        self.assertIn('android:exported="false"', manifest)
+        self.assertIn("com.oagin.quake4.sdl.SDLActivity", host)
+        self.assertIn('new String[]{"OQ4Cxx", "SDL3", "quake4"}', host)
+        self.assertIn("OPENQ4_CONTENT_ROOT", host)
+        self.assertIn("public float[] getTouchSetup() { return null; }", host)
+        self.assertIn("Quake4RuntimeSpec.REQUIRED_NATIVE_LIBRARIES", status)
+        self.assertIn("native16kAligned", status)
+        self.assertIn("nativeLibrariesPackagedVerified", status)
+        self.assertIn("com.oagin.quake4.sdl", spec)
+        self.assertIn("com_oagin_quake4_sdl", spec)
+
+    def test_quake4_builder_pins_sources_and_relocates_both_sdl3_java_and_jni_namespaces(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        verifier = self.read("scripts/verify_quake4_native.py")
+        self.assertIn('UPSTREAM_TAG="v0.15.0"', builder)
+        self.assertIn("0fc858e6e7ea771859c122249a255a402f9c6363", builder)
+        self.assertIn('30.0.16248370', builder)
+        self.assertIn("native_reference_count == 0", builder)
+        self.assertIn("org_libsdl_app", builder)
+        self.assertIn("com_oagin_quake4_sdl", builder)
+        self.assertIn("com/oagin/quake4/sdl", builder)
+        self.assertIn("com.oagin.quake4.sdl", builder)
+        self.assertIn("libOQ4Cxx.so", builder)
+        self.assertIn("libOQ4OpenAL.so", builder)
+        self.assertIn('"libgame-mp_arm64.so", "libOQ4OpenAL.so"', builder)
+        self.assertNotIn('"libgame-mp_arm64.so", "libopenal.so"', builder)
+        self.assertIn("patchelf --replace-needed libc++_shared.so libOQ4Cxx.so", builder)
+        self.assertIn("patchelf --replace-needed libopenal.so libOQ4OpenAL.so", builder)
+        self.assertIn('"libgame-mp_arm64.so", "libOQ4OpenAL.so"', verifier)
+        self.assertIn("16 KB PT_LOAD alignment", verifier)
+        self.assertIn("libgame-mp_arm64.so", verifier)
+
+    def test_quake4_builder_fetches_full_history_for_stable_version_generation(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        self.assertIn("rev-parse --is-shallow-repository", builder)
+        self.assertIn("fetch --unshallow origin", builder)
+        self.assertIn("+refs/heads/*:refs/remotes/origin/*", builder)
+        self.assertIn("rev-list --count HEAD", builder)
+        self.assertNotIn('fetch --depth 1 origin "$UPSTREAM_COMMIT"', builder)
+
+    def test_quake4_native_verifier_uses_the_error_collector_for_openal_conflicts(self):
+        verifier = self.read("scripts/verify_quake4_native.py")
+        self.assertIn('errors.append(f"{name}: conflicting shared libopenal.so dependency remains")', verifier)
+        self.assertNotIn("failures.append(", verifier)
+
+    def test_quake4_engine_artifact_is_built_and_restored_separately(self):
+        build_one = self.read("scripts/build_one_android_arm64.sh")
+        build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        downloader = self.read("scripts/download_engine_release_artifact.py")
+        self.assertIn("quake4) EXPECTED_NDK=\"30.0.16248370\"", build_one)
+        self.assertIn('bash "$ROOT/scripts/build_quake4_android_arm64.sh"', build_one)
+        self.assertIn('"id":"quake4","ndk":"30.0.16248370"', build_workflow)
+        self.assertIn("quake4-runtime/src/main/assets/baseoq4", build_workflow)
+        pack_step = build_workflow.split("name: Pack verified native runtime for durable Release storage", 1)[1]
+        self.assertNotIn('"$ENGINE_MANIFEST" \\\n              quake4-runtime/src/main/assets/quake4', pack_step)
+        self.assertIn('"quake4": (', downloader)
+        self.assertIn("Quake 4 engine asset SHA-256 mismatch", downloader)
+        self.assertIn('"quake4": "quake4"', package_workflow)
+        self.assertIn("quake4-runtime", package_workflow)
+
+    def test_quake4_is_included_in_runtime_and_final_apk_provenance_verification(self):
+        matrix = self.read("scripts/verify_arm64_runtime_matrix.py")
+        apk = self.read("scripts/verify_oagin_arm64_apk.py")
+        audit = self.read("tools/audit_android_arm64_readiness.py")
+        self.assertIn('"Quake 4": {', matrix)
+        self.assertIn("EXTRA_JAVA_PACKAGES = {\"Quake 4\": \"com.oagin.quake4.sdl\"}", matrix)
+        self.assertIn("Quake 4 runtime asset checksum mismatch", matrix)
+        self.assertIn('"Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"', apk)
+        self.assertIn("verify_quake4_dex_hierarchy(dex_blobs)", apk)
+        self.assertIn("--require-quake4", apk)
+        self.assertIn('"quake4-runtime": "30.0.16248370"', audit)
+
+    def test_runtime_manifest_does_not_claim_a_physical_device_smoke_test(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        self.assertIn('"androidDeviceSmokeTested": False', builder)
+        self.assertIn('"commercialGameDataBundled": False', builder)
+        self.assertIn('"singlePlayerAvailable": True, "multiplayerAvailable": True', builder)
+
+
+if __name__ == "__main__":
+    unittest.main()

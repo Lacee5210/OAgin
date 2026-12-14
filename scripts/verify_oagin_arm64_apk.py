@@ -2,6 +2,7 @@
 """Verify that a merged OAgin APK contains the complete attested ARM64 runtimes."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
@@ -23,7 +24,24 @@ MANIFESTS = {
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
+    "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
+QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
+    "libOQ4Cxx.so",
+    "libSDL3.so",
+    "libquake4.so",
+    "librenderer-gles_arm64.so",
+    "libgame-sp_arm64.so",
+    "libgame-mp_arm64.so",
+    "libOQ4OpenAL.so",
+}
+DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES = {
+    "libRBDoom3BFG.so",
+    "libq3eloader.so",
+    "libc++_shared.so",
+}
+
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
     "FTEQW": "fteqw-runtime/src/main/jniLibs/arm64-v8a",
@@ -36,6 +54,8 @@ LIBRARY_DIRS = {
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
+    "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -167,16 +187,95 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
+def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/quake4/Quake4Activity;"
+    sdl_activity = "Lcom/oagin/quake4/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking Quake 4: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking Quake 4: {descriptor}")
+            all_classes[descriptor] = superclass
+    if activity not in all_classes:
+        fail("APK is missing the Quake 4 Android Activity.")
+    if sdl_activity not in all_classes:
+        fail("APK is missing the relocated Quake 4 SDL3 Activity.")
+    if all_classes[activity] != sdl_activity:
+        fail("Quake4Activity does not directly extend the isolated Quake 4 SDL3 Activity.")
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Quake 4 SDL3 Activity does not directly extend android.app.Activity.")
+    print("PASS: Quake4Activity extends the uniquely namespaced SDL3 host; no DEX class collision detected.")
+
+
+def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/doom3bfg/Doom3BfgActivity;"
+    host = "Lcom/oagin/doom3bfg/runtime/Q3EMain;"
+    q3e = "Lcom/oagin/doom3bfg/runtime/Q3E;"
+    jni = "Lcom/oagin/doom3bfg/runtime/Q3EJNI;"
+    callbacks = "Lcom/oagin/doom3bfg/runtime/Q3ECallbackObj;"
+    q3e_sdl = "Lcom/oagin/doom3bfg/runtime/sdl/Q3ESDL;"
+    sdl = "Lcom/oagin/doom3bfg/runtime/sdl/SDL;"
+    sdl_activity = "Lcom/oagin/doom3bfg/runtime/sdl/SDLActivity;"
+    sdl_controller = "Lcom/oagin/doom3bfg/runtime/sdl/SDLControllerManager;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking DOOM 3 BFG: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking DOOM 3 BFG: {descriptor}")
+            all_classes[descriptor] = superclass
+
+    required = (activity, host, q3e, jni, callbacks, q3e_sdl, sdl, sdl_activity, sdl_controller)
+    missing = [descriptor for descriptor in required if descriptor not in all_classes]
+    if missing:
+        fail("APK is missing DOOM 3 BFG Android host DEX classes: " + ", ".join(missing))
+    if all_classes[activity] != host:
+        fail("Doom3BfgActivity does not directly extend the isolated OAgin Q3E host Activity.")
+    if all_classes[host] != "Landroid/app/Activity;":
+        fail("OAgin Q3EMain does not directly extend android.app.Activity.")
+    stale = sorted(
+        descriptor for descriptor in all_classes
+        if descriptor.startswith("Lcom/n0n3m4/q3e/")
+    )
+    if stale:
+        fail("APK contains stale upstream Q3E DEX classes: " + ", ".join(stale[:8]))
+    print("PASS: DOOM 3 BFG Activity/JNI/SDL host classes are present in the OAgin namespace; no stale Q3E DEX classes detected.")
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
-        fail("Usage: verify_oagin_arm64_apk.py path/to/app-debug.apk")
-    apk_path = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--require-quake4", action="store_true",
+                        help="fail unless the dedicated Quake 4 native runtime manifest is present")
+    parser.add_argument("--require-doom3bfg", action="store_true",
+                        help="fail unless the verified DOOM 3 BFG native-only bundle is present")
+    args = parser.parse_args()
+    apk_path = args.apk.resolve()
     if not apk_path.is_file():
         fail(f"APK not found: {apk_path}")
 
     expected_files: dict[str, str] = {}
     expected_assets: dict[str, str] = {}
-    for engine, relative in MANIFESTS.items():
+    manifests = dict(MANIFESTS)
+    quake4_manifest = ROOT / MANIFESTS["Quake 4"]
+    if not quake4_manifest.is_file() and not args.require_quake4:
+        manifests.pop("Quake 4")
+    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG (native bundle only)"]
+    if not args.require_doom3bfg:
+        if not bfg_manifest_path.is_file():
+            manifests.pop("DOOM 3 BFG (native bundle only)")
+        else:
+            bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
+            if bfg_status.get("nativeBuildCompleted") is not True:
+                manifests.pop("DOOM 3 BFG (native bundle only)")
+    for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
             fail(f"{engine} provenance manifest is missing: {relative}")
@@ -212,6 +311,18 @@ def main() -> int:
                 fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
             expected_files[name] = source_digest
 
+        if engine == "Quake 4":
+            if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
+                fail("Quake 4 manifest does not attest its unique SDL3 Java package.")
+            if manifest.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
+                fail("Quake 4 manifest does not attest its unique SDL3 JNI prefix.")
+            if manifest.get("ndkVersion") != "30.0.16248370":
+                fail("Quake 4 manifest does not attest the isolated NDK r30 build.")
+            if manifest.get("privateCxxSoname") != "libOQ4Cxx.so" or manifest.get("privateCxxIsolatedProcess") != ":quake4":
+                fail("Quake 4 private NDK r30 C++ runtime isolation is missing.")
+            if manifest.get("singlePlayerAvailable") is not True or manifest.get("multiplayerAvailable") is not True:
+                fail("Quake 4 SP/MP support is not attested.")
+
         asset_items = manifest.get("engineAssets", [])
         if not isinstance(asset_items, list):
             fail(f"{engine} engineAssets inventory is malformed")
@@ -242,6 +353,10 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        if "Quake 4" in manifests:
+            verify_quake4_dex_hierarchy(dex_blobs)
+        if "DOOM 3 BFG (native bundle only)" in manifests:
+            verify_doom3bfg_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
@@ -259,6 +374,17 @@ def main() -> int:
 
         for name, expected_hash in expected_files.items():
             apk_name = "lib/arm64-v8a/" + name
+            info = archive.getinfo(apk_name)
+            if name in QUAKE4_EXTRACTED_NATIVE_LIBRARIES and info.compress_type != zipfile.ZIP_DEFLATED:
+                fail(
+                    f"Quake 4 library is not compressed for install-time extraction: {name}. "
+                    "openQ4 loads renderer/game modules from nativeLibraryDir using dlopen."
+                )
+            if name in DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES and info.compress_type != zipfile.ZIP_DEFLATED:
+                fail(
+                    f"DOOM 3 BFG library is not compressed for install-time extraction: {name}. "
+                    "The Q3E loader resolves the BFG engine from Android's native library directory."
+                )
             content = archive.read(apk_name)
             if expected_hash and digest(content) != expected_hash:
                 fail(f"APK native library differs from the attested runtime: {name}")

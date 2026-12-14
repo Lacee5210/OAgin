@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -30,6 +30,11 @@ on:
       - 'scripts/verify_oagin_arm64_apk.py'
       - 'scripts/publish_github_release.py'
       - 'gzdoom-runtime/**'
+      - 'doom3bfg-runtime/**'
+      - 'scripts/verify_doom3bfg_native.py'
+      - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
+      - 'docs/VALIDATION_DOOM3_BFG.md'
+      - 'RELEASE_NOTES_0.5.51.md'
 
 permissions:
   contents: write
@@ -63,7 +68,7 @@ jobs:
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
 
-      - name: Validate ten successful isolated engine run IDs
+      - name: Validate twelve successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -86,6 +91,8 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "quake4": "quake4",
+              "doom3bfg": "doom3bfg",
           }
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
@@ -176,29 +183,36 @@ jobs:
           test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
           basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
 
-          if [[ ! -d .git ]]; then
-            if [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
-              echo "Workspace is not empty and has no Git checkout; refusing destructive cleanup." >&2
-              exit 2
-            fi
-            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
-              clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+          # This self-hosted runner reuses workspace directories. Reinitialize only
+          # Git metadata so stale/incomplete object stores cannot poison an exact-SHA
+          # checkout; the working files are preserved until sparse checkout is applied.
+          if [[ -d .git ]]; then
+            rm -rf .git
+          elif [[ -n "$(find . -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+            echo "Workspace has files but no Git metadata; refusing destructive cleanup." >&2
+            exit 2
           fi
-
-          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
           trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
           case "$GITHUB_REF" in
             refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
             *) echo "Packaging workflow expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
           esac
-          git fetch --prune --no-tags origin "+$GITHUB_REF:$remote_ref"
+          export GIT_LFS_SKIP_SMUDGE=1
+          git fetch --no-tags origin "+$GITHUB_REF:$remote_ref"
+          # Fetch the workflow event's immutable source commit explicitly and
+          # verify the tree before sparse checkout or destructive workspace cleanup.
+          git fetch --no-tags origin "$GITHUB_SHA"
+          git cat-file -e "$GITHUB_SHA^{tree}"
+          test "$(git rev-parse "$GITHUB_SHA^{tree}")" != ""
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git clean -ffdx
           export GIT_LFS_SKIP_SMUDGE=1
@@ -257,7 +271,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
@@ -296,7 +310,7 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358'
+            'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'ndk;27.2.12479018' 'ndk;28.2.13676358' 'ndk;30.0.16248370'
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
@@ -324,7 +338,7 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore ten independently built ARM64 engine artifacts
+      - name: Restore twelve independently built ARM64 engine artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -349,6 +363,8 @@ jobs:
               "fteqw": "fteqw",
               "gzdoom": "gzdoom",
               "openjk": "openjk",
+              "quake4": "quake4",
+              "doom3bfg": "doom3bfg",
           }
           for engine, key in engines.items():
               run_id = runs.get(key)
@@ -397,7 +413,10 @@ jobs:
             ioquake3-runtime/src/main/jniLibs/arm64-v8a/libQ3SL.so \
             yamagi-runtime/src/main/jniLibs/arm64-v8a/libYQ2S.so \
             serioussam-runtime/src/main/jniLibs/arm64-v8a/libSeriousSamOagin.so \
-            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so; do
+            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libRBDoom3BFG.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libq3eloader.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so; do
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
 
@@ -439,13 +458,16 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
-      - name: Unify libc++ and verify full eleven-engine matrix
+      - name: Unify libc++ and verify full thirteen-engine matrix
         shell: bash
         run: |
           set -euo pipefail
           NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          python3 scripts/verify_doom3bfg_native.py \
+            --directory doom3bfg-runtime/src/main/jniLibs/arm64-v8a \
+            --readelf "$READELF" --ndk-version 28.2.13676358
           bash scripts/verify_gzdoom_runtime.sh
           python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
@@ -477,7 +499,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          python3 scripts/verify_oagin_arm64_apk.py "$APK"
+          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg
           bash scripts/verify_apk_16k.sh "$APK"
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"
@@ -541,7 +563,8 @@ jobs:
 
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
-      - name: Publish versioned GitHub Release through GitHub REST API
+      - name: Publish stable versioned GitHub Release (main only)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -550,4 +573,31 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "v${{ steps.release_asset.outputs.version_name }}" \
             --name "OAgin ${{ steps.release_asset.outputs.version_name }}" \
-            --target "$GITHUB_SHA"
+            --target "$GITHUB_SHA" \
+            --make-latest
+
+      - name: Publish Quake 4 integration APK as a non-latest test candidate
+        if: github.ref == 'refs/heads/integrate/quake4-openq4-0.15.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.49-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.49 Quake 4 test candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
+      - name: Publish Quake 4 plus DOOM 3 BFG native-bundle preview
+        if: github.ref == 'refs/heads/integrate/doom3bfg-rbdoom-arm64-q4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.51-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.51 Quake 4 + DOOM 3 BFG native preview (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest

@@ -133,5 +133,43 @@ class GitHubReleasePublisherTests(unittest.TestCase):
                 PUBLISHER.validate_assets(apk, checksum)
 
 
+    def test_publish_can_create_a_non_latest_prerelease_for_device_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apk, checksum = self.write_assets(pathlib.Path(tmp))
+            created = {
+                "id": 4321,
+                "tag_name": "oagin-apk-rc-test",
+                "draft": True,
+                "upload_url": "https://uploads.github.com/repos/Lacee5210/OAgin/releases/4321/assets{?name,label}",
+                "assets": [],
+            }
+            published = {
+                "id": 4321,
+                "tag_name": "oagin-apk-rc-test",
+                "draft": False,
+                "prerelease": True,
+                "html_url": "https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-test",
+            }
+            with (
+                mock.patch.object(PUBLISHER, "find_release", return_value=None),
+                mock.patch.object(PUBLISHER, "api_request", side_effect=[created, published]) as api,
+                mock.patch.object(PUBLISHER, "upload_asset") as upload,
+            ):
+                url, digest = PUBLISHER.publish(
+                    "Lacee5210/OAgin", "token", "oagin-apk-rc-test",
+                    "OAgin 0.5.49 Quake 4 test candidate", "abc123",
+                    apk, checksum, prerelease=True, make_latest=False)
+
+            self.assertEqual(url, published["html_url"])
+            self.assertEqual(digest, PUBLISHER.validate_assets(apk, checksum))
+            self.assertEqual(upload.call_count, 2)
+            create_payload = api.call_args_list[0].kwargs["payload"]
+            patch_payload = api.call_args_list[1].kwargs["payload"]
+            self.assertTrue(create_payload["prerelease"])
+            self.assertTrue(create_payload["draft"])
+            self.assertTrue(patch_payload["prerelease"])
+            self.assertFalse(patch_payload["draft"])
+            self.assertEqual(patch_payload["make_latest"], "false")
+
 if __name__ == "__main__":
     unittest.main()

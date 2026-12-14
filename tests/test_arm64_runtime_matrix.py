@@ -71,7 +71,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_all_integrated_runtime_modules_are_arm64_restricted(self):
         app = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("abiFilters 'arm64-v8a'", app)
-        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime')
+        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime', 'doom3bfg-runtime')
         for module in modules:
             with self.subTest(module=module):
                 gradle = (ROOT / module / 'build.gradle').read_text()
@@ -90,6 +90,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json',
             'dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json',
             'yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json',
+            'doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json',
         )
         for relative in manifests:
             with self.subTest(manifest=relative):
@@ -151,7 +152,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     self.assertNotIn(f'restore_previous_runtime {module} ', source)
                 self.assertIn('scripts/download_engine_release_artifact.py', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
-        self.assertIn('Restore ten independently built ARM64 engine artifacts', package_workflow)
+        self.assertIn('Restore twelve independently built ARM64 engine artifacts', package_workflow)
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
@@ -194,14 +195,19 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_requires_all_eleven_engines(self):
+    def test_strict_matrix_audit_requires_all_twelve_engines(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
         )
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        self.assertEqual(result.returncode, 0 if require_native else 1, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/11'.format(11 if require_native else 0), result.stdout)
+        quake4_built = (ROOT / 'quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json').is_file()
+        bfg_manifest = json.loads((ROOT / 'doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json').read_text())
+        bfg_built = bfg_manifest.get('nativeBuildCompleted') is True
+        expected_verified = 13 if require_native and quake4_built and bfg_built else 12 if require_native and quake4_built else 11 if require_native else 0
+        expected_code = 0 if require_native and quake4_built and bfg_built else 1
+        self.assertEqual(result.returncode, expected_code, result.stdout + result.stderr)
+        self.assertIn('Runtime matrix: {}/13'.format(expected_verified), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):
@@ -273,6 +279,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 manifest_path = module_root / engine_spec['manifest']
                 manifest_path.parent.mkdir(parents=True)
                 source_manifest = ROOT / engine_spec['module'] / engine_spec['manifest']
+                # Quake 4 is built in a separate job; source-only regression fixtures
+                # must still exercise the collision check before that artifact exists.
+                if engine == 'Quake 4' and not source_manifest.is_file():
+                    continue
                 shutil.copyfile(source_manifest, manifest_path)
                 (module_root / engine_spec['library_dir']).mkdir(parents=True)
             fte_manifest_path = root / module.ENGINES['FTEQW']['module'] / module.ENGINES['FTEQW']['manifest']

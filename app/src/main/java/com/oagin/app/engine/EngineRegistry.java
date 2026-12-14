@@ -14,6 +14,7 @@ import com.oagin.app.engine.quakespasm.QuakeSpasmRuntimeAdapter;
 import com.oagin.app.engine.ioquake3.Ioquake3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
+import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 
 /** Single source of truth for engine metadata and their package-format capabilities. */
 public final class EngineRegistry {
@@ -36,9 +37,7 @@ public final class EngineRegistry {
         add(map, new YamagiRuntimeAdapter());
         add(map, new Ioquake3RuntimeAdapter());
         add(map, new Dhewm3RuntimeAdapter());
-        add(map, descriptor("idtech4", "id Tech 4 / openQ4",
-                new String[]{"quake4"}, new String[]{"pk4", "pk3", "cfg"}, "GPL-3.0; game code has separate SDK terms",
-                "https://github.com/themuffinator/openQ4"));
+        add(map, new Quake4RuntimeAdapter());
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());
@@ -55,6 +54,10 @@ public final class EngineRegistry {
         return new EngineDescriptor(id, name, games, extensions, license, url, 29);
     }
     private static void add(Map<String, EngineAdapter> map, EngineAdapter engine) { map.put(engine.id(), engine); }
-    public static EngineAdapter get(String id) { return ENGINES.get(id); }
+    public static EngineAdapter get(String id) {
+        // Preserve profiles created before the dedicated openQ4 adapter replaced the catalogue-only idtech4 descriptor.
+        if ("idtech4".equals(id)) return ENGINES.get("quake4");
+        return ENGINES.get(id);
+    }
     public static Map<String, EngineAdapter> all() { return ENGINES; }
 }

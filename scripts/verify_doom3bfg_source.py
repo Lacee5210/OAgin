@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Verify the pinned BFG source and OAgin-specific CMake patches without building."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+EXPECTED_COMMIT = "413a7b318078286ce5c4f2c4c1923491586999c1"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT / ".cache/doom3bfg-upstream")
+    args = parser.parse_args()
+    source = args.source.resolve()
+    if not (source / ".git").exists():
+        raise SystemExit(f"ERROR: pinned source checkout is missing: {source}")
+    commit = subprocess.check_output(
+        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if commit != EXPECTED_COMMIT:
+        raise SystemExit(f"ERROR: expected source commit {EXPECTED_COMMIT}, found {commit}")
+
+    root = (source / "Q3E/src/main/jni/CMakeLists.txt").read_text(encoding="utf-8")
+    bfg = (source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt").read_text(encoding="utf-8")
+    sdl = (source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt").read_text(encoding="utf-8")
+    openal_source = (source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt").read_text(encoding="utf-8")
+    oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
+    backtrace = (source / "Q3E/src/main/jni/common/bt/CMakeLists.txt").read_text(encoding="utf-8")
+    engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
+    sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
+    q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
+    q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
+    for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
+                   'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
+                   'set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)'):
+        if marker not in root:
+            raise SystemExit(f"ERROR: missing source preparation marker: {marker}")
+    if 'if(NOT ANDROID)' not in bfg or 'add_subdirectory (neo "vkdoom3bfg")' not in bfg:
+        raise SystemExit("ERROR: Android Vulkan target has not been fenced off.")
+    if 'set(SDLx_LIBRARY SDL2-static)' not in engine or "if(ANDROID)" not in engine:
+        raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 static target in neo/CMakeLists.txt.")
+    if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl:
+        raise SystemExit("ERROR: pinned SDL2 source does not define the SDL2-static target.")
+    if '__attribute__((visibility("default"))) void SDL_Android_GetAPI(' not in sdl_android:
+        raise SystemExit("ERROR: pinned SDL2 Android source no longer exports SDL_Android_GetAPI.")
+    if 'dlsym(libdl, "SDL_Android_GetAPI")' not in q3e_sdl:
+        raise SystemExit("ERROR: pinned Q3E loader no longer resolves SDL_Android_GetAPI dynamically.")
+    if 'LINK_FLAGS " -Wl,-u,SDL_Android_GetAPI"' not in engine:
+        raise SystemExit("ERROR: BFG link does not force-retain SDL_Android_GetAPI from SDL2-static.")
+    static_openal = openal_source.split('if(LIBTYPE STREQUAL "STATIC")', 1)[1].split('\nelse()\n    set(RC_CONFIG', 1)[0]
+    if "add_library(openal INTERFACE)" not in static_openal or "target_link_libraries(openal INTERFACE ${IMPL_TARGET})" not in static_openal:
+        raise SystemExit("ERROR: Android OpenAL Soft static branch does not expose the openal interface target required by BFG.")
+    if 'set(OPENAL_LIBRARY "openal")' not in engine or 'set(RBDoom3BFG_sys_libs openal android z log)' not in engine:
+        raise SystemExit("ERROR: BFG Android OpenAL consumers changed; re-review the static target bridge.")
+    if "add_library(oboe STATIC ${oboe_sources})" not in oboe:
+        raise SystemExit("ERROR: Oboe is not configured as a static dependency.")
+    if "add_library(q3e_bt STATIC" not in backtrace:
+        raise SystemExit("ERROR: Q3E backtrace helper is not configured as a static dependency.")
+    if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
+        raise SystemExit("ERROR: upstream Android shared engine target is missing.")
+
+    if "Java_com_oagin_doom3bfg_runtime_Q3EJNI_init" not in q3e_jni:
+        raise SystemExit("ERROR: Q3E JNI init export has not been relocated to the OAgin namespace.")
+    if "Java_com_n0n3m4_q3e_Q3EJNI_" in q3e_jni:
+        raise SystemExit("ERROR: stale upstream Q3E JNI exports remain.")
+    if "com/oagin/doom3bfg/runtime/sdl/SDLControllerManager" not in q3e_sdl:
+        raise SystemExit("ERROR: SDL controller manager lookup path was not relocated.")
+    if "com/oagin/doom3bfg/runtime/sdl/Q3ESDL" not in q3e_sdl:
+        raise SystemExit("ERROR: Q3ESDL lookup path was not relocated.")
+    if "com/n0n3m4/q3e/sdl/" in q3e_sdl:
+        raise SystemExit("ERROR: stale upstream SDL Java package lookup remains.")
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if manifest.get("upstreamCommit") != EXPECTED_COMMIT:
+        raise SystemExit("ERROR: runtime manifest source commit does not match the reviewed pin.")
+    if manifest.get("q3eJniNamespaceRelocated") is not True or manifest.get("q3eJniPackage") != "com.oagin.doom3bfg.runtime":
+        raise SystemExit("ERROR: the runtime manifest does not attest the relocated OAgin JNI namespace.")
+    if manifest.get("sourceImportCompleted") is not True or manifest.get("sourceCmakePrepared") is not True:
+        raise SystemExit("ERROR: runtime manifest does not attest successful source preparation.")
+    expected_notices = {
+        "doom3bfg/licenses/LICENSE.md",
+        "doom3bfg/licenses/LICENSE_EXCEPTIONS.md",
+        "doom3bfg/licenses/README.md",
+    }
+    if set(manifest.get("engineAssets", [])) != expected_notices:
+        raise SystemExit("ERROR: BFG license asset inventory is incomplete.")
+    if set(manifest.get("engineAssetSha256", {})) != expected_notices:
+        raise SystemExit("ERROR: BFG license asset SHA-256 inventory is incomplete.")
+    for asset in expected_notices:
+        path = ROOT / "doom3bfg-runtime/src/main/assets" / asset
+        if not path.is_file():
+            raise SystemExit(f"ERROR: required BFG license asset is missing: {asset}")
+    if manifest.get("nativeBuildCompleted") is not False:
+        raise SystemExit("ERROR: native build status must remain false before the isolated build.")
+
+    print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
+    print("PASS: SDL2-static is linked and the dlsym-required SDL_Android_GetAPI export is force-retained.")
+    print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
+    print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
+    print("PASS: no native build success is asserted.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

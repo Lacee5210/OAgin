@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class Doom3BfgPackagePreviewTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_bfg_bundle_is_packaged_but_not_exposed_as_a_playable_engine(self):
+        settings = self.read("settings.gradle")
+        app = self.read("app/build.gradle")
+        registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        manifest = json.loads(self.read(
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+        ))
+        self.assertIn("':doom3bfg-runtime'", settings)
+        self.assertIn("implementation project(':doom3bfg-runtime')", app)
+        self.assertNotIn("Doom3Bfg", registry)
+        self.assertFalse(manifest["androidLaunchHostIntegrated"])
+        self.assertFalse(manifest["androidDeviceSmokeTested"])
+        self.assertEqual(
+            set(manifest["nativeLibrariesExpected"]),
+            {"libRBDoom3BFG.so", "libq3eloader.so", "libc++_shared.so"},
+        )
+
+    def test_package_restores_q4_and_bfg_releases_without_running_native_builders(self):
+        runs = json.loads(self.read(".oagin-engine-artifact-runs.json"))
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        downloader = self.read("scripts/download_engine_release_artifact.py")
+        self.assertEqual(runs["quake4"], 49219816681)
+        self.assertIsNone(runs["doom3bfg"])  # Refresh on main; the older bundle lacks the new license-asset inventory.
+        self.assertIn('"quake4": "quake4"', workflow)
+        self.assertIn('"doom3bfg": "doom3bfg"', workflow)
+        self.assertIn('"quake4": (', downloader)
+        self.assertIn('"doom3bfg": (', downloader)
+        self.assertIn("verify_doom3bfg_native.py", workflow)
+        self.assertIn("actions/upload-artifact@v4", build_workflow)
+        self.assertIn("matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main'", build_workflow)
+        native_verifier = self.read("scripts/verify_doom3bfg_native.py")
+        self.assertIn("expected_license_assets", native_verifier)
+        self.assertIn("engineAssetSha256", native_verifier)
+        self.assertIn("BFG license asset SHA-256 mismatch", native_verifier)
+        self.assertIn("--require-quake4 --require-doom3bfg", workflow)
+        restore = workflow.split(
+            "name: Restore twelve independently built ARM64 engine artifacts", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertNotIn("build_one_android_arm64.sh", restore)
+        self.assertNotIn("build_quake4_android_arm64.sh", restore)
+        self.assertNotIn("build_doom3bfg_android_arm64.sh", restore)
+        self.assertIn("--prerelease --no-make-latest", workflow)
+        self.assertIn("Quake 4 plus DOOM 3 BFG native-bundle preview", workflow)
+
+    def test_bfg_apk_verifier_checks_the_oagin_dex_host_hierarchy(self):
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        self.assertIn("verify_doom3bfg_dex_hierarchy(dex_blobs)", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/Doom3BfgActivity;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/Q3EJNI;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/Q3E;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/Q3ESDL;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/SDL;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/SDLControllerManager;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/Q3ECallbackObj;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/SDLActivity;", verifier)
+        self.assertIn('descriptor.startswith("Lcom/n0n3m4/q3e/")', verifier)
+
+    def test_bfg_apk_verifier_requires_extracted_native_libraries(self):
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        module = self.read("doom3bfg-runtime/build.gradle")
+        self.assertIn("--require-doom3bfg", verifier)
+        self.assertIn("DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES", verifier)
+        self.assertIn("zipfile.ZIP_DEFLATED", verifier)
+        self.assertRegex(module, r"useLegacyPackaging\s*(?:=\s*)?true")
+
+
+if __name__ == "__main__":
+    unittest.main()

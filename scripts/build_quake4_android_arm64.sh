@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+# Build exactly the pinned openQ4 Android ARM64 engine. Existing OAgin engines are never touched.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+UPSTREAM_TAG="v0.15.0"
+UPSTREAM_COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+JOBS="${OAGIN_BUILD_JOBS:-4}"
+RUN_KEY="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+
+fail() { echo "ERROR: $*" >&2; exit 2; }
+[[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to Android NDK r30."
+[[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT must point to the installed Android SDK."
+ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
+[[ "$ACTUAL_NDK" == "30.0.16248370" ]] || fail "Quake 4 requires NDK 30.0.16248370; found $ACTUAL_NDK."
+for tool in git curl sha256sum tar python3 patchelf; do command -v "$tool" >/dev/null 2>&1 || fail "Required host tool missing: $tool"; done
+python3 -c 'import mesonbuild' >/dev/null 2>&1 || fail "Meson Python module is required."
+command -v ninja >/dev/null 2>&1 || fail "Ninja is required."
+
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || exit $?
+NDK_BIN="$OAGIN_NDK_BIN"
+READELF="$OAGIN_NDK_READELF"
+STRIP="$NDK_BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
+[[ -x "$READELF" && -x "$STRIP" ]] || fail "NDK r30 host ELF tools are missing."
+
+CACHE="$ROOT/.cache/openq4-v0.15.0"
+if [[ ! -d "$CACHE/.git" ]]; then
+  mkdir -p "$(dirname "$CACHE")"
+  # The upstream stable version generator uses full Git history for savegame build numbers.
+  # Keep a partial-blob clone for bandwidth, but do not make the commit graph shallow.
+  git clone --filter=blob:none \
+    https://github.com/themuffinator/openQ4.git "$CACHE"
+fi
+FETCH_REFSPECS=(
+  '+refs/heads/*:refs/remotes/origin/*'
+  '+refs/tags/*:refs/tags/*'
+)
+if [[ "$(git -C "$CACHE" rev-parse --is-shallow-repository)" == "true" ]]; then
+  echo "openQ4 checkout is shallow; fetching complete upstream history before stable version generation."
+  git -C "$CACHE" fetch --unshallow origin "${FETCH_REFSPECS[@]}"
+else
+  git -C "$CACHE" fetch origin --tags "${FETCH_REFSPECS[@]}"
+fi
+git -C "$CACHE" cat-file -e "$UPSTREAM_COMMIT^{commit}" || fail "Pinned openQ4 commit is missing after full-history fetch."
+git -C "$CACHE" checkout --force --detach "$UPSTREAM_COMMIT"
+[[ "$(git -C "$CACHE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "openQ4 source commit does not match the reviewed pin."
+[[ "$(git -C "$CACHE" rev-parse --is-shallow-repository)" == "false" ]] || fail "openQ4 stable builds require a complete, non-shallow Git history."
+HISTORY_COUNT="$(git -C "$CACHE" rev-list --count HEAD)"
+[[ "$HISTORY_COUNT" =~ ^[0-9]+$ && "$HISTORY_COUNT" -gt 1 ]] || fail "openQ4 Git history is incomplete at the pinned source commit."
+echo "Verified complete openQ4 history: $HISTORY_COUNT commits at $UPSTREAM_COMMIT."
+
+WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
+mkdir -p "$WORK/sources" "$WORK/output"
+cd "$CACHE"
+
+python3 -m mesonbuild.mesonmain subprojects download sdl3
+SDL_DIR="$(python3 -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
+SDL_SOURCE="$CACHE/subprojects/$SDL_DIR"
+[[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
+
+
+# Isolate SDL3's JNI and Java namespace from the SDL2 engine packages already in OAgin.
+python3 - "$SDL_SOURCE" <<'PY'
+import pathlib, sys
+source = pathlib.Path(sys.argv[1]).resolve()
+native_exts = {".c", ".h", ".cc", ".cpp", ".cxx", ".m", ".mm"}
+native_files = sorted(p for p in source.rglob("*")
+                      if p.is_file() and p.suffix.lower() in native_exts)
+native_reference_count = 0
+for path in native_files:
+    value = path.read_text(encoding="utf-8")
+    original = value
+    value = value.replace("org_libsdl_app", "com_oagin_quake4_sdl")
+    value = value.replace("org/libsdl/app", "com/oagin/quake4/sdl")
+    value = value.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+    native_reference_count += (original != value)
+    if value != original:
+        path.write_text(value, encoding="utf-8")
+if native_reference_count == 0:
+    raise SystemExit("SDL3 JNI sources contain no org.libsdl.app references to relocate; refusing an unverified JNI package move")
+java_root = source / "android-project/app/src/main/java/org/libsdl/app"
+java_files = sorted(java_root.rglob("*.java"))
+if not java_files:
+    raise SystemExit("SDL3 Android Java source tree is empty")
+for file in java_files:
+    value = file.read_text(encoding="utf-8")
+    value = value.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+    value = value.replace("org/libsdl/app", "com/oagin/quake4/sdl")
+    file.write_text(value, encoding="utf-8")
+activity = java_root / "SDLActivity.java"
+if "package com.oagin.quake4.sdl;" not in activity.read_text(encoding="utf-8"):
+    raise SystemExit("SDL3 SDLActivity was not relocated into the OAgin Quake 4 package")
+if any("org.libsdl.app" in file.read_text(encoding="utf-8") for file in java_files):
+    raise SystemExit("Stale org.libsdl.app Java references remain")
+print(f"Relocated {native_reference_count} native SDL3 JNI source files and {len(java_files)} Java source files.")
+PY
+
+SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
+[[ -d "$SDL_JAVA" ]] || fail "SDL3 Android Java Activity sources are missing."
+
+OPENAL_VERSION="1.25.2"
+OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
+OPENAL_ARCHIVE="$WORK/sources/openal-soft-$OPENAL_VERSION.tar.gz"
+if [[ ! -s "$OPENAL_ARCHIVE" ]] || ! printf '%s  %s\n' "$OPENAL_SHA256" "$OPENAL_ARCHIVE" | sha256sum --check --status; then
+  curl --fail --location --retry 4 "https://github.com/kcat/openal-soft/archive/refs/tags/$OPENAL_VERSION.tar.gz" -o "$OPENAL_ARCHIVE"
+fi
+printf '%s  %s\n' "$OPENAL_SHA256" "$OPENAL_ARCHIVE" | sha256sum --check --strict
+OPENAL_SOURCE="$WORK/sources/openal-soft-$OPENAL_VERSION"
+if [[ ! -f "$OPENAL_SOURCE/CMakeLists.txt" ]]; then
+  rm -rf "$OPENAL_SOURCE"
+  mkdir -p "$OPENAL_SOURCE"
+  tar -xzf "$OPENAL_ARCHIVE" --strip-components=1 -C "$OPENAL_SOURCE"
+fi
+
+python3 tools/build/prepare_android_deps.py --ndk "$NDK" \
+  --sdl-source "$SDL_SOURCE" --openal-source "$OPENAL_SOURCE" \
+  --prefix "$WORK/deps" --build-root "$WORK/dependency-builds" --api 24 --jobs "$JOBS"
+python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$WORK/arm64.ini"
+
+BUILD_DIR="builddir/android-arm64-oagin-$RUN_KEY"
+bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
+  --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true \
+  --wrap-mode=forcefallback "-Dandroid_deps_root=$WORK/deps" \
+  -Dversion_track=stable -Dversion_base_override=0.15.0
+bash tools/build/meson_setup.sh compile -C "$BUILD_DIR" -j "$JOBS"
+# Remove only this engine's own staged install tree before each retry/install.
+rm -rf "$CACHE/.install/android/arm64-v8a"
+bash tools/build/meson_setup.sh install -C "$BUILD_DIR" --no-rebuild --skip-subprojects
+python3 tools/build/verify_release_source_provenance.py --project-root "$CACHE" \
+  --expected-project-commit "$UPSTREAM_COMMIT" --build-dir "$BUILD_DIR"
+
+STAGE="$CACHE/.install/android/arm64-v8a"
+[[ -d "$STAGE/lib" && -d "$STAGE/baseoq4" && -d "$STAGE/licenses" ]] || fail "Meson install did not stage native libraries, openQ4 content and license notices."
+OUT="$WORK/output/quake4-runtime"
+rm -rf "$OUT"
+mkdir -p "$OUT/jniLibs/arm64-v8a" "$OUT/assets" "$OUT/java/com/oagin/quake4/sdl"
+cp -a "$STAGE/lib/." "$OUT/jniLibs/arm64-v8a/"
+cp -a "$STAGE/baseoq4" "$OUT/assets/baseoq4"
+mkdir -p "$OUT/assets/quake4/licenses"
+cp -a "$STAGE/licenses/." "$OUT/assets/quake4/licenses/"
+for file in LICENSE LICENSING.md CONTRIBUTORS.md; do
+  [[ -s "$STAGE/$file" ]] || fail "Missing upstream license/attribution file: $file"
+  cp -f "$STAGE/$file" "$OUT/assets/quake4/$file"
+done
+
+mkdir -p "$OUT/java/com/oagin/quake4/sdl"
+cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"
+
+# Android's single APK libc++_shared.so cannot be replaced with NDK r30 without
+# changing the eleven already-attested runtimes. Quake 4 runs in :quake4 and
+# gets a private SONAME; every Q4 DSO is rewritten to that exact dependency.
+LIB="$OUT/jniLibs/arm64-v8a"
+[[ -s "$LIB/libc++_shared.so" ]] || fail "The openQ4 stage did not include its NDK r30 C++ runtime."
+mv "$LIB/libc++_shared.so" "$LIB/libOQ4Cxx.so"
+patchelf --set-soname libOQ4Cxx.so "$LIB/libOQ4Cxx.so"
+# GZDoom already ships its own libopenal.so in the APK. Give Quake 4's
+# NDK-r30 OpenAL build a unique SONAME and rewrite every Q4 DT_NEEDED edge.
+[[ -s "$LIB/libopenal.so" ]] || fail "The openQ4 stage did not include its OpenAL Soft runtime."
+mv "$LIB/libopenal.so" "$LIB/libOQ4OpenAL.so"
+patchelf --set-soname libOQ4OpenAL.so "$LIB/libOQ4OpenAL.so"
+for so in "$LIB"/*.so; do
+  name="$(basename "$so")"
+  [[ "$name" == "libOQ4Cxx.so" ]] && continue
+  if patchelf --print-needed "$so" | grep -Fxq 'libc++_shared.so'; then
+    patchelf --replace-needed libc++_shared.so libOQ4Cxx.so "$so"
+  fi
+  if patchelf --print-needed "$so" | grep -Fxq 'libopenal.so'; then
+    patchelf --replace-needed libopenal.so libOQ4OpenAL.so "$so"
+  fi
+  patchelf --set-soname "$name" "$so"
+  "$STRIP" --strip-unneeded "$so"
+done
+"$STRIP" --strip-unneeded "$LIB/libOQ4Cxx.so"
+python3 tools/build/android_elf.py --api 24 "$LIB"/*.so
+
+# Match the upstream deterministic package-manifest format; retail Quake 4 PK4s
+# are deliberately not copied to the APK.
+python3 - "$OUT/assets/baseoq4" "$OUT/assets" <<'PY'
+import hashlib, pathlib, re, sys
+base = pathlib.Path(sys.argv[1]).resolve()
+assets = pathlib.Path(sys.argv[2]).resolve()
+rows = []
+for path in sorted(base.rglob("*")):
+    if path.is_symlink():
+        raise SystemExit(f"Symlink is forbidden in openQ4 content: {path}")
+    if not path.is_file():
+        continue
+    name = path.relative_to(base).as_posix()
+    if (len(name) > 240 or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", name)
+            or len(name.split("/")) > 16 or any(part in (".", "..") for part in name.split("/"))):
+        raise SystemExit(f"Invalid openQ4 content path: {name}")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    rows.append(f"{digest}\t{path.stat().st_size}\t{name}\n")
+names = {line.rstrip("\n").split("\t")[2] for line in rows}
+required = {"mod.json", "pak0.pk4", "pak1.pk4", "pak2.pk4"}
+if not required.issubset(names) or not rows or len(rows) > 4096:
+    raise SystemExit(f"openQ4 overlay is incomplete: missing {sorted(required - names)}")
+manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
+(assets / "openq4-package-manifest.txt").write_bytes(manifest)
+(assets / "openq4-package-version.txt").write_text(hashlib.sha256(manifest).hexdigest(), encoding="ascii")
+PY
+
+python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" <<'PY'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+commit, ndk, sdl_source = sys.argv[2:]
+libdir = root / "jniLibs/arm64-v8a"
+names = sorted(p.name for p in libdir.glob("*.so"))
+expected = sorted(["libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libOQ4OpenAL.so"])
+if names != expected: raise SystemExit(f"Unexpected openQ4 libraries: {names}")
+hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(libdir.glob("*.so"))}
+assets = root / "assets"
+asset_files = sorted(p for p in assets.rglob("*") if p.is_file()
+                     and p.relative_to(assets).as_posix() != "quake4/oagin-quake4-runtime.json")
+asset_hashes = {p.relative_to(assets).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in asset_files}
+manifest = {
+    "schemaVersion": 1, "engine": "Quake 4 / openQ4", "upstreamVersion": "0.15.0", "sourceCommit": commit,
+    "engineAssets": sorted(asset_hashes), "engineAssetSha256": asset_hashes,
+    "sdlVersion": "3.4.18", "sdlSourceArchiveSha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
+    "sdlJavaPackage": "com.oagin.quake4.sdl", "sdlNativeJniPrefix": "com_oagin_quake4_sdl",
+    "sdlNativeSourceSha256": hashlib.sha256((pathlib.Path(sdl_source) / "src/core/android/SDL_android.c").read_bytes()).hexdigest(),
+    "sdlJavaSourceSha256": (lambda files: hashlib.sha256(b"".join(p.relative_to(pathlib.Path(sdl_source) / "android-project/app/src/main/java/org/libsdl/app").as_posix().encode() + b"\0" + p.read_bytes() + b"\0" for p in files)).hexdigest())(sorted((pathlib.Path(sdl_source) / "android-project/app/src/main/java/org/libsdl/app").rglob("*.java"))),
+    "openalVersion": "1.25.2", "openalSourceArchiveSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
+    "ndkVersion": ndk, "nativeBuildAbi": "arm64-v8a", "androidApi": 24, "renderer": "GLES3",
+    "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
+    "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
+    "nativeLibrariesExpected": expected, "nativeLibrariesPackaged": expected, "nativeLibrarySha256": hashes,
+    "commercialGameDataBundled": False, "singlePlayerAvailable": True, "multiplayerAvailable": True,
+    "nativeTouchControlsAvailable": True, "externalModsEnabled": False, "androidDeviceSmokeTested": False,
+    "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
+    "buildNotes": "Built independently from pinned openQ4 source. SDL3 and OpenAL source hashes are pinned. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
+}
+(assets / "quake4").mkdir(parents=True, exist_ok=True)
+(assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+PY
+python3 - "$OUT" "$UPSTREAM_COMMIT" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
+assert doc["sourceCommit"] == sys.argv[2]
+assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
+assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
+for rel in ["assets/baseoq4/mod.json","assets/baseoq4/pak0.pk4","assets/baseoq4/pak1.pk4","assets/baseoq4/pak2.pk4","assets/openq4-package-manifest.txt","assets/openq4-package-version.txt"]:
+    assert (root / rel).is_file() and (root / rel).stat().st_size > 0, rel
+java_root = root / "java/com/oagin/quake4/sdl"
+java_files = sorted(java_root.rglob("*.java"))
+assert java_files, "Relocated SDL3 Java classes are missing."
+assert any("package com.oagin.quake4.sdl;" in p.read_text(encoding="utf-8") for p in java_files)
+assert not any("org.libsdl.app" in p.read_text(encoding="utf-8") for p in java_files)
+assets = root / "assets"
+for relative, expected_hash in doc["engineAssetSha256"].items():
+    file = assets / relative
+    assert file.is_file(), f"Missing attested Quake 4 asset: {relative}"
+    import hashlib
+    assert hashlib.sha256(file.read_bytes()).hexdigest() == expected_hash, f"Quake 4 asset hash mismatch: {relative}"
+assert doc["sdlJavaPackage"] == "com.oagin.quake4.sdl"
+assert doc["sdlNativeJniPrefix"] == "com_oagin_quake4_sdl"
+PY
+
+# Publish into the Android module only after compiler, content and ELF checks pass.
+mkdir -p "$ROOT/quake4-runtime/src/main/jniLibs" "$ROOT/quake4-runtime/src/main/assets"
+rm -rf "$ROOT/quake4-runtime/src/main/jniLibs/arm64-v8a"
+rm -rf "$ROOT/quake4-runtime/src/main/assets/baseoq4" "$ROOT/quake4-runtime/src/main/assets/licenses"
+rm -rf "$ROOT/quake4-runtime/src/main/assets/quake4"
+rm -f "$ROOT/quake4-runtime/src/main/assets/openq4-package-manifest.txt" "$ROOT/quake4-runtime/src/main/assets/openq4-package-version.txt"
+rm -rf "$ROOT/quake4-runtime/src/main/java/org/libsdl"
+rm -rf "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+mkdir -p "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4"
+cp -a "$LIB" "$ROOT/quake4-runtime/src/main/jniLibs/arm64-v8a"
+cp -a "$OUT/assets/baseoq4" "$ROOT/quake4-runtime/src/main/assets/"
+cp -a "$OUT/assets/quake4" "$ROOT/quake4-runtime/src/main/assets/"
+cp -f "$OUT/assets/openq4-package-manifest.txt" "$ROOT/quake4-runtime/src/main/assets/"
+cp -f "$OUT/assets/openq4-package-version.txt" "$ROOT/quake4-runtime/src/main/assets/"
+cp -a "$OUT/java/com/oagin/quake4/sdl" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/"
+
+echo "PASS: Quake 4 openQ4 $UPSTREAM_TAG built and verified independently; other OAgin engines were not modified."
