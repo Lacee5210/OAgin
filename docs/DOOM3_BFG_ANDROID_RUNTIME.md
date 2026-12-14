@@ -41,9 +41,9 @@ The source contains an Android implementation rather than only desktop CMake fil
 - The BFG CMake target is a shared Android library named `RBDoom3BFG` before OAgin-specific packaging isolation.
 - The generic Q3E loader source exposes the host JNI entry points, loads the selected engine with `dlopen`, resolves `GetIDTechAPI`, and forwards surface, lifecycle and input events.
 
-This makes the Android fork a technically useful base. It does **not** prove that this source revision builds cleanly in OAgin's current toolchain or that its launch bridge can be reused without adapting JNI names and Activity lifecycle.
+The pinned Android fork was successfully compiled into the BFG ARM64 native bundle in isolated build #125. That verifies the selected native CMake/NDK configuration and DSO inventory for that run; it does not verify the current combined-branch importer changes, the OAgin Activity's final DEX integration or gameplay.
 
-The reference project's general Android workflows currently disable the BFG build option in their multi-engine build arguments. OAgin must therefore perform and verify its own dedicated BFG-only ARM64 build; a passing upstream workflow or the existence of Android source files is not accepted as proof.
+The reference project's general Android workflow does not provide the required OAgin BFG artifact, so OAgin owns a separate pinned build. The successful #125 build was an isolated BFG-only run; the combined branch now carries the same dedicated build path and must execute it once to verify the copied importer, legal-notice bundle and cache behavior.
 
 ## OAgin module and Android host source
 
@@ -61,7 +61,7 @@ The OAgin-owned Activity source extends the relocated Q3E host and connects the 
 
 The importer modifies the pinned Q3E native JNI names and Java lookup paths together, moving them into com.oagin.doom3bfg.runtime and its SDL subpackage. The source verifier checks the expected OAgin exports and rejects the old com.n0n3m4.q3e lookup paths. The current native DSO set retains the q3eloader filename; the loader's JNI namespace is OAgin-owned. Do not copy the upstream application/launcher or unmodified upstream Java classes into the APK.
 
-### Q3E callback contract that must be adapted
+### Q3E callback contract and remaining verification
 
 The inspected `q3e.c` does not only call a single start function. During callback-object registration it resolves methods by name and JNI signature, including:
 
@@ -104,9 +104,9 @@ bash scripts/build_one_android_arm64.sh doom3bfg
 The build script verifies ELF64/AArch64, expected SONAME inventory, defined dynamic exports, Android dependency closure and 16 KB PT_LOAD alignment. Its generated manifest is an attestation of the native bundle only; it must not be interpreted as a device or gameplay result.
 ### Native packaging and collision rules
 
-The upstream BFG source creates a library target named `RBDoom3BFG`; the Q3E bridge creates `q3eloader`. These are source-level target names, not an approved final OAgin package inventory. The OAgin builder must determine the complete final shared-library set from the built outputs and `DT_NEEDED` edges, then assign private names where needed.
+The verified #125 build produced the exact three-library inventory: `libRBDoom3BFG.so`, `libq3eloader.so` and `libc++_shared.so`. The native verifier checks the expected file set, ELF64/AArch64/ET_DYN headers, 16 KB PT_LOAD alignment, defined dynamic exports and dependency closure. SDL2, OpenAL Soft, Oboe and the Q3E backtrace helper are configured statically; the system GLES/EGL dependencies are resolved from Android. A new combined-branch build must repeat these checks and record fresh hashes.
 
-Do not hard-code an incomplete two-library inventory. Any OpenAL, SDL, C++ runtime, FFmpeg or additional helper DSO used by the selected configuration must be either statically linked, packaged with a unique collision-free SONAME, or deliberately satisfied by a verified shared runtime with identical provenance. No desktop `libGL.so` dependency is allowed; the initial target uses Android `libGLESv3.so` and `libEGL.so`.
+The BFG process remains isolated from Quake 4 and dhewm3. Android packages same-ABI DSOs into one application namespace, so duplicate SONAMEs and every DT_NEEDED edge continue to be checked before APK publication.
 
 ## Game-data detection and staging
 
@@ -119,7 +119,7 @@ The pinned engine parser has now been inspected. In `neo/framework/File_Resource
 
 OAgin's eventual scanner can validate the fixed header and directory table without extracting content: check file length before reads, verify the magic, bound table offset/length and every resource offset/length, cap the resource count and path length, reject invalid/duplicate/case-colliding paths, and normalize/restrict paths before staging. Parser tests must use generated metadata-only fixtures and compare the layout with the pinned C++ reader.
 
-A first read-only developer validator is now present at `tools/doom3bfg_resources.py`. It performs bounded file/table reads and checks the BFG header, count, string records, payload ranges and path safety; it does not extract resource data and does not decide whether a directory contains the complete retail game. The synthetic test suite is `tests/test_doom3bfg_resources.py` (13 cases). This tool is a format-validation foundation only; it is not yet connected to `GameCatalog`, the runtime installer or an Android Activity.
+A read-only developer validator is present at `tools/doom3bfg_resources.py`; it performs bounded header/table reads, count and string checks, payload range validation and path-safety checks without extracting retail payloads. Its synthetic suite is `tests/test_doom3bfg_resources.py` (13 cases). An app-side BFG resource inspector and launch/data classes are also present, but the complete mandatory retail file set and end-to-end staging behavior still need verification against a legitimately owned installation. The developer tool's 13-case suite has not yet been re-run successfully on the latest combined branch.
 
 The upstream `base/extract_resources.cfg` references `_common.resources`, `_ordered.resources`, `_sound_pc.resources` and `_sound_pc_en.resources`. This is useful source evidence for candidate archive names, but that developer extraction script alone does not prove that the four files form the complete mandatory retail set. Confirm the mandatory list against the BFG filesystem startup path and a legitimately owned BFG installation before enabling game detection.
 
