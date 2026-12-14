@@ -114,6 +114,27 @@ endif()''',
         "explicit Android SDL2 target link",
     )
 
+    # Q3E's loader resolves SDL_Android_GetAPI dynamically from the game
+    # library, so a regular static archive link can otherwise dead-strip it.
+    patch_once(
+        bfg_neo_cmake,
+        """	    	${CMAKE_DL_LIBS}
+			)
+	endif()""",
+        """	    	${CMAKE_DL_LIBS}
+			)
+
+        if(ANDROID)
+            # q3esdl2.c resolves this SDL entry point through dlsym() on the
+            # game library handle. Force extraction from SDL2-static and keep
+            # the default-visible function in libRBDoom3BFG.so's .dynsym table.
+            set_property(TARGET RBDoom3BFG${RBDOOM3BFG_BACKEND}
+                APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-u,SDL_Android_GetAPI")
+        endif()
+	endif()""",
+        "retain SDL_Android_GetAPI dynamic export",
+    )
+
     # Fail during source preparation, rather than at Ninja generation, if the
     # pinned SDL CMake no longer declares the static target we link above.
     sdl_text = sdl_cmake.read_text(encoding="utf-8")
@@ -173,6 +194,7 @@ endif()''',
             "sourceCmakePrepared": True,
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
+                "Force-retain SDL_Android_GetAPI from SDL2-static for Q3E dynamic lookup",
                 "Android OpenGL ES only; Vulkan subdirectory disabled",
                 "OpenAL Soft static; Android openal interface target forwards to its static OpenAL target",
                 "Oboe static",

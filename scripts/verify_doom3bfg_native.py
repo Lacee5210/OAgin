@@ -76,9 +76,20 @@ def verify_elf(path: Path, readelf: str) -> tuple[list[str], list[str]]:
 
 
 def verify_required_symbols(path: Path, readelf: str, names: tuple[str, ...]) -> list[str]:
-    symbols = run(readelf, "-Ws", path=path)
-    missing = [name for name in names if not re.search(r"\b" + re.escape(name) + r"\b", symbols)]
-    return [f"missing required exported symbol: {name}" for name in missing]
+    # dlsym() resolves from .dynsym, not the full .symtab. Require a defined,
+    # externally visible dynamic symbol; an UND import with the same name is
+    # not an export and must not satisfy this runtime contract.
+    symbols = run(readelf, "--dyn-syms", "-W", path=path)
+    exported: set[str] = set()
+    for line in symbols.splitlines():
+        fields = line.split()
+        if len(fields) < 8:
+            continue
+        bind, visibility, section_index, symbol_name = fields[4], fields[5], fields[6], fields[7]
+        base_name = symbol_name.split("@", 1)[0]
+        if bind in {"GLOBAL", "WEAK"} and visibility in {"DEFAULT", "PROTECTED"} and section_index != "UND":
+            exported.add(base_name)
+    return [f"missing required dynamic export: {name}" for name in names if name not in exported]
 
 
 def main() -> int:
@@ -149,7 +160,7 @@ def main() -> int:
     MANIFEST.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     print(f"PASS: {len(actual_paths)} DOOM 3 BFG ARM64 ELF libraries verified.")
-    print("PASS: AArch64/ELF64, dependency closure, native entry points and 16 KB PT_LOAD alignment.")
+    print("PASS: AArch64/ELF64, dependency closure, defined .dynsym exports and 16 KB PT_LOAD alignment.")
     print("PENDING: Android Activity/JNI host relocation, game-data staging and device launch.")
     return 0
 

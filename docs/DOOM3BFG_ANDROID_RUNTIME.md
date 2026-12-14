@@ -2,11 +2,11 @@
 
 ## Status
 
-**Three isolated BFG attempts have been made. Run 49267677471 stopped during source preparation. Run 49268543163 compiled the engine but failed on the missing `-lopenal` static interface target. Run 49269760801 then compiled and linked both native libraries (Ninja `[1101/1101]`), but stopped when the verifier's `find -type f` failed to detect a symlinked NDK `llvm-readelf`. The fourth attempt fixes executable discovery and preserves the existing BFG source/build cache by disabling checkout cleaning only for the BFG job; other engine jobs retain normal cleaning. APK packaging remains disabled; the module is not launchable until the separate Android host integration is complete.**
+**Four isolated BFG attempts have been made. Run 49267677471 stopped during source preparation. Run 49268543163 reached the final link but lacked the OpenAL static interface target. Run 49269760801 linked both shared libraries, but failed to discover the symlinked NDK `llvm-readelf`. Run 49274902675 also linked both libraries and passed tool discovery, but the verifier correctly found that `libRBDoom3BFG.so` did not export `SDL_Android_GetAPI`. The fifth attempt force-retains that default-visible SDL entry point from the static archive and verifies it in `.dynsym`. APK packaging remains disabled; the module is not launchable until the separate Android host integration is complete.**
 
 This is a separate doom3bfg-runtime engine target. It does not replace or modify dhewm3, the working Quake 4 path, or any of the existing verified engine artifacts. The module is included in Gradle settings for its isolated build configuration, but is deliberately not a dependency of :app; no incomplete BFG Activity or native library is packaged.
 
-The first attempt stopped before CMake. The second reached the final link but lacked the static OpenAL target. The third compiled and linked `libq3eloader.so` and `libRBDoom3BFG.so`, but its post-link verifier could not locate `llvm-readelf`. No verified BFG native engine artifact, Gradle build or APK has yet been published.
+The first attempt stopped before CMake. The second reached the final link but lacked the static OpenAL target. The third and fourth attempts linked both shared libraries, but the fourth exposed a missing SDL dynamic export required by Q3E's `dlsym()` path. No verified BFG native engine artifact, Gradle build or APK has yet been published.
 
 ## Reviewed upstream source
 
@@ -48,7 +48,7 @@ The BFG Vulkan target is excluded only for this first Android path. Vulkan is no
 
 ## Source and build commands
 
-Source checkout, CMake preparation and source verification are part of the isolated CI build job. Attempt #121 stopped during source preparation; attempt #122 compiled the BFG objects but failed at final linking because OpenAL Soft did not expose its Android `openal` target in STATIC mode. Attempt #123 fixed that link and completed both native shared-library links, but the post-link verifier then failed to find a symlinked NDK `llvm-readelf`. Attempt #124 fixes that lookup and configures the workflow to preserve the ignored BFG source/build cache in the existing self-hosted workspace; only the BFG job disables checkout cleaning, and the build script verifies the saved CMake configuration before reusing compiled objects. APK packaging remains disabled. To reproduce the source-only stage locally:
+Source checkout, CMake preparation and source verification are part of the isolated CI build job. Attempt #121 stopped during source preparation; #122 failed the OpenAL static link; #123 linked the binaries but failed to find the NDK readelf tool; #124 linked the binaries and passed tool discovery but found the required `SDL_Android_GetAPI` symbol absent from the BFG dynamic export table. Attempt #125 force-retains that SDL function from the static archive and verifies the actual `.dynsym` export. The BFG-only cache is preserved; other engines retain normal checkout cleaning. APK packaging remains disabled. To reproduce the source-only stage locally:
 
     bash scripts/import_doom3bfg_runtime.sh
     python3 scripts/verify_doom3bfg_source.py
@@ -59,7 +59,7 @@ The explicit single-engine native build command is:
 
 That command requires the Android SDK, NDK 28.2.13676358, CMake and Ninja. It builds only this engine's own targets and writes only to doom3bfg-runtime/src/main/jniLibs/arm64-v8a. It does not invoke other engine builders or assemble an APK. The manual option is also separated in the per-engine GitHub Actions workflow; all-pending does not include BFG. For this branch, a push changing `.oagin-build-engine-matrix` also triggers the same workflow, and the marker value `engine=doom3bfg` selects only the BFG target. The build workflow sets packaging to false.
 
-The source verifier checks that `SDL2-static` exists and the BFG renderer selects it in `doom3bfg/neo/CMakeLists.txt`. It also verifies that the pinned OpenAL Soft STATIC branch exposes an Android `openal` interface target forwarding to the actual static `OpenAL` target. The native builder now resolves `llvm-readelf` through a dedicated executable NDK host-tag helper, including symlinks, and reuses the saved BFG Ninja cache after verifying the source, NDK toolchain, ABI and Android API. Checkout cleaning is disabled only for the BFG selector and build jobs so that the ignored cache survives both workspaces; other engines retain the default clean checkout. After a successful native build, scripts/verify_doom3bfg_native.py checks ELF64/AArch64, required exported entry points, the full DT_NEEDED closure and 16 KB PT_LOAD alignment before setting the manifest's native build-complete fields.
+The source verifier checks the static SDL2 and OpenAL targets and confirms the BFG renderer force-retains `SDL_Android_GetAPI`, which Q3E resolves using `dlsym()`. The native builder resolves `llvm-readelf` through a dedicated executable NDK host-tag helper and reuses the saved BFG Ninja cache after checking source, NDK, ABI and API. Checkout cleaning is disabled only for the BFG selector and build jobs; other engines retain clean checkouts. The native verifier checks defined `.dynsym` exports, ELF64/AArch64, the full DT_NEEDED closure and 16 KB PT_LOAD alignment before attesting the runtime.
 
 ## Remaining work before OAgin can launch BFG
 

@@ -29,6 +29,18 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertNotIn('find "$NDK/toolchains/llvm/prebuilt" -type f -name llvm-readelf', script)
         self.assertTrue((ROOT / "scripts/find_ndk_llvm_readelf.sh").is_file())
 
+    def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
+        prep = self.read("scripts/prepare_doom3bfg_source.py")
+        source_verifier = self.read("scripts/verify_doom3bfg_source.py")
+        native_verifier = self.read("scripts/verify_doom3bfg_native.py")
+        self.assertIn("Force-retain SDL_Android_GetAPI from SDL2-static", prep)
+        self.assertIn('-Wl,-u,SDL_Android_GetAPI', prep)
+        self.assertIn('dlsym(libdl, "SDL_Android_GetAPI")', source_verifier)
+        self.assertIn('LINK_FLAGS " -Wl,-u,SDL_Android_GetAPI"', source_verifier)
+        self.assertIn('"--dyn-syms", "-W"', native_verifier)
+        self.assertIn('section_index != "UND"', native_verifier)
+        self.assertIn('missing required dynamic export', native_verifier)
+
     def test_workflow_preserves_only_the_bfg_build_workspace(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         selector = workflow.split("name: Checkout build matrix marker", 1)[1].split(

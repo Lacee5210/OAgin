@@ -11,28 +11,32 @@
 - Checkout, LFS, host preparation, regression suite and Android SDK/NDK installation passed.
 - The importer failed because the SDL link patch searched in the wrong upstream CMake file. No CMake configuration or C++ compilation occurred.
 
-## Attempt #122 — C++ compile completed; final BFG link failed
+## Attempt #122 — final BFG link failed
 
 - Workflow: [49268543163](https://github.com/Lacee5210/OAgin/actions/runs/49268543163).
-- Pinned source import, all 18 LFS objects, source patch verification, project regression suite and Android SDK/NDK setup passed.
-- The native build reached the final link stage. The Q3E loader shared library linked successfully, and the BFG source objects compiled.
-- The BFG link command contained `-lopenal` twice, and LLD reported `unable to find library -lopenal`. No verified BFG engine library or Release asset was produced.
-- Root cause: the pinned OpenAL Soft CMake created an Android `openal` interface target only in its SHARED branch. OAgin selected `LIBTYPE=STATIC`, so the BFG link references remained unresolved library-search tokens.
+- Pinned source import, LFS, source patch verification, project regression suite and Android SDK/NDK setup passed.
+- BFG object compilation reached the final link, but LLD could not resolve `-lopenal`; the OpenAL Soft static branch lacked the Android `openal` interface target.
 
-## Attempt #123 — native link succeeded; NDK verifier-tool discovery failed
+## Attempt #123 — native link succeeded; NDK verifier lookup failed
 
 - Workflow: [49269760801](https://github.com/Lacee5210/OAgin/actions/runs/49269760801).
-- The Q3E loader and BFG engine both compiled and linked. The final Ninja step was `[1101/1101] Linking CXX shared library .../libRBDoom3BFG.so`.
-- The build script then failed with `ERROR: NDK llvm-readelf was not found.` The lookup used `find -type f`, which excludes symlinked tool binaries.
-- No native ELF verification or Release publication occurred; this was a post-link verifier discovery failure, not a C/C++ build failure.
+- Ninja completed all **1101/1101** steps and linked both `libq3eloader.so` and `libRBDoom3BFG.so`.
+- Post-link verification then stopped because the build script's `find -type f` lookup did not detect the symlinked NDK `llvm-readelf`.
 
-## Attempt #124 — verifier path and persistent BFG cache
+## Attempt #124 — native link succeeded; SDL dynamic export was missing
 
-- Resolve NDK `llvm-readelf` by checking executable host-tag candidates with `-x`; do not restrict discovery to regular files.
-- Set `actions/checkout` to preserve the workspace in both the selector and build jobs only for `doom3bfg` (manual selection or its marker push), retaining the ignored BFG source/build cache. Other engine selections retain the default clean checkout.
-- Validate the existing CMake cache against the pinned source path, NDK toolchain, NDK path, ARM64 ABI and Android API. Adopt the compatible attempt #123 cache without deleting it; invalidate only the BFG build directory if a cache mismatch is detected.
-- Added regression coverage for symlinked NDK tools and persistent build-cache reuse.
-- The BFG-only retry is pending. APK packaging remains disabled.
+- Workflow: [49274902675](https://github.com/Lacee5210/OAgin/actions/runs/49274902675).
+- Checkout/LFS, host setup, regression tests and SDK/NDK setup passed. Ninja again completed **1101/1101** steps and linked both native libraries.
+- The corrected NDK tool lookup ran successfully. The native verifier then reported: `libRBDoom3BFG.so: missing required exported symbol: SDL_Android_GetAPI`.
+- Upstream Q3E `q3esdl2.c` resolves this symbol with `dlsym(libdl, "SDL_Android_GetAPI")`. The function is defined with default visibility in SDL2's `SDL_android.c`, but because SDL2 is static and the lookup is dynamic, the linker's section garbage collection can discard it without a direct undefined reference.
+- This is a real runtime entry-point requirement, not a verifier-only false positive. The engine is not yet attested or published.
+
+## Attempt #125 — force-retain the SDL Android dynamic entry point
+
+- The BFG Android shared target now receives `-Wl,-u,SDL_Android_GetAPI`, forcing extraction/retention of the SDL2 static archive member required by Q3E's `dlsym` call.
+- Source preflight verifies that SDL2 declares the default-visible function, Q3E actually looks it up dynamically, and the BFG target has the force-retain linker flag.
+- Native verification now checks the defined global/default-visible symbol in **.dynsym**, not merely any matching string in the full symbol table; undefined imports cannot satisfy the export requirement.
+- The retry keeps the BFG-only workspace cache; other engines retain normal checkout cleaning. APK packaging remains disabled.
 
 ---
 

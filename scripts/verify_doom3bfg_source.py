@@ -32,6 +32,8 @@ def main() -> int:
     oboe = (source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt").read_text(encoding="utf-8")
     backtrace = (source / "Q3E/src/main/jni/common/bt/CMakeLists.txt").read_text(encoding="utf-8")
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
+    sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
+    q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
     for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)'):
@@ -43,6 +45,12 @@ def main() -> int:
         raise SystemExit("ERROR: BFG Android target is not linked to the Q3E SDL2 static target in neo/CMakeLists.txt.")
     if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl:
         raise SystemExit("ERROR: pinned SDL2 source does not define the SDL2-static target.")
+    if '__attribute__((visibility("default"))) void SDL_Android_GetAPI(' not in sdl_android:
+        raise SystemExit("ERROR: pinned SDL2 Android source no longer exports SDL_Android_GetAPI.")
+    if 'dlsym(libdl, "SDL_Android_GetAPI")' not in q3e_sdl:
+        raise SystemExit("ERROR: pinned Q3E loader no longer resolves SDL_Android_GetAPI dynamically.")
+    if 'LINK_FLAGS " -Wl,-u,SDL_Android_GetAPI"' not in engine:
+        raise SystemExit("ERROR: BFG link does not force-retain SDL_Android_GetAPI from SDL2-static.")
     static_openal = openal_source.split('if(LIBTYPE STREQUAL "STATIC")', 1)[1].split('\nelse()\n    set(RC_CONFIG', 1)[0]
     if "add_library(openal INTERFACE)" not in static_openal or "target_link_libraries(openal INTERFACE ${IMPL_TARGET})" not in static_openal:
         raise SystemExit("ERROR: Android OpenAL Soft static branch does not expose the openal interface target required by BFG.")
@@ -64,7 +72,7 @@ def main() -> int:
         raise SystemExit("ERROR: native build status must remain false before the isolated build.")
 
     print(f"PASS: DOOM 3 BFG source preparation verified at {commit}.")
-    print("PASS: SDL2-static exists and the Android BFG renderer links it from neo/CMakeLists.txt.")
+    print("PASS: SDL2-static is linked and the dlsym-required SDL_Android_GetAPI export is force-retained.")
     print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: no native build success is asserted.")
     return 0
