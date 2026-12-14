@@ -17,13 +17,22 @@
 - Pinned source import, all 18 LFS objects, source patch verification, project regression suite and Android SDK/NDK setup passed.
 - The native build reached the final link stage. The Q3E loader shared library linked successfully, and the BFG source objects compiled.
 - The BFG link command contained `-lopenal` twice, and LLD reported `unable to find library -lopenal`. No verified BFG engine library or Release asset was produced.
-- Root cause: the pinned OpenAL Soft CMake creates an Android `openal` interface target only in its SHARED branch. OAgin selects `LIBTYPE=STATIC`, so the BFG link references remain unresolved library-search tokens instead of depending on the static `OpenAL` CMake target.
+- Root cause: the pinned OpenAL Soft CMake created an Android `openal` interface target only in its SHARED branch. OAgin selected `LIBTYPE=STATIC`, so the BFG link references remained unresolved library-search tokens.
 
-## Attempt #123 — static OpenAL target bridge
+## Attempt #123 — native link succeeded; NDK verifier-tool discovery failed
 
-- The source preparation now adds the same Android `openal` interface target inside OpenAL Soft's STATIC branch, forwarding to the actual static `OpenAL` target.
-- The source verifier checks that this target bridge exists in the pinned source before CMake configuration.
-- The next workflow is triggered by a BFG-only marker; the package job remains disabled. Its result is pending.
+- Workflow: [49269760801](https://github.com/Lacee5210/OAgin/actions/runs/49269760801).
+- The Q3E loader and BFG engine both compiled and linked. The final Ninja step was `[1101/1101] Linking CXX shared library .../libRBDoom3BFG.so`.
+- The build script then failed with `ERROR: NDK llvm-readelf was not found.` The lookup used `find -type f`, which excludes symlinked tool binaries.
+- No native ELF verification or Release publication occurred; this was a post-link verifier discovery failure, not a C/C++ build failure.
+
+## Attempt #124 — verifier path and persistent BFG cache
+
+- Resolve NDK `llvm-readelf` by checking executable host-tag candidates with `-x`; do not restrict discovery to regular files.
+- Move the BFG source checkout and CMake/Ninja tree to `$HOME/.cache/oagin/doom3bfg`, outside the runner's cleaned Actions workspace.
+- Reuse the same pinned source/NDK/ABI/API cache on retry. Invalidate only the DOOM 3 BFG cache if its configuration identity changes; never remove another engine's build output.
+- Added regression coverage for symlinked NDK tools and persistent build-cache reuse.
+- The BFG-only retry is pending. APK packaging remains disabled.
 
 ---
 
