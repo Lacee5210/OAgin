@@ -172,4 +172,4 @@ python3 "$ROOT/scripts/verify_doom3bfg_native.py" \
   --ndk-version "$ACTUAL_NDK"
 
 echo "PASS: the isolated DOOM 3 BFG ARM64 native runtime was built and verified."
-echo "NOTE: the Q3E Java/JNI host is not yet integrated into OAgin; this is not a playable APK."
+echo "NOTE: host source is present, but APK DEX integration, game-data staging and device launch gates remain unverified."
