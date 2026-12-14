@@ -49,6 +49,15 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("--prerelease --no-make-latest", workflow)
         self.assertIn("Quake 4 plus DOOM 3 BFG native-bundle preview", workflow)
 
+    def test_bfg_apk_verifier_checks_the_oagin_dex_host_hierarchy(self):
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        self.assertIn("verify_doom3bfg_dex_hierarchy(dex_blobs)", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/Doom3BfgActivity;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/Q3EJNI;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/Q3ECallbackObj;", verifier)
+        self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/SDLActivity;", verifier)
+        self.assertIn('descriptor.startswith("Lcom/n0n3m4/q3e/")', verifier)
+
     def test_bfg_apk_verifier_requires_extracted_native_libraries(self):
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         module = self.read("doom3bfg-runtime/build.gradle")
