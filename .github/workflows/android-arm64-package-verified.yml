@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -30,6 +30,11 @@ on:
       - 'scripts/verify_oagin_arm64_apk.py'
       - 'scripts/publish_github_release.py'
       - 'gzdoom-runtime/**'
+      - 'doom3bfg-runtime/**'
+      - 'scripts/verify_doom3bfg_native.py'
+      - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
+      - 'docs/VALIDATION_DOOM3_BFG.md'
+      - 'RELEASE_NOTES_0.5.51.md'
 
 permissions:
   contents: write
@@ -63,7 +68,7 @@ jobs:
             > "$manifest_root/.oagin-engine-artifact-runs.json"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
 
-      - name: Validate eleven successful isolated engine run IDs
+      - name: Validate twelve successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -326,7 +331,7 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore eleven independently built ARM64 engine artifacts
+      - name: Restore twelve independently built ARM64 engine artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -401,7 +406,10 @@ jobs:
             ioquake3-runtime/src/main/jniLibs/arm64-v8a/libQ3SL.so \
             yamagi-runtime/src/main/jniLibs/arm64-v8a/libYQ2S.so \
             serioussam-runtime/src/main/jniLibs/arm64-v8a/libSeriousSamOagin.so \
-            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so; do
+            dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libRBDoom3BFG.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libq3eloader.so \
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so; do
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
 
@@ -443,13 +451,16 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
-      - name: Unify libc++ and verify full twelve-engine matrix
+      - name: Unify libc++ and verify full thirteen-engine matrix
         shell: bash
         run: |
           set -euo pipefail
           NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
           READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          python3 scripts/verify_doom3bfg_native.py \
+            --directory doom3bfg-runtime/src/main/jniLibs/arm64-v8a \
+            --readelf "$READELF" --ndk-version 28.2.13676358
           bash scripts/verify_gzdoom_runtime.sh
           python3 scripts/verify_arm64_runtime_matrix.py --require-all
 
@@ -481,7 +492,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4
+          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg
           bash scripts/verify_apk_16k.sh "$APK"
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"
