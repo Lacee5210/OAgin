@@ -139,7 +139,7 @@ endif()''',
                 "Android OpenGL ES only; Vulkan subdirectory disabled",
                 "OpenAL Soft static is selected by the isolated CMake configure arguments",
                 "Oboe static",
-                "Q3E backtrace helper static";
+                "Q3E backtrace helper static",
             ],
             "nativeBuildCompleted": False,
             "nativeBuildNdkVersion": "",
