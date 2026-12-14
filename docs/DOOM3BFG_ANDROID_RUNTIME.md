@@ -48,7 +48,7 @@ The BFG Vulkan target is excluded only for this first Android path. Vulkan is no
 
 ## Source and build commands
 
-Source checkout, CMake preparation and source verification are part of the isolated CI build job. The first CI attempt stopped at source preparation; the SDL link patch was corrected and the second BFG-only workflow is now running. To reproduce the source-only stage locally:
+Source checkout, CMake preparation and source verification are part of the isolated CI build job. Attempt #121 stopped during source preparation; attempt #122 compiled the BFG objects but failed at final linking because the static OpenAL build did not expose the Android `openal` link target. Attempt #123 adds the missing interface target in the OpenAL Soft STATIC branch and is the current BFG-only retry. APK packaging remains disabled. To reproduce the source-only stage locally:
 
     bash scripts/import_doom3bfg_runtime.sh
     python3 scripts/verify_doom3bfg_source.py
