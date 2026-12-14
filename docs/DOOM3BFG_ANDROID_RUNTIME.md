@@ -1,0 +1,74 @@
+# DOOM 3 BFG Edition — Android ARM64 port preparation
+
+## Status
+
+**Source-prepared; not built; not launchable yet.**
+
+This is a separate doom3bfg-runtime engine target. It does not replace or modify dhewm3, the working Quake 4 path, or any of the existing verified engine artifacts. The module is included in Gradle settings for its isolated build configuration, but is deliberately not a dependency of :app; no incomplete BFG Activity or native library is packaged.
+
+No native engine build, Gradle build or APK build was run as part of this preparation.
+
+## Reviewed upstream source
+
+The selected source is the Android-focused idTech4A++ repository:
+
+- Repository: https://github.com/glKarin/com.n0n3m4.diii4a
+- Pinned commit: 413a7b318078286ce5c4f2c4c1923491586999c1
+- Commit date: 2026-12-11
+- BFG engine source: Q3E/src/main/jni/doom3bfg
+- Android JNI glue: Q3E/src/main/jni/q3e
+- BFG Android entry point: Q3E JNI loader plus the engine-exported GetIDTechAPI
+- BFG source release: 1.4.0
+- Required source notices: doom3bfg/LICENSE.md, doom3bfg/LICENSE_EXCEPTIONS.md and doom3bfg/README.md
+
+The upstream README explicitly lists DOOM 3 BFG as an Android title and documents ARM64 Android builds with an OpenGL ES 3 renderer. The source also contains an Android-native platform layer and the RBDoom3BFG shared-library target. The BFG code is not being inferred from the classic DOOM 3 or Quake 4 targets.
+
+The importer fetches only the reviewed commit and sparse-checks out the engine plus its build-time dependencies. The checkout is stored in .cache/doom3bfg-upstream and is not committed to OAgin.
+
+## Isolated native design
+
+| Component | Prepared choice |
+|---|---|
+| Runtime module | :doom3bfg-runtime |
+| ABI | arm64-v8a only |
+| Android minimum | API 29 |
+| NDK | 28.2.13676358 |
+| Renderer | OpenGL ES 3 |
+| Vulkan | Excluded from the initial Android target; upstream builds it as a separate backend |
+| SDL2 | Static/PIC, linked into libRBDoom3BFG.so |
+| OpenAL Soft | Static |
+| Oboe | Static |
+| Native targets | RBDoom3BFG and q3eloader only |
+| Expected native inventory | libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so |
+
+Static SDL2 avoids adding a generic libSDL2.so to the combined OAgin APK, where other engine runtimes already use their own isolated SDL names. Static OpenAL and Oboe likewise avoid introducing generic extra shared libraries into the application.
+
+The BFG Vulkan target is excluded only for this first Android path. Vulkan is not required for the OpenGL ES port and can be evaluated separately after the GLES runtime works.
+
+## Source and build commands
+
+Source checkout and CMake preparation, without building:
+
+    bash scripts/import_doom3bfg_runtime.sh
+    python3 scripts/verify_doom3bfg_source.py
+
+The later native build is an explicit single-engine action:
+
+    bash scripts/build_one_android_arm64.sh doom3bfg
+
+That command requires the Android SDK, NDK 28.2.13676358, CMake and Ninja. It builds only this engine's own targets and writes only to doom3bfg-runtime/src/main/jniLibs/arm64-v8a. It does not invoke other engine builders or assemble an APK. The manual option is also separated in the per-engine GitHub Actions workflow; all-pending does not include BFG.
+
+After a native build, scripts/verify_doom3bfg_native.py checks ELF64/AArch64, required exported entry points, the full DT_NEEDED closure and 16 KB PT_LOAD alignment before setting the manifest's native build-complete fields.
+
+## Remaining work before OAgin can launch BFG
+
+The upstream native path is not by itself a complete OAgin Android runtime. The following items remain blocked and are deliberately not marked complete:
+
+1. Import and isolate the Q3E Java host/Activity and its resources into the BFG module.
+2. Relocate the Q3E Java package and matching JNI export names into an OAgin-only namespace. The native Q3E loader currently expects upstream com.n0n3m4.q3e.Q3EJNI symbols.
+3. Connect the native window, SDL input, focus/pause lifecycle and OAgin touch-control HUD.
+4. Implement a private game-data staging and validation plan for a legally owned BFG installation. Retail game data, WADs, resources, saves and mods must not be embedded in the APK.
+5. Add a fail-closed runtime adapter and APK verifier only after the actual Activity, native inventory and game-data contract are established.
+6. Test the BFG title screen and gameplay on a real ARM64 Android device, including audio, input, suspend/resume and save/load.
+
+Until those steps pass, the BFG module is source-prepared, not launchable. The existing Quake 4 integration and its native outputs are out of scope and remain untouched.
