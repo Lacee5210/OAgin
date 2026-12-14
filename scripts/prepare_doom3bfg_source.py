@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -213,10 +214,23 @@ endif()''',
             raise RuntimeError(f"SDL JNI class relocation anchor is missing: {old_name}")
     q3e_sdl_bridge.write_text(sdl_text, encoding="utf-8")
 
+    license_names = ("LICENSE.md", "LICENSE_EXCEPTIONS.md", "README.md")
+    license_assets = [f"doom3bfg/licenses/{name}" for name in license_names]
+    license_root = ROOT / "doom3bfg-runtime/src/main/assets"
+    missing_licenses = [name for name in license_names if not (license_root / "doom3bfg/licenses" / name).is_file()]
+    if missing_licenses:
+        raise RuntimeError("Pinned BFG license notices were not copied into Android assets: " + ", ".join(missing_licenses))
+    license_hashes = {
+        relative: hashlib.sha256((license_root / relative).read_bytes()).hexdigest()
+        for relative in license_assets
+    }
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest.update(
         {
             "upstreamCommit": commit,
+            "engineAssets": license_assets,
+            "engineAssetSha256": license_hashes,
             "sourceImportCompleted": True,
             "sourceCmakePrepared": True,
             "q3eJniNamespaceRelocated": True,
