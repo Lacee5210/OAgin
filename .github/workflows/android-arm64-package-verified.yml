@@ -87,6 +87,7 @@ jobs:
               "gzdoom": "gzdoom",
               "openjk": "openjk",
               "quake4": "quake4",
+              "doom3bfg": "doom3bfg",
           }
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
@@ -199,7 +200,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git clean -ffdx
           export GIT_LFS_SKIP_SMUDGE=1
@@ -258,7 +259,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
@@ -351,6 +352,7 @@ jobs:
               "gzdoom": "gzdoom",
               "openjk": "openjk",
               "quake4": "quake4",
+              "doom3bfg": "doom3bfg",
           }
           for engine, key in engines.items():
               run_id = runs.get(key)
@@ -566,5 +568,18 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "oagin-apk-rc-0.5.49-${GITHUB_RUN_ID}" \
             --name "OAgin 0.5.49 Quake 4 test candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
+      - name: Publish Quake 4 plus DOOM 3 BFG native-bundle preview
+        if: github.ref == 'refs/heads/integrate/doom3bfg-rbdoom-arm64-q4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.51-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.51 Quake 4 + DOOM 3 BFG native preview (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest

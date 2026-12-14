@@ -70,6 +70,10 @@ ENGINES: dict[str, tuple[str, str]] = {
         "quake4-runtime/src/main/jniLibs/arm64-v8a",
         "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
     ),
+    "doom3bfg": (
+        "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+        "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+    ),
 }
 
 

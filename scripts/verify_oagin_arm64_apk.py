@@ -25,6 +25,7 @@ MANIFESTS = {
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
 QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libOQ4Cxx.so",
@@ -34,6 +35,11 @@ QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libgame-sp_arm64.so",
     "libgame-mp_arm64.so",
     "libOQ4OpenAL.so",
+}
+DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES = {
+    "libRBDoom3BFG.so",
+    "libq3eloader.so",
+    "libc++_shared.so",
 }
 
 LIBRARY_DIRS = {
@@ -49,6 +55,7 @@ LIBRARY_DIRS = {
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
     "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
+    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -209,6 +216,8 @@ def main() -> int:
     parser.add_argument("apk", type=Path)
     parser.add_argument("--require-quake4", action="store_true",
                         help="fail unless the dedicated Quake 4 native runtime manifest is present")
+    parser.add_argument("--require-doom3bfg", action="store_true",
+                        help="fail unless the verified DOOM 3 BFG native-only bundle is present")
     args = parser.parse_args()
     apk_path = args.apk.resolve()
     if not apk_path.is_file():
@@ -220,6 +229,14 @@ def main() -> int:
     quake4_manifest = ROOT / MANIFESTS["Quake 4"]
     if not quake4_manifest.is_file() and not args.require_quake4:
         manifests.pop("Quake 4")
+    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG (native bundle only)"]
+    if not args.require_doom3bfg:
+        if not bfg_manifest_path.is_file():
+            manifests.pop("DOOM 3 BFG (native bundle only)")
+        else:
+            bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
+            if bfg_status.get("nativeBuildCompleted") is not True:
+                manifests.pop("DOOM 3 BFG (native bundle only)")
     for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
@@ -322,6 +339,11 @@ def main() -> int:
                 fail(
                     f"Quake 4 library is not compressed for install-time extraction: {name}. "
                     "openQ4 loads renderer/game modules from nativeLibraryDir using dlopen."
+                )
+            if name in DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES and info.compress_type != zipfile.ZIP_DEFLATED:
+                fail(
+                    f"DOOM 3 BFG library is not compressed for install-time extraction: {name}. "
+                    "The Q3E loader resolves the BFG engine from Android's native library directory."
                 )
             content = archive.read(apk_name)
             if expected_hash and digest(content) != expected_hash:

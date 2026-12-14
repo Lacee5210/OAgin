@@ -78,6 +78,11 @@ ENGINES = {
         "manifest": "src/main/assets/quake4/oagin-quake4-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "DOOM 3 BFG (native bundle only)": {
+        "module": "doom3bfg-runtime",
+        "manifest": "src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -179,6 +184,10 @@ def main() -> int:
     quake4_manifest = ROOT / ENGINES["Quake 4"]["module"] / ENGINES["Quake 4"]["manifest"]
     if not args.require_all and not quake4_manifest.is_file():
         runtime_specs.pop("Quake 4", None)
+    bfg_manifest = ROOT / ENGINES["DOOM 3 BFG (native bundle only)"]["module"] / ENGINES["DOOM 3 BFG (native bundle only)"]["manifest"]
+    bfg_data = read_json(bfg_manifest)
+    if not args.require_all and (bfg_data is None or bfg_data.get("nativeBuildCompleted") is not True):
+        runtime_specs.pop("DOOM 3 BFG (native bundle only)", None)
 
     incomplete: list[str] = []
     all_libs: dict[str, list[tuple[str, Path, str]]] = {}
@@ -233,6 +242,14 @@ def main() -> int:
                 failures.append(f"native library inventory does not contain engine SDL SONAME {alias}")
             if "libSDL2.so" in expected:
                 failures.append("legacy duplicate libSDL2.so is forbidden; use the engine-specific SDL SONAME")
+        if engine == "DOOM 3 BFG (native bundle only)":
+            required_libraries = {"libRBDoom3BFG.so", "libq3eloader.so", "libc++_shared.so"}
+            if set(expected) != required_libraries:
+                failures.append("DOOM 3 BFG native library inventory does not match the verified BFG bundle")
+            if manifest.get("nativeBuildNdkVersion") != "28.2.13676358":
+                failures.append("DOOM 3 BFG must use the isolated NDK r28c toolchain")
+            if manifest.get("androidLaunchHostIntegrated") is not False:
+                failures.append("DOOM 3 BFG native-only preview must not claim an integrated Android launch host")
         if engine == "Quake 4":
             required_libraries = {
                 "libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
