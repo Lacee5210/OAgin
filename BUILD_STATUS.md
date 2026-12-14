@@ -29,8 +29,8 @@
 ## Attempt #124 — verifier path and persistent BFG cache
 
 - Resolve NDK `llvm-readelf` by checking executable host-tag candidates with `-x`; do not restrict discovery to regular files.
-- Move the BFG source checkout and CMake/Ninja tree to `$HOME/.cache/oagin/doom3bfg`, outside the runner's cleaned Actions workspace.
-- Reuse the same pinned source/NDK/ABI/API cache on retry. Invalidate only the DOOM 3 BFG cache if its configuration identity changes; never remove another engine's build output.
+- Set `actions/checkout` to `clean: false` only for `doom3bfg`, preserving this engine's ignored source/build cache in the existing self-hosted workspace. Other engine jobs retain the default clean checkout.
+- Validate the existing CMake cache against the pinned source path, NDK toolchain, NDK path, ARM64 ABI and Android API. Adopt the compatible attempt #123 cache without deleting it; invalidate only the BFG build directory if a cache mismatch is detected.
 - Added regression coverage for symlinked NDK tools and persistent build-cache reuse.
 - The BFG-only retry is pending. APK packaging remains disabled.
 
