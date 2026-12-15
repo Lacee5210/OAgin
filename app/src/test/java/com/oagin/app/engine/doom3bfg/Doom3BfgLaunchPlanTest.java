@@ -106,12 +106,28 @@ public class Doom3BfgLaunchPlanTest {
         Doom3BfgResourceInspector.validateResourceFile(resource);
     }
 
+    @Test public void acceptsDotAndRepeatedSeparatorComponentsUsedAsEngineHashKeys() throws Exception {
+        File resource = new File(temporary.newFolder("engine-resource-key-components"), "keys.resources");
+        writeResource(resource, "./maps/test.proc", "maps//textures/test.tga");
+
+        // The pinned BFG loader preserves these key strings; they are not extracted
+        // to the filesystem by the OAgin importer.
+        Doom3BfgResourceInspector.validateResourceFile(resource);
+    }
+
     @Test public void stillRejectsUnsafeResourcePathComponents() throws Exception {
         File resource = new File(temporary.newFolder("unsafe-resource-path"), "unsafe.resources");
         writeResource(resource, "../outside.dat");
 
-        expectIOException(() -> Doom3BfgResourceInspector.validateResourceFile(resource),
-                "unsafe component");
+        try {
+            Doom3BfgResourceInspector.validateResourceFile(resource);
+            fail("Expected the BFG resource traversal path to be rejected.");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("unsafe.resources"));
+            assertTrue(expected.getMessage().contains("resource record #0"));
+            assertTrue(expected.getMessage().contains("../outside.dat"));
+            assertTrue(expected.getMessage().contains("component #0"));
+        }
     }
 
     @Test public void rejectsExternalModsUntilBfgModSearchPathsAreImplemented() throws Exception {
