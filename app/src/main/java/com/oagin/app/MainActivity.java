@@ -1699,8 +1699,8 @@ public class MainActivity extends Activity {
         }
 
         GameDetectionResult detection = detectionResults.get(game.id);
-        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
-            toast("No DOOM 3 BFG _common.resources signature was detected. Import the complete BFG Edition base/ directory and scan again.");
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.size() != 1) {
+            toast("Exactly one DOOM 3 BFG installation must be detected. Import one complete BFG Edition base/ directory and scan again.");
             return;
         }
         StorageRepository.FileEntry matched = findMatchedGameFile(detection);
