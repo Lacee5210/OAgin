@@ -28,7 +28,8 @@
 - Package workflow [#593 / 49653789481](https://github.com/Lacee5210/OAgin/actions/runs/49653789481) passed source checkout, regression tests, SDK/NDK preparation, restoration of all twelve independently built runtime Releases, complete 13/13 ARM64 native matrix verification, all native SHA-256 attestations, GZDoom support-asset verification and BFG host manifest promotion.
 - Gradle then reached `:app:compileDebugJavaWithJavac` and failed with two `cannot find symbol` errors in `MainActivity.java` at the two `Doom3BfgRuntimeStatus` usages. The class existed in `app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java`; the launcher had imported `Doom3BfgRuntimeAdapter` but omitted the adjacent status-class import.
 - Added `import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;` and regression assertions requiring that import alongside both launcher status references. This is a Java host compile correction only.
-- The APK verifier and all Release publication steps were skipped on #593. A fresh package-only run is required. BFG #130 and Quake 4 #120 remain immutable inputs; neither native engine is to be rebuilt.
+- Python regression run [#734 / 49657799163](https://github.com/Lacee5210/OAgin/actions/runs/49657799163) passed 377 tests (2 skipped) and shell syntax validation after the import fix.
+- The APK verifier and all Release publication steps were skipped on #593. Corrected source and regression tests were included in package workflow [#597 / 49657944026](https://github.com/Lacee5210/OAgin/actions/runs/49657944026); its artifact-selection step is running. APK/DEX/16 KB verification and publication remain pending. BFG #130 and Quake 4 #120 remain immutable inputs; neither native engine is to be rebuilt.
 
 ## Verified isolated engine artefacts
 
