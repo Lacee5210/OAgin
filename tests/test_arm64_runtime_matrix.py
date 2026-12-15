@@ -17,17 +17,19 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
-def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;"):
+def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;", extra_strings=()):
     game = "Lcom/msa/freedoom/Game;"
     sdl = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
     native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
     activity = "Landroid/app/Activity;"
     object_class = "Ljava/lang/Object;"
-    strings = sorted({game, sdl, native, activity, object_class, game_superclass})
-    index = {value: i for i, value in enumerate(strings)}
+    type_descriptors = sorted({game, sdl, native, activity, object_class, game_superclass})
+    strings = sorted(set(type_descriptors) | set(extra_strings))
+    string_index = {value: i for i, value in enumerate(strings)}
+    type_index = {value: i for i, value in enumerate(type_descriptors)}
     string_ids_off = 0x70
     type_ids_off = string_ids_off + len(strings) * 4
-    class_defs_off = type_ids_off + len(strings) * 4
+    class_defs_off = type_ids_off + len(type_descriptors) * 4
     data_off = class_defs_off + 3 * 32
 
     string_data = bytearray()
@@ -50,7 +52,8 @@ def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;
 
     for i, offset in enumerate(string_offsets):
         struct.pack_into("<I", dex, string_ids_off + i * 4, offset)
-        struct.pack_into("<I", dex, type_ids_off + i * 4, i)
+    for i, descriptor in enumerate(type_descriptors):
+        struct.pack_into("<I", dex, type_ids_off + i * 4, string_index[descriptor])
 
     class_items = sorted((
         (game, game_superclass),
@@ -58,8 +61,8 @@ def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;
         (native, object_class),
     ), key=lambda item: index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
-        class_index = index[class_name]
-        superclass_index = index[superclass]
+        class_index = type_index[class_name]
+        superclass_index = type_index[superclass]
         struct.pack_into(
             "<8I", dex, class_defs_off + i * 32,
             class_index, 1, superclass_index, 0, 0xffffffff, 0, 0, 0,
@@ -411,7 +414,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertIn('Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeInit', native_text)
             self.assertNotIn('org.libsdl.app', native_text)
 
-    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_super=False):
+    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
         module = importlib.util.module_from_spec(spec)
@@ -457,7 +460,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             # superclass relationship from DEX class_defs, not just string presence.
             game_super = ('Lorg/libsdl/app2012/SDLActivity;' if stale_gzdoom_super
                           else 'Lcom/oagin/gzdoom/sdl2012/SDLActivity;')
-            apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super)
+            stale_strings = ("org.libsdl.app2012.SDLActivity",) if stale_gzdoom_string else ()
+            apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super, stale_strings)
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
@@ -471,6 +475,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as error:
             self._run_combined_apk_verifier_fixture(stale_gzdoom_super=True)
         self.assertIn("GZDoom Game has the wrong direct SDL superclass", str(error.exception))
+
+    def test_combined_apk_verifier_rejects_old_reflective_sdl_class_string(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(stale_gzdoom_string=True)
+        self.assertIn("stale upstream org.libsdl.app2012 DEX string reference", str(error.exception))
 
     def test_combined_apk_verifier_rejects_tampered_engine_asset(self):
         with self.assertRaises(SystemExit) as error:
