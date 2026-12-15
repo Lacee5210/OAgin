@@ -11,17 +11,24 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8")
 
-    def test_bfg_bundle_is_packaged_but_not_exposed_as_a_playable_engine(self):
+    def test_bfg_bundle_is_registered_and_has_a_private_playable_launch_path(self):
         settings = self.read("settings.gradle")
         app = self.read("app/build.gradle")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         manifest = json.loads(self.read(
             "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
         ))
         self.assertIn("':doom3bfg-runtime'", settings)
         self.assertIn("implementation project(':doom3bfg-runtime')", app)
-        self.assertNotIn("Doom3Bfg", registry)
-        self.assertFalse(manifest["androidLaunchHostIntegrated"])
+        self.assertIn("new Doom3BfgRuntimeAdapter()", registry)
+        self.assertIn('games.add(game("doom3bfg", "DOOM 3 BFG Edition"', catalog)
+        self.assertIn("Doom3BfgRuntimeAdapter.initialize(getApplicationContext())", main)
+        self.assertIn("launchDoom3BfgProfile(launchGameId, launchProfileId)", main)
+        self.assertIn("adapter.launch(request)", main)
+        # Source manifests remain device-unverified; the package workflow promotes
+        # only the host/source attestations after restoring the immutable native bundle.
         self.assertFalse(manifest["androidDeviceSmokeTested"])
         self.assertEqual(
             set(manifest["nativeLibrariesExpected"]),
@@ -55,6 +62,64 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertNotIn("build_doom3bfg_android_arm64.sh", restore)
         self.assertIn("--prerelease --no-make-latest", workflow)
         self.assertIn("Quake 4 plus DOOM 3 BFG native-bundle preview", workflow)
+
+    def test_bfg_native_output_is_forwarded_from_the_isolated_process(self):
+        diagnostics = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/BfgDiagnostics.java"
+        )
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        self.assertIn("BfgDiagnostics.NativeOutputMonitor", activity)
+        self.assertIn('"stdout.txt"', diagnostics)
+        self.assertIn('"stderr.txt"', diagnostics)
+        self.assertIn('"BFG_NATIVE_STDOUT"', diagnostics)
+        self.assertIn('"BFG_NATIVE_STDERR"', diagnostics)
+        self.assertIn('new File(context.getFilesDir(), "oagin/runtime-staging")', diagnostics)
+        self.assertIn('new File(context.getCacheDir(), "oagin/runtime-staging")', diagnostics)
+        self.assertIn("HandlerThread", diagnostics)
+        self.assertIn("BFG_NATIVE_INITIALIZATION_RESULT", activity)
+        self.assertIn("BFG_NATIVE_THREAD_STARTED", activity)
+
+    def test_bfg_launch_stages_the_complete_base_tree_without_mixing_installations(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        plan = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgLaunchPlan.java")
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        self.assertIn('prefixBeforeDirectory(sourcePath, "base")', main)
+        self.assertIn('lowerSuffix.startsWith("base/")', main)
+        self.assertIn("detection.matchedFiles.size() != 1", main)
+        self.assertIn('"game-incoming/" + suffix', main)
+        self.assertIn('getOrCreatePersistentSessionDirectory(\n                        this, "doom3bfg"', main)
+        self.assertIn('Doom3BfgResourceInspector.validateBase(base)', plan)
+        self.assertIn('" +set fs_game base"', activity)
+        self.assertIn('new File(gameRoot, "base")', activity)
+
+    def test_bfg_manifest_promotion_runs_after_native_verification_before_gradle(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        manifest_script = self.read("scripts/prepare_doom3bfg_runtime_manifest.py")
+        status = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java")
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        native_gate = workflow.index("scripts/verify_doom3bfg_native.py")
+        promotion = workflow.index("scripts/prepare_doom3bfg_runtime_manifest.py")
+        gradle = workflow.index("Assemble combined ARM64 debug APK")
+        self.assertLess(native_gate, promotion)
+        self.assertLess(promotion, gradle)
+        self.assertIn("androidLaunchHostIntegrated", manifest_script)
+        self.assertIn('"touchControlsIntegrated": True', manifest_script)
+        self.assertIn('"gameDataInspectorIntegrated": True', manifest_script)
+        self.assertIn('"androidDeviceSmokeTested": False', manifest_script)
+        self.assertIn(
+            'if (manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
+            status,
+        )
+        self.assertNotIn(
+            'if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
+            status,
+        )
+        self.assertIn('manifest.get("androidLaunchHostIntegrated") is not True', verifier)
+        self.assertIn('manifest.get("commercialGameDataBundled") is not False', verifier)
 
     def test_bfg_java_host_uses_resolvable_keycode_and_android_api_types(self):
         activity = self.read(
