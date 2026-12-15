@@ -10,9 +10,9 @@
   "upstreamLicenseText": "MIT",
   "upstreamLicenseBlobSha": "f6149354edf503b7c70aae9e6b1c6a174029ef41",
   "upstreamLicenseApiSpdx": "NOASSERTION",
-  "licenseReviewRequired": true,
-  "licenseApprovedForVendoring": false,
-  "licenseReviewReason": "GitHub repository license metadata is NOASSERTION and the MIT LICENSE file contains an unrelated Mewgenics notice; resolve the provenance/licensing discrepancy before copying or redistributing upstream source.",
+  "licenseReviewRequired": false,
+  "licenseApprovedForVendoring": true,
+  "licenseReviewReason": "Pinned upstream LICENSE explicitly grants MIT rights to repository code. The final Mewgenics paragraph clarifies that Mewgenics code/data are excluded, not that the Outlast runtime code is excluded. Preserve MIT notice; audit Cargo/SDL dependencies separately.",
   "sourceTreeImported": false,
   "upstreamSdlSource": {
     "version": "2.32.10",
