@@ -28,7 +28,7 @@ def rewrite_text(text: str, old: str, new: str) -> str:
     text = re.sub(re.escape(old_jni_prefix) + r"(?=[A-Za-z0-9_])", lambda m: new_jni_prefix, text)
     # The OpenTouch SDL fork uses an "app2012" package suffix in this
     # macro. Match the app prefix even when digits/underscores follow it.
-    text = re.sub(r"(SDL_JAVA_PREFIX\s+)" + re.escape(old.replace(".", "_")) + r"(?=[A-Za-z0-9_]|$)",
+    text = re.sub(r"(SDL_JAVA_PREFIX\s+)" + re.escape(old.replace(".", "_")) + r"(?=[A-Za-z0-9_]|\\b)",
                   lambda m: m.group(1) + new.replace(".", "_"), text)
     # Java/Kotlin package and import spellings, JNI FindClass/descriptors, and
     # build-time source references. Include app-prefixed subpackages such as
