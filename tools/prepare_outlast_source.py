@@ -88,6 +88,13 @@ target_link_options(SDL2 PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,noexecstac
     include_anchor = "target_include_directories(main PRIVATE\n"
     if updated.count(include_anchor) != 1:
         raise ValueError("Pinned Outlast CMake include anchor changed")
+    offline_marker = "# OAGIN_OUTLAST_OFFLINE_COMPILE_DEFINITION_V1"
+    if offline_marker not in updated:
+        updated = updated.replace(
+            include_anchor,
+            offline_marker + "\ntarget_compile_definitions(main PRIVATE OAGIN_OUTLAST_OFFLINE=1)\n\n" + include_anchor,
+            1,
+        )
     return updated
 
 
