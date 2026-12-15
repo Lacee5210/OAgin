@@ -19,7 +19,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
         self.assertIn("versionCode 65", app)
-        self.assertIn("versionName '0.5.56'", app)
+        self.assertIn("versionName '0.5.57'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
