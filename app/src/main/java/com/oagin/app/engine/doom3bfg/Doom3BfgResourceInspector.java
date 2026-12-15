@@ -9,9 +9,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.HashSet;
 import java.util.Locale;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /** Bounded, read-only validator for the pinned DOOM 3 BFG .resources container format. */
@@ -74,7 +72,6 @@ public final class Doom3BfgResourceInspector {
             cursor += 4L;
             if (count < 0 || count > MAX_RESOURCE_ENTRIES) throw new IOException("BFG resource entry count is outside safety limits.");
             long remaining = tableEnd - cursor;
-            Set<String> names = new HashSet<>();
 
             for (int index = 0; index < count; index++) {
                 if (remaining < 4L) throw new IOException("Truncated BFG resource path-length field.");
@@ -88,17 +85,20 @@ public final class Doom3BfgResourceInspector {
                 input.readFully(raw);
                 cursor += pathLength;
                 remaining -= pathLength;
+                // The pinned RBDoom3BFG parser lowercases every path and
+                // deliberately indexes every record, including duplicate/case-only
+                // collisions. Keep validating each path, but do not reject a valid
+                // container merely because the engine's hash table has duplicate keys.
                 String path = normalizeResourcePath(raw);
-                if (!names.add(path)) throw new IOException("Duplicate or case-colliding BFG resource path: " + path);
 
                 int offset = input.readInt();
                 int length = input.readInt();
                 cursor += 8L;
                 remaining -= 8L;
-                if (offset < HEADER_SIZE || length < 0) throw new IOException("BFG resource payload has an invalid offset or length.");
+                if (offset < HEADER_SIZE || length < 0) throw new IOException("BFG resource payload has an invalid offset or length: " + path);
                 long end = (long) offset + (long) length;
-                if (end > fileSize) throw new IOException("BFG resource payload extends past end of file.");
-                if (offset > tableOffset || end > tableOffset) throw new IOException("BFG resource payload overlaps its directory table.");
+                if (end > fileSize) throw new IOException("BFG resource payload extends past end of file: " + path);
+                if (offset > tableOffset || end > tableOffset) throw new IOException("BFG resource payload overlaps its directory table: " + path);
             }
         }
     }
