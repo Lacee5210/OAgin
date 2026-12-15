@@ -1,3 +1,34 @@
+# OAgin 0.5.54 — device screenshot follow-up (source fixes; new APK pending)
+
+> **Current app version:** the published 0.5.54 candidate (versionCode 62) is not retroactively fixed by these source commits. A new APK must be packaged and tested before reporting either launch problem resolved.
+
+## 2026-12-15 — BFG resource-table compatibility and GZDoom SDL JNI correction
+
+### DOOM 3 BFG resource-table parser
+
+- The device reported `Duplicate or case-colliding BFG resource path: newfonts/microgrammadbolext/48.dat`.
+- Reviewed the pinned RBDoom3BFG 1.4.0 resource reader at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`. Its `idResourceContainer::Init` lowercases every table key and inserts every record into the hash index; the old duplicate-key rejection block is commented out. Lookup resolves the first matching entry. Duplicate and case-only-colliding records inside a valid `.resources` table are therefore accepted by the engine.
+- Removed only the app-side duplicate-table-key rejection. Retained UTF-8 validation, absolute/traversal/control-character rejection, table and count bounds, payload range checks, payload-before-table enforcement, symlink checks and staging size/file-count limits.
+- Added JVM regression tests for exact duplicate keys, case-only collisions and continued rejection of unsafe traversal paths. Source-filesystem collisions during import remain rejected separately; the change applies to records inside the binary `.resources` table.
+
+### GZDoom SDL Activity lookup
+
+- The device reported `Didn't find class "org.libsdl.app2012.SDLActivity"`.
+- Root cause: the existing import process relocated SDL package references in the OAgin audit copy at `gzdoom-runtime/src/main/jni`, but `build_gzdoom_native.sh` actually compiles the upstream tree at `third_party/GZDoom-Android-2026/doom/src/main/jni`. The resulting `libGZDM.so` could therefore retain the old JNI class lookup even while DEX correctly contained the relocated Java Activity.
+- Extended `tools/relocate_sdl_java_package.py` with additional native source roots, and changed `scripts/import_gzdoom_runtime.sh` to rewrite both the audit copy and the exact upstream NDK compiler tree. The importer now fails closed unless upstream `SDL_android.c` registers `com/oagin/gzdoom/sdl2012/SDLActivity` and no longer contains the legacy registration.
+- Added native ELF verification in `scripts/verify_gzdoom_runtime.sh` and final APK verification in `scripts/verify_oagin_arm64_apk.py`. Both require the relocated SDL Activity registration in the actual `libGZDM.so` and reject the stale class name. This supplements (does not replace) the existing DEX direct-superclass and raw-string checks.
+- Added `tests/test_gzdoom_sdl_namespace.py` to test rewriting of both native source roots and acceptance/rejection by the final native verifier.
+
+### Isolated build and packaging order
+
+- `.oagin-build-engine-matrix` now selects **only** `gzdoom` (revision 23). The per-engine workflow push filter includes this development branch.
+- The combined package workflow push filter is temporarily disabled for this branch so an APK cannot be assembled with the old GZDoom native artifact before the new isolated build succeeds.
+- Next gate: run the per-engine workflow with the `gzdoom` selection, verify its native ELF/JNI and 16 KB checks, then update only the `gzdoom` entry in `.oagin-engine-artifact-runs.json`. Keep the existing DOOM 3 BFG run #130 / `49367346653`, Quake 4 run #120 / `49219816681` and all other successful engine artifacts unchanged. Then re-enable the package workflow and package from the existing immutable artifacts; do not rebuild BFG, Quake 4 or any other engine.
+- **CI status:** no new GZDoom workflow run or APK package run has yet been confirmed for these commits. The source regression tests have been added but their CI result is pending.
+- **Device status:** install and test the newly packaged APK on the target phone. The existing 0.5.54 device screenshots remain evidence that the old candidate fails; DEX/ELF/package checks alone do not prove gameplay. Keep the runtime device-smoke-test flag false until launch is verified.
+
+---
+
 # OAgin 0.5.54 — BFG readiness and GZDoom class-loading fixes (development)\n\n> **Version:** versionCode 62 / versionName 0.5.54.  \n> **Branch:** `fix/game-library-bfg-nfsmw-catalog`; PR #14 remains draft.  \n> **Release state:** OAgin 0.5.54 BFG/GZDoom test APK successfully built and published as a non-latest prerelease by package workflow #528 / 49546451131. Python and package regression gates passed. Physical-device launch/gameplay testing remains pending.\n\n## Device feedback from OAgin 0.5.53\n\n- BFG is detected (`base/_common.resources`), but its diagnostic says: `Commercial DOOM 3 BFG game data must not be bundled.` Inspection found an inverted condition in `Doom3BfgRuntimeStatus`: a correct `commercialGameDataBundled=false` manifest value was treated as a blocker. OAgin 0.5.54 now blocks only when the flag is true or missing. JVM tests cover false / true / missing.\n- The phone still reports `Didn't find class org.libsdl.app2012.SDLActivity` when starting GZDoom, even though 0.5.53 package #508 passed the DEX direct-superclass check. The previous verifier only examined DEX type descriptors. OAgin 0.5.54 also scans raw DEX strings for dotted/slash legacy names and checks the final APK AndroidManifest with `aapt dump xmltree` for stale Activity declarations.\n- User screenshots show a BFG `base/` directory containing `_common.resources`, `_ordered.resources`, language-specific `_sound_pc*.resources` files and the `maps/`, `sound/`, `strings/`, `video/` directories. The app already detects the primary signature. Complete import and on-device launch still need to be retested after the corrected runtime gate is installed.\n\n## 0.5.54 change set\n\n- Fix the BFG retail-data flag polarity without bundling or changing user game content.\n- Add JVM and Python regression tests proving false allows user-owned game data, while true/missing metadata blocks.\n- Scan raw DEX bytes for reflective `org.libsdl.app2012` references, not just descriptors and superclass links.\n- Verify the actual APK AndroidManifest declares `com.msa.freedoom.Game` and does not declare the old SDLActivity.\n- Keep BFG full-base import, resource validation and rollback unchanged.\n- Keep all native engine build steps out of this package-only correction. Restore the existing BFG #130 and Quake 4 #120 artefacts and the remaining verified ARM64 runtime artefacts.\n\n## 0.5.54 CI and Release results
 
 - **Python regression #600 / 49546451210 — SUCCESS:** 383 tests passed, 2 optional OpenJK uploaded-archive tests skipped. Shell syntax checks passed.
