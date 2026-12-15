@@ -64,8 +64,13 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         host = self.read("scripts/verify_doom3bfg_android_host.py")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")
         nul_separator = r'b"\0"'
-        self.assertEqual(host.count(nul_separator), 2)
-        self.assertEqual(apk.count(nul_separator), 2)
+        host_hash_lines = [line for line in host.splitlines()
+                           if "digest.update(name.encode" in line or "digest.update(path.read_bytes" in line]
+        apk_hash_lines = [line for line in apk.splitlines() if "host_digest.update(" in line]
+        self.assertEqual(len(host_hash_lines), 2)
+        self.assertEqual(len(apk_hash_lines), 2)
+        self.assertTrue(all(nul_separator in line for line in host_hash_lines))
+        self.assertTrue(all(nul_separator in line for line in apk_hash_lines))
         self.assertIn("androidHostJavaSha256", apk)
         self.assertIn("host_digest.hexdigest() != host_hash", apk)
 
