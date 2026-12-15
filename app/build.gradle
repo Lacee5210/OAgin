@@ -76,6 +76,8 @@ dependencies {
     implementation project(':quake4-runtime')
     // BFG has an isolated Activity/JNI host; package verification and device smoke testing gate launch.
     implementation project(':doom3bfg-runtime')
+    // Outlast module currently contributes source/provenance metadata only; launch remains disabled.
+    implementation project(':outlast-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
