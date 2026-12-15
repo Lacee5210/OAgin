@@ -199,17 +199,24 @@ def verify_gzdoom_native_sdl_namespace(native_blob: bytes, source_name: str = "l
         b"org.libsdl.app2012.SDLActivity",
         b"org/libsdl/app2012/SDLAudioManager",
         b"org.libsdl.app2012.SDLAudioManager",
+        b"org_libsdl_app2012",
+        b"Java_org_libsdl_app2012_",
     )
     stale = [token.decode("ascii") for token in legacy_tokens if token in native_blob]
     if stale:
         fail(f"{source_name} contains stale upstream SDL JNI class lookup(s): " + ", ".join(stale))
-    expected = b"com/oagin/gzdoom/sdl2012/SDLActivity"
-    if expected not in native_blob:
+    expected = (
+        b"com/oagin/gzdoom/sdl2012/SDLActivity",
+        b"Java_com_oagin_gzdoom_sdl2012_",
+    )
+    missing = [token.decode("ascii") for token in expected if token not in native_blob]
+    if missing:
         fail(
-            f"{source_name} does not register the relocated GZDoom SDLActivity; "
-            "the NDK artifact may have been built from the unpatched upstream JNI tree."
+            f"{source_name} is missing relocated SDL JNI class/symbol token(s): "
+            + ", ".join(missing)
+            + ". The NDK artifact may have been built from the unpatched upstream JNI tree."
         )
-    print("PASS: GZDoom native SDL JNI resolves com.oagin.gzdoom.sdl2012.SDLActivity.")
+    print("PASS: GZDoom native SDL JNI class and symbols use the OAgin namespace.")
 
 
 def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
