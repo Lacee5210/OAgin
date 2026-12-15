@@ -144,8 +144,10 @@ public final class Doom3BfgResourceInspector {
             // "." and repeated separators, so do not treat those as traversal.
             // OpenFileReadFlags explicitly rejects ".." to prevent backing up
             // out of the game-data root; mirror that restriction here.
-            if (part.contains("..")) {
-                throw new IOException("BFG resource path contains a forbidden '..' marker "
+            String forbiddenMarker = part.contains("..") ? ".."
+                    : (part.contains("::") ? "::" : null);
+            if (forbiddenMarker != null) {
+                throw new IOException("BFG resource path contains a forbidden '" + forbiddenMarker + "' marker "
                         + "in component #" + index + " ('" + part + "'): '" + normalized + "'.");
             }
         }
