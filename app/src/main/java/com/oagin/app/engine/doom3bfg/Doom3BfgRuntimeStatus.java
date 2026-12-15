@@ -64,7 +64,7 @@ public final class Doom3BfgRuntimeStatus {
             if (!manifest.optBoolean("androidLaunchHostIntegrated", false)) blockers.add("The OAgin BFG Activity/JNI host has not passed the package integration gate.");
             if (!manifest.optBoolean("androidTouchControlsIntegrated", false)) blockers.add("The OAgin FPS touch-control bridge is not attested.");
             if (!manifest.optBoolean("gameDataInspectorIntegrated", false)) blockers.add("The BFG resource-container inspector is not attested.");
-            if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add("Commercial DOOM 3 BFG game data must not be bundled.");
+            if (isCommercialGameDataBundled(manifest)) blockers.add("This APK is marked as containing commercial DOOM 3 BFG game data; import your own game installation instead.");
             if (manifest.optBoolean("nativeBuildCompleted", false) != true) blockers.add("The DOOM 3 BFG ARM64 native build has not completed.");
             if (!manifest.optBoolean("native16kAligned", false)) blockers.add("BFG native libraries have not passed 16 KB ELF segment alignment checks.");
             if (!manifest.optBoolean("nativeSonameInventoryVerified", false)) blockers.add("BFG native SONAME and dependency closure has not been verified.");
@@ -98,6 +98,11 @@ public final class Doom3BfgRuntimeStatus {
             }
         }
         return new Doom3BfgRuntimeStatus(blockers, warnings, context.getApplicationInfo().nativeLibraryDir);
+    }
+
+    /** A false flag is correct: users import their own retail data into private storage. Missing metadata fails closed. */
+    public static boolean isCommercialGameDataBundled(JSONObject manifest) {
+        return manifest == null || manifest.optBoolean("commercialGameDataBundled", true);
     }
 
     public String summary() {
