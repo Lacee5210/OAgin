@@ -518,6 +518,10 @@ jobs:
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
 
+      - name: Verify and attest the DOOM 3 BFG Android host and game-data adapter
+        shell: bash
+        run: python3 scripts/verify_doom3bfg_android_host.py
+
 
       - name: Re-verify pinned GZDoom engine-only assets after native build
         shell: bash
