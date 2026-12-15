@@ -28,7 +28,7 @@
     "text": "MIT",
     "githubApiSpdx": "NOASSERTION",
     "reviewRequired": true,
-    "note": "The LICENSE text includes an unrelated final Mewgenics disclaimer. Do not vendor or redistribute upstream code until the owner clarifies the license metadata and notice."
+    "note": "README and LICENSE declare MIT, but GitHub repository license metadata is NOASSERTION and the LICENSE text ends with an unrelated Mewgenics notice. Do not vendor or redistribute upstream code until the owner clarifies the license metadata and notice."
   },
   "missingBuildInput": {
     "path": "third_party/SDL2-2.32.10-src",
@@ -38,7 +38,13 @@
     "archiveUrl": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz",
     "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
     "sizeBytes": 7630262,
-    "extractionDirectory": "third_party/SDL2-2.32.10-src"
+    "extractionDirectory": "third_party/SDL2-2.32.10-src",
+    "license": {
+      "file": "LICENSE.txt",
+      "license": "zlib",
+      "blobSha": "23abb73f2b67d1f5b5b9b4d6c949654d525173bb",
+      "noticeMustBePreserved": true
+    }
   },
   "buildContract": {
     "outputAbi": "arm64-v8a",
