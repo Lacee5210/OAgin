@@ -34,7 +34,11 @@
     "path": "third_party/SDL2-2.32.10-src",
     "referencedBy": "android/native/CMakeLists.txt",
     "presentAtPinnedCommit": false,
-    "action": "Fetch the exact SDL 2.32.10 release source, verify its official checksum, preserve its license and record the checksum before building."
+    "action": "Fetch the exact SDL 2.32.10 release source, verify its official checksum, preserve its license and record the checksum before building.",
+    "archiveUrl": "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz",
+    "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+    "sizeBytes": 7630262,
+    "extractionDirectory": "third_party/SDL2-2.32.10-src"
   },
   "buildContract": {
     "outputAbi": "arm64-v8a",
@@ -50,6 +54,12 @@
     ],
     "publicBuildMode": "clean-room lazy JIT only",
     "userBinaryAotModeAllowedInPublicPackage": false,
-    "arm64PageSizeVerificationRequired": true
+    "arm64PageSizeVerificationRequired": true,
+    "rustTarget": "aarch64-linux-android",
+    "buildOutputs": [
+      "libmain.so",
+      "libSDL2.so"
+    ],
+    "publicBuildCommand": "cargo build --release --target aarch64-linux-android --lib; CMake/Ninja Android arm64-v8a"
   }
 }
