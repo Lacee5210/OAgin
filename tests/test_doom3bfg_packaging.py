@@ -75,6 +75,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("stillRejectsUnsafeResourcePathComponents", junit)
         self.assertIn("Invalid BFG resource record #", inspector)
         self.assertIn("forbidden '..' marker", inspector)
+        self.assertIn("forbidden '::' marker", inspector)
         self.assertIn("Symbolic links are not allowed in BFG game data", inspector)
         self.assertIn("MAX_RESOURCE_ENTRIES", inspector)
         self.assertIn("MAX_TABLE_BYTES", inspector)
