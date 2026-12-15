@@ -47,7 +47,8 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - [x] Relocate Q3E JNI export names and SDL Java lookup package paths to OAgin namespaces in the pinned-source preparation step.
 - [x] Add source checks for the pinned commit, SDL static linkage/export, OpenAL/Oboe static linkage and OAgin JNI namespace.
 - [x] Copy LICENSE.md, LICENSE_EXCEPTIONS.md and README.md into the BFG Android asset tree and checksum those assets in the manifest.
-- [x] Keep BFG excluded from EngineRegistry and keep androidLaunchHostIntegrated / androidDeviceSmokeTested false until downstream gates pass.
+- [x] Register BFG in EngineRegistry as a metadata-only EngineDescriptor and add its base/_common.resources discovery signature; the adapter remains non-bundled so no Play action is exposed.
+- [x] Keep androidLaunchHostIntegrated / androidDeviceSmokeTested false until the launch/data and device gates pass.
 
 ## CI findings and corrections
 
@@ -81,6 +82,14 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - The package workflow now cleans only upstream source/staging directories after their last use and before Gradle; it enforces a 4 GiB free-space floor and invokes Gradle with `--no-build-cache`. Android SDK/NDK, Gradle dependency caches, native runtime payloads, and all per-engine CMake/Ninja caches remain intact.
 - Neither Quake 4 #120 nor BFG #130 is rebuilt during the retry. Once packaging passes, the remaining mandatory gates are APK/DEX, native hash inventory, 16 KB ZIP alignment and Release upload.
 
+
+
+### 2026-12-15 catalogue visibility correction
+
+- The combined package run [#455 / 49481364713](https://github.com/Lacee5210/OAgin/actions/runs/49481364713) passed the final BFG DEX host check: the OAgin-namespaced Activity/JNI/SDL host classes are present and stale Q3E DEX classes are absent. It also restored and verified the previously published BFG ARM64 native Release #130; it did not compile BFG again.
+- BFG still has not passed the complete retail-data staging contract or real target-device launch test. The app manifest correctly remains androidLaunchHostIntegrated=false / androidDeviceSmokeTested=false.
+- OAgin now registers doom3bfg as a catalogue-only EngineDescriptor and recognizes base/_common.resources. This makes a candidate installation visible in Game Library and diagnostics while keeping isRuntimeBundled() false and withholding the Play action. It is not a playable-engine enablement.
+- Regression coverage now checks both candidate detection and the non-playable runtime gate. The standalone resource-format parser and complete base/ staging requirements remain separate launch gates.
 
 ## Native verification record
 
