@@ -61,6 +61,21 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("RESOURCE_FILE_MAGIC = 0xD000000D", inspector)
         self.assertIn("MAX_BFG_TOTAL_BYTES", stager)
 
+    def test_bfg_resource_table_accepts_duplicate_keys_but_keeps_path_safety(self):
+        inspector = self.read(
+            "app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgResourceInspector.java"
+        )
+        junit = self.read(
+            "app/src/test/java/com/oagin/app/engine/doom3bfg/Doom3BfgLaunchPlanTest.java"
+        )
+        self.assertNotIn("Duplicate or case-colliding BFG resource path", inspector)
+        self.assertIn("acceptsDuplicateResourcePathsKeptByThePinnedEngineIndex", junit)
+        self.assertIn("acceptsCaseOnlyResourcePathCollisionsKeptByThePinnedEngineIndex", junit)
+        self.assertIn("stillRejectsUnsafeResourcePathComponents", junit)
+        self.assertIn("Symbolic links are not allowed in BFG game data", inspector)
+        self.assertIn("MAX_RESOURCE_ENTRIES", inspector)
+        self.assertIn("MAX_TABLE_BYTES", inspector)
+
     def test_bfg_package_host_gate_runs_after_native_matrix_and_attestation(self):
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         verify = self.read("scripts/verify_doom3bfg_android_host.py")
