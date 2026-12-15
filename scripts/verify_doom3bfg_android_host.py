@@ -115,6 +115,9 @@ def main() -> int:
         require(activity, fragment, "BFG Activity lifecycle")
     require(activity, "OaginTouchControlsView", "BFG touch-control bridge")
     require(activity, "new EngineInputSink()", "BFG touch-control input sink")
+    touch_source = read(ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+    require(touch_source, "public class OaginTouchControlsView", "shared OAgin touch-control implementation")
+    require(touch_source, "interface InputSink", "shared OAgin touch input contract")
     require(activity, "nativeLibraryDir", "BFG extracted native-library lookup")
 
     require(jni, "System.loadLibrary(\"q3eloader\")", "BFG JNI loader")
