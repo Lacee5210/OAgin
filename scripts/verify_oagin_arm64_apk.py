@@ -285,6 +285,15 @@ def main() -> int:
                 fail(f"{engine} manifest does not attest {field}=true")
         if manifest.get("nativeBuildAbi") != "arm64-v8a":
             fail(f"{engine} manifest does not attest arm64-v8a")
+        if engine == "DOOM 3 BFG (native bundle only)":
+            for field in ("androidLaunchHostIntegrated", "touchControlsIntegrated",
+                          "gameDataInspectorIntegrated", "q3eJniNamespaceRelocated"):
+                if manifest.get(field) is not True:
+                    fail(f"DOOM 3 BFG manifest does not attest {field}=true")
+            if manifest.get("q3eJniPackage") != "com.oagin.doom3bfg.runtime":
+                fail("DOOM 3 BFG manifest does not attest the OAgin Q3E JNI package.")
+            if manifest.get("commercialGameDataBundled") is not False:
+                fail("DOOM 3 BFG APK must not contain commercial game data.")
         expected = manifest.get("nativeLibrariesExpected")
         packaged = manifest.get("nativeLibrariesPackaged")
         if not isinstance(expected, list) or not expected or sorted(expected) != sorted(packaged or []):
@@ -357,6 +366,7 @@ def main() -> int:
             verify_quake4_dex_hierarchy(dex_blobs)
         if "DOOM 3 BFG (native bundle only)" in manifests:
             verify_doom3bfg_dex_hierarchy(dex_blobs)
+            print("PASS: DOOM 3 BFG Activity/JNI host is package-attested; device gameplay remains a separate smoke-test gate.")
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
