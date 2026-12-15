@@ -24,3 +24,12 @@
 - BFG: import the complete user-owned `base/` directory, confirm the Game Library offers the launch action, start the game, and verify renderer/audio/touch/keyboard/pause/resume/save-load.
 - GZDoom: launch the same game profile that previously produced `Didn't find class org.libsdl.app2012.SDLActivity`; capture `GZDOOM_ACTIVITY_PREFLIGHT` and `oagin.log` if it still fails.
 - Keep both device-smoke attestations false until the real phone test is recorded.
+
+## 2026-12-15 CI / APK result
+
+- Python regression run #600: 383 passed, 2 optional OpenJK source-archive tests skipped.
+- Android package-only run #528: SUCCESS. BFG host/data verifier, Gradle BFG launch-plan tests, 13/13 ARM64 native artefact matrix, DEX class hierarchy and raw-string scan, merged AndroidManifest SDL check and 16 KB APK checks all passed.
+- Test Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.54-49546451131
+- APK: `OAgin-v0.5.54-Android-ARM64-debug.apk`; SHA-256: `5f5e75bd803794be9de082fe97769e79cbbd7be42c64b4820460c45c193e1a32`.
+- Quake 4 #120 and BFG #130 native bundles and the other engine artefacts were restored from their immutable Releases; no engine was rebuilt.
+- Real-device BFG import/gameplay and GZDoom startup are still pending. This is a non-latest prerelease, not stable.
