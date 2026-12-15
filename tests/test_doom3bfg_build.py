@@ -66,17 +66,31 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             build_job,
         )
 
-    def test_app_packages_verified_bfg_native_bundle_without_exposing_a_launch_entry(self):
+    def test_bfg_runtime_adapter_is_registered_but_package_readiness_remains_fail_closed(self):
         import json
         app_gradle = self.read("app/build.gradle")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeAdapter.java")
         manifest = json.loads(self.read(
             "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
         ))
         self.assertIn("implementation project(':doom3bfg-runtime')", app_gradle)
-        self.assertNotIn("Doom3Bfg", registry)
+        self.assertIn("new Doom3BfgRuntimeAdapter()", registry)
+        self.assertIn("Doom3BfgRuntimeStatus.inspect(applicationContext)", adapter)
         self.assertFalse(manifest["androidLaunchHostIntegrated"])
+        self.assertFalse(manifest["androidTouchControlsIntegrated"])
+        self.assertFalse(manifest["gameDataInspectorIntegrated"])
         self.assertFalse(manifest["androidDeviceSmokeTested"])
+
+    def test_bfg_host_and_game_data_verifier_is_a_package_only_gate(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        verifier = self.read("scripts/verify_doom3bfg_android_host.py")
+        self.assertIn("scripts/verify_doom3bfg_android_host.py", workflow)
+        self.assertIn("Doom3BfgGameDataStager.importBase", verifier)
+        self.assertIn("androidLaunchHostIntegrated", verifier)
+        self.assertIn("androidTouchControlsIntegrated", verifier)
+        self.assertIn("gameDataInspectorIntegrated", verifier)
+        self.assertIn("androidDeviceSmokeTested", verifier)
 
     def test_verified_package_workflow_restores_bfg_without_rebuilding_other_engines(self):
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
