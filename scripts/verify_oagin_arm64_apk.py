@@ -192,6 +192,26 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
+def verify_gzdoom_native_sdl_namespace(native_blob: bytes, source_name: str = "libGZDM.so") -> None:
+    """Require SDL JNI registration to target the relocated Activity packaged in DEX."""
+    legacy_tokens = (
+        b"org/libsdl/app2012/SDLActivity",
+        b"org.libsdl.app2012.SDLActivity",
+        b"org/libsdl/app2012/SDLAudioManager",
+        b"org.libsdl.app2012.SDLAudioManager",
+    )
+    stale = [token.decode("ascii") for token in legacy_tokens if token in native_blob]
+    if stale:
+        fail(f"{source_name} contains stale upstream SDL JNI class lookup(s): " + ", ".join(stale))
+    expected = b"com/oagin/gzdoom/sdl2012/SDLActivity"
+    if expected not in native_blob:
+        fail(
+            f"{source_name} does not register the relocated GZDoom SDLActivity; "
+            "the NDK artifact may have been built from the unpatched upstream JNI tree."
+        )
+    print("PASS: GZDoom native SDL JNI resolves com.oagin.gzdoom.sdl2012.SDLActivity.")
+
+
 def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     activity = "Lcom/oagin/quake4/Quake4Activity;"
     sdl_activity = "Lcom/oagin/quake4/sdl/SDLActivity;"
@@ -384,6 +404,10 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        gzdoom_sdl_elf = "lib/arm64-v8a/libGZDM.so"
+        if gzdoom_sdl_elf not in names:
+            fail("APK is missing libGZDM.so, which owns the GZDoom SDL JNI registration.")
+        verify_gzdoom_native_sdl_namespace(archive.read(gzdoom_sdl_elf), gzdoom_sdl_elf)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
         if "DOOM 3 BFG" in manifests:
