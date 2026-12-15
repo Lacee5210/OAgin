@@ -79,12 +79,12 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
     def test_sdl_java_prefix_macro_supports_plain_and_app2012_packages(self):
         rewrite_text = runpy.run_path(str(RELOCATOR))["rewrite_text"]
         plain = rewrite_text(
-            "#define SDL_JAVA_PREFIX org_libsdl_app\\n",
+            "#define SDL_JAVA_PREFIX org_libsdl_app" + chr(10),
             "org.libsdl.app",
             "com.oagin.dhewm3.sdl",
         )
         opentouch = rewrite_text(
-            "#define SDL_JAVA_PREFIX org_libsdl_app2012\\n",
+            "#define SDL_JAVA_PREFIX org_libsdl_app2012" + chr(10),
             "org.libsdl.app",
             "com.oagin.gzdoom.sdl",
         )
