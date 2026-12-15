@@ -330,8 +330,8 @@ def main() -> int:
                 host_path = ROOT / "doom3bfg-runtime" / relative_host_path
                 if not host_path.is_file():
                     fail(f"DOOM 3 BFG host source is missing: {relative_host_path}")
-                host_digest.update(relative_host_path.encode("utf-8") + b"\\0")
-                host_digest.update(host_path.read_bytes() + b"\\0")
+                host_digest.update(relative_host_path.encode("utf-8") + b"\0")
+                host_digest.update(host_path.read_bytes() + b"\0")
             if host_digest.hexdigest() != host_hash:
                 fail("DOOM 3 BFG host source SHA-256 differs from its manifest")
             manifest_asset = "assets/doom3bfg/oagin-doom3bfg-runtime.json"
