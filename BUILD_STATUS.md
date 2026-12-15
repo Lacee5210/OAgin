@@ -4,6 +4,17 @@
 > **Development branch:** fix/game-library-bfg-nfsmw-catalog (target: main).  
 > **Release state:** source changes and documentation are committed; the branch regression and package-only workflows are the remaining CI checks. This is not yet a published APK.
 
+
+## 2026-12-15 — 0.5.52 package candidate successfully published
+
+- **Package-only workflow #460 / 49518021504 — SUCCESS:** [workflow run](https://github.com/Lacee5210/OAgin/actions/runs/49518021504). The artifact-selection job restored the existing immutable per-engine Releases. The packaging job then passed source regression, 13-engine ARM64 artifact/hash verification, Gradle unit tests and APK assembly, merged DEX host checks, the 16 KB APK verification step, and Release upload. It did not rebuild Quake 4, BFG or the other engine libraries.
+- **Published test candidate:** [OAgin 0.5.52 catalogue correction](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504). APK: `OAgin-v0.5.52-Android-ARM64-debug.apk` (1,004,593,887 bytes). SHA-256: `127da01f347c7269f3576dbc76fc499ef337803a9596c133497a8e7103e1a5d5`. Matching `.sha256` sidecar is included in the Release.
+- Python regression workflow #490 / 49518162296 passed 376 tests with 2 skips. Package workflow's own clean-source regression gate also passed.
+- Final DEX verification passed: GZDoom Game directly extends the relocated OAgin SDLActivity; Quake4Activity extends its isolated SDL3 host; BFG Activity/JNI/SDL host classes are present in the OAgin namespace and stale Q3E DEX classes are absent.
+- Final APK contains 57 declared ARM64 native libraries with matching attested SHA-256 manifests; no non-ARM64 or undeclared native library was packaged. The 16 KB APK verification stage completed successfully.
+- BFG is still catalogue-only: DEX/host and native package verification does not complete the retail-data staging contract or the physical-device launch test. NFS MW is also a detection placeholder only; there is no integrated NFS runtime.
+- This is a prerelease test candidate, not latest stable. The repository's `/releases/latest` endpoint still reports `v0.5.51`; the candidate remains attached to draft PR #14 until code review and device validation are complete.
+
 ## Current findings
 
 - **GZDoom SDLActivity report:** a device screenshot showed a lookup for the original org.libsdl.app2012.SDLActivity class. Main-branch combined package run [#455 / 49481364713](https://github.com/Lacee5210/OAgin/actions/runs/49481364713) passed DEX verification that com.msa.freedoom.Game directly extends the relocated OAgin SDLActivity and no stale upstream app2012 DEX references remain. It also passed the GZDoom native library/hash checks. This is APK static verification only; the screenshot does not contain an installed version/hash and a device gameplay launch remains unconfirmed. See [GZDoom Android integration](docs/GZDOOM_ANDROID_INTEGRATION.md).
