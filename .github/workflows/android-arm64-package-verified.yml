@@ -672,8 +672,8 @@ jobs:
           python3 scripts/publish_github_release.py \
             --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
-            --tag "oagin-apk-rc-0.5.55-${GITHUB_RUN_ID}" \
-            --name "OAgin 0.5.55 BFG resource and GZDoom SDL JNI fixes (run ${GITHUB_RUN_ID})" \
+            --tag "oagin-apk-rc-${{ steps.release_asset.outputs.version_name }}-${GITHUB_RUN_ID}" \
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }} BFG resource and GZDoom fixes (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
       - name: Publish Quake 4 plus DOOM 3 BFG native-bundle preview
