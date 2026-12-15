@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "engine": "outlast",
+  "displayName": "Outlast / Outlast: Whistleblower",
+  "runtimeState": "source-prepared",
+  "upstreamRepository": "https://github.com/zwaetschge/outlast-android",
+  "upstreamCommit": "92f2795cac9b265b83dd58441b2623380ec7436d",
+  "upstreamVersion": "0.1.3",
+  "upstreamLicenseFile": "LICENSE",
+  "upstreamLicenseText": "MIT",
+  "upstreamLicenseBlobSha": "f6149354edf503b7c70aae9e6b1c6a174029ef41",
+  "upstreamLicenseApiSpdx": "NOASSERTION",
+  "licenseReviewRequired": true,
+  "licenseApprovedForVendoring": false,
+  "licenseReviewReason": "GitHub repository license metadata is NOASSERTION and the MIT LICENSE file contains an unrelated Mewgenics notice; resolve the provenance/licensing discrepancy before copying or redistributing upstream source.",
+  "sourceTreeImported": false,
+  "upstreamSdlSource": {
+    "version": "2.32.10",
+    "expectedPath": "third_party/SDL2-2.32.10-src",
+    "trackedInPinnedCommit": false,
+    "archiveUrl": "https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10",
+    "sha256": ""
+  },
+  "inputExecutable": {
+    "path": "Binaries/Linux/OLGame.x86_64",
+    "format": "ELF64 little-endian EM_X86_64",
+    "gameEngine": "Unreal Engine 3",
+    "requiredDirectories": [
+      "Engine/",
+      "OLGame/"
+    ]
+  },
+  "architecture": {
+    "guest": "x86_64-linux-gnu",
+    "host": "arm64-v8a",
+    "execution": "Cranelift ARM64 lazy JIT",
+    "alternativeAot": "self-build from the user's own Linux OLGame.x86_64; must not be embedded in public OAgin APK"
+  },
+  "android": {
+    "minSdk": 29,
+    "compileSdkUpstream": 35,
+    "targetSdkUpstream": 35,
+    "compileSdkOagin": 36,
+    "ndkVersionRequired": "27.3.13750724",
+    "javaVersion": 17,
+    "abi": "arm64-v8a",
+    "androidNativeHeapPointerTagging": false,
+    "separateGameProcess": true,
+    "renderer": "OpenGL ES 3.2 bridge from desktop OpenGL 3.2",
+    "upstreamActivity": "ch.plum.outlast.OutlastActivity",
+    "upstreamSdlPackage": "org.libsdl.app",
+    "oaginSdlPackage": "com.oagin.outlast.sdl",
+    "oaginGamePackage": "com.oagin.outlast"
+  },
+  "nativeLibrariesExpected": [
+    "libmain.so",
+    "libSDL2.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "nativeBuildCompleted": false,
+  "nativeBuildAbi": "",
+  "nativeBuildNdkVersion": "",
+  "native16kAligned": false,
+  "androidHostIntegrated": false,
+  "gameDataInspectorIntegrated": false,
+  "touchControlsIntegrated": false,
+  "androidDeviceSmokeTested": false,
+  "commercialGameDataBundled": false,
+  "networkingSupported": false,
+  "multiplayerSupported": false,
+  "supportedGames": [
+    "outlast",
+    "outlast-whistleblower"
+  ],
+  "gameDataProfiles": {
+    "outlast": {
+      "requiredMarkers": [
+        "Binaries/Linux/OLGame.x86_64",
+        "Engine/",
+        "OLGame/"
+      ],
+      "completeInstallRequired": true
+    },
+    "outlast-whistleblower": {
+      "baseProfileRequired": "outlast",
+      "dlcDepot": 238325,
+      "dlcPath": "OLGame/CookedLinuxDLC/",
+      "detectionMarker": "OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk",
+      "completeDlcTreeRequired": true,
+      "launchActivationVerified": false
+    }
+  },
+  "userGameDataBundled": false
+}
