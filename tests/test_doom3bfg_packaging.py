@@ -25,6 +25,8 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("new Doom3BfgRuntimeAdapter()", registry)
         self.assertIn('games.add(game("doom3bfg", "DOOM 3 BFG Edition"', catalog)
         self.assertIn("Doom3BfgRuntimeAdapter.initialize(getApplicationContext())", main)
+        self.assertIn("import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;", main)
+        self.assertGreaterEqual(main.count("Doom3BfgRuntimeStatus runtimeStatus"), 2)
         self.assertIn("launchDoom3BfgProfile(launchGameId, launchProfileId)", main)
         self.assertIn("adapter.launch(request)", main)
         # Source manifests remain device-unverified; the package workflow promotes
