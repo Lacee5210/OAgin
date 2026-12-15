@@ -89,7 +89,13 @@ public final class Doom3BfgResourceInspector {
                 // deliberately indexes every record, including duplicate/case-only
                 // collisions. Keep validating each path, but do not reject a valid
                 // container merely because the engine's hash table has duplicate keys.
-                String path = normalizeResourcePath(raw);
+                final String path;
+                try {
+                    path = normalizeResourcePath(raw);
+                } catch (IOException invalidPath) {
+                    throw new IOException("Invalid BFG resource record #" + index + " in "
+                            + file.getName() + ": " + invalidPath.getMessage(), invalidPath);
+                }
 
                 int offset = input.readInt();
                 int length = input.readInt();
@@ -131,8 +137,17 @@ public final class Doom3BfgResourceInspector {
             if (character < 0x20 || character == 0x7f) throw new IOException("BFG resource path contains a control character.");
         }
         String[] parts = normalized.split("/", -1);
-        for (String part : parts) {
-            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) throw new IOException("BFG resource path contains an unsafe component.");
+        for (int index = 0; index < parts.length; index++) {
+            String part = parts[index];
+            // RBDoom3BFG keeps resource-table names as hash keys: Init only
+            // converts backslashes and lowercases them. Its filesystem accepts
+            // "." and repeated separators, so do not treat those as traversal.
+            // OpenFileReadFlags explicitly rejects ".." to prevent backing up
+            // out of the game-data root; mirror that restriction here.
+            if (part.contains("..")) {
+                throw new IOException("BFG resource path contains a forbidden '..' marker "
+                        + "in component #" + index + " ('" + part + "'): '" + normalized + "'.");
+            }
         }
         return normalized.toLowerCase(Locale.ROOT);
     }
