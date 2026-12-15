@@ -15,6 +15,7 @@ import com.oagin.app.engine.ioquake3.Ioquake3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 
 /** Single source of truth for engine metadata and their package-format capabilities. */
 public final class EngineRegistry {
@@ -38,11 +39,8 @@ public final class EngineRegistry {
         add(map, new Ioquake3RuntimeAdapter());
         add(map, new Dhewm3RuntimeAdapter());
         add(map, new Quake4RuntimeAdapter());
-        // The native bundle is present in the APK, but the BFG launch/data contract is not device-verified.
-        add(map, new EngineDescriptor("doom3bfg", "DOOM 3 BFG Edition (catalogue only)",
-                new String[]{"doom3bfg"}, new String[0], "GPL-3.0",
-                "https://github.com/glKarin/com.n0n3m4.diii4a", 29,
-                "ARM64 native libraries are packaged and verified; runtime activation, complete game-data staging and device launch validation remain pending."));
+        // Dedicated BFG adapter: runtime readiness remains controlled by the package manifest and extracted ARM64 files.
+        add(map, new Doom3BfgRuntimeAdapter());
         // This is a metadata-only candidate; the upstream PC executable hash and Black Edition compatibility must be verified locally.
         add(map, new EngineDescriptor("nfsmw", "Need for Speed: Most Wanted (2005) PC / Black Edition (catalogue only)",
                 new String[]{"nfsmw2005"}, new String[0], "Upstream and dependency license audit required",
