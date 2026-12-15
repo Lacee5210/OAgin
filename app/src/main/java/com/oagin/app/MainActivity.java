@@ -1788,6 +1788,118 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void launchDoom3BfgProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !"doom3bfg".equals(game.id)
+                || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected DOOM 3 BFG profile is no longer available.");
+            return;
+        }
+        EngineAdapter candidate = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(candidate instanceof Doom3BfgRuntimeAdapter)) {
+            toast("This profile is not assigned to the DOOM 3 BFG Android runtime.");
+            return;
+        }
+        Doom3BfgRuntimeAdapter adapter = (Doom3BfgRuntimeAdapter) candidate;
+        Doom3BfgRuntimeStatus runtimeStatus = adapter.status();
+        if (!runtimeStatus.ready) {
+            toast("DOOM 3 BFG runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External DOOM 3 BFG mods are disabled until BFG filesystem/mod support is verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No BFG base/_common.resources signature was detected. Import the complete BFG base/ directory and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry marker = findMatchedGameFile(detection);
+        if (marker == null || marker.uri == null) {
+            toast("The detected BFG _common.resources file cannot be opened. Reconnect or re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(marker.relativePath, marker.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
+        if (sourcePrefix == null) {
+            toast("The BFG _common.resources marker must be directly inside the selected base/ directory.");
+            return;
+        }
+
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            if (!suffix.regionMatches(true, 0, "base/", 0, 5)) continue;
+            String key = suffix.toLowerCase(java.util.Locale.ROOT);
+            if (entry.uri == null) {
+                toast("A BFG base file cannot be opened: " + suffix);
+                return;
+            }
+            if (found.put(key, entry) != null) {
+                toast("Duplicate or case-colliding BFG base file detected: " + suffix);
+                return;
+            }
+        }
+        if (!found.containsKey("base/_common.resources")) {
+            toast("The selected BFG installation is missing base/_common.resources.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (java.util.Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
+            StorageRepository.FileEntry entry = item.getValue();
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            String suffix = relative.substring(sourcePrefix.length());
+            stageEntries.add(new StorageRepository.FileEntry(entry.name,
+                    "game-incoming-next/" + suffix, entry.uri, false));
+        }
+
+        toast("Importing and validating the complete DOOM 3 BFG base/ directory…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "doom3bfg", game.id, profileId);
+                com.oagin.app.storage.FileStager.StageResult staged =
+                        Doom3BfgGameDataStager.importBase(this, session, stageEntries);
+                java.io.File incoming = new java.io.File(session, Doom3BfgGameDataStager.INCOMING_DIRECTORY);
+                java.io.File primary = new java.io.File(incoming, "base/_common.resources");
+                EngineLaunchRequest request = new EngineLaunchRequest("doom3bfg", game.id, incoming,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("BFG_GAME_DATA_IMPORT_COMPLETE", "files=" + staged.files.size()
+                        + " bytes=" + staged.totalBytes + " profile=" + profileId);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=doom3bfg gameId=doom3bfg"
+                        + " profile=" + request.profileName + " baseFiles=" + staged.files.size());
+            } catch (Exception e) {
+                Log.e("OAgin.Launch", "BFG game-data staging, validation or Android Activity hand-off failed", e);
+                failure = safeError(e.getMessage());
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "DOOM 3 BFG Activity request accepted; native startup/gameplay remains unconfirmed until device validation.");
+                    toast("DOOM 3 BFG launch request accepted. Check OAgin/Logs/oagin.log if the engine does not reach its menu.");
+                } else {
+                    showLaunchFailureDialog("DOOM 3 BFG", launchFailure);
+                }
+            });
+        });
+    }
+
     private void launchQuakeSpasmProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
