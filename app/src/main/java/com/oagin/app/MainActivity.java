@@ -63,6 +63,7 @@ import com.oagin.app.engine.dhewm3.Dhewm3RuntimeStatus;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
@@ -162,6 +163,7 @@ public class MainActivity extends Activity {
         Dhewm3RuntimeAdapter.initialize(getApplicationContext());
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
+        Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
         buildShell();
