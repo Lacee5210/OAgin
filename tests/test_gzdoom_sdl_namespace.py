@@ -24,27 +24,27 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
             for native_root in (native_copy, active_native):
                 (native_root / "SDL_android.c").parent.mkdir(parents=True, exist_ok=True)
                 (native_root / "SDL_android.c").write_text(
-                    f'#define SDL_JAVA_PREFIX org_libsdl_app2012\\n'
-                    f'register_methods(env, "{OLD_ACTIVITY}", methods, count);\\n',
+                    f'#define SDL_JAVA_PREFIX org_libsdl_app2012\n'
+                    f'register_methods(env, "{OLD_ACTIVITY}", methods, count);\n',
                     encoding="utf-8",
                 )
 
             native_java = java_root / "org" / "libsdl" / "app"
             native_java.mkdir(parents=True)
             (native_java / "NativeLib.java").write_text(
-                "package org.libsdl.app;\\npublic class NativeLib {}\\n",
+                "package org.libsdl.app;\npublic class NativeLib {}\n",
                 encoding="utf-8",
             )
             activity_java = java_root / "org" / "libsdl" / "app2012"
             activity_java.mkdir(parents=True)
             (activity_java / "SDLActivity.java").write_text(
-                "package org.libsdl.app2012;\\npublic class SDLActivity {}\\n",
+                "package org.libsdl.app2012;\npublic class SDLActivity {}\n",
                 encoding="utf-8",
             )
             game_java = java_root / "com" / "msa" / "freedoom"
             game_java.mkdir(parents=True)
             (game_java / "Game.kt").write_text(
-                "import org.libsdl.app2012.SDLActivity\\nclass Game : SDLActivity()\\n",
+                "import org.libsdl.app2012.SDLActivity\nclass Game : SDLActivity()\n",
                 encoding="utf-8",
             )
 
