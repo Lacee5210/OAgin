@@ -73,3 +73,7 @@ Until all required gates pass, the `nfsmw` engine remains catalogue-only and can
 ## Legal and asset boundary
 
 Need for Speed and its game data are commercial EA properties. OAgin must not bundle the original PC executable, game content, sound banks, videos, server files, generated translations or other user-owned game assets. A release must include the applicable upstream and dependency license notices, and must not imply EA endorsement.
+
+## 2026-12-15 catalogue candidate package
+
+The OAgin 0.5.52 test candidate [oagin-apk-rc-0.5.52-49518021504](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504) was published after the regression and combined APK packaging workflow passed. Its Game Library contains the `nfsmw2005` detection signature for `Speed.exe` and routes it to a metadata-only descriptor. This only confirms visibility/discovery; there is still no NFS source integration, native artifact or Play action in OAgin.
