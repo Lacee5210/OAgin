@@ -53,6 +53,8 @@ ndk;28.2.13676358
 
 The two NDK packages are roughly 650–725 MB each. Keep several GB free for their extracted trees and native build output. The bootstrap script does not silently accept SDK licenses.
 
+The main-branch APK packaging workflow also has a self-recovery path: when the runner has no executable `cmdline-tools/latest/bin/sdkmanager`, it downloads the same pinned `15859902` Linux archive from Google and verifies SHA-256 `4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583` before extraction. It then uses `sdkmanager` to restore the required package set. This does not bypass Android SDK license acceptance; the workflow explicitly accepts licenses before package installation.
+
 ## Verify the environment
 
 ```bash

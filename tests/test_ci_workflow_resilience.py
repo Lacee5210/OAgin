@@ -47,6 +47,12 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('cmdline-tools/latest/bin/sdkmanager', sdk_step)
         self.assertIn('echo "Selected Android SDK root: $SDK_ROOT"', sdk_step)
         self.assertIn('ERROR: Android SDK command-line tools were not found', sdk_step)
+        self.assertIn('commandlinetools-linux-15859902_latest.zip', sdk_step)
+        self.assertIn('https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip', sdk_step)
+        self.assertIn('4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583', sdk_step)
+        self.assertIn('sha256sum --check -', sdk_step)
+        self.assertIn('curl --fail --location --retry 3', sdk_step)
+        self.assertIn('unzip -q', sdk_step)
     def test_android_packaging_reclaims_only_package_scratch_and_disables_gradle_output_cache(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         cleanup = (ROOT / "scripts/cleanup_arm64_packaging_workspace.py").read_text(encoding="utf-8")

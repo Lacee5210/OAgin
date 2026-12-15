@@ -298,8 +298,8 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          # Match the SDK root discovery already used by the isolated engine
-          # workflow. A stale/empty ~/Android/Sdk must not hide a valid system SDK.
+          # Match the isolated-engine SDK roots, but recover automatically if
+          # the self-hosted runner has lost its Android SDK installation.
           SDK_ROOT=""
           SDKMANAGER=""
           SDK_CANDIDATES=(
@@ -318,16 +318,27 @@ jobs:
             fi
           done
           if [[ -z "$SDK_ROOT" ]]; then
-            echo "ERROR: Android SDK command-line tools were not found in any supported SDK root." >&2
-            for candidate in "${SDK_CANDIDATES[@]}"; do
-              [[ -n "$candidate" ]] || continue
-              if [[ -d "$candidate" ]]; then
-                echo "  $candidate exists, but cmdline-tools/latest/bin/sdkmanager is missing or not executable." >&2
-              else
-                echo "  $candidate does not exist." >&2
-              fi
-            done
-            exit 2
+            SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+            echo "No usable Android SDK found; bootstrapping pinned command-line tools into $SDK_ROOT"
+            command -v curl >/dev/null 2>&1 || { echo "curl is required to bootstrap Android command-line tools." >&2; exit 2; }
+            command -v sha256sum >/dev/null 2>&1 || { echo "sha256sum is required to verify Android command-line tools." >&2; exit 2; }
+            command -v unzip >/dev/null 2>&1 || { echo "unzip is required to install Android command-line tools." >&2; exit 2; }
+            tmp="$(mktemp -d)"
+            trap 'rm -rf "$tmp"' EXIT
+            archive="$tmp/commandlinetools-linux-15859902_latest.zip"
+            curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 \
+              --output "$archive" \
+              "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"
+            printf '%s  %s\n' \
+              '4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583' "$archive" | sha256sum --check -
+            mkdir -p "$tmp/unpacked" "$SDK_ROOT/cmdline-tools"
+            unzip -q "$archive" -d "$tmp/unpacked"
+            test -x "$tmp/unpacked/cmdline-tools/bin/sdkmanager"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv "$tmp/unpacked/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf "$tmp"
+            trap - EXIT
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           fi
           echo "Selected Android SDK root: $SDK_ROOT"
           test -x "$SDKMANAGER"
