@@ -117,6 +117,12 @@ The package-only workflow adds scripts/verify_doom3bfg_android_host.py after the
 
 Native build isolation is unchanged: the workflow restores BFG #130 and Quake 4 #120 and must not run either native compiler.
 
+### 2026-12-15 0.5.53 device feedback and 0.5.54 gate correction
+
+The installed OAgin 0.5.53 screenshot showed `DATA FOUND` for the BFG primary `base/_common.resources`, but the runtime detail displayed `Commercial DOOM 3 BFG game data must not be bundled.` The underlying manifest correctly records `commercialGameDataBundled=false`; the Java status check had the boolean polarity inverted. Version 0.5.54 changes the rule so `false` is accepted, while `true` or a missing key fails closed. The retail data remains user-supplied and private; the APK continues to include no commercial game data. JVM tests cover all three manifest cases.
+
+The screenshot also confirms the source `base/` tree visibly contains the primary/ordered resources, localized sound resource archives and nested `maps/`, `sound/`, `strings/`, `video/` directories. The full-base importer is designed to copy all of them and validate every `.resources` container without unpacking or modifying retail data. Re-test this import only with the corrected 0.5.54 APK.
+
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.
