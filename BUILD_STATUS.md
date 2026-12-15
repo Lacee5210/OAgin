@@ -1,17 +1,27 @@
-# OAgin 0.5.51 — Quake 4 + DOOM 3 BFG ARM64 integration
+# OAgin 0.5.58 — DOOM 3 BFG Android launch correction
 
-> **Version:** versionCode 59 / versionName 0.5.51.  
-> **Integration branch:** integrate/doom3bfg-rbdoom-arm64-q4 (target: main).  
-> **Release status:** 0.5.51 is a prerelease/test candidate, not the current stable release.  
-> **Current validation:** isolated BFG ARM64 build #130 and its immutable native Release are successful. The package-only workflow has been triggered with BFG #130 and Quake 4 #120; combined APK/DEX and device validation are still pending.
+> **Version:** versionCode 66 / versionName 0.5.58.  
+> **Release status:** package candidate; combined APK/DEX CI and the target-device smoke test are not yet confirmed.  
+> **Native engine inputs:** DOOM 3 BFG remains pinned to successful isolated build #130; Quake 4 remains pinned to successful isolated build #120. This correction restores those immutable releases and does not rebuild either engine.  
+> **Current source state:** BFG has a registered launcher adapter, a profile-private full-base staging path, the OAgin Activity/JNI host and native-output capture. Device gameplay remains unconfirmed.
+
+## 2026-12-15 — BFG launch and diagnostics integration (0.5.58 source)
+
+- Added `doom3bfg` to `GameCatalog` and `EngineRegistry`, initialized its adapter in `MainActivity`, added the profile-card Play action and routed direct launches to `launchDoom3BfgProfile`.
+- The launcher requires a single unambiguous `_common.resources` installation, rejects enabled external mods, stages every regular file beneath that installation's `base/` into profile-private `game-incoming/base/`, and refuses unsafe or case-colliding paths. The staged resource containers are re-validated by `Doom3BfgLaunchPlan` before the isolated Activity is opened.
+- `Doom3BfgActivity` explicitly selects `fs_game base`, records startup/surface/thread milestones, and monitors the `stdout.txt`/`stderr.txt` files created by the pinned Q3E JNI bridge. The monitor runs on a dedicated `HandlerThread` and appends native lines to the shared OAgin log or its private fallback.
+- Corrected the `commercialGameDataBundled` gate: false is required; true is a blocker. This allows user-provided retail data while ensuring that no commercial game data is shipped in the APK.
+- The package-only workflow restores BFG #130 and Quake 4 #120, checks the independent native hashes/ELF inventory, promotes the BFG host/source manifest, then compiles and verifies the combined APK/DEX and 16 KB ZIP alignment. It does not invoke either native engine builder.
+- The uploaded 0.5.57 log proves import, Activity, JNI callback registration, `init(ready=true)` and native thread creation, but has no engine output after thread startup. This change closes that logging gap; actual GLES context creation and gameplay still require a new device run.
+- Added regression checks for private full-data staging, native stdout/stderr capture, manifest-promotion order and the unchanged immutable native build IDs.
 
 ## Verified isolated engine artefacts
 
 - **Quake 4 — PASS:** isolated ARM64 build #120, workflow https://github.com/Lacee5210/OAgin/actions/runs/49219816681; immutable engine Release https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681. Seven native libraries are restored into the combined APK from that artefact. The SDL3 Android host, isolated process and launch adapter remain intact. The user has reported successful launch on the target device. The run ID and Quake 4 toolchain are unchanged by this integration; no new Quake 4 compilation is part of the BFG work.
 - **DOOM 3 BFG — PASS:** isolated main-branch ARM64 build #130 (https://github.com/Lacee5210/OAgin/actions/runs/49367346653) completed native compilation, ELF/dependency/JNI-export/16 KB checks and license-complete archive packaging. Immutable engine Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653. Assets: `libRBDoom3BFG.so`, `libq3eloader.so`, `libc++_shared.so`, manifest, upstream legal notices and SHA-256 sidecar. The archive is approximately 34.3 MB; GitHub records SHA-256 `a1c36b44db0a73f4b708405bcf1c864d2edd16368baf2777efc8131ab3ec041e`.
 - **BFG package input:** `.oagin-engine-artifact-runs.json` now pins `doom3bfg=49367346653` (#130). Quake 4 remains pinned to `quake4=49219816681` (#120); package assembly restores both immutable Releases and does not compile either engine.
-- **BFG source integration — present:** `doom3bfg-runtime`, the OAgin-namespaced Q3E Java/JNI host source, `Doom3BfgActivity`, app-side adapter/installer/launch-plan/resource-inspector classes, the pinned source importer, CMake preparation and BFG-only ARM64 build/verifier scripts are on the integration branch. The dedicated workflow selects BFG alone and uses NDK `28.2.13676358`; it does not rebuild Quake 4 or any other engine.
-- The BFG native manifest intentionally remains fail-closed for launch readiness. The host source being present does not prove that the Activity compiles, the final DEX contains the correct class/JNI contract, retail data staging is complete, or the game launches on a device.
+- **BFG source integration — present on `main`:** `doom3bfg-runtime`, the OAgin-namespaced Q3E Activity/JNI host, launcher registry/catalog wiring, complete BFG `base/` staging, resource inspection, touch controls and native-output diagnostics are connected in source. The package-only workflow promotes host-readiness fields only after restoring and re-verifying the immutable native bundle; `androidDeviceSmokeTested` deliberately remains false.
+- Package-time attestation is required before the source manifest can pass the launch gate. Source integration is not proof of a successful combined APK, GLES initialization or gameplay on the target device.
 
 ## Combined APK snapshot
 
@@ -30,9 +40,13 @@
 
 Workflow https://github.com/Lacee5210/OAgin/actions/runs/49337057762 stopped during the clean-source Python regression gate, before SDK installation, artifact restore, Gradle assembly or APK publication. It reported five test failures, all in newly copied BFG checks: the NDK llvm-readelf resolver file was missing from the combined branch, the Gradle DSL assertion used the wrong escaping, and the test expected an obsolete --make-latest false CLI spelling. The executable helper and corrected tests have since been committed to the integration branch. A fresh workflow run is required before this status can be changed to PASS.
 
-## BFG launch limitation
+## BFG launch status
 
-**DOOM 3 BFG is not yet a playable OAgin launcher entry.** Its OAgin-owned Activity and JNI host source, app-side launch/data classes and touch-control connection now exist in source, but their final Gradle/DEX integration, complete BFG retail-data contract, device launch and gameplay tests remain unverified. The app deliberately keeps BFG out of EngineRegistry and does not expose a Play action until all runtime gates pass.
+The `main` source now includes a BFG launcher entry and the full launch path: one unambiguous BFG installation is selected, the complete `base/` tree is staged into the profile-private `game-incoming/` directory, the resource-container inspector validates it, and `Doom3BfgActivity` starts the isolated ARM64 host with `fs_game base`. Runtime readiness remains fail-closed until package-time manifest promotion, final DEX verification and the package checks pass.
+
+The uploaded 0.5.57 log confirms that the 394-file import, Activity creation, JNI callback registration, native initialization (`ready=true`) and native-thread creation completed. It did not capture later engine output in `oagin.log`. The Q3E bridge redirects native output into `stdout.txt` and `stderr.txt` under the BFG `base/` working directory. `BfgDiagnostics.NativeOutputMonitor` now tails those files from the isolated `:doom3bfg` process and appends their lines to `OAgin/Logs/oagin.log` (with the app-private fallback). This closes the missing-diagnostics gap; it does not yet prove the renderer or game loop starts.
+
+A status-gate polarity error was also corrected: `commercialGameDataBundled=false` is the required safe state, while `true` is a blocker. The launch command now explicitly sets `fs_game base`. The next device log must confirm engine startup messages, GLES context creation and entry into the game loop before BFG can be called playable.
 
 No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply data from installations they are legally entitled to use. The BFG source import retains the upstream LICENSE.md, LICENSE_EXCEPTIONS.md and README.md notices in the runtime assets and records their SHA-256 values; the full vendored-dependency license audit remains a separate release gate.
 
