@@ -47,12 +47,26 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('Path("third_party/GZDoom-Android-2026")', cleanup)
         self.assertIn('Path(".cache/openjk")', cleanup)
         self.assertIn('Path("previous-engine-runtimes")', cleanup)
-        self.assertIn("git ls-files", cleanup)
+        # subprocess passes the Git subcommand as a separate argv token.
+        self.assertIn('"ls-files"', cleanup)
         self.assertIn("at least {args.minimum_free_gib:.2f} GiB is required", cleanup)
         self.assertNotIn(".cache/doom3bfg-build", cleanup)
         self.assertNotIn(".cache/quake4-build", cleanup)
         self.assertNotIn("ANDROID_SDK_ROOT", cleanup)
         self.assertNotIn(".gradle/caches", cleanup)
+
+
+    def test_linux_runner_cleanup_synchronizes_exact_commit_without_cleaning_engine_caches(self) -> None:
+        workflow = (ROOT / ".github/workflows/linux-runner-cleanup.yml").read_text(encoding="utf-8")
+        self.assertIn("GH_TOKEN: \u0024{{ secrets.GITHUB_TOKEN }}", workflow)
+        self.assertIn('fetch --no-tags origin "$GITHUB_SHA"', workflow)
+        self.assertIn('checkout --force --detach "$GITHUB_SHA"', workflow)
+        self.assertIn('test "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA"', workflow)
+        self.assertLess(
+            workflow.index('checkout --force --detach "$GITHUB_SHA"'),
+            workflow.index("ls-files --error-unmatch scripts/cleanup_arm64_packaging_workspace.py"),
+        )
+        self.assertNotIn("git clean -ffdx", workflow)
 
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")

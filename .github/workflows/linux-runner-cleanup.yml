@@ -18,8 +18,10 @@ jobs:
     name: Safely reclaim package-only runner scratch
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - name: Verify the existing OAgin workspace and inspect disk usage
+      - name: Synchronize exact source commit and inspect disk usage
         shell: bash
         run: |
           set -euo pipefail
@@ -33,11 +35,25 @@ jobs:
             *github.com/lacee5210/oagin*) ;;
             *) echo "Refusing unexpected repository remote: $origin" >&2; exit 2 ;;
           esac
+
+          test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
+          [[ "${GITHUB_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "Invalid workflow commit SHA: ${GITHUB_SHA:-<empty>}" >&2
+            exit 2
+          }
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -C "$root" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
+            fetch --no-tags origin "$GITHUB_SHA"
+          git -C "$root" cat-file -e "$GITHUB_SHA^{tree}"
+          git -C "$root" checkout --force --detach "$GITHUB_SHA"
+          test "$(git -C "$root" rev-parse HEAD)" = "$GITHUB_SHA"
+
+          # Never run git clean here: untracked directories also contain persistent engine build caches.
           git -C "$root" ls-files --error-unmatch scripts/cleanup_arm64_packaging_workspace.py >/dev/null
           for marker in settings.gradle app/build.gradle .github/workflows/android-arm64-package-verified.yml; do
             test -s "$root/$marker" || { echo "Missing OAgin marker: $marker" >&2; exit 2; }
           done
-          echo "Verified Linux runner workspace: $root"
+          echo "Verified Linux runner workspace at exact commit: $GITHUB_SHA"
           echo "Repository remote: $origin"
           echo "Disk usage before cleanup:"
           df -h "$root"
