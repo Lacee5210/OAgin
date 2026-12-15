@@ -311,6 +311,14 @@ def main() -> int:
                 fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
             expected_files[name] = source_digest
 
+        if engine == "DOOM 3 BFG":
+            for field in ("androidLaunchHostIntegrated", "androidTouchControlsIntegrated",
+                          "gameDataInspectorIntegrated"):
+                if manifest.get(field) is not True:
+                    fail(f"DOOM 3 BFG manifest does not attest {field}=true")
+            if manifest.get("androidDeviceSmokeTested") is not False:
+                fail("DOOM 3 BFG device smoke test must remain pending until a physical-device run")
+
         if engine == "Quake 4":
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
                 fail("Quake 4 manifest does not attest its unique SDL3 Java package.")
