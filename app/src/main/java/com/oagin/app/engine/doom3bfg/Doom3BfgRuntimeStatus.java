@@ -58,11 +58,11 @@ public final class Doom3BfgRuntimeStatus {
             blockers.add("DOOM 3 BFG runtime provenance manifest is missing or invalid.");
         } else {
             if (manifest.optInt("schemaVersion", -1) != 1) blockers.add("DOOM 3 BFG provenance schema is unsupported.");
-            if (!"1.4.0".equals(manifest.optString("upstreamVersion", ""))) blockers.add("DOOM 3 BFG source version differs from the reviewed RBDoom3BFG 1.4.0 tree.");
+            if (!"1.4.0".equals(manifest.optString("upstreamBfgVersion", ""))) blockers.add("DOOM 3 BFG source version differs from the reviewed RBDoom3BFG 1.4.0 tree.");
             if (!"com.oagin.doom3bfg.runtime".equals(manifest.optString("q3eJniPackage", ""))) blockers.add("BFG JNI exports are not relocated to the OAgin-owned package.");
             if (!manifest.optBoolean("q3eJniNamespaceRelocated", false)) blockers.add("BFG JNI namespace relocation was not attested by the isolated native build.");
             if (!manifest.optBoolean("androidLaunchHostIntegrated", false)) blockers.add("The OAgin BFG Activity/JNI host has not passed the package integration gate.");
-            if (!manifest.optBoolean("touchControlsIntegrated", false)) blockers.add("The OAgin FPS touch-control bridge is not attested.");
+            if (!manifest.optBoolean("androidTouchControlsIntegrated", false)) blockers.add("The OAgin FPS touch-control bridge is not attested.");
             if (!manifest.optBoolean("gameDataInspectorIntegrated", false)) blockers.add("The BFG resource-container inspector is not attested.");
             if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add("Commercial DOOM 3 BFG game data must not be bundled.");
             if (manifest.optBoolean("nativeBuildCompleted", false) != true) blockers.add("The DOOM 3 BFG ARM64 native build has not completed.");
@@ -138,28 +138,21 @@ public final class Doom3BfgRuntimeStatus {
     }
 
     private static boolean isAarch64LibraryAvailable(Context context, String nativeDir, String name) throws IOException {
+        // Doom3BfgActivity opens libRBDoom3BFG.so by absolute filesystem path.
+        // An APK-ZIP entry alone is therefore not a sufficient launch condition.
         File file = nativeDir == null ? null : new File(nativeDir, name);
-        if (file != null && file.isFile()) return NativeElfInspector.isAarch64Elf(file);
-        try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
-            java.util.zip.ZipEntry entry = apk.getEntry("lib/arm64-v8a/" + name);
-            if (entry == null) return false;
-            try (InputStream in = apk.getInputStream(entry)) { return NativeElfInspector.isAarch64Elf(in); }
-        }
+        return file != null && file.isFile() && !java.nio.file.Files.isSymbolicLink(file.toPath())
+                && NativeElfInspector.isAarch64Elf(file);
     }
 
     private static String sha256PackagedLibrary(Context context, String nativeDir, String name) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             File file = nativeDir == null ? null : new File(nativeDir, name);
-            if (file != null && file.isFile()) {
-                try (InputStream in = new FileInputStream(file)) { updateDigest(in, digest); }
-            } else {
-                try (ZipFile apk = new ZipFile(context.getApplicationInfo().sourceDir)) {
-                    java.util.zip.ZipEntry entry = apk.getEntry("lib/arm64-v8a/" + name);
-                    if (entry == null) throw new IOException("Missing APK library: " + name);
-                    try (InputStream in = apk.getInputStream(entry)) { updateDigest(in, digest); }
-                }
+            if (file == null || !file.isFile() || java.nio.file.Files.isSymbolicLink(file.toPath())) {
+                throw new IOException("BFG native library is not extracted into nativeLibraryDir: " + name);
             }
+            try (InputStream in = new FileInputStream(file)) { updateDigest(in, digest); }
             StringBuilder output = new StringBuilder(64);
             for (byte value : digest.digest()) output.append(String.format(Locale.ROOT, "%02x", value & 0xff));
             return output.toString();
