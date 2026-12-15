@@ -39,6 +39,12 @@ on:
       - 'RELEASE_NOTES_0.5.52.md'
       - 'RELEASE_NOTES_0.5.53.md'
       - 'RELEASE_NOTES_0.5.54.md'
+      - 'docs/GZDOOM_ANDROID_INTEGRATION.md'
+      - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
+      - 'docs/VALIDATION_DOOM3_BFG.md'
+      - 'BUILD_STATUS.md'
+      - 'ENGINE_INTEGRATION.md'
+      - 'RELEASE_NOTES_0.5.54.md'
       - 'docs/NFSMW_ANDROID_INTEGRATION.md'
 
 permissions:
