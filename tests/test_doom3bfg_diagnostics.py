@@ -56,6 +56,16 @@ class Doom3BfgProcessDiagnosticsTests(unittest.TestCase):
             activity.index("nativeThreadStarted = true;"),
         )
 
+    def test_native_init_diagnostics_resolves_base_from_activity_game_root(self):
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        start = activity.index("private void startNativeEngine")
+        end = activity.index("private String commandLine", start)
+        native_start = activity[start:end]
+        self.assertIn('new File(gameRoot, "base").getAbsolutePath()', native_start)
+        self.assertNotIn("base.getAbsolutePath()", native_start)
+
     def test_package_gate_hashes_diagnostics_and_requires_its_dex_class(self):
         host = self.read("scripts/verify_doom3bfg_android_host.py")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")

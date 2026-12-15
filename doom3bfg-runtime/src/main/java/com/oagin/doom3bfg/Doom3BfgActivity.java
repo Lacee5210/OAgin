@@ -199,7 +199,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             } catch (RuntimeException ignored) { }
             Doom3BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_STARTED", "width=" + width + " height=" + height
                     + " engine=" + engine.getAbsolutePath() + " gameRoot=" + gameRoot.getAbsolutePath()
-                    + " base=" + base.getAbsolutePath() + " userRoot=" + userRoot.getAbsolutePath()
+                    + " base=" + new File(gameRoot, "base").getAbsolutePath() + " userRoot=" + userRoot.getAbsolutePath()
                     + " refreshRate=" + refreshRate);
             boolean ready = Q3EJNI.init(
                     engine.getAbsolutePath(), getApplicationInfo().nativeLibraryDir,

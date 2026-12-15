@@ -2,6 +2,16 @@
 
 > **Target app version:** versionCode 65 / versionName 0.5.57. The 0.5.56 device log proves the full BFG data import and Activity hand-off, but not a successful BFG process/JNI/native-thread start.
 
+## 2026-12-15 — 0.5.57 package compile failure and source-scope correction
+
+- Package workflow [#551 / run 49636743803](https://github.com/Lacee5210/OAgin/actions/runs/49636743803) successfully restored all twelve immutable engine bundles, passed the 13-engine ARM64 inventory and SHA-256 checks, and passed the DOOM 3 BFG Android host/game-data attestation.
+- APK assembly then stopped at `:doom3bfg-runtime:compileDebugJavaWithJavac`: `Doom3BfgActivity.java:202: cannot find symbol: variable base`. The new diagnostic statement was inside `startNativeEngine()`, but `base` was only a local variable in the separate Activity setup method. This was an app-side Java source error; no native engine compilation failed.
+- Corrected the diagnostic path to resolve `new File(gameRoot, "base")` from the Activity's retained `gameRoot` field. Added a Python regression test that isolates `startNativeEngine()`, requires the valid path expression and rejects the out-of-scope `base.getAbsolutePath()` expression.
+- No BFG, GZDoom, Quake 4 or other native builder is selected. The next package-only workflow reuses the already validated 12 immutable engine artifacts.
+- **Current status:** source correction committed; fresh Python regression and APK package workflow are required. The 0.5.57 APK and physical-device BFG test remain pending.
+
+---
+
 ## 2026-12-15 — BFG process-level diagnostics and native-thread guard
 
 - Reviewed the supplied `oagin.log`: all 394 source files (8,107,693,409 bytes) were staged and validated, and `ENGINE_ACTIVITY_HANDOFF` was recorded. No subsequent BFG-process event was present because the isolated `:doom3bfg` process did not use the main app's `OAginLogger`.
