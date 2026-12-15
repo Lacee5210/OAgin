@@ -37,8 +37,9 @@
     "blobSha": "f6149354edf503b7c70aae9e6b1c6a174029ef41",
     "text": "MIT",
     "githubApiSpdx": "NOASSERTION",
-    "reviewRequired": true,
-    "note": "README and LICENSE declare MIT, but GitHub repository license metadata is NOASSERTION and the LICENSE text ends with an unrelated Mewgenics notice. Do not vendor or redistribute upstream code until the owner clarifies the license metadata and notice."
+    "reviewRequired": false,
+    "note": "The pinned LICENSE file explicitly grants MIT rights for the code in this repository. Its final paragraph clarifies that Mewgenics code/data are not part of this repository and are not licensed by it. GitHub's NOASSERTION is automatic metadata only; it does not contradict the explicit MIT LICENSE. Preserve the MIT notice. Audit each third-party Cargo/SDL dependency separately.",
+    "licenseApprovedForVendoring": true
   },
   "missingBuildInput": {
     "path": "third_party/SDL2-2.32.10-src",
