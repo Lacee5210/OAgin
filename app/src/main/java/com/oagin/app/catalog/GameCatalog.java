@@ -51,6 +51,9 @@ public final class GameCatalog {
         games.add(game("quake3-team-arena", "Quake III: Team Arena", "Quake III expansion", arr("ioquake3"), "Team Arena missionpack data", arr("missionpack/pak0.pk3"), QUAKE3_MODS));
         games.add(game("doom3", "DOOM 3", "id Tech 4", "dhewm3", "DOOM 3 retail 1.3.1 data; all nine base/pak000.pk4 through base/pak008.pk4 archives are required", arr("base/pak000.pk4"), Collections.emptyList()));
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
+        games.add(game("doom3bfg", "DOOM 3 BFG Edition", "id Tech 4", "doom3bfg",
+                "DOOM 3 BFG Edition retail data; BFG .resources containers and the complete base directory are required. Original DOOM 3 .pk4 data is not compatible.",
+                arr("base/_common.resources"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "quake4", "Quake 4 retail 1.4.2 data; q4base/pak001.pk4 through pak022.pk4 are required", arr("q4base/pak001.pk4"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
