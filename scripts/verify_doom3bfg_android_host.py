@@ -120,7 +120,11 @@ def main() -> int:
     require(jni, "System.loadLibrary(\"q3eloader\")", "BFG JNI loader")
     for method in ("setCallbackObject", "init", "PreInit", "StartThread", "SetSurface",
                    "PushKeyEvent", "PushAnalogEvent", "PushMouseEvent", "NotifyExit", "StopThread"):
-        if not re.search(r"\bnative\s+[^;]+\b" + re.escape(method) + r"\s*\(", jni):
+        declaration = (
+            r"(?m)^\s*public\s+static\s+native\s+"
+            r"[\w<>\[\].?]+\s+" + re.escape(method) + r"\s*\("
+        )
+        if not re.search(declaration, jni):
             fail(f"BFG Q3EJNI native declaration is missing: {method}")
 
     callback_methods = (
