@@ -231,10 +231,11 @@ public class GameCatalogTest {
         GameDefinition bfg = GameCatalog.byId("doom3bfg");
         assertTrue(bfg.supportsEngine("doom3bfg"));
         EngineAdapter engine = EngineRegistry.get("doom3bfg");
-        assertTrue(engine instanceof com.oagin.app.engine.EngineDescriptor);
+        assertTrue(engine instanceof com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter);
+        assertTrue(engine.supportsGame("doom3bfg"));
+        // The JVM unit-test process has no Android application context or packaged native assets.
+        // The concrete adapter must therefore remain fail-closed in this test environment.
         assertFalse(engine.isRuntimeBundled());
-        assertTrue(((com.oagin.app.engine.EngineDescriptor) engine).runtimeStatus()
-                .contains("native libraries are packaged and verified"));
     }
 
     @Test public void detectsNfsMostWantedExecutableAsCandidateWithoutEnablingItsRuntime() {
