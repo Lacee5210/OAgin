@@ -102,7 +102,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         status = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java")
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         native_gate = workflow.index("python3 scripts/verify_doom3bfg_native.py")
-        promotion = workflow.index("scripts/prepare_doom3bfg_runtime_manifest.py")
+        promotion = workflow.index("python3 scripts/prepare_doom3bfg_runtime_manifest.py")
         gradle = workflow.index("Assemble combined ARM64 debug APK")
         self.assertLess(native_gate, promotion)
         self.assertLess(promotion, gradle)
