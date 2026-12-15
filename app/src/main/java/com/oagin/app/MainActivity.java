@@ -64,6 +64,9 @@ import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
+import com.oagin.app.engine.doom3bfg.Doom3BfgGameDataStager;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
 import com.oagin.app.engine.fteqw.FteqwRuntimeStatus;
@@ -162,6 +165,7 @@ public class MainActivity extends Activity {
         Dhewm3RuntimeAdapter.initialize(getApplicationContext());
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
+        Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
         buildShell();
@@ -2989,6 +2993,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof Dhewm3RuntimeAdapter) launchDhewm3Profile(game.id, profileId);
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
+        else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
     }
 
