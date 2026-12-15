@@ -9,7 +9,7 @@
 - #132 additionally exposed a regression in the shared SDL relocator: the new `SDL_JAVA_PREFIX` lookahead supported the `app2012` suffix but stopped matching the ordinary `org_libsdl_app` macro followed by whitespace. This broke the dhewm3 and ioquake3 source-preparation tests. The regex now accepts either a word boundary or an alphanumeric suffix, preserving both cases.
 - Updated the combined APK test fixture to include a synthetic `libGZDM.so` containing the required relocated Activity lookup and JNI symbol prefix. The tampered-asset assertion can now reach the actual asset-hash check.
 - Updated the stale release-version expectations in `test_public_oagin_storage.py` and `test_quake4_integration.py` from 0.5.54/versionCode 62 to 0.5.55/versionCode 63.
-- Added direct regression coverage for both SDL prefix macro variants. The full Python regression workflow is running again on the corrected source; do not trigger the isolated engine build until that gate succeeds.
+- Added direct regression coverage for both SDL prefix macro variants. Python regression workflow #648 / 49559736812 passed on the corrected source: 387 tests passed, 2 optional OpenJK archive tests skipped; shell syntax checks passed. GZDoom DEX/JNI fixture checks passed. The isolated GZDoom build is now unblocked.
 
 ---
 
