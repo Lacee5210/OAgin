@@ -544,6 +544,7 @@ jobs:
             --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
+            --tests com.oagin.app.engine.doom3bfg.Doom3BfgLaunchPlanTest \
             :app:assembleDebug
 
       - name: Verify APK, engine manifests and 16 KB alignment
