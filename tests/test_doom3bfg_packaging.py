@@ -101,15 +101,15 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         manifest_script = self.read("scripts/prepare_doom3bfg_runtime_manifest.py")
         status = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java")
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
-        native_gate = workflow.index("scripts/verify_doom3bfg_native.py")
+        native_gate = workflow.index("python3 scripts/verify_doom3bfg_native.py")
         promotion = workflow.index("scripts/prepare_doom3bfg_runtime_manifest.py")
         gradle = workflow.index("Assemble combined ARM64 debug APK")
         self.assertLess(native_gate, promotion)
         self.assertLess(promotion, gradle)
         self.assertIn("androidLaunchHostIntegrated", manifest_script)
-        self.assertIn('"touchControlsIntegrated": True', manifest_script)
-        self.assertIn('"gameDataInspectorIntegrated": True', manifest_script)
-        self.assertIn('"androidDeviceSmokeTested": False', manifest_script)
+        self.assertIn('data["touchControlsIntegrated"] = True', manifest_script)
+        self.assertIn('data["gameDataInspectorIntegrated"] = True', manifest_script)
+        self.assertIn('data["androidDeviceSmokeTested"] = False', manifest_script)
         self.assertIn(
             'if (manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
             status,
@@ -118,7 +118,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             'if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
             status,
         )
-        self.assertIn('manifest.get("androidLaunchHostIntegrated") is not True', verifier)
+        self.assertIn('("androidLaunchHostIntegrated", "touchControlsIntegrated",', verifier)
         self.assertIn('manifest.get("commercialGameDataBundled") is not False', verifier)
 
     def test_bfg_java_host_uses_resolvable_keycode_and_android_api_types(self):
