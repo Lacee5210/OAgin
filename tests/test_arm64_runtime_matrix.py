@@ -486,6 +486,15 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self._run_combined_apk_verifier_fixture(tamper_asset=True)
         self.assertIn('runtime support asset differs', str(error.exception))
 
+    def test_gzdoom_verifier_scans_reflective_strings_and_apk_manifest(self):
+        verifier = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text(encoding='utf-8')
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
+        self.assertIn('b"org.libsdl.app2012" in blob', verifier)
+        self.assertIn('b"org/libsdl/app2012" in blob', verifier)
+        self.assertIn('aapt dump xmltree "$APK" AndroidManifest.xml', workflow)
+        self.assertIn("org.libsdl.app2012.SDLActivity", workflow)
+        self.assertIn("com.msa.freedoom.Game", workflow)
+
     def test_combined_apk_verifier_requires_all_engine_manifests(self):
         source = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text()
         self.assertIn('GZDoom', source)
