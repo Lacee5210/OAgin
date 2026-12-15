@@ -1,3 +1,27 @@
+# OAgin 0.5.53 — DOOM 3 BFG launch and full-base import (development)
+
+> **Version:** versionCode 61 / versionName 0.5.53.  
+> **Development branch:** `fix/game-library-bfg-nfsmw-catalog` (target: `main`).  
+> **Release state:** source implementation and package gates are committed; current branch CI and combined APK verification are pending. No 0.5.53 APK is published yet.
+
+## 2026-12-15 — BFG adapter and full game-data import
+
+- Replaced the BFG metadata-only `EngineDescriptor` with the concrete fail-closed `Doom3BfgRuntimeAdapter`. Runtime activation still depends on the package-stage host attestation, native-library extraction and checksum verification.
+- Added a profile launch path in `MainActivity`. It locates the user-selected BFG `base/_common.resources`, maps the complete selected `base/` tree into the private staging transaction and rejects unreadable, duplicate or case-colliding entries.
+- Added `Doom3BfgGameDataStager`: the importer copies the whole base tree to `game-incoming-next/`, checks every `.resources` container using the pinned RBDoom3BFG 1.4.0 parser, and promotes it to `game-incoming/` only after successful validation. A previous import is preserved and restored if copy/validation/promotion fails. Limits are 8 GiB per file, 16 GiB total and 50,000 regular files.
+- Added BFG-specific launch-plan JVM tests using generated metadata-only resource containers. The tests cover valid root and nested map containers, a mismatched primary file, malformed nested resources, wrong engine IDs and disabled external mods.
+- Added a package-only host verifier that checks the isolated Activity/process, native JNI declarations, Java callback surface, OAgin touch-control implementation, app registry/launch path, full-base importer and exact native library hashes. It records source hashes and host-integration flags into the BFG runtime manifest immediately before Gradle packaging. The final APK verifier checks that same attestation and manifest asset.
+- **Not device-playable yet:** the repository source manifest remains fail-closed until this package-only verifier succeeds. A successful package still does not equal a real game launch. Physical-device GLES3, audio, input, pause/resume, menu, campaign and save/load checks remain mandatory. Multiplayer and external mods remain disabled.
+- **Native build isolation:** reuse immutable BFG ARM64 Release #130 / run `49367346653` and Quake 4 #120 / run `49219816681`. The current 0.5.53 package workflow restores these verified artifacts; it must not invoke either native builder or rebuild any other already-successful engine.
+
+## Current CI snapshot
+
+- Python regression run #547 / `49532363471` passed on the preceding source commit `7777c2ff`. The latest source commit includes additional APK host-hash and workflow-trigger corrections; its new regression run is queued.
+- The package workflow has not yet completed against the current branch head. The older in-progress package run was built from an earlier commit and cannot validate the final BFG host attestation changes.
+- Prior OAgin 0.5.52 candidate `oagin-apk-rc-0.5.52-49518021504` remains a catalogue-correction prerelease only; it does not contain this 0.5.53 BFG adapter/import implementation.
+
+---
+
 # OAgin 0.5.52 — Game Library and runtime status corrections
 
 > **Version:** versionCode 60 / versionName 0.5.52.  
