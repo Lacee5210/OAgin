@@ -4,7 +4,7 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status:** the BFG native ARM64 engine build and immutable Release publication both passed in main-branch isolated run #130. The combined branch contains the BFG source importer, reproducible single-engine build path, OAgin-namespaced Q3E Java/JNI host source and app-side runtime integration classes. A fresh combined APK/DEX check and real Android device test are still pending. BFG is not enabled as a playable engine.
+**Status (2026-12-15 source):** the BFG ARM64 native build and immutable Release #130 passed. The `main` branch now registers the BFG adapter and catalogue entry, wires its Play path, stages the complete user-supplied `base/` directory into private profile storage, and includes the OAgin Activity/JNI host, touch controls and native-output diagnostics. Package-only APK/DEX validation and a real ARM64 device smoke test remain pending; `androidDeviceSmokeTested` intentionally stays false.
 
 ## Pinned source and native build evidence
 
@@ -47,7 +47,12 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - [x] Relocate Q3E JNI export names and SDL Java lookup package paths to OAgin namespaces in the pinned-source preparation step.
 - [x] Add source checks for the pinned commit, SDL static linkage/export, OpenAL/Oboe static linkage and OAgin JNI namespace.
 - [x] Copy LICENSE.md, LICENSE_EXCEPTIONS.md and README.md into the BFG Android asset tree and checksum those assets in the manifest.
-- [x] Keep BFG excluded from EngineRegistry and keep androidLaunchHostIntegrated / androidDeviceSmokeTested false until downstream gates pass.
+- [x] Register the BFG adapter and connect the catalogue/profile Play path on `main`.
+- [x] Stage the complete BFG `base/` tree into private profile storage and validate the `.resources` containers.
+- [x] Capture Activity/JNI/surface milestones and forward native stdout/stderr into the OAgin log.
+- [ ] Pass the new combined package-only Gradle/DEX/APK verification with package-time host manifest attestation.
+- [ ] Run a real ARM64 Android smoke test covering GLES context creation, title/menu, audio, touch/keyboard input, pause/resume, campaign start and save/load.
+- [ ] Keep `androidDeviceSmokeTested` false until that physical-device test is recorded.
 
 ## CI findings and corrections
 
