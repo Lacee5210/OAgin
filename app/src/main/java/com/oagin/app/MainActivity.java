@@ -64,6 +64,7 @@ import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
