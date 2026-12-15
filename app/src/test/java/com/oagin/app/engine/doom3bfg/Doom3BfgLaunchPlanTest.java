@@ -87,6 +87,33 @@ public class Doom3BfgLaunchPlanTest {
                 "shorter than its 12-byte header");
     }
 
+    @Test public void acceptsDuplicateResourcePathsKeptByThePinnedEngineIndex() throws Exception {
+        File resource = new File(temporary.newFolder("duplicate-resource-paths"), "duplicates.resources");
+        writeResource(resource,
+                "newfonts/microgrammadbolext/48.dat",
+                "newfonts/microgrammadbolext/48.dat");
+
+        // RBDoom3BFG indexes every table record; duplicate keys are not a parse error.
+        Doom3BfgResourceInspector.validateResourceFile(resource);
+    }
+
+    @Test public void acceptsCaseOnlyResourcePathCollisionsKeptByThePinnedEngineIndex() throws Exception {
+        File resource = new File(temporary.newFolder("case-colliding-resource-paths"), "case.resources");
+        writeResource(resource,
+                "NewFonts/MicrogrammaDBolext/48.dat",
+                "newfonts/microgrammadbolext/48.dat");
+
+        Doom3BfgResourceInspector.validateResourceFile(resource);
+    }
+
+    @Test public void stillRejectsUnsafeResourcePathComponents() throws Exception {
+        File resource = new File(temporary.newFolder("unsafe-resource-path"), "unsafe.resources");
+        writeResource(resource, "../outside.dat");
+
+        expectIOException(() -> Doom3BfgResourceInspector.validateResourceFile(resource),
+                "unsafe component");
+    }
+
     @Test public void rejectsExternalModsUntilBfgModSearchPathsAreImplemented() throws Exception {
         Fixture fixture = new Fixture(temporary.newFolder("mods-disabled"));
         writeResource(fixture.common, "materials/test.mtr");
@@ -110,25 +137,31 @@ public class Doom3BfgLaunchPlanTest {
     }
 
     private static void writeResource(File destination, String resourcePath) throws IOException {
+        writeResource(destination, new String[]{resourcePath});
+    }
+
+    private static void writeResource(File destination, String... resourcePaths) throws IOException {
         File parent = destination.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Could not create fixture directory");
-        byte[] path = resourcePath.getBytes(StandardCharsets.UTF_8);
 
         ByteArrayOutputStream tableBytes = new ByteArrayOutputStream();
         try (DataOutputStream table = new DataOutputStream(tableBytes)) {
-            writeBigEndianInt(table, 1); // resource entry count
-            writeLittleEndianInt(table, path.length);
-            table.write(path);
-            writeBigEndianInt(table, 12); // one-byte payload begins immediately after the fixed header
-            writeBigEndianInt(table, 1);
+            writeBigEndianInt(table, resourcePaths.length);
+            for (int index = 0; index < resourcePaths.length; index++) {
+                byte[] path = resourcePaths[index].getBytes(StandardCharsets.UTF_8);
+                writeLittleEndianInt(table, path.length);
+                table.write(path);
+                writeBigEndianInt(table, 12 + index);
+                writeBigEndianInt(table, 1);
+            }
         }
         byte[] table = tableBytes.toByteArray();
-        int tableOffset = 13;
+        int tableOffset = 12 + resourcePaths.length;
         try (DataOutputStream output = new DataOutputStream(new FileOutputStream(destination))) {
             writeBigEndianInt(output, Doom3BfgResourceInspector.RESOURCE_FILE_MAGIC);
             writeBigEndianInt(output, tableOffset);
             writeBigEndianInt(output, table.length);
-            output.writeByte(0x5a);
+            for (int index = 0; index < resourcePaths.length; index++) output.writeByte(0x5a);
             output.write(table);
         }
     }
