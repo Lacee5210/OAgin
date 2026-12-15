@@ -23,7 +23,7 @@ on:
           - quake4
           - doom3bfg
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, fix/game-library-bfg-nfsmw-catalog]
     paths:
       - '.oagin-build-engine-matrix'
 
