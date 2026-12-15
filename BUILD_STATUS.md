@@ -2,6 +2,17 @@
 
 > **Target app version:** versionCode 63 / versionName 0.5.55. The published 0.5.54 candidate (versionCode 62) remains unchanged and still exhibits the reported device errors.
 
+## 2026-12-15 — isolated build runs #131 / #132 regression-gate failures and correction
+
+- GZDoom isolated run #131 / `49555971523` and run #132 / `49557088639` both stopped at the pre-build project regression gate. Their steps show NDK setup, native build, archive packaging and Release publication were skipped. These were not GZDoom compiler failures and did not alter any native engine artefact.
+- #131 first exposed that the combined APK verifier fixture did not model the required GZDoom `libGZDM.so` JNI payload. It also exposed that the tampered-asset test was blocked earlier by the missing fixture library, so it never reached the assertion it intended to test.
+- #132 additionally exposed a regression in the shared SDL relocator: the new `SDL_JAVA_PREFIX` lookahead supported the `app2012` suffix but stopped matching the ordinary `org_libsdl_app` macro followed by whitespace. This broke the dhewm3 and ioquake3 source-preparation tests. The regex now accepts either a word boundary or an alphanumeric suffix, preserving both cases.
+- Updated the combined APK test fixture to include a synthetic `libGZDM.so` containing the required relocated Activity lookup and JNI symbol prefix. The tampered-asset assertion can now reach the actual asset-hash check.
+- Updated the stale release-version expectations in `test_public_oagin_storage.py` and `test_quake4_integration.py` from 0.5.54/versionCode 62 to 0.5.55/versionCode 63.
+- Added direct regression coverage for both SDL prefix macro variants. The full Python regression workflow is running again on the corrected source; do not trigger the isolated engine build until that gate succeeds.
+
+---
+
 ## 2026-12-15 — BFG resource-table compatibility and GZDoom SDL JNI correction
 
 ### DOOM 3 BFG resource-table parser
