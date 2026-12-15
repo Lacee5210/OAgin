@@ -48,7 +48,7 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - [x] Add source checks for the pinned commit, SDL static linkage/export, OpenAL/Oboe static linkage and OAgin JNI namespace.
 - [x] Copy LICENSE.md, LICENSE_EXCEPTIONS.md and README.md into the BFG Android asset tree and checksum those assets in the manifest.
 - [x] Register the concrete Doom3BfgRuntimeAdapter and keep isRuntimeBundled() fail-closed until package-stage host/native attestation passes.
-- [x] Add full base/ profile staging with duplicate/path checks, bounded per-file and total size limits, .resources validation and rollback to the previous successful import.
+- [x] Add full base/ profile staging with source-filesystem collision/path checks, bounded per-file and total size limits, .resources validation and rollback; accept duplicate keys inside valid engine resource tables.
 - [x] Add Game Library/profile launch routing, private save/config/log directories, offline-only launch arguments and explicit rejection of external mods.
 - [x] Add JVM launch-plan tests and a package-stage verifier for Activity/JNI callbacks, isolated process, touch bridge, full-base importer, native hash inventory and host-source provenance.
 - [ ] Pass the new 0.5.53 package-only CI run against the current branch head; only then should the package verifier mark the host/data source flags true in the built manifest.
@@ -108,8 +108,8 @@ The previous #125 run was executed from the BFG source branch, before the combin
 The 0.5.52 catalogue prerelease intentionally did not expose a playable BFG entry. The current branch adds the concrete adapter and this profile flow:
 
 1. Game Library detects the base/_common.resources marker regardless of the parent installation folder name.
-2. OAgin resolves the source base/ root and stages every regular file beneath it into the private game-incoming-next/base/ tree. It rejects missing SAF/file URIs, duplicate or case-colliding paths, traversal, unreadable entries and excessive file/total counts.
-3. The app-side Doom3BfgResourceInspector validates every .resources header and directory table using the pinned RBDoom3BFG 1.4.0 format. It does not unpack or modify commercial game content.
+2. OAgin resolves the source base/ root and stages every regular file beneath it into the private game-incoming-next/base/ tree. It rejects missing SAF/file URIs, ambiguous duplicate or case-colliding source filesystem paths, traversal, unreadable entries and excessive file/total counts.
+3. The app-side Doom3BfgResourceInspector validates every .resources header and directory table using the pinned RBDoom3BFG 1.4.0 format. It does not unpack or modify commercial game content. Duplicate or case-only-colliding records inside a .resources file are accepted, matching the pinned C++ parser: idResourceContainer::Init normalizes names to lowercase and adds every record to the hash index (the old duplicate rejection block is commented out); lookups return the first matching entry. OAgin still validates UTF-8, absolute/traversal/control-character paths, table bounds, payload ranges and the non-overlap rule.
 4. Only after the complete staged base directory passes validation is it promoted to game-incoming/. The prior successful import is moved to game-incoming-previous/ and restored if promotion fails. A later import also recovers an interrupted rename transaction before removing any stale backup. Saves and writable user data remain separately under user-data/.
 5. Doom3BfgLaunchPlan validates the staged primary resource and path confinement, then the adapter starts the OAgin-owned Activity in the isolated :doom3bfg process. External mods and multiplayer remain disabled.
 
