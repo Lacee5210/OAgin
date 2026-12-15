@@ -229,8 +229,27 @@ python3 "$ROOT/tools/relocate_sdl_java_package.py" \
   --java-root "$RUNTIME/java" \
   --extra-java-root "$TOUCH/java" \
   --native-root "$RUNTIME/jni" \
+  --extra-native-root "$JNI_SOURCE" \
   --from-package org.libsdl.app \
   --to-package com.oagin.gzdoom.sdl
+
+# Critical: build_gzdoom_native.sh invokes the upstream build_native.sh under
+# $SOURCE/doom/src/main/jni, not the audit copy under $RUNTIME/jni. Verify that
+# the exact SDL JNI registration compiled into libGZDM.so has the relocated name.
+SDL_ANDROID_SOURCE="$JNI_SOURCE/SDL2_OpenTouch/SDL2-2.0.12/src/core/android/SDL_android.c"
+if [[ ! -s "$SDL_ANDROID_SOURCE" ]]; then
+  echo "ERROR: active GZDoom SDL JNI source is missing: $SDL_ANDROID_SOURCE" >&2
+  exit 7
+fi
+if ! grep -Fq '"com/oagin/gzdoom/sdl2012/SDLActivity"' "$SDL_ANDROID_SOURCE"; then
+  echo "ERROR: active GZDoom native build tree does not register the relocated SDLActivity." >&2
+  exit 7
+fi
+if grep -Fq 'org/libsdl/app2012/SDLActivity' "$SDL_ANDROID_SOURCE"; then
+  echo "ERROR: active GZDoom native build tree still references the legacy SDLActivity namespace." >&2
+  exit 7
+fi
+echo "PASS: active upstream NDK source and OAgin audit copy both use the relocated SDL JNI namespace."
 
 # The upstream Game Activity is compiled in a separate Android process. A stale
 # superclass descriptor can pass a filename/Activity-presence check and then
