@@ -99,5 +99,7 @@
   "nativeHeapPointerTaggingSecurityReviewRequired": true,
   "upstreamLibcBridgeSocketPassthrough": true,
   "oaginNetworkPolicyCompiledOut": false,
-  "offlineRuntimeSecurityReviewRequired": true
+  "offlineRuntimeSecurityReviewRequired": true,
+  "upstreamAndroidAllowNativeHeapPointerTagging": false,
+  "oaginAndroidAllowNativeHeapPointerTagging": "not-set; retain Android default unless separately reviewed"
 }
