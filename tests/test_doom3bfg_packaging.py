@@ -44,6 +44,8 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("game-incoming-next/", main)
         self.assertIn("Doom3BfgGameDataStager.importBase", main)
         self.assertIn("game-incoming-previous", stager)
+        self.assertIn("recoverInterruptedImport(context, session)", stager)
+        self.assertIn("Symbolic links are not allowed in BFG import transaction directories", stager)
         self.assertIn("Doom3BfgResourceInspector.validateBase(base)", stager)
         self.assertIn("Doom3BfgResourceInspector.validateBase(base)", launch)
         self.assertIn("RESOURCE_FILE_MAGIC = 0xD000000D", inspector)
