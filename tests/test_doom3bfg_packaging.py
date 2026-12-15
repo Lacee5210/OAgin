@@ -61,7 +61,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
     def test_bfg_host_source_provenance_uses_matching_nul_framing(self):
         host = self.read("scripts/verify_doom3bfg_android_host.py")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")
-        nul_separator = r'b"\\0"'
+        nul_separator = r'b"\0"'
         self.assertEqual(host.count(nul_separator), 2)
         self.assertEqual(apk.count(nul_separator), 2)
         self.assertIn("androidHostJavaSha256", apk)
