@@ -1,40 +1,39 @@
-# OAgin 0.5.51 — Quake 4 + DOOM 3 BFG ARM64 integration
+# OAgin 0.5.52 — Game Library and runtime status corrections
 
-> **Version:** versionCode 59 / versionName 0.5.51.  
-> **Integration branch:** integrate/doom3bfg-rbdoom-arm64-q4 (target: main).  
-> **Release status:** 0.5.51 is a prerelease/test candidate, not the current stable release.  
-> **Current validation:** isolated BFG ARM64 build #130 and its immutable native Release are successful. The package-only workflow has been triggered with BFG #130 and Quake 4 #120; combined APK/DEX and device validation are still pending.
+> **Version:** versionCode 60 / versionName 0.5.52.  
+> **Development branch:** fix/game-library-bfg-nfsmw-catalog (target: main).  
+> **Release state:** source changes and documentation are committed; the branch regression and package-only workflows are the remaining CI checks. This is not yet a published APK.
 
-## Verified isolated engine artefacts
+## Current findings
 
-- **Quake 4 — PASS:** isolated ARM64 build #120, workflow https://github.com/Lacee5210/OAgin/actions/runs/49219816681; immutable engine Release https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681. Seven native libraries are restored into the combined APK from that artefact. The SDL3 Android host, isolated process and launch adapter remain intact. The user has reported successful launch on the target device. The run ID and Quake 4 toolchain are unchanged by this integration; no new Quake 4 compilation is part of the BFG work.
-- **DOOM 3 BFG — PASS:** isolated main-branch ARM64 build #130 (https://github.com/Lacee5210/OAgin/actions/runs/49367346653) completed native compilation, ELF/dependency/JNI-export/16 KB checks and license-complete archive packaging. Immutable engine Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653. Assets: `libRBDoom3BFG.so`, `libq3eloader.so`, `libc++_shared.so`, manifest, upstream legal notices and SHA-256 sidecar. The archive is approximately 34.3 MB; GitHub records SHA-256 `a1c36b44db0a73f4b708405bcf1c864d2edd16368baf2777efc8131ab3ec041e`.
-- **BFG package input:** `.oagin-engine-artifact-runs.json` now pins `doom3bfg=49367346653` (#130). Quake 4 remains pinned to `quake4=49219816681` (#120); package assembly restores both immutable Releases and does not compile either engine.
-- **BFG source integration — present:** `doom3bfg-runtime`, the OAgin-namespaced Q3E Java/JNI host source, `Doom3BfgActivity`, app-side adapter/installer/launch-plan/resource-inspector classes, the pinned source importer, CMake preparation and BFG-only ARM64 build/verifier scripts are on the integration branch. The dedicated workflow selects BFG alone and uses NDK `28.2.13676358`; it does not rebuild Quake 4 or any other engine.
-- The BFG native manifest intentionally remains fail-closed for launch readiness. The host source being present does not prove that the Activity compiles, the final DEX contains the correct class/JNI contract, retail data staging is complete, or the game launches on a device.
+- **GZDoom SDLActivity report:** a device screenshot showed a lookup for the original org.libsdl.app2012.SDLActivity class. Main-branch combined package run [#455 / 49481364713](https://github.com/Lacee5210/OAgin/actions/runs/49481364713) passed DEX verification that com.msa.freedoom.Game directly extends the relocated OAgin SDLActivity and no stale upstream app2012 DEX references remain. It also passed the GZDoom native library/hash checks. This is APK static verification only; the screenshot does not contain an installed version/hash and a device gameplay launch remains unconfirmed. See [GZDoom Android integration](docs/GZDOOM_ANDROID_INTEGRATION.md).
 
-## Combined APK snapshot
+- **Quake 4 — preserved:** existing ARM64 engine run #120 / 49219816681 remains pinned; its working SDL3 host and launch path are not changed by this catalogue correction. No Quake 4 recompilation is part of this branch.
 
-- **Previously successful package workflow:** https://github.com/Lacee5210/OAgin/actions/runs/49295336755.
-- **Previously published candidate:** https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.51-49295336755.
-- That snapshot contained 57 declared ARM64 native libraries across 13 runtime bundles, passed native hash and 16 KB alignment checks, and recorded 357 Python regressions passed with 2 skipped. It predates the latest BFG Activity/JNI source integration and must not be treated as validation of the current branch head.
-- Main package-selector run #445 (https://github.com/Lacee5210/OAgin/actions/runs/49367290809) ran before the BFG #130 run ID was added and skipped APK assembly.
-- Package run #447 (https://github.com/Lacee5210/OAgin/actions/runs/49376352144) successfully validated the 12 artifact run IDs but then failed its clean-source Python regression gate: 367 tests passed, 1 failed, 2 skipped. The sole failure was a stale `assertIsNone(doom3bfg)` in `tests/test_doom3bfg_packaging.py`; the manifest correctly contained BFG #130. SDK/NDK setup, artifact downloads, Gradle/DEX and APK assembly were therefore skipped.
-- Package run #448 (https://github.com/Lacee5210/OAgin/actions/runs/49377363052) cleared that regression gate, SDK/NDK setup, restoration of all 12 runtimes, the 13-engine native verification matrix, SHA-256 attestation and GZDoom asset checks. It then failed compiling `:doom3bfg-runtime:compileDebugJavaWithJavac` (26 compiler diagnostics from five root issues: wrong keycode package import, missing BFG Activity import, wrong InputMethodManager package, wrong audio-session constant owner, and missing mouse-button state in the input sink). APK verification and Release publication were skipped.
-- Package run #449 (https://github.com/Lacee5210/OAgin/actions/runs/49379628231) passed the source regression suite, SDK/NDK setup, all 12 artifact restores, the 13-engine ARM64 matrix, SHA-256 attestation and GZDoom asset verification. Gradle then failed at `:app:compressDebugAssets` because the runner filesystem ran out of space: 9.9 GiB free at start, 70 MiB at end, 98% used. This is a packaging-host capacity issue, not an engine build failure.
-- Corrected the #447 stale test assertion and the #448 BFG Java-host compile issues; the #449 regression gate and native restore/matrix stages passed. Added an allowlist-only package scratch cleanup with a 4 GiB floor and disabled Gradle task-output caching for asset compression. Only a package-only retry is required; neither engine needs rebuilding.
-- Python regression run #475 (https://github.com/Lacee5210/OAgin/actions/runs/49367273616) passed all 368 tests, including the new check that isolated engine publication does not depend on Actions artifact storage. Shell syntax validation also passed.
-- **The package workflow restores independently built per-engine Release assets. It does not invoke native engine compilers during packaging.**
+- **DOOM 3 BFG — native bundle verified, launch not enabled:** isolated ARM64 build #130 / 49367346653 remains pinned, with its immutable per-engine Release and three expected native libraries. Combined package run #455 restored that existing bundle and passed the BFG DEX namespace/presence check. Retail-data staging and real-device launch remain pending. The Game Library now recognizes base/_common.resources and registers a catalogue-only EngineDescriptor; isRuntimeBundled() stays false and no Play action is shown. No BFG rebuild is required.
 
-## Latest regression-gate correction
+- **Need for Speed: Most Wanted (2005) PC / Black Edition — candidate only:** Game Library can recognize a candidate installation by Speed.exe. The registry deliberately maps it to a catalogue-only descriptor. The reviewed upstream PC Android ARM64 recompilation expects a specific executable SHA-256; Black Edition compatibility, source/dependency licensing, generated C, Android host integration and native ARM64 compilation are not yet verified. No NFS engine has been added to the OAgin build matrix and no NFS source has been misrepresented as integrated. See [NFS MW Android integration plan](docs/NFSMW_ANDROID_INTEGRATION.md).
 
-Workflow https://github.com/Lacee5210/OAgin/actions/runs/49337057762 stopped during the clean-source Python regression gate, before SDK installation, artifact restore, Gradle assembly or APK publication. It reported five test failures, all in newly copied BFG checks: the NDK llvm-readelf resolver file was missing from the combined branch, the Gradle DSL assertion used the wrong escaping, and the test expected an obsolete --make-latest false CLI spelling. The executable helper and corrected tests have since been committed to the integration branch. A fresh workflow run is required before this status can be changed to PASS.
+## 0.5.52 change set
 
-## BFG launch limitation
+- Add per-engine diagnostic text to EngineDescriptor without changing its non-bundled/launch-blocked behavior.
+- Add separate Game Library signatures for DOOM 3 BFG base/_common.resources and NFS MW 2005 PC Speed.exe.
+- Add registry metadata for both engine candidates; neither has a concrete launch adapter.
+- Add Java and Python regression tests for detection and fail-closed Play gating.
+- Update the BFG, GZDoom and NFS integration documentation and versioned release notes.
+- Package-only CI must restore the existing per-engine immutable artifacts. It must not invoke Quake 4 or BFG compilers.
 
-**DOOM 3 BFG is not yet a playable OAgin launcher entry.** Its OAgin-owned Activity and JNI host source, app-side launch/data classes and touch-control connection now exist in source, but their final Gradle/DEX integration, complete BFG retail-data contract, device launch and gameplay tests remain unverified. The app deliberately keeps BFG out of EngineRegistry and does not expose a Play action until all runtime gates pass.
+## Required validation before release
 
-No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply data from installations they are legally entitled to use. The BFG source import retains the upstream LICENSE.md, LICENSE_EXCEPTIONS.md and README.md notices in the runtime assets and records their SHA-256 values; the full vendored-dependency license audit remains a separate release gate.
+1. Python regression suite and Gradle GameCatalogTest.
+2. Combined APK package-only workflow; verify GZDoom DEX superclass/no-old-namespace, BFG DEX/native inventory, all engine hashes and 16 KB alignment.
+3. Confirm the generated APK and SHA-256 sidecar are uploaded as a non-latest 0.5.52 test candidate.
+4. Install that exact APK on the target Android device and verify BFG/NFS entries appear as non-launchable candidates, and reproduce/clear the GZDoom test using the installed package hash and logs.
+5. Keep BFG and NFS unplayable until their separate game-data and device-validation gates pass.
+
+## Build isolation
+
+The package workflow restores the existing immutable per-engine Releases. It is a package-only workflow and must not run native engine builders. A failed package or catalogue test must not rebuild Quake 4, BFG or other successful engines.
 
 ---
 
