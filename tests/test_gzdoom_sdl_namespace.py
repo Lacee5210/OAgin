@@ -76,6 +76,23 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
             self.assertIn("import com.oagin.gzdoom.sdl2012.SDLActivity", relocated_game)
             self.assertFalse((java_root / "org" / "libsdl" / "app2012").exists())
 
+    def test_sdl_java_prefix_macro_supports_plain_and_app2012_packages(self):
+        rewrite_text = runpy.run_path(str(RELOCATOR))["rewrite_text"]
+        plain = rewrite_text(
+            "#define SDL_JAVA_PREFIX org_libsdl_app\\n",
+            "org.libsdl.app",
+            "com.oagin.dhewm3.sdl",
+        )
+        opentouch = rewrite_text(
+            "#define SDL_JAVA_PREFIX org_libsdl_app2012\\n",
+            "org.libsdl.app",
+            "com.oagin.gzdoom.sdl",
+        )
+        self.assertIn("SDL_JAVA_PREFIX com_oagin_dhewm3_sdl", plain)
+        self.assertNotIn("org_libsdl_app", plain)
+        self.assertIn("SDL_JAVA_PREFIX com_oagin_gzdoom_sdl2012", opentouch)
+        self.assertNotIn("org_libsdl_app", opentouch)
+
     def test_final_apk_native_verifier_requires_relocated_jni_and_rejects_legacy_lookup(self):
         verifier = runpy.run_path(str(APK_VERIFIER))["verify_gzdoom_native_sdl_namespace"]
         verifier(
