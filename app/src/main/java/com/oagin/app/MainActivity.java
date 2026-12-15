@@ -2978,6 +2978,7 @@ public class MainActivity extends Activity {
         if (engine instanceof Dhewm3RuntimeAdapter) return ((Dhewm3RuntimeAdapter) engine).status().summary();
         if (engine instanceof YamagiRuntimeAdapter) return ((YamagiRuntimeAdapter) engine).status().summary();
         if (engine instanceof Quake4RuntimeAdapter) return ((Quake4RuntimeAdapter) engine).status().summary();
+        if (engine instanceof Doom3BfgRuntimeAdapter) return ((Doom3BfgRuntimeAdapter) engine).status().summary();
         if (engine instanceof EngineDescriptor) return ((EngineDescriptor) engine).runtimeStatus();
         return "No runtime status is registered for this engine.";
     }
@@ -2996,6 +2997,10 @@ public class MainActivity extends Activity {
             warnings = status.warnings;
         } else if (engine instanceof Quake4RuntimeAdapter) {
             Quake4RuntimeStatus status = ((Quake4RuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
+        } else if (engine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus status = ((Doom3BfgRuntimeAdapter) engine).status();
             blockers = status.blockers;
             warnings = status.warnings;
         }
