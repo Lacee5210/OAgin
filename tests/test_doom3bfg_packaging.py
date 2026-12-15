@@ -58,6 +58,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertLess(workflow.index("python3 scripts/attest_arm64_native_hashes.py"),
                         workflow.index("python3 scripts/verify_doom3bfg_android_host.py"))
         self.assertIn("androidLaunchHostIntegrated", verify)
+        self.assertIn("getWindowManager().getDefaultDisplay()", verify)
         self.assertIn("androidDeviceSmokeTested", verify)
 
     def test_bfg_host_source_provenance_uses_matching_nul_framing(self):
