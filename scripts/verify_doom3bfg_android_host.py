@@ -119,6 +119,7 @@ def main() -> int:
     require(touch_source, "public class OaginTouchControlsView", "shared OAgin touch-control implementation")
     require(touch_source, "interface InputSink", "shared OAgin touch input contract")
     require(activity, "nativeLibraryDir", "BFG extracted native-library lookup")
+    require(activity, "getWindowManager().getDefaultDisplay()", "BFG API 29 display refresh-rate lookup")
 
     require(jni, "System.loadLibrary(\"q3eloader\")", "BFG JNI loader")
     for method in ("setCallbackObject", "init", "PreInit", "StartThread", "SetSurface",
