@@ -130,6 +130,14 @@ public class Doom3BfgLaunchPlanTest {
         }
     }
 
+    @Test public void rejectsResourcePathsWithTheEngineForbiddenColonPair() throws Exception {
+        File resource = new File(temporary.newFolder("unsafe-colon-pair"), "colon.resources");
+        writeResource(resource, "materials/test::mtr");
+
+        expectIOException(() -> Doom3BfgResourceInspector.validateResourceFile(resource),
+                "forbidden '::' marker");
+    }
+
     @Test public void rejectsExternalModsUntilBfgModSearchPathsAreImplemented() throws Exception {
         Fixture fixture = new Fixture(temporary.newFolder("mods-disabled"));
         writeResource(fixture.common, "materials/test.mtr");
