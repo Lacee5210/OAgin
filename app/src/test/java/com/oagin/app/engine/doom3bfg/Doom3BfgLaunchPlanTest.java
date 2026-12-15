@@ -23,6 +23,20 @@ import static org.junit.Assert.fail;
 public class Doom3BfgLaunchPlanTest {
     @Rule public final TemporaryFolder temporary = new TemporaryFolder();
 
+    @Test public void allowsUserSuppliedBfgGameDataWhenTheApkDoesNotBundleIt() throws Exception {
+        org.json.JSONObject manifest = new org.json.JSONObject(
+                "{\"commercialGameDataBundled\":false}");
+        assertFalse(Doom3BfgRuntimeStatus.isCommercialGameDataBundled(manifest));
+    }
+
+    @Test public void blocksBfgRuntimeWhenCommercialGameDataIsBundledOrFlagIsMissing() throws Exception {
+        org.json.JSONObject bundled = new org.json.JSONObject(
+                "{\"commercialGameDataBundled\":true}");
+        org.json.JSONObject missing = new org.json.JSONObject("{}");
+        assertTrue(Doom3BfgRuntimeStatus.isCommercialGameDataBundled(bundled));
+        assertTrue(Doom3BfgRuntimeStatus.isCommercialGameDataBundled(missing));
+    }
+
     @Test public void acceptsCompleteBaseAndCreatesSeparateWritableUserFolders() throws Exception {
         Fixture fixture = new Fixture(temporary.newFolder("valid-bfg"));
         writeResource(fixture.common, "materials/test.mtr");
