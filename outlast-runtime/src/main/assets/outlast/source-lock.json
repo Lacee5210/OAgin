@@ -20,7 +20,17 @@
     "runtime/src/elf_loader.c",
     "runtime/src/gl_bridge.c",
     "runtime/src/sdl2_bridge.c",
-    "tools/build_android_so.sh"
+    "tools/build_android_so.sh",
+    "runtime/src/libc_bridge.c",
+    "runtime/src/media_bridge.c",
+    "runtime/src/gl_thunks.c",
+    "runtime/src/ol.h",
+    "jit/src/decoder.rs",
+    "jit/src/lower.rs",
+    "jit/src/lower_ext.rs",
+    "jit/src/memory.rs",
+    "jit/src/aot.rs",
+    "android/app/src/main/java/org/libsdl/app/SDLActivity.java"
   ],
   "upstreamLicense": {
     "file": "LICENSE",
@@ -67,5 +77,33 @@
       "libSDL2.so"
     ],
     "publicBuildCommand": "cargo build --release --target aarch64-linux-android --lib; CMake/Ninja Android arm64-v8a"
+  },
+  "securityReview": {
+    "upstreamSocketPassthrough": {
+      "file": "runtime/src/libc_bridge.c",
+      "functions": [
+        "socket",
+        "bind",
+        "listen",
+        "accept",
+        "connect",
+        "send",
+        "sendto"
+      ],
+      "found": true,
+      "oaginOfflinePolicyImplemented": false,
+      "action": "Compile a fail-closed offline HLE network policy and test that guest socket calls cannot reach host networking."
+    },
+    "nativeHeapPointerTagging": {
+      "upstreamManifestAttribute": "android:allowNativeHeapPointerTagging=false",
+      "scope": "application-wide",
+      "oaginAdopted": false,
+      "action": "Review Android MTE/pointer-tagging impact. Do not copy the application-wide setting without a dedicated security decision and target-device tests."
+    },
+    "elfLoader": {
+      "file": "runtime/src/elf_loader.c",
+      "usesFixedAddressMappings": true,
+      "action": "Audit guest ELF segment bounds, MAP_FIXED range collisions, W^X transitions and guest memory permissions before import/build."
+    }
   }
 }
