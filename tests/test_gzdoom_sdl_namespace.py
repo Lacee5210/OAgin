@@ -79,12 +79,14 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
     def test_final_apk_native_verifier_requires_relocated_jni_and_rejects_legacy_lookup(self):
         verifier = runpy.run_path(str(APK_VERIFIER))["verify_gzdoom_native_sdl_namespace"]
         verifier(
-            b"JNI registration: com/oagin/gzdoom/sdl2012/SDLActivity",
+            b"JNI registration: com/oagin/gzdoom/sdl2012/SDLActivity "
+            b"Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeSetupJNI",
             "libGZDM.so",
         )
         with self.assertRaises(SystemExit):
             verifier(
-                b"JNI registration: org/libsdl/app2012/SDLActivity",
+                b"JNI registration: org/libsdl/app2012/SDLActivity "
+                b"Java_org_libsdl_app2012_SDLActivity_nativeSetupJNI",
                 "libGZDM.so",
             )
         with self.assertRaises(SystemExit):
