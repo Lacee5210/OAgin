@@ -118,6 +118,16 @@ A valid archive header and supported extension do not prove that a mod is compat
 
 The adapter, build modules, source importer (including optional upstream prebuilt ARM64 library import), launch planner, checksum-verifying engine-resource installer, native/ELF/RELRO verifier, APK ZIP-alignment verifier and UI launch gate are present. This development archive does not include the third-party native source checkout, `.so` output or engine support assets because the upstream repository could not be fetched in this workspace. No APK or real device launch has been verified. The GZDoom runtime is therefore not yet playable in this delivered package.
 
+### 2026-12-15 device follow-up: stale SDLActivity lookup despite DEX hierarchy pass
+
+The user later reported that OAgin 0.5.53 still displayed `Didn't find class "org.libsdl.app2012.SDLActivity"`. The previous #508 APK verifier checked DEX type descriptors and the direct `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` superclass, but it did not inspect arbitrary DEX string constants used by reflection. That left a gap for a stale `Class.forName("org.libsdl.app2012.SDLActivity")`-style lookup even when the class hierarchy was correct.
+
+OAgin 0.5.54 closes two additional static-package gaps:
+- Scan every DEX blob for both dotted and slash-form `org.libsdl.app2012` names, in addition to checking DEX class/type descriptors.
+- Run `aapt dump xmltree` on the final APK manifest, reject a legacy `org.libsdl.app2012.SDLActivity` Activity declaration, and require the actual `com.msa.freedoom.Game` Activity.
+
+A synthetic DEX fixture now stores the legacy name only as a string constant (not a type descriptor) and must be rejected. These checks are intended to prevent recurrence in a newly assembled APK; they do not prove the phone error is cleared. After installing the exact OAgin 0.5.54 candidate, launch the same GZDoom profile. If it still fails, capture the complete OAgin log including `GZDOOM_ACTIVITY_PREFLIGHT`, plus the package version and APK SHA-256, before any further changes.
+
 ## 2026-12-15 reported SDLActivity ClassNotFoundException
 
 A device screenshot reported a lookup for the original class org.libsdl.app2012.SDLActivity.
