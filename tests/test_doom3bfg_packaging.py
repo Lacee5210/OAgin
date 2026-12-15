@@ -58,6 +58,15 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("androidLaunchHostIntegrated", verify)
         self.assertIn("androidDeviceSmokeTested", verify)
 
+    def test_bfg_host_source_provenance_uses_matching_nul_framing(self):
+        host = self.read("scripts/verify_doom3bfg_android_host.py")
+        apk = self.read("scripts/verify_oagin_arm64_apk.py")
+        nul_separator = r'b"\\0"'
+        self.assertEqual(host.count(nul_separator), 2)
+        self.assertEqual(apk.count(nul_separator), 2)
+        self.assertIn("androidHostJavaSha256", apk)
+        self.assertIn("host_digest.hexdigest() != host_hash", apk)
+
     def test_package_restores_q4_and_bfg_releases_without_running_native_builders(self):
         runs = json.loads(self.read(".oagin-engine-artifact-runs.json"))
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
