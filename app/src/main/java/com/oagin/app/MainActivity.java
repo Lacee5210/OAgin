@@ -596,6 +596,22 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("ioquake3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus runtimeStatus = ((Doom3BfgRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchDoom3BfgProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("RBDoom3BFG ARM64 host and native package verified. The full base/ tree is validated and imported privately before launch.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                for (String blocker : runtimeStatus.blockers) profileCard.addView(text("• " + blocker, 10, RED, false));
+            }
+            profileCard.addView(text("Single-player/offline launch only. External mods and multiplayer remain disabled until separately integrated and device-tested.", 10, MUTED, false));
         } else if (profileEngine instanceof Quake4RuntimeAdapter) {
             Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) profileEngine).status();
             if (runtimeStatus.ready) {
