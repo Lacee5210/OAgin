@@ -38,6 +38,7 @@ on:
       - 'RELEASE_NOTES_0.5.51.md'
       - 'RELEASE_NOTES_0.5.52.md'
       - 'RELEASE_NOTES_0.5.53.md'
+      - 'RELEASE_NOTES_0.5.54.md'
       - 'docs/NFSMW_ANDROID_INTEGRATION.md'
 
 permissions:
@@ -556,6 +557,16 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg
+          aapt dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/oagin-android-manifest.txt"
+          if grep -Fq 'org.libsdl.app2012.SDLActivity' "$RUNNER_TEMP/oagin-android-manifest.txt"; then
+            echo "ERROR: APK AndroidManifest still declares upstream org.libsdl.app2012.SDLActivity." >&2
+            exit 1
+          fi
+          grep -Fq 'com.msa.freedoom.Game' "$RUNNER_TEMP/oagin-android-manifest.txt" || {
+            echo "ERROR: APK AndroidManifest is missing the relocated GZDoom Game Activity." >&2
+            exit 1
+          }
+          echo "PASS: APK AndroidManifest declares the GZDoom Game Activity and no stale upstream SDLActivity."
           bash scripts/verify_apk_16k.sh "$APK"
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"
@@ -653,8 +664,8 @@ jobs:
           python3 scripts/publish_github_release.py \
             --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
-            --tag "oagin-apk-rc-0.5.53-${GITHUB_RUN_ID}" \
-            --name "OAgin 0.5.53 BFG launch integration test candidate (run ${GITHUB_RUN_ID})" \
+            --tag "oagin-apk-rc-0.5.54-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.54 BFG and GZDoom class-loading fixes (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
       - name: Publish Quake 4 plus DOOM 3 BFG native-bundle preview
