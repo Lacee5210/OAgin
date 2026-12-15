@@ -34,6 +34,15 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Added the missing `com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus` import and extended `test_doom3bfg_packaging.py` to require the import and both call-site declarations.
 - This is an app Java compilation failure, not a BFG native build failure. APK/DEX verification and Release publication were skipped. The next package-only workflow must prove the Java fix before APK readiness can be reported.
 
+## 2026-12-15 source correction after package run #593 — missing status-class import
+
+- The exact Gradle failure in package run [#593 / 49653789481](https://github.com/Lacee5210/OAgin/actions/runs/49653789481) was limited to two unresolved references to `Doom3BfgRuntimeStatus` in `MainActivity.java`. The app runtime-status class itself was present; only its import was missing.
+- Added `import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;` next to the BFG adapter import.
+- Extended `tests/test_doom3bfg_packaging.py` to assert that the import exists and that the two expected status declarations remain in the launcher.
+- Post-fix Python regression workflow [#734 / 49657799163](https://github.com/Lacee5210/OAgin/actions/runs/49657799163) passed all 377 tests (2 skipped) and shell syntax validation.
+- The package attempt [#595 / 49657799267](https://github.com/Lacee5210/OAgin/actions/runs/49657799267) was cancelled by a subsequent source/documentation commit before Gradle could provide a result. It is not evidence that the import correction failed.
+- The next package-only workflow must compile the corrected Java host, verify DEX/native/APK content and 16 KB ZIP alignment, then publish the versioned APK. No native engine needs rebuilding.
+
 ## Combined-branch native build and Release publication
 
 - Integration-branch run [#128 / 49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095) compiled and verified the current native target but Release creation was blocked by HTTP 403 on the non-main branch.
