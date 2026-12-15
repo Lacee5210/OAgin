@@ -18,7 +18,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         manifest = json.loads(self.read("outlast-runtime/src/main/assets/outlast/oagin-outlast-runtime.json"))
         self.assertIn("':outlast-runtime'", settings)
         self.assertIn("implementation project(':outlast-runtime')", app)
-        self.assertIn("ndkVersion '27.3.13750724'", module)
+        self.assertNotIn("ndkVersion", module)
         self.assertIn("minSdk 29", module)
         self.assertIn("abiFilters 'arm64-v8a'", module)
         self.assertEqual(manifest["runtimeState"], "source-prepared")
