@@ -1,6 +1,19 @@
-# OAgin 0.5.55 — device screenshot fixes (combined APK packaging pending)
+# OAgin 0.5.56 — BFG resource-path compatibility correction (APK build pending)
 
-> **Target app version:** versionCode 63 / versionName 0.5.55. The published 0.5.54 candidate (versionCode 62) remains unchanged and still exhibits the reported device errors.
+> **Target app version:** versionCode 64 / versionName 0.5.56. OAgin 0.5.55-debug still fails BFG launch on the target device and is not considered fixed.
+
+## 2026-12-15 — 0.5.55 device log: BFG resource path validator correction
+
+- Reviewed the user's new screenshot and full `oagin.log`. On HONOR CRT-NX1 with OAgin 0.5.55-debug, the BFG import stages all 394 files (8,107,693,409 bytes), then `Doom3BfgResourceInspector` rejects a `.resources` key with the generic `BFG resource path contains an unsafe component.` message. The Android Activity hand-off is not reached. The older duplicate/case-collision blocker is no longer the failing check.
+- The error is emitted by the `.resources` table path normalizer, not by source-file staging. The current log does not include the offending path because the exception message omits the resource filename and record index.
+- Reviewed the pinned RBDoom3BFG reader at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`. `idResourceContainer::Init` only converts backslashes to slashes and lowercases resource keys; it preserves `.` components and repeated separators. The engine's `OpenFileReadFlags` rejects `..` and `::` markers.
+- Updated OAgin to accept `.` and repeated separators without canonicalizing or rewriting the hash key. It continues to reject `..`, `::`, absolute/drive paths, control characters, invalid UTF-8, symlinks, malformed table bounds and payload ranges. It now includes `.resources` filename, table record index, offending component and normalized path in validation errors.
+- Added JVM regression coverage for `./maps/...`, repeated separators, parent traversal and `::`; extended the Python packaging regression to assert the fail-closed guards.
+- Bumped the next APK to versionCode 64 / versionName 0.5.56. This is Java/app-side validation only: do not rebuild GZDoom, DOOM 3 BFG, Quake 4 or any other engine.
+- The next package workflow must restore the unchanged 12 engine Release IDs, verify the 13-engine ARM64 matrix, run `Doom3BfgLaunchPlanTest`, assemble the APK and pass the final native/DEX/16 KB checks. Device smoke-test remains false until the same 394-file import reaches the game menu on the HONOR device.
+
+---
+
 
 ## 2026-12-15 — GZDoom ARM64 rebuild #133 succeeded
 
