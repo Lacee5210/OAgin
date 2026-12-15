@@ -103,7 +103,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             return;
         }
         Doom3BfgDiagnostics.info(this, "BFG_GAME_DATA_READY", "gameRoot=" + gameRoot.getAbsolutePath()
-                + " base=" + base.getAbsolutePath() + " primaryBytes=" + common.length()
+                + " base=" + new File(gameRoot, "base").getAbsolutePath() + " primaryBytes=" + common.length()
                 + " userRoot=" + userRoot.getAbsolutePath());
     }
 
