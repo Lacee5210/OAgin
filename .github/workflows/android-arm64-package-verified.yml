@@ -32,6 +32,7 @@ on:
       - 'gzdoom-runtime/**'
       - 'doom3bfg-runtime/**'
       - 'scripts/verify_doom3bfg_native.py'
+      - 'scripts/prepare_doom3bfg_runtime_manifest.py'
       - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
       - 'docs/VALIDATION_DOOM3_BFG.md'
       - 'RELEASE_NOTES_0.5.51.md'
@@ -526,6 +527,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/cleanup_arm64_packaging_workspace.py --minimum-free-gib 4
+
+      - name: Verify BFG Java/JNI host and prepare package-time provenance manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_doom3bfg_runtime_manifest.py
 
       - name: Assemble combined ARM64 debug APK
         shell: bash
