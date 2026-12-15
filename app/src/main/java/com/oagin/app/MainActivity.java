@@ -1842,7 +1842,10 @@ public class MainActivity extends Activity {
             if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
             String suffix = relative.substring(sourcePrefix.length());
             if (!suffix.regionMatches(true, 0, "base/", 0, 5)) continue;
-            String key = suffix.toLowerCase(java.util.Locale.ROOT);
+            // id Tech 4 normalizes resource paths to lowercase internally. Mirror
+            // that behavior on Android's case-sensitive filesystem.
+            String normalizedSuffix = suffix.toLowerCase(java.util.Locale.ROOT);
+            String key = normalizedSuffix;
             if (entry.uri == null) {
                 toast("A BFG base file cannot be opened: " + suffix);
                 return;
@@ -1861,7 +1864,7 @@ public class MainActivity extends Activity {
         for (java.util.Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
             StorageRepository.FileEntry entry = item.getValue();
             String relative = normalizeGamePath(entry.relativePath, entry.name);
-            String suffix = relative.substring(sourcePrefix.length());
+            String suffix = relative.substring(sourcePrefix.length()).toLowerCase(java.util.Locale.ROOT);
             stageEntries.add(new StorageRepository.FileEntry(entry.name,
                     "game-incoming-next/" + suffix, entry.uri, false));
         }
