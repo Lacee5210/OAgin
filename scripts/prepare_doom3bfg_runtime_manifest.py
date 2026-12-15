@@ -70,7 +70,7 @@ def main() -> int:
         ("BfgDiagnostics.NativeOutputMonitor", activity, "native stdout/stderr capture"),
         ("public static native boolean init(", jni, "JNI init declaration"),
         ("public static native long StartThread()", jni, "JNI thread declaration"),
-        ("public void init(int bufferBytes)", callback, "audio callback"),
+        ("public synchronized void init(int bufferBytes)", callback, "audio callback"),
         ("public int PullEvent(int ignoredType)", callback, "input callback"),
         ("validateBase", resource_inspector, "BFG resource-container validation"),
         ("Doom3BfgResourceInspector.validateBase(base)", launch_plan, "launch-time data validation"),
