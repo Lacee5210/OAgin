@@ -59,7 +59,7 @@ def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;
         (game, game_superclass),
         (sdl, activity),
         (native, object_class),
-    ), key=lambda item: index[item[0]])
+    ), key=lambda item: type_index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
         class_index = type_index[class_name]
         superclass_index = type_index[superclass]
