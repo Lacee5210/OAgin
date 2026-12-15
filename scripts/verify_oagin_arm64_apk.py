@@ -318,6 +318,24 @@ def main() -> int:
                     fail(f"DOOM 3 BFG manifest does not attest {field}=true")
             if manifest.get("androidDeviceSmokeTested") is not False:
                 fail("DOOM 3 BFG device smoke test must remain pending until a physical-device run")
+            host_files = manifest.get("androidHostJavaFiles")
+            host_hash = manifest.get("androidHostJavaSha256")
+            if not isinstance(host_files, list) or not host_files or not re.fullmatch(r"[0-9a-f]{64}", str(host_hash or "")):
+                fail("DOOM 3 BFG Android host source provenance is missing")
+            host_digest = hashlib.sha256()
+            for relative_host_path in sorted(host_files):
+                if (not isinstance(relative_host_path, str) or relative_host_path.startswith("/")
+                        or ".." in Path(relative_host_path).parts):
+                    fail(f"DOOM 3 BFG host manifest contains an unsafe source path: {relative_host_path!r}")
+                host_path = ROOT / "doom3bfg-runtime" / relative_host_path
+                if not host_path.is_file():
+                    fail(f"DOOM 3 BFG host source is missing: {relative_host_path}")
+                host_digest.update(relative_host_path.encode("utf-8") + b"\\0")
+                host_digest.update(host_path.read_bytes() + b"\\0")
+            if host_digest.hexdigest() != host_hash:
+                fail("DOOM 3 BFG host source SHA-256 differs from its manifest")
+            manifest_asset = "assets/doom3bfg/oagin-doom3bfg-runtime.json"
+            expected_assets[manifest_asset] = digest(path.read_bytes())
 
         if engine == "Quake 4":
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
