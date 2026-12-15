@@ -223,6 +223,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         return "+set fs_basepath " + quote(gameRoot.getAbsolutePath())
                 + " +set fs_savepath " + quote(userRoot.getAbsolutePath())
                 + " +set fs_cdpath " + quote(gameRoot.getAbsolutePath())
+                + " +set fs_game base"
                 + " +set net_serverDedicated 0 +set net_port 0 +set com_allowConsole 1";
     }
 
