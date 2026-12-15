@@ -493,6 +493,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('b"org/libsdl/app2012" in blob', verifier)
         self.assertIn('aapt dump xmltree "$APK" AndroidManifest.xml', workflow)
         self.assertIn("org.libsdl.app2012.SDLActivity", workflow)
+        self.assertIn("stale upstream SDLActivity", workflow)
         self.assertIn("com.msa.freedoom.Game", workflow)
 
     def test_combined_apk_verifier_requires_all_engine_manifests(self):
