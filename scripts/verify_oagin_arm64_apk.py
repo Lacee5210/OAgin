@@ -153,6 +153,11 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     all_types: set[str] = set()
 
     for name, blob in dex_blobs:
+        # A class name passed to Class.forName()/reflection is stored as a DEX
+        # string, not necessarily as a type_id. Scan raw DEX bytes as well as
+        # descriptors so a lazy Activity path cannot retain the old namespace.
+        if b"org.libsdl.app2012" in blob or b"org/libsdl/app2012" in blob:
+            fail(f"{name} contains a stale upstream org.libsdl.app2012 DEX string reference")
         try:
             classes, descriptors = parse_dex_class_hierarchy(blob)
         except (ValueError, struct.error) as error:
