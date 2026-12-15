@@ -24,6 +24,7 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
             for native_root in (native_copy, active_native):
                 (native_root / "SDL_android.c").parent.mkdir(parents=True, exist_ok=True)
                 (native_root / "SDL_android.c").write_text(
+                    f'#define SDL_JAVA_PREFIX org_libsdl_app2012\\n'
                     f'register_methods(env, "{OLD_ACTIVITY}", methods, count);\\n',
                     encoding="utf-8",
                 )
@@ -65,7 +66,9 @@ class GzdoomSdlNamespaceTests(unittest.TestCase):
             for native_root in (native_copy, active_native):
                 source = (native_root / "SDL_android.c").read_text(encoding="utf-8")
                 self.assertIn(NEW_ACTIVITY, source)
+                self.assertIn("SDL_JAVA_PREFIX com_oagin_gzdoom_sdl2012", source)
                 self.assertNotIn(OLD_ACTIVITY, source)
+                self.assertNotIn("org_libsdl_app2012", source)
 
             relocated_activity = java_root / "com" / "oagin" / "gzdoom" / "sdl2012" / "SDLActivity.java"
             relocated_game = (game_java / "Game.kt").read_text(encoding="utf-8")
