@@ -6,7 +6,7 @@ This combined branch preserves the Quake 4 / openQ4 ARM64 integration and carrie
 
 The #130 run compiled only `doom3bfg`, passed the native ELF64/AArch64, dependency closure, JNI/SDL export and 16 KB PT_LOAD checks, packaged the manifest and three upstream legal notices, and uploaded the archive plus SHA-256 sidecar. Quake 4 remains independently pinned to successful isolated run #120 / 49219816681. The package manifest now selects BFG #130 and Q4 #120; the package-only workflow is expected to restore those existing artifacts without invoking any native engine compiler.
 
-Native success is not the same as a playable launcher entry. The BFG Activity/JNI source still needs the latest combined Gradle/DEX/APK verification, complete retail-data staging validation and a real ARM64 Android device launch. The manifest must keep `androidLaunchHostIntegrated` and `androidDeviceSmokeTested` false, and BFG must remain absent from the playable engine registry until those gates pass.
+Native success is not the same as a playable launcher entry. The BFG Activity/JNI source now passes the combined DEX presence/namespace check in package run #455. Complete retail-data staging validation and a real ARM64 Android device launch are still pending. The manifest must keep `androidLaunchHostIntegrated` and `androidDeviceSmokeTested` false. BFG is registered as a catalogue-only `EngineDescriptor` so compatible installations can be detected and displayed, but `isRuntimeBundled()` remains false and no Play action is exposed until those gates pass.
 
 The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 combined package [49295336755](https://github.com/Lacee5210/OAgin/actions/runs/49295336755) predates the latest BFG host-source updates. Python regression run [#475 / 49367273616](https://github.com/Lacee5210/OAgin/actions/runs/49367273616) passed 368 tests and shell syntax checks. The earlier package selector #445 ran before the BFG #130 manifest pin was added and therefore skipped APK assembly; the package run triggered from the updated manifest is the next required validation.
 
@@ -198,6 +198,9 @@ bash scripts/build_one_android_arm64.sh doom3bfg
 The BFG importer/preparer/verifiers, doom3bfg-runtime, OAgin app-side BFG classes, isolated workflow selector and per-engine immutable Release asset path are now present. The current source manifest records the pinned upstream commit, toolchain and native inventory; the runtime verifier records ELF and 16 KB results. The native artifact's legal-notice assets are checksummed separately.
 
 After a BFG-only build succeeds on this combined branch, update .oagin-engine-artifact-runs.json with that run ID and trigger the package-only workflow. Keep the Quake 4 run ID unchanged. Package restoration must not run build_one_android_arm64.sh, build_quake4_android_arm64.sh or build_doom3bfg_android_arm64.sh.
+### 2026-12-15 Game Library catalogue registration
+
+The 0.5.52 development branch adds a distinct doom3bfg game definition. It detects base/_common.resources independently from original DOOM 3 .pk4 archives and routes the candidate to a metadata-only EngineDescriptor. The user can see the game and runtime diagnostics, but cannot launch it. This is intentionally weaker than a runtime-ready status and does not change the native manifest's two false host/device attestation flags.
 ## Required tests before launch is enabled
 
 1. Source audit confirms the exact BFG version, source commit, license inventory and no unexpected submodules.
