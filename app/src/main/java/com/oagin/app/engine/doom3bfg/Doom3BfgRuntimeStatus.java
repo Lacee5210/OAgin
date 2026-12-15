@@ -58,11 +58,12 @@ public final class Doom3BfgRuntimeStatus {
             blockers.add("DOOM 3 BFG runtime provenance manifest is missing or invalid.");
         } else {
             if (manifest.optInt("schemaVersion", -1) != 1) blockers.add("DOOM 3 BFG provenance schema is unsupported.");
-            if (!"1.4.0".equals(manifest.optString("upstreamVersion", ""))) blockers.add("DOOM 3 BFG source version differs from the reviewed RBDoom3BFG 1.4.0 tree.");
+            String upstreamVersion = manifest.optString("upstreamVersion", manifest.optString("upstreamBfgVersion", ""));
+            if (!"1.4.0".equals(upstreamVersion)) blockers.add("DOOM 3 BFG source version differs from the reviewed RBDoom3BFG 1.4.0 tree.");
             if (!"com.oagin.doom3bfg.runtime".equals(manifest.optString("q3eJniPackage", ""))) blockers.add("BFG JNI exports are not relocated to the OAgin-owned package.");
             if (!manifest.optBoolean("q3eJniNamespaceRelocated", false)) blockers.add("BFG JNI namespace relocation was not attested by the isolated native build.");
             if (!manifest.optBoolean("androidLaunchHostIntegrated", false)) blockers.add("The OAgin BFG Activity/JNI host has not passed the package integration gate.");
-            if (!manifest.optBoolean("touchControlsIntegrated", false)) blockers.add("The OAgin FPS touch-control bridge is not attested.");
+            if (!manifest.optBoolean("touchControlsIntegrated", manifest.optBoolean("androidTouchControlsIntegrated", false))) blockers.add("The OAgin FPS touch-control bridge is not attested.");
             if (!manifest.optBoolean("gameDataInspectorIntegrated", false)) blockers.add("The BFG resource-container inspector is not attested.");
             if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add("Commercial DOOM 3 BFG game data must not be bundled.");
             if (manifest.optBoolean("nativeBuildCompleted", false) != true) blockers.add("The DOOM 3 BFG ARM64 native build has not completed.");
