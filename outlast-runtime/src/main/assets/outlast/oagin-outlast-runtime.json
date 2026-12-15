@@ -94,5 +94,10 @@
       "launchActivationVerified": false
     }
   },
-  "userGameDataBundled": false
+  "userGameDataBundled": false,
+  "upstreamNativeHeapPointerTaggingDisabled": true,
+  "nativeHeapPointerTaggingSecurityReviewRequired": true,
+  "upstreamLibcBridgeSocketPassthrough": true,
+  "oaginNetworkPolicyCompiledOut": false,
+  "offlineRuntimeSecurityReviewRequired": true
 }
