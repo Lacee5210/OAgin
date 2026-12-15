@@ -19,11 +19,11 @@ def run(tool: str, *args: str) -> str:
 def inspect(path: Path, readelf: str) -> tuple[list[str],set[str]]:
     failures=[]
     header=run(readelf,'-h',str(path))
-    for pattern,label in ((r'Class:\\s+ELF64','ELF64'),(r"Data:\\s+2's complement, little endian",'little-endian'),
-                          (r'Machine:\\s+AArch64','AArch64'),(r'Type:\\s+DYN','ET_DYN')):
+    for pattern,label in ((r'Class:\s+ELF64','ELF64'),(r"Data:\s+2's complement, little endian",'little-endian'),
+                          (r'Machine:\s+AArch64','AArch64'),(r'Type:\s+DYN','ET_DYN')):
         if not re.search(pattern,header): failures.append('missing '+label)
     phdr=run(readelf,'-lW',str(path))
-    loads=[line for line in phdr.splitlines() if re.match(r'\\s*LOAD\\s',line)]
+    loads=[line for line in phdr.splitlines() if re.match(r'\s*LOAD\s',line)]
     if not loads: failures.append('no PT_LOAD segments')
     load_ranges=[]; relro_ends=[]
     for line in phdr.splitlines():
@@ -41,9 +41,9 @@ def inspect(path: Path, readelf: str) -> tuple[list[str],set[str]]:
         if end%0x4000 and not any(start<=end-1 and start+size==end for start,size in load_ranges):
             failures.append(f'GNU_RELRO end is not a safe 16 KB boundary ({end:#x})')
     dynamic=run(readelf,'-d',str(path))
-    soname=re.search(r'SONAME.*\\[([^]]+)\\]',dynamic)
+    soname=re.search(r'SONAME.*\[([^]]+)\]',dynamic)
     if not soname or soname.group(1)!=path.name: failures.append('DT_SONAME mismatch')
-    needed=set(re.findall(r'Shared library: \\[([^]]+)\\]',dynamic))
+    needed=set(re.findall(r'Shared library: \[([^]]+)\]',dynamic))
     return failures,needed
 
 def main() -> int:
@@ -70,7 +70,7 @@ def main() -> int:
     for token in LEGACY:
         if token in main_blob or token in sdl_blob: failures.append('legacy upstream JNI namespace in ELF: '+token.decode('ascii'))
     dynsym=run(a.readelf,'--dyn-syms','-W',str(a.directory/'libmain.so'))
-    unresolved=[name for name in NETWORK if re.search(r'\\bUND\\b.*\\b'+re.escape(name)+r'$',dynsym,re.M)]
+    unresolved=[name for name in NETWORK if re.search(r'\bUND\b.*\b'+re.escape(name)+r'$',dynsym,re.M)]
     if unresolved: failures.append('libmain.so still imports host network syscalls: '+', '.join(unresolved))
     if failures:
         for f in failures: print('FAIL:',f,file=sys.stderr)
