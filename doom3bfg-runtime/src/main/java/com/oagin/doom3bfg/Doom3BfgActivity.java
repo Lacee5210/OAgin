@@ -80,6 +80,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             Q3EJNI.PreInit(0, 0, 0);
         } catch (Throwable error) {
             fail("The DOOM 3 BFG JNI loader could not initialize: " + error.getClass().getSimpleName());
+            return;
         }
 
         gameRoot = canonicalExtra(EXTRA_GAME_ROOT);
@@ -92,6 +93,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         File common = new File(base, "_common.resources");
         if (!base.isDirectory() || !common.isFile() || !common.canRead()) {
             fail("The staged BFG base directory or _common.resources file is missing.");
+            return;
         }
     }
 
@@ -178,6 +180,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         return "+set fs_basepath " + quote(gameRoot.getAbsolutePath())
                 + " +set fs_savepath " + quote(userRoot.getAbsolutePath())
                 + " +set fs_cdpath " + quote(gameRoot.getAbsolutePath())
+                + " +set fs_game base"
                 + " +set net_serverDedicated 0 +set net_port 0 +set com_allowConsole 1";
     }
 
