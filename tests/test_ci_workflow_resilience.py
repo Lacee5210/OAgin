@@ -46,7 +46,7 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('"/usr/local/lib/android/sdk"', sdk_step)
         self.assertIn('cmdline-tools/latest/bin/sdkmanager', sdk_step)
         self.assertIn('echo "Selected Android SDK root: $SDK_ROOT"', sdk_step)
-        self.assertIn('ERROR: Android SDK command-line tools were not found', sdk_step)
+        self.assertIn('No usable Android SDK found; bootstrapping pinned command-line tools', sdk_step)
         self.assertIn('commandlinetools-linux-15859902_latest.zip', sdk_step)
         self.assertIn('https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip', sdk_step)
         self.assertIn('4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583', sdk_step)
