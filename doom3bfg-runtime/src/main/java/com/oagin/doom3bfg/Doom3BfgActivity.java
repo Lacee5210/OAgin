@@ -3,6 +3,7 @@ package com.oagin.doom3bfg;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -37,9 +38,12 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     private boolean nativeInitialized;
     private boolean nativeThreadStarted;
     private boolean destroyed;
+    private BfgDiagnostics.NativeOutputMonitor nativeOutputMonitor;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_CREATED", "api=" + Build.VERSION.SDK_INT
+                + " device=" + Build.MANUFACTURER + "/" + Build.MODEL);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFormat(PixelFormat.RGBA_8888);
         getWindow().getDecorView().setSystemUiVisibility(
@@ -51,6 +55,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
         Q3E.activity = this;
+        BfgDiagnostics.info(this, "BFG_Q3E_ACTIVITY_BOUND", "activity=" + getClass().getName());
         layout = new FrameLayout(this);
         layout.setBackgroundColor(Color.BLACK);
         renderView = new Q3EView(this);
@@ -76,10 +81,16 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         Q3E.gameView = renderView;
         callbacks = new Q3ECallbackObj(this);
         try {
+            BfgDiagnostics.info(this, "BFG_JNI_CALLBACK_REGISTER_START", "callback=" + callbacks.getClass().getName());
             Q3EJNI.setCallbackObject(callbacks);
+            BfgDiagnostics.info(this, "BFG_JNI_CALLBACK_REGISTER_COMPLETE",
+                    "callbackMethods=" + callbacks.getClass().getDeclaredMethods().length);
             Q3EJNI.PreInit(0, 0, 0);
+            BfgDiagnostics.info(this, "BFG_NATIVE_PREINIT_COMPLETE", "eventQueue=0 gameThread=0 stackSize=0");
         } catch (Throwable error) {
+            BfgDiagnostics.error(this, "BFG_JNI_INITIALIZATION_FAILED", "stage=callback-registration", error);
             fail("The DOOM 3 BFG JNI loader could not initialize: " + error.getClass().getSimpleName());
+            return;
         }
 
         gameRoot = canonicalExtra(EXTRA_GAME_ROOT);
@@ -91,8 +102,14 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         File base = new File(gameRoot, "base");
         File common = new File(base, "_common.resources");
         if (!base.isDirectory() || !common.isFile() || !common.canRead()) {
+            BfgDiagnostics.error(this, "BFG_GAME_DATA_INVALID", "base=" + base.getAbsolutePath()
+                    + " commonExists=" + common.isFile() + " readable=" + common.canRead(), null);
             fail("The staged BFG base directory or _common.resources file is missing.");
+            return;
         }
+        BfgDiagnostics.info(this, "BFG_GAME_DATA_READY", "gameRoot=" + gameRoot.getAbsolutePath()
+                + " base=" + base.getAbsolutePath() + " primaryBytes=" + common.length()
+                + " userRoot=" + userRoot.getAbsolutePath());
     }
 
     private OaginTouchControlsView.Config touchConfig() {
@@ -125,51 +142,79 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory()) throw new IllegalStateException("Could not create BFG user-data subfolder: " + name);
             if (!directory.isDirectory() || !directory.canWrite()) throw new IllegalStateException("BFG user-data subfolder is not writable: " + name);
         }
+        BfgDiagnostics.info(this, "BFG_USER_FOLDERS_READY", "userRoot=" + root.getAbsolutePath());
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
         latestSurface = holder.getSurface();
         Q3E.surface = latestSurface;
+        BfgDiagnostics.info(this, "BFG_SURFACE_CREATED", "valid=" + (latestSurface != null && latestSurface.isValid()));
     }
 
     @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         latestSurface = holder.getSurface();
         Q3E.surface = latestSurface;
+        BfgDiagnostics.info(this, "BFG_SURFACE_CHANGED", "width=" + width + " height=" + height
+                + " valid=" + (latestSurface != null && latestSurface.isValid())
+                + " nativeInitialized=" + nativeInitialized + " destroyed=" + destroyed);
         if (width <= 0 || height <= 0 || !latestSurface.isValid() || destroyed) return;
         if (!nativeInitialized) startNativeEngine(width, height);
-        else Q3EJNI.SetSurface(latestSurface);
+        else {
+            try {
+                Q3EJNI.SetSurface(latestSurface);
+                BfgDiagnostics.info(this, "BFG_SURFACE_REBOUND", "width=" + width + " height=" + height);
+            } catch (Throwable error) {
+                BfgDiagnostics.error(this, "BFG_SURFACE_REBIND_FAILED", "width=" + width + " height=" + height, error);
+                fail("Could not reconnect the DOOM 3 BFG render surface.");
+            }
+        }
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
+        BfgDiagnostics.info(this, "BFG_SURFACE_DESTROYED", "nativeInitialized=" + nativeInitialized);
         latestSurface = null;
         Q3E.surface = null;
         if (nativeInitialized) {
-            try { Q3EJNI.SetSurface(null); } catch (Throwable ignored) { }
+            try { Q3EJNI.SetSurface(null); }
+            catch (Throwable error) { BfgDiagnostics.error(this, "BFG_SURFACE_DESTROY_CALLBACK_FAILED", "", error); }
         }
     }
 
     private void startNativeEngine(int width, int height) {
         if (nativeInitialized || destroyed) return;
+        BfgDiagnostics.info(this, "BFG_NATIVE_START_REQUESTED", "width=" + width + " height=" + height);
         try {
             ensureUserFolders();
             File engine = new File(getApplicationInfo().nativeLibraryDir, "libRBDoom3BFG.so");
             if (!engine.isFile() || !engine.canRead()) throw new IllegalStateException("libRBDoom3BFG.so is missing from this APK.");
+            BfgDiagnostics.info(this, "BFG_NATIVE_LIBRARY_CHECK", "path=" + engine.getAbsolutePath()
+                    + " exists=" + engine.isFile() + " readable=" + engine.canRead() + " bytes=" + engine.length());
             String command = commandLine();
             int refreshRate = 60;
             try {
                 if (getDisplay() != null) refreshRate = Math.max(30, Math.round(getDisplay().getRefreshRate()));
             } catch (Exception ignored) { }
+            BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_STARTED", "width=" + width + " height=" + height
+                    + " engine=" + engine.getAbsolutePath() + " base=" + new File(gameRoot, "base").getAbsolutePath()
+                    + " refreshRate=" + refreshRate);
             boolean ready = Q3EJNI.init(
                     engine.getAbsolutePath(), getApplicationInfo().nativeLibraryDir,
                     width, height, gameRoot.getAbsolutePath(), "base", command,
                     latestSurface, 0x8888, 24, 0, 0x00030000,
                     true, 0, false, refreshRate, userRoot.getAbsolutePath(),
                     false, 0, false, 0, false);
+            BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_RESULT", "ready=" + ready);
             if (!ready) throw new IllegalStateException("The BFG native engine rejected its initialization request.");
             nativeInitialized = true;
-            Q3EJNI.StartThread();
+            nativeOutputMonitor = new BfgDiagnostics.NativeOutputMonitor(this, new File(gameRoot, "base"));
+            nativeOutputMonitor.start();
+            BfgDiagnostics.info(this, "BFG_NATIVE_THREAD_START_REQUESTED", "engineInitialization=ready");
+            long nativeThread = Q3EJNI.StartThread();
+            if (nativeThread == 0L) throw new IllegalStateException("The BFG native game thread was not created.");
             nativeThreadStarted = true;
+            BfgDiagnostics.info(this, "BFG_NATIVE_THREAD_STARTED", "nativeThread=" + nativeThread);
         } catch (Throwable error) {
+            BfgDiagnostics.error(this, "BFG_NATIVE_START_FAILED", "", error);
             fail("Could not start DOOM 3 BFG: " + safeMessage(error));
         }
     }
@@ -192,6 +237,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     }
 
     private void fail(String message) {
+        BfgDiagnostics.error(this, "BFG_ACTIVITY_FAILED", message, null);
         android.util.Log.e("OAgin-BFG", message);
         runOnUiThread(() -> {
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
@@ -203,6 +249,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     public View getInputAnchor() { return inputAnchor; }
 
     @Override protected void onPause() {
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_PAUSED", "nativeInitialized=" + nativeInitialized);
         if (nativeInitialized) {
             try { Q3EJNI.OnPause(); } catch (Throwable ignored) { }
         }
@@ -211,6 +258,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
 
     @Override protected void onResume() {
         super.onResume();
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_RESUMED", "nativeInitialized=" + nativeInitialized);
         if (nativeInitialized) {
             try { Q3EJNI.OnResume(); } catch (Throwable ignored) { }
         }
@@ -227,9 +275,15 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             nativeThreadStarted = false;
         }
         if (nativeInitialized) {
-            try { Q3EJNI.shutdown(); } catch (Throwable ignored) { }
+            try { Q3EJNI.shutdown(); }
+            catch (Throwable error) { BfgDiagnostics.error(this, "BFG_NATIVE_SHUTDOWN_FAILED", "", error); }
             nativeInitialized = false;
         }
+        if (nativeOutputMonitor != null) {
+            nativeOutputMonitor.stop();
+            nativeOutputMonitor = null;
+        }
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_DESTROYED", "nativeThreadStopped=" + !nativeThreadStarted);
         if (callbacks != null) callbacks.shutdown();
         Q3E.activity = null;
         Q3E.gameView = null;
