@@ -1,6 +1,6 @@
-# OAgin 0.5.54 — device screenshot follow-up (source fixes; new APK pending)
+# OAgin 0.5.55 — device screenshot fixes (build pending)
 
-> **Current app version:** the published 0.5.54 candidate (versionCode 62) is not retroactively fixed by these source commits. A new APK must be packaged and tested before reporting either launch problem resolved.
+> **Target app version:** versionCode 63 / versionName 0.5.55. The published 0.5.54 candidate (versionCode 62) remains unchanged and still exhibits the reported device errors.
 
 ## 2026-12-15 — BFG resource-table compatibility and GZDoom SDL JNI correction
 
