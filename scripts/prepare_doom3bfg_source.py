@@ -254,6 +254,8 @@ endif()''',
             "nativeLibrariesPackaged": [],
             "nativeLibrarySha256": {},
             "androidLaunchHostIntegrated": False,
+            "androidTouchControlsIntegrated": False,
+            "gameDataInspectorIntegrated": False,
             "androidDeviceSmokeTested": False,
         }
     )

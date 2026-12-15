@@ -44,5 +44,6 @@
   "androidTouchControlsIntegrated": false,
   "gameDataLayoutValidated": false,
   "commercialGameDataBundled": false,
-  "androidDeviceSmokeTested": false
+  "androidDeviceSmokeTested": false,
+  "gameDataInspectorIntegrated": false
 }

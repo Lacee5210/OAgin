@@ -176,6 +176,8 @@ def main() -> int:
         "nativeLibrarySha256": hashes,
         "commercialGameDataBundled": False,
         "androidLaunchHostIntegrated": False,
+        "androidTouchControlsIntegrated": False,
+        "gameDataInspectorIntegrated": False,
         "q3eJniNamespaceRelocated": True,
         "q3eJniPackage": "com.oagin.doom3bfg.runtime",
         "androidDeviceSmokeTested": False,
@@ -184,7 +186,7 @@ def main() -> int:
 
     print(f"PASS: {len(actual_paths)} DOOM 3 BFG ARM64 ELF libraries verified.")
     print("PASS: AArch64/ELF64, dependency closure, defined .dynsym exports and 16 KB PT_LOAD alignment.")
-    print("PENDING: Android Activity/JNI host relocation, game-data staging and device launch.")
+    print("PENDING: package-stage OAgin Android host/data attestation and physical-device launch.")
     return 0
 
 

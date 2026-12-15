@@ -25,7 +25,7 @@ MANIFESTS = {
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
-    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+    "DOOM 3 BFG": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
 QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libOQ4Cxx.so",
@@ -55,7 +55,7 @@ LIBRARY_DIRS = {
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
     "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
-    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+    "DOOM 3 BFG": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -153,6 +153,11 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     all_types: set[str] = set()
 
     for name, blob in dex_blobs:
+        # A class name passed to Class.forName()/reflection is stored as a DEX
+        # string, not necessarily as a type_id. Scan raw DEX bytes as well as
+        # descriptors so a lazy Activity path cannot retain the old namespace.
+        if b"org.libsdl.app2012" in blob or b"org/libsdl/app2012" in blob:
+            fail(f"{name} contains a stale upstream org.libsdl.app2012 DEX string reference")
         try:
             classes, descriptors = parse_dex_class_hierarchy(blob)
         except (ValueError, struct.error) as error:
@@ -187,6 +192,33 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
 
 
+def verify_gzdoom_native_sdl_namespace(native_blob: bytes, source_name: str = "libGZDM.so") -> None:
+    """Require SDL JNI registration to target the relocated Activity packaged in DEX."""
+    legacy_tokens = (
+        b"org/libsdl/app2012/SDLActivity",
+        b"org.libsdl.app2012.SDLActivity",
+        b"org/libsdl/app2012/SDLAudioManager",
+        b"org.libsdl.app2012.SDLAudioManager",
+        b"org_libsdl_app2012",
+        b"Java_org_libsdl_app2012_",
+    )
+    stale = [token.decode("ascii") for token in legacy_tokens if token in native_blob]
+    if stale:
+        fail(f"{source_name} contains stale upstream SDL JNI class lookup(s): " + ", ".join(stale))
+    expected = (
+        b"com/oagin/gzdoom/sdl2012/SDLActivity",
+        b"Java_com_oagin_gzdoom_sdl2012_",
+    )
+    missing = [token.decode("ascii") for token in expected if token not in native_blob]
+    if missing:
+        fail(
+            f"{source_name} is missing relocated SDL JNI class/symbol token(s): "
+            + ", ".join(missing)
+            + ". The NDK artifact may have been built from the unpatched upstream JNI tree."
+        )
+    print("PASS: GZDoom native SDL JNI class and symbols use the OAgin namespace.")
+
+
 def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     activity = "Lcom/oagin/quake4/Quake4Activity;"
     sdl_activity = "Lcom/oagin/quake4/sdl/SDLActivity;"
@@ -213,6 +245,7 @@ def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
 
 def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     activity = "Lcom/oagin/doom3bfg/Doom3BfgActivity;"
+    diagnostics = "Lcom/oagin/doom3bfg/Doom3BfgDiagnostics;"
     host = "Lcom/oagin/doom3bfg/runtime/Q3EMain;"
     q3e = "Lcom/oagin/doom3bfg/runtime/Q3E;"
     jni = "Lcom/oagin/doom3bfg/runtime/Q3EJNI;"
@@ -232,7 +265,7 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
                 fail(f"APK defines a duplicate class while checking DOOM 3 BFG: {descriptor}")
             all_classes[descriptor] = superclass
 
-    required = (activity, host, q3e, jni, callbacks, q3e_sdl, sdl, sdl_activity, sdl_controller)
+    required = (activity, diagnostics, host, q3e, jni, callbacks, q3e_sdl, sdl, sdl_activity, sdl_controller)
     missing = [descriptor for descriptor in required if descriptor not in all_classes]
     if missing:
         fail("APK is missing DOOM 3 BFG Android host DEX classes: " + ", ".join(missing))
@@ -267,14 +300,14 @@ def main() -> int:
     quake4_manifest = ROOT / MANIFESTS["Quake 4"]
     if not quake4_manifest.is_file() and not args.require_quake4:
         manifests.pop("Quake 4")
-    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG (native bundle only)"]
+    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG"]
     if not args.require_doom3bfg:
         if not bfg_manifest_path.is_file():
-            manifests.pop("DOOM 3 BFG (native bundle only)")
+            manifests.pop("DOOM 3 BFG")
         else:
             bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
             if bfg_status.get("nativeBuildCompleted") is not True:
-                manifests.pop("DOOM 3 BFG (native bundle only)")
+                manifests.pop("DOOM 3 BFG")
     for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
@@ -310,6 +343,32 @@ def main() -> int:
             if previous and previous != source_digest:
                 fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
             expected_files[name] = source_digest
+
+        if engine == "DOOM 3 BFG":
+            for field in ("androidLaunchHostIntegrated", "androidTouchControlsIntegrated",
+                          "gameDataInspectorIntegrated"):
+                if manifest.get(field) is not True:
+                    fail(f"DOOM 3 BFG manifest does not attest {field}=true")
+            if manifest.get("androidDeviceSmokeTested") is not False:
+                fail("DOOM 3 BFG device smoke test must remain pending until a physical-device run")
+            host_files = manifest.get("androidHostJavaFiles")
+            host_hash = manifest.get("androidHostJavaSha256")
+            if not isinstance(host_files, list) or not host_files or not re.fullmatch(r"[0-9a-f]{64}", str(host_hash or "")):
+                fail("DOOM 3 BFG Android host source provenance is missing")
+            host_digest = hashlib.sha256()
+            for relative_host_path in sorted(host_files):
+                if (not isinstance(relative_host_path, str) or relative_host_path.startswith("/")
+                        or ".." in Path(relative_host_path).parts):
+                    fail(f"DOOM 3 BFG host manifest contains an unsafe source path: {relative_host_path!r}")
+                host_path = ROOT / "doom3bfg-runtime" / relative_host_path
+                if not host_path.is_file():
+                    fail(f"DOOM 3 BFG host source is missing: {relative_host_path}")
+                host_digest.update(relative_host_path.encode("utf-8") + b"\0")
+                host_digest.update(host_path.read_bytes() + b"\0")
+            if host_digest.hexdigest() != host_hash:
+                fail("DOOM 3 BFG host source SHA-256 differs from its manifest")
+            manifest_asset = "assets/doom3bfg/oagin-doom3bfg-runtime.json"
+            expected_assets[manifest_asset] = digest(path.read_bytes())
 
         if engine == "Quake 4":
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
@@ -353,9 +412,13 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        gzdoom_sdl_elf = "lib/arm64-v8a/libGZDM.so"
+        if gzdoom_sdl_elf not in names:
+            fail("APK is missing libGZDM.so, which owns the GZDoom SDL JNI registration.")
+        verify_gzdoom_native_sdl_namespace(archive.read(gzdoom_sdl_elf), gzdoom_sdl_elf)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
-        if "DOOM 3 BFG (native bundle only)" in manifests:
+        if "DOOM 3 BFG" in manifests:
             verify_doom3bfg_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(

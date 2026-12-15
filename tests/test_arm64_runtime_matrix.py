@@ -17,17 +17,19 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
-def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;"):
+def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;", extra_strings=()):
     game = "Lcom/msa/freedoom/Game;"
     sdl = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
     native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
     activity = "Landroid/app/Activity;"
     object_class = "Ljava/lang/Object;"
-    strings = sorted({game, sdl, native, activity, object_class, game_superclass})
-    index = {value: i for i, value in enumerate(strings)}
+    type_descriptors = sorted({game, sdl, native, activity, object_class, game_superclass})
+    strings = sorted(set(type_descriptors) | set(extra_strings))
+    string_index = {value: i for i, value in enumerate(strings)}
+    type_index = {value: i for i, value in enumerate(type_descriptors)}
     string_ids_off = 0x70
     type_ids_off = string_ids_off + len(strings) * 4
-    class_defs_off = type_ids_off + len(strings) * 4
+    class_defs_off = type_ids_off + len(type_descriptors) * 4
     data_off = class_defs_off + 3 * 32
 
     string_data = bytearray()
@@ -50,16 +52,17 @@ def make_gzdoom_test_dex(game_superclass="Lcom/oagin/gzdoom/sdl2012/SDLActivity;
 
     for i, offset in enumerate(string_offsets):
         struct.pack_into("<I", dex, string_ids_off + i * 4, offset)
-        struct.pack_into("<I", dex, type_ids_off + i * 4, i)
+    for i, descriptor in enumerate(type_descriptors):
+        struct.pack_into("<I", dex, type_ids_off + i * 4, string_index[descriptor])
 
     class_items = sorted((
         (game, game_superclass),
         (sdl, activity),
         (native, object_class),
-    ), key=lambda item: index[item[0]])
+    ), key=lambda item: type_index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
-        class_index = index[class_name]
-        superclass_index = index[superclass]
+        class_index = type_index[class_name]
+        superclass_index = type_index[superclass]
         struct.pack_into(
             "<8I", dex, class_defs_off + i * 32,
             class_index, 1, superclass_index, 0, 0xffffffff, 0, 0, 0,
@@ -411,7 +414,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertIn('Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeInit', native_text)
             self.assertNotIn('org.libsdl.app', native_text)
 
-    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_super=False):
+    def _run_combined_apk_verifier_fixture(self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
         module = importlib.util.module_from_spec(spec)
@@ -427,8 +430,16 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
             ):
-                library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
-                library_data = (engine + '-native-fixture').encode()
+                library_name = 'libGZDM.so' if engine == 'GZDoom' else (
+                    'lib' + engine.lower().replace(' ', '_') + '.so'
+                )
+                if engine == 'GZDoom':
+                    library_data = (
+                        b'com/oagin/gzdoom/sdl2012/SDLActivity '
+                        b'Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeSetupJNI'
+                    )
+                else:
+                    library_data = (engine + '-native-fixture').encode()
                 library_dir = root / module.LIBRARY_DIRS[engine]
                 library_dir.mkdir(parents=True, exist_ok=True)
                 (library_dir / library_name).write_bytes(library_data)
@@ -455,9 +466,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The verifier checks the actual Game -> relocated SDLActivity
             # superclass relationship from DEX class_defs, not just string presence.
-            game_super = ('Lorg/libsdl/app2012/SDLActivity;' if stale_gzdoom_super
+            game_super = ('Lcom/example/LegacySDLActivity;' if stale_gzdoom_super
                           else 'Lcom/oagin/gzdoom/sdl2012/SDLActivity;')
-            apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super)
+            stale_strings = ("org.libsdl.app2012.SDLActivity",) if stale_gzdoom_string else ()
+            apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super, stale_strings)
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
@@ -472,10 +484,25 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self._run_combined_apk_verifier_fixture(stale_gzdoom_super=True)
         self.assertIn("GZDoom Game has the wrong direct SDL superclass", str(error.exception))
 
+    def test_combined_apk_verifier_rejects_old_reflective_sdl_class_string(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(stale_gzdoom_string=True)
+        self.assertIn("stale upstream org.libsdl.app2012 DEX string reference", str(error.exception))
+
     def test_combined_apk_verifier_rejects_tampered_engine_asset(self):
         with self.assertRaises(SystemExit) as error:
             self._run_combined_apk_verifier_fixture(tamper_asset=True)
         self.assertIn('runtime support asset differs', str(error.exception))
+
+    def test_gzdoom_verifier_scans_reflective_strings_and_apk_manifest(self):
+        verifier = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text(encoding='utf-8')
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
+        self.assertIn('b"org.libsdl.app2012" in blob', verifier)
+        self.assertIn('b"org/libsdl/app2012" in blob', verifier)
+        self.assertIn('aapt dump xmltree "$APK" AndroidManifest.xml', workflow)
+        self.assertIn("org.libsdl.app2012.SDLActivity", workflow)
+        self.assertIn("stale upstream SDLActivity", workflow)
+        self.assertIn("com.msa.freedoom.Game", workflow)
 
     def test_combined_apk_verifier_requires_all_engine_manifests(self):
         source = (ROOT / 'scripts/verify_oagin_arm64_apk.py').read_text()

@@ -21,7 +21,7 @@ The upstream gameplay activity is `com.msa.freedoom.Game`, a subclass of upstrea
 3. `openal`
 4. `zmusic_uz`
 5. `touchcontrols`
-6. `SDL2`
+6. `GZDM`
 7. `uzdoom`
 
 OAgin starts the activity with three extras:
@@ -70,7 +70,7 @@ The runtime gate expects each library in the APK's arm64-v8a native library set 
 
 `libc++_shared.so` or additional transitive libraries may also be required by the actual linked outputs. OAgin treats the seven-library allow-list as the explicit `Game.getLibraries()` load sequence, then enumerates every `.so` emitted by the NDK build, validates the complete `DT_NEEDED` closure and records the full packaged set in the provenance manifest.
 
-The importer relocates SDL Java/JNI sources from `org.libsdl.app` to `com.oagin.gzdoom.sdl` and rewrites JNI native symbol and class references. This prevents duplicate SDL Java classes when Xash3D is included in the same APK. The importer retains the upstream Internet/Wi-Fi/vibration permissions and the `largeHeap` application setting required by the reference port. The native verifier requires all `PT_LOAD` segments to have at least 16 KB alignment and validates the `GNU_RELRO` boundary against the official Android rule. Any failure stops the native build marker from being written. After Gradle packages the APK, run `scripts/verify_apk_16k.sh`; it checks for every `.so` recorded by the native build (including transitive dependencies), six engine assets, provenance file and `zipalign -c -P 16 4`. Runtime readiness validates the same full library set. A failed native verification clears any previous success markers. ELF alignment and APK ZIP alignment are separate gates. Since OAgin targets API 36, the runtime gate requires the native ELF result on every device, not only when the current phone happens to use 16 KB pages.
+The importer relocates SDL Java/JNI sources from `org.libsdl.app` to `com.oagin.gzdoom.sdl` and rewrites JNI native symbol and class references. It must apply the rewrite to both the OAgin audit copy (`gzdoom-runtime/src/main/jni`) and the **active upstream compiler tree** (`$SOURCE/doom/src/main/jni`): `build_gzdoom_native.sh` runs the upstream `build_native.sh` under `$SOURCE`, so changing only the copied audit tree leaves the compiled `libGZDM.so` looking for `org.libsdl.app2012.SDLActivity`. The importer fails unless the actual upstream `SDL_android.c` registers `com/oagin/gzdoom/sdl2012/SDLActivity` and rewrites `SDL_JAVA_PREFIX` from `org_libsdl_app2012` to `com_oagin_gzdoom_sdl2012`. The native ELF verifier and final APK verifier require both the relocated FindClass registration and `Java_com_oagin_gzdoom_sdl2012_` native method symbols in `libGZDM.so`, and reject legacy dotted, slash and JNI-prefix strings. This prevents both duplicate SDL Java classes when Xash3D is included in the same APK and a JNI/DEX namespace mismatch at runtime. The importer retains the upstream Internet/Wi-Fi/vibration permissions and the `largeHeap` application setting required by the reference port. The native verifier requires all `PT_LOAD` segments to have at least 16 KB alignment and validates the `GNU_RELRO` boundary against the official Android rule. Any failure stops the native build marker from being written. After Gradle packages the APK, run `scripts/verify_apk_16k.sh`; it checks for every `.so` recorded by the native build (including transitive dependencies), six engine assets, provenance file and `zipalign -c -P 16 4`. Runtime readiness validates the same full library set. A failed native verification clears any previous success markers. ELF alignment and APK ZIP alignment are separate gates. Since OAgin targets API 36, the runtime gate requires the native ELF result on every device, not only when the current phone happens to use 16 KB pages.
 
 Every engine resource also has a SHA-256 digest in `engineAssetSha256`. OAgin checks the resource stream against this imported-source digest before atomically replacing the profile's `res/` copy. The hash list is checked at runtime before launch.
 
@@ -117,3 +117,39 @@ A valid archive header and supported extension do not prove that a mod is compat
 ## Current honest state of OAgin 0.5.3
 
 The adapter, build modules, source importer (including optional upstream prebuilt ARM64 library import), launch planner, checksum-verifying engine-resource installer, native/ELF/RELRO verifier, APK ZIP-alignment verifier and UI launch gate are present. This development archive does not include the third-party native source checkout, `.so` output or engine support assets because the upstream repository could not be fetched in this workspace. No APK or real device launch has been verified. The GZDoom runtime is therefore not yet playable in this delivered package.
+
+### 2026-12-15 device follow-up: stale SDLActivity lookup despite DEX hierarchy pass
+
+The user later reported that OAgin 0.5.53 still displayed `Didn't find class "org.libsdl.app2012.SDLActivity"`. The previous #508 APK verifier checked DEX type descriptors and the direct `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` superclass, but it did not inspect arbitrary DEX string constants used by reflection. That left a gap for a stale `Class.forName("org.libsdl.app2012.SDLActivity")`-style lookup even when the class hierarchy was correct.
+
+OAgin 0.5.54 closes two additional static-package gaps:
+- Scan every DEX blob for both dotted and slash-form `org.libsdl.app2012` names, in addition to checking DEX class/type descriptors.
+- Run `aapt dump xmltree` on the final APK manifest, reject a legacy `org.libsdl.app2012.SDLActivity` Activity declaration, and require the actual `com.msa.freedoom.Game` Activity.
+
+A synthetic DEX fixture now stores the legacy name only as a string constant (not a type descriptor) and must be rejected. These checks are intended to prevent recurrence in a newly assembled APK; they do not prove the phone error is cleared. After installing the exact OAgin 0.5.54 candidate, launch the same GZDoom profile. If it still fails, capture the complete OAgin log including `GZDOOM_ACTIVITY_PREFLIGHT`, plus the package version and APK SHA-256, before any further changes.
+
+### 2026-12-15 OAgin 0.5.54 package verification result
+
+Package-only workflow [#528 / 49546451131](https://github.com/Lacee5210/OAgin/actions/runs/49546451131) passed the strengthened checks against the final 0.5.54 APK:
+
+- DEX class hierarchy: `com.msa.freedoom.Game` directly extends `com.oagin.gzdoom.sdl2012.SDLActivity`.
+- Raw DEX bytes: no dotted or slash-form `org.libsdl.app2012` strings remain, including class names used only by reflection.
+- Merged AndroidManifest: `com.msa.freedoom.Game` is declared and the old `org.libsdl.app2012.SDLActivity` is not declared.
+- All declared ARM64 native files and hashes, 57 total libraries in the combined APK, and 16 KB ZIP alignment passed.
+
+Published test APK: [OAgin 0.5.54](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.54-49546451131). APK SHA-256: `5f5e75bd803794be9de082fe97769e79cbbd7be42c64b4820460c45c193e1a32`.
+
+This closes the static DEX/manifest verification gap but does not yet prove the installed phone can launch GZDoom. The user must install this exact APK and retry the same game profile. If the error persists, capture the complete `oagin.log`, app version and APK hash; inspect `GZDOOM_ACTIVITY_PREFLIGHT`, Android process/class-loader state and the actual installed package before changing the source integration again.
+## 2026-12-15 reported SDLActivity ClassNotFoundException
+
+A device screenshot reported a lookup for the original class org.libsdl.app2012.SDLActivity.
+
+The package-only workflow #455 / 49481364713 subsequently passed the merged-APK DEX check. The verifier reported that com.msa.freedoom.Game directly extends the relocated com.oagin.gzdoom.sdl2012.SDLActivity, and that no stale upstream org.libsdl.app2012 DEX references remain. The same run passed the GZDoom native library inventory/hash checks. This is static APK evidence, not proof of a successful on-device Activity launch.
+
+The screenshot does not identify the installed APK version or SHA-256, so it cannot establish whether the tested package was run #455. Retest using the exact APK from the latest OAgin Release before changing the source integration again. If the same dialog appears on that exact package, preserve the installed APK checksum and the OAgin log from the failed launch; investigate any reflective/string-based class lookup and the Android process/class-loader path against that exact binary. Do not restore or package the upstream org.libsdl.app2012 class as a workaround: it would reintroduce a duplicate SDL namespace beside the relocated OAgin SDL runtime.
+
+The 0.5.52 package candidate repeats the DEX superclass and stale-reference checks. Device launch remains a required manual smoke test.
+
+### 2026-12-15 OAgin 0.5.52 package verification
+
+Package-only workflow [#460 / 49518021504](https://github.com/Lacee5210/OAgin/actions/runs/49518021504) passed the final merged-APK DEX check again: `com.msa.freedoom.Game` directly extends `com.oagin.gzdoom.sdl2012.SDLActivity`, and no upstream `org.libsdl.app2012` references remain. The APK was published as [OAgin 0.5.52 test candidate](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504). This does not prove that the reported device dialog is cleared on the target phone; check the exact installed APK version/hash and `GZDOOM_ACTIVITY_PREFLIGHT` log after installation.

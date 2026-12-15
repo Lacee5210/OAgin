@@ -26,7 +26,9 @@ def rewrite_text(text: str, old: str, new: str) -> str:
     # JNI symbol names and SDL's SDL_JAVA_PREFIX macro must be rewritten before
     # general package occurrences. SDL 2 uses the macro to build JNI symbols.
     text = re.sub(re.escape(old_jni_prefix) + r"(?=[A-Za-z0-9_])", lambda m: new_jni_prefix, text)
-    text = re.sub(r"(SDL_JAVA_PREFIX\s+)" + re.escape(old.replace(".", "_")) + r"(?=\b)",
+    # The OpenTouch SDL fork uses an "app2012" package suffix in this
+    # macro. Match the app prefix even when digits/underscores follow it.
+    text = re.sub(r"(SDL_JAVA_PREFIX\s+)" + re.escape(old.replace(".", "_")) + r"(?=[A-Za-z0-9_]|\b)",
                   lambda m: m.group(1) + new.replace(".", "_"), text)
     # Java/Kotlin package and import spellings, JNI FindClass/descriptors, and
     # build-time source references. Include app-prefixed subpackages such as
@@ -41,6 +43,7 @@ def main() -> int:
     parser.add_argument("--java-root", type=Path, required=True, help="Java/Kotlin root to rewrite and relocate")
     parser.add_argument("--native-root", type=Path, required=True, help="JNI native source root to rewrite")
     parser.add_argument("--extra-java-root", type=Path, action="append", default=[], help="Additional Java/Kotlin root to rewrite")
+    parser.add_argument("--extra-native-root", type=Path, action="append", default=[], help="Additional native source root used by the actual compiler")
     parser.add_argument("--from-package", required=True)
     parser.add_argument("--to-package", required=True)
     args = parser.parse_args()
@@ -49,14 +52,15 @@ def main() -> int:
         parser.error("--from-package must be a qualified Java package")
     if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", args.to_package):
         parser.error("--to-package must be a qualified Java package")
-    roots = [args.java_root, *args.extra_java_root, args.native_root]
+    java_roots = [args.java_root, *args.extra_java_root]
+    native_roots = [args.native_root, *args.extra_native_root]
+    roots = [*java_roots, *native_roots]
     missing = [str(root) for root in roots if not root.is_dir()]
     if missing:
         raise SystemExit("Required source root(s) missing: " + ", ".join(missing))
 
     changed = 0
-    java_roots = [args.java_root, *args.extra_java_root]
-    source_roots = [*java_roots, args.native_root]
+    source_roots = [*java_roots, *native_roots]
     for root in source_roots:
         for path in sorted(root.rglob("*")):
             if not path.is_file() or path.suffix.lower() not in SOURCE_EXTENSIONS:
@@ -91,7 +95,7 @@ def main() -> int:
             moved += 1
 
     leftovers: list[str] = []
-    old_forms = (args.from_package, old_path, "Java_" + args.from_package.replace(".", "_"))
+    old_forms = (args.from_package, old_path, args.from_package.replace(".", "_"), "Java_" + args.from_package.replace(".", "_"))
     for root in source_roots:
         for path in root.rglob("*"):
             if not path.is_file() or path.suffix.lower() not in SOURCE_EXTENSIONS:

@@ -52,6 +52,12 @@ public final class GameCatalog {
         games.add(game("doom3", "DOOM 3", "id Tech 4", "dhewm3", "DOOM 3 retail 1.3.1 data; all nine base/pak000.pk4 through base/pak008.pk4 archives are required", arr("base/pak000.pk4"), Collections.emptyList()));
         games.add(game("doom3-roe", "DOOM 3: Resurrection of Evil", "id Tech 4 expansion", "dhewm3", "Resurrection of Evil data; all nine base packages and d3xp/pak000.pk4 plus pak001.pk4 are required", arr("d3xp/pak000.pk4"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "quake4", "Quake 4 retail 1.4.2 data; q4base/pak001.pk4 through pak022.pk4 are required", arr("q4base/pak001.pk4"), Collections.emptyList()));
+        games.add(game("doom3bfg", "DOOM 3: BFG Edition", "id Tech 4 / BFG", "doom3bfg",
+                "Dedicated RBDoom3BFG Android ARM64 runtime. Recognizes base/_common.resources; the complete base/ tree must be imported and every .resources container validated before launch. External mods, multiplayer and device gameplay remain separately gated.",
+                arr("base/_common.resources"), Collections.emptyList()));
+        games.add(game("nfsmw2005", "Need for Speed: Most Wanted (2005) PC / Black Edition", "EA Black Box / PC (2005)", "nfsmw",
+                "Candidate detection only via Speed.exe. The referenced PC recompilation targets a specific speed.exe SHA-256; this installation's executable and Black Edition compatibility must be verified before an engine can be enabled.",
+                arr("Speed.exe"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
                 "Jedi Outcast retail data is detected, but the current OAgin Android OpenJK runtime does not contain a Jedi Outcast multiplayer client. Catalogue-only until a dedicated JK2 multiplayer client and its native modules are integrated.",

@@ -15,6 +15,7 @@ import com.oagin.app.engine.ioquake3.Ioquake3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 
 /** Single source of truth for engine metadata and their package-format capabilities. */
 public final class EngineRegistry {
@@ -38,6 +39,13 @@ public final class EngineRegistry {
         add(map, new Ioquake3RuntimeAdapter());
         add(map, new Dhewm3RuntimeAdapter());
         add(map, new Quake4RuntimeAdapter());
+        // Dedicated BFG adapter: runtime readiness remains controlled by the package manifest and extracted ARM64 files.
+        add(map, new Doom3BfgRuntimeAdapter());
+        // This is a metadata-only candidate; the upstream PC executable hash and Black Edition compatibility must be verified locally.
+        add(map, new EngineDescriptor("nfsmw", "Need for Speed: Most Wanted (2005) PC / Black Edition (catalogue only)",
+                new String[]{"nfsmw2005"}, new String[0], "Upstream and dependency license audit required",
+                "https://github.com/codepdbh/nfsmwpc-recompiled", 29,
+                "An upstream PC Android ARM64 recompilation exists, but OAgin source integration, local code generation, SDL3/Vulkan/DXVK host integration and exact Black Edition executable compatibility remain pending."));
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());

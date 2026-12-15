@@ -64,6 +64,9 @@ import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
+import com.oagin.app.engine.doom3bfg.Doom3BfgGameDataStager;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
+import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
 import com.oagin.app.engine.fteqw.FteqwRuntimeStatus;
@@ -162,6 +165,7 @@ public class MainActivity extends Activity {
         Dhewm3RuntimeAdapter.initialize(getApplicationContext());
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
+        Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
         buildShell();
@@ -592,6 +596,22 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("ioquake3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus runtimeStatus = ((Doom3BfgRuntimeAdapter) profileEngine).status();
+            if (runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchDoom3BfgProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("RBDoom3BFG ARM64 host and native package verified. The full base/ tree is validated and imported privately before launch.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                for (String blocker : runtimeStatus.blockers) profileCard.addView(text("• " + blocker, 10, RED, false));
+            }
+            profileCard.addView(text("Single-player/offline launch only. External mods and multiplayer remain disabled until separately integrated and device-tested.", 10, MUTED, false));
         } else if (profileEngine instanceof Quake4RuntimeAdapter) {
             Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) profileEngine).status();
             if (runtimeStatus.ready) {
@@ -1768,6 +1788,122 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void launchDoom3BfgProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !"doom3bfg".equals(game.id)
+                || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected DOOM 3 BFG profile is no longer available.");
+            return;
+        }
+        EngineAdapter candidate = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(candidate instanceof Doom3BfgRuntimeAdapter)) {
+            toast("This profile is not assigned to the DOOM 3 BFG Android runtime.");
+            return;
+        }
+        Doom3BfgRuntimeAdapter adapter = (Doom3BfgRuntimeAdapter) candidate;
+        Doom3BfgRuntimeStatus runtimeStatus = adapter.status();
+        if (!runtimeStatus.ready) {
+            toast("DOOM 3 BFG runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("External DOOM 3 BFG mods are disabled until BFG filesystem/mod support is verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("No BFG base/_common.resources signature was detected. Import the complete BFG base/ directory and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry marker = findMatchedGameFile(detection);
+        if (marker == null || marker.uri == null) {
+            toast("The detected BFG _common.resources file cannot be opened. Reconnect or re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(marker.relativePath, marker.name);
+        String sourcePrefix = prefixBeforeDirectory(sourcePath, "base");
+        if (sourcePrefix == null) {
+            toast("The BFG _common.resources marker must be directly inside the selected base/ directory.");
+            return;
+        }
+
+        java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            if (!suffix.regionMatches(true, 0, "base/", 0, 5)) continue;
+            // id Tech 4 normalizes resource paths to lowercase internally. Mirror
+            // that behavior on Android's case-sensitive filesystem.
+            String normalizedSuffix = suffix.toLowerCase(java.util.Locale.ROOT);
+            String key = normalizedSuffix;
+            if (entry.uri == null) {
+                toast("A BFG base file cannot be opened: " + suffix);
+                return;
+            }
+            if (found.put(key, entry) != null) {
+                toast("Duplicate or case-colliding BFG base file detected: " + suffix);
+                return;
+            }
+        }
+        if (!found.containsKey("base/_common.resources")) {
+            toast("The selected BFG installation is missing base/_common.resources.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        for (java.util.Map.Entry<String, StorageRepository.FileEntry> item : found.entrySet()) {
+            StorageRepository.FileEntry entry = item.getValue();
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            String suffix = relative.substring(sourcePrefix.length()).toLowerCase(java.util.Locale.ROOT);
+            stageEntries.add(new StorageRepository.FileEntry(entry.name,
+                    "game-incoming-next/" + suffix, entry.uri, false));
+        }
+
+        toast("Importing and validating the complete DOOM 3 BFG base/ directory…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "doom3bfg", game.id, profileId);
+                Doom3BfgGameDataStager.ImportResult staged =
+                        Doom3BfgGameDataStager.importBase(this, session, stageEntries);
+                java.io.File incoming = new java.io.File(session, Doom3BfgGameDataStager.INCOMING_DIRECTORY);
+                java.io.File primary = new java.io.File(incoming, "base/_common.resources");
+                EngineLaunchRequest request = new EngineLaunchRequest("doom3bfg", game.id, incoming,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("BFG_GAME_DATA_IMPORT_COMPLETE", "files=" + staged.fileCount
+                        + " bytes=" + staged.totalBytes + " path=" + staged.gameDataDirectory.getAbsolutePath()
+                        + " profile=" + profileId);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=doom3bfg gameId=doom3bfg"
+                        + " profile=" + request.profileName + " baseFiles=" + staged.fileCount);
+            } catch (Exception e) {
+                Log.e("OAgin.Launch", "BFG game-data staging, validation or Android Activity hand-off failed", e);
+                failure = safeError(e.getMessage());
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "DOOM 3 BFG Activity request accepted; native startup/gameplay remains unconfirmed until device validation.");
+                    toast("DOOM 3 BFG launch request accepted. Check OAgin/Logs/oagin.log if the engine does not reach its menu.");
+                } else {
+                    showLaunchFailureDialog("DOOM 3 BFG", launchFailure);
+                }
+            });
+        });
+    }
+
     private void launchQuakeSpasmProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
@@ -2846,6 +2982,7 @@ public class MainActivity extends Activity {
         if (engine instanceof Dhewm3RuntimeAdapter) return ((Dhewm3RuntimeAdapter) engine).status().summary();
         if (engine instanceof YamagiRuntimeAdapter) return ((YamagiRuntimeAdapter) engine).status().summary();
         if (engine instanceof Quake4RuntimeAdapter) return ((Quake4RuntimeAdapter) engine).status().summary();
+        if (engine instanceof Doom3BfgRuntimeAdapter) return ((Doom3BfgRuntimeAdapter) engine).status().summary();
         if (engine instanceof EngineDescriptor) return ((EngineDescriptor) engine).runtimeStatus();
         return "No runtime status is registered for this engine.";
     }
@@ -2864,6 +3001,10 @@ public class MainActivity extends Activity {
             warnings = status.warnings;
         } else if (engine instanceof Quake4RuntimeAdapter) {
             Quake4RuntimeStatus status = ((Quake4RuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
+        } else if (engine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus status = ((Doom3BfgRuntimeAdapter) engine).status();
             blockers = status.blockers;
             warnings = status.warnings;
         }
@@ -2989,6 +3130,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof Dhewm3RuntimeAdapter) launchDhewm3Profile(game.id, profileId);
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
+        else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
     }
 

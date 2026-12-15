@@ -4,7 +4,7 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status:** the BFG native ARM64 engine build and immutable Release publication both passed in main-branch isolated run #130. The combined branch contains the BFG source importer, reproducible single-engine build path, OAgin-namespaced Q3E Java/JNI host source and app-side runtime integration classes. A fresh combined APK/DEX check and real Android device test are still pending. BFG is not enabled as a playable engine.
+**Status (2026-12-15):** the BFG native ARM64 engine build and immutable Release publication passed in isolated run #130. OAgin 0.5.54 package workflow #528 now passes the concrete adapter/host/data verifier, Gradle `Doom3BfgLaunchPlanTest`, 13/13 ARM64 runtime/native hash matrix, final DEX/AndroidManifest checks and 16 KB APK checks. The commercial-data manifest polarity bug found in the user's 0.5.53 screenshot is fixed: `commercialGameDataBundled=false` permits user-owned data imports; true or missing still blocks. The 0.5.54 APK is published as a non-latest prerelease. Real-device import, Activity startup and gameplay are still untested, so BFG is not yet declared playable.
 
 ## Pinned source and native build evidence
 
@@ -35,6 +35,14 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 
 The previous #125 run was executed from the BFG source branch, before the combined branch received the new importer/license-asset changes. The combined branch must run its own BFG-only workflow and publish a fresh immutable asset before its new build pipeline is considered validated. The earlier #125 result remains valid evidence for the pinned native source/build design; it is not evidence that the copied pipeline has run successfully on the combined branch.
 
+### 2026-12-15 0.5.55 device test — remaining unsafe-component rejection
+
+- On the user's HONOR CRT-NX1, OAgin 0.5.55 staged the complete BFG selection successfully: 394 files / 8,107,693,409 bytes. The Activity hand-off was not reached; the app-side .resources inspector rejected a path with the generic message "BFG resource path contains an unsafe component."
+- The pinned RBDoom3BFG reader at commit 413a7b318078286ce5c4f2c4c1923491586999c1 stores resource names as keys after only backslash-to-slash conversion and lowercasing. It preserves . path components and repeated separators. Its filesystem OpenFileReadFlags separately rejects .. and ::.
+- Updated the OAgin inspector to accept . and repeated separators without canonicalizing the key, while continuing to reject .. and :: markers. On an error, the message now includes the resource container filename, record index, offending component and original normalized path.
+- Added JVM regression tests for ./maps/..., repeated separators, and continued rejection of parent traversal and ::. No native engine needs rebuilding; only the Java host/app APK needs a new package.
+- Target the next device candidate at versionCode 64 / versionName 0.5.56. The 0.5.55 device result remains a failed BFG launch; this source change is not yet a tested fix until the new APK is installed and the user's same base/ dataset launches.
+
 ## Combined branch source integration
 
 - [x] Preserve Quake 4 / openQ4 from the Quake 4 development line.
@@ -47,7 +55,12 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - [x] Relocate Q3E JNI export names and SDL Java lookup package paths to OAgin namespaces in the pinned-source preparation step.
 - [x] Add source checks for the pinned commit, SDL static linkage/export, OpenAL/Oboe static linkage and OAgin JNI namespace.
 - [x] Copy LICENSE.md, LICENSE_EXCEPTIONS.md and README.md into the BFG Android asset tree and checksum those assets in the manifest.
-- [x] Keep BFG excluded from EngineRegistry and keep androidLaunchHostIntegrated / androidDeviceSmokeTested false until downstream gates pass.
+- [x] Register the concrete Doom3BfgRuntimeAdapter and keep isRuntimeBundled() fail-closed until package-stage host/native attestation passes.
+- [x] Add full base/ profile staging with source-filesystem collision/path checks, bounded per-file and total size limits, .resources validation and rollback; accept duplicate keys inside valid engine resource tables.
+- [x] Add Game Library/profile launch routing, private save/config/log directories, offline-only launch arguments and explicit rejection of external mods.
+- [x] Add JVM launch-plan tests and a package-stage verifier for Activity/JNI callbacks, isolated process, touch bridge, full-base importer, native hash inventory and host-source provenance.
+- [ ] Pass the new 0.5.53 package-only CI run against the current branch head; only then should the package verifier mark the host/data source flags true in the built manifest.
+- [ ] Install that exact APK and validate the user's complete owned base/ data, launch, GLES3 renderer, sound, touch input, keyboard, pause/resume, title/menu, campaign and save/load on a physical ARM64 device. Keep androidDeviceSmokeTested=false until recorded.
 
 ## CI findings and corrections
 
@@ -82,6 +95,49 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - Neither Quake 4 #120 nor BFG #130 is rebuilt during the retry. Once packaging passes, the remaining mandatory gates are APK/DEX, native hash inventory, 16 KB ZIP alignment and Release upload.
 
 
+
+### 2026-12-15 catalogue visibility correction
+
+- The combined package run [#455 / 49481364713](https://github.com/Lacee5210/OAgin/actions/runs/49481364713) passed the final BFG DEX host check: the OAgin-namespaced Activity/JNI/SDL host classes are present and stale Q3E DEX classes are absent. It also restored and verified the previously published BFG ARM64 native Release #130; it did not compile BFG again.
+- BFG still has not passed the complete retail-data staging contract or real target-device launch test. The app manifest correctly remains androidLaunchHostIntegrated=false / androidDeviceSmokeTested=false.
+- OAgin now registers doom3bfg as a catalogue-only EngineDescriptor and recognizes base/_common.resources. This makes a candidate installation visible in Game Library and diagnostics while keeping isRuntimeBundled() false and withholding the Play action. It is not a playable-engine enablement.
+- Regression coverage now checks both candidate detection and the non-playable runtime gate. The standalone resource-format parser and complete base/ staging requirements remain separate launch gates.
+
+
+### 2026-12-15 combined OAgin 0.5.52 package verification
+
+- Package-only run [#460 / 49518021504](https://github.com/Lacee5210/OAgin/actions/runs/49518021504) restored the previously published BFG #130 and Quake 4 #120 artifacts; neither native builder was rerun.
+- The merged APK verifier passed the OAgin BFG Activity/JNI/SDL class inventory check and rejected stale upstream Q3E DEX classes. The same final APK contains 57 declared ARM64 libraries and passed the native manifest/checksum inventory and 16 KB APK verification stage.
+- Published test candidate: [oagin-apk-rc-0.5.52-49518021504](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504).
+- These results prove packaging and static class/native integrity only. Complete `base/` retail-data validation and a physical Android device launch/gameplay test remain open; BFG is intentionally a Game Library catalogue-only entry without a Play action.
+
+### 2026-12-15 OAgin 0.5.53 launch/import implementation
+
+The 0.5.52 catalogue prerelease intentionally did not expose a playable BFG entry. The current branch adds the concrete adapter and this profile flow:
+
+1. Game Library detects the base/_common.resources marker regardless of the parent installation folder name.
+2. OAgin resolves the source base/ root and stages every regular file beneath it into the private game-incoming-next/base/ tree. It rejects missing SAF/file URIs, ambiguous duplicate or case-colliding source filesystem paths, traversal, unreadable entries and excessive file/total counts.
+3. The app-side Doom3BfgResourceInspector validates every .resources header and directory table using the pinned RBDoom3BFG 1.4.0 format. It does not unpack or modify commercial game content. Duplicate or case-only-colliding records inside a .resources file are accepted, matching the pinned C++ parser: idResourceContainer::Init normalizes names to lowercase and adds every record to the hash index (the old duplicate rejection block is commented out); lookups return the first matching entry. OAgin still validates UTF-8, absolute/traversal/control-character paths, table bounds, payload ranges and the non-overlap rule.
+4. Only after the complete staged base directory passes validation is it promoted to game-incoming/. The prior successful import is moved to game-incoming-previous/ and restored if promotion fails. A later import also recovers an interrupted rename transaction before removing any stale backup. Saves and writable user data remain separately under user-data/.
+5. Doom3BfgLaunchPlan validates the staged primary resource and path confinement, then the adapter starts the OAgin-owned Activity in the isolated :doom3bfg process. External mods and multiplayer remain disabled.
+
+The package-only workflow adds scripts/verify_doom3bfg_android_host.py after the existing ARM64 artifact restoration/hash attestation. It verifies the OAgin Activity/JNI/callback and touch-control source contract, then writes host-source hashes and package integration flags to the BFG manifest. scripts/verify_oagin_arm64_apk.py verifies that the final APK contains the matching host manifest and that the native libraries are extracted and hash-identical. This is static/package verification, not a game boot. The 0.5.53 CI run is still pending; the 0.5.52 APK must not be used as evidence for this new launch path.
+
+Native build isolation is unchanged: the workflow restores BFG #130 and Quake 4 #120 and must not run either native compiler.
+
+### 2026-12-15 0.5.53 device feedback and 0.5.54 gate correction
+
+The installed OAgin 0.5.53 screenshot showed `DATA FOUND` for the BFG primary `base/_common.resources`, but the runtime detail displayed `Commercial DOOM 3 BFG game data must not be bundled.` The underlying manifest correctly records `commercialGameDataBundled=false`; the Java status check had the boolean polarity inverted. Version 0.5.54 changes the rule so `false` is accepted, while `true` or a missing key fails closed. The retail data remains user-supplied and private; the APK continues to include no commercial game data. JVM tests cover all three manifest cases.
+
+The screenshot also confirms the source `base/` tree visibly contains the primary/ordered resources, localized sound resource archives and nested `maps/`, `sound/`, `strings/`, `video/` directories. The full-base importer is designed to copy all of them and validate every `.resources` container without unpacking or modifying retail data. Re-test this import only with the corrected 0.5.54 APK.
+
+### 2026-12-15 OAgin 0.5.54 package and regression results
+
+- Python regression workflow #600 / 49546451210 passed 383 tests, with 2 optional OpenJK uploaded-archive tests skipped.
+- Package workflow [#528 / 49546451131](https://github.com/Lacee5210/OAgin/actions/runs/49546451131) passed all steps. The BFG host/data verifier succeeded; `Doom3BfgLaunchPlanTest` ran in Gradle; the merged APK contains the OAgin BFG Activity/JNI/SDL host; 57 ARM64 libraries and their hashes passed; final APK DEX and 16 KB alignment passed.
+- Release: [OAgin 0.5.54 BFG and GZDoom class-loading fixes](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.54-49546451131). APK SHA-256: `5f5e75bd803794be9de082fe97769e79cbbd7be42c64b4820460c45c193e1a32`.
+- Package restored the existing BFG #130 and Quake 4 #120 native artefacts. No engine-native compilation was run.
+- A successful package still does not equal a real game boot. Validate private import of the user's complete `base/`, Activity start, GLES3, audio, touch/keyboard, suspend/resume, title/menu, campaign and save/load on the actual device. Do not set `androidDeviceSmokeTested=true` until the test is recorded.
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.
