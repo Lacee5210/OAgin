@@ -37,6 +37,7 @@ on:
       - 'docs/VALIDATION_DOOM3_BFG.md'
       - 'RELEASE_NOTES_0.5.51.md'
       - 'RELEASE_NOTES_0.5.52.md'
+      - 'RELEASE_NOTES_0.5.53.md'
       - 'docs/NFSMW_ANDROID_INTEGRATION.md'
 
 permissions:
