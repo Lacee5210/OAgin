@@ -1876,17 +1876,18 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "doom3bfg", game.id, profileId);
-                com.oagin.app.storage.FileStager.StageResult staged =
+                Doom3BfgGameDataStager.ImportResult staged =
                         Doom3BfgGameDataStager.importBase(this, session, stageEntries);
                 java.io.File incoming = new java.io.File(session, Doom3BfgGameDataStager.INCOMING_DIRECTORY);
                 java.io.File primary = new java.io.File(incoming, "base/_common.resources");
                 EngineLaunchRequest request = new EngineLaunchRequest("doom3bfg", game.id, incoming,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 adapter.launch(request);
-                OAginLogger.info("BFG_GAME_DATA_IMPORT_COMPLETE", "files=" + staged.files.size()
-                        + " bytes=" + staged.totalBytes + " profile=" + profileId);
+                OAginLogger.info("BFG_GAME_DATA_IMPORT_COMPLETE", "files=" + staged.fileCount
+                        + " bytes=" + staged.totalBytes + " path=" + staged.gameDataDirectory.getAbsolutePath()
+                        + " profile=" + profileId);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=doom3bfg gameId=doom3bfg"
-                        + " profile=" + request.profileName + " baseFiles=" + staged.files.size());
+                        + " profile=" + request.profileName + " baseFiles=" + staged.fileCount);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "BFG game-data staging, validation or Android Activity hand-off failed", e);
                 failure = safeError(e.getMessage());
