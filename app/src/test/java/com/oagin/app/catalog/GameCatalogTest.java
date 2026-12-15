@@ -223,6 +223,34 @@ public class GameCatalogTest {
         assertFalse(EngineRegistry.get("uhexen2").isRuntimeBundled());
     }
 
+    @Test public void detectsBfgEditionSeparatelyAndKeepsItsRuntimeCatalogueOnly() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("_common.resources",
+                        "Games/DOOM 3 BFG/base/_common.resources", null, false));
+        assertTrue(GameCatalog.detect(files).containsKey("doom3bfg"));
+        GameDefinition bfg = GameCatalog.byId("doom3bfg");
+        assertTrue(bfg.supportsEngine("doom3bfg"));
+        EngineAdapter engine = EngineRegistry.get("doom3bfg");
+        assertTrue(engine instanceof com.oagin.app.engine.EngineDescriptor);
+        assertFalse(engine.isRuntimeBundled());
+        assertTrue(((com.oagin.app.engine.EngineDescriptor) engine).runtimeStatus()
+                .contains("native libraries are packaged and verified"));
+    }
+
+    @Test public void detectsNfsMostWantedExecutableAsCandidateWithoutEnablingItsRuntime() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("Speed.exe",
+                        "Games/Need for Speed Most Wanted/Speed.exe", null, false));
+        assertTrue(GameCatalog.detect(files).containsKey("nfsmw2005"));
+        GameDefinition nfsmw = GameCatalog.byId("nfsmw2005");
+        assertTrue(nfsmw.supportsEngine("nfsmw"));
+        EngineAdapter engine = EngineRegistry.get("nfsmw");
+        assertTrue(engine instanceof com.oagin.app.engine.EngineDescriptor);
+        assertFalse(engine.isRuntimeBundled());
+        assertTrue(((com.oagin.app.engine.EngineDescriptor) engine).runtimeStatus()
+                .contains("Black Edition executable compatibility remain pending"));
+    }
+
     private static GameDetectionResult result(List<GameDetectionResult> results, String id) {
         for (GameDetectionResult result : results) if (result.game.id.equals(id)) return result;
         throw new AssertionError("Missing game result: " + id);
