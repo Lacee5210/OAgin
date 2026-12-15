@@ -70,10 +70,11 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         activity = self.read(
             "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
         )
-        self.assertIn("BfgDiagnostics.NativeOutputMonitor", activity)
-        self.assertIn("public synchronized void init(int bufferBytes)", diagnostics if False else self.read(
+        callback = self.read(
             "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java"
-        ))
+        )
+        self.assertIn("BfgDiagnostics.NativeOutputMonitor", activity)
+        self.assertIn("public synchronized void init(int bufferBytes)", callback)
         self.assertIn('"stdout.txt"', diagnostics)
         self.assertIn('"stderr.txt"', diagnostics)
         self.assertIn('"BFG_NATIVE_STDOUT"', diagnostics)
