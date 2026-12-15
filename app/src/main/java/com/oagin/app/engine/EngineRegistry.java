@@ -41,6 +41,12 @@ public final class EngineRegistry {
         add(map, new Quake4RuntimeAdapter());
         // Dedicated BFG adapter: runtime readiness remains controlled by the package manifest and extracted ARM64 files.
         add(map, new Doom3BfgRuntimeAdapter());
+        // Source-prepared compatibility runtime only. Native host and game-data adapter are not integrated yet.
+        add(map, new EngineDescriptor("outlast", "Outlast / Whistleblower (source-prepared · catalogue only)",
+                new String[]{"outlast", "outlast-whistleblower"}, new String[0],
+                "MIT text present; upstream license metadata reconciliation required",
+                "https://github.com/zwaetschge/outlast-android", 29,
+                "Pinned clean-room x86-64-to-ARM64 Cranelift compatibility port identified. Upstream license metadata and SDL2 source dependency need review; JNI relocation, native ARM64 build, importer/launch adapter and device validation remain pending. Launch is disabled."));
         // This is a metadata-only candidate; the upstream PC executable hash and Black Edition compatibility must be verified locally.
         add(map, new EngineDescriptor("nfsmw", "Need for Speed: Most Wanted (2005) PC / Black Edition (catalogue only)",
                 new String[]{"nfsmw2005"}, new String[0], "Upstream and dependency license audit required",
