@@ -23,7 +23,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("abiFilters 'arm64-v8a'", module)
         self.assertEqual(manifest["runtimeState"], "source-prepared")
         self.assertEqual(manifest["architecture"]["host"], "arm64-v8a")
-        self.assertEqual(manifest["nativeBuildNdkVersionRequired"], "27.3.13750724")
+        self.assertEqual(manifest["android"]["ndkVersionRequired"], "27.3.13750724")
         self.assertFalse(manifest["sourceTreeImported"])
         self.assertFalse(manifest["nativeBuildCompleted"])
         self.assertFalse(manifest["androidHostIntegrated"])
@@ -46,7 +46,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn('arr("Binaries/Linux/OLGame.x86_64")', catalog)
         self.assertIn('arr("OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk")', catalog)
         self.assertIn("Requires the Outlast base game", catalog)
-        self.assertIn("complete DLC tree", catalog)
+        self.assertIn("complete Whistleblower CookedLinuxDLC tree", catalog)
 
     def test_source_lock_pins_upstream_commit_license_gate_and_missing_sdl_dependency(self):
         lock = json.loads(self.read("outlast-runtime/src/main/assets/outlast/source-lock.json"))
