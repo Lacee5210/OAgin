@@ -25,10 +25,11 @@ OAgin brings together Android integrations for the following open-source engine 
 - **QuakeSpasm** — Quake and its supported mission packs.
 - **ioquake3** — Quake III Arena, Team Arena and OpenArena.
 - **dhewm3** — DOOM 3 and Resurrection of Evil.
+- **RBDoom3BFG** — DOOM 3 BFG Edition (separate BFG `.resources` data format).
 - **Yamagi Quake II** — Quake II and its supported mission packs.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
 
-DOOM 3 BFG ARM64 native libraries are also included in the 0.5.51 preview package, but BFG is not yet a playable launcher entry because its OAgin Activity/JNI host and game-data integration are still pending.
+DOOM 3 BFG has its own registered ARM64 runtime, isolated Activity/JNI host and private `base/` game-data staging path. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from native packaging.
 
 Support is profile- and engine-specific; the presence of an engine integration does not guarantee compatibility with every game, expansion, mod or device.
 
