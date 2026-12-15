@@ -16,8 +16,8 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 59
-        versionName '0.5.51'
+        versionCode 66
+        versionName '0.5.58'
 
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         ndk {
@@ -74,7 +74,7 @@ dependencies {
     implementation project(':dhewm3-runtime')
     implementation project(':yamagi-runtime')
     implementation project(':quake4-runtime')
-    // Native-only bundle preview; BFG's Activity/JNI host is not integrated yet.
+    // Isolated BFG ARM64 runtime, OAgin Activity/JNI host and native diagnostics.
     implementation project(':doom3bfg-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
