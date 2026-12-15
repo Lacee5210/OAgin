@@ -117,3 +117,13 @@ A valid archive header and supported extension do not prove that a mod is compat
 ## Current honest state of OAgin 0.5.3
 
 The adapter, build modules, source importer (including optional upstream prebuilt ARM64 library import), launch planner, checksum-verifying engine-resource installer, native/ELF/RELRO verifier, APK ZIP-alignment verifier and UI launch gate are present. This development archive does not include the third-party native source checkout, `.so` output or engine support assets because the upstream repository could not be fetched in this workspace. No APK or real device launch has been verified. The GZDoom runtime is therefore not yet playable in this delivered package.
+
+## 2026-12-15 reported SDLActivity ClassNotFoundException
+
+A device screenshot reported a lookup for the original class org.libsdl.app2012.SDLActivity.
+
+The package-only workflow #455 / 49481364713 subsequently passed the merged-APK DEX check. The verifier reported that com.msa.freedoom.Game directly extends the relocated com.oagin.gzdoom.sdl2012.SDLActivity, and that no stale upstream org.libsdl.app2012 DEX references remain. The same run passed the GZDoom native library inventory/hash checks. This is static APK evidence, not proof of a successful on-device Activity launch.
+
+The screenshot does not identify the installed APK version or SHA-256, so it cannot establish whether the tested package was run #455. Retest using the exact APK from the latest OAgin Release before changing the source integration again. If the same dialog appears on that exact package, preserve the installed APK checksum and the OAgin log from the failed launch; investigate any reflective/string-based class lookup and the Android process/class-loader path against that exact binary. Do not restore or package the upstream org.libsdl.app2012 class as a workaround: it would reintroduce a duplicate SDL namespace beside the relocated OAgin SDL runtime.
+
+The 0.5.52 package candidate repeats the DEX superclass and stale-reference checks. Device launch remains a required manual smoke test.
