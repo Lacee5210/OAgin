@@ -128,6 +128,18 @@ OAgin 0.5.54 closes two additional static-package gaps:
 
 A synthetic DEX fixture now stores the legacy name only as a string constant (not a type descriptor) and must be rejected. These checks are intended to prevent recurrence in a newly assembled APK; they do not prove the phone error is cleared. After installing the exact OAgin 0.5.54 candidate, launch the same GZDoom profile. If it still fails, capture the complete OAgin log including `GZDOOM_ACTIVITY_PREFLIGHT`, plus the package version and APK SHA-256, before any further changes.
 
+### 2026-12-15 OAgin 0.5.54 package verification result
+
+Package-only workflow [#528 / 49546451131](https://github.com/Lacee5210/OAgin/actions/runs/49546451131) passed the strengthened checks against the final 0.5.54 APK:
+
+- DEX class hierarchy: `com.msa.freedoom.Game` directly extends `com.oagin.gzdoom.sdl2012.SDLActivity`.
+- Raw DEX bytes: no dotted or slash-form `org.libsdl.app2012` strings remain, including class names used only by reflection.
+- Merged AndroidManifest: `com.msa.freedoom.Game` is declared and the old `org.libsdl.app2012.SDLActivity` is not declared.
+- All declared ARM64 native files and hashes, 57 total libraries in the combined APK, and 16 KB ZIP alignment passed.
+
+Published test APK: [OAgin 0.5.54](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.54-49546451131). APK SHA-256: `5f5e75bd803794be9de082fe97769e79cbbd7be42c64b4820460c45c193e1a32`.
+
+This closes the static DEX/manifest verification gap but does not yet prove the installed phone can launch GZDoom. The user must install this exact APK and retry the same game profile. If the error persists, capture the complete `oagin.log`, app version and APK hash; inspect `GZDOOM_ACTIVITY_PREFLIGHT`, Android process/class-loader state and the actual installed package before changing the source integration again.
 ## 2026-12-15 reported SDLActivity ClassNotFoundException
 
 A device screenshot reported a lookup for the original class org.libsdl.app2012.SDLActivity.
