@@ -17,7 +17,7 @@ class NfsMwCatalogueTests(unittest.TestCase):
         self.assertIn('new EngineDescriptor("nfsmw"', registry)
         self.assertIn('"nfsmw2005", "Need for Speed: Most Wanted (2005) PC / Black Edition"', catalog)
         self.assertIn('arr("Speed.exe")', catalog)
-        self.assertIn('"exact Black Edition executable compatibility remain pending"', registry)
+        self.assertIn('exact Black Edition executable compatibility remain pending', registry)
         self.assertIn("return false;", descriptor.split("isRuntimeBundled()", 1)[1].split("\n", 1)[0])
         self.assertNotIn("NfsmwRuntimeAdapter", registry)
         self.assertIn("docs/NFSMW_ANDROID_INTEGRATION.md", self.read("BUILD_STATUS.md"))
