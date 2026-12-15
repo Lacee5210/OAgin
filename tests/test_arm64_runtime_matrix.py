@@ -458,7 +458,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The verifier checks the actual Game -> relocated SDLActivity
             # superclass relationship from DEX class_defs, not just string presence.
-            game_super = ('Lorg/libsdl/app2012/SDLActivity;' if stale_gzdoom_super
+            game_super = ('Lcom/example/LegacySDLActivity;' if stale_gzdoom_super
                           else 'Lcom/oagin/gzdoom/sdl2012/SDLActivity;')
             stale_strings = ("org.libsdl.app2012.SDLActivity",) if stale_gzdoom_string else ()
             apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super, stale_strings)
