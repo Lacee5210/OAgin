@@ -24,6 +24,7 @@ EXPECTED_LIBRARIES = {
 
 HOST_FILES = (
     "src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java",
+    "src/main/java/com/oagin/doom3bfg/Doom3BfgDiagnostics.java",
     "src/main/java/com/oagin/doom3bfg/runtime/Q3E.java",
     "src/main/java/com/oagin/doom3bfg/runtime/Q3EJNI.java",
     "src/main/java/com/oagin/doom3bfg/runtime/Q3EMain.java",
@@ -103,6 +104,7 @@ def main() -> int:
 
     java_files = {name: read(MODULE / name) for name in HOST_FILES}
     activity = java_files["src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"]
+    diagnostics = java_files["src/main/java/com/oagin/doom3bfg/Doom3BfgDiagnostics.java"]
     jni = java_files["src/main/java/com/oagin/doom3bfg/runtime/Q3EJNI.java"]
     callbacks = java_files["src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java"]
     manifest_xml = read(MODULE / "src/main/AndroidManifest.xml")
@@ -120,6 +122,13 @@ def main() -> int:
     require(touch_source, "interface InputSink", "shared OAgin touch input contract")
     require(activity, "nativeLibraryDir", "BFG extracted native-library lookup")
     require(activity, "getWindowManager().getDefaultDisplay()", "BFG API 29 display refresh-rate lookup")
+    require(activity, "Doom3BfgDiagnostics.initialize(this)", "BFG isolated-process diagnostics initialization")
+    for event in ("BFG_ACTIVITY_CREATED", "BFG_SURFACE_CHANGED", "BFG_NATIVE_INITIALIZATION_STARTED",
+                  "BFG_NATIVE_INITIALIZATION_RESULT", "BFG_NATIVE_THREAD_STARTED", "BFG_LAUNCH_FAILURE"):
+        require(activity, event, "BFG lifecycle diagnostics")
+    for fragment in ("BFG_UNCAUGHT_EXCEPTION", "Environment.isExternalStorageManager()",
+                     "context.getFilesDir()", "oagin.log", "isSymbolicLink"):
+        require(diagnostics, fragment, "BFG isolated-process log writer")
 
     require(jni, "System.loadLibrary(\"q3eloader\")", "BFG JNI loader")
     for method in ("setCallbackObject", "init", "PreInit", "StartThread", "SetSurface",

@@ -41,6 +41,7 @@ on:
       - 'RELEASE_NOTES_0.5.54.md'
       - 'RELEASE_NOTES_0.5.55.md'
       - 'RELEASE_NOTES_0.5.56.md'
+      - 'RELEASE_NOTES_0.5.57.md'
       - 'docs/GZDOOM_ANDROID_INTEGRATION.md'
       - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
       - 'docs/VALIDATION_DOOM3_BFG.md'

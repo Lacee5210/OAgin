@@ -1,4 +1,19 @@
-# OAgin 0.5.56 — BFG resource-path compatibility correction (APK build pending)
+# OAgin 0.5.57 — DOOM 3 BFG isolated-process launch diagnostics (package pending)
+
+> **Target app version:** versionCode 65 / versionName 0.5.57. The 0.5.56 device log proves the full BFG data import and Activity hand-off, but not a successful BFG process/JNI/native-thread start.
+
+## 2026-12-15 — BFG process-level diagnostics and native-thread guard
+
+- Reviewed the supplied `oagin.log`: all 394 source files (8,107,693,409 bytes) were staged and validated, and `ENGINE_ACTIVITY_HANDOFF` was recorded. No subsequent BFG-process event was present because the isolated `:doom3bfg` process did not use the main app's `OAginLogger`.
+- Added `Doom3BfgDiagnostics` to the BFG runtime. It writes PID-tagged Activity, JNI callback registration, data-root, surface, extracted native-library, native initialization, thread-start, lifecycle and failure events to the shared `OAgin/Logs/oagin.log`, with the app-private log path as fallback. It records uncaught Java exceptions; native signal crashes still require Android logcat.
+- Added an explicit non-zero native-thread-handle check after `Q3EJNI.StartThread()` instead of marking the engine started unconditionally.
+- Extended the package host verifier's source hash to cover `Doom3BfgDiagnostics.java`; extended the APK DEX verifier to require the diagnostics class; added Python regression coverage for the event sequence, log paths and thread-handle guard.
+- Bumped the app to 0.5.57 / versionCode 65. GZDoom source and binaries are untouched. This is Java/packaging-only: restore immutable BFG ARM64 #130 and the other already-successful engine artifacts; do not invoke any per-engine native builder.
+- **Current status:** package-only CI must pass before publishing the 0.5.57 candidate. Device-level root cause remains unconfirmed until the new BFG launch log contains either `BFG_NATIVE_THREAD_STARTED` or a specific failure event. Keep `androidDeviceSmokeTested=false`.
+
+---
+
+# Previous OAgin 0.5.56 — BFG resource-path compatibility correction (APK build pending)
 
 > **Target app version:** versionCode 64 / versionName 0.5.56. OAgin 0.5.55-debug still fails BFG launch on the target device and is not considered fixed.
 

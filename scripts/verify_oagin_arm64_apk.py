@@ -245,6 +245,7 @@ def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
 
 def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     activity = "Lcom/oagin/doom3bfg/Doom3BfgActivity;"
+    diagnostics = "Lcom/oagin/doom3bfg/Doom3BfgDiagnostics;"
     host = "Lcom/oagin/doom3bfg/runtime/Q3EMain;"
     q3e = "Lcom/oagin/doom3bfg/runtime/Q3E;"
     jni = "Lcom/oagin/doom3bfg/runtime/Q3EJNI;"
@@ -264,7 +265,7 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
                 fail(f"APK defines a duplicate class while checking DOOM 3 BFG: {descriptor}")
             all_classes[descriptor] = superclass
 
-    required = (activity, host, q3e, jni, callbacks, q3e_sdl, sdl, sdl_activity, sdl_controller)
+    required = (activity, diagnostics, host, q3e, jni, callbacks, q3e_sdl, sdl, sdl_activity, sdl_controller)
     missing = [descriptor for descriptor in required if descriptor not in all_classes]
     if missing:
         fail("APK is missing DOOM 3 BFG Android host DEX classes: " + ", ".join(missing))

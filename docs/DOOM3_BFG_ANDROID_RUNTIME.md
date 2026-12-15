@@ -1,5 +1,14 @@
 # DOOM 3 BFG Edition Android runtime — OAgin integration design
 
+## 2026-12-15 — 0.5.57 isolated-process startup diagnostics
+
+The 0.5.56 device log confirms that the complete 394-file BFG base import (8,107,693,409 bytes) finishes and Android accepts the hand-off to `com.oagin.doom3bfg.Doom3BfgActivity`. It contains no events from the isolated `:doom3bfg` process, so it cannot distinguish an Activity startup failure, a missing/invalid render surface, a JNI loader failure or a native-thread failure.
+
+OAgin 0.5.57 adds `Doom3BfgDiagnostics` inside the BFG runtime module. It appends process-tagged lifecycle, surface, native-library, JNI initialization and native-thread events to the same `OAgin/Logs/oagin.log` as the main app. When shared-storage access is not available, it uses the app-private `files/oagin/Logs/oagin.log` fallback. The helper also records uncaught Java exceptions from the isolated process. Native signal/abort crashes still require Android `logcat` because a Java exception handler cannot intercept a native fatal signal.
+
+The Activity now verifies that `Q3EJNI.StartThread()` returns a non-zero native thread handle before marking BFG as started. CI hashes the diagnostics helper as part of the BFG Java host source set and requires its DEX class in the final APK. These changes are Java/packaging-only: the existing immutable BFG ARM64 native bundle and all other engine artifacts must be restored, not rebuilt. A successful package still does not count as a device smoke test; keep `androidDeviceSmokeTested=false` until the user confirms the BFG menu/gameplay on the phone.
+
+
 ## Status
 
 This combined branch preserves the Quake 4 / openQ4 ARM64 integration and carries a separate **DOOM 3 BFG Edition** source, native-build and Android-host implementation. The BFG ARM64 native engine was successfully built and published from `main` in isolated workflow [#130 / 49367346653](https://github.com/Lacee5210/OAgin/actions/runs/49367346653). Its immutable, license-complete native bundle is available at [oagin-engine-doom3bfg-49367346653](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653).
