@@ -32,6 +32,7 @@ on:
       - 'gzdoom-runtime/**'
       - 'doom3bfg-runtime/**'
       - 'scripts/verify_doom3bfg_native.py'
+      - 'scripts/verify_doom3bfg_android_host.py'
       - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
       - 'docs/VALIDATION_DOOM3_BFG.md'
       - 'RELEASE_NOTES_0.5.51.md'
