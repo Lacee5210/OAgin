@@ -31,6 +31,34 @@ done
 
 mapfile -t ALL_LIBS < <(find "$LIBDIR" -maxdepth 1 -type f -name '*.so' -print | sort)
 if [[ "${#ALL_LIBS[@]}" -eq 0 ]]; then echo "ERROR: no native shared libraries were produced." >&2; exit 3; fi
+
+# JNI_OnLoad in SDL2 registers org.libsdl.app2012 classes by string name. The
+# final ELF must agree with the relocated Java package, not merely with DEX.
+python3 - "$LIBDIR" <<'PYSDLNAMESPACE'
+import pathlib, sys
+libdir = pathlib.Path(sys.argv[1])
+sdl = libdir / "libGZDM.so"
+if not sdl.is_file():
+    raise SystemExit(f"ERROR: GZDoom SDL ELF is missing: {sdl}")
+payload = sdl.read_bytes()
+legacy = (
+    b"org/libsdl/app2012/SDLActivity",
+    b"org.libsdl.app2012.SDLActivity",
+    b"org/libsdl/app2012/SDLAudioManager",
+    b"org.libsdl.app2012.SDLAudioManager",
+)
+found = [token.decode("ascii") for token in legacy if token in payload]
+if found:
+    raise SystemExit("ERROR: libGZDM.so contains stale SDL JNI class lookup(s): " + ", ".join(found))
+required = b"com/oagin/gzdoom/sdl2012/SDLActivity"
+if required not in payload:
+    raise SystemExit(
+        "ERROR: libGZDM.so does not contain the relocated SDLActivity JNI registration; "
+        "the NDK build may have compiled the unpatched upstream source tree."
+    )
+print("OK: libGZDM.so JNI SDLActivity registration matches com.oagin.gzdoom.sdl2012.")
+PYSDLNAMESPACE
+
 for file in "${ALL_LIBS[@]}"; do
   header="$("$READELF" -h "$file")"
   grep -q 'Class:.*ELF64' <<<"$header" || { echo "ERROR: $(basename "$file") is not ELF64." >&2; exit 4; }
