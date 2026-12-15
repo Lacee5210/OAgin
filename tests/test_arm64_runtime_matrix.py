@@ -430,8 +430,16 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
                 ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
             ):
-                library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
-                library_data = (engine + '-native-fixture').encode()
+                library_name = 'libGZDM.so' if engine == 'GZDoom' else (
+                    'lib' + engine.lower().replace(' ', '_') + '.so'
+                )
+                if engine == 'GZDoom':
+                    library_data = (
+                        b'com/oagin/gzdoom/sdl2012/SDLActivity '
+                        b'Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeSetupJNI'
+                    )
+                else:
+                    library_data = (engine + '-native-fixture').encode()
                 library_dir = root / module.LIBRARY_DIRS[engine]
                 library_dir.mkdir(parents=True, exist_ok=True)
                 (library_dir / library_name).write_bytes(library_data)
