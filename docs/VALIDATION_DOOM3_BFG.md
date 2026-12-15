@@ -91,6 +91,14 @@ The previous #125 run was executed from the BFG source branch, before the combin
 - OAgin now registers doom3bfg as a catalogue-only EngineDescriptor and recognizes base/_common.resources. This makes a candidate installation visible in Game Library and diagnostics while keeping isRuntimeBundled() false and withholding the Play action. It is not a playable-engine enablement.
 - Regression coverage now checks both candidate detection and the non-playable runtime gate. The standalone resource-format parser and complete base/ staging requirements remain separate launch gates.
 
+
+### 2026-12-15 combined OAgin 0.5.52 package verification
+
+- Package-only run [#460 / 49518021504](https://github.com/Lacee5210/OAgin/actions/runs/49518021504) restored the previously published BFG #130 and Quake 4 #120 artifacts; neither native builder was rerun.
+- The merged APK verifier passed the OAgin BFG Activity/JNI/SDL class inventory check and rejected stale upstream Q3E DEX classes. The same final APK contains 57 declared ARM64 libraries and passed the native manifest/checksum inventory and 16 KB APK verification stage.
+- Published test candidate: [oagin-apk-rc-0.5.52-49518021504](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504).
+- These results prove packaging and static class/native integrity only. Complete `base/` retail-data validation and a physical Android device launch/gameplay test remain open; BFG is intentionally a Game Library catalogue-only entry without a Play action.
+
 ## Native verification record
 
 - [x] Pin the exact RBDoom3BFG source commit.
