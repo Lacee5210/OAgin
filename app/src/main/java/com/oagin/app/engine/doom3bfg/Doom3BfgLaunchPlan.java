@@ -51,6 +51,10 @@ public final class Doom3BfgLaunchPlan {
         int containers = Doom3BfgResourceInspector.validateBase(base);
         File primary = new File(base, "_common.resources").getCanonicalFile();
         if (!primary.isFile() || !primary.canRead()) throw new IOException("BFG _common.resources is missing or unreadable.");
+        if (request.primaryDataFile != null
+                && !primary.equals(request.primaryDataFile.getCanonicalFile())) {
+            throw new IOException("The BFG primary data file does not match the validated base/_common.resources path.");
+        }
 
         File user = new File(session, "user-data").getCanonicalFile();
         ensureInside(session, user, "BFG user-data directory");
