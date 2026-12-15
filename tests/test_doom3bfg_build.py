@@ -66,7 +66,7 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             build_job,
         )
 
-    def test_app_packages_verified_bfg_native_bundle_without_exposing_a_launch_entry(self):
+    def test_app_registers_bfg_adapter_but_source_manifest_waits_for_package_attestation(self):
         import json
         app_gradle = self.read("app/build.gradle")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
@@ -74,8 +74,9 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
         ))
         self.assertIn("implementation project(':doom3bfg-runtime')", app_gradle)
-        self.assertNotIn("Doom3Bfg", registry)
-        self.assertFalse(manifest["androidLaunchHostIntegrated"])
+        self.assertIn("new Doom3BfgRuntimeAdapter()", registry)
+        self.assertIn("Doom3BfgRuntimeAdapter.initialize(getApplicationContext())", self.read("app/src/main/java/com/oagin/app/MainActivity.java"))
+        self.assertFalse(manifest["androidLaunchHostIntegrated"])  # promoted only after the package restores and verifies native #130
         self.assertFalse(manifest["androidDeviceSmokeTested"])
 
     def test_verified_package_workflow_restores_bfg_without_rebuilding_other_engines(self):
