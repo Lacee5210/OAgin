@@ -36,8 +36,8 @@ public final class Doom3BfgGameDataStager {
         }
         validateInputEntries(entries);
         File session = sessionRoot.getCanonicalFile();
+        recoverInterruptedImport(context, session);
         FileStager.clearStagingSubdirectory(context, session, NEXT_DIRECTORY);
-        FileStager.clearStagingSubdirectory(context, session, BACKUP_DIRECTORY);
 
         boolean oldMoved = false;
         boolean newPromoted = false;
@@ -91,6 +91,30 @@ public final class Doom3BfgGameDataStager {
             }
             if (failure instanceof IOException) throw (IOException) failure;
             throw new IOException("Could not import DOOM 3 BFG game data.", failure);
+        }
+    }
+
+    /**
+     * Recover a process death between the two directory renames. If the old
+     * import was moved aside but the new one was not promoted, restore it.
+     * If the new import is already active, the backup is stale and removable.
+     */
+    private static void recoverInterruptedImport(Context context, File session) throws IOException {
+        File incoming = new File(session, INCOMING_DIRECTORY).getCanonicalFile();
+        File backup = new File(session, BACKUP_DIRECTORY).getCanonicalFile();
+        requireInside(session, incoming, "BFG active data");
+        requireInside(session, backup, "BFG data backup");
+        if (java.nio.file.Files.isSymbolicLink(incoming.toPath())
+                || java.nio.file.Files.isSymbolicLink(backup.toPath())) {
+            throw new IOException("Symbolic links are not allowed in BFG import transaction directories.");
+        }
+        if (!incoming.exists() && backup.exists()) {
+            if (!backup.renameTo(incoming)) {
+                throw new IOException("Could not recover the previous BFG game-data import after an interrupted transaction.");
+            }
+        } else if (incoming.exists() && backup.exists()) {
+            // Promotion had completed before the previous process stopped.
+            FileStager.clearStagingSubdirectory(context, session, BACKUP_DIRECTORY);
         }
     }
 
