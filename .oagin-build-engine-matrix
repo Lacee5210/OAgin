@@ -1,3 +1,3 @@
 engine=gzdoom
-reason=rebuild-only-gzdoom-after-fixing-the-active-upstream-sdl-jni-source-tree-and-app2012-jni-prefix
-revision=24
+reason=isolated-gzdoom-arm64-rebuild-after-fixing-active-sdl-jni-source-and-regression-gates
+revision=25
