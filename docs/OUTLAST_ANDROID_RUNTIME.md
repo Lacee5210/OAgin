@@ -19,16 +19,16 @@ The upstream README states that the APK includes no commercial Outlast executabl
 | Upstream repo | `https://github.com/zwaetschge/outlast-android` | Pin immutable commit above |
 | Upstream commit | `92f2795cac9b265b83dd58441b2623380ec7436d` | Do not use a moving `main` branch |
 | Upstream version | `0.1.3` | Candidate only |
-| License file | `LICENSE` declares MIT | Keep exact notice if approved |
-| GitHub license API | `NOASSERTION` / Other | Needs owner clarification |
-| License-text discrepancy | The MIT license file ends with an unrelated Mewgenics notice | Manual review required before vendoring |
+| License file | `LICENSE` explicitly grants MIT rights to repository code | Preserve full MIT notice |
+| GitHub license API | `NOASSERTION` / Other | Automatic classification only; it does not override the license file |
+| Mewgenics paragraph | Explicitly states Mewgenics code/data are not part of this repository and are not covered by this license | Scope clarification, not a conflict |
 | SDL | `SDL2-2.32.10.tar.gz` | Official release pinned separately |
 | SDL archive SHA-256 | `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165` | Verify before extraction |
 | SDL license | zlib (`LICENSE.txt`) | Preserve its notice |
 
 The upstream tree references `third_party/SDL2-2.32.10-src` from `android/native/CMakeLists.txt`, but this directory is not present in the pinned Git tree and there is no `.gitmodules` declaration. The missing dependency is now recorded in `outlast-runtime/.../source-lock.json`, including the official SDL release URL, size and digest. The OAgin builder must fetch/verify/extract it itself; it must not rely on an untracked folder left behind by a developer.
 
-**License gate:** the upstream README and its `LICENSE` file identify the project as MIT, but GitHub reports `NOASSERTION` and the licence file contains the unrelated Mewgenics sentence. Do not copy upstream source into OAgin or publish a derived runtime until the source owner clarifies the mismatch and the repository's licence audit is updated. The SDL dependency has a separate zlib notice that must be retained.
+**Upstream source-code license review:** the pinned `LICENSE` file grants MIT rights to code in this repository. Its final paragraph clarifies that Mewgenics code/data are not part of this repository and are excluded from this license; this is a scope clarification, not a conflict. GitHub's `NOASSERTION` is automated repository metadata and does not override the explicit LICENSE text. OAgin may vendor the pinned Outlast project code under MIT while preserving the full notice. Audit each Cargo dependency separately. SDL has a separate zlib notice that must be retained.
 
 ## 3. ARM64 build contract
 
