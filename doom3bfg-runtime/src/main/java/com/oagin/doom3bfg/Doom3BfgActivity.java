@@ -159,8 +159,10 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             String command = commandLine();
             int refreshRate = 60;
             try {
-                if (getDisplay() != null) refreshRate = Math.max(30, Math.round(getDisplay().getRefreshRate()));
-            } catch (Exception ignored) { }
+                // Activity.getDisplay() is API 30+; the app supports Android 10 / API 29.
+                android.view.Display display = getWindowManager().getDefaultDisplay();
+                if (display != null) refreshRate = Math.max(30, Math.round(display.getRefreshRate()));
+            } catch (RuntimeException ignored) { }
             boolean ready = Q3EJNI.init(
                     engine.getAbsolutePath(), getApplicationInfo().nativeLibraryDir,
                     width, height, gameRoot.getAbsolutePath(), "base", command,
