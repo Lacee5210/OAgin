@@ -27,6 +27,13 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - The only failure was the package-time Java source contract expecting a non-synchronized audio callback signature. The actual host declares `public synchronized void init(int bufferBytes)`; the source attestation now checks that exact signature and the Python regression suite pins it.
 - A package-only retry is queued as [#592 / 49653673251](https://github.com/Lacee5210/OAgin/actions/runs/49653673251). APK assembly, final DEX/ZIP alignment verification and release publication remain unconfirmed until that workflow completes.
 
+## 2026-12-15 package-only run #593 — Java compile correction
+
+- Package workflow [#593 / 49653789481](https://github.com/Lacee5210/OAgin/actions/runs/49653789481) restored all twelve immutable runtime Releases and passed the full 13/13 ARM64 native matrix, including the three BFG shared libraries, all native SHA-256 inventories, and BFG package-time host manifest promotion.
+- Gradle failed at `:app:compileDebugJavaWithJavac` with two unresolved-symbol errors for `Doom3BfgRuntimeStatus` in `MainActivity.java`. The implementation class was present and the adapter import was already present; the launcher was missing only the status-class import.
+- Added the missing `com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus` import and extended `test_doom3bfg_packaging.py` to require the import and both call-site declarations.
+- This is an app Java compilation failure, not a BFG native build failure. APK/DEX verification and Release publication were skipped. The next package-only workflow must prove the Java fix before APK readiness can be reported.
+
 ## Combined-branch native build and Release publication
 
 - Integration-branch run [#128 / 49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095) compiled and verified the current native target but Release creation was blocked by HTTP 403 on the non-main branch.
