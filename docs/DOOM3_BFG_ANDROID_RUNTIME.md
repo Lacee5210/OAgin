@@ -6,7 +6,7 @@ This combined branch preserves the Quake 4 / openQ4 ARM64 integration and carrie
 
 The #130 run compiled only `doom3bfg`, passed the native ELF64/AArch64, dependency closure, JNI/SDL export and 16 KB PT_LOAD checks, packaged the manifest and three upstream legal notices, and uploaded the archive plus SHA-256 sidecar. Quake 4 remains independently pinned to successful isolated run #120 / 49219816681. The package manifest now selects BFG #130 and Q4 #120; the package-only workflow is expected to restore those existing artifacts without invoking any native engine compiler.
 
-Native success is not the same as a playable launcher entry. The BFG Activity/JNI source still needs the latest combined Gradle/DEX/APK verification, complete retail-data staging validation and a real ARM64 Android device launch. The manifest must keep `androidLaunchHostIntegrated` and `androidDeviceSmokeTested` false, and BFG must remain absent from the playable engine registry until those gates pass.
+The OAgin `main` branch now contains the separate BFG catalogue profile, registered adapter, profile launch path, private full-`base/` staging and isolated Activity/JNI host. The BFG host also records Activity/surface/JNI lifecycle and forwards the Q3E native `stdout.txt`/`stderr.txt` files into `OAgin/Logs/oagin.log`. The package-time manifest step attests source integration only after restoring and re-verifying the immutable native bundle; `androidDeviceSmokeTested` remains false until a real ARM64 device launch confirms GLES, audio, input and gameplay. A source change or successful native bundle alone is not device evidence.
 
 The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 combined package [49295336755](https://github.com/Lacee5210/OAgin/actions/runs/49295336755) predates the latest BFG host-source updates. Python regression run [#475 / 49367273616](https://github.com/Lacee5210/OAgin/actions/runs/49367273616) passed 368 tests and shell syntax checks. The earlier package selector #445 ran before the BFG #130 manifest pin was added and therefore skipped APK assembly; the package run triggered from the updated manifest is the next required validation.
 
@@ -48,6 +48,15 @@ The published stable OAgin 0.5.48 release remains unchanged. The earlier 0.5.51 
 - The Android SDK/NDK, Gradle dependencies/wrapper, BFG/Quake 4/per-engine CMake/Ninja caches and verified native payload directories are preserved. Gradle is invoked with `--no-build-cache` to avoid duplicating the large asset-compression output in the task-output cache.
 - The APK is still not verified until the next package-only workflow completes DEX/native/APK and 16 KB checks and publishes its checksum-paired Release.
 
+
+## 2026-12-15 BFG launch-path and native-diagnostics integration (0.5.58)
+
+- Added the `doom3bfg` catalogue entry and registered/initialized `Doom3BfgRuntimeAdapter` on `main`; the profile card and Game Library Play path now call the dedicated BFG launcher.
+- The launcher requires one unambiguous `_common.resources` installation, rejects external mods for the current offline profile, copies every regular file beneath that installation's `base/` directory into the profile-private `game-incoming/base/` tree, and refuses unsafe or case-colliding paths. The staged resource containers are re-validated by `Doom3BfgLaunchPlan` before the Activity hand-off.
+- `Doom3BfgActivity` explicitly selects `fs_game base`, records startup/surface/thread milestones, and monitors the `stdout.txt`/`stderr.txt` files created by the pinned Q3E JNI bridge. The monitor runs on a dedicated `HandlerThread` and appends native lines to the shared OAgin log or the app-private fallback.
+- Corrected the `commercialGameDataBundled` gate: `false` is required; `true` is a blocker. This allows user-provided retail data while ensuring no commercial game data is shipped in the APK.
+- The package-only workflow restores BFG #130 and Quake 4 #120, checks the independent native hashes/ELF inventory, promotes the BFG host/source manifest, then compiles and verifies the combined APK/DEX and 16 KB ZIP alignment. It does not invoke either native engine builder.
+- The uploaded 0.5.57 log confirms that data import, Activity creation, JNI callback registration, native `init(ready=true)` and native thread creation completed, but it does not contain the subsequent engine output. This change closes that logging gap; the actual GLES context, game loop and gameplay still require a new device run.
 
 ## Why this is a separate engine
 
