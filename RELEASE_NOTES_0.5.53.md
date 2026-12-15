@@ -8,7 +8,7 @@
 - Add a Game Library profile launch route to the OAgin-owned BFG Activity in the isolated :doom3bfg process.
 - Import the complete user-owned base/ directory into an app-private profile directory. Do not unpack .resources archives or bundle any commercial game data.
 - Validate all staged .resources containers against the pinned RBDoom3BFG 1.4.0 resource format before replacing the previous successful import.
-- Use a separate game-incoming-next/ staging directory and game-incoming-previous/ rollback directory. If staging, validation or promotion fails, preserve/restore the last successful import.
+- Use a separate game-incoming-next/ staging directory and game-incoming-previous/ rollback directory. If staging, validation or promotion fails, preserve/restore the last successful import. The next import also recovers a process stop between the directory renames before cleaning stale staging state.
 - Keep savegames, configuration, screenshots and logs in separate app-private user-data directories.
 - Keep external mods and multiplayer disabled.
 
