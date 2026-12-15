@@ -25,7 +25,7 @@ MANIFESTS = {
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
-    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+    "DOOM 3 BFG": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
 QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libOQ4Cxx.so",
@@ -55,7 +55,7 @@ LIBRARY_DIRS = {
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
     "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
-    "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+    "DOOM 3 BFG": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
@@ -267,14 +267,14 @@ def main() -> int:
     quake4_manifest = ROOT / MANIFESTS["Quake 4"]
     if not quake4_manifest.is_file() and not args.require_quake4:
         manifests.pop("Quake 4")
-    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG (native bundle only)"]
+    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG"]
     if not args.require_doom3bfg:
         if not bfg_manifest_path.is_file():
-            manifests.pop("DOOM 3 BFG (native bundle only)")
+            manifests.pop("DOOM 3 BFG")
         else:
             bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
             if bfg_status.get("nativeBuildCompleted") is not True:
-                manifests.pop("DOOM 3 BFG (native bundle only)")
+                manifests.pop("DOOM 3 BFG")
     for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
@@ -355,7 +355,7 @@ def main() -> int:
         verify_gzdoom_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
-        if "DOOM 3 BFG (native bundle only)" in manifests:
+        if "DOOM 3 BFG" in manifests:
             verify_doom3bfg_dex_hierarchy(dex_blobs)
 
         actual_arm64 = sorted(
