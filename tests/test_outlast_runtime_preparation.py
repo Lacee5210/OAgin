@@ -69,6 +69,10 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertEqual(dlc["dlcPath"], "OLGame/CookedLinuxDLC/")
         self.assertFalse(dlc["launchActivationVerified"])
         self.assertFalse(manifest["networkingSupported"])
+        self.assertTrue(manifest["upstreamLibcBridgeSocketPassthrough"])
+        self.assertFalse(manifest["oaginNetworkPolicyCompiledOut"])
+        self.assertTrue(manifest["nativeHeapPointerTaggingSecurityReviewRequired"])
+        self.assertTrue(manifest["upstreamNativeHeapPointerTaggingDisabled"])
         self.assertFalse(manifest["multiplayerSupported"])
         self.assertFalse(manifest["commercialGameDataBundled"])
 
