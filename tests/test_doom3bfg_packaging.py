@@ -35,6 +35,16 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             {"libRBDoom3BFG.so", "libq3eloader.so", "libc++_shared.so"},
         )
 
+    def test_bfg_commercial_game_data_flag_is_allowed_when_false_and_rejected_when_true(self):
+        status = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java")
+        manifest = json.loads(self.read(
+            "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
+        ))
+        self.assertFalse(manifest["commercialGameDataBundled"])
+        self.assertIn("if (isCommercialGameDataBundled(manifest))", status)
+        self.assertIn('manifest.optBoolean("commercialGameDataBundled", true)', status)
+        self.assertNotIn('if (!manifest.optBoolean("commercialGameDataBundled", false))', status)
+
     def test_bfg_importer_copies_full_base_and_commits_only_after_validation(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         stager = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgGameDataStager.java")
