@@ -4,7 +4,7 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
-import android.os.Looper;
+import android.os.HandlerThread;
 import android.os.Process;
 import android.util.Log;
 
@@ -125,10 +125,11 @@ public final class BfgDiagnostics {
     public static final class NativeOutputMonitor {
         private final Context context;
         private final File baseDirectory;
-        private final Handler handler = new Handler(Looper.getMainLooper());
+        private HandlerThread workerThread;
+        private Handler handler;
         private long stdoutOffset;
         private long stderrOffset;
-        private boolean running;
+        private volatile boolean running;
 
         private final Runnable poll = new Runnable() {
             @Override public void run() {
@@ -145,6 +146,9 @@ public final class BfgDiagnostics {
 
         public synchronized void start() {
             if (running) return;
+            workerThread = new HandlerThread("OAgin-BFG-NativeLogs");
+            workerThread.start();
+            handler = new Handler(workerThread.getLooper());
             running = true;
             info(context, "BFG_NATIVE_OUTPUT_MONITOR_STARTED",
                     "base=" + safePath(baseDirectory) + " files=stdout.txt,stderr.txt intervalMs=1000");
@@ -154,10 +158,18 @@ public final class BfgDiagnostics {
         public synchronized void stop() {
             if (!running) return;
             running = false;
-            handler.removeCallbacks(poll);
-            drain();
-            info(context, "BFG_NATIVE_OUTPUT_MONITOR_STOPPED",
-                    "stdoutOffset=" + stdoutOffset + " stderrOffset=" + stderrOffset);
+            Handler currentHandler = handler;
+            HandlerThread currentThread = workerThread;
+            if (currentHandler == null || currentThread == null) return;
+            currentHandler.removeCallbacks(poll);
+            currentHandler.post(() -> {
+                drain();
+                info(context, "BFG_NATIVE_OUTPUT_MONITOR_STOPPED",
+                        "stdoutOffset=" + stdoutOffset + " stderrOffset=" + stderrOffset);
+                currentThread.quitSafely();
+            });
+            handler = null;
+            workerThread = null;
         }
 
         private void drain() {
@@ -168,17 +180,23 @@ public final class BfgDiagnostics {
         private void drainFile(String name, String event, boolean standardOutput) {
             long offset = standardOutput ? stdoutOffset : stderrOffset;
             try {
-                File base = baseDirectory.getCanonicalFile();
-                File appRoot = new File(context.getFilesDir(), "oagin/runtime-staging").getCanonicalFile();
-                if (!base.toPath().startsWith(appRoot.toPath())) {
+                File rawBase = baseDirectory.getAbsoluteFile();
+                if (Files.isSymbolicLink(rawBase.toPath())) {
+                    warn(context, "BFG_NATIVE_LOG_PATH_REJECTED", "base directory is a symbolic link");
+                    return;
+                }
+                File base = rawBase.getCanonicalFile();
+                File filesRoot = new File(context.getFilesDir(), "oagin/runtime-staging").getCanonicalFile();
+                File cacheRoot = new File(context.getCacheDir(), "oagin/runtime-staging").getCanonicalFile();
+                if (!base.toPath().startsWith(filesRoot.toPath())
+                        && !base.toPath().startsWith(cacheRoot.toPath())) {
                     warn(context, "BFG_NATIVE_LOG_PATH_REJECTED", "base is outside private runtime staging");
                     return;
                 }
-                File file = new File(base, name).getCanonicalFile();
-                if (!base.equals(file.getParentFile()) || Files.isSymbolicLink(base.toPath())
-                        || Files.isSymbolicLink(file.toPath()) || !file.isFile() || !file.canRead()) {
-                    return;
-                }
+                File rawFile = new File(rawBase, name);
+                if (Files.isSymbolicLink(rawFile.toPath())) return;
+                File file = rawFile.getCanonicalFile();
+                if (!base.equals(file.getParentFile()) || !file.isFile() || !file.canRead()) return;
 
                 try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
                     long length = input.length();
