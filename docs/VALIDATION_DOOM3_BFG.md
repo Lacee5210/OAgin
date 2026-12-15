@@ -35,6 +35,14 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 
 The previous #125 run was executed from the BFG source branch, before the combined branch received the new importer/license-asset changes. The combined branch must run its own BFG-only workflow and publish a fresh immutable asset before its new build pipeline is considered validated. The earlier #125 result remains valid evidence for the pinned native source/build design; it is not evidence that the copied pipeline has run successfully on the combined branch.
 
+### 2026-12-15 0.5.55 device test — remaining unsafe-component rejection
+
+- On the user's HONOR CRT-NX1, OAgin 0.5.55 staged the complete BFG selection successfully: 394 files / 8,107,693,409 bytes. The Activity hand-off was not reached; the app-side .resources inspector rejected a path with the generic message "BFG resource path contains an unsafe component."
+- The pinned RBDoom3BFG reader at commit 413a7b318078286ce5c4f2c4c1923491586999c1 stores resource names as keys after only backslash-to-slash conversion and lowercasing. It preserves . path components and repeated separators. Its filesystem OpenFileReadFlags separately rejects .. and ::.
+- Updated the OAgin inspector to accept . and repeated separators without canonicalizing the key, while continuing to reject .. and :: markers. On an error, the message now includes the resource container filename, record index, offending component and original normalized path.
+- Added JVM regression tests for ./maps/..., repeated separators, and continued rejection of parent traversal and ::. No native engine needs rebuilding; only the Java host/app APK needs a new package.
+- Target the next device candidate at versionCode 64 / versionName 0.5.56. The 0.5.55 device result remains a failed BFG launch; this source change is not yet a tested fix until the new APK is installed and the user's same base/ dataset launches.
+
 ## Combined branch source integration
 
 - [x] Preserve Quake 4 / openQ4 from the Quake 4 development line.
