@@ -76,7 +76,7 @@ def main() -> int:
         ("Doom3BfgResourceInspector.validateBase(base)", launch_plan, "launch-time data validation"),
         ("Doom3BfgRuntimeStatus.inspect(context)", adapter, "runtime readiness gate"),
         ("OaginTouchControlsView", activity, "touch-control integration"),
-        ("public final class OaginTouchControlsView", touch, "touch-control source"),
+        ("public class OaginTouchControlsView", touch, "touch-control source"),
     ):
         require(marker in source, f"BFG host source contract is missing: {label}")
 
