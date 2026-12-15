@@ -3,7 +3,7 @@ name: OAgin Android ARM64 — package verified runtimes
 on:
   workflow_dispatch:
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, fix/game-library-bfg-nfsmw-catalog]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
