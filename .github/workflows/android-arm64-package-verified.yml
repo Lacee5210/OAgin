@@ -645,7 +645,7 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
 
-      - name: Publish catalogue-correction APK as a non-latest test candidate
+      - name: Publish BFG launch integration APK as a non-latest test candidate
         if: github.ref == 'refs/heads/fix/game-library-bfg-nfsmw-catalog'
         shell: bash
         run: |
