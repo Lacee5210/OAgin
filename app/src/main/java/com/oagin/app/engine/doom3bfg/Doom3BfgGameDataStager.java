@@ -101,7 +101,7 @@ public final class Doom3BfgGameDataStager {
         for (StorageRepository.FileEntry entry : entries) {
             if (entry == null || entry.directory) continue;
             if (entry.uri == null) throw new IOException("A BFG source document has no readable Android URI.");
-            String path = entry.relativePath == null ? "" : entry.relativePath.replace('\\\\', '/');
+            String path = entry.relativePath == null ? "" : entry.relativePath.replace('\\', '/');
             String prefix = NEXT_DIRECTORY + "/";
             if (!path.regionMatches(true, 0, prefix, 0, prefix.length())) {
                 throw new IOException("A BFG import path is outside the private staging transaction.");
@@ -110,7 +110,7 @@ public final class Doom3BfgGameDataStager {
             if (!relative.regionMatches(true, 0, "base/", 0, 5)) {
                 throw new IOException("Only the complete BFG base/ directory can be imported by this profile.");
             }
-            if (relative.startsWith("/") || relative.indexOf('\\\\') >= 0 || relative.indexOf(':') >= 0) {
+            if (relative.startsWith("/") || relative.indexOf('\\') >= 0 || relative.indexOf(':') >= 0) {
                 throw new IOException("The BFG source contains an unsafe relative path.");
             }
             for (String segment : relative.split("/", -1)) {
