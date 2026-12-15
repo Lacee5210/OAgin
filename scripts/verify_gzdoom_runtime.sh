@@ -46,17 +46,24 @@ legacy = (
     b"org.libsdl.app2012.SDLActivity",
     b"org/libsdl/app2012/SDLAudioManager",
     b"org.libsdl.app2012.SDLAudioManager",
+    b"org_libsdl_app2012",
+    b"Java_org_libsdl_app2012_",
 )
 found = [token.decode("ascii") for token in legacy if token in payload]
 if found:
     raise SystemExit("ERROR: libGZDM.so contains stale SDL JNI class lookup(s): " + ", ".join(found))
-required = b"com/oagin/gzdoom/sdl2012/SDLActivity"
-if required not in payload:
+required = (
+    b"com/oagin/gzdoom/sdl2012/SDLActivity",
+    b"Java_com_oagin_gzdoom_sdl2012_",
+)
+missing = [token.decode("ascii") for token in required if token not in payload]
+if missing:
     raise SystemExit(
-        "ERROR: libGZDM.so does not contain the relocated SDLActivity JNI registration; "
-        "the NDK build may have compiled the unpatched upstream source tree."
+        "ERROR: libGZDM.so is missing relocated SDL JNI class/symbol token(s): "
+        + ", ".join(missing)
+        + ". The NDK build may have compiled the unpatched upstream source tree."
     )
-print("OK: libGZDM.so JNI SDLActivity registration matches com.oagin.gzdoom.sdl2012.")
+print("OK: libGZDM.so JNI SDLActivity class and native method symbols use the OAgin namespace.")
 PYSDLNAMESPACE
 
 for file in "${ALL_LIBS[@]}"; do
