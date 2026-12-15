@@ -127,3 +127,7 @@ The package-only workflow #455 / 49481364713 subsequently passed the merged-APK 
 The screenshot does not identify the installed APK version or SHA-256, so it cannot establish whether the tested package was run #455. Retest using the exact APK from the latest OAgin Release before changing the source integration again. If the same dialog appears on that exact package, preserve the installed APK checksum and the OAgin log from the failed launch; investigate any reflective/string-based class lookup and the Android process/class-loader path against that exact binary. Do not restore or package the upstream org.libsdl.app2012 class as a workaround: it would reintroduce a duplicate SDL namespace beside the relocated OAgin SDL runtime.
 
 The 0.5.52 package candidate repeats the DEX superclass and stale-reference checks. Device launch remains a required manual smoke test.
+
+### 2026-12-15 OAgin 0.5.52 package verification
+
+Package-only workflow [#460 / 49518021504](https://github.com/Lacee5210/OAgin/actions/runs/49518021504) passed the final merged-APK DEX check again: `com.msa.freedoom.Game` directly extends `com.oagin.gzdoom.sdl2012.SDLActivity`, and no upstream `org.libsdl.app2012` references remain. The APK was published as [OAgin 0.5.52 test candidate](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.52-49518021504). This does not prove that the reported device dialog is cleared on the target phone; check the exact installed APK version/hash and `GZDOOM_ACTIVITY_PREFLIGHT` log after installation.
