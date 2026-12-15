@@ -10,7 +10,7 @@
 - Updated the combined APK test fixture to include a synthetic `libGZDM.so` containing the required relocated Activity lookup and JNI symbol prefix. The tampered-asset assertion can now reach the actual asset-hash check.
 - Updated the stale release-version expectations in `test_public_oagin_storage.py` and `test_quake4_integration.py` from 0.5.54/versionCode 62 to 0.5.55/versionCode 63.
 - Added direct regression coverage for both SDL prefix macro variants. Python regression workflows #648 / 49559736812 and PR check #649 / 49559754076 passed on the corrected source: 387 tests passed, 2 optional OpenJK archive tests skipped; shell syntax checks passed. GZDoom DEX/JNI fixture checks passed.
-- Isolated build run #133 / 49559926803 successfully selected only `Build gzdoom (ARM64)`. The selector job is green and the GZDoom job is active on the `Ghostware-laptop` self-hosted runner, currently in the source-checkout step. PR Python check #650 / 49559939731 was cancelled when the isolated build acquired the runner. The GZDoom native compile has not started yet; no updated engine artifact or APK exists.
+- Isolated build run #133 / 49559926803 successfully selected only `Build gzdoom (ARM64)`. The selector job is green and the GZDoom job is active on the `Ghostware-laptop` self-hosted runner. Source checkout completed successfully; the job is currently materializing and verifying Git LFS inputs. PR Python check #650 / 49559939731 was cancelled when the isolated build acquired the runner. The GZDoom native compile has not started yet; no updated engine artifact or APK exists.
 
 ---
 
