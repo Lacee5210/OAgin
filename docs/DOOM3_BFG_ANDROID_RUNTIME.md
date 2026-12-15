@@ -201,6 +201,10 @@ After a BFG-only build succeeds on this combined branch, update .oagin-engine-ar
 ### 2026-12-15 Game Library catalogue registration
 
 The 0.5.52 development branch adds a distinct doom3bfg game definition. It detects base/_common.resources independently from original DOOM 3 .pk4 archives and routes the candidate to a metadata-only EngineDescriptor. The user can see the game and runtime diagnostics, but cannot launch it. This is intentionally weaker than a runtime-ready status and does not change the native manifest's two false host/device attestation flags.
+### 2026-12-15 BFG commercial-data readiness condition
+
+The first OAgin 0.5.53 device report showed that the correct source manifest field `commercialGameDataBundled=false` was incorrectly treated as a blocker by `Doom3BfgRuntimeStatus`. The check was inverted: it rejected the safe state instead of rejecting an APK that actually contains commercial game data. OAgin 0.5.54 changes this to a fail-closed positive check: `true` or missing metadata blocks; `false` allows user-supplied game data to be staged privately. A JVM regression test covers all three cases. This correction does not bundle retail data or remove the separate physical-device gameplay gate.
+
 ## Required tests before launch is enabled
 
 1. Source audit confirms the exact BFG version, source commit, license inventory and no unexpected submodules.
