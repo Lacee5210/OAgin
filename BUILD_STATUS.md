@@ -1,16 +1,21 @@
-# OAgin 0.5.55 — device screenshot fixes (build pending)
+# OAgin 0.5.55 — device screenshot fixes (combined APK packaging pending)
 
 > **Target app version:** versionCode 63 / versionName 0.5.55. The published 0.5.54 candidate (versionCode 62) remains unchanged and still exhibits the reported device errors.
 
-## 2026-12-15 — isolated build runs #131 / #132 regression-gate failures and correction
+## 2026-12-15 — GZDoom ARM64 rebuild #133 succeeded
 
-- GZDoom isolated run #131 / `49555971523` and run #132 / `49557088639` both stopped at the pre-build project regression gate. Their steps show NDK setup, native build, archive packaging and Release publication were skipped. These were not GZDoom compiler failures and did not alter any native engine artefact.
-- #131 first exposed that the combined APK verifier fixture did not model the required GZDoom `libGZDM.so` JNI payload. It also exposed that the tampered-asset test was blocked earlier by the missing fixture library, so it never reached the assertion it intended to test.
-- #132 additionally exposed a regression in the shared SDL relocator: the new `SDL_JAVA_PREFIX` lookahead supported the `app2012` suffix but stopped matching the ordinary `org_libsdl_app` macro followed by whitespace. This broke the dhewm3 and ioquake3 source-preparation tests. The regex now accepts either a word boundary or an alphanumeric suffix, preserving both cases.
-- Updated the combined APK test fixture to include a synthetic `libGZDM.so` containing the required relocated Activity lookup and JNI symbol prefix. The tampered-asset assertion can now reach the actual asset-hash check.
-- Updated the stale release-version expectations in `test_public_oagin_storage.py` and `test_quake4_integration.py` from 0.5.54/versionCode 62 to 0.5.55/versionCode 63.
-- Added direct regression coverage for both SDL prefix macro variants. Python regression workflows #648 / 49559736812 and PR check #649 / 49559754076 passed on the corrected source: 387 tests passed, 2 optional OpenJK archive tests skipped; shell syntax checks passed. GZDoom DEX/JNI fixture checks passed.
-- Isolated build run #133 / 49559926803 successfully selected only `Build gzdoom (ARM64)`. The selector job is green and the GZDoom job is active on the `Ghostware-laptop` self-hosted runner. Source checkout, Git LFS verification, runner/JDK/CMake preparation, the pre-build regression gate and NDK/SDK setup all completed successfully. The job is now in `Build exactly one native engine`; the GZDoom compile and native verification have not yet completed. PR Python check #650 / 49559939731 was cancelled when the isolated build acquired the runner. The GZDoom native compile has not started yet; no updated engine artifact or APK exists.
+- The earlier isolated GZDoom runs #131 / `49555971523` and #132 / `49557088639` stopped at the pre-build regression gate. Their NDK setup and native compilation were skipped; these were not compiler failures.
+- Fixed the combined APK verifier fixture to model `libGZDM.so` and its relocated JNI payload; restored shared SDL prefix relocation for both the ordinary `org_libsdl_app` macro and the OpenTouch `org_libsdl_app2012` variant; updated stale 0.5.54/versionCode 62 expectations to 0.5.55/versionCode 63.
+- Python regression #648 / `49559736812` passed (387 tests, 2 optional OpenJK archive tests skipped). PR regression #649 / `49559754076` also passed. The later GZDoom build's own pre-build test step passed as well.
+- **Isolated GZDoom ARM64 build #133 / `49559926803` — SUCCESS.** Only `Build gzdoom (ARM64)` was selected and compiled. BFG, Quake 4 and all other native engines were not rebuilt.
+- Upstream SDL source relocation passed for both the audit copy and the actual NDK source tree. The generated GZDoom `libGZDM.so` has the relocated `com/oagin/gzdoom/sdl2012/SDLActivity` registration and `Java_com_oagin_gzdoom_sdl2012_` JNI symbol prefix. The stale SDL lookup check passed.
+- Native checks passed: ARM64 ELF64/AArch64, dependency closure, engine-specific `libGZDM.so` SONAME, GNU_RELRO 16 KB boundary and all PT_LOAD 16 KB alignment.
+- Immutable engine Release: [oagin-engine-gzdoom-49559926803](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-gzdoom-49559926803). Uploaded bundle: `OAgin-ARM64-gzdoom-49559926803.tar.gz`, 8,271,129 bytes, SHA-256 `cd3784e4e57f6c7fa197ec85074285ed88f54b5e72feed82b8b915e4506ac24c`; the `.sha256` sidecar is also published.
+- Updated `.oagin-engine-artifact-runs.json` to GZDoom run `49559926803`, revision 31. Existing BFG run `49367346653` and Quake 4 run `49219816681` are unchanged; all other engine run IDs are unchanged.
+- Enabled the package workflow on this branch. Package run [#543 / `49564875640`](https://github.com/Lacee5210/OAgin/actions/runs/49564875640) validated all **12/12** independently built engine job IDs, including GZDoom #133, BFG #130 and Quake 4 #120. Its `select-artifacts` job succeeded.
+- **Current package status:** `Assemble and verify combined ARM64 APK` job `152614740155` is queued for the self-hosted runner. No 0.5.55 APK has been assembled or published yet. Do not mark the app release complete until the combined APK, final package verifier and 16 KB ZIP alignment check all pass.
+- **Device status:** install and test the eventual 0.5.55 APK on the target phone. The existing 0.5.54 screenshots remain the last device evidence; GZDoom native/ELF and combined-package checks do not prove gameplay. Keep device-smoke attestations false until BFG import/launch and GZDoom launch are confirmed on-device.
+
 
 ---
 
