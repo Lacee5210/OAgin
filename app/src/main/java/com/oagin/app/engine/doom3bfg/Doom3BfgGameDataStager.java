@@ -19,6 +19,18 @@ import java.util.Set;
  * .resources container has passed the bounded format validator.
  */
 public final class Doom3BfgGameDataStager {
+    public static final class ImportResult {
+        public final File gameDataDirectory;
+        public final int fileCount;
+        public final long totalBytes;
+
+        private ImportResult(File root, int count, long bytes) {
+            gameDataDirectory = root;
+            fileCount = count;
+            totalBytes = bytes;
+        }
+    }
+
     public static final String INCOMING_DIRECTORY = "game-incoming";
     private static final String NEXT_DIRECTORY = "game-incoming-next";
     private static final String BACKUP_DIRECTORY = "game-incoming-previous";
@@ -28,7 +40,7 @@ public final class Doom3BfgGameDataStager {
 
     private Doom3BfgGameDataStager() { }
 
-    public static FileStager.StageResult importBase(Context context, File sessionRoot,
+    public static ImportResult importBase(Context context, File sessionRoot,
                                                      List<StorageRepository.FileEntry> entries)
             throws IOException {
         if (context == null || sessionRoot == null || entries == null || entries.isEmpty()) {
@@ -75,7 +87,7 @@ public final class Doom3BfgGameDataStager {
             try {
                 FileStager.clearStagingSubdirectory(context, session, BACKUP_DIRECTORY);
             } catch (IOException ignored) { }
-            return result;
+            return new ImportResult(incoming, result.files.size(), result.totalBytes);
         } catch (IOException | RuntimeException failure) {
             if (!newPromoted && oldMoved) {
                 File incoming = new File(session, INCOMING_DIRECTORY);
@@ -100,14 +112,16 @@ public final class Doom3BfgGameDataStager {
      * If the new import is already active, the backup is stale and removable.
      */
     private static void recoverInterruptedImport(Context context, File session) throws IOException {
-        File incoming = new File(session, INCOMING_DIRECTORY).getCanonicalFile();
-        File backup = new File(session, BACKUP_DIRECTORY).getCanonicalFile();
-        requireInside(session, incoming, "BFG active data");
-        requireInside(session, backup, "BFG data backup");
-        if (java.nio.file.Files.isSymbolicLink(incoming.toPath())
-                || java.nio.file.Files.isSymbolicLink(backup.toPath())) {
+        File incomingRaw = new File(session, INCOMING_DIRECTORY);
+        File backupRaw = new File(session, BACKUP_DIRECTORY);
+        if (java.nio.file.Files.isSymbolicLink(incomingRaw.toPath())
+                || java.nio.file.Files.isSymbolicLink(backupRaw.toPath())) {
             throw new IOException("Symbolic links are not allowed in BFG import transaction directories.");
         }
+        File incoming = incomingRaw.getCanonicalFile();
+        File backup = backupRaw.getCanonicalFile();
+        requireInside(session, incoming, "BFG active data");
+        requireInside(session, backup, "BFG data backup");
         if (!incoming.exists() && backup.exists()) {
             if (!backup.renameTo(incoming)) {
                 throw new IOException("Could not recover the previous BFG game-data import after an interrupted transaction.");
