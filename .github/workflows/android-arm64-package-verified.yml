@@ -298,8 +298,38 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          # Match the SDK root discovery already used by the isolated engine
+          # workflow. A stale/empty ~/Android/Sdk must not hide a valid system SDK.
+          SDK_ROOT=""
+          SDKMANAGER=""
+          SDK_CANDIDATES=(
+            "${ANDROID_SDK_ROOT:-}"
+            "${ANDROID_HOME:-}"
+            "$HOME/Android/Sdk"
+            "/usr/local/lib/android/sdk"
+          )
+          for candidate in "${SDK_CANDIDATES[@]}"; do
+            [[ -n "$candidate" ]] || continue
+            manager="$candidate/cmdline-tools/latest/bin/sdkmanager"
+            if [[ -x "$manager" ]]; then
+              SDK_ROOT="$candidate"
+              SDKMANAGER="$manager"
+              break
+            fi
+          done
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "ERROR: Android SDK command-line tools were not found in any supported SDK root." >&2
+            for candidate in "${SDK_CANDIDATES[@]}"; do
+              [[ -n "$candidate" ]] || continue
+              if [[ -d "$candidate" ]]; then
+                echo "  $candidate exists, but cmdline-tools/latest/bin/sdkmanager is missing or not executable." >&2
+              else
+                echo "  $candidate does not exist." >&2
+              fi
+            done
+            exit 2
+          fi
+          echo "Selected Android SDK root: $SDK_ROOT"
           test -x "$SDKMANAGER"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"

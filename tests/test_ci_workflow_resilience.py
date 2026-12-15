@@ -35,6 +35,19 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('git checkout --force --detach "$GITHUB_SHA"', checkout)
         self.assertIn("git clean -ffdx", checkout)
 
+    def test_android_packaging_sdk_resolver_checks_configured_and_system_roots(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        sdk_step = workflow.split(
+            "name: Install Android SDK packaging tools and NDK 28.2", 1
+        )[1].split("\\n      - name:", 1)[0]
+        self.assertIn('"\${ANDROID_SDK_ROOT:-}"', sdk_step)
+        self.assertIn('"\${ANDROID_HOME:-}"', sdk_step)
+        self.assertIn('"$HOME/Android/Sdk"', sdk_step)
+        self.assertIn('"/usr/local/lib/android/sdk"', sdk_step)
+        self.assertIn('cmdline-tools/latest/bin/sdkmanager', sdk_step)
+        self.assertIn('echo "Selected Android SDK root: $SDK_ROOT"', sdk_step)
+        self.assertIn('ERROR: Android SDK command-line tools were not found', sdk_step)
+
     def test_android_packaging_reclaims_only_package_scratch_and_disables_gradle_output_cache(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         cleanup = (ROOT / "scripts/cleanup_arm64_packaging_workspace.py").read_text(encoding="utf-8")

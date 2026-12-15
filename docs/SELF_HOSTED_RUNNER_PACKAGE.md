@@ -19,7 +19,7 @@ The existing 11-engine runtime audit, common libc++_shared.so unification, nativ
 
 ## Runner requirements
 
-The self-hosted runner must provide the already configured Android SDK/NDK packages, sdkmanager, Git, Git LFS, Python 3.12+, base64, bash, and a cached Temurin JDK 21 under RUNNER_TOOL_CACHE (or the runner's _work/_tool directory). It also needs network access to github.com for Git/LFS and GitHub REST/Release endpoints, plus the upstream SDK/source endpoints still used by the build.
+The self-hosted runner must provide the already configured Android SDK/NDK packages, sdkmanager, Git, Git LFS, Python 3.12+, base64, bash, and a cached Temurin JDK 21 under RUNNER_TOOL_CACHE (or the runner's _work/_tool directory). The APK packager resolves the SDK only when `cmdline-tools/latest/bin/sdkmanager` is executable, checking `ANDROID_SDK_ROOT`, `ANDROID_HOME`, `$HOME/Android/Sdk`, and then the system-wide `/usr/local/lib/android/sdk` root. This matches the established isolated-engine runner path and avoids selecting an empty or incomplete home SDK directory. It also needs network access to github.com for Git/LFS and GitHub REST/Release endpoints, plus the upstream SDK/source endpoints still used by the build.
 
 This workflow removes the observed dependency on downloading action archives from codeload.github.com; it does not claim that every external source host is unnecessary. Any later network failure will be reported at the exact step where it occurs.
 
@@ -40,6 +40,7 @@ The helper removes only untracked, non-symlink package scratch paths after their
 
 The December 14, 2026 maintenance run exposed two CI assumptions: the persistent runner checkout could be older than the commit that triggered the workflow, and a regression test searched for the literal text `git ls-files` even though the helper correctly passed `git` and `ls-files` as separate subprocess arguments. The workflow now synchronizes to the triggering commit without deleting untracked caches, and the test checks the actual subcommand token.
 
+The December 15, 2026 package attempt passed the full 373-test suite and restored all twelve isolated engine Release artifacts, but stopped before Gradle because the packager checked only the configured/`$HOME/Android/Sdk` root and did not use the system-wide SDK fallback already present in the engine workflow. The SDK resolver now checks all supported roots for the executable `cmdline-tools/latest/bin/sdkmanager`, reports every attempted location when none is usable, and has a dedicated regression test.
 ## Release handling
 
 actions/upload-artifact was an optional diagnostic convenience. The authoritative distribution remains the versioned GitHub Release, so the new workflow publishes the verified APK and its .sha256 sidecar directly through GitHub's Release REST API using scripts/publish_github_release.py. The publisher validates the sidecar before any network upload and verifies GitHub's response for both assets.
