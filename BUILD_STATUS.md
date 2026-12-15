@@ -2,7 +2,7 @@
 
 > **Version:** versionCode 61 / versionName 0.5.53.  
 > **Development branch:** `fix/game-library-bfg-nfsmw-catalog` (target: `main`).  
-> **Release state:** source implementation and package gates are committed; current branch CI and combined APK verification are pending. No 0.5.53 APK is published yet.
+> **Release state:** OAgin 0.5.53 BFG launch-integration test APK was successfully built and published as a non-latest prerelease by package workflow #508 / 49533897804. The Python regressions #575 and #576 also passed. Physical-device launch/gameplay testing remains pending.
 
 ## 2026-12-15 — BFG adapter and full game-data import
 
@@ -14,11 +14,16 @@
 - **Not device-playable yet:** the repository source manifest remains fail-closed until this package-only verifier succeeds. A successful package still does not equal a real game launch. Physical-device GLES3, audio, input, pause/resume, menu, campaign and save/load checks remain mandatory. Multiplayer and external mods remain disabled.
 - **Native build isolation:** reuse immutable BFG ARM64 Release #130 / run `49367346653` and Quake 4 #120 / run `49219816681`. The current 0.5.53 package workflow restores these verified artifacts; it must not invoke either native builder or rebuild any other already-successful engine.
 
-## Current CI snapshot
+## 0.5.53 package and regression results
 
-- Python regression run #547 / `49532363471` passed on the preceding source commit `7777c2ff`. The latest source commit includes additional APK host-hash and workflow-trigger corrections; its new regression run is queued.
-- The package workflow has not yet completed against the current branch head. The older in-progress package run was built from an earlier commit and cannot validate the final BFG host attestation changes.
-- Prior OAgin 0.5.52 candidate `oagin-apk-rc-0.5.52-49518021504` remains a catalogue-correction prerelease only; it does not contain this 0.5.53 BFG adapter/import implementation.
+- **Package-only workflow #508 / 49533897804 — SUCCESS:** [workflow run](https://github.com/Lacee5210/OAgin/actions/runs/49533897804). The workflow restored the twelve previously built engine artefacts, passed the 13/13 ARM64 runtime inventory and SHA-256 checks, ran the BFG host/data verifier, executed Gradle unit tests, assembled the APK, verified DEX/native inventory and 16 KB ZIP alignment, and published the non-latest prerelease. It did not rebuild Quake 4 #120, BFG #130 or the other engine libraries.
+- **Published test candidate:** [OAgin 0.5.53 BFG launch integration](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-0.5.53-49533897804). APK: `OAgin-v0.5.53-Android-ARM64-debug.apk` (1,004,606,439 bytes). SHA-256: `cd1e6af087a7b24ba385d768cf3860dbf04918811944a2fbe9ca1a916541d7e9`. The Release includes the matching `.sha256` sidecar. This is a prerelease, not latest stable.
+- BFG host/data verifier passed: the three extracted ARM64 libraries match attested hashes; the OAgin Activity/JNI/callback/isolated process and shared touch-control bridge are present; the complete-base importer, transactional rollback and `.resources` validation are wired into the launcher. The package verifier updated the manifest inside the build workspace with the host-integrity flags and source hash before Gradle packaging.
+- The Gradle command included `Doom3BfgLaunchPlanTest` and `GameCatalogTest`; `:app:testDebugUnitTest` and `:app:assembleDebug` completed, with `BUILD SUCCESSFUL` (329 tasks).
+- Final APK checks passed: OAgin BFG Activity/JNI/SDL host DEX classes present, no stale Q3E DEX classes, 57 declared ARM64 native libraries with matching hashes, no undeclared/non-ARM64 `.so` files, and successful 16 KB native-library ZIP alignment.
+- Python regression runs #575 / 49533897718 and #576 / 49533909656 both passed 380 tests; 2 OpenJK uploaded-archive tests were skipped because the optional uploaded archive was not mounted.
+- **Device testing remains mandatory:** the successful APK package proves static host/data integration and packaging, not that a commercial BFG installation boots or reaches gameplay. The target-device test must cover complete user-owned `base/` import, Activity startup, GLES3, audio, touch/keyboard, pause/resume, title/menu, campaign and save/load. Keep `androidDeviceSmokeTested=false` until this is recorded.
+- Prior OAgin 0.5.52 candidate `oagin-apk-rc-0.5.52-49524389753` was the catalogue-only package and is superseded by this 0.5.53 BFG candidate for testing.
 
 ---
 
