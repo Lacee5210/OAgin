@@ -18,7 +18,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 64", app)
+        self.assertIn("versionCode 65", app)
         self.assertIn("versionName '0.5.56'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)

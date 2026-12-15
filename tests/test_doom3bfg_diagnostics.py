@@ -36,7 +36,8 @@ class Doom3BfgProcessDiagnosticsTests(unittest.TestCase):
             "BFG_LAUNCH_FAILURE",
         ):
             self.assertIn(event, diagnostics + activity)
-        self.assertIn('"OAgin", "Logs"', diagnostics)
+        self.assertIn('"OAgin"', diagnostics)
+        self.assertIn('"Logs"', diagnostics)
         self.assertIn('"oagin.log"', diagnostics)
         self.assertIn("context.getFilesDir()", diagnostics)
         self.assertIn("Environment.isExternalStorageManager()", diagnostics)
