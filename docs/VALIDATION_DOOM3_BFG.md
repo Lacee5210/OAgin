@@ -20,6 +20,13 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Immutable native bundle: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672
 - Native inventory: libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so
 
+## 2026-12-15 combined package run #589 — host-attestation check correction
+
+- Package workflow [#589 / 49651494211](https://github.com/Lacee5210/OAgin/actions/runs/49651494211) restored all twelve immutable ARM64 runtime Releases plus the retained Xash3D payload and passed the full 13/13 native runtime matrix.
+- The BFG native bundle passed its three-library ARM64/ELF64, JNI export, dependency closure and 16 KB PT_LOAD checks; all thirteen native manifests passed SHA-256 inventory attestation. The BFG #130 and Quake 4 #120 binaries were restored unchanged.
+- The only failure was the package-time Java source contract expecting a non-synchronized audio callback signature. The actual host declares `public synchronized void init(int bufferBytes)`; the source attestation now checks that exact signature and the Python regression suite pins it.
+- A package-only retry is queued as [#592 / 49653673251](https://github.com/Lacee5210/OAgin/actions/runs/49653673251). APK assembly, final DEX/ZIP alignment verification and release publication remain unconfirmed until that workflow completes.
+
 ## Combined-branch native build and Release publication
 
 - Integration-branch run [#128 / 49338246095](https://github.com/Lacee5210/OAgin/actions/runs/49338246095) compiled and verified the current native target but Release creation was blocked by HTTP 403 on the non-main branch.
