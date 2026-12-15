@@ -15,6 +15,14 @@
 - The uploaded 0.5.57 log proves import, Activity, JNI callback registration, `init(ready=true)` and native thread creation, but has no engine output after thread startup. This change closes that logging gap; actual GLES context creation and gameplay still require a new device run.
 - Added regression checks for private full-data staging, native stdout/stderr capture, manifest-promotion order and the unchanged immutable native build IDs.
 
+## 2026-12-15 package-only run #589 — BFG host attestation correction
+
+- Package workflow [#589 / 49651494211](https://github.com/Lacee5210/OAgin/actions/runs/49651494211) passed source checkout, Python/shell syntax checks, the 377-test regression gate (2 skipped), Android SDK/NDK setup, restoration of Xash3D and all twelve independently built engine Releases, and package scratch cleanup.
+- The complete 13/13 ARM64 runtime matrix passed, including DOOM 3 BFG's 3 native libraries. The workflow unified the shared C++ runtime, verified the BFG AArch64/ELF64/dependency/JNI-export/16 KB contract and attested all native SHA-256 inventories. No engine was rebuilt.
+- The package stopped before Gradle because the BFG host attestation script expected `public void init(int bufferBytes)`, while the actual callback is `public synchronized void init(int bufferBytes)`. This was a false-negative source-contract check, not a Java compile or native-engine failure.
+- Corrected the attestation marker and added a regression assertion for the synchronized callback signature. The package-only retry [#592 / 49653673251](https://github.com/Lacee5210/OAgin/actions/runs/49653673251) is queued; its APK/DEX/16 KB verification and publication remain pending.
+- Quake 4 remains pinned to #120 / 49219816681 and BFG to #130 / 49367346653. Neither native engine builder is part of the package workflow.
+
 ## Verified isolated engine artefacts
 
 - **Quake 4 — PASS:** isolated ARM64 build #120, workflow https://github.com/Lacee5210/OAgin/actions/runs/49219816681; immutable engine Release https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681. Seven native libraries are restored into the combined APK from that artefact. The SDL3 Android host, isolated process and launch adapter remain intact. The user has reported successful launch on the target device. The run ID and Quake 4 toolchain are unchanged by this integration; no new Quake 4 compilation is part of the BFG work.
