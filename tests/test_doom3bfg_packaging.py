@@ -11,16 +11,23 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8")
 
-    def test_bfg_bundle_is_packaged_but_not_exposed_as_a_playable_engine(self):
+    def test_bfg_bundle_is_catalogued_but_remains_fail_closed_for_play(self):
         settings = self.read("settings.gradle")
         app = self.read("app/build.gradle")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        descriptor = self.read("app/src/main/java/com/oagin/app/engine/EngineDescriptor.java")
         manifest = json.loads(self.read(
             "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
         ))
         self.assertIn("':doom3bfg-runtime'", settings)
         self.assertIn("implementation project(':doom3bfg-runtime')", app)
-        self.assertNotIn("Doom3Bfg", registry)
+        self.assertIn('new EngineDescriptor("doom3bfg"', registry)
+        self.assertNotIn("new Doom3BfgRuntimeAdapter", registry)
+        self.assertIn('"doom3bfg", "DOOM 3: BFG Edition"', catalog)
+        self.assertIn('arr("base/_common.resources")', catalog)
+        self.assertIn("runtimeStatus == null", descriptor)
+        self.assertIn("runtimeStatus", descriptor)
         self.assertFalse(manifest["androidLaunchHostIntegrated"])
         self.assertFalse(manifest["androidDeviceSmokeTested"])
         self.assertEqual(
