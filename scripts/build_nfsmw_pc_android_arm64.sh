@@ -200,6 +200,9 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
   --input "sound-bank-count.sha256=$(printf '%s' "$ABK_COUNT" | sha256sum | awk '{print $1}')" \
   --input "sound-bank-tree.sha256=$ABK_TREE_SHA" \
+  --input "pcrecomp.base.commit=$PCRECOMP_BASE" \
+  --input "nfsu2.source.commit=$NFSU2_COMMIT" \
+  --input "dxvk.source.commit=$DXVK_COMMIT" \
   --readelf "$READELF"
 
 echo "PASS: PC NFS Most Wanted ARM64 native libraries built separately."
