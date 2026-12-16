@@ -3596,14 +3596,16 @@ public class MainActivity extends Activity {
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
         boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
-        boolean runtimeAvailable = engineSupportsGame && engine.isRuntimeBundled();
+        RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
+        boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
         String runtimeLabel = !engineSupportsGame
                 ? "Catalogue entry only; this game mode has no integrated Android launch target"
+                : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
                 : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Engine adapter integrated; ARM64 runtime verification pending")));
+                : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
