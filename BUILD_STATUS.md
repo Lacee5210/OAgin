@@ -1,10 +1,20 @@
-# OAgin 0.5.66 — correct DOOM 3 BFG Q3E argv[0] contract
+# OAgin 0.5.66 — DOOM 3 BFG correction and NFS MW ARM64 build preparation
 
 > **Candidate:** versionCode 74 / versionName 0.5.66 (package-only BFG launcher correction; target-device verification pending).
 > **Latest published package:** [OAgin 0.5.65](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.65), package workflow [#624](https://github.com/Lacee5210/OAgin/actions/runs/49861268996).
 > **Native engine inputs:** unchanged. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and all other independently verified engine artifacts.
 > **0.5.66 finding:** Q3E's ParseCommandLine() copies the supplied command tokens directly into argv. RBDoom3BFG's Android main() then intentionally drops argv[0] before calling common->Init(). OAgin previously began the command with +set fs_basepath, so that first setting was discarded. Q3E changes CWD to gameRoot/base. The BFG Sys_DefaultBasePath() checks the executable directory for a base/ child, then checks the CWD for a base/ child; that second check would look for gameRoot/base/base. If neither exists, Android falls back to the hard-coded /sdcard/diii4a/doom3bfg path.
 > **0.5.66 correction:** prepend the dummy argv[0] token "doom3bfg" before the first +set. This preserves the complete fs_basepath/fs_savepath/fs_cdpath/fs_game settings after the native main() drops argv[0]. No native source or .so is changed or rebuilt.
+
+## 2026-12-16 — Need for Speed: Most Wanted independent ARM64 build targets
+
+- Added two separate manual build choices to `.github/workflows/android-arm64-per-engine.yml`: `nfsmw-xbox` and `nfsmw-pc`. Both are intentionally excluded from `all-pending`; the normal combined APK pipeline does not require personal game files.
+- Added independent scripts: `scripts/build_nfsmw_xbox_android_arm64.sh` (original Xbox Black Edition NTSC-U, not Xbox 360) and `scripts/build_nfsmw_pc_android_arm64.sh` (PC x86 `Speed.exe` static recompilation). The shared `scripts/verify_nfsmw_arm64_bundle.py` checks the expected native library inventory, ELF64/AArch64/ET_DYN and 16 KB PT_LOAD alignment, then writes a private SHA-256/provenance manifest.
+- Xbox source pins: `aribrilliantsyah/NFSMW-Recompiled-Mobile` `783bedc1347ccf1f78525d5dba17644ad4ab123c`; `TGP482/XboxXBERecomp` `15a0c2b06ee0493737f2604bafb0c1b152c5aa92`. Required owner-supplied NTSC-U Black Edition `default.xbe` SHA-1: `f636a16af04171089f879a4bed646e185c734233`.
+- PC source pins: `codepdbh/nfsmwpc-recompiled` `df00a1abce60b791db8209984b44007905cd6d2a`; shared NFSU2 Android/DXVK preparation `71d6c7f8ce08b7797ad09ab1071a3b6073756bc6`; pcrecomp base `35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7`; DXVK native `c8dc91fabd00cac11d697ccf07426e798393cd40`. Supported PC `Speed.exe` SHA-256: `80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c`. Build also requires the owner's matching `server.dll`, `d3dx9_26.dll` and `SOUND/**/*.abk`.
+- Private inputs default to `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-xbox/default.xbe` and `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/`. Generated guest C, native libraries and manifests stay in separate `oagin-private-engine-cache/nfsmw-xbox/` and `.../nfsmw-pc/` directories on the self-hosted runner; no game-derived binary is sent to a public Actions artifact or Release.
+- **Build state at this commit:** build scripts, dispatcher, manual workflow selection, input checks, provenance and documentation are prepared. Actual ARM64 compilation and target-device tests are still pending. These are native build targets only; neither edition is yet registered as a playable OAgin game because its OAgin Activity/JNI/NativeActivity, data staging and control adapters still need integration.
+- See [`docs/NFSMW_ARM64_BUILD.md`](docs/NFSMW_ARM64_BUILD.md), [`docs/ENGINE_PORTING_MATRIX.md`](docs/ENGINE_PORTING_MATRIX.md) and [`docs/WINDOWS11_ARM64_ENGINE_MATRIX.md`](docs/WINDOWS11_ARM64_ENGINE_MATRIX.md).
 
 ## 2026-12-16 — OAgin 0.5.66: BFG command-line argv[0] alignment
 
