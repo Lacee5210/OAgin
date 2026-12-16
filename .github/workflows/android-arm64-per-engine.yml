@@ -22,6 +22,8 @@ on:
           - openjk
           - quake4
           - doom3bfg
+          - nfsmw-xbox
+          - nfsmw-pc
   push:
     branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
@@ -74,6 +76,14 @@ jobs:
               {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
               {"id":"quake4","ndk":"30.0.16248370","native_dir":"quake4-runtime/src/main/jniLibs/arm64-v8a","manifest":"quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"}
           ]
+          private_nfsmw = [
+              {"id":"nfsmw-xbox","ndk":"28.2.13676358",
+               "native_dir":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-xbox/native-libs/arm64-v8a"),
+               "manifest":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-xbox/oagin-nfsmw-xbox-arm64.json")},
+              {"id":"nfsmw-pc","ndk":"28.2.13676358",
+               "native_dir":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-pc/native-libs/arm64-v8a"),
+               "manifest":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-arm64.json")}
+          ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
               marker = ".oagin-build-engine-matrix"
@@ -100,6 +110,9 @@ jobs:
                   "native_dir": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
                   "manifest": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
               }]
+              package = "false"
+          elif choice in ("nfsmw-xbox", "nfsmw-pc"):
+              selected = [item for item in private_nfsmw if item["id"] == choice]
               package = "false"
           elif choice == "package":
               # Artifact hand-off commit: no native engine job is selected.
@@ -219,6 +232,8 @@ jobs:
 
       - name: Install only the selected engine host dependencies
         shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
         run: |
           set -euxo pipefail
           if command -v pacman >/dev/null 2>&1; then
@@ -228,6 +243,9 @@ jobs:
                 python python-pip autoconf automake libtool gettext perl \
                 libx11 libxext libxrandr libxcursor libxinerama libxi mesa \
                 alsa-lib libpulse systemd-libs dbus ibus wayland libxkbcommon libdrm
+              if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
+                sudo -n pacman -Sy --noconfirm --needed glslang spirv-tools
+              fi
             else
               echo "Arch Linux detected; sudo is unavailable. Checking that build tools are already installed."
             fi
@@ -241,6 +259,9 @@ jobs:
                 libxinerama-dev libxi-dev libgl1-mesa-dev libasound2-dev \
                 libpulse-dev libudev-dev libdbus-1-dev libibus-1.0-dev \
                 libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
+              if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
+                sudo -n apt-get install -y --no-install-recommends glslang-tools spirv-tools
+              fi
             else
               echo "Debian/Ubuntu detected; sudo is unavailable. Checking that build tools are already installed."
             fi
@@ -250,6 +271,11 @@ jobs:
           for tool in git python3 java cmake make ninja pkg-config patchelf; do
             command -v "$tool" >/dev/null 2>&1 || { echo "Missing required host tool: $tool" >&2; exit 1; }
           done
+          if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
+            for tool in glslangValidator spirv-val; do
+              command -v "$tool" >/dev/null 2>&1 || { echo "Missing PC DXVK tool: $tool" >&2; exit 1; }
+            done
+          fi
           git lfs install
           df -h /
 
@@ -290,9 +316,24 @@ jobs:
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
 
+      - name: Report private NFS native build outputs (no public Release upload)
+        if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
+        shell: bash
+        env:
+          NATIVE_DIR: ${{ matrix.native_dir }}
+          ENGINE_MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          test -s "$ENGINE_MANIFEST"
+          compgen -G "$NATIVE_DIR/*.so" >/dev/null
+          echo "Private NFS ARM64 output: $NATIVE_DIR" >> "$GITHUB_STEP_SUMMARY"
+          echo "Provenance manifest: $ENGINE_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+          echo 'These binaries are derived from user-owned game executables and are intentionally not uploaded to public Releases.' >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$NATIVE_DIR"/*.so
+
       - name: Pack verified native runtime for durable Release storage
         id: engine_asset
-        if: success()
+        if: success() && matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'
         shell: bash
         env:
           ENGINE_ID: ${{ matrix.id }}
@@ -335,7 +376,7 @@ jobs:
   publish-engine-release:
     name: Publish ${{ matrix.id }} native engine Release
     needs: [select-engines, build-engine]
-    if: ${{ always() && needs.select-engines.result == 'success' && needs.build-engine.result == 'success' && needs.select-engines.outputs.matrix != '{"include":[]}' }}
+    if: ${{ always() && needs.select-engines.result == 'success' && needs.build-engine.result == 'success' && needs.select-engines.outputs.matrix != '{"include":[]}' && matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' }}
     strategy:
       fail-fast: false
       max-parallel: 1
