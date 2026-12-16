@@ -94,6 +94,22 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("BFG_AUDIO_INITIALIZATION_FAILED", callback)
         self.assertIn("BFG_NATIVE_BACKTRACE", callback)
 
+    def test_bfg_exit_reporter_captures_process_reason_and_available_tombstone(self):
+        reporter = self.read(
+            "app/src/main/java/com/oagin/app/engine/doom3bfg/BfgProcessExitReporter.java"
+        )
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("getHistoricalProcessExitReasons", reporter)
+        self.assertIn('PROCESS_SUFFIX = ":doom3bfg"', reporter)
+        self.assertIn("ApplicationExitInfo.REASON_CRASH_NATIVE", reporter)
+        self.assertIn("ApplicationExitInfo.REASON_ANR", reporter)
+        self.assertIn("getTraceInputStream()", reporter)
+        self.assertIn("BFG_PROCESS_EXIT_CAPTURED", reporter)
+        self.assertIn("BFG_PROCESS_STATE_SNAPSHOT", reporter)
+        self.assertIn("BFG_NATIVE_TOMBSTONE_SAVED", reporter)
+        self.assertIn("MAX_TRACE_BYTES", reporter)
+        self.assertIn("BfgProcessExitReporter.capture(this)", main)
+
     def test_bfg_launch_stages_the_complete_base_tree_without_mixing_installations(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         plan = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgLaunchPlan.java")

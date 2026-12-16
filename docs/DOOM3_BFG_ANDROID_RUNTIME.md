@@ -2,6 +2,18 @@
 
 ## Status
 
+## 0.5.62 device-log follow-up — staging is fixed; native thread stops early
+
+The 0.5.62 HONOR CRT-NX1 / Android 15 log confirms the previous duplicate-launch guard works: the second Play request is rejected, the single 394-file staging pass completes, `base/_common.resources` is available, the isolated Activity and Surface are created, `Q3EJNI.init` returns `ready=true` and `StartThread()` returns a non-zero handle. Native stdout then stops at the Q3E callback-listing line `AudioTrack:`; no later renderer/menu/audio/game-state or 10-second BFG heartbeat is recorded. The main OAgin process continues running.
+
+This localizes the next failure to early native-thread startup but does not identify a native crash, ANR or hang. It is not sufficient evidence to change the audio callback or rebuild the native engine.
+
+## 0.5.63 process-exit diagnostics
+
+The main-process `BfgProcessExitReporter` queries Android's historical exit records for the exact `:doom3bfg` process on API 30+. It records the system reason, exit status/signal, PID, timestamp, process importance and sampled memory values. On API 31+, Android can provide a protobuf tombstone for a native crash through `ApplicationExitInfo.getTraceInputStream()`; ANR traces may also be available. The reporter saves an available stream under `/storage/emulated/0/OAgin/Logs/bfg-exit-trace-<timestamp>-<pid>.pb` and records its SHA-256. The system may return no trace if none was retained or the global trace buffer has overwritten it.
+
+This is diagnostic instrumentation, not a BFG gameplay fix. No native engine build is selected. Use the exit record and any tombstone to determine whether the next correction belongs in JNI callbacks, native audio startup, EGL/renderer initialization, or process/lifecycle handling.
+
 ## 0.5.61 device-log follow-up — duplicate launch clears the shared staging tree
 
 The latest HONOR CRT-NX1 / Android 15 log shows a pre-native failure: the BFG Activity finds no readable `game-incoming/base/_common.resources`. The app records two BFG launch requests for the same profile, a completed 394-file stage, an Activity hand-off and then a second stage of that same profile.

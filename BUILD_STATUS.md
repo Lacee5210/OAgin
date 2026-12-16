@@ -1,8 +1,35 @@
-# OAgin 0.5.62 — BFG duplicate-launch staging guard
+# OAgin 0.5.63 — BFG isolated-process exit diagnostics
 
-> **Candidate:** versionCode 70 / versionName 0.5.62 (package-only Java/app correction; CI pending).  
-> **Latest stable:** OAgin 0.5.61 at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.61. Do not treat 0.5.62 as released until its package-only workflow completes and publishes it.  
-> **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.  
+> **Candidate:** versionCode 71 / versionName 0.5.63 (package-only Java/app diagnostics; physical-device verification pending).
+> **Latest stable:** [OAgin 0.5.62](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.62), published from package workflow [49771068919](https://github.com/Lacee5210/OAgin/actions/runs/49771068919).
+> **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.
+> **Current device finding:** the 0.5.62 log confirms the duplicate-launch guard works, all 394 BFG files and `_common.resources` are present, `Q3EJNI.init(ready=true)` succeeds and the native thread starts. Native output stops after the Q3E `AudioTrack:` callback header; no renderer/menu/audio/game-state event or 10-second BFG heartbeat follows. The log does not prove whether this is a native crash, ANR or hang.
+> **0.5.63 purpose:** query Android `ApplicationExitInfo` for the isolated `:doom3bfg` process, record its exit reason/status and save an available ANR/native tombstone trace to `/storage/emulated/0/OAgin/Logs/`. This is diagnostic instrumentation, **not yet a gameplay fix**.
+
+## 2026-12-16 — OAgin 0.5.62 stable APK published
+
+- Package workflow [49771068919](https://github.com/Lacee5210/OAgin/actions/runs/49771068919) completed successfully, including restoration of all twelve previously verified engine bundles, the complete 13-runtime ARM64 matrix, BFG Java/JNI host verification, Gradle/APK assembly, DEX/native inventory verification, SHA-256 attestation and 16 KB APK ZIP alignment.
+- Published Release: [v0.5.62](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.62).
+- APK: `OAgin-v0.5.62-Android-ARM64-debug.apk`, 1,004,618,227 bytes; SHA-256 `4edbb81af90f059d6a52dc1118a0e2e929e077b19f7fa354389a869c2fe9f83a`.
+- No native engine was rebuilt. The known-good GZDoom 49753493713, BFG #130 and Quake 4 #120 artifacts were reused unchanged.
+
+## 2026-12-16 — OAgin 0.5.62 device result: BFG reaches native thread, then stops logging
+
+- The uploaded 0.5.62-debug log from HONOR CRT-NX1 / Android 15 (API 35) confirms the second BFG Play request is rejected with `BFG_DUPLICATE_LAUNCH_IGNORED`; only one 394-file staging operation runs.
+- `BFG_GAME_DATA_READY` confirms `base/_common.resources` exists/readable (80,383,351 bytes). The Activity, valid Surface and `libRBDoom3BFG.so` are present; the native initializer returns `ready=true` and `StartThread()` returns a non-zero handle.
+- Native stdout reaches the Q3E callback listing and ends at `AudioTrack:`. The log contains no later BFG output, Activity/native-output heartbeat, GLES renderer, first frame/menu, audio initialization or game-state callback. The main OAgin process continues to scan the library.
+- This is evidence that the earlier duplicate-staging defect is fixed and the current failure is later, inside or immediately after native-thread startup. It does **not** identify the actual termination mechanism. Do not infer SIGSEGV, ANR or a specific audio defect from the last text line alone.
+- The 0.5.63 main-process reporter queries Android's historical exit records for the exact `:doom3bfg` process, logs reason/status/signal/PID/memory metadata and saves an available trace as `bfg-exit-trace-<timestamp>-<pid>.pb`. Android can return no trace if one was not captured or has been overwritten.
+- The BFG catalogue status remains device-unverified. Do not mark BFG playable or rebuild its immutable native library until the exit data or a native trace identifies a reproducible engine-side problem.
+
+## 0.5.63 validation boundary
+
+- Package-only Java/app diagnostics. No BFG/GZDoom/Quake 4 or other native engine build is selected.
+- New reporter is queried when the main OAgin Activity returns to the foreground; its worker runs off the UI thread.
+- Target process: `<applicationId>:doom3bfg`; Android API 30+ process history is used, with trace capture where available. API 31+ can provide protobuf tombstone traces for native crashes.
+- New on-device gate: verify `BFG_PROCESS_STATE_SNAPSHOT`, `BFG_PROCESS_EXIT_CAPTURED` and, when provided by Android, `BFG_NATIVE_TOMBSTONE_SAVED`. Then use reason/status and tombstone frames to select the next code change.
+- No claim of BFG gameplay success is made by this diagnostic update.
+
 > **Current source state:** GZDoom remains user-confirmed working in 0.5.60 on HONOR CRT-NX1 / Android 15 (API 35). The new 0.5.61 device log shows BFG fails before native startup because the staged base/_common.resources disappears before the Activity can use it. Two launch requests against one reusable game-incoming directory indicate a duplicate-launch staging race. OAgin 0.5.62 adds a main-process guard and regression coverage; BFG remains device-unverified.
 
 ## 2026-12-16 — OAgin 0.5.61 stable APK published

@@ -4,7 +4,27 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.60 device log):** immutable BFG native Release #130 remains valid and unchanged. The 0.5.60 APK now passes the previous resource-index/VFS-key rejection and reaches Activity creation, JNI callback registration, valid Surface creation, `Q3EJNI.init(ready=true)` and native thread creation. However, the supplied log contains only four early Q3E stdout messages and no confirmed GLES renderer, game menu, audio initialization or in-game state. BFG remains **not device-validated**; `androidDeviceSmokeTested=false`. A 0.5.61 package-only diagnostic candidate records native-output file metadata, Activity/surface/focus/thread heartbeats, audio and game-state callbacks and any Q3E backtrace. Native bundle #130 is unchanged; no BFG engine rebuild is selected.
+**Status (2026-12-16 / OAgin 0.5.62 device log):** immutable BFG native Release #130 remains valid and unchanged. The 0.5.62 log confirms one staging pass, valid BFG game data, a valid Surface, successful JNI initialization (`ready=true`) and native thread creation. Native output stops at the `AudioTrack:` callback-listing header; no renderer/menu/audio/game-state record or BFG heartbeat follows. This does not distinguish a native crash, ANR or a hung native thread. BFG remains **not device-validated**; `androidDeviceSmokeTested=false`. OAgin 0.5.63 adds main-process `ApplicationExitInfo` reporting and saves an available process trace; it does not change or rebuild the immutable native engine.
+
+## 2026-12-16 — OAgin 0.5.62 device log: staging fixed, native thread stops after AudioTrack callback listing
+
+The uploaded log is from OAgin 0.5.62-debug on HONOR CRT-NX1 / Android 15 (API 35):
+
+- The duplicate Play request is correctly rejected with `BFG_DUPLICATE_LAUNCH_IGNORED`; only one 394-file staging pass is observed.
+- `BFG_GAME_DATA_READY` confirms `base/_common.resources` exists and is readable (80,383,351 bytes). The isolated Activity and valid 1080x1755 Surface are created.
+- `libRBDoom3BFG.so` is present/readable (95,114,744 bytes). `Q3EJNI.init` returns `ready=true`, and the native thread receives a non-zero handle.
+- Native stdout proceeds through the library path, game-data path, native event queue, pthread, game command and Q3E callback listing, then ends at `AudioTrack:`.
+- No later BFG stdout/stderr, Activity heartbeat, output-file heartbeat, GLES renderer, first frame/menu, audio-ready or game-state callback is recorded. The main OAgin process remains alive and continues its library scan.
+
+The log localizes the failure to the native thread's early startup after the Q3E callback listing begins, but it does not prove whether the process crashed, became unresponsive or remained alive with a blocked native thread. The last line is not sufficient evidence to blame the Android audio implementation.
+
+## 2026-12-16 — OAgin 0.5.63 process-exit and tombstone diagnostics
+
+- `BfgProcessExitReporter` runs in the main app process when MainActivity resumes; it does not depend on the isolated BFG process remaining alive.
+- On API 30+, it queries `ActivityManager.getHistoricalProcessExitReasons` and filters the exact `<package>:doom3bfg` process. It logs reason code/name, status (including signal when signalled), PID, timestamp, importance, PSS/RSS and the system description.
+- It also records whether the isolated BFG process is currently listed as running. This distinguishes a dead process from one still present when OAgin returns to the foreground, but is not by itself proof of a hang.
+- When Android provides a trace stream, it is saved atomically to `OAgin/Logs/bfg-exit-trace-<timestamp>-<pid>.pb` (or app-private fallback) with byte length and SHA-256. API 31+ can provide a protobuf tombstone for a native crash; trace availability is not guaranteed because Android may have no retained trace.
+- The reporter is diagnostic only. Use its captured reason/status and any trace before selecting a native/JNI/audio/renderer code correction. The immutable BFG #130 runtime is not rebuilt by 0.5.63.
 
 ## 2026-12-16 — OAgin 0.5.61 device log: BFG staging collision before native startup
 
