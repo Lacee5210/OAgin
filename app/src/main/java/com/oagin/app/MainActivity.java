@@ -75,6 +75,11 @@ import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.app.storage.GameLibraryCache;
+import com.oagin.app.cores.CoreRelease;
+import com.oagin.app.cores.EngineCoreInstaller;
+import com.oagin.app.cores.EngineCoreLoader;
+import com.oagin.app.cores.GitHubCoreRepository;
+import com.oagin.app.cores.GitHubTokenStore;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
 
@@ -139,6 +144,11 @@ public class MainActivity extends Activity {
     private boolean libraryCacheLoaded;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService coreExecutor = Executors.newSingleThreadExecutor();
+    private List<CoreRelease> coreReleases = new ArrayList<>();
+    private boolean coreCatalogLoading;
+    private boolean coreCatalogChecked;
+    private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
+    private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
     private StorageRepository storage;
@@ -2473,6 +2483,233 @@ public class MainActivity extends Activity {
             }
         }
         return null;
+    }
+
+    private void renderCores() {
+        addTitle("Engine Cores", "Download and update each ARM64 engine independently, without rebuilding the OAgin application.");
+        LinearLayout connection = card();
+        connection.addView(text("CORE REPOSITORY", 11, ORANGE, true));
+        android.content.SharedPreferences preferences = getSharedPreferences("oagin_core_store", MODE_PRIVATE);
+        String savedRepository = preferences.getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
+
+        EditText repositoryInput = new EditText(this);
+        repositoryInput.setSingleLine(true);
+        repositoryInput.setText(savedRepository);
+        repositoryInput.setHint("owner/repository");
+        repositoryInput.setTextColor(TEXT);
+        repositoryInput.setHintTextColor(MUTED);
+        repositoryInput.setTextSize(13);
+        connection.addView(repositoryInput, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        EditText tokenInput = new EditText(this);
+        tokenInput.setSingleLine(true);
+        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenInput.setHint("GitHub read-only token (private repo only)");
+        tokenInput.setTextColor(TEXT);
+        tokenInput.setHintTextColor(MUTED);
+        tokenInput.setTextSize(13);
+        connection.addView(tokenInput, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        boolean tokenSaved = false;
+        try { tokenSaved = !GitHubTokenStore.load(this).isEmpty(); }
+        catch (Exception ignored) { }
+        connection.addView(text(tokenSaved
+                ? "GitHub access token: saved securely in Android Keystore."
+                : "No GitHub token saved. Public repositories work without one; private OAgin releases need a read-only token.",
+                10, tokenSaved ? GREEN : MUTED, false));
+
+        LinearLayout credentialActions = new LinearLayout(this);
+        credentialActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button saveRepository = button("SAVE SOURCE", false);
+        saveRepository.setOnClickListener(v -> {
+            String value = repositoryInput.getText().toString().trim();
+            try {
+                String validated = GitHubCoreRepository.validateRepository(value);
+                preferences.edit().putString("repository", validated).apply();
+                coreStoreMessage = "Core repository saved: " + validated;
+                toast("Core repository saved.");
+                renderTab();
+            } catch (IOException failure) {
+                toast(safeError(failure.getMessage()));
+            }
+        });
+        credentialActions.addView(saveRepository, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button saveToken = button("SAVE TOKEN", false);
+        saveToken.setOnClickListener(v -> {
+            String value = tokenInput.getText().toString();
+            try {
+                if (value.trim().isEmpty()) throw new IllegalArgumentException("Paste a read-only GitHub token first.");
+                GitHubTokenStore.save(this, value);
+                tokenInput.setText("");
+                coreStoreMessage = "GitHub token encrypted and saved in Android Keystore.";
+                toast("GitHub token saved securely.");
+                renderTab();
+            } catch (Exception failure) {
+                toast(safeError(failure.getMessage()));
+            }
+        });
+        LinearLayout.LayoutParams tokenLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        tokenLp.leftMargin = dp(8);
+        credentialActions.addView(saveToken, tokenLp);
+        connection.addView(credentialActions);
+
+        Button removeToken = button("REMOVE SAVED TOKEN", false);
+        removeToken.setOnClickListener(v -> {
+            GitHubTokenStore.clear(this);
+            coreStoreMessage = "Saved GitHub token removed.";
+            toast("GitHub token removed.");
+            renderTab();
+        });
+        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(-1, dp(40));
+        removeLp.topMargin = dp(6);
+        connection.addView(removeToken, removeLp);
+
+        Button check = button(coreCatalogLoading ? "CHECKING CORE RELEASES…" : "CHECK FOR CORE UPDATES", true);
+        check.setEnabled(!coreCatalogLoading);
+        check.setOnClickListener(v -> checkForCoreUpdates(repositoryInput.getText().toString()));
+        LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(-1, dp(44));
+        checkLp.topMargin = dp(10);
+        connection.addView(check, checkLp);
+
+        LinearLayout.LayoutParams connectionLp = new LinearLayout.LayoutParams(-1, -2);
+        connectionLp.topMargin = dp(8);
+        content.addView(connection, connectionLp);
+
+        LinearLayout status = card();
+        status.addView(text(coreStoreMessage, 12,
+                coreCatalogLoading ? ORANGE : (coreCatalogChecked ? GREEN : MUTED), false));
+        status.addView(text("A Core archive is downloaded to OAgin's private app storage, SHA-256 checked, safely extracted and activated atomically. Updating a Core keeps the previous version until the replacement passes verification.",
+                11, MUTED, false));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
+        statusLp.topMargin = dp(8);
+        content.addView(status, statusLp);
+
+        addSectionLabel("AVAILABLE ARM64 CORES");
+        if (coreReleases.isEmpty()) {
+            content.addView(text(coreCatalogChecked
+                    ? "No independently published Core releases were found in this repository."
+                    : "Check the Core repository to discover motor packages. The native engine archives are published independently from the main APK.",
+                    12, MUTED, false));
+        }
+        for (CoreRelease release : coreReleases) {
+            EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
+            boolean current = installed != null && installed.buildNumber == release.buildNumber;
+            boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
+            LinearLayout item = card();
+            LinearLayout top = new LinearLayout(this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout heading = new LinearLayout(this);
+            heading.setOrientation(LinearLayout.VERTICAL);
+            heading.addView(text(release.displayName(), 16, TEXT, true));
+            heading.addView(text("Build #" + release.buildNumber + "  ·  "
+                    + String.format(java.util.Locale.ROOT, "%.1f MB", release.archiveSizeBytes / 1048576.0),
+                    11, MUTED, false));
+            top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+            top.addView(text(current ? "INSTALLED" : (installed == null ? "AVAILABLE" : "UPDATE"),
+                    10, current ? GREEN : ORANGE, true));
+            item.addView(top);
+
+            if (installed != null) {
+                item.addView(text("Installed build #" + installed.buildNumber
+                        + (loaded ? " · loaded in this process" : "")
+                        + (current ? "" : " · update available"), 11, MUTED, false));
+            }
+            String installMessage = coreInstallMessages.get(release.engineId);
+            if (installMessage != null && !installMessage.isEmpty()) {
+                TextView progress = text(installMessage, 10, ORANGE, false);
+                LinearLayout.LayoutParams progressLp = new LinearLayout.LayoutParams(-1, -2);
+                progressLp.topMargin = dp(5);
+                item.addView(progress, progressLp);
+            }
+            Button install = button(current ? "CORE UP TO DATE" : (installed == null ? "DOWNLOAD CORE" : "UPDATE CORE"), !current);
+            install.setEnabled(!current && (installMessage == null || !installMessage.startsWith("Installing")));
+            install.setOnClickListener(v -> installCoreRelease(release));
+            LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(-1, dp(42));
+            installLp.topMargin = dp(9);
+            item.addView(install, installLp);
+
+            if (!current) {
+                item.addView(text("The downloaded native package is independently versioned. Existing Java/Android launch-host integration is migrated per engine; a Core download alone does not mark a game playable.",
+                        10, MUTED, false));
+            }
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+            itemLp.topMargin = dp(8);
+            content.addView(item, itemLp);
+        }
+    }
+
+    private void checkForCoreUpdates(String repositoryName) {
+        final String repository;
+        try { repository = GitHubCoreRepository.validateRepository(repositoryName); }
+        catch (IOException failure) {
+            toast(safeError(failure.getMessage()));
+            return;
+        }
+        getSharedPreferences("oagin_core_store", MODE_PRIVATE).edit()
+                .putString("repository", repository).apply();
+        coreCatalogLoading = true;
+        coreStoreMessage = "Checking GitHub Releases for separately published ARM64 Core packages…";
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                String token = GitHubTokenStore.load(this);
+                List<CoreRelease> releases = GitHubCoreRepository.fetchLatestCores(repository, token);
+                runOnUiThread(() -> {
+                    coreCatalogLoading = false;
+                    coreCatalogChecked = true;
+                    coreReleases = new ArrayList<>(releases);
+                    coreStoreMessage = "Found " + releases.size() + " separately published ARM64 Core(s) in " + repository + ".";
+                    renderTab();
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    coreCatalogLoading = false;
+                    coreCatalogChecked = true;
+                    coreStoreMessage = "Could not read the Core repository: " + safeError(failure.getMessage());
+                    renderTab();
+                });
+            }
+        });
+    }
+
+    private void installCoreRelease(CoreRelease release) {
+        if (release == null) return;
+        String repository = getSharedPreferences("oagin_core_store", MODE_PRIVATE)
+                .getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
+        coreInstallMessages.put(release.engineId, "Installing: preparing download…");
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                String token = GitHubTokenStore.load(this);
+                EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.install(this,
+                        repository, token, release, (stage, done, total) -> {
+                            String message = stage;
+                            if (total > 0) message += " · " + Math.min(100, (int) ((done * 100L) / total)) + "%";
+                            coreInstallMessages.put(release.engineId, "Installing · " + message);
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - lastCoreProgressUiUpdate > 350L) {
+                                lastCoreProgressUiUpdate = now;
+                                runOnUiThread(() -> { if ("cores".equals(currentTab)) renderTab(); });
+                            }
+                        });
+                runOnUiThread(() -> {
+                    coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
+                            + ". Restart OAgin after a Core update that is already loaded.");
+                    coreStoreMessage = release.displayName() + " Core installed successfully.";
+                    renderTab();
+                    toast(release.displayName() + " Core installed.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    coreInstallMessages.put(release.engineId, "Install failed: " + safeError(failure.getMessage()));
+                    coreStoreMessage = "Core installation failed; the previous installed version remains active.";
+                    renderTab();
+                    toast("Core installation failed: " + safeError(failure.getMessage()));
+                });
+            }
+        });
     }
 
     private void renderSettings() {
