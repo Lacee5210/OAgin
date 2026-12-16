@@ -3341,6 +3341,8 @@ public class MainActivity extends Activity {
         if (runtimeStatusScanInProgress || (runtimeStatusesLoaded && !force)) return;
         runtimeStatusScanInProgress = true;
         runtimeStatusExecutor.execute(() -> {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
+            catch (RuntimeException ignored) { }
             Map<String, RuntimeUiStatus> refreshed = new java.util.LinkedHashMap<>();
             for (EngineAdapter engine : EngineRegistry.all().values()) {
                 try {
