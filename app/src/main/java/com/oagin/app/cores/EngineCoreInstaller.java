@@ -567,7 +567,7 @@ public final class EngineCoreInstaller {
                 int phentsize = readShortLE(input);
                 int phnum = readShortLE(input);
                 if (phentsize < 56 || phnum > 4096) throw new IOException("Invalid ELF program-header table.");
-                long loadOffset = -1, loadVaddr = -1, loadSize = -1;
+                List<long[]> loadSegments = new ArrayList<>();
                 long dynamicOffset = -1, dynamicSize = -1;
                 for (int i = 0; i < phnum; i++) {
                     input.seek(phoff + (long) i * phentsize);
@@ -578,8 +578,12 @@ public final class EngineCoreInstaller {
                     input.skipBytes(8);
                     long filesz = readLongLE(input);
                     input.skipBytes(8);
-                    if (type == PT_LOAD && (loadOffset < 0 || filesz > loadSize)) {
-                        loadOffset = offset; loadVaddr = vaddr; loadSize = filesz;
+                    if (type == PT_LOAD) {
+                        if (offset < 0 || vaddr < 0 || filesz < 0
+                                || offset > input.length() || filesz > input.length() - offset) {
+                            throw new IOException("ELF PT_LOAD segment exceeds the native file.");
+                        }
+                        loadSegments.add(new long[]{offset, vaddr, filesz});
                     } else if (type == PT_DYNAMIC) {
                         dynamicOffset = offset; dynamicSize = filesz;
                     }
@@ -597,10 +601,19 @@ public final class EngineCoreInstaller {
                     else if (tag == DT_NEEDED) neededOffsets.add(value);
                 }
                 if (neededOffsets.isEmpty()) return Collections.emptySet();
-                if (loadOffset < 0 || strtabVaddr < loadVaddr || strtabVaddr >= loadVaddr + loadSize) {
-                    throw new IOException("ELF string table is outside the mapped load segment.");
+                long strtabOffset = -1;
+                for (long[] segment : loadSegments) {
+                    long fileOffset = segment[0];
+                    long virtualAddress = segment[1];
+                    long fileSize = segment[2];
+                    if (strtabVaddr >= virtualAddress && strtabVaddr - virtualAddress < fileSize) {
+                        strtabOffset = fileOffset + (strtabVaddr - virtualAddress);
+                        break;
+                    }
                 }
-                long strtabOffset = loadOffset + (strtabVaddr - loadVaddr);
+                if (strtabOffset < 0 || strtabOffset >= input.length()) {
+                    throw new IOException("ELF string table is outside all file-backed PT_LOAD segments.");
+                }
                 Set<String> result = new HashSet<>();
                 for (Long offset : neededOffsets) {
                     if (offset < 0 || offset > 1024 * 1024) throw new IOException("Invalid DT_NEEDED string offset.");
