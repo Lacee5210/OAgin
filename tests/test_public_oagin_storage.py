@@ -72,8 +72,8 @@ class PublicOaginStorageTests(unittest.TestCase):
 
     def test_app_release_version_is_incremented_for_the_feature(self) -> None:
         gradle = self.read("app/build.gradle")
-        code = re.search(r"(?m)^\\s*versionCode\\s+(\\d+)", gradle)
-        name = re.search(r"(?m)^\\s*versionName\\s+'([^']+)'", gradle)
+        code = re.search(r"(?m)^\s*versionCode\s+(\d+)", gradle)
+        name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
         self.assertGreaterEqual(int(code.group(1)), 69)
