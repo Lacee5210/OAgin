@@ -238,6 +238,11 @@ public final class GitHubCoreRepository {
         if (!repository.matches("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}")) {
             throw new IOException("Repository format must be owner/repository.");
         }
+        String[] parts = repository.split("/", -1);
+        if (".".equals(parts[0]) || "..".equals(parts[0])
+                || ".".equals(parts[1]) || "..".equals(parts[1])) {
+            throw new IOException("Repository owner and name must not be dot-path components.");
+        }
         return repository;
     }
 
