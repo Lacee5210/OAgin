@@ -3,18 +3,18 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
-RUNNER_ROOT="$RUNNER_WORKSPACE"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
-CACHE_ROOT="$OAGIN_PRIVATE_ENGINE_CACHE_ROOT"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
-INPUT_ROOT="$OAGIN_NFSMW_PC_INPUT_DIR"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc"
-D3DX_INPUT="$OAGIN_NFSMW_PC_D3DX_DLL"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
+RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
+CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
+INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc"
+D3DX_INPUT="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
 PC_COMMIT="df00a1abce60b791db8209984b44007905cd6d2a"
 NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
 PCRECOMP_BASE="35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7"
 DXVK_COMMIT="c8dc91fabd00cac11d697ccf07426e798393cd40"
 PC_EXE_SHA256="80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
 NDK_VERSION="28.2.13676358"
-SDK="$ANDROID_SDK_ROOT"; [[ -n "$SDK" ]] || SDK="$ANDROID_HOME"
-NDK="$ANDROID_NDK_HOME"; [[ -n "$NDK" ]] || NDK="$ANDROID_NDK_ROOT"
+SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
+NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$(printenv ANDROID_NDK_ROOT || true)"
 [[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
 READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 CACHE="$CACHE_ROOT/nfsmw-pc"
@@ -45,8 +45,8 @@ find_case_insensitive() {
   local base="$1" wanted="$2"
   find "$base" -maxdepth 3 -type f -iname "$wanted" -print -quit 2>/dev/null || true
 }
-SPEED_EXE="$OAGIN_NFSMW_PC_SPEED_EXE"; [[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_case_insensitive "$INPUT_ROOT" speed.exe)"
-SERVER_DLL="$OAGIN_NFSMW_PC_SERVER_DLL"; [[ -n "$SERVER_DLL" ]] || SERVER_DLL="$(find_case_insensitive "$INPUT_ROOT" server.dll)"
+SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"; [[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_case_insensitive "$INPUT_ROOT" speed.exe)"
+SERVER_DLL="$(printenv OAGIN_NFSMW_PC_SERVER_DLL || true)"; [[ -n "$SERVER_DLL" ]] || SERVER_DLL="$(find_case_insensitive "$INPUT_ROOT" server.dll)"
 [[ -n "$SPEED_EXE" && -f "$SPEED_EXE" ]] || fail "PC Speed.exe is missing under $INPUT_ROOT."
 [[ -n "$SERVER_DLL" && -f "$SERVER_DLL" ]] || fail "PC server.dll is missing under $INPUT_ROOT."
 [[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
@@ -60,7 +60,7 @@ ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
 
 mkdir -p "$CACHE_ROOT" "$WORK"
-JOBS="$OAGIN_BUILD_JOBS"; [[ -n "$JOBS" ]] || JOBS=2
+JOBS="$(printenv OAGIN_BUILD_JOBS || true)"; [[ -n "$JOBS" ]] || JOBS=2
 clone_pin() {
   local url="$1" dir="$2" commit="$3"
   if [[ ! -d "$dir/.git" ]]; then
