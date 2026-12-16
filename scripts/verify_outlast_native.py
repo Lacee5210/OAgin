@@ -77,11 +77,11 @@ def main() -> int:
         return 1
     hashes={name:hashlib.sha256((a.directory/name).read_bytes()).hexdigest() for name in sorted(EXPECTED)}
     if a.manifest:
-        m=json.loads(a.manifest.read_text(encoding='utf-8')); m['nativeBuildCompleted']=True
+        m=json.loads(a.manifest.read_text(encoding='utf-8')); m['nativeBuildCompleted']=True; m['runtimeState']='native-bundle-verified'
         m['nativeBuildAbi']='arm64-v8a'; m['nativeBuildNdkVersion']='27.3.13750724'; m['native16kAligned']=True
         m['nativeLibrariesPackaged']=sorted(EXPECTED); m['nativeLibrarySha256']=hashes
         m['oaginNetworkPolicyCompiledOut']=True
-        a.manifest.write_text(json.dumps(m,indent=2)+'\\n',encoding='utf-8')
+        a.manifest.write_text(json.dumps(m,indent=2)+'\n',encoding='utf-8')
     print('PASS: Outlast ARM64 inventory, JNI namespace, offline HLE imports and 16 KB ELF/RELRO checks.')
     for name,digest in hashes.items(): print(f'{digest}  {name}')
     return 0
