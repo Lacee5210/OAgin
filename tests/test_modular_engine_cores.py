@@ -61,7 +61,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
         self.assertIn('name.startsWith("/")', source)
         self.assertIn('name.indexOf', source)
-        self.assertIn('".." .equals(part)', source) if '".." .equals(part)' in source else self.assertIn('"..".equals(part)', source)
+        self.assertIn('"..".equals(part)', source)
         self.assertIn("type == '5'", source)
         self.assertIn("unsupported TAR entry type", source)
         self.assertIn("MAX_EXTRACTED_BYTES", source)
