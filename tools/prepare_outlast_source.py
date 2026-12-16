@@ -98,6 +98,19 @@ target_link_options(SDL2 PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,noexecstac
     return updated
 
 
+def patch_android_so_script(source: str) -> str:
+    marker = "# OAGIN_OUTLAST_NDK_HOST_STRIP_V1"
+    if marker in source:
+        return source
+    old = 'STRIP="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"'
+    if source.count(old) != 1:
+        raise ValueError("Pinned Outlast build script strip-tool anchor changed")
+    new = '''# OAGIN_OUTLAST_NDK_HOST_STRIP_V1
+: "${OAGIN_NDK_BIN:?OAgin NDK host resolver did not export OAGIN_NDK_BIN}"
+STRIP="$OAGIN_NDK_BIN/llvm-strip${OAGIN_NDK_EXE_SUFFIX:-}"'''
+    return source.replace(old, new, 1)
+
+
 def relocate(source_root: Path, repo_root: Path) -> None:
     tool = repo_root / "tools/relocate_sdl_java_package.py"
     java_root = source_root / "android/app/src/main/java"
@@ -137,6 +150,10 @@ def prepare(source_root: Path, repo_root: Path, expected_commit: str = EXPECTED_
     libc_path.write_text(patch_offline_network(libc_source), encoding="utf-8")
     cmake_path = source_root / "android/native/CMakeLists.txt"
     cmake_path.write_text(patch_cmake(cmake_path.read_text(encoding="utf-8")), encoding="utf-8")
+    android_build_path = source_root / "tools/build_android_so.sh"
+    android_build_path.write_text(
+        patch_android_so_script(android_build_path.read_text(encoding="utf-8")), encoding="utf-8"
+    )
     relocate(source_root, repo_root)
     return {
         "schemaVersion": 1,
