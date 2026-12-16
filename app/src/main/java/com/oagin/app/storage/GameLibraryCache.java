@@ -182,8 +182,15 @@ public final class GameLibraryCache {
                 gzip.flush();
                 file.getFD().sync();
             }
-            if (destination.exists() && !destination.delete()) throw new IOException("Could not replace the game library cache.");
-            if (!temporary.renameTo(destination)) throw new IOException("Could not atomically save the game library cache.");
+            try {
+                java.nio.file.Files.move(temporary.toPath(), destination.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                if (!temporary.renameTo(destination)) {
+                    throw new IOException("Could not save the game library cache.", unsupported);
+                }
+            }
         } catch (JSONException e) {
             throw new IOException("Could not serialize the game library cache.", e);
         }
