@@ -104,6 +104,22 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   "$VENV/bin/python" -m pip install capstone pefile unicorn keystone-engine
 fi
 PY="$VENV/bin/python"
+"$PY" - "$SERVER_DLL" "$D3DX_INPUT" <<'PY'
+import pefile
+import sys
+expected = {
+    sys.argv[1]: (0x10000000, 0x6f000, "server.dll"),
+    sys.argv[2]: (0x00400000, 0x24a000, "d3dx9_26.dll"),
+}
+for path, (image_base, image_size, label) in expected.items():
+    image = pefile.PE(path, fast_load=True)
+    if image.FILE_HEADER.Machine != 0x14c or image.OPTIONAL_HEADER.Magic != 0x10b:
+        raise SystemExit(label + " must be x86 PE32.")
+    actual = (image.OPTIONAL_HEADER.ImageBase, image.OPTIONAL_HEADER.SizeOfImage)
+    if actual != (image_base, image_size):
+        raise SystemExit(f"{label} PE mapping mismatch: got {actual!r}, expected {(image_base, image_size)!r}.")
+print("PASS: server.dll and d3dx9_26.dll satisfy the pinned x86 guest mapping contract.")
+PY
 rm -rf "$WORK/game/SOUND"
 mkdir -p "$WORK/game/SOUND"
 cp "$SPEED_EXE" "$WORK/game/speed.exe"
