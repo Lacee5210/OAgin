@@ -30,6 +30,9 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     public static final String EXTRA_GAME_ROOT = "com.oagin.doom3bfg.GAME_ROOT";
     public static final String EXTRA_USER_ROOT = "com.oagin.doom3bfg.USER_ROOT";
 
+    // Q3E SIGNAL_HANDLER_BT: capture native signal frames before the process exits.
+    private static final int SIGNAL_HANDLER_BACKTRACE = 2;
+
     private FrameLayout layout;
     private Q3EView renderView;
     private OaginTouchControlsView touchControls;
@@ -219,12 +222,12 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             } catch (Exception ignored) { }
             BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_STARTED", "width=" + width + " height=" + height
                     + " engine=" + engine.getAbsolutePath() + " base=" + new File(gameRoot, "base").getAbsolutePath()
-                    + " refreshRate=" + refreshRate);
+                    + " refreshRate=" + refreshRate + " signalHandler=" + SIGNAL_HANDLER_BACKTRACE);
             boolean ready = Q3EJNI.init(
                     engine.getAbsolutePath(), getApplicationInfo().nativeLibraryDir,
                     width, height, gameRoot.getAbsolutePath(), "base", command,
                     latestSurface, 0x8888, 24, 0, 0x00030000,
-                    true, 0, false, refreshRate, userRoot.getAbsolutePath(),
+                    true, SIGNAL_HANDLER_BACKTRACE, false, refreshRate, userRoot.getAbsolutePath(),
                     false, 0, false, 0, false);
             BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_RESULT", "ready=" + ready);
             if (!ready) throw new IllegalStateException("The BFG native engine rejected its initialization request.");

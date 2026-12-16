@@ -207,10 +207,13 @@ public final class Q3ECallbackObj {
         main.post(activity::finish);
     }
 
-    public boolean Backtrace(int signal, int code, int address, int thread, String[] frames) {
-        StringBuilder details = new StringBuilder("signal=").append(signal)
-                .append(" code=").append(code).append(" address=0x")
-                .append(Integer.toHexString(address)).append(" thread=").append(thread);
+    public boolean Backtrace(int signalNumber, int processId, int threadId,
+                             int solutionMask, String[] frames) {
+        // q3e.c forwards (signal number, PID, TID, unwind-solution mask, frames).
+        StringBuilder details = new StringBuilder("signal=").append(signalNumber)
+                .append(" pid=").append(processId)
+                .append(" tid=").append(threadId)
+                .append(" solutionMask=0x").append(Integer.toHexString(solutionMask));
         if (frames != null) {
             int count = Math.min(frames.length, 16);
             for (int i = 0; i < count; i++) {

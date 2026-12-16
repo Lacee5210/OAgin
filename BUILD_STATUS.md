@@ -1,10 +1,18 @@
-# OAgin 0.5.63 — BFG isolated-process exit diagnostics
+# OAgin 0.5.64 — BFG native SIGABRT backtrace diagnostics
 
-> **Candidate:** versionCode 71 / versionName 0.5.63 (package-only Java/app diagnostics; physical-device verification pending).
+> **Candidate:** versionCode 72 / versionName 0.5.64 (package-only Java/app diagnostics; physical-device verification pending).
 > **Latest stable:** [OAgin 0.5.62](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.62), published from package workflow [49771068919](https://github.com/Lacee5210/OAgin/actions/runs/49771068919).
 > **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.
-> **Current device finding:** the 0.5.62 log confirms the duplicate-launch guard works, all 394 BFG files and `_common.resources` are present, `Q3EJNI.init(ready=true)` succeeds and the native thread starts. Native output stops after the Q3E `AudioTrack:` callback header; no renderer/menu/audio/game-state event or 10-second BFG heartbeat follows. The log does not prove whether this is a native crash, ANR or hang.
-> **0.5.63 purpose:** query Android `ApplicationExitInfo` for the isolated `:doom3bfg` process, record its exit reason/status and save an available ANR/native tombstone trace to `/storage/emulated/0/OAgin/Logs/`. This is diagnostic instrumentation, **not yet a gameplay fix**.
+> **0.5.63 device finding:** Android reported the isolated `:doom3bfg` process exit as `reason=SIGNALED`, `reasonCode=2`, `status=6` (signal 6 / SIGABRT). The system trace stream was unavailable. The BFG Activity passed `signalHandler=0`, which leaves the pinned Q3E backtrace handler disabled.
+> **0.5.64 purpose:** enable the pinned Q3E `SIGNAL_HANDLER_BT=2` path and correct Java callback labels to capture signal number, PID, TID, unwind mask and native frames. This is diagnostic instrumentation, **not yet a gameplay fix**.
+
+## 2026-12-16 — OAgin 0.5.63 device result: native SIGABRT; Q3E backtrace handler was disabled
+
+- The uploaded OAgin 0.5.63 log confirms BFG game-data staging, `_common.resources` validation, Surface creation, `Q3EJNI.init(ready=true)` and native thread creation all completed.
+- The main-process `ApplicationExitInfo` reporter then recorded the isolated `:doom3bfg` process with `reason=SIGNALED`, `reasonCode=2` and `status=6`. Signal 6 is `SIGABRT`; Android did not provide a retained trace stream in this run.
+- Review of the exact pinned Q3E source (`glKarin/com.n0n3m4.diii4a`, commit `413a7b318078286ce5c4f2c4c1923491586999c1`) confirms that JNI init only installs the Q3E backtrace signal handler when `signalsHandler == SIGNAL_HANDLER_BT` (value 2). OAgin supplied 0, so its existing Java `Backtrace` callback could not receive the native signal frames.
+- OAgin 0.5.64 sets the named `SIGNAL_HANDLER_BACKTRACE=2` value and labels the native callback arguments according to Q3E's actual order: signal number, PID, TID, unwind-solution mask and frames.
+- This is the best-supported next diagnostic step, not proof of the aborting function or a fix for the underlying startup failure. BFG stays device-unverified until a subsequent device run reaches renderer/menu/gameplay.
 
 ## 2026-12-16 — OAgin 0.5.62 stable APK published
 
@@ -232,3 +240,4 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The immutable engine bundle and SHA-256 sidecar were published in [oagin-engine-doom3bfg-49277208672](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672).
 - Historical note for the earlier 0.5.51 snapshot: BFG was not yet registered or connected to the Play path at that point. This limitation is superseded by the 0.5.58 source integration recorded above; final package verification and physical-device gameplay validation are still separate gates.
 - Combined package: the earlier 0.5.51 snapshot restored #120 and #125 artefacts and passed the 13-runtime ARM64 package verification. It predates the latest BFG Activity/JNI source changes; see the current validation gate above.
+

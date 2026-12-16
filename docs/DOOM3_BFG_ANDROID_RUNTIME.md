@@ -2,6 +2,16 @@
 
 ## Status
 
+## 0.5.64 SIGABRT follow-up — enable the pinned Q3E native backtrace handler
+
+The 0.5.63 HONOR CRT-NX1 / Android 15 log records the isolated `:doom3bfg` process exit as `reason=SIGNALED`, `reasonCode=2`, `status=6`. Status 6 is signal `SIGABRT`. Android returned no retained process trace in this attempt, so the exact aborting native function remains unknown.
+
+The pinned Q3E JNI bridge at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1` defines `SIGNAL_HANDLER_BT=2` and calls `setup_backtrace()` only when the `signalsHandler` argument has that value. OAgin 0.5.63 passed 0, leaving the built-in Q3E handler disabled despite already having a Java `Backtrace` callback.
+
+OAgin 0.5.64 passes the named `SIGNAL_HANDLER_BACKTRACE=2` value. The callback now reports the native bridge's real parameter order — signal number, process ID, thread ID, unwind-solution mask and frame strings — rather than incorrectly labelling PID/TID as a code/address. The next device log should contain `BFG_NATIVE_BACKTRACE` with frames if the pinned handler catches the abort.
+
+This is a package-only Java/host diagnostic change. It does not change the RBDoom3BFG native source or rebuild BFG/GZDoom/Quake 4/any other engine. A captured backtrace may identify the next native fix; this candidate does not itself establish that the game starts.
+
 ## 0.5.62 device-log follow-up — staging is fixed; native thread stops early
 
 The 0.5.62 HONOR CRT-NX1 / Android 15 log confirms the previous duplicate-launch guard works: the second Play request is rejected, the single 394-file staging pass completes, `base/_common.resources` is available, the isolated Activity and Surface are created, `Q3EJNI.init` returns `ready=true` and `StartThread()` returns a non-zero handle. Native stdout then stops at the Q3E callback-listing line `AudioTrack:`; no later renderer/menu/audio/game-state or 10-second BFG heartbeat is recorded. The main OAgin process continues running.

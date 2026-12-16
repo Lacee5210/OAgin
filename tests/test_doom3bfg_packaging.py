@@ -186,6 +186,26 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('("androidLaunchHostIntegrated", "touchControlsIntegrated",', verifier)
         self.assertIn('manifest.get("commercialGameDataBundled") is not False', verifier)
 
+    def test_bfg_native_signal_handler_is_enabled_and_backtrace_arguments_are_labelled(self):
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        callback = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java"
+        )
+        init_call = activity.split("boolean ready = Q3EJNI.init(", 1)[1].split(");", 1)[0]
+        self.assertIn("private static final int SIGNAL_HANDLER_BACKTRACE = 2;", activity)
+        self.assertRegex(
+            init_call,
+            r"true,\s*SIGNAL_HANDLER_BACKTRACE,\s*false,\s*refreshRate",
+        )
+        self.assertIn('" signalHandler=" + SIGNAL_HANDLER_BACKTRACE', activity)
+        self.assertIn("public boolean Backtrace(int signalNumber, int processId, int threadId,", callback)
+        self.assertIn('" pid=").append(processId)', callback)
+        self.assertIn('" tid=").append(threadId)', callback)
+        self.assertIn('" solutionMask=0x").append(Integer.toHexString(solutionMask))', callback)
+        self.assertNotIn("address=0x", callback)
+
     def test_bfg_java_host_uses_resolvable_keycode_and_android_api_types(self):
         activity = self.read(
             "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"

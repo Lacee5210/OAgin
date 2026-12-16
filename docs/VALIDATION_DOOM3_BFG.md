@@ -4,7 +4,15 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.62 device log):** immutable BFG native Release #130 remains valid and unchanged. The 0.5.62 log confirms one staging pass, valid BFG game data, a valid Surface, successful JNI initialization (`ready=true`) and native thread creation. Native output stops at the `AudioTrack:` callback-listing header; no renderer/menu/audio/game-state record or BFG heartbeat follows. This does not distinguish a native crash, ANR or a hung native thread. BFG remains **not device-validated**; `androidDeviceSmokeTested=false`. OAgin 0.5.63 adds main-process `ApplicationExitInfo` reporting and saves an available process trace; it does not change or rebuild the immutable native engine.
+**Status (2026-12-16 / OAgin 0.5.63 device log):** Android reports the isolated BFG process exit as `SIGNALED` / signal 6 (`SIGABRT`); the retained process trace is unavailable. The log still confirms valid staged data, successful JNI initialization and native thread creation. Source review found that 0.5.63 passed `signalsHandler=0`, disabling Q3E's own backtrace handler. OAgin 0.5.64 enables `SIGNAL_HANDLER_BT=2` and corrects callback argument labels. The change is diagnostic; BFG remains **not device-validated**, `androidDeviceSmokeTested=false`.
+
+## 2026-12-16 — OAgin 0.5.63 device result: SIGABRT; 0.5.64 enables Q3E backtrace capture
+
+- The uploaded OAgin 0.5.63 log records `reason=SIGNALED`, `reasonCode=2`, `status=6` for the isolated `:doom3bfg` process. Signal 6 is `SIGABRT`; the system did not retain a process trace in this attempt.
+- The log also confirms the duplicate-launch fix, complete 394-file staging, readable `base/_common.resources`, valid Surface, `Q3EJNI.init(ready=true)` and a non-zero native thread handle. The failure occurs after native-thread startup, before a confirmed renderer/menu/game-state.
+- The pinned Q3E bridge only activates `setup_backtrace()` when `signalsHandler=2`; OAgin 0.5.63 passed 0. Version 0.5.64 now passes the named `SIGNAL_HANDLER_BACKTRACE=2` value.
+- The Java callback parameter names/log labels are aligned to the native call contract: signal number, PID, TID, unwind-solution mask and frame list.
+- This change is package-only. Reuse BFG #130 and all other immutable engine artifacts unchanged. It neither fixes nor claims to fix the actual SIGABRT. BFG remains `androidDeviceSmokeTested=false` pending a device run with a usable native backtrace and subsequent menu/gameplay validation.
 
 ## 2026-12-16 — OAgin 0.5.62 device log: staging fixed, native thread stops after AudioTrack callback listing
 
