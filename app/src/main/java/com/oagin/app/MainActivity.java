@@ -74,6 +74,7 @@ import com.oagin.app.mods.ModRepository;
 import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
+import com.oagin.app.storage.GameLibraryCache;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
 
@@ -132,7 +133,12 @@ public class MainActivity extends Activity {
     private int scannedRegularFileCount;
     private int scannedDirectoryCount;
     private int manualFileCount;
+    private long libraryScannedAt;
+    private String librarySourceKey;
+    private boolean libraryScanInProgress;
+    private boolean libraryCacheLoaded;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService coreExecutor = Executors.newSingleThreadExecutor();
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
     private StorageRepository storage;
@@ -172,6 +178,7 @@ public class MainActivity extends Activity {
         mods = new ModRepository(this);
         buildShell();
         promptForOaginSharedStorageAccess();
+        loadCachedLibraryOrScan(false, false);
     }
 
     @Override protected void onResume() {
@@ -199,9 +206,10 @@ public class MainActivity extends Activity {
                 OAginLogger.error("SHARED_STORAGE_SETUP_FAILED", failure.getMessage(), failure);
             }
         }
-        // Re-scan on return to the foreground so files copied with a file manager
-        // while OAgin was paused are detected without requiring a USB connection.
-        if (storage != null) refreshLibrary(false);
+        // Reuse the saved index. A full disk/SAF traversal is started only when
+        // the source permissions or selected folders changed; external file copies
+        // can be picked up with the explicit SCAN LIBRARY action.
+        ensureLibraryCacheCurrent();
     }
 
     private void promptForOaginSharedStorageAccess() {
@@ -295,6 +303,7 @@ public class MainActivity extends Activity {
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(0, dp(8), 0, dp(4));
         nav.addView(navButton("LIBRARY", "library"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.addView(navButton("CORES", "cores"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("MODS", "mods"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("SETTINGS", "settings"), new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(nav);
@@ -317,6 +326,7 @@ public class MainActivity extends Activity {
         if (content == null) return;
         content.removeAllViews();
         if ("mods".equals(currentTab)) renderMods();
+        else if ("cores".equals(currentTab)) renderCores();
         else if ("settings".equals(currentTab)) renderSettings();
         else renderLibrary();
         refreshNavColors();
@@ -329,7 +339,8 @@ public class MainActivity extends Activity {
             LinearLayout row = (LinearLayout) nav;
             for (int i = 0; i < row.getChildCount(); i++) {
                 Button b = (Button) row.getChildAt(i);
-                String tab = i == 0 ? "library" : (i == 1 ? "mods" : "settings");
+                String[] tabs = {"library", "cores", "mods", "settings"};
+                String tab = tabs[Math.min(i, tabs.length - 1)];
                 b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
             }
         }
@@ -404,6 +415,11 @@ public class MainActivity extends Activity {
         }
         int folderDetailsColor = sharedGamesScanFailed || (!sharedGamesAccess && libraryScanError != null)
                 ? RED : MUTED;
+        if (libraryScanInProgress) {
+            folderDetails += " · OAgin is indexing in the background; the interface remains available.";
+        } else if (libraryScannedAt > 0) {
+            folderDetails += " · cached index; use SCAN LIBRARY after adding files externally.";
+        }
         status.addView(text(folderDetails, 12, folderDetailsColor, false));
         if (libraryDetectionWarning != null && !libraryDetectionWarning.isEmpty()) {
             TextView detectionWarning = text(libraryDetectionWarning, 10, ORANGE, false);
@@ -411,7 +427,8 @@ public class MainActivity extends Activity {
             warningLp.topMargin = dp(5);
             status.addView(detectionWarning, warningLp);
         }
-        Button scan = button("SCAN LIBRARY", false);
+        Button scan = button(libraryScanInProgress ? "SCANNING IN BACKGROUND…" : "SCAN LIBRARY", false);
+        scan.setEnabled(!libraryScanInProgress);
         scan.setOnClickListener(v -> refreshLibrary(true));
         LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(-1, dp(42));
         scanLp.topMargin = dp(10);
@@ -2926,75 +2943,122 @@ public class MainActivity extends Activity {
         return uris;
     }
 
-    private void refreshLibrary(boolean showToast) {
-        if (showToast) toast("Scanning game data…");
-        OAginLogger.info("LIBRARY_SCAN_START", "sharedAccess=" + OAginPublicStorage.hasAccess(this)
-                + " safTreeSelected=" + (storage.getTree() != null));
-        executor.execute(() -> {
-            List<StorageRepository.FileEntry> files = new ArrayList<>();
-            String scanError = null;
-            try {
-                files.addAll(storage.scanOaginGamesDirectory());
-            } catch (Exception e) {
-                scanError = "OAgin/Games: " + safeError(e.getMessage());
-                OAginLogger.error("SHARED_GAME_FOLDER_SCAN_FAILED", scanError, e);
-            }
-            try {
-                files.addAll(storage.scanSavedTree());
-            } catch (Exception e) {
-                String safError = "SAF: " + safeError(e.getMessage());
-                scanError = scanError == null ? safError : scanError + "; " + safError;
-                OAginLogger.error("SAF_GAME_FOLDER_SCAN_FAILED", safError, e);
-            }
-            List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
-            files.addAll(manualFiles);
-            int regularFiles = 0;
-            int directories = 0;
-            for (StorageRepository.FileEntry file : files) {
-                if (file == null) continue;
-                if (file.directory) directories++;
-                else regularFiles++;
-            }
+    private void ensureLibraryCacheCurrent() {
+        if (storage == null || libraryScanInProgress) return;
+        String currentKey = storage.scanSourceKey();
+        if (libraryCacheLoaded && currentKey.equals(librarySourceKey)) return;
+        loadCachedLibraryOrScan(false, false);
+    }
 
-            // Restore the original folder-based contract: Jedi title directories
-            // identify Outcast/Academy, and assets0.pk3 must be beneath their base/ folder.
-            // The scan does not open or decompress the commercial PK3 archives.
-            JediGameDataInspector.Result jediResult =
-                    JediGameDataInspector.inspect(null, files);
-            List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
-            Map<String, String> detected = GameCatalog.detectFromResults(detailed);
-            Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
-            for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
-            final String resultScanError = scanError;
-            final String resultDetectionWarning = jediResult.warningSummary();
-            final int resultRegularFiles = regularFiles;
-            final int resultDirectories = directories;
-            final int resultManualFiles = manualFiles.size();
+    private void refreshLibrary(boolean showToast) {
+        loadCachedLibraryOrScan(true, showToast);
+    }
+
+    private void loadCachedLibraryOrScan(boolean forceScan, boolean showToast) {
+        if (storage == null) return;
+        if (libraryScanInProgress) {
+            if (showToast) toast("The game library is already being scanned.");
+            return;
+        }
+        final String sourceKey = storage.scanSourceKey();
+        libraryScanInProgress = true;
+        OAginLogger.info(forceScan ? "LIBRARY_RESCAN_START" : "LIBRARY_INDEX_LOAD_START",
+                "force=" + forceScan + " sharedAccess=" + OAginPublicStorage.hasAccess(this)
+                        + " safTreeSelected=" + (storage.getTree() != null));
+        if ("library".equals(currentTab)) renderTab();
+        executor.execute(() -> {
+            GameLibraryCache.Snapshot snapshot = null;
+            boolean cacheHit = false;
+            try {
+                if (!forceScan) {
+                    snapshot = GameLibraryCache.load(this, sourceKey);
+                    cacheHit = snapshot != null;
+                }
+                if (snapshot == null) {
+                    snapshot = scanLibrarySnapshot(sourceKey);
+                    try {
+                        GameLibraryCache.save(this, snapshot);
+                    } catch (IOException cacheFailure) {
+                        OAginLogger.warn("LIBRARY_CACHE_SAVE_FAILED", safeError(cacheFailure.getMessage()));
+                    }
+                }
+            } catch (Exception failure) {
+                OAginLogger.error("LIBRARY_INDEX_LOAD_FAILED", safeError(failure.getMessage()), failure);
+                snapshot = new GameLibraryCache.Snapshot(sourceKey, System.currentTimeMillis(),
+                        Collections.emptyList(), Collections.emptyMap(), Collections.emptyMap(),
+                        "Library indexing failed: " + safeError(failure.getMessage()), null, 0, 0, 0);
+            }
+            final GameLibraryCache.Snapshot result = snapshot;
+            final boolean fromCache = cacheHit;
             runOnUiThread(() -> {
-                scannedFiles = files;
-                detectedGames = detected;
-                detectionResults = byId;
-                libraryScanError = resultScanError;
-                libraryDetectionWarning = resultDetectionWarning;
-                scannedRegularFileCount = resultRegularFiles;
-                scannedDirectoryCount = resultDirectories;
-                manualFileCount = resultManualFiles;
+                libraryScanInProgress = false;
+                libraryCacheLoaded = true;
+                librarySourceKey = sourceKey;
+                scannedFiles = new ArrayList<>(result.files);
+                detectedGames = new java.util.LinkedHashMap<>(result.detectedGames);
+                detectionResults = new java.util.LinkedHashMap<>(result.detectionResults);
+                libraryScanError = result.scanError;
+                libraryDetectionWarning = result.detectionWarning;
+                scannedRegularFileCount = result.regularFileCount;
+                scannedDirectoryCount = result.directoryCount;
+                manualFileCount = result.manualFileCount;
+                libraryScannedAt = result.scannedAt;
                 if ("library".equals(currentTab)) renderTab();
-                OAginLogger.info("LIBRARY_SCAN_COMPLETE", "files=" + resultRegularFiles
-                        + " directories=" + resultDirectories + " detected=" + detected.size()
-                        + " error=" + (resultScanError == null ? "none" : resultScanError));
+                OAginLogger.info(fromCache ? "LIBRARY_INDEX_CACHE_HIT" : "LIBRARY_SCAN_COMPLETE",
+                        "files=" + result.regularFileCount + " directories=" + result.directoryCount
+                                + " detected=" + result.detectedGames.size()
+                                + " cache=" + fromCache
+                                + " error=" + (result.scanError == null ? "none" : result.scanError));
                 if (showToast) {
-                    String message = resultScanError == null
-                            ? "Scan complete: " + detectedGames.size() + " game data set(s) detected from "
-                                    + resultRegularFiles + " files."
-                            : "Folder scan failed: " + resultScanError;
-                    if (resultDetectionWarning != null && !resultDetectionWarning.isEmpty()) {
-                        message += " " + resultDetectionWarning;
+                    String message = result.scanError == null
+                            ? "Scan complete: " + result.detectedGames.size()
+                                    + " game data set(s) detected from " + result.regularFileCount + " files."
+                            : "Folder scan failed: " + result.scanError;
+                    if (result.detectionWarning != null && !result.detectionWarning.isEmpty()) {
+                        message += " " + result.detectionWarning;
                     }
                     toast(message);
                 }
             });
         });
+    }
+
+    private GameLibraryCache.Snapshot scanLibrarySnapshot(String sourceKey) {
+        List<StorageRepository.FileEntry> files = new ArrayList<>();
+        String scanError = null;
+        try {
+            files.addAll(storage.scanOaginGamesDirectory());
+        } catch (Exception e) {
+            scanError = "OAgin/Games: " + safeError(e.getMessage());
+            OAginLogger.error("SHARED_GAME_FOLDER_SCAN_FAILED", scanError, e);
+        }
+        try {
+            files.addAll(storage.scanSavedTree());
+        } catch (Exception e) {
+            String safError = "SAF: " + safeError(e.getMessage());
+            scanError = scanError == null ? safError : scanError + "; " + safError;
+            OAginLogger.error("SAF_GAME_FOLDER_SCAN_FAILED", safError, e);
+        }
+        List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
+        files.addAll(manualFiles);
+        int regularFiles = 0;
+        int directories = 0;
+        for (StorageRepository.FileEntry file : files) {
+            if (file == null) continue;
+            if (file.directory) directories++;
+            else regularFiles++;
+        }
+
+        // Game-data detection uses cached path metadata only. It never opens or decompresses
+        // commercial PK3/WAD/PAK archives as part of the library scan.
+        JediGameDataInspector.Result jediResult = JediGameDataInspector.inspect(null, files);
+        List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
+        Map<String, String> detected = GameCatalog.detectFromResults(detailed);
+        Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
+        for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
+        return new GameLibraryCache.Snapshot(sourceKey, System.currentTimeMillis(), files,
+                detected, byId, scanError, jediResult.warningSummary(),
+                regularFiles, directories, manualFiles.size());
     }
 
     private String runtimeStatusMessage(EngineAdapter engine) {
