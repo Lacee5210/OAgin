@@ -204,7 +204,7 @@ public final class EngineCoreInstaller {
         String text = new String(bytes, StandardCharsets.UTF_8).trim();
         String expectedFile = "OAgin-ARM64-" + release.engineId + "-" + release.buildNumber + ".tar.gz";
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^([0-9a-fA-F]{64})(?:\\s+\\*?" + java.util.regex.Pattern.quote(expectedFile) + ")?$")
+                .compile("^([0-9a-fA-F]{64})(?:\\s+\\*?(?:.*/)?" + java.util.regex.Pattern.quote(expectedFile) + ")?$")
                 .matcher(text);
         if (!matcher.matches()) throw new IOException("GitHub checksum asset is not a valid SHA-256 file.");
         return matcher.group(1).toLowerCase(Locale.ROOT);
