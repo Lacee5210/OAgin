@@ -30,6 +30,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
         self.assertIn("no public Release upload", workflow)
+        self.assertIn('release_selected = [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]', workflow)
+        self.assertIn("needs.select-engines.outputs.release_matrix", workflow)
         self.assertIn("oagin-private-game-data", self.read("scripts/build_nfsmw_xbox_android_arm64.sh"))
         self.assertIn("oagin-private-game-data", self.read("scripts/build_nfsmw_pc_android_arm64.sh"))
 
