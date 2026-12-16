@@ -62,6 +62,13 @@ public final class GameCatalog {
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
+        // Outlast runs the Linux x86-64 guest executable through its own ARM64 compatibility runtime.
+        games.add(game("outlast", "Outlast", "Outlast / Unreal Engine 3 compatibility", "outlast",
+                "Complete Linux x86-64 Outlast installation required: Binaries/Linux/OLGame.x86_64, Engine/ and OLGame/. Windows OLGame.exe is not compatible.",
+                arr("Binaries/Linux/OLGame.x86_64"), Collections.emptyList()));
+        games.add(game("outlast-whistleblower", "Outlast: Whistleblower", "Outlast story DLC", "outlast",
+                "Requires the Outlast base installation plus the complete Linux CookedLinuxDLC tree. The marker file is detection-only; campaign activation is not yet verified.",
+                arr("OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk"), Collections.emptyList()));
         GAMES = Collections.unmodifiableList(games);
     }
 

@@ -1,5 +1,15 @@
 # OAgin 0.5.66 — DOOM 3 BFG correction and NFS MW ARM64 build preparation
 
+## 2026-12-16 — Outlast / Whistleblower isolated ARM64 runtime wiring
+
+- Created the mainline feature branch `integrate/outlast-arm64-runtime-mainline` from the current `main`; the older Outlast preparation branch is heavily diverged and was not merged.
+- Registered the separate `:outlast-runtime` Gradle module, and added distinct Outlast base-game and Whistleblower DLC catalogue profiles. The engine registry remains metadata-only and launch fails closed.
+- Pinned the MIT clean-room Linux x86-64 compatibility runtime and SDL2 2.32.10 source dependency. The upstream game binary remains user-supplied; the Windows `OLGame.exe` edition is not accepted.
+- Added an isolated `outlast` native builder using NDK 27.3.13750724, Rust `aarch64-linux-android`, SDK CMake 3.31.6 and a dedicated native verifier.
+- Added Outlast as a manual-only per-engine workflow selection. It is excluded from `all-pending` and the combined APK package job; no other engine build or artifact run ID is changed.
+- **Current state: source-prepared / build wiring added, native build not yet run.** The OAgin Activity/JNI adapter, safe base/DLC data staging, final APK package and target-device tests are still outstanding. Whistleblower activation is not verified.
+
+
 > **Candidate:** versionCode 74 / versionName 0.5.66 (package-only BFG launcher correction; target-device verification pending).
 > **Latest published package:** [OAgin 0.5.65](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.65), package workflow [#624](https://github.com/Lacee5210/OAgin/actions/runs/49861268996).
 > **Native engine inputs:** unchanged. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and all other independently verified engine artifacts.

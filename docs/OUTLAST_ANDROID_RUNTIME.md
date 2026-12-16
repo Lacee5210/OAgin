@@ -1,0 +1,137 @@
+# Outlast / Outlast: Whistleblower — Android ARM64 runtime preparation
+
+> Status: **source-prepared / isolated native build wired, not yet built**. The module is non-launchable; no Activity/JNI adapter or verified native libraries are packaged.
+
+## 1. Selected runtime candidate
+
+Candidate: [zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android), pinned to commit `92f2795cac9b265b83dd58441b2623380ec7436d` (upstream version 0.1.3, 2026-12-14).
+
+This is a clean-room Android ARM64 **compatibility runtime**, not a source port of the proprietary Unreal Engine 3 engine. It loads the user's Linux x86-64 Outlast executable (`OLGame.x86_64`) and translates x86-64 guest code to ARM64 at runtime with Cranelift. It also supplies SDL2, an OpenGL 3.2-to-OpenGL ES 3.2 bridge, Wwise/audio callbacks, gamepad handling and an upstream touch overlay. OAgin must adapt the host/UI and data lifecycle rather than importing a second standalone launcher.
+
+The upstream README states that the APK includes no commercial Outlast executable or assets and requires a separately owned Linux installation. It reports 59–62 FPS on an AYN Odin3 / Snapdragon 8 Elite / Adreno 830 / Android 15 at 1280×720. This is upstream-reported evidence only; it is not an OAgin build or a test on the target HONOR device.
+
+**Edition constraint:** the candidate expects the Linux x86-64 edition (`Binaries/Linux/OLGame.x86_64`, `Engine/`, `OLGame/`). A Windows Steam installation containing `OLGame.exe` is not interchangeable with that input and must not be accepted by the importer.
+
+## 2. Source, license and dependency provenance
+
+| Item | Pinned / observed value | OAgin decision |
+|---|---|---|
+| Upstream repo | `https://github.com/zwaetschge/outlast-android` | Pin immutable commit above |
+| Upstream commit | `92f2795cac9b265b83dd58441b2623380ec7436d` | Do not use a moving `main` branch |
+| Upstream version | `0.1.3` | Candidate only |
+| License file | `LICENSE` explicitly grants MIT rights to repository code | Preserve full MIT notice |
+| GitHub license API | `NOASSERTION` / Other | Automatic classification only; it does not override the license file |
+| Mewgenics paragraph | Explicitly states Mewgenics code/data are not part of this repository and are not covered by this license | Scope clarification, not a conflict |
+| SDL | `SDL2-2.32.10.tar.gz` | Official release pinned separately |
+| SDL archive SHA-256 | `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165` | Verify before extraction |
+| SDL license | zlib (`LICENSE.txt`) | Preserve its notice |
+
+The upstream tree references `third_party/SDL2-2.32.10-src` from `android/native/CMakeLists.txt`, but this directory is not present in the pinned Git tree and there is no `.gitmodules` declaration. The missing dependency is now recorded in `outlast-runtime/.../source-lock.json`, including the official SDL release URL, size and digest. The OAgin builder must fetch/verify/extract it itself; it must not rely on an untracked folder left behind by a developer.
+
+**Upstream source-code license review:** the pinned `LICENSE` file grants MIT rights to code in this repository. Its final paragraph clarifies that Mewgenics code/data are not part of this repository and are excluded from this license; this is a scope clarification, not a conflict. GitHub's `NOASSERTION` is automated repository metadata and does not override the explicit LICENSE text. OAgin may vendor the pinned Outlast project code under MIT while preserving the full notice. Audit each Cargo dependency separately. SDL has a separate zlib notice that must be retained.
+
+## 3. ARM64 build contract
+
+| Setting | Target |
+|---|---|
+| Guest executable | Linux ELF64 / x86-64 (`EM_X86_64`) |
+| Host ABI | `arm64-v8a` / AArch64 |
+| Android minimum | API 29 |
+| Upstream NDK | `27.3.13750724` |
+| Upstream Java | 17 |
+| Upstream compile SDK | 35 (OAgin app compile SDK is 36) |
+| Rust target | `aarch64-linux-android` |
+| JIT backend | Cranelift 0.138 |
+| C/C++ build | CMake + Ninja + Android NDK toolchain |
+| Expected outputs | `libmain.so`, `libSDL2.so` |
+
+The upstream build script calls `cargo build --release --target aarch64-linux-android --lib`, then CMake/Ninja for the Android native host and SDL2. It currently relies on a Docker image named `fc2-build:1`; OAgin needs a reproducible isolated runner setup for Rust/Cargo, the exact NDK, CMake and Ninja. That build environment has not been added yet.
+
+The current upstream CMake file sets `-Wl,-z,max-page-size=16384` for `libmain.so`, but the SDL2 shared-library target does not visibly receive the same explicit link option. OAgin's native verifier must check **both** outputs and the final APK ZIP alignment; if SDL2 is below the 16 KB requirement, patch its target link options before considering the build complete.
+
+The upstream manifest sets `android:allowNativeHeapPointerTagging="false"`, uses a large heap and runs the game Activity in a separate `:game` process. The pointer-tagging flag is application-wide, not a setting confined to the `:game` process; copying it would affect OAgin's other processes too. Do not adopt it automatically. First determine whether the JIT/guest address model can operate with normal Android pointer tagging, and document the residual risk if a global disable is truly required. The upstream `runtime/src/libc_bridge.c` also forwards guest `socket`, `bind`, `listen`, `accept`, `connect`, `send` and `sendto` calls to host libc. The upstream manifest has no `INTERNET` permission, and OAgin currently has no `INTERNET` permission either, but that is only a second defensive layer: OAgin's single-player/offline policy must compile out or fail-close these HLE calls and include tests. The fact that the game is single-player is not itself a network sandbox. The guest ELF loader uses fixed-address `mmap` operations, so its segment bounds, collision handling and W^X transitions also require a focused audit.
+
+## 4. OAgin module and launch state
+
+- Added a separate Gradle module: `:outlast-runtime`.
+- Added source/provenance assets under `outlast-runtime/src/main/assets/outlast/`.
+- Registered one metadata-only engine descriptor, `outlast`; it supports the base-game and Whistleblower profile IDs but always reports `isRuntimeBundled() == false`.
+- Added separate Game Library profiles: `outlast` and `outlast-whistleblower`.
+- The module has no Activity, native library or launch adapter yet. The Library entry is intentionally catalogue-only; Play remains unavailable.
+- No upstream Java/JNI/C/C++/Rust source was copied into OAgin in this preparation pass.
+
+SDL's upstream Java classes use `org.libsdl.app`; native JNI exports also encode `ch.plum.outlast.OutlastActivity`. The pinned source-preparation step relocates the Java package and **all** JNI string/symbol references to `com.oagin.outlast.sdl` / `com.oagin.outlast`. Verify the actual compiled `libmain.so` and DEX, not merely the copied audit source. Reuse OAgin's touch-control component instead of adding a second competing launcher/touch UI.
+
+The Android module remains independent from `dhewm3-runtime`, GZDoom and every other game engine. Build it through the dedicated manual-only `outlast` selector and publish its own immutable Release bundle. A failed Outlast build must not rebuild any existing runtime; keep it outside `all-pending`.
+
+## 5. Game-data profiles
+
+### Outlast base game
+
+The upstream importer looks for:
+
+- `Binaries/Linux/OLGame.x86_64` — Linux ELF64 x86-64 game executable;
+- `Engine/` — engine-side data and runtime files;
+- `OLGame/` — game content.
+
+It copies the `Engine/` and `OLGame/` trees, and the Linux executable under `Binaries/Linux/`; it skips `Binaries/Linux/lib` and Windows binaries. OAgin must reimplement this contract with its own SAF/FileStager transaction, path containment, symlink rejection, file-count/size bounds, interrupted-import recovery and content hash verification. The game files must never be embedded in the APK.
+
+### Outlast: Whistleblower
+
+Steam identifies Whistleblower as DLC that **requires the Outlast base game**. The Linux DLC is a separate Steam depot, ID `238325`, associated with the Outlast app. SteamDB lists its payload under `OLGame/CookedLinuxDLC/`; the depot is approximately 2.24 GiB on disk and contains 375 files. A visible file includes `OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk`.
+
+The same Outlast Linux executable/runtime is the candidate for both profiles; the extra DLC content is data, not a second ARM64 engine. OAgin's catalogue uses that file only as a **detection hint**. The final importer must require the complete DLC tree and the base installation, not merely the one marker file. If Steam has already merged the two depots into one Outlast folder, import the combined tree once. If the user selects the DLC separately, apply a validated transactional overlay to the existing `OLGame/CookedLinuxDLC/` path without replacing base-game files.
+
+Important: the upstream Outlast Android repository does not mention Whistleblower or test its DLC activation. Its recursive `OLGame/` importer should carry `CookedLinuxDLC` when present, but that alone does not prove that the game exposes the DLC campaign on Android. Keep `launchActivationVerified=false` until the actual game menu and campaign entry are tested on device.
+
+Suggested storage model: one shared read-only game-content store for the base install plus DLC, with separate OAgin user/save/config/log directories for `outlast` and `outlast-whistleblower`. Do not duplicate the multi-gigabyte base install merely to create two profiles. JIT cache keys must remain content-addressed to the actual executable code, not to the profile name.
+
+## 6. Implementation sequence
+
+1. Preserve the explicit upstream MIT license and confirm the Mewgenics paragraph is a scope exclusion, not an Outlast code restriction. Keep the complete MIT notice with the bundle.
+2. Add a deterministic source importer for the pinned commit and SDL release; verify every archive before extraction and preserve all notices.
+3. Review the upstream clean-room JIT, ELF loader, HLE imports, GL bridge and JNI host against OAgin's Android API 29+ contract. Record unsupported imports and address-space assumptions.
+4. Create an OAgin-owned SDL Activity/JNI namespace and replace the upstream standalone launcher with an `EngineAdapter`/`OutlastActivity` host. Integrate `OaginTouchControlsView`, OAgin logging and app-private storage.
+5. Implement a shared Outlast content store and two independent launch plans: base Outlast and base + complete Whistleblower DLC. Validate x86-64 ELF headers and game-data layout; never treat filename detection as runtime readiness.
+6. Add the isolated `outlast` native builder: Rust AArch64 static JIT library, then `libSDL2.so` and `libmain.so`; verify SONAME, ELF64/AArch64, `DT_NEEDED` closure and 16 KB `PT_LOAD` alignment for each output.
+7. Publish only the Outlast engine bundle to its own Release. Update only the `outlast` run ID in the engine artifact manifest after success. The existing GZDoom, BFG, Quake 4 and other native run IDs remain untouched.
+8. Add package-stage DEX/JNI/native hash and 16 KB ZIP checks, then build the combined APK from immutable existing artifacts plus the new Outlast Release; the package job must run no engine compilers.
+9. Test on the target phone: base Outlast first, then Whistleblower. Check GLES 3.2 support, renderer/shaders, Wwise audio, touch, gamepad, keyboard, pause/resume, storage, saves, long sessions and campaign activation. Keep device smoke flags false until the title screen and real gameplay are confirmed.
+
+## 7. Current validation
+
+- [x] Pin upstream repository and immutable commit.
+- [x] Read upstream build scripts, Android manifest, importer, SDL Activity bridge, native CMake, Rust dependency lock and runtime source layout.
+- [x] Pin the missing SDL 2.32.10 source archive and official SHA-256.
+- [x] Register non-launchable Outlast and Whistleblower Game Library profiles.
+- [x] Add a dedicated, fail-closed Gradle module and source/runtime provenance manifests.
+- [x] Review the pinned upstream MIT license scope and preserve its notice; audit Cargo/SDL dependencies separately.
+- [ ] Import and namespace-relocate source/dependencies on the Linux self-hosted builder.
+- [ ] Execute the dedicated isolated Outlast ARM64 build workflow and verify native outputs.
+- [ ] Verify the complete Whistleblower DLC import and activation.
+- [ ] Build combined APK and complete target-device testing.
+
+Current state: **source-prepared / isolated native build wired, not yet built**. The manual-only builder is present on the mainline feature branch; no ARM64 runtime build or gameplay verification is claimed.
+
+
+## 8. Mainline integration wiring — 2026-12-16
+
+The implementation has been ported onto the current OAgin mainline in the dedicated branch
+`integrate/outlast-arm64-runtime-mainline`, rather than merging the older, heavily diverged preparation branch.
+
+- The `:outlast-runtime` Gradle library is registered separately and restricted to `arm64-v8a`.
+- The Game Library has separate `outlast` and `outlast-whistleblower` entries. The engine registry intentionally uses only a metadata descriptor; it is still not launchable.
+- `scripts/build_one_android_arm64.sh outlast` dispatches only to `scripts/build_outlast_android_arm64.sh`, pinned to NDK `27.3.13750724`.
+- The per-engine Actions workflow exposes Outlast as a manual-only selector. It is intentionally excluded from `all-pending` and the normal combined APK package job, so a failed Outlast build cannot rebuild or overwrite GZDoom, BFG, Quake 4 or other engines.
+- The Outlast job additionally installs SDK CMake 3.31.6 and a Rust stable toolchain with the `aarch64-linux-android` target. It publishes only a dedicated Outlast native bundle and preserves the MIT / SDL zlib notices.
+- The SDL native namespace relocator now audits extra native source roots, and the upstream SDL strip step is patched to use OAgin's host-specific NDK path rather than a hard-coded Linux prebuilt directory.
+- The native verifier records `native-bundle-verified` only after both ARM64 shared objects pass ELF, dependency, JNI, offline-network and 16 KB alignment checks.
+
+**Build gate:** this wiring is committed to the feature branch, but the isolated ARM64 build has not yet been executed. The native output, final APK, Outlast Activity/JNI adapter, app-private game-data staging and device launch tests remain pending. A successful native bundle alone will not enable Play.
+
+**Whistleblower gate:** both catalogue profiles share the Outlast runtime. Import must include the complete `OLGame/CookedLinuxDLC/` tree and the Outlast base installation. A marker file is only a detection hint. Whistleblower campaign activation must be verified separately in-game before its readiness flag can be enabled.
+
+
+### Build attempt 1 — 2026-12-16
+
+The isolated workflow's selector job succeeded and the complete project regression suite passed. The SDK installation step then failed before NDK installation or native compilation because the step read `ENGINE_ID` under Bash `set -u` without receiving that matrix variable in its `env` block. The workflow now passes both `matrix.id` and `matrix.ndk` into that step. No native compiler was started and no prior engine artifacts were modified; the next run remains an Outlast-only retry.

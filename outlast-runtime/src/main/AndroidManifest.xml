@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Source-preparation module only. No Activity, permission or native library is
+         declared until the upstream host/JNI code has been audited and relocated. -->
+    <application />
+</manifest>
