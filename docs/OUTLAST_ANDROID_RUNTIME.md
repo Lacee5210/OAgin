@@ -60,9 +60,9 @@ The upstream manifest sets `android:allowNativeHeapPointerTagging="false"`, uses
 - The module has no Activity, native library or launch adapter yet. The Library entry is intentionally catalogue-only; Play remains unavailable.
 - No upstream Java/JNI/C/C++/Rust source was copied into OAgin in this preparation pass.
 
-SDL's upstream Java classes currently use `org.libsdl.app`; native JNI exports also encode `ch.plum.outlast.OutlastActivity`. When the source licence is cleared and source import begins, relocate both the Java package and **all** JNI string/symbol references to `com.oagin.outlast.sdl` / `com.oagin.outlast`. Verify the actual compiled `libmain.so` and DEX, not merely the copied audit source. Reuse OAgin's touch-control component instead of adding a second competing launcher/touch UI.
+SDL's upstream Java classes use `org.libsdl.app`; native JNI exports also encode `ch.plum.outlast.OutlastActivity`. The pinned source-preparation step relocates the Java package and **all** JNI string/symbol references to `com.oagin.outlast.sdl` / `com.oagin.outlast`. Verify the actual compiled `libmain.so` and DEX, not merely the copied audit source. Reuse OAgin's touch-control component instead of adding a second competing launcher/touch UI.
 
-The Android module must remain independent from `dhewm3-runtime`, GZDoom and every other game engine. Build it through a dedicated `outlast` selector and publish its own immutable Release bundle. A failed Outlast build must not rebuild any existing runtime. Do not add `outlast` to the active build matrix until the license, source importer and build script are ready.
+The Android module remains independent from `dhewm3-runtime`, GZDoom and every other game engine. Build it through the dedicated manual-only `outlast` selector and publish its own immutable Release bundle. A failed Outlast build must not rebuild any existing runtime; keep it outside `all-pending`.
 
 ## 5. Game-data profiles
 
@@ -88,7 +88,7 @@ Suggested storage model: one shared read-only game-content store for the base in
 
 ## 6. Implementation sequence
 
-1. Resolve the upstream MIT/NOASSERTION/Mewgenics licence discrepancy. No source vendoring before this gate.
+1. Preserve the explicit upstream MIT license and confirm the Mewgenics paragraph is a scope exclusion, not an Outlast code restriction. Keep the complete MIT notice with the bundle.
 2. Add a deterministic source importer for the pinned commit and SDL release; verify every archive before extraction and preserve all notices.
 3. Review the upstream clean-room JIT, ELF loader, HLE imports, GL bridge and JNI host against OAgin's Android API 29+ contract. Record unsupported imports and address-space assumptions.
 4. Create an OAgin-owned SDL Activity/JNI namespace and replace the upstream standalone launcher with an `EngineAdapter`/`OutlastActivity` host. Integrate `OaginTouchControlsView`, OAgin logging and app-private storage.
@@ -105,13 +105,13 @@ Suggested storage model: one shared read-only game-content store for the base in
 - [x] Pin the missing SDL 2.32.10 source archive and official SHA-256.
 - [x] Register non-launchable Outlast and Whistleblower Game Library profiles.
 - [x] Add a dedicated, fail-closed Gradle module and source/runtime provenance manifests.
-- [ ] Resolve upstream licence metadata discrepancy before vendoring source.
+- [x] Review the pinned upstream MIT license scope and preserve its notice; audit Cargo/SDL dependencies separately.
 - [ ] Import and namespace-relocate source/dependencies on the Linux self-hosted builder.
 - [ ] Execute the dedicated isolated Outlast ARM64 build workflow and verify native outputs.
 - [ ] Verify the complete Whistleblower DLC import and activation.
 - [ ] Build combined APK and complete target-device testing.
 
-Current state: **source-prepared**. The isolated per-engine builder is being wired into the mainline CI; no ARM64 runtime build or gameplay verification is claimed.
+Current state: **source-prepared / isolated native build wired, not yet built**. The manual-only builder is present on the mainline feature branch; no ARM64 runtime build or gameplay verification is claimed.
 
 
 ## 8. Mainline integration wiring — 2026-12-16
