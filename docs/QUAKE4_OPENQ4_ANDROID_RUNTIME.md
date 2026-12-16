@@ -101,3 +101,18 @@ Until the corrected 0.5.50 package passes CI and the target-device renderer/game
 The OAgin 0.5.51 candidate uses the same successful Quake 4 native bundle from isolated run [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681). The package workflow also restores the separately verified DOOM 3 BFG native bundle from run [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672). Neither engine is recompiled during APK assembly.
 
 Quake 4 retains its dedicated SDL3 Activity, Java/JNI namespace, isolated `:quake4` process, retail-data staging and existing launch adapter. The BFG module is included only as a native library bundle; the Q3E Activity/JNI host, data staging and BFG launcher adapter remain future work. The package is a prerelease candidate and does not replace the stable APK until all combined package checks pass.
+
+
+## Quake 4 SDL3 Android host source in the OAgin repository — 2026-12-16
+
+The 12 Android Java host classes from the pinned SDL3 3.4.18 release are now present under
+`quake4-runtime/src/main/java/com/oagin/quake4/sdl/` so Gradle/JVM unit-test compilation does
+not depend on a preceding download of the 769 MB Quake 4 native Release archive.
+
+- SDL source: `libsdl-org/SDL`, ref `release-3.4.18`.
+- SDL zlib license: `third_party/licenses/SDL3-3.4.18-LICENSE.txt`.
+- All Java packages and source references are relocated to `com.oagin.quake4.sdl`.
+- The matching native SDL3 JNI prefix remains `com_oagin_quake4_sdl`.
+- The independent Quake 4 native Release continues to contain its own source hash and the same relocated Java host. During normal APK packaging, `download_engine_release_artifact.py quake4 <run-id>` restores the verified Java source alongside the seven native libraries and overlay; no Quake 4 native compiler is invoked during this restore.
+
+This is a Java host source availability/verification correction only. It does not rebuild Quake 4, alter its seven existing native libraries, modify its launch adapter, or change any other engine artifact.
