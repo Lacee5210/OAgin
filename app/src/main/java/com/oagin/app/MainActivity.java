@@ -144,6 +144,19 @@ public class MainActivity extends Activity {
     private boolean libraryCacheLoaded;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService coreExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService runtimeStatusExecutor = Executors.newSingleThreadExecutor();
+    private final Map<String, RuntimeUiStatus> engineRuntimeStatusCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile boolean runtimeStatusScanInProgress;
+    private volatile boolean runtimeStatusesLoaded;
+
+    private static final class RuntimeUiStatus {
+        final boolean ready;
+        final String summary;
+        RuntimeUiStatus(boolean ready, String summary) {
+            this.ready = ready;
+            this.summary = summary == null ? "No runtime summary is available." : summary;
+        }
+    }
     private List<CoreRelease> coreReleases = new ArrayList<>();
     private boolean coreCatalogLoading;
     private boolean coreCatalogChecked;
@@ -190,6 +203,7 @@ public class MainActivity extends Activity {
         buildShell();
         promptForOaginSharedStorageAccess();
         loadCachedLibraryOrScan(false, false);
+        requestRuntimeStatusRefresh(false);
     }
 
     @Override protected void onResume() {
@@ -469,12 +483,16 @@ public class MainActivity extends Activity {
             row.addView(badge);
             item.addView(row);
             boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+            RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
             String runtimeLabel = !engineSupportsGame
                     ? "Catalogued only · this game mode has no integrated Android launch target"
-                    : (engine.isRuntimeBundled()
+                    : (runtimeUiStatus == null
+                    ? "Checking Android runtime in the background…"
+                    : (runtimeUiStatus.ready
                     ? "Native package verified · first device launch test not yet confirmed"
-                    : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
-                    : "Engine adapter integrated · ARM64 runtime verification pending"));
+                    : (engine instanceof EngineDescriptor
+                    ? "Catalogued only · Android runtime not integrated"
+                    : "Runtime not ready · " + runtimeUiStatus.summary)));
             TextView runtime = text(runtimeLabel, 11, MUTED, false);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
@@ -875,7 +893,10 @@ public class MainActivity extends Activity {
         }
 
         GameDetectionResult gameData = detectionResults.get(game.id);
-        LaunchReadinessAnalyzer.Report report = LaunchReadinessAnalyzer.analyze(game, engine, gameData, items);
+        RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
+        boolean runtimeAvailable = engine != null && runtimeUiStatus != null && runtimeUiStatus.ready;
+        LaunchReadinessAnalyzer.Report report = LaunchReadinessAnalyzer.analyze(
+                game, engine, gameData, items, runtimeAvailable);
         int headlineColor = report.canLaunch() ? GREEN : RED;
         status.addView(text(report.headline(), 13, headlineColor, true));
         status.addView(text("Game data signature: " + (gameData == null ? "not scanned" : gameData.status.name())
@@ -3305,21 +3326,107 @@ public class MainActivity extends Activity {
                 regularFiles, directories, manualFiles.size());
     }
 
+    private RuntimeUiStatus cachedRuntimeStatus(EngineAdapter engine) {
+        if (engine == null) return null;
+        RuntimeUiStatus value = engineRuntimeStatusCache.get(engine.id());
+        if (value == null) requestRuntimeStatusRefresh(false);
+        return value;
+    }
+
+    /**
+     * Runtime readiness checks can hash native libraries and inspect APK assets.
+     * Run them once per engine on a worker; never execute them while building views.
+     */
+    private void requestRuntimeStatusRefresh(boolean force) {
+        if (runtimeStatusScanInProgress || (runtimeStatusesLoaded && !force)) return;
+        runtimeStatusScanInProgress = true;
+        runtimeStatusExecutor.execute(() -> {
+            Map<String, RuntimeUiStatus> refreshed = new java.util.LinkedHashMap<>();
+            for (EngineAdapter engine : EngineRegistry.all().values()) {
+                try {
+                    refreshed.put(engine.id(), inspectRuntimeUiStatus(engine));
+                } catch (Throwable failure) {
+                    refreshed.put(engine.id(), new RuntimeUiStatus(false,
+                            "Runtime status inspection failed: " + safeError(failure.getMessage())));
+                    OAginLogger.warn("ENGINE_RUNTIME_STATUS_FAILED",
+                            engine.id() + ": " + safeError(failure.getMessage()));
+                }
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                engineRuntimeStatusCache.clear();
+                engineRuntimeStatusCache.putAll(refreshed);
+                runtimeStatusesLoaded = true;
+                runtimeStatusScanInProgress = false;
+                OAginLogger.info("ENGINE_RUNTIME_STATUS_CACHE_READY", "engines=" + refreshed.size());
+                if ("library".equals(currentTab) || "mods".equals(currentTab)) renderTab();
+            });
+        });
+    }
+
+    private RuntimeUiStatus inspectRuntimeUiStatus(EngineAdapter engine) {
+        if (engine instanceof GzdoomRuntimeAdapter) {
+            GzdoomRuntimeStatus s = ((GzdoomRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof FteqwRuntimeAdapter) {
+            FteqwRuntimeStatus s = ((FteqwRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Xash3dRuntimeAdapter) {
+            Xash3dRuntimeStatus s = ((Xash3dRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof OpenJkRuntimeAdapter) {
+            OpenJkRuntimeStatus s = ((OpenJkRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof ChocolateDoomRuntimeAdapter) {
+            ChocolateDoomRuntimeStatus s = ((ChocolateDoomRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof UHexen2RuntimeAdapter) {
+            UHexen2RuntimeStatus s = ((UHexen2RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof SeriousSamRuntimeAdapter) {
+            SeriousSamRuntimeStatus s = ((SeriousSamRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof QuakeSpasmRuntimeAdapter) {
+            QuakeSpasmRuntimeStatus s = ((QuakeSpasmRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Ioquake3RuntimeAdapter) {
+            Ioquake3RuntimeStatus s = ((Ioquake3RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Dhewm3RuntimeAdapter) {
+            Dhewm3RuntimeStatus s = ((Dhewm3RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof YamagiRuntimeAdapter) {
+            YamagiRuntimeStatus s = ((YamagiRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Quake4RuntimeAdapter) {
+            Quake4RuntimeStatus s = ((Quake4RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof EngineDescriptor) {
+            return new RuntimeUiStatus(false, ((EngineDescriptor) engine).runtimeStatus());
+        }
+        return new RuntimeUiStatus(engine.isRuntimeBundled(),
+                "Runtime reported by the registered engine adapter.");
+    }
+
     private String runtimeStatusMessage(EngineAdapter engine) {
-        if (engine instanceof GzdoomRuntimeAdapter) return ((GzdoomRuntimeAdapter) engine).status().summary();
-        if (engine instanceof FteqwRuntimeAdapter) return ((FteqwRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Xash3dRuntimeAdapter) return ((Xash3dRuntimeAdapter) engine).status().summary();
-        if (engine instanceof OpenJkRuntimeAdapter) return ((OpenJkRuntimeAdapter) engine).status().summary();
-        if (engine instanceof ChocolateDoomRuntimeAdapter) return ((ChocolateDoomRuntimeAdapter) engine).status().summary();
-        if (engine instanceof UHexen2RuntimeAdapter) return ((UHexen2RuntimeAdapter) engine).status().summary();
-        if (engine instanceof SeriousSamRuntimeAdapter) return ((SeriousSamRuntimeAdapter) engine).status().summary();
-        if (engine instanceof QuakeSpasmRuntimeAdapter) return ((QuakeSpasmRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Ioquake3RuntimeAdapter) return ((Ioquake3RuntimeAdapter) engine).status().summary();
-        if (engine instanceof Dhewm3RuntimeAdapter) return ((Dhewm3RuntimeAdapter) engine).status().summary();
-        if (engine instanceof YamagiRuntimeAdapter) return ((YamagiRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Quake4RuntimeAdapter) return ((Quake4RuntimeAdapter) engine).status().summary();
-        if (engine instanceof EngineDescriptor) return ((EngineDescriptor) engine).runtimeStatus();
-        return "No runtime status is registered for this engine.";
+        RuntimeUiStatus status = cachedRuntimeStatus(engine);
+        return status == null ? "Runtime status is being checked in the background." : status.summary;
     }
 
     private String runtimeDiagnosticsMessage(EngineAdapter engine) {
@@ -3357,11 +3464,18 @@ public class MainActivity extends Activity {
             toast("No Android runtime is registered for this game.");
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Runtime diagnostics")
-                .setMessage(engine.displayName() + "\n\n" + runtimeDiagnosticsMessage(engine))
-                .setPositiveButton("CLOSE", null)
-                .show();
+        toast("Collecting runtime diagnostics in the background…");
+        runtimeStatusExecutor.execute(() -> {
+            String details = runtimeDiagnosticsMessage(engine);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this)
+                        .setTitle("Runtime diagnostics")
+                        .setMessage(engine.displayName() + "\n\n" + details)
+                        .setPositiveButton("CLOSE", null)
+                        .show();
+            });
+        });
     }
 
     /**
@@ -3401,7 +3515,13 @@ public class MainActivity extends Activity {
                     .setPositiveButton("CLOSE", null).show();
             return;
         }
-        if (!engine.isRuntimeBundled()) {
+        RuntimeUiStatus runtimeUiStatus = cachedRuntimeStatus(engine);
+        if (runtimeUiStatus == null) {
+            requestRuntimeStatusRefresh(false);
+            toast("Checking " + engine.displayName() + " runtime in the background. Select Launch again after the status check completes.");
+            return;
+        }
+        if (!runtimeUiStatus.ready) {
             showRuntimeDiagnostics(engine);
             return;
         }
@@ -3545,6 +3665,7 @@ public class MainActivity extends Activity {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
         executor.shutdownNow();
         coreExecutor.shutdownNow();
+        runtimeStatusExecutor.shutdownNow();
         super.onDestroy();
     }
 }
