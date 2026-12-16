@@ -110,6 +110,9 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("OAginPublicStorage.hasAccess(context)", source)
         self.assertIn("getPersistedUriPermissions()", source)
         self.assertIn('getString("manual_files", "[]")', source)
+        self.assertIn("GameCatalog.all()", source)
+        self.assertIn('String material = "v2|catalog="', source)
+        self.assertIn("game.dataPatterns", source)
 
     def test_game_library_is_loaded_from_cache_and_not_rescanned_on_every_resume(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
