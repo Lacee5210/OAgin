@@ -37,6 +37,71 @@ PYINVALIDATE
 fi
 
 bash "$ROOT/scripts/prepare_gzdoom_native_build.sh"
+
+# The importer relocates SDL Java/JNI classes into the OAgin namespace in
+# gzdoom-runtime/src/main/jni. The upstream build_native.sh compiles from
+# third_party/GZDoom-Android-2026/doom/src/main/jni instead. Previously those
+# trees diverged: Java was relocated, but the compiled libGZDM.so still contained
+# FindClass/JNI references to org.libsdl.app2012. Compile the exact relocated
+# JNI tree that is packaged by OAgin, while preserving the original upstream
+# checkout and the NDK r27 16 KB Application.mk setting.
+UPSTREAM_JNI="$SOURCE/doom/src/main/jni"
+RELOCATED_JNI="$ROOT/gzdoom-runtime/src/main/jni"
+if [[ ! -d "$UPSTREAM_JNI" || ! -d "$RELOCATED_JNI" || ! -s "$UPSTREAM_JNI/Application.mk" ]]; then
+  echo "ERROR: upstream or relocated GZDoom JNI source tree is missing." >&2
+  exit 6
+fi
+JNI_SWAP="$(mktemp -d)"
+ORIGINAL_JNI_MOVED=false
+restore_upstream_jni() {
+  if [[ "$ORIGINAL_JNI_MOVED" == "true" ]]; then
+    rm -rf "$UPSTREAM_JNI"
+    mv "$JNI_SWAP/original-jni" "$UPSTREAM_JNI"
+  fi
+  rm -rf "$JNI_SWAP"
+}
+trap restore_upstream_jni EXIT
+
+# Keep the already-patched Application.mk from prepare_gzdoom_native_build.sh.
+cp -p "$UPSTREAM_JNI/Application.mk" "$JNI_SWAP/Application.mk"
+mkdir -p "$JNI_SWAP/relocated-jni"
+cp -a "$RELOCATED_JNI/." "$JNI_SWAP/relocated-jni/"
+cp -p "$JNI_SWAP/Application.mk" "$JNI_SWAP/relocated-jni/Application.mk"
+
+python3 - "$JNI_SWAP/relocated-jni" <<'PYSDL_SOURCE'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+extensions = {
+    ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx",
+    ".m", ".mm", ".mk", ".cmake", ".txt",
+}
+legacy = (
+    "org.libsdl.app",
+    "org/libsdl/app",
+    "Java_org_libsdl_app",
+    "org_libsdl_app",
+)
+leftovers = []
+for path in sorted(root.rglob("*")):
+    if not path.is_file() or path.suffix.lower() not in extensions:
+        continue
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if any(token in text for token in legacy):
+        leftovers.append(str(path.relative_to(root)))
+if leftovers:
+    raise SystemExit(
+        "Unrelocated SDL Java/JNI namespace remains in the native build source: "
+        + ", ".join(leftovers[:20])
+    )
+print("PASS: native GZDoom source uses only the relocated OAgin SDL namespace.")
+PYSDL_SOURCE
+
+mv "$UPSTREAM_JNI" "$JNI_SWAP/original-jni"
+ORIGINAL_JNI_MOVED=true
+mv "$JNI_SWAP/relocated-jni" "$UPSTREAM_JNI"
+
 UPSTREAM_LIBS="$SOURCE/doom/src/main/libs"
 DEST="$ROOT/gzdoom-runtime/src/main/jniLibs"
 # Delete stale products before invoking upstream build so a failed or incomplete build
@@ -44,6 +109,7 @@ DEST="$ROOT/gzdoom-runtime/src/main/jniLibs"
 rm -rf "$UPSTREAM_LIBS/arm64-v8a" "$DEST"
 export ANDROID_NDK_HOME="$NDK"
 export ANDROID_NDK_ROOT="$NDK"
+echo "Building GZDoom from OAgin-relocated SDL/JNI sources."
 ( cd "$SOURCE" && ./build_native.sh )
 
 if [[ ! -d "$UPSTREAM_LIBS/arm64-v8a" ]]; then
@@ -69,4 +135,4 @@ p.write_text(json.dumps(data, indent=2) + "\n")
 PY
 fi
 
-echo "GZDoom Android native libraries copied and structurally verified. APK/device testing is still required."
+echo "GZDoom Android native libraries copied and structurally verified. The original upstream JNI checkout was restored. APK/device testing is still required."

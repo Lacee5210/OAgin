@@ -1,9 +1,16 @@
 # OAgin 0.5.60 — DOOM 3 BFG VFS-key and GZDoom SDL reference correction
 
 > **Version:** versionCode 68 / versionName 0.5.60.  
-> **Release status:** 0.5.59 was packaged and published successfully after full 13-engine ARM64, DEX/native and 16 KB APK verification. The latest device retest exposed a remaining BFG VFS-key false positive and a GZDoom SDL class-resolution error; the 0.5.60 package is pending.  
-> **Native engine inputs:** reuse DOOM 3 BFG isolated build #130, Quake 4 #120 and the other immutable engine releases. No native engine source or build configuration is changed.  
-> **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys, not host output paths. The GZDoom verifier checks DEX strings and native-library literals in addition to class/type metadata. Physical base-directory confinement and native hashes remain enforced.
+> **Release status:** 0.5.59 was packaged and published successfully after full 13-engine ARM64, DEX/native and 16 KB APK verification. The 0.5.60 package-only attempt correctly stopped before APK assembly because the restored GZDoom native library still contained the old SDL JNI namespace.  
+> **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
+> **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
+
+## 2026-12-16 — GZDoom native source synchronization correction
+
+- The 0.5.60 package workflow restored the immutable GZDoom run #49090849350 artefact and the native verifier found `org/libsdl/app2012` inside `libGZDM.so`; APK assembly was therefore correctly blocked.
+- Root cause: `import_gzdoom_runtime.sh` relocated the copied JNI tree under `gzdoom-runtime/src/main/jni`, but `build_gzdoom_native.sh` invoked upstream `third_party/GZDoom-Android-2026/build_native.sh` without feeding that relocated tree into its `doom/src/main/jni` input.
+- The native builder now uses the exact relocated JNI source tree for the compiler invocation, preserves the NDK r27 16 KB `Application.mk` setting and restores the original third-party source checkout on exit.
+- Only GZDoom is selected for an isolated rebuild; all other engine releases are retained unchanged. The next package-only workflow will use the new GZDoom run ID after it succeeds.
 
 ## 2026-12-16 — BFG VFS-key and GZDoom SDL reference correction (0.5.60)
 

@@ -27,6 +27,18 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## Newly confirmed GZDoom native-build root cause
+
+The CI log from package run `49745833395` stops in the combined native matrix step with:
+
+`ERROR: GZDoom native binaries still contain the upstream SDL Activity namespace: libGZDM.so: org/libsdl/app2012`
+
+The native library was restored from the old GZDoom isolated run `49090849350`. The package workflow correctly refused to continue; no new APK was assembled.
+
+The imported SDL Java/JNI source was relocated under `gzdoom-runtime/src/main/jni`, while the native builder compiled the separate upstream checkout at `third_party/GZDoom-Android-2026/doom/src/main/jni`. The latter was not synchronized, leaving old JNI class-name literals in `libGZDM.so`.
+
+The correction makes the single-engine GZDoom builder temporarily compile from the already-relocated JNI source tree, preserve the NDK 16 KB `Application.mk` setting, and restore the original upstream checkout on exit. Only GZDoom requires rebuilding; the other engine artefacts remain immutable.
+
 ## Changes in OAgin 0.5.60
 
 - Treat BFG resource-table names as VFS keys; do not apply host path-component restrictions to them.

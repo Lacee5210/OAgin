@@ -16,7 +16,7 @@
 
 ## Engine build policy
 
-- No native engine is rebuilt for this correction.
+- The package failure exposed one stale source-to-binary namespace handoff. Only GZDoom is rebuilt, in its isolated per-engine workflow, because its compiler had been using the unrelocated upstream JNI tree. No other engine is rebuilt.
 - DOOM 3 BFG reuses immutable isolated ARM64 build #130: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653
 - Quake 4 reuses immutable isolated ARM64 build #120: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681
 - The package-only workflow restores and verifies all existing engine assets; it does not invoke native engine compilers.
@@ -25,4 +25,5 @@
 
 - OAgin 0.5.59 passed package CI (13-engine ARM64 matrix, APK/DEX verification and 16 KB APK alignment) and was published as a stable release.
 - The new 0.5.59-debug device screenshots/log expose two remaining runtime issues; 0.5.60 source-level regression coverage addresses both.
-- The 0.5.60 package and physical-device retest remain pending until CI and the next HONOR CRT-NX1 launch confirm success.
+- DOOM 3 BFG, Quake 4 and all other engines reuse their existing verified ARM64 artefacts unchanged.
+- The 0.5.60 package and physical-device retest remain pending until the isolated GZDoom build, package CI and the next HONOR CRT-NX1 launch confirm success.

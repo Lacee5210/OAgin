@@ -24,6 +24,8 @@ The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `or
 
 ## Build integration and gates
 
+- Before invoking upstream `build_native.sh`, `scripts/build_gzdoom_native.sh` temporarily replaces the upstream JNI build input with the exact relocated tree from `gzdoom-runtime/src/main/jni`. It preserves the NDK r27 16 KB `Application.mk` patch and restores the original third-party checkout on exit. This keeps compiled `FindClass` strings, JNI registration and exported symbols aligned with the packaged Java namespace.
+- The native verifier rejects stale upstream dotted/slashed SDL class names in the final ARM64 libraries; a Java-only source relocation is not sufficient.
 - `scripts/build_gzdoom_native.sh` normalizes the complete GZDoom ARM64 library directory to `libGZDM.so` before the ELF/dependency verifier runs.
 - `scripts/build_xash3d_upstream_android.sh` normalizes extracted Xash3D ARM64 libraries to `libXSH2.so` before verification.
 - OpenJK's supplied native bundle was normalized to `libOJK2.so`; both OpenJK SP engine libraries now declare `DT_NEEDED` on `libOJK2.so`.
@@ -33,4 +35,4 @@ The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `or
 
 ## Current limitations
 
-This resolves the SDL name and Java/JNI package collision in the build design and in the available OpenJK binaries. GZDoom and Xash3D aliases/package relocation run as part of their import/build steps; their native source/binary imports have not yet been generated in this workspace. FTEQW has no SDL2 alias. Only OpenJK currently has a verified native library inventory.
+GZDoom's native compiler input and packaged Java/JNI sources now share the same relocated namespace; the native verifier independently checks the built libraries before publication. Xash3D and OpenJK retain their separate namespace procedures. FTEQW has no SDL2 alias. Device-side gameplay still requires a physical ARM64 launch test.
