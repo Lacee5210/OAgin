@@ -1,3 +1,3 @@
 engine=package
-reason=0.5.61-bfg-startup-diagnostics-gzdoom-device-tested-no-engine-rebuild
-revision=29
+reason=0.5.62-bfg-duplicate-launch-staging-guard-no-engine-rebuild
+revision=30
