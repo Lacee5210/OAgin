@@ -57,8 +57,11 @@ SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 2 -type d -iname SOUND -print -quit)"
 [[ -n "$SOUND_DIR" ]] || fail "The PC game SOUND folder is missing under $INPUT_ROOT."
 ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 [[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
+ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+"$VENV_NOT_USED" 2>/dev/null || true
 
 mkdir -p "$CACHE_ROOT" "$WORK"
+JOBS="$OAGIN_BUILD_JOBS"; [[ -n "$JOBS" ]] || JOBS=2
 clone_pin() {
   local url="$1" dir="$2" commit="$3"
   if [[ ! -d "$dir/.git" ]]; then
@@ -102,6 +105,7 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   "$VENV/bin/python" -m pip install capstone pefile unicorn keystone-engine
 fi
 PY="$VENV/bin/python"
+rm -rf "$WORK/game/SOUND"
 mkdir -p "$WORK/game/SOUND"
 cp "$SPEED_EXE" "$WORK/game/speed.exe"
 cp "$SERVER_DLL" "$WORK/game/server.dll"
@@ -113,7 +117,7 @@ find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item
 done
 
 CODEGEN_STAMP="$WORK/codegen-inputs.json"
-python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$SERVER_DLL" "$D3DX_INPUT" "$SOUND_DIR" "$PCRECOMP_BASE" <<'PY'
+python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$SERVER_DLL" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" <<'PY'
 import hashlib, json, pathlib, sys
 target = pathlib.Path(sys.argv[1])
 def digest(path):
@@ -126,8 +130,10 @@ data = {
     "speedExeSha256": sys.argv[2],
     "serverDllSha256": digest(sys.argv[3]),
     "d3dxSha256": digest(sys.argv[4]),
-    "soundBankPath": sys.argv[5],
+    "soundBankTreeSha256": sys.argv[5],
     "pcrecompBase": sys.argv[6],
+    "pcSourceCommit": sys.argv[7],
+    "nfsu2SourceCommit": sys.argv[8],
 }
 target.write_text(json.dumps(data, sort_keys=True) + "\n", encoding="utf-8")
 PY
@@ -160,7 +166,7 @@ cmake -S "$PC_SOURCE/android/app/src/main/cpp" -B "$BUILD" -G Ninja \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
   -DANDROID_NDK="$NDK" -DNFSU2_ROOT="$NFSU2" -DDXVK_SOURCE="$DXVK_PREPARED" \
   -DNFS_GUEST_LTO=ON
-cmake --build "$BUILD" --parallel "$OAGIN_BUILD_JOBS" \
+cmake --build "$BUILD" --parallel "$JOBS" \
   --target nfsmw_android nfsmw_diagnostics main_hook file_redirect_hook gsl_alloc_hook hook_impl
 
 rm -rf "$LIBS"
@@ -168,6 +174,9 @@ mkdir -p "$LIBS"
 while IFS= read -r -d '' library; do
   cp "$library" "$LIBS/$(basename "$library")"
 done < <(find "$BUILD" -type f -name '*.so' -print0)
+CXX_RUNTIME="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+[[ -s "$CXX_RUNTIME" ]] || fail "NDK libc++_shared runtime is missing: $CXX_RUNTIME"
+cp "$CXX_RUNTIME" "$LIBS/libc++_shared.so"
 python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --engine pc --native-dir "$LIBS" --manifest "$MANIFEST" \
   --ndk-version "$NDK_VERSION" --source-commit "$PC_COMMIT" \
@@ -175,6 +184,7 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "server.dll.sha256=$(sha256sum "$SERVER_DLL" | awk '{print $1}')" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
   --input "sound-bank-count.sha256=$(printf '%s' "$ABK_COUNT" | sha256sum | awk '{print $1}')" \
+  --input "sound-bank-tree.sha256=$ABK_TREE_SHA" \
   --readelf "$READELF"
 
 echo "PASS: PC NFS Most Wanted ARM64 native libraries built separately."
