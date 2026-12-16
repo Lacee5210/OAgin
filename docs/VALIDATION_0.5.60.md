@@ -27,6 +27,18 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## GZDoom-only native build and Release-publication result — run 49748572415
+
+The corrected GZDoom ARM64 source build completed successfully:
+
+- NDK/platform setup: success.
+- Native build step: success (6m13s).
+- Verified runtime archive packing: success.
+- Release creation: failed with GitHub REST HTTP 403, `Resource not accessible by integration`.
+- The API did not create tag `oagin-engine-gzdoom-49748572415`; no Release asset was published. The 0.5.60 APK package job remained unstarted/skipped.
+
+The archived runtime was produced in the job's temporary directory, but the old workflow did not upload it as a durable Actions artifact before publication. The pipeline is now split into build, artifact persistence and a separately retryable Release publisher. On a future run, a Release permission failure will not trigger another native compile when the failed publisher job is retried.
+
 ## Second isolated GZDoom build attempt — SDL2_OpenTouch app2012 macro
 
 The GZDoom-only run `49747603101` completed checkout, LFS materialization, host setup, NDK r27 installation and the project regression suite. It then stopped before native compilation at the added source preflight:

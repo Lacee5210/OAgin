@@ -124,6 +124,9 @@ jobs:
       matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: write
     env:
       OAGIN_BUILD_JOBS: 2
       CMAKE_BUILD_PARALLEL_LEVEL: 2
@@ -327,10 +330,76 @@ jobs:
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
+      - name: Persist verified native engine archive for independent Release publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-native-${{ matrix.id }}-${{ github.run_id }}
+          path: |
+            ${{ steps.engine_asset.outputs.archive }}
+            ${{ steps.engine_asset.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-engine-release:
+    name: Publish ${{ matrix.id }} native engine Release
+    needs: [select-engines, build-engine]
+    if: ${{ always() && needs.select-engines.result == 'success' && needs.select-engines.outputs.matrix != '{"include":[]}' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download the already-built native engine archive
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-native-${{ matrix.id }}-${{ github.run_id }}
+          path: native-engine-assets
+
+      - name: Verify persisted native engine archive and checksum
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import os
+          import tarfile
+
+          root = Path("native-engine-assets")
+          name = f"OAgin-ARM64-{os.environ['ENGINE_ID']}-{os.environ['RUN_ID']}.tar.gz"
+          archive = root / name
+          checksum = root / (name + ".sha256")
+          if not archive.is_file() or archive.stat().st_size <= 0:
+              raise SystemExit(f"Verified native archive is missing: {archive}")
+          if not checksum.is_file():
+              raise SystemExit(f"Native archive checksum is missing: {checksum}")
+          fields = checksum.read_text(encoding="utf-8").split()
+          if not fields or fields[0].lower() != hashlib.sha256(archive.read_bytes()).hexdigest():
+              raise SystemExit("Persisted native engine archive SHA-256 does not match.")
+          with tarfile.open(archive, "r:gz") as bundle:
+              members = bundle.getmembers()
+              if not members:
+                  raise SystemExit("Native engine archive is empty.")
+              for member in members:
+                  path = Path(member.name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path inside native engine archive: {member.name}")
+          print(f"PASS: {name} and SHA-256 verified ({archive.stat().st_size} bytes).")
+          PY
+
       - name: Publish independently verifiable native engine Release asset
-        if: ${{ success() && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main') }}
+        if: ${{ matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           tag_name: oagin-engine-${{ matrix.id }}-${{ github.run_id }}
           name: OAgin native engine ${{ matrix.id }} (run ${{ github.run_id }})
           body: |
@@ -345,13 +414,13 @@ jobs:
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            ${{ steps.engine_asset.outputs.archive }}
-            ${{ steps.engine_asset.outputs.archive }}.sha256
+            native-engine-assets/OAgin-ARM64-${{ matrix.id }}-${{ github.run_id }}.tar.gz
+            native-engine-assets/OAgin-ARM64-${{ matrix.id }}-${{ github.run_id }}.tar.gz.sha256
 
   package-arm64-apk:
     name: Assemble and verify combined ARM64 APK
-    needs: [select-engines, build-engine]
-    if: ${{ needs.select-engines.outputs.package == 'true' && needs.build-engine.result == 'success' }}
+    needs: [select-engines, build-engine, publish-engine-release]
+    if: ${{ needs.select-engines.outputs.package == 'true' && needs.build-engine.result == 'success' && needs.publish-engine-release.result == 'success' }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 90
     steps:

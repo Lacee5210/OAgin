@@ -15,6 +15,20 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         self.assertIn('selected = []', engine)
         self.assertIn('package = "false"', engine)
 
+    def test_engine_release_publishing_is_separate_and_retryable_without_rebuilding(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        build = workflow.split("\n  build-engine:\n", 1)[1].split("\n  publish-engine-release:\n", 1)[0]
+        publish = workflow.split("\n  publish-engine-release:\n", 1)[1].split("\n  package-arm64-apk:\n", 1)[0]
+        self.assertIn("uses: actions/upload-artifact@v4", build)
+        self.assertIn("OAgin-native-${{ matrix.id }}-${{ github.run_id }}", build)
+        self.assertNotIn("softprops/action-gh-release", build)
+        self.assertIn("needs: [select-engines, build-engine]", publish)
+        self.assertIn("uses: actions/download-artifact@v4", publish)
+        self.assertIn("permissions:\n      contents: write\n      actions: read", publish)
+        self.assertIn("secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN", publish)
+        self.assertIn("softprops/action-gh-release@v2", publish)
+        self.assertIn("needs.publish-engine-release.result == 'success'", workflow)
+
     def test_gzdoom_import_defers_prebuilt_verification_until_rebuild(self):
         importer = (ROOT / "scripts/import_gzdoom_runtime.sh").read_text(encoding="utf-8")
         builder = (ROOT / "scripts/build_gzdoom_native.sh").read_text(encoding="utf-8")
