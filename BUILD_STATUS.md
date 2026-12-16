@@ -1,9 +1,17 @@
 # OAgin 0.5.62 — BFG duplicate-launch staging guard
 
 > **Candidate:** versionCode 70 / versionName 0.5.62 (package-only Java/app correction; CI pending).  
-> **Latest stable recorded before this candidate:** OAgin 0.5.60 at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60. Do not treat 0.5.62 as released until the package-only workflow completes and publishes it.  
+> **Latest stable:** OAgin 0.5.61 at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.61. Do not treat 0.5.62 as released until its package-only workflow completes and publishes it.  
 > **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.  
 > **Current source state:** GZDoom remains user-confirmed working in 0.5.60 on HONOR CRT-NX1 / Android 15 (API 35). The new 0.5.61 device log shows BFG fails before native startup because the staged base/_common.resources disappears before the Activity can use it. Two launch requests against one reusable game-incoming directory indicate a duplicate-launch staging race. OAgin 0.5.62 adds a main-process guard and regression coverage; BFG remains device-unverified.
+
+## 2026-12-16 — OAgin 0.5.61 stable APK published
+
+- Package workflow [49765062449](https://github.com/Lacee5210/OAgin/actions/runs/49765062449) completed successfully, including artifact selection, the complete 13-runtime ARM64 matrix, SHA-256 provenance, Gradle/DEX/APK checks and 16 KB alignment.
+- Published stable Release: [v0.5.61](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.61).
+- APK: `OAgin-v0.5.61-Android-ARM64-debug.apk`, 1,004,617,851 bytes; SHA-256 `3ba5d3c976a57db8fe1fcba562c8d010b733465f8ed830da8c1659889025a985`.
+- The package restored all 12 immutable engine bundles and did not rebuild any native engine. GZDoom #49753493713, BFG #130 and Quake 4 #120 remained unchanged.
+- The 0.5.61 device log subsequently exposed the BFG duplicate-launch staging race documented above; it does not invalidate the APK's package/ELF/DEX checks, but BFG is still not device-playable.
 
 ## 2026-12-16 — 0.5.62 candidate: prevent duplicate BFG staging
 
@@ -14,7 +22,7 @@
 - This is a Java-side launch/staging correction only. The package workflow must restore existing per-engine Releases. Do not rebuild GZDoom, BFG, Quake 4 or any other engine.
 - BFG remains **not device-validated**. The next test must show a successful Activity data check and then proceed to BFG_GAME_DATA_READY, Surface creation, Q3EJNI.init, renderer/menu, audio and game-state events before being considered playable.
 
-## 2026-12-16 — 0.5.61 candidate: GZDoom tested working; BFG startup diagnostics
+## 2026-12-16 — 0.5.61 stable release: GZDoom tested working; BFG startup diagnostics
 
 - GZDoom is now recorded as **device-tested working** on the user's HONOR CRT-NX1, Android 15/API 35, with the published OAgin 0.5.60 APK. The attached `oagin.log` confirms the relocated SDL Activity preflight and repeated engine hand-offs; the working-game result is user-confirmed. Its immutable native artifact remains run [49753493713](https://github.com/Lacee5210/OAgin/actions/runs/49753493713), Release [oagin-engine-gzdoom-49753493713](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-gzdoom-49753493713). No GZDoom rebuild is required.
 - The 0.5.60 BFG log confirms the previous VFS validator failure is gone. BFG stages 394 files / 8,107,693,409 bytes, recognizes the 80,383,351-byte `_common.resources`, creates its isolated Activity, registers 37 callback methods, receives a valid Surface and reports `Q3EJNI.init(ready=true)` plus a non-zero native thread handle.
