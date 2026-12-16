@@ -28,8 +28,9 @@ import java.util.zip.GZIPOutputStream;
 /** Durable cache of scanned file entries and detected game profiles. */
 public final class GameLibraryCache {
     private static final String CACHE_NAME = "game-library-index-v1.json.gz";
-    private static final int MAX_CACHE_BYTES = 64 * 1024 * 1024;
-    private static final int MAX_ENTRIES = 50000;
+    private static final int MAX_CACHE_BYTES = 128 * 1024 * 1024;
+    // The public OAgin folder and one SAF tree can each contribute up to 50,000 entries.
+    private static final int MAX_ENTRIES = 110000;
 
     private GameLibraryCache() { }
 
@@ -177,6 +178,9 @@ public final class GameLibraryCache {
             try (FileOutputStream file = new FileOutputStream(temporary, false);
                  GZIPOutputStream gzip = new GZIPOutputStream(new BufferedOutputStream(file))) {
                 byte[] json = root.toString().getBytes(StandardCharsets.UTF_8);
+                if (json.length > MAX_CACHE_BYTES) {
+                    throw new IOException("Game library cache exceeds the expanded size limit.");
+                }
                 gzip.write(json);
                 gzip.finish();
                 gzip.flush();
