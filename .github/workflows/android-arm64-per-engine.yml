@@ -158,6 +158,7 @@ jobs:
           clean: ${{ matrix.id != 'doom3bfg' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
+        if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'
         shell: bash
         run: |
           set -euo pipefail
