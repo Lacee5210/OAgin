@@ -73,6 +73,9 @@ public final class EngineCoreInstaller {
                     MAX_ARCHIVE_BYTES, (done, total) -> {
                         if (listener != null) listener.onProgress("Downloading Core archive", done, total);
                     });
+            if (archive.length() != release.archiveSizeBytes) {
+                throw new IOException("Downloaded Core archive size does not match GitHub Release metadata.");
+            }
             String expectedHash = readExpectedChecksum(safeRepository, release, token);
             String actualHash = sha256(archive);
             if (!expectedHash.equalsIgnoreCase(actualHash)) {
@@ -251,9 +254,12 @@ public final class EngineCoreInstaller {
         Map<String, List<File>> found = new HashMap<>();
         collectLibraries(payload, found, 0);
         Map<String, File> result = new LinkedHashMap<>();
+        Set<String> uniqueNames = new HashSet<>();
         for (int i = 0; i < names.length(); i++) {
             String name = names.optString(i, "");
-            if (!name.matches("lib[A-Za-z0-9_.+-]+\\.so")) throw new IOException("Unsafe native library name: " + name);
+            if (!name.matches("lib[A-Za-z0-9_.+-]+\\.so") || !uniqueNames.add(name)) {
+                throw new IOException("Unsafe or duplicate native library name: " + name);
+            }
             List<File> matches = found.get(name);
             if (matches == null || matches.isEmpty()) throw new IOException("Core package is missing " + name);
             if (matches.size() > 1) {
