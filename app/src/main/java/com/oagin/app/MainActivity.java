@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
     private boolean coreCatalogChecked;
     private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
     private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
     private StorageRepository storage;
