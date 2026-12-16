@@ -147,6 +147,15 @@ class ModularEngineCoresTests(unittest.TestCase):
         )[0]
         self.assertIn("cachedRuntimeStatus(engine)", launch)
         self.assertNotIn("engine.isRuntimeBundled()", launch)
+        details = main.split("private void showGameDetails", 1)[1].split(
+            "private void ", 1
+        )[0]
+        self.assertIn("cachedRuntimeStatus(engine)", details)
+        self.assertNotIn("engine.isRuntimeBundled()", details)
+        diagnostics = main.split("private void showRuntimeDiagnostics", 1)[1].split(
+            "private void ", 1
+        )[0]
+        self.assertIn("runtimeStatusExecutor.execute", diagnostics)
         analyzer = self.read("app/src/main/java/com/oagin/app/mods/LaunchReadinessAnalyzer.java")
         self.assertIn("boolean runtimeAvailable)", analyzer)
 
