@@ -17,13 +17,15 @@ CACHE="$CACHE_ROOT/nfsmw-xbox"
 SOURCE="$CACHE/source"
 LIBS="$CACHE/native-libs/arm64-v8a"
 MANIFEST="$CACHE/oagin-nfsmw-xbox-arm64.json"
-READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -f "$XBE" ]] || fail "Original Xbox Black Edition default.xbe is missing: $XBE"
 [[ -d "$SDK" ]] || fail "Android SDK is missing. Set ANDROID_SDK_ROOT."
 [[ -f "$NDK/source.properties" ]] || fail "Android NDK r28c is missing: $NDK"
-[[ -x "$READELF" ]] || fail "NDK llvm-readelf is missing: $READELF"
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
+READELF="$OAGIN_NDK_READELF"
 for tool in git cmake ninja clang clang++ java python3 sha1sum sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required tool is missing: $tool"
 done
