@@ -68,3 +68,21 @@ These scripts create and verify ARM64 native libraries; they do **not** yet regi
 - The PC upstream builds libnfsmw_android.so, diagnostics and driver-hook libraries; OAgin still needs its own NativeActivity/Surface lifecycle, JNI bridge, game-data staging and input/control adapter.
 
 Keep both runtimes out of the playable game library until those host adapters, package inventories, renderer/audio/input lifecycle and real-device gameplay checks have passed. CI ELF validation must not set androidDeviceSmokeTested=true or mark either edition playable.
+
+
+## Owner-supplied PC input inspection — 2026-12-16
+
+The following files were uploaded for inspection in the development conversation. They were checked locally; no commercial game binary or configuration file was committed, placed in Git LFS, or uploaded to a public Actions artifact/Release.
+
+| Uploaded file | Inspection result | PC builder status |
+|---|---|---|
+| `speed.exe` | x86 PE32; SHA-256 `80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c` | Exact supported executable hash; accepted by the input identity check. |
+| `server.dll` | x86 PE32; SHA-256 `c4fdd0e9e779be7f4be7728b03339eda4fd27248ceb9d2c640403b8fc90587ff` | Meets the builder's x86 PE32 architecture check. |
+| `d3d9.dll` | x86 PE32; SHA-256 `ffa6ccbf0477825fb94f954a1f1669c75ccafaa9a86ded8c1ccb8531edaf56eb` | Does **not** satisfy the required `d3dx9_26.dll` input; the builder prepares this separate module for code generation. Do not rename or substitute it based only on the shared DirectX 9 naming. |
+| `server.cfg` | Text configuration file; SHA-256 `b91b1c448d189db45437a165dc41a1511057a0525b8ad31780b9c5ff75b44a7c` | Not consumed by the current PC ARM64 build script. |
+
+**Remaining PC inputs:** the correct x86 PE32 `d3dx9_26.dll` and at least one EA AEMS `.abk` sound bank under the game's `SOUND/` directory. The PC builder fails before code generation when either input is absent.
+
+**Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
+
+**Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
