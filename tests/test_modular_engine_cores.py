@@ -139,6 +139,27 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("storage.scanSavedTree()", scan)
         self.assertIn("JediGameDataInspector.inspect(null, files)", scan)
 
+    def test_quake4_sdl3_java_host_sources_are_pinned_and_namespace_isolated(self):
+        root = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+        expected = {
+            "HIDDevice.java", "HIDDeviceBLESteamController.java", "HIDDeviceManager.java",
+            "HIDDeviceUSB.java", "SDL.java", "SDLActivity.java", "SDLAudioManager.java",
+            "SDLControllerManager.java", "SDLDummyEdit.java", "SDLInputConnection.java",
+            "SDLSensorManager.java", "SDLSurface.java",
+        }
+        actual = {item.name for item in root.glob("*.java")}
+        self.assertEqual(expected, actual)
+        for source in root.glob("*.java"):
+            content = source.read_text(encoding="utf-8")
+            self.assertIn("package com.oagin.quake4.sdl;", content)
+            self.assertNotIn("org.libsdl.app", content)
+            self.assertNotIn("org/libsdl/app", content)
+            self.assertNotIn("org_libsdl_app", content)
+        self.assertTrue((ROOT / "third_party/licenses/SDL3-3.4.18-LICENSE.txt").is_file())
+        license_text = self.read("third_party/licenses/SDL3-3.4.18-LICENSE.txt")
+        self.assertIn("Permission is granted to anyone", license_text)
+        self.assertIn("This notice may not be removed", license_text)
+
     def test_current_native_module_dependencies_are_not_removed_before_adapter_migration(self):
         # The Core Store is only the first step. Removing module dependencies before
         # each Activity/JNI/status adapter has migrated would break current game launch.
