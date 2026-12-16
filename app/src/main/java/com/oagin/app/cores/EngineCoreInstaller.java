@@ -265,7 +265,7 @@ public final class EngineCoreInstaller {
             if (matches.size() > 1) {
                 File preferred = null;
                 for (File file : matches) {
-                    String path = file.getPath().replace('\\\\', '/');
+                    String path = file.getPath().replace('\\', '/');
                     if (path.contains("/jniLibs/arm64-v8a/")) {
                         if (preferred != null) throw new IOException("Core package has duplicate ARM64 libraries: " + name);
                         preferred = file;
