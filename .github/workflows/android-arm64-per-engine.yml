@@ -245,6 +245,8 @@ jobs:
                 alsa-lib libpulse systemd-libs dbus ibus wayland libxkbcommon libdrm
               if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
                 sudo -n pacman -Sy --noconfirm --needed glslang spirv-tools
+              elif [[ "$ENGINE_ID" == "nfsmw-xbox" ]]; then
+                sudo -n pacman -Sy --noconfirm --needed clang
               fi
             else
               echo "Arch Linux detected; sudo is unavailable. Checking that build tools are already installed."
@@ -261,6 +263,8 @@ jobs:
                 libwayland-dev libxkbcommon-dev libdrm-dev libgbm-dev
               if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
                 sudo -n apt-get install -y --no-install-recommends glslang-tools spirv-tools
+              elif [[ "$ENGINE_ID" == "nfsmw-xbox" ]]; then
+                sudo -n apt-get install -y --no-install-recommends clang
               fi
             else
               echo "Debian/Ubuntu detected; sudo is unavailable. Checking that build tools are already installed."
@@ -271,6 +275,11 @@ jobs:
           for tool in git python3 java cmake make ninja pkg-config patchelf; do
             command -v "$tool" >/dev/null 2>&1 || { echo "Missing required host tool: $tool" >&2; exit 1; }
           done
+          if [[ "$ENGINE_ID" == "nfsmw-xbox" ]]; then
+            for tool in clang clang++; do
+              command -v "$tool" >/dev/null 2>&1 || { echo "Missing Xbox host tool: $tool" >&2; exit 1; }
+            done
+          fi
           if [[ "$ENGINE_ID" == "nfsmw-pc" ]]; then
             for tool in glslangValidator spirv-val; do
               command -v "$tool" >/dev/null 2>&1 || { echo "Missing PC DXVK tool: $tool" >&2; exit 1; }
