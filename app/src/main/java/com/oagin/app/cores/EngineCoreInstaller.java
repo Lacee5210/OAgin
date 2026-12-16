@@ -350,8 +350,13 @@ public final class EngineCoreInstaller {
     private static void writeAtomically(File destination, String text) throws IOException {
         File temporary = new File(destination.getParentFile(), destination.getName() + ".tmp");
         writeUtf8(temporary, text);
-        if (destination.exists() && !destination.delete()) throw new IOException("Could not replace active Core pointer.");
-        if (!temporary.renameTo(destination)) throw new IOException("Could not activate the installed Core.");
+        try {
+            java.nio.file.Files.move(temporary.toPath(), destination.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+            if (!temporary.renameTo(destination)) throw new IOException("Could not activate the installed Core.", unsupported);
+        }
     }
 
     private static String sha256(File file) throws Exception {
@@ -457,6 +462,7 @@ public final class EngineCoreInstaller {
         private static File safeTarget(File destination, String root, String name) throws IOException {
             if (name.startsWith("/") || name.startsWith("\\") || name.indexOf('\\') >= 0
                     || name.matches("^[A-Za-z]:.*")) throw new IOException("Core archive contains an absolute path.");
+            while (name.endsWith("/")) name = name.substring(0, name.length() - 1);
             String[] parts = name.split("/");
             for (String part : parts) {
                 if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
