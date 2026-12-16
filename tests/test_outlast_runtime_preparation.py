@@ -137,6 +137,9 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn('"id": "outlast"', workflow)
         self.assertIn('"ndk": "27.3.13750724"', workflow)
         self.assertIn("'cmake;3.31.6'", workflow)
+        sdk_step = workflow.split("Install only this engine's Android NDK", 1)[1].split("Set up isolated Rust/JIT toolchain", 1)[0]
+        self.assertIn("ENGINE_ID: ${{ matrix.id }}", sdk_step)
+        self.assertIn("ENGINE_NDK: ${{ matrix.ndk }}", sdk_step)
         self.assertIn("Set up isolated Rust/JIT toolchain for Outlast", workflow)
         self.assertIn('if [[ "$ENGINE_ID" == "outlast" ]]', workflow)
         engines_section = workflow.split("engines = [", 1)[1].split("private_nfsmw = [", 1)[0]
