@@ -1,3 +1,16 @@
+## 2026-12-16 — Modular Engine Core Store and persistent game-library index
+
+- Added a dedicated Core Store branch: `feature/modular-engine-cores-library-scan-cache`.
+- Added GitHub Release discovery for independently versioned ARM64 engine bundles using the existing `oagin-engine-<id>-<build>` tags and archive/checksum naming convention.
+- Added an in-app Cores tab with repository configuration, optional read-only private GitHub token, download/update controls and background progress.
+- GitHub tokens are stored encrypted with an AES-GCM key held by Android Keystore. Core asset URLs are restricted to the configured repository's HTTPS Release-asset API; the token is not forwarded to the signed object-storage redirect.
+- Added a transactional Core installer with archive SHA-256 verification, bounded TAR extraction, path traversal/link/device rejection, runtime manifest checks, ELF64/AArch64 validation, 16 KB PT_LOAD alignment checks, native-library hashes and dependency ordering. Active Core version changes use an atomic pointer update and preserve the previous version.
+- Added a process loader that re-verifies installed library hashes and refuses to replace already-loaded native SONAMEs in-process. OAgin must restart to activate a Core update when the old native library is already loaded.
+- Added a compressed persistent game-library index. Startup restores the cached metadata on a background executor; onResume no longer starts a full recursive scan. Explicit **SCAN LIBRARY** forces a refresh. Permission, SAF tree/read-grant and manual-file selection changes invalidate the cache; external file-manager changes require the explicit scan action.
+- Added Android INTERNET permission and source-contract/JUnit regression tests.
+- **Migration status:** the Core Store infrastructure and app-private Core installation are implemented on this branch. Existing engine Gradle modules remain linked into the APK, and the Core loader is not yet wired into the engine adapters. The base APK has not yet become smaller, and a downloaded Core does not yet make its game launchable. Migrate each existing engine one at a time, validate its Activity/JNI and touch/audio/lifecycle behavior, then remove that engine's native bundle from the APK. A stable Core Host ABI is required before a completely new engine can be added without an OAgin APK update.
+- **Verification status:** source-level regression tests are added; GitHub Actions/Gradle and target-device validation remain pending on this feature branch.
+
 # OAgin 0.5.66 — DOOM 3 BFG correction and NFS MW ARM64 build preparation
 
 > **Candidate:** versionCode 74 / versionName 0.5.66 (package-only BFG launcher correction; target-device verification pending).
