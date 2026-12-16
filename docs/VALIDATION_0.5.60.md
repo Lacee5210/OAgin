@@ -27,6 +27,14 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## Runner-workspace publisher regression correction — 2026-12-16
+
+The first test run for the split native build/Release publisher found that the older BFG build contract still expected the Release action inside `build-engine`, and asserted that Actions artifact actions were absent from the entire workflow. The APK workflow legitimately uses a separate short-lived artifact upload; the no-quota requirement applies only to native runtime hand-off.
+
+The BFG and shared packaging tests now scope that rule to `build-engine` and `publish-engine-release`. Python regression run `49752806050` passed with **382 tests, 2 skipped**. The package workflow now also accepts the optional `OAGIN_RELEASE_TOKEN` for artifact validation/download and final APK Release publishing, falling back to `GITHUB_TOKEN`.
+
+The isolated marker is incremented to revision 27 with `engine=gzdoom`, so the next native workflow selects only GZDoom.
+
 ## GZDoom-only native build and Release-publication result — run 49748572415
 
 The corrected GZDoom ARM64 source build completed successfully:
@@ -37,7 +45,7 @@ The corrected GZDoom ARM64 source build completed successfully:
 - Release creation: failed with GitHub REST HTTP 403, `Resource not accessible by integration`.
 - The API did not create tag `oagin-engine-gzdoom-49748572415`; no Release asset was published. The 0.5.60 APK package job remained unstarted/skipped.
 
-The archived runtime was produced in the job's temporary directory, but the old workflow did not retain it outside that job. The pipeline is now split into build, persistent self-hosted runner storage and a separately retryable Release publisher. No GitHub Actions artifact storage quota is used. On a future run, a Release permission failure will not trigger another native compile when the failed publisher job is retried.
+The earlier workflow left the archive only in a temporary job directory. The revised pipeline retains it in a run-specific folder under the self-hosted runner's `RUNNER_WORKSPACE`, then verifies the checksum and runner identity in a separate publisher job. A failed Release publication can be retried without rebuilding the engine and without using Actions artifact storage quota.
 
 ## Second isolated GZDoom build attempt — SDL2_OpenTouch app2012 macro
 

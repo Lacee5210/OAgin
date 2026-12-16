@@ -5,6 +5,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativePackagingOrchestrationTests(unittest.TestCase):
+    def test_native_and_apk_release_jobs_accept_the_same_optional_release_token(self):
+        per_engine = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        package = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        self.assertIn("secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN", per_engine)
+        self.assertIn("secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN", package)
+        self.assertIn("GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}", package)
+
     def test_package_workflow_waits_for_an_explicit_engine_artifact_handoff(self):
         package = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         engine = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")

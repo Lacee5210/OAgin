@@ -5,6 +5,14 @@
 > **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
 > **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
 
+## 2026-12-16 — Release hand-off regression and package-token alignment
+
+- The first runner-workspace Release hand-off commit stopped before native compilation because the BFG project test still expected Release publishing inside the build job and incorrectly rejected any Actions artifact use across the whole workflow. The APK job's separate short-lived upload remains allowed; the no-quota requirement applies only to native runtime hand-off.
+- Updated both the general packaging test and the older BFG build contract to scope the no-artifact quota rule to the engine build and native Release publisher jobs.
+- Python regression run `49752806050` passed: 382 tests, 2 skipped.
+- Updated the package workflow to use `OAGIN_RELEASE_TOKEN` (falling back to `GITHUB_TOKEN`) for artifact-manifest validation, engine Release downloads and APK Release publication. The token must have repository Contents: write and Actions: read permissions if the default workflow token is blocked by repository/organization policy.
+- Bumped the isolated engine marker to revision 27 with `engine=gzdoom`; only GZDoom is selected for the next native build. No other engine is rebuilt.
+
 ## 2026-12-16 — GZDoom ARM64 build succeeded; Release publication denied
 
 - GZDoom-only run `49748572415`: Android NDK setup succeeded, `Build exactly one native engine` succeeded in 6m13s, and `Pack verified native runtime for durable Release storage` succeeded.

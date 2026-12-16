@@ -26,6 +26,6 @@
 - OAgin 0.5.59 passed package CI (13-engine ARM64 matrix, APK/DEX verification and 16 KB APK alignment) and was published as a stable release.
 - The new 0.5.59-debug device screenshots/log expose two remaining runtime issues; 0.5.60 source-level regression coverage addresses both.
 - DOOM 3 BFG, Quake 4 and all other engines reuse their existing verified ARM64 artefacts unchanged.
-- GZDoom ARM64 compilation succeeded in run `49748572415`, but GitHub denied Release creation with HTTP 403 before an asset was published. The native build/package workflow now saves each engine archive as an Actions artifact and publishes from a separate retryable job.
-- If the workflow's `GITHUB_TOKEN` remains restricted by repository or organization policy, set the optional `OAGIN_RELEASE_TOKEN` Actions secret to a token with Contents: write.
+- GZDoom ARM64 compilation succeeded in run `49748572415`, but GitHub denied Release creation with HTTP 403 before an asset was published. The native build workflow now retains the engine archive in the self-hosted runner workspace and publishes from a separate retryable job; no Actions artifact quota is used for native archives.
+- If the workflow's `GITHUB_TOKEN` remains restricted by repository or organization policy, set the optional `OAGIN_RELEASE_TOKEN` Actions secret to a token with Contents: write and Actions: read.
 - The 0.5.60 package and physical-device retest remain pending until the GZDoom Release, package CI and the next HONOR CRT-NX1 launch confirm success. The per-engine workflow retains native archives in the self-hosted runner workspace and separates Release publishing from compilation, without using the Actions artifact quota.

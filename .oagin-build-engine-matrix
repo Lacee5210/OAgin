@@ -1,3 +1,3 @@
 engine=gzdoom
-reason=retry-gzdoom-with-persistent-runner-archive-and-separate-release-job
-revision=26
+reason=retry-gzdoom-with-persistent-runner-archive-separate-release-job-regression-fix-and-shared-release-token
+revision=27
