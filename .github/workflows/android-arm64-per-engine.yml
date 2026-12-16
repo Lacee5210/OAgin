@@ -306,6 +306,7 @@ jobs:
       - name: Install only this engine's Android NDK and required SDK platforms
         shell: bash
         env:
+          ENGINE_ID: ${{ matrix.id }}
           ENGINE_NDK: ${{ matrix.ndk }}
         run: |
           set -euxo pipefail
