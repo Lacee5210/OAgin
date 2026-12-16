@@ -218,7 +218,7 @@ public final class EngineCoreInstaller {
         if (manifest.optBoolean("commercialGameDataBundled", false)) {
             throw new IOException("Core package contains a prohibited commercial game-data flag.");
         }
-        String runtimeId = manifest.optString("engineId", manifest.optString("engine", ""));
+        String runtimeId = manifest.optString("engineId", "");
         if (!runtimeId.isEmpty() && !runtimeId.equals(release.engineId)) {
             throw new IOException("Core archive engine ID does not match its GitHub Release tag.");
         }
@@ -323,7 +323,58 @@ public final class EngineCoreInstaller {
             if (elfClass != 2 || data != 1 || machine != 183) {
                 throw new IOException("Native library is not ELF64 little-endian AArch64: " + file.getName());
             }
+
+            input.seek(32);
+            long programHeaderOffset = readLongLE(input);
+            input.seek(54);
+            int programHeaderSize = readShortLE(input);
+            int programHeaderCount = readShortLE(input);
+            if (programHeaderSize < 56 || programHeaderCount <= 0 || programHeaderCount > 4096
+                    || programHeaderOffset < 64
+                    || programHeaderOffset > input.length()
+                    || (long) programHeaderCount * programHeaderSize > input.length() - programHeaderOffset) {
+                throw new IOException("Native library has an invalid ELF program-header table: " + file.getName());
+            }
+
+            int loadSegments = 0;
+            for (int i = 0; i < programHeaderCount; i++) {
+                input.seek(programHeaderOffset + (long) i * programHeaderSize);
+                long type = readIntLE(input);
+                if (type != 1) continue; // PT_LOAD
+                input.skipBytes(4);
+                long offset = readLongLE(input);
+                long virtualAddress = readLongLE(input);
+                input.skipBytes(8);
+                long fileSize = readLongLE(input);
+                input.skipBytes(8);
+                long alignment = readLongLE(input);
+                if (offset < 0 || fileSize < 0 || offset > input.length()
+                        || fileSize > input.length() - offset) {
+                    throw new IOException("Native library PT_LOAD segment exceeds the file: " + file.getName());
+                }
+                if (alignment < 0x4000L || alignment % 0x4000L != 0
+                        || offset % 0x4000L != virtualAddress % 0x4000L) {
+                    throw new IOException("Native library does not meet 16 KB PT_LOAD alignment: " + file.getName());
+                }
+                loadSegments++;
+            }
+            if (loadSegments == 0) throw new IOException("Native library contains no PT_LOAD segment: " + file.getName());
         }
+    }
+
+    private static int readShortLE(RandomAccessFile input) throws IOException {
+        return input.readUnsignedByte() | (input.readUnsignedByte() << 8);
+    }
+
+    private static long readIntLE(RandomAccessFile input) throws IOException {
+        return input.readUnsignedByte() | ((long) input.readUnsignedByte() << 8)
+                | ((long) input.readUnsignedByte() << 16) | ((long) input.readUnsignedByte() << 24);
+    }
+
+    private static long readLongLE(RandomAccessFile input) throws IOException {
+        long value = 0;
+        for (int i = 0; i < 8; i++) value |= (long) input.readUnsignedByte() << (8 * i);
+        return value;
     }
 
     private static String readUtf8(File file, long maxBytes) throws IOException {
