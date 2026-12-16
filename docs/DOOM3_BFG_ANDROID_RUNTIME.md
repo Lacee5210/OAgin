@@ -2,6 +2,14 @@
 
 ## Status
 
+## 0.5.61 device-log follow-up — duplicate launch clears the shared staging tree
+
+The latest HONOR CRT-NX1 / Android 15 log shows a pre-native failure: the BFG Activity finds no readable `game-incoming/base/_common.resources`. The app records two BFG launch requests for the same profile, a completed 394-file stage, an Activity hand-off and then a second stage of that same profile.
+
+The launcher was reusing one persistent `game-incoming` directory and called `clearStagingSubdirectory(..., "game-incoming")` for every request. Because the executor serializes requests, a second Play tap can be queued during the first request's resource inspection/Activity hand-off. The queued request can then clear the exact tree the newly started Activity is opening. This log sequence strongly indicates that shared-path race; it contains no evidence of a BFG native startup attempt in this run.
+
+OAgin 0.5.62 adds a main-Activity boolean launch guard before submitting BFG work to the single-thread executor. A second request is rejected and logged as `BFG_DUPLICATE_LAUNCH_IGNORED` while the first attempt is preparing/staging/handoffing the profile. The flag is reset on the main-thread completion callback. A source-contract regression test verifies that the guard is before the executor call. The native engine remains immutable Release #130; this correction does not rebuild BFG or GZDoom.
+
 ## Latest device finding — OAgin 0.5.60 / 2026-12-16
 
 The 0.5.60 log shows that BFG now gets past the old resource-path rejection and reaches the native thread on the HONOR CRT-NX1 (Android 15/API 35). It stages all 394 files (8,107,693,409 bytes), validates `base/_common.resources` (80,383,351 bytes), creates the OAgin BFG Activity, registers 37 JNI callback methods, completes Q3E pre-init, receives a valid 2388x1080 Surface, returns `ready=true` from native initialization and receives a non-zero native thread handle. Q3E stdout then emits only the library load, game-data path, native-event-queue and pthread startup lines. The log contains no renderer/GLES-ready, menu/game-state, audio-init, native backtrace, explicit BFG failure or Activity-destroy event after that point. It therefore proves native thread creation, **not** successful game rendering or launch.
