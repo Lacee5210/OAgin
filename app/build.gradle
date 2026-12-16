@@ -76,6 +76,8 @@ dependencies {
     implementation project(':quake4-runtime')
     // Isolated BFG ARM64 runtime, OAgin Activity/JNI host and native diagnostics.
     implementation project(':doom3bfg-runtime')
+    // Outlast uses an isolated ARM64 compatibility-runtime module; it remains non-launchable until the host adapter is integrated.
+    implementation project(':outlast-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
