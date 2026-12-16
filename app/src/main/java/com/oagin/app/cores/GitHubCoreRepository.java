@@ -140,6 +140,17 @@ public final class GitHubCoreRepository {
         HttpURLConnection connection = open(url, token, accept);
         try {
             int code = connection.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_SEE_OTHER) {
+                String location = connection.getHeaderField("Location");
+                connection.disconnect();
+                if (location == null || location.trim().isEmpty()) throw new IOException("GitHub asset redirect has no destination.");
+                URL redirect = new URL(location);
+                if (!"https".equalsIgnoreCase(redirect.getProtocol())) throw new IOException("Refusing a non-HTTPS GitHub asset redirect.");
+                // The redirect is a short-lived signed asset URL; do not forward the user's token.
+                connection = open(redirect, null, accept);
+                code = connection.getResponseCode();
+            }
             if (code != HttpURLConnection.HTTP_OK) throw httpError(connection, code);
             long expected = connection.getContentLengthLong();
             if (expected > maxBytes) throw new IOException("GitHub response exceeds the metadata size limit.");
