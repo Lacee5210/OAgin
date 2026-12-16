@@ -54,7 +54,11 @@ Before launch, OAgin copies all 22 required archives and all discovered optional
 
 The primary data file is q4base/pak001.pk4. The launch plan checks the canonical paths, file readability and ZIP/PK4 central directories for all staged archives, rejects unsafe archive entry names, and refuses partial or duplicate package sets. A hard limit of 128 q4base PK4 archives prevents unbounded input. Saves, configuration and logs are stored separately under the profile's user-data directory. The native log path is user-data/logs/openq4.log.
 
-The upstream redistributable runtime overlay (baseoq4) and upstream license notices are packaged separately from the commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. On first launch the runtime extracts the overlay to app-private storage and re-verifies every file; corrupted or missing files are repaired from the packaged asset copy.
+The upstream redistributable runtime overlay (`baseoq4`) and upstream license notices are packaged separately from commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. On first launch the runtime extracts the overlay to app-private storage and re-verifies every file; corrupted or missing files are repaired from the packaged asset copy.
+
+For OAgin 0.5.60, the dedicated Quake 4 engine Release bundle (native libraries, the redistributable overlay, package manifests, attribution and relocated Java host) is 769,058,152 bytes. The resulting combined APK is 1,004,612,363 bytes. The overlay contributes substantially to the large APK size; it is not the commercial retail `q4base/*.pk4` data, which remains user-provided and is staged by the app from the user's installation. The published 0.5.60 asset is available at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60.
+
+This packaged runtime and overlay passing CI does not replace physical-device testing of the GLES3 renderer, audio, input and game launch.
 
 ## Launch behavior and current limitations
 

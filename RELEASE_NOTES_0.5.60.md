@@ -23,9 +23,8 @@
 
 ## Validation boundary
 
-- OAgin 0.5.59 passed package CI (13-engine ARM64 matrix, APK/DEX verification and 16 KB APK alignment) and was published as a stable release.
-- The new 0.5.59-debug device screenshots/log expose two remaining runtime issues; 0.5.60 source-level regression coverage addresses both.
-- DOOM 3 BFG, Quake 4 and all other engines reuse their existing verified ARM64 artefacts unchanged.
-- GZDoom ARM64 compilation and native runtime verification succeeded in isolated run `49753493713`. The checksummed 8,270,878-byte ARM64 runtime bundle is published in [the immutable GZDoom Release](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-gzdoom-49753493713). Native archives are retained on the self-hosted runner workspace between build and publishing; no Actions artifact quota is used.
-- If the workflow's `GITHUB_TOKEN` remains restricted by repository or organization policy, set the optional `OAGIN_RELEASE_TOKEN` Actions secret to a token with Contents: write and Actions: read.
-- The GZDoom run ID is recorded in the twelve-engine manifest and the package-only workflow is triggered. The 0.5.60 APK, full APK verification and HONOR CRT-NX1 physical-device retest remain pending. The per-engine workflow retains native archives in the self-hosted runner workspace and separates Release publishing from compilation, without using the Actions artifact quota.
+- OAgin 0.5.60 is published as the latest stable GitHub Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60.
+- The combined ARM64 debug APK is 1,004,612,363 bytes; GitHub Release asset digest: `sha256:b8184f0f0dece1fad1cb33a54a7ea61efa04f490710b12bd2683902bb287c8a9`.
+- Package CI passed the full 13-runtime ARM64 matrix, 57-library native inventory, SHA-256 provenance, DEX host namespaces and 16 KB ELF/APK alignment.
+- The large APK includes the redistributable openQ4 `baseoq4` runtime overlay. Commercial Quake 4 retail PK4 game data remains user-provided and is not included.
+- The target-device smoke tests for DOOM 3 BFG and GZDoom remain pending; successful CI packaging does not establish in-game launch success.

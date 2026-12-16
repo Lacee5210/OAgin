@@ -1,9 +1,23 @@
 # OAgin 0.5.60 — DOOM 3 BFG VFS-key and GZDoom SDL reference correction
 
 > **Version:** versionCode 68 / versionName 0.5.60.  
-> **Release status:** 0.5.59 is the latest stable APK; OAgin 0.5.60 package CI is now triggered from the verified twelve-engine run manifest. GZDoom ARM64 run 49753493713 built successfully and its immutable native Release assets are published; final APK packaging, APK validation and physical-device retest are still pending.  
+> **Release status:** OAgin 0.5.60 is published as the latest stable GitHub Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60. The ARM64 debug APK is 1,004,612,363 bytes; SHA-256 `b8184f0f0dece1fad1cb33a54a7ea61efa04f490710b12bd2683902bb287c8a9`. Package CI run 49756261208 completed successfully.  
 > **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
 > **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
+
+## 2026-12-16 — OAgin 0.5.60 combined ARM64 APK published
+
+- Stable/latest GitHub Release: [v0.5.60](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60), published 2026-12-16 09:01 UTC (not draft, not prerelease).
+- Package workflow [49756261208](https://github.com/Lacee5210/OAgin/actions/runs/49756261208) completed successfully. Artifact selection validated all 12 isolated engine build runs; all package steps passed.
+- The package restored all 12 engine bundles without invoking any native engine compiler, unified the shared C++ runtime, verified the full 13-runtime ARM64 matrix and attested every native library.
+- APK verifier: 57 declared ARM64 native libraries, exact inventories and SHA-256 provenance, no undeclared/non-ARM64 native payloads, DEX host namespace checks and GZDoom stale SDL-string checks all passed.
+- 16 KB page compatibility: native ELF PT_LOAD/GNU_RELRO checks and final APK ZIP alignment passed.
+- DOOM 3 BFG Java/JNI host and touch-control source contracts passed package-time validation. This is not a physical-device launch test.
+- Published APK: `OAgin-v0.5.60-Android-ARM64-debug.apk`, 1,004,612,363 bytes; GitHub reports SHA-256 `b8184f0f0dece1fad1cb33a54a7ea61efa04f490710b12bd2683902bb287c8a9`.
+- Checksum sidecar: `OAgin-v0.5.60-Android-ARM64-debug.apk.sha256`.
+- The APK is unusually large because the Quake 4 runtime bundle includes the redistributable openQ4 `baseoq4` overlay and attribution/host assets. The commercial Quake 4 retail `q4base/*.pk4` files remain excluded and must be supplied by the user. The Quake 4 isolated archive is 769,058,152 bytes.
+- GZDoom was the only native engine rebuilt for this release (run [49753493713](https://github.com/Lacee5210/OAgin/actions/runs/49753493713)); all other previously verified engine artefacts were reused unchanged.
+- Remaining gate: install the APK on the HONOR CRT-NX1 and verify DOOM 3 BFG and GZDoom reach their game menus with working rendering, audio and input. Keep device-smoke-test flags false until the tests are recorded.
 
 ## 2026-12-16 — GZDoom ARM64 runtime rebuilt and published
 

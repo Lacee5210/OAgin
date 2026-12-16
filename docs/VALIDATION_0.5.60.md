@@ -27,6 +27,24 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## OAgin 0.5.60 package and stable Release validation — run 49756261208
+
+The package-only workflow completed successfully and published the stable/latest GitHub Release.
+
+- Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60 (published; `draft=false`, `prerelease=false`).
+- Workflow: https://github.com/Lacee5210/OAgin/actions/runs/49756261208 — conclusion `success`.
+- All 12 isolated engine run IDs were checked against their expected `Build <engine> (ARM64)` jobs. The newly built GZDoom Release run `49753493713` was restored; no engine compilation ran in the package job.
+- Full 13-runtime ARM64 matrix, ELF64/AArch64, SONAME/DT_NEEDED closure, 16 KB PT_LOAD and GNU_RELRO checks passed.
+- SHA-256 inventory attestation passed for all 13 native runtime manifests.
+- The APK contains 57 declared ARM64 native libraries; package-time verification found no undeclared or non-ARM64 native payloads.
+- DEX validation passed for GZDoom's relocated Activity and absence of old SDL `app2012` type/string references; Quake 4 SDL3 and DOOM 3 BFG host namespaces also passed.
+- All six pinned GZDoom support assets passed size and Git-blob identity checks.
+- Final APK ZIP alignment passed the 16 KB native-library requirement.
+- Published APK: `OAgin-v0.5.60-Android-ARM64-debug.apk`, 1,004,612,363 bytes.
+- SHA-256: `b8184f0f0dece1fad1cb33a54a7ea61efa04f490710b12bd2683902bb287c8a9`.
+- The APK size is largely driven by the Quake 4 openQ4 redistributable runtime overlay included under `baseoq4/`; this is distinct from commercial retail Quake 4 data. Retail `q4base/*.pk4` files remain user-provided and are not bundled. The separate Quake 4 engine archive is 769,058,152 bytes.
+- Device-side DOOM 3 BFG and GZDoom gameplay remains unverified. Keep their device-smoke-test flags false until the target phone reaches the game menus and rendering/audio/input are confirmed.
+
 ## GZDoom-only native build and immutable Release verified — run 49753493713
 
 - The isolated workflow built GZDoom only; the native compiler and runtime verifier both completed successfully.
