@@ -42,6 +42,12 @@ public final class GitHubTokenStore {
                 .apply();
     }
 
+    public static boolean hasSaved(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return prefs.contains("token_iv") && prefs.contains("token_ciphertext");
+    }
+
     public static String load(Context context) throws Exception {
         SharedPreferences prefs = context.getApplicationContext()
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
