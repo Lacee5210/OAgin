@@ -85,7 +85,7 @@ def main():
         "upstreamSourceCommit": a.source_commit,
         "nativeBuildCompleted": True, "native16kAligned": True,
         "androidDeviceSmokeTested": False, "publicRedistributionAllowed": False,
-        "privateInputSha256": inputs, "nativeLibraries": libs,
+        "privateInputDigestsAndPins": inputs, "nativeLibraries": libs,
         "verifiedAtUtc": datetime.now(timezone.utc).isoformat(),
     }
     a.manifest.parent.mkdir(parents=True, exist_ok=True)
