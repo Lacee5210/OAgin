@@ -78,11 +78,11 @@ jobs:
           ]
           private_nfsmw = [
               {"id":"nfsmw-xbox","ndk":"28.2.13676358",
-               "native_dir":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-xbox/native-libs/arm64-v8a"),
-               "manifest":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-xbox/oagin-nfsmw-xbox-arm64.json")},
+               "native_dir":"oagin-private-engine-cache/nfsmw-xbox/native-libs/arm64-v8a",
+               "manifest":"oagin-private-engine-cache/nfsmw-xbox/oagin-nfsmw-xbox-arm64.json"},
               {"id":"nfsmw-pc","ndk":"28.2.13676358",
-               "native_dir":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-pc/native-libs/arm64-v8a"),
-               "manifest":os.path.join(os.environ.get("RUNNER_WORKSPACE", ""), "oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-arm64.json")}
+               "native_dir":"oagin-private-engine-cache/nfsmw-pc/native-libs/arm64-v8a",
+               "manifest":"oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-arm64.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
@@ -299,6 +299,7 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
             'platforms;android-29' \
+            'platforms;android-30' \
             'platforms;android-36' \
             'build-tools;36.0.0' \
             'platform-tools' \
@@ -320,8 +321,8 @@ jobs:
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
         shell: bash
         env:
-          NATIVE_DIR: ${{ matrix.native_dir }}
-          ENGINE_MANIFEST: ${{ matrix.manifest }}
+          NATIVE_DIR: ${{ runner.workspace }}/${{ matrix.native_dir }}
+          ENGINE_MANIFEST: ${{ runner.workspace }}/${{ matrix.manifest }}
         run: |
           set -euo pipefail
           test -s "$ENGINE_MANIFEST"
