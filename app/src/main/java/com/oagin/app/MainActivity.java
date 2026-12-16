@@ -2512,9 +2512,7 @@ public class MainActivity extends Activity {
         tokenInput.setTextSize(13);
         connection.addView(tokenInput, new LinearLayout.LayoutParams(-1, dp(46)));
 
-        boolean tokenSaved = false;
-        try { tokenSaved = !GitHubTokenStore.load(this).isEmpty(); }
-        catch (Exception ignored) { }
+        boolean tokenSaved = GitHubTokenStore.hasSaved(this);
         connection.addView(text(tokenSaved
                 ? "GitHub access token: saved securely in Android Keystore."
                 : "No GitHub token saved. Public repositories work without one; private OAgin releases need a read-only token.",
