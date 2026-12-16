@@ -40,6 +40,10 @@ public final class EngineRegistry {
         add(map, new Dhewm3RuntimeAdapter());
         add(map, new Quake4RuntimeAdapter());
         add(map, new Doom3BfgRuntimeAdapter());
+        // Metadata only: Outlast ARM64 source is prepared, but no Activity/JNI adapter or native bundle is verified yet.
+        add(map, descriptor("outlast", "Outlast / Outlast: Whistleblower (source-prepared)",
+                new String[]{"outlast", "outlast-whistleblower"}, new String[0], "MIT",
+                "https://github.com/zwaetschge/outlast-android"));
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());
