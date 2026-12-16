@@ -67,7 +67,10 @@ jobs:
             fetch --depth 1 origin "$GITHUB_SHA"
           git -C "$manifest_root" show "FETCH_HEAD:.oagin-engine-artifact-runs.json" \
             > "$manifest_root/.oagin-engine-artifact-runs.json"
+          git -C "$manifest_root" show "FETCH_HEAD:.oagin-build-engine-matrix" \
+            > "$manifest_root/.oagin-build-engine-matrix"
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
+          echo "OAGIN_ENGINE_MATRIX_MARKER=$manifest_root/.oagin-build-engine-matrix" >> "$GITHUB_ENV"
 
       - name: Validate twelve successful isolated engine run IDs
         id: read
@@ -81,6 +84,23 @@ jobs:
               raise SystemExit(f"Artifact manifest was not fetched: {path}")
           print("Validated artifact run manifest from the exact workflow commit:", path, file=sys.stderr)
           data = json.loads(path.read_text(encoding="utf-8"))
+          marker_path = pathlib.Path(os.environ["OAGIN_ENGINE_MATRIX_MARKER"])
+          marker = {}
+          for line in marker_path.read_text(encoding="utf-8").splitlines():
+              key, separator, value = line.partition("=")
+              if separator:
+                  marker[key.strip()] = value.strip()
+          marker_engine = marker.get("engine", "")
+          if marker_engine != "package":
+              print(
+                  "Package deferred: isolated engine request is still active "
+                  f"(engine={marker_engine or 'unspecified'}). Update the artifact manifest "
+                  "and set engine=package after that engine's isolated Release succeeds.",
+                  file=sys.stderr,
+              )
+              print("ready=false")
+              print("runs={}")
+              sys.exit(0)
           engines = {
               "chocolate-doom": "chocolate_doom",
               "uhexen2": "uhexen2",

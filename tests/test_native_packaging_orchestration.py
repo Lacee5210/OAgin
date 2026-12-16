@@ -5,6 +5,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class NativePackagingOrchestrationTests(unittest.TestCase):
+    def test_package_workflow_waits_for_an_explicit_engine_artifact_handoff(self):
+        package = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        engine = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        self.assertIn('FETCH_HEAD:.oagin-build-engine-matrix', package)
+        self.assertIn('marker_engine != "package"', package)
+        self.assertIn('print("ready=false")', package)
+        self.assertIn('elif choice == "package":', engine)
+        self.assertIn('selected = []', engine)
+        self.assertIn('package = "false"', engine)
+
     def test_gzdoom_import_defers_prebuilt_verification_until_rebuild(self):
         importer = (ROOT / "scripts/import_gzdoom_runtime.sh").read_text(encoding="utf-8")
         builder = (ROOT / "scripts/build_gzdoom_native.sh").read_text(encoding="utf-8")

@@ -5,6 +5,13 @@
 > **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
 > **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
 
+## 2026-12-16 — serialized engine-artifact to APK hand-off
+
+- The package workflow now reads `.oagin-build-engine-matrix` from the exact event commit and refuses to start APK assembly while the marker selects an isolated native engine.
+- After the selected engine publishes a checksummed Release asset and its run ID is added to `.oagin-engine-artifact-runs.json`, the hand-off commit changes the marker to `engine=package`.
+- The isolated workflow recognizes `engine=package` as an empty build matrix; it does not compile any engine. The package workflow then validates all twelve successful per-engine jobs and assembles the APK.
+- This prevents a stale prior GZDoom Release from being packaged while its replacement is still compiling, and preserves per-engine build isolation.
+
 ## 2026-12-16 — SDL2_OpenTouch app2012 JNI macro correction
 
 - The isolated GZDoom retry reached the native-source preflight, then correctly failed before NDK compilation because two imported SDL2_OpenTouch files still contained the legacy `org_libsdl_app2012` macro branch.

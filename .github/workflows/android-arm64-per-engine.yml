@@ -101,6 +101,11 @@ jobs:
                   "manifest": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
               }]
               package = "false"
+          elif choice == "package":
+              # Artifact hand-off commit: no native engine job is selected.
+              # The verified-package workflow consumes the new Release run IDs.
+              selected = []
+              package = "false"
           else:
               selected = [item for item in engines if item["id"] == choice]
               if len(selected) != 1:
