@@ -1,14 +1,21 @@
-# OAgin 0.5.58 — DOOM 3 BFG Android launch correction
+# OAgin 0.5.59 — DOOM 3 BFG resource-table compatibility correction
 
-> **Version:** versionCode 66 / versionName 0.5.58.  
-> **Release status:** package candidate; combined APK/DEX CI and the target-device smoke test are not yet confirmed.  
-> **Native engine inputs:** DOOM 3 BFG remains pinned to successful isolated build #130; Quake 4 remains pinned to successful isolated build #120. This correction restores those immutable releases and does not rebuild either engine.  
-> **Current source state:** BFG has a registered launcher adapter, a profile-private full-base staging path, the OAgin Activity/JNI host and native-output capture. Device gameplay remains unconfirmed.
+> **Version:** versionCode 67 / versionName 0.5.59.  
+> **Release status:** package-only validation candidate; combined APK/DEX CI and the target-device smoke test are not yet confirmed.  
+> **Native engine inputs:** DOOM 3 BFG remains pinned to successful isolated build #130; Quake 4 remains pinned to successful isolated build #120. This source/app correction restores those immutable releases and does not rebuild either engine.  
+> **Current source state:** the false-positive rejection of duplicate/case-fold-equivalent BFG resource-index entries has been removed. Path-safety, symlink, bounds and payload-overlap validation remain active. Device gameplay remains unconfirmed.
+
+## 2026-12-16 — BFG resource-table validation compatibility fix (0.5.59)
+
+- The 0.5.58-debug device log records a successful 394-file / 8,107,693,409-byte import followed by a Java-side launch failure before Activity hand-off: `Duplicate or case-colliding BFG resource path: newfonts/microgrammadbolext/48.dat`.
+- Reviewed the pinned RBDoom3BFG source at commit `413a7b318078286ce5c4f2c4c1923491586999c1`. Its `idResourceContainer::Init` lowercases resource names and leaves the duplicate-search loop commented out; duplicate canonical keys are therefore accepted by the engine's index loader.
+- Updated the Java inspector and Python developer validator to preserve that behavior. They still reject unsafe path components and malformed or out-of-range resource records. Added metadata-only regression tests for exact duplicate names and case-fold-equivalent names, plus a source-contract check.
+- Bumped the app to versionCode 67 / versionName 0.5.59. The push-triggered package workflow must restore and verify BFG #130 and Quake 4 #120 without rebuilding either engine; APK/DEX checks and device confirmation remain pending.
 
 ## 2026-12-15 — BFG launch and diagnostics integration (0.5.58 source)
 
 - Added `doom3bfg` to `GameCatalog` and `EngineRegistry`, initialized its adapter in `MainActivity`, added the profile-card Play action and routed direct launches to `launchDoom3BfgProfile`.
-- The launcher requires a single unambiguous `_common.resources` installation, rejects enabled external mods, stages every regular file beneath that installation's `base/` into profile-private `game-incoming/base/`, and refuses unsafe or case-colliding paths. The staged resource containers are re-validated by `Doom3BfgLaunchPlan` before the isolated Activity is opened.
+- The launcher requires a single unambiguous `_common.resources` installation, rejects enabled external mods, and stages every regular file beneath that installation's `base/` into profile-private `game-incoming/base/`. Filesystem destination traversal and case-collision checks remain active; duplicate keys inside a BFG `.resources` table are not rejected by the resource inspector because the pinned engine accepts them. The staged resource containers are re-validated by `Doom3BfgLaunchPlan` before the isolated Activity is opened.
 - `Doom3BfgActivity` explicitly selects `fs_game base`, records startup/surface/thread milestones, and monitors the `stdout.txt`/`stderr.txt` files created by the pinned Q3E JNI bridge. The monitor runs on a dedicated `HandlerThread` and appends native lines to the shared OAgin log or its private fallback.
 - Corrected the `commercialGameDataBundled` gate: false is required; true is a blocker. This allows user-provided retail data while ensuring that no commercial game data is shipped in the APK.
 - The package-only workflow restores BFG #130 and Quake 4 #120, checks the independent native hashes/ELF inventory, promotes the BFG host/source manifest, then compiles and verifies the combined APK/DEX and 16 KB ZIP alignment. It does not invoke either native engine builder.

@@ -61,7 +61,8 @@ def _safe_resource_path(raw: bytes, entry_index: int) -> str:
     if any(part in ("", ".", "..") for part in parts):
         raise ResourceFormatError(f"entry {entry_index}: unsafe resource path component")
 
-    # The engine canonicalizes names to lowercase before indexing them.
+    # The engine canonicalizes names to lowercase before indexing them. Multiple
+    # table records may share that canonical key; the pinned reader accepts them.
     return "/".join(parts).lower()
 
 
@@ -84,7 +85,6 @@ def _parse_table(
 
     cursor = 4
     entries: list[ResourceEntry] = []
-    seen_paths: set[str] = set()
 
     for index in range(count):
         if cursor + 4 > len(table):
@@ -103,10 +103,8 @@ def _parse_table(
         raw_path = table[cursor : cursor + path_length]
         cursor += path_length
         path = _safe_resource_path(raw_path, index)
-        if path in seen_paths:
-            raise ResourceFormatError(f"entry {index}: duplicate resource path {path!r}")
-        seen_paths.add(path)
-
+        # Do not reject repeated canonical keys: the pinned BFG reader accepts
+        # duplicate/case-fold-equivalent table records and resolves them at lookup.
         # idResourceCacheEntry::Read uses ReadBig for offset and length.
         offset, length = struct.unpack_from(">ii", table, cursor)
         cursor += 8

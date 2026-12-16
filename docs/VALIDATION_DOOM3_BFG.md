@@ -4,7 +4,7 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-15 source):** the BFG ARM64 native build and immutable Release #130 passed. The `main` branch now registers the BFG adapter and catalogue entry, wires its Play path, stages the complete user-supplied `base/` directory into private profile storage, and includes the OAgin Activity/JNI host, touch controls and native-output diagnostics. Package-only APK/DEX validation and a real ARM64 device smoke test remain pending; `androidDeviceSmokeTested` intentionally stays false.
+**Status (2026-12-16 / OAgin 0.5.59 candidate):** the BFG ARM64 native build and immutable Release #130 passed. The current fix removes a false-positive duplicate-key rejection from the Java and Python resource inspectors while retaining unsafe-path, symlink, bounds and payload checks. The versionCode 67 / versionName 0.5.59 package-only workflow must still pass APK/DEX/native verification, and a real ARM64 device smoke test remains pending; `androidDeviceSmokeTested` intentionally stays false.
 
 ## Pinned source and native build evidence
 
@@ -19,6 +19,14 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Successful isolated build #125: https://github.com/Lacee5210/OAgin/actions/runs/49277208672
 - Immutable native bundle: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672
 - Native inventory: libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so
+
+## 2026-12-16 — false-positive BFG resource-table duplicate rejection
+
+- The uploaded OAgin 0.5.58-debug device log shows that all 394 files (8,107,693,409 bytes) were staged successfully, then launch stopped before the BFG Activity hand-off with `Duplicate or case-colliding BFG resource path: newfonts/microgrammadbolext/48.dat`. This is a Java-side validation failure, not evidence of a native engine crash.
+- Reviewed the exact pinned source at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`: `idResourceContainer::Init` normalizes names to lowercase and does not reject repeated keys; the old duplicate-search loop is commented out. The filesystem lookup resolves matching names from the container hash chain.
+- Corrected `Doom3BfgResourceInspector` and `tools/doom3bfg_resources.py` to validate and normalize each path without treating duplicate or case-fold-equivalent table records as corrupt. Path traversal, absolute/drive-qualified names, invalid encodings, symlinks, truncated indexes, offset/length bounds and payload/table overlap checks remain enforced.
+- Replaced the prior duplicate-rejection test with exact-duplicate and case-fold-equivalent acceptance tests, and added a packaging source-contract regression for the Java/Python inspectors. The resource-parser suite now has 14 metadata-only tests.
+- Bumped the Android package to versionCode 67 / versionName 0.5.59. The package workflow restores the existing BFG #130 and Quake 4 #120 artefacts; it must not invoke either native engine builder. APK/DEX CI and the physical-device launch test are still pending.
 
 ## 2026-12-15 combined package run #589 — host-attestation check correction
 
@@ -129,8 +137,8 @@ The previous #125 run was executed from the BFG source branch, before the combin
 
 - [x] Inspect the BFG resource format in the pinned C++ reader: RESOURCE_FILE_MAGIC = 0xD000000D.
 - [x] Add the read-only developer validator at tools/doom3bfg_resources.py.
-- [x] Add synthetic metadata-only test coverage for endian layout, corrupt/truncated headers and tables, path traversal, duplicate paths, invalid payload ranges and symlink input.
-- [ ] Re-run the 13 resource-parser regression cases on the current combined branch and record the successful test run.
+- [x] Add synthetic metadata-only test coverage for endian layout, corrupt/truncated headers and tables, path traversal, duplicate/case-fold-equivalent records (accepted to match the pinned reader), invalid payload ranges and symlink input.
+- [ ] Re-run the 14 resource-parser regression cases and the complete package regression suite on the current combined branch and record the successful CI run.
 - [ ] Confirm the mandatory BFG retail archive set against a legitimately owned installation and the engine startup path.
 - [ ] Validate an entire base/ directory regardless of parent directory name and distinguish BFG .resources from original DOOM 3 .pk4 data.
 - [ ] Verify runtime staging preserves the full required base/ tree, including nested maps/ resources, and uses separate writable save/config/log directories.

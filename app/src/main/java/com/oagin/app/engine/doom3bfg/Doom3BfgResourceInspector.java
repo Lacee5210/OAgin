@@ -9,9 +9,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.HashSet;
 import java.util.Locale;
-import java.util.Set;
 import java.util.stream.Stream;
 
 /** Bounded, read-only validator for the pinned DOOM 3 BFG .resources container format. */
@@ -74,7 +72,6 @@ public final class Doom3BfgResourceInspector {
             cursor += 4L;
             if (count < 0 || count > MAX_RESOURCE_ENTRIES) throw new IOException("BFG resource entry count is outside safety limits.");
             long remaining = tableEnd - cursor;
-            Set<String> names = new HashSet<>();
 
             for (int index = 0; index < count; index++) {
                 if (remaining < 4L) throw new IOException("Truncated BFG resource path-length field.");
@@ -88,8 +85,11 @@ public final class Doom3BfgResourceInspector {
                 input.readFully(raw);
                 cursor += pathLength;
                 remaining -= pathLength;
-                String path = normalizeResourcePath(raw);
-                if (!names.add(path)) throw new IOException("Duplicate or case-colliding BFG resource path: " + path);
+                // The pinned BFG reader lowercases every key but intentionally accepts
+                // repeated normalized names in a resource table. Its hash lookup resolves
+                // matching records at runtime, so validation must not reject them here.
+                // Keep path-safety checks, but preserve the upstream table semantics.
+                normalizeResourcePath(raw);
 
                 int offset = input.readInt();
                 int length = input.readInt();

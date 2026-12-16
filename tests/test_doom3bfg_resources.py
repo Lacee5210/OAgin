@@ -97,13 +97,34 @@ class Doom3BfgResourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ResourceFormatError, "absolute resource path"):
             self.inspect(data)
 
-    def test_case_colliding_resource_paths_are_rejected(self):
+    def test_exact_duplicate_resource_paths_are_preserved(self):
         data = make_container([
-            ("materials/Base.mtr", b"a"),
-            ("materials/base.mtr", b"b"),
+            ("newfonts/microgrammadbolext/48.dat", b"first"),
+            ("newfonts/microgrammadbolext/48.dat", b"second"),
         ])
-        with self.assertRaisesRegex(ResourceFormatError, "duplicate resource path"):
-            self.inspect(data)
+        result = self.inspect(data)
+        self.assertEqual(len(result.entries), 2)
+        self.assertEqual(
+            [entry.path for entry in result.entries],
+            [
+                "newfonts/microgrammadbolext/48.dat",
+                "newfonts/microgrammadbolext/48.dat",
+            ],
+        )
+        self.assertNotEqual(result.entries[0].offset, result.entries[1].offset)
+
+    def test_case_fold_equivalent_resource_paths_are_preserved(self):
+        data = make_container([
+            ("Materials/Base.mtr", b"first"),
+            ("materials/base.mtr", b"second"),
+        ])
+        result = self.inspect(data)
+        self.assertEqual(len(result.entries), 2)
+        self.assertEqual(
+            [entry.path for entry in result.entries],
+            ["materials/base.mtr", "materials/base.mtr"],
+        )
+        self.assertNotEqual(result.entries[0].offset, result.entries[1].offset)
 
     def test_resource_payload_past_file_is_rejected(self):
         data = make_container([("a.txt", b"a")])
