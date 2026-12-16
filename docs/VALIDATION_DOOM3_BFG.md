@@ -20,7 +20,7 @@ The newly uploaded log is from OAgin 0.5.61-debug on HONOR CRT-NX1 / Android 15 
 
 OAgin 0.5.62 adds a main-process launch-in-progress guard before queueing BFG staging. Repeated Play requests for BFG are ignored while the shared profile staging directory is being prepared and handed to the Activity. The guard is released when the launch attempt fails or when the Activity request has been accepted. A regression test asserts that the guard runs before the executor can queue another clear/copy operation.
 
-This is a Java-side staging/launch correction only. The immutable BFG native Release #130, GZDoom native Release 49753493713 and all other per-engine artifacts remain unchanged. BFG is still **not device-validated**; `androidDeviceSmokeTested=false`.
+This is a Java-side staging/launch correction only. The immutable BFG native Release #130, GZDoom native Release 49753493713 and all other per-engine artifacts remain unchanged. BFG is still **not device-validated**; `androidDeviceSmokeTested=false`. The updated main-branch source also triggers a package-only 0.5.62 validation; that workflow must restore the immutable engine Releases without invoking native builders.
 
 ## Pinned source and native build evidence
 
