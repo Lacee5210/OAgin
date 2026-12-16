@@ -10,7 +10,7 @@ NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
-[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|gzdoom|openjk|quake4|doom3bfg>"
+[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|gzdoom|openjk|quake4|doom3bfg|nfsmw-xbox|nfsmw-pc>"
 [[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT must point to the installed Android SDK."
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to the selected Android NDK."
 command -v cmake >/dev/null 2>&1 || fail "CMake is required."
@@ -20,7 +20,7 @@ command -v git >/dev/null 2>&1 || fail "Git is required."
 
 case "$ENGINE" in
   chocolate-doom|gzdoom) EXPECTED_NDK="27.2.12479018" ;;
-  uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|openjk|doom3bfg) EXPECTED_NDK="28.2.13676358" ;;
+  uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|openjk|doom3bfg|nfsmw-xbox|nfsmw-pc) EXPECTED_NDK="28.2.13676358" ;;
   quake4) EXPECTED_NDK="30.0.16248370" ;;
   *) fail "Unknown or not-yet-enabled engine: $ENGINE" ;;
 esac
