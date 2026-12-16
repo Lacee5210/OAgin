@@ -13,6 +13,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -34,6 +37,11 @@ public final class BfgProcessExitReporter {
     private static final String PREF_REPORTED = "reported_exit_ids";
     private static final int HISTORY_LIMIT = 32;
     private static final long MAX_TRACE_BYTES = 16L * 1024L * 1024L;
+    private static final int MAX_NATIVE_OUTPUT_BYTES = 96 * 1024;
+    private static final int MAX_NATIVE_OUTPUT_LINES = 120;
+    private static final int MAX_NATIVE_OUTPUT_LINE_CHARS = 1800;
+    private static final long MAX_NATIVE_OUTPUT_AGE_MS = 15L * 60L * 1000L;
+    private static final long NATIVE_OUTPUT_FUTURE_SKEW_MS = 30_000L;
     private static final Object LOCK = new Object();
     private static boolean captureRunning;
 
@@ -106,6 +114,9 @@ public final class BfgProcessExitReporter {
                             + " description=" + description);
 
             captureTrace(context, exit, reason);
+            // The isolated :doom3bfg process can die before its 1-second log tailer drains.
+            // Read its last native output directly from the shared app-private staging tree.
+            captureNativeOutput(context, exit, reason);
             reported.add(exitId);
             newRecords++;
         }
@@ -120,6 +131,127 @@ public final class BfgProcessExitReporter {
         OAginLogger.info("BFG_PROCESS_EXIT_HISTORY_SCANNED",
                 "process=" + expectedProcess + " matchingRecords=" + matchingRecords
                         + " newlyCaptured=" + newRecords);
+    }
+
+    private static void captureNativeOutput(Context context, ApplicationExitInfo exit, String reason) {
+        try {
+            File base = findRecentBfgBaseDirectory(context, exit.getTimestamp());
+            if (base == null) {
+                OAginLogger.warn("BFG_POST_EXIT_NATIVE_OUTPUT_UNAVAILABLE",
+                        "pid=" + exit.getPid() + " reason=" + reason
+                                + " note=no recent safe BFG base/stdout.txt or stderr.txt found");
+                return;
+            }
+            captureNativeOutputFile(exit.getPid(), base, "stdout.txt", "BFG_POST_EXIT_NATIVE_STDOUT");
+            captureNativeOutputFile(exit.getPid(), base, "stderr.txt", "BFG_POST_EXIT_NATIVE_STDERR");
+        } catch (IOException | SecurityException failure) {
+            OAginLogger.error("BFG_POST_EXIT_NATIVE_OUTPUT_FAILED",
+                    "pid=" + exit.getPid() + " reason=" + reason, failure);
+        }
+    }
+
+    private static File findRecentBfgBaseDirectory(Context context, long exitTimestamp) throws IOException {
+        File filesRoot = context.getFilesDir().getCanonicalFile();
+        File oaginRoot = safeChildDirectory(filesRoot, "oagin");
+        if (oaginRoot == null) return null;
+        File stagingRoot = safeChildDirectory(oaginRoot, "runtime-staging");
+        if (stagingRoot == null) return null;
+        File engineRoot = safeChildDirectory(stagingRoot, "doom3bfg_doom3bfg");
+        if (engineRoot == null) return null;
+
+        File[] sessions = engineRoot.listFiles();
+        if (sessions == null) return null;
+        File selectedBase = null;
+        long selectedModified = Long.MIN_VALUE;
+        for (File rawSession : sessions) {
+            if (rawSession == null || Files.isSymbolicLink(rawSession.toPath()) || !rawSession.isDirectory()) continue;
+            File session = rawSession.getCanonicalFile();
+            if (!engineRoot.equals(session.getParentFile())) continue;
+            File incoming = safeChildDirectory(session, "game-incoming");
+            if (incoming == null) continue;
+            File base = safeChildDirectory(incoming, "base");
+            if (base == null) continue;
+            File common = safeChildFile(base, "_common.resources");
+            if (common == null || !common.isFile() || !common.canRead()) continue;
+
+            long newest = Long.MIN_VALUE;
+            for (String name : new String[]{"stdout.txt", "stderr.txt"}) {
+                File output = safeChildFile(base, name);
+                if (output == null || !output.isFile() || !output.canRead()) continue;
+                long modified = output.lastModified();
+                if (modified <= 0L || modified > exitTimestamp + NATIVE_OUTPUT_FUTURE_SKEW_MS) continue;
+                if (exitTimestamp - modified > MAX_NATIVE_OUTPUT_AGE_MS) continue;
+                newest = Math.max(newest, modified);
+            }
+            if (newest > selectedModified) {
+                selectedModified = newest;
+                selectedBase = base;
+            }
+        }
+        return selectedBase;
+    }
+
+    private static File safeChildDirectory(File parent, String name) throws IOException {
+        File raw = new File(parent, name);
+        if (Files.isSymbolicLink(raw.toPath())) return null;
+        File canonicalParent = parent.getCanonicalFile();
+        File canonical = raw.getCanonicalFile();
+        if (!canonicalParent.equals(canonical.getParentFile()) || !canonical.isDirectory()) return null;
+        return canonical;
+    }
+
+    private static File safeChildFile(File parent, String name) throws IOException {
+        File raw = new File(parent, name);
+        if (Files.isSymbolicLink(raw.toPath())) return null;
+        File canonicalParent = parent.getCanonicalFile();
+        File canonical = raw.getCanonicalFile();
+        if (!canonicalParent.equals(canonical.getParentFile())) return null;
+        return canonical;
+    }
+
+    private static void captureNativeOutputFile(int pid, File base, String name, String event) {
+        File output = null;
+        try {
+            output = safeChildFile(base, name);
+            if (output == null || !output.isFile() || !output.canRead()) {
+                OAginLogger.warn(event + "_UNAVAILABLE", "pid=" + pid + " file=" + name);
+                return;
+            }
+            long length = output.length();
+            long offset = Math.max(0L, length - MAX_NATIVE_OUTPUT_BYTES);
+            byte[] bytes;
+            try (RandomAccessFile input = new RandomAccessFile(output, "r")) {
+                input.seek(offset);
+                bytes = new byte[(int) (length - offset)];
+                input.readFully(bytes);
+            }
+
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            if (offset > 0L) {
+                int newline = text.indexOf('\n');
+                if (newline >= 0) text = text.substring(newline + 1);
+            }
+            String[] lines = text.split("\\r\\n|\\n|\\r", -1);
+            int first = Math.max(0, lines.length - MAX_NATIVE_OUTPUT_LINES);
+            int captured = 0;
+            for (int i = first; i < lines.length; i++) {
+                String line = lines[i].replace((char) 0, ' ').trim();
+                if (line.isEmpty()) continue;
+                if (line.length() > MAX_NATIVE_OUTPUT_LINE_CHARS) {
+                    line = line.substring(0, MAX_NATIVE_OUTPUT_LINE_CHARS) + "...[truncated]";
+                }
+                OAginLogger.info(event, "pid=" + pid + " file=" + name + " line=" + (i + 1) + " text=" + line);
+                captured++;
+            }
+            OAginLogger.info(event + "_SUMMARY",
+                    "pid=" + pid + " path=" + output.getAbsolutePath()
+                            + " bytes=" + length + " capturedBytes=" + bytes.length
+                            + " offset=" + offset + " capturedLines=" + captured);
+        } catch (IOException | SecurityException failure) {
+            OAginLogger.error(event + "_FAILED",
+                    "pid=" + pid + " file=" + name
+                            + (output == null ? "" : " path=" + output.getAbsolutePath()), failure);
+        }
     }
 
     private static void reportRunningState(ActivityManager manager, String expectedProcess) {

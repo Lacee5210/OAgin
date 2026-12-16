@@ -94,6 +94,23 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("BFG_AUDIO_INITIALIZATION_FAILED", callback)
         self.assertIn("BFG_NATIVE_BACKTRACE", callback)
 
+    def test_bfg_exit_reporter_recovers_native_stdout_and_stderr_after_process_death(self):
+        reporter = self.read(
+            "app/src/main/java/com/oagin/app/engine/doom3bfg/BfgProcessExitReporter.java"
+        )
+        self.assertIn("captureNativeOutput(context, exit, reason)", reporter)
+        self.assertIn('"doom3bfg_doom3bfg"', reporter)
+        self.assertIn('"stdout.txt"', reporter)
+        self.assertIn('"stderr.txt"', reporter)
+        self.assertIn('"BFG_POST_EXIT_NATIVE_STDOUT"', reporter)
+        self.assertIn('"BFG_POST_EXIT_NATIVE_STDERR"', reporter)
+        self.assertIn("MAX_NATIVE_OUTPUT_BYTES", reporter)
+        self.assertIn("MAX_NATIVE_OUTPUT_LINES", reporter)
+        self.assertIn("getTimestamp()", reporter)
+        self.assertIn("Files.isSymbolicLink", reporter)
+        self.assertIn("safeChildDirectory", reporter)
+        self.assertIn("safeChildFile", reporter)
+
     def test_bfg_exit_reporter_captures_process_reason_and_available_tombstone(self):
         reporter = self.read(
             "app/src/main/java/com/oagin/app/engine/doom3bfg/BfgProcessExitReporter.java"

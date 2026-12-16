@@ -16,8 +16,8 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 72
-        versionName '0.5.64'
+        versionCode 73
+        versionName '0.5.65'
 
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         ndk {

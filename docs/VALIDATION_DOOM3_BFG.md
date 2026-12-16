@@ -4,7 +4,16 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.63 device log):** Android reports the isolated BFG process exit as `SIGNALED` / signal 6 (`SIGABRT`); the retained process trace is unavailable. The log still confirms valid staged data, successful JNI initialization and native thread creation. Source review found that 0.5.63 passed `signalsHandler=0`, disabling Q3E's own backtrace handler. OAgin 0.5.64 enables `SIGNAL_HANDLER_BT=2` and corrects callback argument labels. The change is diagnostic; BFG remains **not device-validated**, `androidDeviceSmokeTested=false`.
+**Status (2026-12-16 / OAgin 0.5.64 device log):** The BFG Activity now passes signalHandler=2, but Android still reports SIGNALED/status=6 (SIGABRT). No BFG_NATIVE_BACKTRACE or retained Android tombstone is present in the shared log. The 0.5.65 main-process exit reporter recovers bounded post-exit stdout.txt/stderr.txt output from the private BFG session. This is diagnostic only; BFG remains not device-validated, androidDeviceSmokeTested=false.
+
+## 2026-12-16 — OAgin 0.5.64 device result: signal handler active; post-exit native output not yet collected
+
+- The uploaded log is from 0.5.64-debug on HONOR CRT-NX1 / Android 15 (API 35).
+- It confirms one complete 394-file stage, readable base/_common.resources, valid Surface, ready=true and a non-zero native thread handle.
+- The Activity records signalHandler=2. The isolated process still exits with reason=SIGNALED, reasonCode=2, status=6; there is no BFG_NATIVE_BACKTRACE, and Android provides no retained tombstone stream.
+- The BFG output tailer is hosted in the process that receives SIGABRT. It may be killed before its next poll; the main process previously recorded the OS exit but did not recover the final private native output files.
+- Version 0.5.65 adds bounded, symlink-checked, post-exit recovery of base/stdout.txt and base/stderr.txt from the most recent BFG profile session, correlated against the process exit timestamp. No native engine source or binary is modified.
+- The actual aborting function is still undetermined. Do not mark BFG playable or alter the immutable native engine until the new post-exit output identifies the next failing startup stage.
 
 ## 2026-12-16 — OAgin 0.5.63 device result: SIGABRT; 0.5.64 enables Q3E backtrace capture
 

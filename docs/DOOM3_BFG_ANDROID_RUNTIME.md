@@ -2,6 +2,14 @@
 
 ## Status
 
+## 0.5.65 post-exit recovery — preserve native output after the isolated process is killed
+
+The 0.5.64 HONOR CRT-NX1 / Android 15 log proves the Activity passes signalHandler=2, but the isolated process still exits with SIGNALED/status=6. The shared log has no BFG_NATIVE_BACKTRACE. A key diagnostic gap is that BfgDiagnostics.NativeOutputMonitor runs inside :doom3bfg; an abrupt signal death stops the monitor before its next 1-second poll can forward the final native output files.
+
+OAgin 0.5.65 extends the main-process BfgProcessExitReporter. After Android reports a new BFG process exit, it locates the latest profile session under the fixed private root files/oagin/runtime-staging/doom3bfg_doom3bfg/<profile>/game-incoming/base, rejects symbolic-link or out-of-root paths, and copies a bounded tail of stdout.txt and stderr.txt into OAgin/Logs/oagin.log. Each stream is limited to 96 KiB and 120 lines with a per-line length cap. The selection is constrained to files modified close to the OS-reported process exit time.
+
+The next device run should show BFG_POST_EXIT_NATIVE_STDOUT and/or BFG_POST_EXIT_NATIVE_STDERR. Their final Q3E/renderer lines should narrow the SIGABRT location even when the JNI backtrace callback never completes. This patch does not change or rebuild native engine libraries and does not claim that gameplay is fixed.
+
 ## 0.5.64 SIGABRT follow-up — enable the pinned Q3E native backtrace handler
 
 The 0.5.63 HONOR CRT-NX1 / Android 15 log records the isolated `:doom3bfg` process exit as `reason=SIGNALED`, `reasonCode=2`, `status=6`. Status 6 is signal `SIGABRT`. Android returned no retained process trace in this attempt, so the exact aborting native function remains unknown.

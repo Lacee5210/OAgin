@@ -1,10 +1,19 @@
-# OAgin 0.5.64 — BFG native SIGABRT backtrace diagnostics
+# OAgin 0.5.65 — BFG post-exit native output recovery
 
-> **Candidate:** versionCode 72 / versionName 0.5.64 (package-only Java/app diagnostics; physical-device verification pending).
-> **Latest stable:** [OAgin 0.5.62](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.62), published from package workflow [49771068919](https://github.com/Lacee5210/OAgin/actions/runs/49771068919).
+> **Candidate:** versionCode 73 / versionName 0.5.65 (package-only Java/app diagnostics; physical-device verification pending).
+> **Latest stable:** [OAgin 0.5.64](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.64), published from package workflow [49799104088](https://github.com/Lacee5210/OAgin/actions/runs/49799104088).
 > **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.
-> **0.5.63 device finding:** Android reported the isolated `:doom3bfg` process exit as `reason=SIGNALED`, `reasonCode=2`, `status=6` (signal 6 / SIGABRT). The system trace stream was unavailable. The BFG Activity passed `signalHandler=0`, which leaves the pinned Q3E backtrace handler disabled.
-> **0.5.64 purpose:** enable the pinned Q3E `SIGNAL_HANDLER_BT=2` path and correct Java callback labels to capture signal number, PID, TID, unwind mask and native frames. This is diagnostic instrumentation, **not yet a gameplay fix**.
+> **0.5.64 device finding:** the BFG Activity passes signalHandler=2; Android still reports SIGNALED/status=6. The shared OAgin log contains no BFG_NATIVE_BACKTRACE. The isolated process may be dying before its 1-second native-output tailer forwards the final Q3E signal-handler diagnostics.
+> **0.5.65 purpose:** after Android reports the isolated BFG process exit, the main OAgin process reads the last bounded portion of the staged base/stdout.txt and base/stderr.txt files and appends their lines to OAgin/Logs/oagin.log. BFG stays device-unverified.
+
+## 2026-12-16 — OAgin 0.5.64 device result: Q3E signal-handler flag is enabled but SIGABRT persists
+
+- The uploaded OAgin 0.5.64-debug log confirms 394 files staged (8,107,693,409 bytes), readable base/_common.resources (80,383,351 bytes), valid Surface, Q3EJNI.init(ready=true), and native thread creation.
+- The BFG Activity explicitly logs signalHandler=2, confirming the new JNI argument is active in the package installed on HONOR CRT-NX1 / Android 15 (API 35).
+- Android still reports the isolated process as reason=SIGNALED, reasonCode=2, status=6 (SIGABRT). There is no BFG_NATIVE_BACKTRACE, and Android again exposes no retained tombstone stream.
+- The BFG-only output tailer ran inside the process that was killed. Its last buffered stdout.txt/stderr.txt records may therefore remain in private staging without being copied to the shared log.
+- The 0.5.65 main-process reporter now locates the latest safe private BFG session, validates that the session and log paths are not symlinks, reads at most 96 KiB and 120 final lines per stream, then records bounded BFG_POST_EXIT_NATIVE_STDOUT and BFG_POST_EXIT_NATIVE_STDERR events after the process exit record.
+- This remains a diagnostic recovery change, not a gameplay fix. It does not modify native .so files or rebuild BFG/GZDoom/Quake 4/any other engine.
 
 ## 2026-12-16 — OAgin 0.5.63 device result: native SIGABRT; Q3E backtrace handler was disabled
 
@@ -246,4 +255,5 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The immutable engine bundle and SHA-256 sidecar were published in [oagin-engine-doom3bfg-49277208672](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672).
 - Historical note for the earlier 0.5.51 snapshot: BFG was not yet registered or connected to the Play path at that point. This limitation is superseded by the 0.5.58 source integration recorded above; final package verification and physical-device gameplay validation are still separate gates.
 - Combined package: the earlier 0.5.51 snapshot restored #120 and #125 artefacts and passed the 13-runtime ARM64 package verification. It predates the latest BFG Activity/JNI source changes; see the current validation gate above.
+
 
