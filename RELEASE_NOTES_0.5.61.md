@@ -17,6 +17,15 @@
 
 ## Validation boundary
 
-- 0.5.60 is the latest stable APK until the 0.5.61 package-only workflow passes and publishes.
-- The 0.5.60 device log proves BFG data staging, Activity/JNI setup, valid Surface, init(ready=true) and native thread creation, but not GLES renderer initialization or menu/gameplay.
-- BFG remains device-unverified. The next 0.5.61 device test should leave BFG active for at least 30 seconds and capture the new heartbeat/native output records.
+- OAgin 0.5.61 was published as the stable GitHub Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.61.
+- The 0.5.60 device log showed BFG data staging, Activity/JNI setup, valid Surface, init(ready=true) and native thread creation, but not GLES renderer initialization or menu/gameplay. The 0.5.61 device retest then exposed a duplicate-launch staging race before native initialization.
+- BFG remains device-unverified. The next package candidate (0.5.62) adds a guard against duplicate BFG Play requests. The following device test must confirm the staged primary resource survives Activity startup, then remain active for at least 30 seconds and capture renderer/menu, audio, game-state and native-output evidence.
+
+
+## Published package verification
+
+- Package workflow [49765062449](https://github.com/Lacee5210/OAgin/actions/runs/49765062449) completed successfully, including all 13 engine runtime checks, Java/Gradle assembly, final DEX/native/APK verification and 16 KB alignment.
+- APK: `OAgin-v0.5.61-Android-ARM64-debug.apk` (1,004,617,851 bytes).
+- SHA-256: `3ba5d3c976a57db8fe1fcba562c8d010b733465f8ed830da8c1659889025a985`.
+- Published Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.61.
+- All native engine assets were restored and verified; no engine compilation was run in the package job.
