@@ -2595,7 +2595,7 @@ public class MainActivity extends Activity {
         }
         for (CoreRelease release : coreReleases) {
             EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
-            boolean current = installed != null && installed.buildNumber == release.buildNumber;
+            boolean current = installed != null && installed.buildNumber >= release.buildNumber;
             boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
             LinearLayout item = card();
             LinearLayout top = new LinearLayout(this);
@@ -3229,6 +3229,7 @@ public class MainActivity extends Activity {
             final GameLibraryCache.Snapshot result = snapshot;
             final boolean fromCache = cacheHit;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 libraryScanInProgress = false;
                 libraryCacheLoaded = true;
                 librarySourceKey = sourceKey;
@@ -3256,6 +3257,11 @@ public class MainActivity extends Activity {
                         message += " " + result.detectionWarning;
                     }
                     toast(message);
+                }
+                // A permission change may have completed while the previous worker
+                // was still scanning. Start one follow-up only if the source fingerprint changed.
+                if (!sourceKey.equals(storage.scanSourceKey())) {
+                    root.post(this::ensureLibraryCacheCurrent);
                 }
             });
         });
@@ -3538,6 +3544,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
         executor.shutdownNow();
+        coreExecutor.shutdownNow();
         super.onDestroy();
     }
 }
