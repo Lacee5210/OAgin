@@ -109,6 +109,25 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('" +set fs_game base"', activity)
         self.assertIn('new File(gameRoot, "base")', activity)
 
+    def test_bfg_launcher_rejects_duplicate_taps_before_reusing_profile_staging(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        method = main.split("private void launchDoom3BfgProfile", 1)[1].split(
+            "private void launchDhewm3Profile", 1
+        )[0]
+        self.assertIn("private boolean doom3BfgLaunchInProgress;", main)
+        self.assertIn("if (doom3BfgLaunchInProgress)", method)
+        self.assertIn("BFG_DUPLICATE_LAUNCH_IGNORED", method)
+        self.assertIn("doom3BfgLaunchInProgress = true;", method)
+        self.assertIn("doom3BfgLaunchInProgress = false;", method)
+        self.assertLess(
+            method.index("if (doom3BfgLaunchInProgress)"),
+            method.index("executor.execute(() ->"),
+        )
+        self.assertIn(
+            'clearStagingSubdirectory(this, session, "game-incoming")',
+            method,
+        )
+
     def test_bfg_resource_table_keys_follow_pinned_virtual_filesystem_semantics(self):
         inspector = self.read(
             "app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgResourceInspector.java"
