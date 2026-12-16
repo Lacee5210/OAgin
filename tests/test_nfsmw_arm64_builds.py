@@ -43,6 +43,9 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("server.dll", pc)
         self.assertIn("d3dx9_26.dll", pc)
         self.assertIn("abk_module.py", pc)
+        self.assertIn("prepare_server.py", pc)
+        self.assertIn("PASS: server.dll and d3dx9_26.dll are valid x86 PE32 modules.", pc)
+        self.assertIn("--reuse-generated", xbox)
 
     def test_verifier_accepts_only_16k_aarch64_shared_objects(self):
         sys.path.insert(0, str(SCRIPTS))
@@ -77,6 +80,12 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("libSDL3.so", verifier.REQUIRED["xbox"])
         self.assertIn("libnfsmw_android.so", verifier.REQUIRED["pc"])
         self.assertNotIn("libmain.so", verifier.REQUIRED["pc"])
+        self.assertIn('"privateInputDigestsAndPins": inputs', self.read("scripts/verify_nfsmw_arm64_bundle.py"))
+
+    def test_dispatcher_invokes_exactly_one_nfsmw_builder(self):
+        dispatcher = self.read("scripts/build_one_android_arm64.sh")
+        self.assertIn('nfsmw-xbox)\n    bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"', dispatcher)
+        self.assertIn('nfsmw-pc)\n    bash "$ROOT/scripts/build_nfsmw_pc_android_arm64.sh"', dispatcher)
 
 if __name__ == "__main__":
     unittest.main()
