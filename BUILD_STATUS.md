@@ -1,9 +1,18 @@
-# OAgin 0.5.61 — BFG startup diagnostics / GZDoom device verification
+# OAgin 0.5.62 — BFG duplicate-launch staging guard
 
-> **Candidate:** versionCode 69 / versionName 0.5.61 (package-only diagnostic update; CI pending).  
-> **Latest stable:** OAgin 0.5.60 remains published at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60. Version 0.5.61 is a package-only candidate and is not released yet. GZDoom is user-confirmed working on HONOR CRT-NX1 / Android 15 in 0.5.60. DOOM 3 BFG remains unverified after native thread startup; diagnostics are being expanded without rebuilding its native engine.  
-> **Native engine inputs:** **no native rebuild** for 0.5.61. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
-> **Current source state:** GZDoom #49753493713 is user-confirmed working in 0.5.60 on HONOR CRT-NX1 / Android 15 (API 35). BFG VFS-key validation and native thread creation pass, but renderer/menu startup is still unverified; 0.5.61 adds diagnostics only. BFG table names remain in-memory VFS keys, physical base-directory confinement and native hashes remain enforced.
+> **Candidate:** versionCode 70 / versionName 0.5.62 (package-only Java/app correction; CI pending).  
+> **Latest stable recorded before this candidate:** OAgin 0.5.60 at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60. Do not treat 0.5.62 as released until the package-only workflow completes and publishes it.  
+> **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.  
+> **Current source state:** GZDoom remains user-confirmed working in 0.5.60 on HONOR CRT-NX1 / Android 15 (API 35). The new 0.5.61 device log shows BFG fails before native startup because the staged base/_common.resources disappears before the Activity can use it. Two launch requests against one reusable game-incoming directory indicate a duplicate-launch staging race. OAgin 0.5.62 adds a main-process guard and regression coverage; BFG remains device-unverified.
+
+## 2026-12-16 — 0.5.62 candidate: prevent duplicate BFG staging
+
+- An OAgin 0.5.61-debug device log from HONOR CRT-NX1 / Android 15 shows two BFG launch requests for one profile, the expected 394-file / 8,107,693,409-byte staging transfer, then BFG_GAME_DATA_INVALID because game-incoming/base/_common.resources is missing when the isolated Activity checks it.
+- The second launch is queued on the single-thread executor while the first launch is still handing off to the BFG Activity. Each request unconditionally clears the same profile game-incoming directory before copying, so a second request can remove the first Activity's game data during startup. This is the best-supported explanation from the log sequence; the attempt did not reach JNI/native initialization.
+- Added doom3BfgLaunchInProgress in MainActivity. The guard is checked before scheduling the worker, logs BFG_DUPLICATE_LAUNCH_IGNORED, and is reset from the main-thread completion callback. This prevents a second Play tap from queueing another clear/copy against the same profile while the first request is being staged and handed off.
+- Added a regression test that checks the duplicate guard is applied before the executor call. The app package is bumped to versionCode 70 / versionName 0.5.62.
+- This is a Java-side launch/staging correction only. The package workflow must restore existing per-engine Releases. Do not rebuild GZDoom, BFG, Quake 4 or any other engine.
+- BFG remains **not device-validated**. The next test must show a successful Activity data check and then proceed to BFG_GAME_DATA_READY, Surface creation, Q3EJNI.init, renderer/menu, audio and game-state events before being considered playable.
 
 ## 2026-12-16 — 0.5.61 candidate: GZDoom tested working; BFG startup diagnostics
 
