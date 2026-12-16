@@ -112,3 +112,21 @@ Suggested storage model: one shared read-only game-content store for the base in
 - [ ] Build combined APK and complete target-device testing.
 
 Current state: **source-prepared**. The isolated per-engine builder is being wired into the mainline CI; no ARM64 runtime build or gameplay verification is claimed.
+
+
+## 8. Mainline integration wiring — 2026-12-16
+
+The implementation has been ported onto the current OAgin mainline in the dedicated branch
+`integrate/outlast-arm64-runtime-mainline`, rather than merging the older, heavily diverged preparation branch.
+
+- The `:outlast-runtime` Gradle library is registered separately and restricted to `arm64-v8a`.
+- The Game Library has separate `outlast` and `outlast-whistleblower` entries. The engine registry intentionally uses only a metadata descriptor; it is still not launchable.
+- `scripts/build_one_android_arm64.sh outlast` dispatches only to `scripts/build_outlast_android_arm64.sh`, pinned to NDK `27.3.13750724`.
+- The per-engine Actions workflow exposes Outlast as a manual-only selector. It is intentionally excluded from `all-pending` and the normal combined APK package job, so a failed Outlast build cannot rebuild or overwrite GZDoom, BFG, Quake 4 or other engines.
+- The Outlast job additionally installs SDK CMake 3.31.6 and a Rust stable toolchain with the `aarch64-linux-android` target. It publishes only a dedicated Outlast native bundle and preserves the MIT / SDL zlib notices.
+- The SDL native namespace relocator now audits extra native source roots, and the upstream SDL strip step is patched to use OAgin's host-specific NDK path rather than a hard-coded Linux prebuilt directory.
+- The native verifier records `native-bundle-verified` only after both ARM64 shared objects pass ELF, dependency, JNI, offline-network and 16 KB alignment checks.
+
+**Build gate:** this wiring is committed to the feature branch, but the isolated ARM64 build has not yet been executed. The native output, final APK, Outlast Activity/JNI adapter, app-private game-data staging and device launch tests remain pending. A successful native bundle alone will not enable Play.
+
+**Whistleblower gate:** both catalogue profiles share the Outlast runtime. Import must include the complete `OLGame/CookedLinuxDLC/` tree and the Outlast base installation. A marker file is only a detection hint. Whistleblower campaign activation must be verified separately in-game before its readiness flag can be enabled.
