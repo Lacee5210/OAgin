@@ -1,3 +1,8 @@
+## 2026-12-16 — Move engine readiness inspection off the Android UI thread
+
+- The Library and Mods views no longer call `EngineAdapter.isRuntimeBundled()` for every game row. The registered engines are checked once on a dedicated background executor and their readiness/summary is cached by engine ID.
+- Game details and launch preflight use the cached readiness result. Detailed native diagnostics are collected in the background before the dialog is displayed.
+- The actual engine adapter retains its final launch-time readiness validation; only repeated UI rendering checks are cached. Runtime status checks therefore cannot block the UI while the persistent game-file index is built.
 ## 2026-12-16 — Quake 4 Android host Java source for Gradle unit tests
 
 - The Quake 4 Gradle module's `Quake4Activity` extends the SDL3 host class `com.oagin.quake4.sdl.SDLActivity`. In the normal APK packaging path, those 12 Java source files are restored from the independently published Quake 4 Release asset together with the verified native runtime.
