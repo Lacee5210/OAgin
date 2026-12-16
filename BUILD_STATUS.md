@@ -14,6 +14,12 @@
 - OAgin 0.5.64 sets the named `SIGNAL_HANDLER_BACKTRACE=2` value and labels the native callback arguments according to Q3E's actual order: signal number, PID, TID, unwind-solution mask and frames.
 - This is the best-supported next diagnostic step, not proof of the aborting function or a fix for the underlying startup failure. BFG stays device-unverified until a subsequent device run reaches renderer/menu/gameplay.
 
+## 2026-12-16 — OAgin 0.5.64 first regression run: two stale release-version expectations corrected
+
+- Python regression workflow [#756 / 49798881388](https://github.com/Lacee5210/OAgin/actions/runs/49798881388) executed 387 tests. The new BFG signal-handler source-contract test passed; the only two failures were older tests asserting the previous 0.5.63 / versionCode 71 package version.
+- Updated the public-storage feature version gate to 0.5.64 / versionCode 72 and the Quake 4 integration's package-version assertion to the same current app version. These are test-fixture expectations only; no Quake 4 or other native engine source/binary changed.
+- A fresh Python regression run and package-only workflow are required before calling the 0.5.64 candidate CI-validated or releasing its APK.
+
 ## 2026-12-16 — OAgin 0.5.62 stable APK published
 
 - Package workflow [49771068919](https://github.com/Lacee5210/OAgin/actions/runs/49771068919) completed successfully, including restoration of all twelve previously verified engine bundles, the complete 13-runtime ARM64 matrix, BFG Java/JNI host verification, Gradle/APK assembly, DEX/native inventory verification, SHA-256 attestation and 16 KB APK ZIP alignment.

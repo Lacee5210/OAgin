@@ -18,3 +18,7 @@
 - App version: versionCode 72 / versionName 0.5.64.
 - Package-only diagnostic update. The package workflow restores the existing engine releases, verifies their hashes/ELF inventory and assembles the APK without invoking native engine builders.
 - Physical-device verification is still required. A useful next log must contain `BFG_NATIVE_BACKTRACE` and native frames if Q3E catches the SIGABRT.
+
+## Regression-suite follow-up
+
+- Updated two legacy Python test expectations that still pinned versionCode 71 / versionName 0.5.63. They now validate the 0.5.64 / versionCode 72 package; no runtime engine code or native binary was changed by this test-only correction.
