@@ -226,6 +226,28 @@ public final class EngineCoreInstaller {
         }
     }
 
+    private static File findRuntimeManifest(File payload) throws IOException {
+        List<File> matches = new ArrayList<>();
+        collectRuntimeManifests(payload, matches, 0);
+        if (matches.size() != 1) {
+            throw new IOException(matches.isEmpty()
+                    ? "Core package has no oagin-*-runtime.json manifest."
+                    : "Core package contains more than one runtime manifest.");
+        }
+        return matches.get(0);
+    }
+
+    private static void collectRuntimeManifests(File directory, List<File> matches, int depth) throws IOException {
+        if (depth > 40) throw new IOException("Core package directory nesting is excessive.");
+        File[] children = directory.listFiles();
+        if (children == null) throw new IOException("Could not inspect extracted Core package.");
+        for (File child : children) {
+            if (child.isDirectory()) collectRuntimeManifests(child, matches, depth + 1);
+            else if (child.isFile() && child.getName().startsWith("oagin-")
+                    && child.getName().endsWith("-runtime.json")) matches.add(child);
+        }
+    }
+
     private static Map<String, File> findLibraries(File payload, JSONArray names) throws IOException {
         Map<String, List<File>> found = new HashMap<>();
         collectLibraries(payload, found, 0);
