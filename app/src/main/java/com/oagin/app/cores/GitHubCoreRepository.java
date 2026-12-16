@@ -87,18 +87,26 @@ public final class GitHubCoreRepository {
             }
         }
         if (archiveUrl == null || checksumUrl == null || archiveSize <= 0) return null;
+        try {
+            validateAssetApiUrl(repository, archiveUrl);
+            validateAssetApiUrl(repository, checksumUrl);
+        } catch (IOException invalidAssetUrl) {
+            return null;
+        }
         String title = release.optString("name", tag);
         String published = release.optString("published_at", release.optString("created_at", ""));
         return new CoreRelease(engineId, buildNumber, tag, title, published,
                 archiveUrl, checksumUrl, browserUrl, archiveSize);
     }
 
-    public static byte[] downloadSmallAsset(String assetApiUrl, String token, long maxBytes) throws IOException {
+    public static byte[] downloadSmallAsset(String repository, String assetApiUrl, String token, long maxBytes) throws IOException {
+        validateAssetApiUrl(repository, assetApiUrl);
         return readResponse(new URL(assetApiUrl), token, "application/octet-stream", maxBytes);
     }
 
-    public static void downloadAsset(String assetApiUrl, String token, java.io.File destination,
+    public static void downloadAsset(String repository, String assetApiUrl, String token, java.io.File destination,
                                      long maxBytes, ProgressListener listener) throws IOException {
+        validateAssetApiUrl(repository, assetApiUrl);
         HttpURLConnection connection = open(new URL(assetApiUrl), token, "application/octet-stream");
         try {
             int code = connection.getResponseCode();
@@ -207,6 +215,21 @@ public final class GitHubCoreRepository {
         }
         return new IOException("GitHub Core repository request failed (HTTP " + code + "). "
                 + (message.isEmpty() ? "" : message.substring(0, Math.min(300, message.length()))));
+    }
+
+    private static void validateAssetApiUrl(String repository, String value) throws IOException {
+        String repo = validateRepository(repository);
+        URL url = new URL(value);
+        String expectedPrefix = "/repos/" + repo + "/releases/assets/";
+        if (!"https".equalsIgnoreCase(url.getProtocol())
+                || !"api.github.com".equalsIgnoreCase(url.getHost())
+                || (url.getPort() != -1 && url.getPort() != 443)
+                || url.getUserInfo() != null
+                || !url.getPath().startsWith(expectedPrefix)
+                || !url.getPath().substring(expectedPrefix.length()).matches("[0-9]+")
+                || url.getQuery() != null || url.getRef() != null) {
+            throw new IOException("Core asset URL does not belong to the configured GitHub repository.");
+        }
     }
 
     public static String validateRepository(String value) throws IOException {
