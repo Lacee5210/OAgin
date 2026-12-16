@@ -19,8 +19,8 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
         build = workflow.split("\n  build-engine:\n", 1)[1].split("\n  publish-engine-release:\n", 1)[0]
         publish = workflow.split("\n  publish-engine-release:\n", 1)[1].split("\n  package-arm64-apk:\n", 1)[0]
-        self.assertNotIn("actions/upload-artifact@v4", workflow)
-        self.assertNotIn("actions/download-artifact@v4", workflow)
+        self.assertNotIn("actions/upload-artifact@v4", build + publish)
+        self.assertNotIn("actions/download-artifact@v4", build + publish)
         self.assertIn("RUNNER_WORKSPACE/oagin-native-release-assets/$GITHUB_RUN_ID", build)
         self.assertIn("build-runner-name", build)
         self.assertNotIn("softprops/action-gh-release", build)

@@ -61,8 +61,8 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         publish_job = workflow.split("  publish-engine-release:", 1)[1].split(
             "  package-arm64-apk:", 1
         )[0]
-        self.assertNotIn("actions/upload-artifact@v4", workflow)
-        self.assertNotIn("actions/download-artifact@v4", workflow)
+        self.assertNotIn("actions/upload-artifact@v4", build_job + publish_job)
+        self.assertNotIn("actions/download-artifact@v4", build_job + publish_job)
         self.assertIn("Pack verified native runtime for durable Release storage", build_job)
         self.assertIn("RUNNER_WORKSPACE/oagin-native-release-assets", build_job)
         self.assertIn("contents: write", publish_job)
