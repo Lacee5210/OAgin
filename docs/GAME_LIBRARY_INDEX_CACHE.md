@@ -23,3 +23,9 @@ A full scan can visit up to 50,000 entries at a maximum depth of 16. Although it
 External changes to the contents of the same public folder or SAF tree do not change the source URI/permission fingerprint. This is intentional: it avoids an expensive directory walk each time OAgin resumes. Press **SCAN LIBRARY** after changing the game library outside OAgin.
 
 Changing or revoking the SAF grant, selecting another SAF tree, changing the manual-file selection, or granting/revoking all-files access changes the source fingerprint and triggers a new scan. A scan already in progress compares the fingerprint again when it completes and schedules one follow-up only if the source state changed during that scan.
+
+## Runtime readiness checks and UI responsiveness
+
+The library view also displays runtime package status. A single status inspection can hash multiple native libraries and inspect APK assets, so it must not run while Android is building the game list. OAgin now collects the status of each registered engine once on a separate background executor, stores the result by engine ID and reuses it when the Library, Mods and game-details views render.
+
+The launch path still has a strict runtime gate. It uses the cached readiness result before starting the game; the engine's own adapter performs its final validation at launch. Detailed diagnostics are collected on a worker before the dialog is shown. Thus moving the status checks off the UI thread does not relax engine readiness requirements.
