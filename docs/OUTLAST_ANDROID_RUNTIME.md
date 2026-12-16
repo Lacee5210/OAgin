@@ -130,3 +130,8 @@ The implementation has been ported onto the current OAgin mainline in the dedica
 **Build gate:** this wiring is committed to the feature branch, but the isolated ARM64 build has not yet been executed. The native output, final APK, Outlast Activity/JNI adapter, app-private game-data staging and device launch tests remain pending. A successful native bundle alone will not enable Play.
 
 **Whistleblower gate:** both catalogue profiles share the Outlast runtime. Import must include the complete `OLGame/CookedLinuxDLC/` tree and the Outlast base installation. A marker file is only a detection hint. Whistleblower campaign activation must be verified separately in-game before its readiness flag can be enabled.
+
+
+### Build attempt 1 — 2026-12-16
+
+The isolated workflow's selector job succeeded and the complete project regression suite passed. The SDK installation step then failed before NDK installation or native compilation because the step read `ENGINE_ID` under Bash `set -u` without receiving that matrix variable in its `env` block. The workflow now passes both `matrix.id` and `matrix.ndk` into that step. No native compiler was started and no prior engine artifacts were modified; the next run remains an Outlast-only retry.
