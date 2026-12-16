@@ -16,7 +16,7 @@ NDK_VERSION="28.2.13676358"
 SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
 NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$(printenv ANDROID_NDK_ROOT || true)"
 [[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
-READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+
 CACHE="$CACHE_ROOT/nfsmw-pc"
 PC_SOURCE="$CACHE/nfsmwpc-recompiled"
 PCRECOMP="$CACHE/pcrecomp"
@@ -33,7 +33,9 @@ PATCH_MARKER="$PCRECOMP/.oagin-pcrecomp-patches-0001-0014"
 fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -d "$SDK" ]] || fail "Android SDK is missing. Set ANDROID_SDK_ROOT."
 [[ -f "$NDK/source.properties" ]] || fail "Android NDK r28c is missing: $NDK"
-[[ -x "$READELF" ]] || fail "NDK llvm-readelf is missing: $READELF"
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
+READELF="$OAGIN_NDK_READELF"
 for tool in git cmake ninja java python3 sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required tool is missing: $tool"
 done
@@ -182,7 +184,7 @@ mkdir -p "$LIBS"
 while IFS= read -r -d '' library; do
   cp "$library" "$LIBS/$(basename "$library")"
 done < <(find "$BUILD" -type f -name '*.so' -print0)
-CXX_RUNTIME="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+CXX_RUNTIME="$OAGIN_NDK_CXX_RUNTIME"
 [[ -s "$CXX_RUNTIME" ]] || fail "NDK libc++_shared runtime is missing: $CXX_RUNTIME"
 cp "$CXX_RUNTIME" "$LIBS/libc++_shared.so"
 python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
