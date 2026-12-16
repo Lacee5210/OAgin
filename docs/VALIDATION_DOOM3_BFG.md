@@ -6,6 +6,22 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 
 **Status (2026-12-16 / OAgin 0.5.60 device log):** immutable BFG native Release #130 remains valid and unchanged. The 0.5.60 APK now passes the previous resource-index/VFS-key rejection and reaches Activity creation, JNI callback registration, valid Surface creation, `Q3EJNI.init(ready=true)` and native thread creation. However, the supplied log contains only four early Q3E stdout messages and no confirmed GLES renderer, game menu, audio initialization or in-game state. BFG remains **not device-validated**; `androidDeviceSmokeTested=false`. A 0.5.61 package-only diagnostic candidate records native-output file metadata, Activity/surface/focus/thread heartbeats, audio and game-state callbacks and any Q3E backtrace. Native bundle #130 is unchanged; no BFG engine rebuild is selected.
 
+## 2026-12-16 — OAgin 0.5.61 device log: BFG staging collision before native startup
+
+The newly uploaded log is from OAgin 0.5.61-debug on HONOR CRT-NX1 / Android 15 (API 35). This attempt does **not** reach BFG JNI/native initialization:
+
+- The app records two `GAME_LAUNCH_REQUEST` events for the same BFG profile.
+- The first transfer reports 394 files / 8,107,693,409 bytes staged.
+- The BFG Activity is handed off and starts, but immediately reports `BFG_GAME_DATA_INVALID`: `game-incoming/base/_common.resources` is missing/unreadable.
+- The Activity exits before Surface creation, `Q3EJNI.init`, native thread startup, renderer, audio or game-state callbacks.
+- A second `FILE_STAGING_START` and later `FILE_STAGING_COMPLETE` for the same profile appear around the Activity failure.
+
+**Likely cause:** every BFG launch reuses the same persistent profile directory and unconditionally clears `game-incoming` before copying it again. Since the staging executor is single-threaded, a rapid second Play request can queue behind the first. The first request can start the isolated Activity, then the queued request clears the same directory while that Activity is validating its data. The log sequence is consistent with that race; it does not point to a BFG native engine failure.
+
+OAgin 0.5.62 adds a main-process launch-in-progress guard before queueing BFG staging. Repeated Play requests for BFG are ignored while the shared profile staging directory is being prepared and handed to the Activity. The guard is released when the launch attempt fails or when the Activity request has been accepted. A regression test asserts that the guard runs before the executor can queue another clear/copy operation.
+
+This is a Java-side staging/launch correction only. The immutable BFG native Release #130, GZDoom native Release 49753493713 and all other per-engine artifacts remain unchanged. BFG is still **not device-validated**; `androidDeviceSmokeTested=false`.
+
 ## Pinned source and native build evidence
 
 - Android reference repository: glKarin/com.n0n3m4.diii4a
