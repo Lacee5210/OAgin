@@ -67,7 +67,11 @@ export ANDROID_NDK_HOME="$NDK" ANDROID_NDK_ROOT="$NDK"
 JOBS="$(printenv OAGIN_BUILD_JOBS || true)"; [[ -n "$JOBS" ]] || JOBS=2
 export JOBS
 mkdir -p "$SOURCE/assets"
-bash "$SOURCE/scripts/build.sh" --xbe "$XBE" --skip-apk
+BUILD_ARGS=(--xbe "$XBE" --skip-apk)
+if [[ -s "$SOURCE/generated/game/x86_func_mapping.cpp" ]]; then
+  BUILD_ARGS+=(--reuse-generated)
+fi
+bash "$SOURCE/scripts/build.sh" "${BUILD_ARGS[@]}"
 
 SOURCE_LIBS="$SOURCE/out/build/android-libs/arm64-v8a"
 for library in libmain.so libSDL3.so libc++_shared.so; do
