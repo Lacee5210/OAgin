@@ -3,16 +3,16 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
-RUNNER_ROOT="$RUNNER_WORKSPACE"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
-CACHE_ROOT="$OAGIN_PRIVATE_ENGINE_CACHE_ROOT"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
-INPUT_ROOT="$OAGIN_NFSMW_XBOX_INPUT_DIR"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-xbox"
-XBE="$OAGIN_NFSMW_XBOX_DEFAULT_XBE"; [[ -n "$XBE" ]] || XBE="$INPUT_ROOT/default.xbe"
+RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
+CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
+INPUT_ROOT="$(printenv OAGIN_NFSMW_XBOX_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-xbox"
+XBE="$(printenv OAGIN_NFSMW_XBOX_DEFAULT_XBE || true)"; [[ -n "$XBE" ]] || XBE="$INPUT_ROOT/default.xbe"
 SOURCE_COMMIT="783bedc1347ccf1f78525d5dba17644ad4ab123c"
 SDK_COMMIT="15a0c2b06ee0493737f2604bafb0c1b152c5aa92"
 EXPECTED_XBE_SHA1="f636a16af04171089f879a4bed646e185c734233"
 NDK_VERSION="28.2.13676358"
-SDK="$ANDROID_SDK_ROOT"; [[ -n "$SDK" ]] || SDK="$ANDROID_HOME"
-NDK="$ANDROID_NDK_HOME"; [[ -n "$NDK" ]] || NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
+NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
 CACHE="$CACHE_ROOT/nfsmw-xbox"
 SOURCE="$CACHE/source"
 LIBS="$CACHE/native-libs/arm64-v8a"
@@ -64,7 +64,7 @@ PY
 
 export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
 export ANDROID_NDK_HOME="$NDK" ANDROID_NDK_ROOT="$NDK"
-JOBS="$OAGIN_BUILD_JOBS"; [[ -n "$JOBS" ]] || JOBS=2
+JOBS="$(printenv OAGIN_BUILD_JOBS || true)"; [[ -n "$JOBS" ]] || JOBS=2
 export JOBS
 mkdir -p "$SOURCE/assets"
 bash "$SOURCE/scripts/build.sh" --xbe "$XBE" --skip-apk
