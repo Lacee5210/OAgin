@@ -48,7 +48,7 @@ m["nativeBuildNdkVersion"] = ""
 m["native16kAligned"] = False
 m["nativeLibrariesPackaged"] = []
 m["nativeLibrarySha256"] = {}
-p.write_text(json.dumps(m, indent=2) + "\\n", encoding="utf-8")
+p.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
 PY
 rm -rf "$LIBDIR" "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$LIBDIR" "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
