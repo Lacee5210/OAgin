@@ -13,6 +13,8 @@
 | ioquake3 | `scripts/build_ioquake3_android_arm64.sh` | Integrated build step; also serves OpenArena engine source integration |
 | dhewm3 | `scripts/build_dhewm3_android_arm64.sh` | Integrated build step; DOOM 3 / RoE offline runtime |
 | Yamagi Quake II | `tools/build_yamagi_android_arm64.sh` | Integrated build step |
+| Need for Speed: Most Wanted — original Xbox | scripts/build_nfsmw_xbox_android_arm64.sh | Private isolated ARM64 build (NDK r28c); upstream SDL3/XBE recompiler; requires owner XBE; not OAgin-integrated |
+| Need for Speed: Most Wanted — PC | scripts/build_nfsmw_pc_android_arm64.sh | Private isolated ARM64 build (NDK r28c); PC recomp + DXVK; requires owner Speed.exe/server.dll/D3DX/ABK inputs; not OAgin-integrated |
 | Zandronum | none | Catalogue-only; no native Android runtime build |
 | DarkPlaces | none | Catalogue-only; no native Android runtime build |
 | id Tech 4 / openQ4 | none | Dependency sources only; not a complete OAgin Quake 4 runtime |
