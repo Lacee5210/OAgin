@@ -44,6 +44,7 @@ jobs:
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
       package: ${{ steps.select.outputs.package }}
+      release_matrix: ${{ steps.select.outputs.release_matrix }}
     steps:
       - name: Checkout build matrix marker
         uses: actions/checkout@v4
@@ -124,7 +125,9 @@ jobs:
               if len(selected) != 1:
                   raise SystemExit(f"Unsupported engine selection: {choice}")
               package = "false"
+          release_selected = [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]
           print("matrix=" + json.dumps({"include": selected}, separators=(",", ":")))
+          print("release_matrix=" + json.dumps({"include": release_selected}, separators=(",", ":")))
           print("package=" + package)
           PY
 
@@ -386,11 +389,11 @@ jobs:
   publish-engine-release:
     name: Publish ${{ matrix.id }} native engine Release
     needs: [select-engines, build-engine]
-    if: ${{ always() && needs.select-engines.result == 'success' && needs.build-engine.result == 'success' && needs.select-engines.outputs.matrix != '{"include":[]}' && matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' }}
+    if: ${{ always() && needs.select-engines.result == 'success' && needs.build-engine.result == 'success' && needs.select-engines.outputs.release_matrix != '{"include":[]}' }}
     strategy:
       fail-fast: false
       max-parallel: 1
-      matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.select-engines.outputs.release_matrix) }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     permissions:
