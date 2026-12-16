@@ -103,6 +103,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('PROCESS_SUFFIX = ":doom3bfg"', reporter)
         self.assertIn("ApplicationExitInfo.REASON_CRASH_NATIVE", reporter)
         self.assertIn("ApplicationExitInfo.REASON_ANR", reporter)
+        self.assertNotIn("REASON_MEMORY_LIMITER", reporter)  # API 37.2; compileSdk is 36.
         self.assertIn("getTraceInputStream()", reporter)
         self.assertIn("BFG_PROCESS_EXIT_CAPTURED", reporter)
         self.assertIn("BFG_PROCESS_STATE_SNAPSHOT", reporter)

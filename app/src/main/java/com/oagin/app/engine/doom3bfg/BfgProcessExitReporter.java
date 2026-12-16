@@ -244,7 +244,6 @@ public final class BfgProcessExitReporter {
             case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "INITIALIZATION_FAILURE";
             case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "DEPENDENCY_DIED";
             case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "EXCESSIVE_RESOURCE_USAGE";
-            case ApplicationExitInfo.REASON_MEMORY_LIMITER: return "MEMORY_LIMITER";
             case ApplicationExitInfo.REASON_OTHER: return "OTHER";
             default: return "UNKNOWN";
         }
