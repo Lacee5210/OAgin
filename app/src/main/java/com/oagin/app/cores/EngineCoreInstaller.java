@@ -215,8 +215,9 @@ public final class EngineCoreInstaller {
         if (!"arm64-v8a".equals(abi)) throw new IOException("Core is not built for Android arm64-v8a.");
         if (!manifest.optBoolean("native16kAligned", false)) throw new IOException("Core has no 16 KB ELF alignment attestation.");
         if (!manifest.optBoolean("nativeBuildCompleted", false)) throw new IOException("Core manifest does not confirm a completed native build.");
-        if (manifest.optBoolean("commercialGameDataBundled", false)) {
-            throw new IOException("Core package contains a prohibited commercial game-data flag.");
+        Object commercialDataFlag = manifest.opt("commercialGameDataBundled");
+        if (!(commercialDataFlag instanceof Boolean) || ((Boolean) commercialDataFlag)) {
+            throw new IOException("Core manifest must explicitly confirm that commercial game data is not bundled.");
         }
         String runtimeId = manifest.optString("engineId", "");
         if (!runtimeId.isEmpty() && !runtimeId.equals(release.engineId)) {
@@ -348,11 +349,12 @@ public final class EngineCoreInstaller {
                 long fileSize = readLongLE(input);
                 input.skipBytes(8);
                 long alignment = readLongLE(input);
-                if (offset < 0 || fileSize < 0 || offset > input.length()
+                if (offset < 0 || virtualAddress < 0 || fileSize < 0 || offset > input.length()
                         || fileSize > input.length() - offset) {
                     throw new IOException("Native library PT_LOAD segment exceeds the file: " + file.getName());
                 }
                 if (alignment < 0x4000L || alignment % 0x4000L != 0
+                        || (alignment & (alignment - 1L)) != 0
                         || offset % 0x4000L != virtualAddress % 0x4000L) {
                     throw new IOException("Native library does not meet 16 KB PT_LOAD alignment: " + file.getName());
                 }
