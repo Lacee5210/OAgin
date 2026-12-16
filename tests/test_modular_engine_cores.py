@@ -130,6 +130,26 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("LIBRARY_INDEX_CACHE_HIT", main)
         self.assertIn("SCAN LIBRARY", main)
 
+    def test_engine_native_status_is_inspected_once_in_background_not_during_ui_render(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        render = main.split("private void renderLibrary()", 1)[1].split(
+            "private void renderMods()", 1
+        )[0]
+        self.assertIn("cachedRuntimeStatus(engine)", render)
+        self.assertNotIn("engine.isRuntimeBundled()", render)
+        self.assertIn("requestRuntimeStatusRefresh(false)", main)
+        self.assertIn("runtimeStatusExecutor.execute", main)
+        self.assertIn("inspectRuntimeUiStatus(engine)", main)
+        self.assertIn("Process.THREAD_PRIORITY_BACKGROUND", main)
+        self.assertIn("engineRuntimeStatusCache.putAll(refreshed)", main)
+        launch = main.split("private void launchGameFromDetails", 1)[1].split(
+            "private void ", 1
+        )[0]
+        self.assertIn("cachedRuntimeStatus(engine)", launch)
+        self.assertNotIn("engine.isRuntimeBundled()", launch)
+        analyzer = self.read("app/src/main/java/com/oagin/app/mods/LaunchReadinessAnalyzer.java")
+        self.assertIn("boolean runtimeAvailable)", analyzer)
+
     def test_full_scan_remains_a_user_requested_background_operation(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn('scan.setOnClickListener(v -> refreshLibrary(true));', main)
