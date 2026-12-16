@@ -10,8 +10,8 @@
 - GZDoom-only run `49748572415`: Android NDK setup succeeded, `Build exactly one native engine` succeeded in 6m13s, and `Pack verified native runtime for durable Release storage` succeeded.
 - The only failed step was `Publish independently verifiable native engine Release asset`: GitHub Releases API returned HTTP 403 `Resource not accessible by integration` while creating tag `oagin-engine-gzdoom-49748572415`. The tag and Release were not created, so the APK workflow correctly did not consume this build.
 - The build job had completed and produced the checksummed runtime archive, but the prior workflow did not upload that archive as an Actions artifact before the Release call.
-- Reworked the pipeline: the native build job persists its tarball and SHA-256 as a 30-day Actions artifact; a separate Release job downloads and verifies it, then publishes using an explicit release token. A failed Release job can now be re-run without re-running the engine build.
-- The publisher accepts an optional `OAGIN_RELEASE_TOKEN` repository secret and falls back to `GITHUB_TOKEN`. If GitHub's repository/organization Actions policy denies write access to `GITHUB_TOKEN`, configure that secret with Contents: write. The build job itself only needs Contents: read and Actions: write for artifact persistence.
+- Reworked the pipeline: the native build job persists its tarball and SHA-256 in a run-specific directory under the self-hosted runner's durable `RUNNER_WORKSPACE`; a separate Release job on that same runner verifies and publishes it. Successful publishing removes the retained archive; failed publishing preserves it for a Release-job-only retry. No GitHub Actions artifact storage quota is used.
+- The publisher accepts an optional `OAGIN_RELEASE_TOKEN` repository secret and falls back to `GITHUB_TOKEN`. If GitHub's repository/organization Actions policy denies write access to `GITHUB_TOKEN`, configure that secret with Contents: write. The build job only needs Contents: read; the separate publisher job needs Contents: write.
 
 ## 2026-12-16 — serialized engine-artifact to APK hand-off
 

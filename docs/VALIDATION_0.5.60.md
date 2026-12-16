@@ -37,7 +37,7 @@ The corrected GZDoom ARM64 source build completed successfully:
 - Release creation: failed with GitHub REST HTTP 403, `Resource not accessible by integration`.
 - The API did not create tag `oagin-engine-gzdoom-49748572415`; no Release asset was published. The 0.5.60 APK package job remained unstarted/skipped.
 
-The archived runtime was produced in the job's temporary directory, but the old workflow did not upload it as a durable Actions artifact before publication. The pipeline is now split into build, artifact persistence and a separately retryable Release publisher. On a future run, a Release permission failure will not trigger another native compile when the failed publisher job is retried.
+The archived runtime was produced in the job's temporary directory, but the old workflow did not retain it outside that job. The pipeline is now split into build, persistent self-hosted runner storage and a separately retryable Release publisher. No GitHub Actions artifact storage quota is used. On a future run, a Release permission failure will not trigger another native compile when the failed publisher job is retried.
 
 ## Second isolated GZDoom build attempt — SDL2_OpenTouch app2012 macro
 

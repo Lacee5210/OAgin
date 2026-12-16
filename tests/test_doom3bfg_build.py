@@ -56,15 +56,21 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
     def test_isolated_engine_release_does_not_depend_on_actions_artifact_quota(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         build_job = workflow.split("  build-engine:", 1)[1].split(
+            "  publish-engine-release:", 1
+        )[0]
+        publish_job = workflow.split("  publish-engine-release:", 1)[1].split(
             "  package-arm64-apk:", 1
         )[0]
-        self.assertNotIn("actions/upload-artifact@v4", build_job)
+        self.assertNotIn("actions/upload-artifact@v4", workflow)
+        self.assertNotIn("actions/download-artifact@v4", workflow)
         self.assertIn("Pack verified native runtime for durable Release storage", build_job)
-        self.assertIn("contents: write", workflow)
+        self.assertIn("RUNNER_WORKSPACE/oagin-native-release-assets", build_job)
+        self.assertIn("contents: write", publish_job)
         self.assertIn(
-            "success() && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main')",
-            build_job,
+            "matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main'",
+            publish_job,
         )
+        self.assertIn("OAGIN_RELEASE_TOKEN", publish_job)
 
     def test_app_registers_bfg_adapter_but_source_manifest_waits_for_package_attestation(self):
         import json
