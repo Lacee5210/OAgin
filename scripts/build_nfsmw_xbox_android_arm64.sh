@@ -79,7 +79,8 @@ cp "$SOURCE_LIBS"/libmain.so "$SOURCE_LIBS"/libSDL3.so "$SOURCE_LIBS"/libc++_sha
 python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --engine xbox --native-dir "$LIBS" --manifest "$MANIFEST" \
   --ndk-version "$NDK_VERSION" --source-commit "$SOURCE_COMMIT" \
-  --input "default.xbe.sha1=$ACTUAL_SHA1" --readelf "$READELF"
+  --input "default.xbe.sha1=$ACTUAL_SHA1" \
+  --input "xbe-sdk.commit=$SDK_COMMIT" --readelf "$READELF"
 
 echo "PASS: original-Xbox NFS Most Wanted ARM64 native libraries built separately."
 echo "PRIVATE_OUTPUT_DIR=$LIBS"
