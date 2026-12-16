@@ -27,6 +27,15 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## GZDoom-only native build and immutable Release verified — run 49753493713
+
+- The isolated workflow built GZDoom only; the native compiler and runtime verifier both completed successfully.
+- Native verification reported a unique `libGZDM.so` filename/SONAME, engine-specific `DT_NEEDED` references and no upstream `org/libsdl/app2012` literals in the ARM64 binaries.
+- The separate publisher verified the persistent archive and SHA-256 before uploading both files. GitHub reports the Release as published (not draft), prerelease, with both assets in uploaded state.
+- Release asset: `OAgin-ARM64-gzdoom-49753493713.tar.gz`, 8,270,878 bytes; checksum: `OAgin-ARM64-gzdoom-49753493713.tar.gz.sha256`.
+- The package manifest now refers to run `49753493713` for GZDoom; the marker changes to `engine=package` to enable package-only CI. No other engine is rebuilt.
+- Native build success does not prove device gameplay. The combined APK, 16 KB alignment, DEX/native dependency closure and HONOR CRT-NX1 launch still require validation.
+
 ## Runner-workspace publisher regression correction — 2026-12-16
 
 The first test run for the split native build/Release publisher found that the older BFG build contract still expected the Release action inside `build-engine`, and asserted that Actions artifact actions were absent from the entire workflow. The APK workflow legitimately uses a separate short-lived artifact upload; the no-quota requirement applies only to native runtime hand-off.

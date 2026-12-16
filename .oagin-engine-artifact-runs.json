@@ -6,11 +6,11 @@
   "yamagi": 48358104203,
   "serioussam": 48358104203,
   "dhewm3": 48358104203,
-  "revision": 30,
-  "package_request": "2026-12-14-0.5.51-quake4-doom3bfg-arm64-package-from-bfg-49367346653-retry",
+  "revision": 31,
+  "package_request": "2026-12-16-0.5.60-gzdoom-arm64-package-after-run-49753493713",
   "fteqw": 49090407738,
   "openjk": 49140667702,
-  "gzdoom": 49090849350,
+  "gzdoom": 49753493713,
   "quake4": 49219816681,
   "doom3bfg": 49367346653
 }

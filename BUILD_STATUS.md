@@ -1,9 +1,18 @@
 # OAgin 0.5.60 — DOOM 3 BFG VFS-key and GZDoom SDL reference correction
 
 > **Version:** versionCode 68 / versionName 0.5.60.  
-> **Release status:** 0.5.59 was packaged and published successfully after full 13-engine ARM64, DEX/native and 16 KB APK verification. The 0.5.60 package-only attempt correctly stopped before APK assembly because the restored GZDoom native library still contained the old SDL JNI namespace.  
+> **Release status:** 0.5.59 is the latest stable APK; OAgin 0.5.60 package CI is now triggered from the verified twelve-engine run manifest. GZDoom ARM64 run 49753493713 built successfully and its immutable native Release assets are published; final APK packaging, APK validation and physical-device retest are still pending.  
 > **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
 > **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
+
+## 2026-12-16 — GZDoom ARM64 runtime rebuilt and published
+
+- Isolated native run `49753493713` selected GZDoom only. Its full source checkout, Git LFS materialization, pre-build regression suite, Android NDK setup, native compilation and runtime packaging all completed successfully.
+- The runtime verifier confirmed the unique `libGZDM.so` filename/SONAME and engine-specific dependency names, and confirmed that no upstream `org.libsdl.app2012` class-name references remain in the native libraries.
+- The verified tarball is 8,270,878 bytes. The separately run Release publisher validated the archive and SHA-256, published `oagin-engine-gzdoom-49753493713`, and removed the temporary runner-workspace copy.
+- GitHub Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-gzdoom-49753493713
+- Updated `.oagin-engine-artifact-runs.json` to GZDoom run `49753493713` (revision 31) and changed the build marker to `engine=package` (revision 28). The package workflow is therefore allowed to restore all twelve verified engine releases and assemble the 0.5.60 APK without invoking any native engine compiler.
+- APK assembly/verification and the HONOR CRT-NX1 physical-device launch test are not yet confirmed.
 
 ## 2026-12-16 — Release hand-off regression and package-token alignment
 
