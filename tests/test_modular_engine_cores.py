@@ -1,0 +1,141 @@
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ModularEngineCoresTests(unittest.TestCase):
+    def read(self, relative):
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_core_store_has_dedicated_ui_and_keeps_engine_launch_registration_fail_closed(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        descriptor = self.read("app/src/main/java/com/oagin/app/engine/EngineDescriptor.java")
+        self.assertIn('navButton("CORES", "cores")', main)
+        self.assertIn('else if ("cores".equals(currentTab)) renderCores();', main)
+        self.assertIn("checkForCoreUpdates", main)
+        self.assertIn("installCoreRelease", main)
+        self.assertIn("EngineCoreInstaller.install", main)
+        self.assertIn('isRuntimeBundled() { return false; }', descriptor)
+        self.assertNotIn("EngineCoreLoader.load", main)
+        # Native library download/installation must not make an engine launchable before
+        # its existing Activity/JNI adapter has been migrated and verified.
+        self.assertNotIn("Core installed => launch ready", main)
+        self.assertIn("implementation project(':gzdoom-runtime')", self.read("app/build.gradle"))
+
+    def test_github_release_discovery_is_pinned_to_expected_oagin_asset_names(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
+        self.assertIn(r'oagin-engine-([a-z0-9-]+)-([0-9]+)', source)
+        self.assertIn('OAgin-ARM64-" + engineId + "-" + buildNumber + ".tar.gz"', source)
+        self.assertIn("validateAssetApiUrl(repository, archiveUrl)", source)
+        self.assertIn("validateAssetApiUrl(repository, checksumUrl)", source)
+        self.assertIn('"api.github.com".equalsIgnoreCase(url.getHost())', source)
+        self.assertIn('connection = open(redirect, null, accept)', source)
+        self.assertIn('connection = open(redirect, null, "application/octet-stream")', source)
+        self.assertIn('if (!"https".equalsIgnoreCase(url.getProtocol()))', source)
+
+    def test_github_token_uses_android_keystore_authenticated_encryption(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/GitHubTokenStore.java")
+        self.assertIn('KeyStore.getInstance("AndroidKeyStore")', source)
+        self.assertIn('"AES/GCM/NoPadding"', source)
+        self.assertIn("setRandomizedEncryptionRequired(true)", source)
+        self.assertIn("token_ciphertext", source)
+        self.assertIn("token_iv", source)
+        self.assertNotIn("Log.", source)
+
+    def test_core_installer_verifies_checksum_elf_and_manifest_before_activation(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("SHA-256 does not match", source)
+        self.assertIn("validateRuntimeManifest(release, runtimeManifest)", source)
+        self.assertIn("verifyArm64Elf(library)", source)
+        self.assertIn('if (elfClass != 2 || data != 1 || machine != 183)', source)
+        self.assertIn("nativeBuildCompleted", source)
+        self.assertIn("native16kAligned", source)
+        self.assertIn("commercialGameDataBundled", source)
+        self.assertIn("StandardCopyOption.ATOMIC_MOVE", source)
+        self.assertIn("active-core.json", source)
+
+    def test_core_tar_extractor_rejects_traversal_links_devices_and_excessive_sizes(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn('name.startsWith("/")', source)
+        self.assertIn('name.indexOf', source)
+        self.assertIn('".." .equals(part)', source) or self.assertIn('".." .equals(part)', source)
+        self.assertIn("type == '5'", source)
+        self.assertIn("unsupported TAR entry type", source)
+        self.assertIn("MAX_EXTRACTED_BYTES", source)
+        self.assertIn("MAX_TAR_ENTRIES", source)
+        self.assertIn('Files.isSymbolicLink', self.read("app/src/main/java/com/oagin/app/storage/StorageRepository.java"))
+
+    def test_core_native_loader_rechecks_hashes_and_requires_process_restart_for_updates(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreLoader.java")
+        self.assertIn("System.load(library.getAbsolutePath())", source)
+        self.assertIn("LOADED_LIBRARY_HASHES", source)
+        self.assertIn("Restart OAgin to activate the update", source)
+        self.assertIn("sha256(library)", source)
+        self.assertIn("new File(payload, relative).getCanonicalFile()", source)
+
+    def test_core_downloader_only_accepts_core_archive_and_checksum_assets(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("OAgin-ARM64-", source)
+        self.assertIn("readExpectedChecksum", source)
+        self.assertIn("expectedFile", source)
+        self.assertIn("downloadSmallAsset(repository, release.checksumAssetUrl", source)
+        self.assertIn("downloadAsset(safeRepository, release.archiveAssetUrl", source)
+
+    def test_manifest_declares_internet_and_no_http_cleartext(self):
+        manifest = self.read("app/src/main/AndroidManifest.xml")
+        self.assertIn('android.permission.INTERNET', manifest)
+        self.assertIn('android:usesCleartextTraffic="false"', manifest)
+
+    def test_game_library_index_is_compressed_persistent_and_bounded(self):
+        cache = self.read("app/src/main/java/com/oagin/app/storage/GameLibraryCache.java")
+        self.assertIn("GZIPInputStream", cache)
+        self.assertIn("GZIPOutputStream", cache)
+        self.assertIn("MAX_CACHE_BYTES", cache)
+        self.assertIn("MAX_ENTRIES", cache)
+        self.assertIn("sourceKey", cache)
+        self.assertIn("game-library-index-v1.json.gz", cache)
+
+    def test_scan_source_key_invalidates_cache_when_permission_or_sources_change(self):
+        source = self.read("app/src/main/java/com/oagin/app/storage/StorageRepository.java")
+        self.assertIn("scanSourceKey()", source)
+        self.assertIn("OAginPublicStorage.hasAccess(context)", source)
+        self.assertIn("getPersistedUriPermissions()", source)
+        self.assertIn('getString("manual_files", "[]")', source)
+
+    def test_game_library_is_loaded_from_cache_and_not_rescanned_on_every_resume(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        on_resume = main.split("@Override protected void onResume()", 1)[1].split(
+            "private void promptForOaginSharedStorageAccess()", 1
+        )[0]
+        self.assertIn("ensureLibraryCacheCurrent()", on_resume)
+        self.assertNotIn("refreshLibrary(false)", on_resume)
+        self.assertIn("loadCachedLibraryOrScan(false, false)", main)
+        self.assertIn("GameLibraryCache.load(this, sourceKey)", main)
+        self.assertIn("GameLibraryCache.save(this, snapshot)", main)
+        self.assertIn("Executors.newSingleThreadExecutor()", main)
+        self.assertIn("LIBRARY_INDEX_CACHE_HIT", main)
+        self.assertIn("SCAN LIBRARY", main)
+
+    def test_full_scan_remains_a_user_requested_background_operation(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn('scan.setOnClickListener(v -> refreshLibrary(true));', main)
+        scan = main.split("private GameLibraryCache.Snapshot scanLibrarySnapshot", 1)[1].split(
+            "private String runtimeStatusMessage", 1
+        )[0]
+        self.assertIn("storage.scanOaginGamesDirectory()", scan)
+        self.assertIn("storage.scanSavedTree()", scan)
+        self.assertIn("JediGameDataInspector.inspect(null, files)", scan)
+
+    def test_current_native_module_dependencies_are_not_removed_before_adapter_migration(self):
+        # The Core Store is only the first step. Removing module dependencies before
+        # each Activity/JNI/status adapter has migrated would break current game launch.
+        app_gradle = self.read("app/build.gradle")
+        for module in ("gzdoom-runtime", "doom3bfg-runtime", "quake4-runtime", "openjk-runtime"):
+            self.assertIn("project(':" + module + "')", app_gradle)
+
+
+if __name__ == "__main__":
+    unittest.main()
