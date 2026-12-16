@@ -20,8 +20,8 @@ By default, the self-hosted Linux runner reads inputs outside the OAgin checkout
 
 PC build-time inputs:
 - Speed.exe — the exact SHA-256 above (case-insensitive filename discovery).
-- server.dll — the game build expected by the pinned runtime; the builder verifies x86 PE32, preferred image base 0x10000000 and image size 0x6f000.
-- d3dx9_26.dll — the local DirectX 9 runtime module; the builder verifies x86 PE32, preferred image base 0x00400000 and image size 0x24a000. Set OAGIN_NFSMW_PC_D3DX_DLL when it is stored outside the game folder.
+- server.dll — the game build expected by the pinned runtime; the builder verifies x86 PE32 before the pinned relocation and code-lifting step.
+- d3dx9_26.dll — the local DirectX 9 runtime module; the builder verifies x86 PE32 before the pinned relocation and code-lifting step. Set OAGIN_NFSMW_PC_D3DX_DLL when it is stored outside the game folder.
 - SOUND/**/*.abk — EA AEMS sound banks used to generate the guest callback module.
 
 Optional overrides:
