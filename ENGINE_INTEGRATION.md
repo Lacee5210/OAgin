@@ -264,7 +264,7 @@ The host Release CMake configuration succeeded on x86-64 Linux with CURL disable
 
 ## Outlast / Outlast: Whistleblower — isolated ARM64 compatibility runtime
 
-The current mainline integration is being prepared on `integrate/outlast-arm64-runtime-mainline`. It uses the MIT-licensed clean-room project [zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android), pinned to an immutable upstream commit, as an x86-64 Linux guest compatibility runtime with an AArch64 Cranelift JIT. This is not a port of the proprietary Unreal Engine 3 source. The upstream runtime expects the Linux game executable `Binaries/Linux/OLGame.x86_64`; Windows `OLGame.exe` is not a valid input. <Cite ref="turn177071search0"/>
+The current mainline integration is being prepared on `integrate/outlast-arm64-runtime-mainline`. It uses the MIT-licensed clean-room project [zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android), pinned to an immutable upstream commit, as an x86-64 Linux guest compatibility runtime with an AArch64 Cranelift JIT. This is not a port of the proprietary Unreal Engine 3 source. The upstream runtime expects the Linux game executable `Binaries/Linux/OLGame.x86_64`; Windows `OLGame.exe` is not a valid input.
 
 OAgin has a dedicated `:outlast-runtime` Android library module, separate Game Library profiles for `outlast` and `outlast-whistleblower`, and a manual-only native build selection. The builder requires Android NDK `27.3.13750724`, SDL2 2.32.10, SDK CMake 3.31.6 and Rust's `aarch64-linux-android` target. It builds only Outlast's two shared libraries and verifies their AArch64 ELF headers, dependency closure, JNI namespace, offline HLE network policy and 16 KB load alignment.
 
