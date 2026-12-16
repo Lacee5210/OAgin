@@ -3,11 +3,6 @@ package com.oagin.app.engine.doom3bfg;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -78,18 +73,19 @@ public final class Doom3BfgResourceInspector {
                 int pathLength = readLittleEndianInt(input);
                 cursor += 4L;
                 remaining -= 4L;
-                if (pathLength <= 0 || pathLength > MAX_RESOURCE_PATH_BYTES || remaining < (long) pathLength + 8L) {
+                if (pathLength < 0 || pathLength > MAX_RESOURCE_PATH_BYTES || remaining < (long) pathLength + 8L) {
                     throw new IOException("Invalid or truncated BFG resource path record.");
                 }
                 byte[] raw = new byte[pathLength];
                 input.readFully(raw);
                 cursor += pathLength;
                 remaining -= pathLength;
-                // The pinned BFG reader lowercases every key but intentionally accepts
-                // repeated normalized names in a resource table. Its hash lookup resolves
-                // matching records at runtime, so validation must not reject them here.
-                // Keep path-safety checks, but preserve the upstream table semantics.
-                normalizeResourcePath(raw);
+                // This is an in-memory VFS key, not an OS output path. The pinned
+                // idResourceContainer::Init stores it, changes backslashes to slashes,
+                // lowercases it, and accepts repeated/odd keys. OAgin never extracts
+                // table names; physical base/ files are confined separately while staging.
+                // Keep the bounded byte-length check above, but don't reject VFS keys as
+                // filesystem paths (including empty, dot, absolute-looking or traversal text).
 
                 int offset = input.readInt();
                 int length = input.readInt();
@@ -112,28 +108,4 @@ public final class Doom3BfgResourceInspector {
         return (b0 & 0xff) | ((b1 & 0xff) << 8) | ((b2 & 0xff) << 16) | (b3 << 24);
     }
 
-    private static String normalizeResourcePath(byte[] bytes) throws IOException {
-        final String decoded;
-        try {
-            decoded = StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)).toString();
-        } catch (CharacterCodingException error) {
-            throw new IOException("BFG resource path is not valid UTF-8.", error);
-        }
-        String normalized = decoded.replace('\\', '/');
-        if (normalized.isEmpty() || normalized.startsWith("/") || (normalized.length() >= 2 && normalized.charAt(1) == ':')) {
-            throw new IOException("BFG resource path is absolute or empty.");
-        }
-        for (int i = 0; i < normalized.length(); i++) {
-            char character = normalized.charAt(i);
-            if (character < 0x20 || character == 0x7f) throw new IOException("BFG resource path contains a control character.");
-        }
-        String[] parts = normalized.split("/", -1);
-        for (String part : parts) {
-            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) throw new IOException("BFG resource path contains an unsafe component.");
-        }
-        return normalized.toLowerCase(Locale.ROOT);
-    }
 }

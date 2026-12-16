@@ -1,0 +1,28 @@
+# OAgin 0.5.60 — DOOM 3 BFG VFS-key and GZDoom SDL reference correction
+
+## DOOM 3 BFG Edition
+
+- Corrected a false-positive launch failure caused by treating resource-table lookup keys as host filesystem paths.
+- Mirrors the pinned BFG reader's in-memory key handling: byte-preserving key reads, backslash-to-slash conversion and lowercase normalization.
+- Keeps resource header/table bounds, path-string byte-length, payload range and overlap checks.
+- Retains private base-directory staging, canonical directory confinement and symbolic-link rejection.
+- Adds metadata-only tests for traversal-looking, absolute-looking, empty, non-UTF-8, duplicate and case-fold-equivalent VFS keys.
+
+## GZDoom / SDL Activity
+
+- Extends the merged DEX verifier to scan every DEX string_id for stale `org.libsdl.app2012` and `org/libsdl/app2012` class-name references, including reflection-only names.
+- Extends GZDoom native-library verification to reject stale upstream SDL Activity namespace literals in the existing ARM64 shared libraries.
+- Retains the direct `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` superclass check and the per-engine SDL/JNI namespace separation.
+
+## Engine build policy
+
+- No native engine is rebuilt for this correction.
+- DOOM 3 BFG reuses immutable isolated ARM64 build #130: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653
+- Quake 4 reuses immutable isolated ARM64 build #120: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681
+- The package-only workflow restores and verifies all existing engine assets; it does not invoke native engine compilers.
+
+## Validation boundary
+
+- OAgin 0.5.59 passed package CI (13-engine ARM64 matrix, APK/DEX verification and 16 KB APK alignment) and was published as a stable release.
+- The new 0.5.59-debug device screenshots/log expose two remaining runtime issues; 0.5.60 source-level regression coverage addresses both.
+- The 0.5.60 package and physical-device retest remain pending until CI and the next HONOR CRT-NX1 launch confirm success.

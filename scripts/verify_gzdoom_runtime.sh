@@ -31,6 +31,25 @@ done
 
 mapfile -t ALL_LIBS < <(find "$LIBDIR" -maxdepth 1 -type f -name '*.so' -print | sort)
 if [[ "${#ALL_LIBS[@]}" -eq 0 ]]; then echo "ERROR: no native shared libraries were produced." >&2; exit 3; fi
+
+python3 - "$LIBDIR" <<'PYSDLNAMESPACE'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+legacy_markers = (b"org.libsdl.app2012", b"org/libsdl/app2012")
+found = []
+for library in sorted(root.glob("*.so")):
+    data = library.read_bytes()
+    for marker in legacy_markers:
+        if marker in data:
+            found.append(f"{library.name}: {marker.decode('ascii')}")
+if found:
+    print("ERROR: GZDoom native binaries still contain the upstream SDL Activity namespace:", file=sys.stderr)
+    for item in found:
+        print("  " + item, file=sys.stderr)
+    raise SystemExit(9)
+print("OK: GZDoom native binaries contain no upstream org.libsdl.app2012 class-name references.")
+PYSDLNAMESPACE
+
 for file in "${ALL_LIBS[@]}"; do
   header="$("$READELF" -h "$file")"
   grep -q 'Class:.*ELF64' <<<"$header" || { echo "ERROR: $(basename "$file") is not ELF64." >&2; exit 4; }

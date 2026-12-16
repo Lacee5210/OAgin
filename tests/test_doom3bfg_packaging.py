@@ -102,18 +102,21 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('" +set fs_game base"', activity)
         self.assertIn('new File(gameRoot, "base")', activity)
 
-    def test_bfg_resource_table_duplicate_keys_match_the_pinned_reader(self):
+    def test_bfg_resource_table_keys_follow_pinned_virtual_filesystem_semantics(self):
         inspector = self.read(
             "app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgResourceInspector.java"
         )
         validator = self.read("tools/doom3bfg_resources.py")
-        self.assertIn("The pinned BFG reader lowercases every key", inspector)
-        self.assertNotIn("names.add(path)", inspector)
-        self.assertIn("Multiple", validator)
+        self.assertIn("This is an in-memory VFS key, not an OS output path", inspector)
+        self.assertNotIn("normalizeResourcePath", inspector)
+        self.assertIn("pathLength < 0 || pathLength > MAX_RESOURCE_PATH_BYTES", inspector)
+        self.assertIn("def _canonical_resource_key(raw: bytes)", validator)
+        self.assertIn("Resource table names are never extracted", validator)
+        self.assertNotIn("_safe_resource_path", validator)
+        self.assertNotIn("unsafe resource path component", validator)
         self.assertNotIn("seen_paths", validator)
         self.assertNotIn("duplicate resource path", validator)
-        self.assertIn("return normalized.toLowerCase(Locale.ROOT);", inspector)
-        self.assertIn('return "/".join(parts).lower()', validator)
+        self.assertIn("path_length < 0 or path_length > MAX_RESOURCE_PATH_BYTES", validator)
 
     def test_bfg_manifest_promotion_runs_after_native_verification_before_gradle(self):
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")

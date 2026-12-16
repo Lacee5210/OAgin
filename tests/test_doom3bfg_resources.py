@@ -13,11 +13,11 @@ from tools.doom3bfg_resources import (
 )
 
 
-def make_container(entries: list[tuple[str, bytes]]) -> bytearray:
+def make_container(entries: list[tuple[str | bytes, bytes]]) -> bytearray:
     output = bytearray(b"\x00" * HEADER_SIZE)
     records: list[tuple[bytes, int, int]] = []
     for path, payload in entries:
-        encoded = path.encode("utf-8")
+        encoded = path.encode("utf-8") if isinstance(path, str) else path
         offset = len(output)
         output.extend(payload)
         records.append((encoded, offset, len(payload)))
@@ -87,15 +87,31 @@ class Doom3BfgResourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ResourceFormatError, "exceeds safety limit"):
             self.inspect(data)
 
-    def test_path_traversal_is_rejected(self):
-        data = make_container([("../escape.cfg", b"x")])
-        with self.assertRaisesRegex(ResourceFormatError, "unsafe resource path"):
-            self.inspect(data)
+    def test_internal_resource_keys_are_not_treated_as_os_paths(self):
+        data = make_container([
+            ("../escape.cfg", b"traversal-looking"),
+            ("/root/file.cfg", b"absolute-looking"),
+            ("C:\\Windows\\system.cfg", b"drive-looking"),
+            ("foo//./bar", b"dot-and-empty-components"),
+        ])
+        result = self.inspect(data)
+        self.assertEqual(
+            [entry.path for entry in result.entries],
+            [
+                "../escape.cfg",
+                "/root/file.cfg",
+                "c:/windows/system.cfg",
+                "foo//./bar",
+            ],
+        )
 
-    def test_absolute_path_is_rejected(self):
-        data = make_container([("/root/file.cfg", b"x")])
-        with self.assertRaisesRegex(ResourceFormatError, "absolute resource path"):
-            self.inspect(data)
+    def test_empty_and_non_utf8_resource_keys_are_preserved(self):
+        data = make_container([
+            ("", b"empty-key"),
+            (b"\xffBAD", b"raw-byte-key"),
+        ])
+        result = self.inspect(data)
+        self.assertEqual([entry.path for entry in result.entries], ["", "ÿbad"])
 
     def test_exact_duplicate_resource_paths_are_preserved(self):
         data = make_container([

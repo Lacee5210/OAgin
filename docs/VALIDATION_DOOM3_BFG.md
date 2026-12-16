@@ -4,7 +4,7 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.59 candidate):** the BFG ARM64 native build and immutable Release #130 passed. The current fix removes a false-positive duplicate-key rejection from the Java and Python resource inspectors while retaining unsafe-path, symlink, bounds and payload checks. The versionCode 67 / versionName 0.5.59 package-only workflow must still pass APK/DEX/native verification, and a real ARM64 device smoke test remains pending; `androidDeviceSmokeTested` intentionally stays false.
+**Status (2026-12-16 / OAgin 0.5.60 candidate):** immutable BFG native Release #130 remains valid and unchanged. The current correction treats resource-index names as in-memory VFS keys and retains bounds/payload checks plus physical base-tree symlink/confinement checks. The 0.5.59 APK passed package CI but the target-device test exposed this remaining pre-Activity path rejection. VersionCode 68 / versionName 0.5.60 package-only validation and the next real ARM64 device smoke test remain pending; `androidDeviceSmokeTested` intentionally stays false.
 
 ## Pinned source and native build evidence
 
@@ -20,11 +20,20 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Immutable native bundle: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672
 - Native inventory: libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so
 
+## 2026-12-16 — BFG VFS-key semantics correction for 0.5.60
+
+- The user's 0.5.59-debug log records a complete 394-file / 8,107,693,409-byte staging pass, then `BFG resource path contains an unsafe component` before the BFG Activity hand-off. No BFG native Activity was started on this attempt.
+- The prior validator treated every index key as a host filesystem destination. This was the wrong abstraction: the pinned reader stores a key in `idStrStatic<256>`, converts backslashes to slashes and lowercases it; OAgin does not extract index entries to the host filesystem.
+- The Java and Python validators now preserve the engine's VFS key bytes/normalization (including empty, non-UTF-8, traversal-looking and absolute-looking inert names). They still validate index/table size, record truncation, payload offsets/lengths and table overlap. Physical `base/` staging remains private, canonical-path confined and symlink rejecting; the engine's VFS rejects unsafe file read requests before table lookup.
+- Added metadata-only regression cases for the VFS key semantics. No engine binary, native source or NDK configuration changes are involved.
+
+## 2026-12-16 — false-positive BFG resource-table duplicate rejection (0.5.59)
+
 ## 2026-12-16 — false-positive BFG resource-table duplicate rejection
 
 - The uploaded OAgin 0.5.58-debug device log shows that all 394 files (8,107,693,409 bytes) were staged successfully, then launch stopped before the BFG Activity hand-off with `Duplicate or case-colliding BFG resource path: newfonts/microgrammadbolext/48.dat`. This is a Java-side validation failure, not evidence of a native engine crash.
 - Reviewed the exact pinned source at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`: `idResourceContainer::Init` normalizes names to lowercase and does not reject repeated keys; the old duplicate-search loop is commented out. The filesystem lookup resolves matching names from the container hash chain.
-- Corrected `Doom3BfgResourceInspector` and `tools/doom3bfg_resources.py` to validate and normalize each path without treating duplicate or case-fold-equivalent table records as corrupt. Path traversal, absolute/drive-qualified names, invalid encodings, symlinks, truncated indexes, offset/length bounds and payload/table overlap checks remain enforced.
+- Corrected `Doom3BfgResourceInspector` and `tools/doom3bfg_resources.py` to preserve duplicate/case-fold-equivalent resource keys; the 0.5.60 follow-up separates those in-memory keys from physical staging paths. Physical symlinks, truncated indexes, offset/length bounds and payload/table overlap checks remain enforced.
 - Replaced the prior duplicate-rejection test with exact-duplicate and case-fold-equivalent acceptance tests, and added a packaging source-contract regression for the Java/Python inspectors. The resource-parser suite now has 14 metadata-only tests.
 - Bumped the Android package to versionCode 67 / versionName 0.5.59. The package workflow restores the existing BFG #130 and Quake 4 #120 artefacts; it must not invoke either native engine builder. APK/DEX CI and the physical-device launch test are still pending.
 

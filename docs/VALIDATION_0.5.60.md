@@ -1,0 +1,50 @@
+# OAgin 0.5.60 — device validation findings and corrections
+
+Date: 2026-12-16  
+Target device: HONOR CRT-NX1 / Android 15 (API 35)  
+Package under test: OAgin 0.5.59-debug
+
+## Evidence from the uploaded device log and screenshots
+
+### DOOM 3 BFG
+
+The app log records a successful scan and staging operation:
+
+- 394 game-data files staged.
+- 8,107,693,409 bytes copied into the private profile directory.
+- The 0.5.59 attempt then stopped with `BFG resource path contains an unsafe component`.
+- The error is emitted by the Java-side `.resources` index validator before BFG Activity hand-off. It is not evidence of a native engine crash.
+
+The previous validator incorrectly treated internal `.resources` index strings as host filesystem output paths. The pinned BFG reader stores these names as VFS lookup keys, converts backslashes to slashes and lowercases them. OAgin does not extract those records to the filesystem. The fix now preserves that engine behavior, while retaining fixed-header/table bounds, string byte-length bounds, payload bounds and table-overlap checks. Physical `base/` staging remains confined to the private game directory and rejects symlinks.
+
+### GZDoom SDL Activity
+
+The screenshots show Android reporting:
+
+`Didn't find class "org.libsdl.app2012.SDLActivity"`
+
+The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a passing `GZDOOM_ACTIVITY_PREFLIGHT` for the relocated Activity and `ENGINE_ACTIVITY_HANDOFF`. The supplied app log does not include Android logcat's class-loader stack trace, so it does not identify which call site requested the legacy name.
+
+The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
+
+## Changes in OAgin 0.5.60
+
+- Treat BFG resource-table names as VFS keys; do not apply host path-component restrictions to them.
+- Retain resource-container table, string-length, payload-range and table-overlap validation.
+- Retain private base-directory staging, canonical directory confinement and symbolic-link rejection.
+- Extend DEX validation to all string IDs, in addition to type descriptors and the direct Activity superclass.
+- Scan existing GZDoom ARM64 native libraries for old SDL Activity class-name literals.
+- Add regression fixtures proving that a reflective old class name stored only in DEX strings fails APK validation.
+- Reuse the previously verified native artefacts. Do not rebuild any engine.
+
+## Validation gates
+
+Pending for the 0.5.60 package:
+
+- Full Python regression suite.
+- Package-only Gradle assembly using the twelve immutable per-engine Releases.
+- Thirteen-engine ARM64 ELF/dependency/SHA-256 matrix.
+- DEX hierarchy and stale-string checks.
+- GZDoom native SDL-namespace scan.
+- APK 16 KB ZIP alignment and Release checksum.
+- Physical-device retest of BFG and GZDoom. Keep `androidDeviceSmokeTested=false` until the game reaches the menu and basic input/audio/rendering are verified.

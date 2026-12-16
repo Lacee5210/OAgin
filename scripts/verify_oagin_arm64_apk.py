@@ -82,8 +82,8 @@ def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
     raise ValueError("oversized ULEB128 value")
 
 
-def parse_dex_class_hierarchy(data: bytes) -> tuple[dict[str, str | None], set[str]]:
-    """Read DEX class_defs and direct superclass descriptors without external tools."""
+def parse_dex_class_hierarchy(data: bytes) -> tuple[dict[str, str | None], set[str], set[str]]:
+    """Read DEX class_defs, type descriptors and all DEX string_ids without external tools."""
     if len(data) < 0x70 or data[:4] != b"dex\n" or data[7] != 0:
         raise ValueError("invalid or truncated DEX header")
     file_size, header_size, endian_tag = struct.unpack_from("<III", data, 0x20)
@@ -140,7 +140,7 @@ def parse_dex_class_hierarchy(data: bytes) -> tuple[dict[str, str | None], set[s
             raise ValueError(f"duplicate class definition in DEX: {class_descriptor}")
         hierarchy[class_descriptor] = superclass_descriptor
 
-    return hierarchy, set(type_descriptors)
+    return hierarchy, set(type_descriptors), set(strings)
 
 
 def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
@@ -151,10 +151,11 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     old_sdl_prefix = "Lorg/libsdl/app2012/"
     all_classes: dict[str, str | None] = {}
     all_types: set[str] = set()
+    all_strings: set[str] = set()
 
     for name, blob in dex_blobs:
         try:
-            classes, descriptors = parse_dex_class_hierarchy(blob)
+            classes, descriptors, strings = parse_dex_class_hierarchy(blob)
         except (ValueError, struct.error) as error:
             fail(f"{name} has malformed DEX class metadata: {error}")
         for descriptor, superclass in classes.items():
@@ -162,6 +163,7 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
                 fail(f"APK defines a duplicate class across DEX files: {descriptor}")
             all_classes[descriptor] = superclass
         all_types.update(descriptors)
+        all_strings.update(strings)
 
     for descriptor in (game_class, sdl_activity, native_lib):
         if descriptor not in all_classes:
@@ -181,10 +183,21 @@ def verify_gzdoom_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
         if descriptor == old_sdl_activity or descriptor.startswith(old_sdl_prefix)
     )
     if stale_gzdoom_sdl_references:
-        fail("APK still references the upstream org.libsdl.app2012 namespace: "
+        fail("APK still references the upstream org.libsdl.app2012 namespace in DEX types: "
              + ", ".join(stale_gzdoom_sdl_references[:8]))
 
-    print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 DEX references remain.")
+    # Class.forName()/reflection references are stored as ordinary DEX strings,
+    # not necessarily as type_ids. Scan every DEX string_id so an old class name
+    # cannot survive while the Game superclass itself is correctly relocated.
+    stale_gzdoom_sdl_strings = sorted(
+        value for value in all_strings
+        if "org.libsdl.app2012" in value or "org/libsdl/app2012" in value
+    )
+    if stale_gzdoom_sdl_strings:
+        fail("APK contains stale upstream GZDoom SDL class-name strings in DEX: "
+             + ", ".join(stale_gzdoom_sdl_strings[:8]))
+
+    print("PASS: GZDoom Game directly extends its relocated SDLActivity; no upstream app2012 type or string references remain.")
 
 
 def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
@@ -193,7 +206,7 @@ def verify_quake4_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     all_classes: dict[str, str | None] = {}
     for name, blob in dex_blobs:
         try:
-            classes, _ = parse_dex_class_hierarchy(blob)
+            classes, _, _ = parse_dex_class_hierarchy(blob)
         except (ValueError, struct.error) as error:
             fail(f"{name} has malformed DEX class metadata while checking Quake 4: {error}")
         for descriptor, superclass in classes.items():
@@ -224,7 +237,7 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     all_classes: dict[str, str | None] = {}
     for name, blob in dex_blobs:
         try:
-            classes, _ = parse_dex_class_hierarchy(blob)
+            classes, _, _ = parse_dex_class_hierarchy(blob)
         except (ValueError, struct.error) as error:
             fail(f"{name} has malformed DEX class metadata while checking DOOM 3 BFG: {error}")
         for descriptor, superclass in classes.items():

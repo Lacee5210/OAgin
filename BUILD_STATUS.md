@@ -1,13 +1,22 @@
-# OAgin 0.5.59 — DOOM 3 BFG resource-table compatibility correction
+# OAgin 0.5.60 — DOOM 3 BFG VFS-key and GZDoom SDL reference correction
 
-> **Version:** versionCode 67 / versionName 0.5.59.  
-> **Release status:** package-only validation candidate; combined APK/DEX CI and the target-device smoke test are not yet confirmed.  
-> **Native engine inputs:** DOOM 3 BFG remains pinned to successful isolated build #130; Quake 4 remains pinned to successful isolated build #120. This source/app correction restores those immutable releases and does not rebuild either engine.  
-> **Current source state:** the false-positive rejection of duplicate/case-fold-equivalent BFG resource-index entries has been removed. Path-safety, symlink, bounds and payload-overlap validation remain active. Device gameplay remains unconfirmed.
+> **Version:** versionCode 68 / versionName 0.5.60.  
+> **Release status:** 0.5.59 was packaged and published successfully after full 13-engine ARM64, DEX/native and 16 KB APK verification. The latest device retest exposed a remaining BFG VFS-key false positive and a GZDoom SDL class-resolution error; the 0.5.60 package is pending.  
+> **Native engine inputs:** reuse DOOM 3 BFG isolated build #130, Quake 4 #120 and the other immutable engine releases. No native engine source or build configuration is changed.  
+> **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys, not host output paths. The GZDoom verifier checks DEX strings and native-library literals in addition to class/type metadata. Physical base-directory confinement and native hashes remain enforced.
+
+## 2026-12-16 — BFG VFS-key and GZDoom SDL reference correction (0.5.60)
+
+- The 0.5.59-debug device log shows 394 files / 8,107,693,409 bytes staged successfully, followed by `BFG resource path contains an unsafe component` before BFG Activity hand-off. The rejected values are internal `.resources` table keys, not output paths.
+- The pinned BFG reader stores resource names as VFS keys, converts backslashes to slashes and lowercases them. OAgin does not extract these keys to disk; the BFG file-system entry point blocks unsafe file read requests, and OAgin separately confines physical `base/` files and rejects symlinks.
+- Removed OS-path validation from internal BFG table keys while retaining index/table bounds, payload bounds and physical base-tree symlink/confinement checks. Added tests for traversal-looking, absolute-looking, empty, non-UTF-8, duplicate and case-fold-equivalent VFS keys.
+- The 0.5.59 GZDoom device launch reaches `ENGINE_ACTIVITY_HANDOFF`, but Android displays `Didn't find class org.libsdl.app2012.SDLActivity`. The previous DEX verifier checked class/type descriptors but not reflective class-name strings. It now scans every DEX `string_id` and the existing GZDoom ARM64 shared libraries for stale dotted/slashed upstream SDL references.
+- Bumped the app to versionCode 68 / versionName 0.5.60. The package-only workflow restores existing engine releases; no native engine is rebuilt. The new APK must pass the full Python, DEX, native-inventory, checksum and 16 KB gates before device retest.
+
 
 ## 2026-12-16 — BFG resource-table validation compatibility fix (0.5.59)
 
-- The 0.5.58-debug device log records a successful 394-file / 8,107,693,409-byte import followed by a Java-side launch failure before Activity hand-off: `Duplicate or case-colliding BFG resource path: newfonts/microgrammadbolext/48.dat`.
+- Historical 0.5.58-debug device log: the successful 394-file / 8,107,693,409-byte import was followed by the now-fixed duplicate-key false positive before Activity hand-off.
 - Reviewed the pinned RBDoom3BFG source at commit `413a7b318078286ce5c4f2c4c1923491586999c1`. Its `idResourceContainer::Init` lowercases resource names and leaves the duplicate-search loop commented out; duplicate canonical keys are therefore accepted by the engine's index loader.
 - Updated the Java inspector and Python developer validator to preserve that behavior. They still reject unsafe path components and malformed or out-of-range resource records. Added metadata-only regression tests for exact duplicate names and case-fold-equivalent names, plus a source-contract check.
 - Bumped the app to versionCode 67 / versionName 0.5.59. The push-triggered package workflow must restore and verify BFG #130 and Quake 4 #120 without rebuilding either engine; APK/DEX checks and device confirmation remain pending.

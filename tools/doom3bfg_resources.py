@@ -41,29 +41,14 @@ class ResourceContainer:
     trailing_table_bytes: int
 
 
-def _safe_resource_path(raw: bytes, entry_index: int) -> str:
-    try:
-        decoded = raw.decode("utf-8", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise ResourceFormatError(
-            f"entry {entry_index}: resource path is not valid UTF-8"
-        ) from exc
+def _canonical_resource_key(raw: bytes) -> str:
+    """Mirror the pinned engine's in-memory key transform without treating the key as an OS path.
 
-    normalized = decoded.replace("\\", "/")
-    if not normalized or normalized.startswith("/"):
-        raise ResourceFormatError(f"entry {entry_index}: empty or absolute resource path")
-    if len(normalized) >= 2 and normalized[1] == ":":
-        raise ResourceFormatError(f"entry {entry_index}: drive-qualified resource path")
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in normalized):
-        raise ResourceFormatError(f"entry {entry_index}: control character in resource path")
-
-    parts = normalized.split("/")
-    if any(part in ("", ".", "..") for part in parts):
-        raise ResourceFormatError(f"entry {entry_index}: unsafe resource path component")
-
-    # The engine canonicalizes names to lowercase before indexing them. Multiple
-    # table records may share that canonical key; the pinned reader accepts them.
-    return "/".join(parts).lower()
+    idResourceContainer::Init stores the raw C-string key, changes backslashes
+    to slashes and lowercases it. Resource table names are never extracted to
+    the host filesystem by this validator or OAgin's staging path.
+    """
+    return raw.replace(b"\\", b"/").lower().decode("latin-1")
 
 
 def _parse_table(
@@ -93,7 +78,7 @@ def _parse_table(
         # idFile::ReadString calls ReadInt, which is little-endian.
         path_length = struct.unpack_from("<i", table, cursor)[0]
         cursor += 4
-        if path_length <= 0 or path_length > MAX_RESOURCE_PATH_BYTES:
+        if path_length < 0 or path_length > MAX_RESOURCE_PATH_BYTES:
             raise ResourceFormatError(
                 f"entry {index}: invalid resource path length {path_length}"
             )
@@ -102,9 +87,11 @@ def _parse_table(
 
         raw_path = table[cursor : cursor + path_length]
         cursor += path_length
-        path = _safe_resource_path(raw_path, index)
-        # Do not reject repeated canonical keys: the pinned BFG reader accepts
-        # duplicate/case-fold-equivalent table records and resolves them at lookup.
+        # The table string is a virtual-filesystem lookup key, not a destination
+        # path. Preserve the source bytes and mirror only the engine's slash/lowercase
+        # transform; physical base/ files are confined separately during staging.
+        path = _canonical_resource_key(raw_path)
+        # The pinned BFG reader also accepts duplicate/case-fold-equivalent keys.
         # idResourceCacheEntry::Read uses ReadBig for offset and length.
         offset, length = struct.unpack_from(">ii", table, cursor)
         cursor += 8
