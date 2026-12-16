@@ -132,6 +132,8 @@ public class MainActivity extends Activity {
     private int scannedDirectoryCount;
     private int manualFileCount;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
+    private boolean doom3BfgLaunchInProgress;
     private StorageRepository storage;
     private ModRepository mods;
     private boolean sharedStorageReady;
@@ -1756,6 +1758,16 @@ public class MainActivity extends Activity {
         }
 
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>(found.values());
+        if (doom3BfgLaunchInProgress) {
+            OAginLogger.warn("BFG_DUPLICATE_LAUNCH_IGNORED",
+                    "profileId=" + profileId + " reason=staging-or-activity-handoff");
+            toast("DOOM 3 BFG is already being prepared. Wait for the current launch to finish.");
+            return;
+        }
+        // This profile reuses a single persistent game-incoming directory. Do not let a
+        // repeated Play tap queue a second clear/copy operation while the first Activity
+        // is opening and validating the files it has just staged.
+        doom3BfgLaunchInProgress = true;
         toast("Preparing the complete DOOM 3 BFG base/ directory for ARM64…");
         executor.execute(() -> {
             java.io.File session = null;
@@ -1791,6 +1803,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                doom3BfgLaunchInProgress = false;
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "DOOM 3 BFG Android Activity request returned; native startup is unconfirmed.");
                     toast("DOOM 3 BFG launch request accepted; native startup is being checked.");
