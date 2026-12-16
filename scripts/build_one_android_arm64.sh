@@ -121,6 +121,12 @@ PY
   doom3bfg)
     bash "$ROOT/scripts/build_doom3bfg_android_arm64.sh"
     ;;
+  nfsmw-xbox)
+    bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"
+    ;;
+  nfsmw-pc)
+    bash "$ROOT/scripts/build_nfsmw_pc_android_arm64.sh"
+    ;;
   gzdoom)
     OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
       bash "$ROOT/scripts/import_gzdoom_runtime.sh"
