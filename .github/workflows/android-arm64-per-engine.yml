@@ -24,8 +24,9 @@ on:
           - doom3bfg
           - nfsmw-xbox
           - nfsmw-pc
+          - outlast
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, integrate/outlast-arm64-runtime-mainline]
     paths:
       - '.oagin-build-engine-matrix'
 
@@ -85,6 +86,13 @@ jobs:
                "native_dir":"oagin-private-engine-cache/nfsmw-pc/native-libs/arm64-v8a",
                "manifest":"oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-arm64.json"}
           ]
+          # Outlast is manual-only and does not join the normal all-pending APK engine matrix.
+          outlast_item = {
+              "id": "outlast",
+              "ndk": "27.3.13750724",
+              "native_dir": "outlast-runtime/src/main/jniLibs/arm64-v8a",
+              "manifest": "outlast-runtime/src/main/assets/outlast/oagin-outlast-runtime.json"
+          }
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:
               marker = ".oagin-build-engine-matrix"
@@ -111,6 +119,9 @@ jobs:
                   "native_dir": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
                   "manifest": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"
               }]
+              package = "false"
+          elif choice == "outlast":
+              selected = [outlast_item]
               package = "false"
           elif choice in ("nfsmw-xbox", "nfsmw-pc"):
               selected = [item for item in private_nfsmw if item["id"] == choice]
@@ -310,18 +321,30 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            'platforms;android-29' \
-            'platforms;android-30' \
-            'platforms;android-36' \
-            'build-tools;36.0.0' \
-            'platform-tools' \
-            'cmake;3.22.1' \
-            "ndk;$ENGINE_NDK"
+          if [[ "$ENGINE_ID" == "outlast" ]]; then
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-29' 'platforms;android-30' 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' 'cmake;3.31.6' "ndk;$ENGINE_NDK"
+          else
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-29' 'platforms;android-30' 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' 'cmake;3.22.1' "ndk;$ENGINE_NDK"
+          fi
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           df -h /
 
+      - name: Set up isolated Rust/JIT toolchain for Outlast
+        if: matrix.id == 'outlast'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x "$HOME/.cargo/bin/rustup" ]]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$RUNNER_TEMP/rustup-init"
+            sh "$RUNNER_TEMP/rustup-init" -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install stable --profile minimal
+          "$HOME/.cargo/bin/rustup" default stable
+          "$HOME/.cargo/bin/rustup" target add aarch64-linux-android
+          "$HOME/.cargo/bin/rustc" --version
+          "$HOME/.cargo/bin/cargo" --version
       - name: Build exactly one native engine
         shell: bash
         env:
@@ -361,7 +384,12 @@ jobs:
           test -d "$NATIVE_DIR"
           compgen -G "$NATIVE_DIR/*.so" >/dev/null
           test -s "$ENGINE_MANIFEST"
-          if [[ "$ENGINE_ID" == "quake4" ]]; then
+          if [[ "$ENGINE_ID" == "outlast" ]]; then
+            # Keep both upstream notices with the Outlast provenance manifest.
+            test -s outlast-runtime/src/main/assets/outlast/licenses/Outlast-MIT-LICENSE.txt
+            test -s outlast-runtime/src/main/assets/outlast/licenses/SDL2-2.32.10-zlib-LICENSE.txt
+            tar --sort=name --owner=0 --group=0 --numeric-owner -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" outlast-runtime/src/main/assets/outlast/licenses
+          elif [[ "$ENGINE_ID" == "quake4" ]]; then
             # Keep the redistributable overlay, attribution, manifest and relocated SDL3 Java host with this one-engine artifact.
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" \
