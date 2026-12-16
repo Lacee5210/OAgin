@@ -27,6 +27,16 @@ The 0.5.59 log records the GZDoom Doom 1 request, successful file staging, a pas
 
 The existing package check validated the `Game -> com.oagin.gzdoom.sdl2012.SDLActivity` direct superclass and searched DEX type descriptors. A reflective class name can be encoded only as a DEX string, without a `type_id`. The 0.5.60 verifier now scans every DEX `string_id` for the upstream dotted/slashed namespace and checks the built GZDoom ARM64 shared libraries for the same stale class-name literals. The runtime package/import relocation and JNI/SONAME layout remain unchanged; this is a verifier/Java-side correction and does not rebuild GZDoom.
 
+## Second isolated GZDoom build attempt — SDL2_OpenTouch app2012 macro
+
+The GZDoom-only run `49747603101` completed checkout, LFS materialization, host setup, NDK r27 installation and the project regression suite. It then stopped before native compilation at the added source preflight:
+
+`Unrelocated SDL Java/JNI namespace remains in the native build source: SDL2_OpenTouch/SDL2-2.0.12/src/core/android/SDL_android.c, SDL2_OpenTouch/SDL2-2.0.12/src/hidapi/android/hid.cpp`
+
+The two files define conditional `SDL_JAVA_PREFIX` branches. Under `OPENTOUCH_SDL_EXTRA` they use `org_libsdl_app2012`; otherwise they use `org_libsdl_app`. The relocator's prior word-boundary check matched only the non-suffixed prefix and skipped the `app2012` macro value.
+
+The relocator now rewrites both variants by preserving the suffix after the shared `org_libsdl_app` prefix. Its post-rewrite audit checks the underscore-macro form, and the regression fixture exercises both conditional values. The native preflight remains enabled.
+
 ## Newly confirmed GZDoom native-build root cause
 
 The CI log from package run `49745833395` stops in the combined native matrix step with:

@@ -20,7 +20,7 @@ All three ELF aliases are exactly the same byte length as `libSDL2.so`. That per
 
 ## Java/JNI rewrite
 
-The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `org.libsdl.app` and app-prefixed subpackages (such as `org.libsdl.app2012`) to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, updates Java/Kotlin package and import declarations, rewrites JNI exported symbol prefixes (`Java_org_libsdl_app_*`) and native class-path strings (`org/libsdl/app/...`) in C/C++ sources, and fails if an old reference survives. Xash3D deliberately retains upstream `org.libsdl.app`. OpenJK uses `com.oagin.openjk.sdl`; its bootstrap must relocate both the core SDL JNI registration in SDL_android.c and hidapi callback exports in hid.cpp so SDLActivity and HIDDeviceManager resolve consistently.
+The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `org.libsdl.app` and app-prefixed subpackages (such as `org.libsdl.app2012`) to `com.oagin.gzdoom.sdl` / `com.oagin.gzdoom.sdl2012`, updates Java/Kotlin package and import declarations, rewrites JNI exported symbol prefixes (`Java_org_libsdl_app_*`) and native class-path strings (`org/libsdl/app/...`) in C/C++ sources, and rewrites both SDL2_OpenTouch `SDL_JAVA_PREFIX` branches while preserving suffixes such as `2012`. The post-relocation audit rejects stale dotted, slashed, JNI-symbol and underscore-macro spellings. Xash3D deliberately retains upstream `org.libsdl.app`. OpenJK uses `com.oagin.openjk.sdl`; its bootstrap must relocate both the core SDL JNI registration in SDL_android.c and hidapi callback exports in hid.cpp so SDLActivity and HIDDeviceManager resolve consistently.
 
 ## Build integration and gates
 
@@ -35,4 +35,4 @@ The GZDoom importer calls `tools/relocate_sdl_java_package.py`. It relocates `or
 
 ## Current limitations
 
-GZDoom's native compiler input and packaged Java/JNI sources now share the same relocated namespace; the native verifier independently checks the built libraries before publication. Xash3D and OpenJK retain their separate namespace procedures. FTEQW has no SDL2 alias. Device-side gameplay still requires a physical ARM64 launch test.
+GZDoom's native compiler input and packaged Java/JNI sources now share the same relocated namespace. Both conditional `SDL_JAVA_PREFIX` variants (`app` and `app2012`) are rewritten and tested, and the native verifier independently checks the built libraries before publication. Xash3D and OpenJK retain their separate namespace procedures. FTEQW has no SDL2 alias. Device-side gameplay still requires a physical ARM64 launch test.

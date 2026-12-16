@@ -16,7 +16,7 @@
 
 ## Engine build policy
 
-- The package failure exposed one stale source-to-binary namespace handoff. Only GZDoom is rebuilt, in its isolated per-engine workflow, because its compiler had been using the unrelocated upstream JNI tree. No other engine is rebuilt.
+- The package failure exposed one stale source-to-binary namespace handoff. Only GZDoom is rebuilt, in its isolated per-engine workflow, because its compiler had been using the unrelocated upstream JNI tree. The first corrected retry then exposed the SDL2_OpenTouch `app2012` macro suffix case; that relocator defect is now covered by a focused regression fixture. No other engine is rebuilt.
 - DOOM 3 BFG reuses immutable isolated ARM64 build #130: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653
 - Quake 4 reuses immutable isolated ARM64 build #120: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-49219816681
 - The package-only workflow restores and verifies all existing engine assets; it does not invoke native engine compilers.

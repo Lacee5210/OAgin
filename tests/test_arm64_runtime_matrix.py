@@ -394,6 +394,11 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 'import org.libsdl.app2012.SDLActivity\\n'
                 'class Game : SDLActivity()\\n', encoding='utf-8')
             (native / 'SDL_android.c').write_text(
+                '#ifdef OPENTOUCH_SDL_EXTRA\n'
+                '#define SDL_JAVA_PREFIX org_libsdl_app2012\n'
+                '#else\n'
+                '#define SDL_JAVA_PREFIX org_libsdl_app\n'
+                '#endif\n'
                 'Java_org_libsdl_app_SDLActivity_nativeInit\n'
                 'FindClass("org/libsdl/app/SDLActivity")\n'
                 'Java_org_libsdl_app2012_SDLActivity_nativeInit\n', encoding='utf-8')
@@ -416,6 +421,9 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertIn('Java_com_oagin_gzdoom_sdl_SDLActivity_nativeInit', native_text)
             self.assertIn('com/oagin/gzdoom/sdl/SDLActivity', native_text)
             self.assertIn('Java_com_oagin_gzdoom_sdl2012_SDLActivity_nativeInit', native_text)
+            self.assertIn('#define SDL_JAVA_PREFIX com_oagin_gzdoom_sdl2012', native_text)
+            self.assertIn('#define SDL_JAVA_PREFIX com_oagin_gzdoom_sdl', native_text)
+            self.assertNotIn('org_libsdl_app', native_text)
             self.assertNotIn('org.libsdl.app', native_text)
 
     def _run_combined_apk_verifier_fixture(

@@ -5,6 +5,14 @@
 > **Native engine inputs:** rebuild **GZDoom only** with its OAgin-relocated JNI source tree. Reuse DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artefact unchanged.  
 > **Current source state:** BFG table names are treated as in-memory virtual-filesystem keys. GZDoom native compilation now receives the same relocated JNI/C++ sources as the packaged Java host, and the final native-library verifier rejects stale class-name literals. Physical base-directory confinement and native hashes remain enforced.
 
+## 2026-12-16 — SDL2_OpenTouch app2012 JNI macro correction
+
+- The isolated GZDoom retry reached the native-source preflight, then correctly failed before NDK compilation because two imported SDL2_OpenTouch files still contained the legacy `org_libsdl_app2012` macro branch.
+- The upstream `SDL_android.c` and `hid.cpp` files use conditional `SDL_JAVA_PREFIX` definitions: `org_libsdl_app2012` under `OPENTOUCH_SDL_EXTRA`, and `org_libsdl_app` otherwise.
+- The previous relocator required a word boundary immediately after `org_libsdl_app`, so it updated the default macro but skipped the `app2012` variant. The relocator now replaces the common macro prefix while preserving the package suffix (`2012`), and its leftover audit also checks underscore-form macro identifiers.
+- Added a regression fixture with both conditional macro variants; the test asserts the two corresponding `com_oagin_gzdoom_sdl*` prefixes and rejects any old prefix.
+- This is a source-relocation correction. No engine has been rebuilt in this attempt; the next workflow remains restricted to GZDoom.
+
 ## 2026-12-16 — GZDoom native source synchronization correction
 
 - The 0.5.60 package workflow restored the immutable GZDoom run #49090849350 artefact and the native verifier found `org/libsdl/app2012` inside `libGZDM.so`; APK assembly was therefore correctly blocked.

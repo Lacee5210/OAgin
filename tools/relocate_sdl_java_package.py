@@ -26,8 +26,16 @@ def rewrite_text(text: str, old: str, new: str) -> str:
     # JNI symbol names and SDL's SDL_JAVA_PREFIX macro must be rewritten before
     # general package occurrences. SDL 2 uses the macro to build JNI symbols.
     text = re.sub(re.escape(old_jni_prefix) + r"(?=[A-Za-z0-9_])", lambda m: new_jni_prefix, text)
-    text = re.sub(r"(SDL_JAVA_PREFIX\s+)" + re.escape(old.replace(".", "_")) + r"(?=\b)",
-                  lambda m: m.group(1) + new.replace(".", "_"), text)
+    # SDL2_OpenTouch has mutually exclusive prefixes for both app and app2012:
+    # replacing only a complete-word match misses the app2012 branch. Preserve
+    # any package suffix (for example 2012) while replacing the common prefix.
+    old_macro_prefix = old.replace(".", "_")
+    new_macro_prefix = new.replace(".", "_")
+    text = re.sub(
+        r"(SDL_JAVA_PREFIX\s+)" + re.escape(old_macro_prefix) + r"([A-Za-z0-9_]*)",
+        lambda m: m.group(1) + new_macro_prefix + m.group(2),
+        text,
+    )
     # Java/Kotlin package and import spellings, JNI FindClass/descriptors, and
     # build-time source references. Include app-prefixed subpackages such as
     # org.libsdl.app2012 as well as org.libsdl.app.foo.
@@ -91,7 +99,12 @@ def main() -> int:
             moved += 1
 
     leftovers: list[str] = []
-    old_forms = (args.from_package, old_path, "Java_" + args.from_package.replace(".", "_"))
+    old_forms = (
+        args.from_package,
+        old_path,
+        "Java_" + args.from_package.replace(".", "_"),
+        args.from_package.replace(".", "_"),
+    )
     for root in source_roots:
         for path in root.rglob("*"):
             if not path.is_file() or path.suffix.lower() not in SOURCE_EXTENSIONS:
