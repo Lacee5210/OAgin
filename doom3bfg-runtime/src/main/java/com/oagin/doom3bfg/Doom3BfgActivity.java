@@ -4,6 +4,9 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -38,6 +41,26 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     private boolean nativeInitialized;
     private boolean nativeThreadStarted;
     private boolean destroyed;
+    private boolean activityResumed;
+    private long nativeThreadHandle;
+    private long nativeThreadStartedAt;
+    private final Handler diagnosticsHandler = new Handler(Looper.getMainLooper());
+    private final Runnable nativeActivityHeartbeat = new Runnable() {
+        @Override public void run() {
+            if (destroyed || !nativeThreadStarted) return;
+            Surface surface = latestSurface;
+            long elapsed = nativeThreadStartedAt == 0L ? -1L
+                    : Math.max(0L, SystemClock.elapsedRealtime() - nativeThreadStartedAt);
+            BfgDiagnostics.info(Doom3BfgActivity.this, "BFG_NATIVE_ACTIVITY_HEARTBEAT",
+                    "elapsedMs=" + elapsed + " nativeInitialized=" + nativeInitialized
+                            + " nativeThreadStarted=" + nativeThreadStarted
+                            + " nativeThreadHandle=" + nativeThreadHandle
+                            + " surfaceValid=" + (surface != null && surface.isValid())
+                            + " resumed=" + activityResumed + " windowFocus=" + hasWindowFocus()
+                            + " destroyed=" + destroyed);
+            diagnosticsHandler.postDelayed(this, 10_000L);
+        }
+    };
     private BfgDiagnostics.NativeOutputMonitor nativeOutputMonitor;
 
     @Override protected void onCreate(Bundle state) {
@@ -212,7 +235,11 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             long nativeThread = Q3EJNI.StartThread();
             if (nativeThread == 0L) throw new IllegalStateException("The BFG native game thread was not created.");
             nativeThreadStarted = true;
+            nativeThreadHandle = nativeThread;
+            nativeThreadStartedAt = SystemClock.elapsedRealtime();
             BfgDiagnostics.info(this, "BFG_NATIVE_THREAD_STARTED", "nativeThread=" + nativeThread);
+            diagnosticsHandler.removeCallbacks(nativeActivityHeartbeat);
+            diagnosticsHandler.postDelayed(nativeActivityHeartbeat, 10_000L);
         } catch (Throwable error) {
             BfgDiagnostics.error(this, "BFG_NATIVE_START_FAILED", "", error);
             fail("Could not start DOOM 3 BFG: " + safeMessage(error));
@@ -250,7 +277,9 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     public View getInputAnchor() { return inputAnchor; }
 
     @Override protected void onPause() {
-        BfgDiagnostics.info(this, "BFG_ACTIVITY_PAUSED", "nativeInitialized=" + nativeInitialized);
+        activityResumed = false;
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_PAUSED", "nativeInitialized=" + nativeInitialized
+                + " nativeThreadStarted=" + nativeThreadStarted + " windowFocus=" + hasWindowFocus());
         if (nativeInitialized) {
             try { Q3EJNI.OnPause(); } catch (Throwable ignored) { }
         }
@@ -259,7 +288,9 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
 
     @Override protected void onResume() {
         super.onResume();
-        BfgDiagnostics.info(this, "BFG_ACTIVITY_RESUMED", "nativeInitialized=" + nativeInitialized);
+        activityResumed = true;
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_RESUMED", "nativeInitialized=" + nativeInitialized
+                + " nativeThreadStarted=" + nativeThreadStarted + " windowFocus=" + hasWindowFocus());
         if (nativeInitialized) {
             try { Q3EJNI.OnResume(); } catch (Throwable ignored) { }
         }
@@ -268,8 +299,16 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                         | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        BfgDiagnostics.info(this, "BFG_WINDOW_FOCUS_CHANGED",
+                "hasFocus=" + hasFocus + " nativeInitialized=" + nativeInitialized
+                        + " nativeThreadStarted=" + nativeThreadStarted);
+    }
+
     @Override protected void onDestroy() {
         destroyed = true;
+        diagnosticsHandler.removeCallbacks(nativeActivityHeartbeat);
         if (nativeThreadStarted) {
             try { Q3EJNI.NotifyExit(); } catch (Throwable ignored) { }
             try { Q3EJNI.StopThread(); } catch (Throwable ignored) { }
@@ -284,7 +323,10 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             nativeOutputMonitor.stop();
             nativeOutputMonitor = null;
         }
-        BfgDiagnostics.info(this, "BFG_ACTIVITY_DESTROYED", "nativeThreadStopped=" + !nativeThreadStarted);
+        BfgDiagnostics.info(this, "BFG_ACTIVITY_DESTROYED",
+                "nativeThreadStopped=" + !nativeThreadStarted + " nativeThreadHandle=" + nativeThreadHandle
+                        + " uptimeMs=" + (nativeThreadStartedAt == 0L ? -1L
+                        : Math.max(0L, SystemClock.elapsedRealtime() - nativeThreadStartedAt)));
         if (callbacks != null) callbacks.shutdown();
         Q3E.activity = null;
         Q3E.gameView = null;

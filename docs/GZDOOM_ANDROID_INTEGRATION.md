@@ -1,8 +1,16 @@
 # OAgin GZDoom / UZDoom Android integration contract
 
-**OAgin release:** 0.5.3  
+**OAgin release:** 0.5.60 (GZDoom user-confirmed device-tested)  
 **Minimum app API:** 29 (Android 10)  
 **Target native ABI:** arm64-v8a
+
+## Current device validation — 2026-12-16
+
+- GZDoom is confirmed working by the user in the published OAgin 0.5.60 ARM64 APK on a HONOR CRT-NX1 running Android 15 / API 35.
+- The tested APK uses the isolated ARM64 GZDoom runtime from build run [49753493713](https://github.com/Lacee5210/OAgin/actions/runs/49753493713), immutable Release [oagin-engine-gzdoom-49753493713](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-gzdoom-49753493713).
+- The supplied `oagin.log` records successful GZDoom Activity preflight (`com.oagin.gzdoom.sdl2012.SDLActivity`) and Activity hand-offs. The user separately confirms that GZDoom actually runs; the log alone is treated as launch evidence, not proof of rendering/gameplay.
+- GZDoom is carried on `main` unchanged from the 0.5.60 release state. Do not rebuild its native libraries as part of BFG work.
+- This confirmation applies to the reported 0.5.60 device test; it does not certify every IWAD, mod, Android version or controller configuration.
 
 ## Chosen reference port
 

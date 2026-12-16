@@ -19,6 +19,7 @@ import android.view.PointerIcon;
 import android.view.View;
 import android.widget.Toast;
 
+import com.oagin.doom3bfg.BfgDiagnostics;
 import com.oagin.doom3bfg.Doom3BfgActivity;
 import com.oagin.touchcontrols.OaginTouchControlsView;
 
@@ -48,23 +49,37 @@ public final class Q3ECallbackObj {
 
     public synchronized void init(int bufferBytes) {
         releaseAudio();
-        int minimum = AudioTrack.getMinBufferSize(SAMPLE_RATE,
-                AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
-        if (minimum <= 0) minimum = 32768;
-        int bufferSize = Math.max(minimum * 2, Math.max(4096, bufferBytes));
-        AudioAttributes attributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build();
-        AudioFormat format = new AudioFormat.Builder()
-                .setSampleRate(SAMPLE_RATE)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .build();
-        audioTrack = new AudioTrack(attributes, format, bufferSize,
-                AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
-        if (audioTrack.getState() == AudioTrack.STATE_INITIALIZED) audioTrack.play();
-        else releaseAudio();
+        BfgDiagnostics.info(activity, "BFG_AUDIO_INIT_REQUESTED", "requestedBufferBytes=" + bufferBytes);
+        try {
+            int minimum = AudioTrack.getMinBufferSize(SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+            if (minimum <= 0) minimum = 32768;
+            int bufferSize = Math.max(minimum * 2, Math.max(4096, bufferBytes));
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+            AudioFormat format = new AudioFormat.Builder()
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build();
+            audioTrack = new AudioTrack(attributes, format, bufferSize,
+                    AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
+            if (audioTrack.getState() == AudioTrack.STATE_INITIALIZED) {
+                audioTrack.play();
+                BfgDiagnostics.info(activity, "BFG_AUDIO_INITIALIZED",
+                        "sampleRate=" + SAMPLE_RATE + " bufferBytes=" + bufferSize);
+            } else {
+                BfgDiagnostics.warn(activity, "BFG_AUDIO_INITIALIZATION_REJECTED",
+                        "state=" + audioTrack.getState() + " bufferBytes=" + bufferSize);
+                releaseAudio();
+            }
+        } catch (RuntimeException error) {
+            BfgDiagnostics.error(activity, "BFG_AUDIO_INITIALIZATION_FAILED",
+                    "requestedBufferBytes=" + bufferBytes, error);
+            releaseAudio();
+        }
     }
 
     public synchronized int writeAudio(ByteBuffer data, int offset, int length) {
@@ -102,7 +117,13 @@ public final class Q3ECallbackObj {
     }
 
     public void setState(int value) {
+        int previous = state;
         state = value;
+        if (previous != value) {
+            BfgDiagnostics.info(activity, "BFG_NATIVE_GAME_STATE",
+                    "previous=" + previous + " current=" + value
+                            + " gameplayMode=" + ((value & 2) != 0));
+        }
         OaginTouchControlsView.setGameplayModeForActiveView((value & 2) != 0);
     }
 
@@ -187,6 +208,17 @@ public final class Q3ECallbackObj {
     }
 
     public boolean Backtrace(int signal, int code, int address, int thread, String[] frames) {
+        StringBuilder details = new StringBuilder("signal=").append(signal)
+                .append(" code=").append(code).append(" address=0x")
+                .append(Integer.toHexString(address)).append(" thread=").append(thread);
+        if (frames != null) {
+            int count = Math.min(frames.length, 16);
+            for (int i = 0; i < count; i++) {
+                if (frames[i] != null && !frames[i].isEmpty()) details.append(" frame").append(i)
+                        .append("=").append(frames[i]);
+            }
+        }
+        BfgDiagnostics.error(activity, "BFG_NATIVE_BACKTRACE", details.toString(), null);
         return false;
     }
 

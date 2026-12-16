@@ -2,7 +2,13 @@
 
 Date: 2026-12-16  
 Target device: HONOR CRT-NX1 / Android 15 (API 35)  
-Package under test: OAgin 0.5.59-debug
+Historical initial failure: OAgin 0.5.59-debug; follow-up device run: OAgin 0.5.60-debug
+
+## 2026-12-16 follow-up device result — OAgin 0.5.60
+
+GZDoom is **user-confirmed working** in the published 0.5.60 APK on HONOR CRT-NX1 / Android 15 (API 35). The attached log records the GZDoom Activity preflight and multiple engine Activity hand-offs. See [VALIDATION_GZDOOM.md](VALIDATION_GZDOOM.md) for the recorded device result and native Release provenance.
+
+DOOM 3 BFG remains **not device-validated**. The latest 0.5.60 run now passes the previous resource-index/VFS-key rejection and reaches JNI/native thread startup, but the log stops before renderer/GLES readiness, the menu, audio initialization or a native game-state callback. Do not mark BFG smoke testing complete.
 
 ## Evidence from the uploaded device log and screenshots
 
@@ -96,6 +102,15 @@ The imported SDL Java/JNI source was relocated under `gzdoom-runtime/src/main/jn
 
 The correction makes the single-engine GZDoom builder temporarily compile from the already-relocated JNI source tree, preserve the NDK 16 KB `Application.mk` setting, and restore the original upstream checkout on exit. Only GZDoom requires rebuilding; the other engine artefacts remain immutable.
 
+## Follow-up 0.5.60 BFG native startup evidence
+
+- The latest BFG attempt stages 394 files / 8,107,693,409 bytes, confirms the staged base/_common.resources file (80,383,351 bytes), and creates the isolated Activity.
+- The JNI callback registration completes with 37 methods; Q3E pre-init completes.
+- Android reports a valid 2388x1080 Surface. Q3E native init returns ready=true and StartThread returns a non-zero handle.
+- Only four stdout messages are captured: native library load, game-data path, native-event-queue use and pthread use. No later renderer/GLES, audio, game-state/menu, backtrace, explicit failure or Activity-destroy event is present in the supplied log.
+- This is evidence that the earlier Java/VFS and thread-creation stages now pass, not evidence that the BFG game loop or renderer becomes operational.
+- OAgin 0.5.61 adds 10-second native output and Activity/surface/focus/thread heartbeats, audio/game-state callback records and native backtrace forwarding. The BFG native artifact #130 is unchanged; no engine rebuild is required.
+
 ## Changes in OAgin 0.5.60
 
 - Treat BFG resource-table names as VFS keys; do not apply host path-component restrictions to them.
@@ -108,12 +123,15 @@ The correction makes the single-engine GZDoom builder temporarily compile from t
 
 ## Validation gates
 
-Pending for the 0.5.60 package:
+Completed for the published 0.5.60 package:
 
-- Full Python regression suite.
-- Package-only Gradle assembly using the twelve immutable per-engine Releases.
-- Thirteen-engine ARM64 ELF/dependency/SHA-256 matrix.
-- DEX hierarchy and stale-string checks.
-- GZDoom native SDL-namespace scan.
-- APK 16 KB ZIP alignment and Release checksum.
-- Physical-device retest of BFG and GZDoom. Keep `androidDeviceSmokeTested=false` until the game reaches the menu and basic input/audio/rendering are verified.
+- Python/source regression gate and package-only Gradle assembly.
+- All twelve isolated engine Release assets restored and the complete thirteen-runtime ARM64 ELF/dependency/SHA-256 matrix passed.
+- DEX hierarchy/stale-string checks, GZDoom native SDL-namespace scan and six pinned support-asset identity checks passed.
+- APK native inventory, SHA-256 provenance, 16 KB ELF/PT_LOAD/GNU_RELRO and final APK ZIP alignment passed.
+- Stable GitHub Release v0.5.60 is published.
+
+Physical-device status is separate from package CI:
+
+- **GZDoom:** user-confirmed working on HONOR CRT-NX1 / Android 15 (API 35) with 0.5.60. See `docs/VALIDATION_GZDOOM.md`.
+- **DOOM 3 BFG:** native Activity/init/thread start is observed, but renderer/menu/audio/game-state success is not. Keep `androidDeviceSmokeTested=false`; collect 0.5.61 diagnostic heartbeats and Android logcat on the next attempt.

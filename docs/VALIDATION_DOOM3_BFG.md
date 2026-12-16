@@ -4,7 +4,7 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.60 candidate):** immutable BFG native Release #130 remains valid and unchanged. The current correction treats resource-index names as in-memory VFS keys and retains bounds/payload checks plus physical base-tree symlink/confinement checks. The 0.5.59 APK passed package CI but the target-device test exposed this remaining pre-Activity path rejection. VersionCode 68 / versionName 0.5.60 package-only validation and the next real ARM64 device smoke test remain pending; `androidDeviceSmokeTested` intentionally stays false.
+**Status (2026-12-16 / OAgin 0.5.60 device log):** immutable BFG native Release #130 remains valid and unchanged. The 0.5.60 APK now passes the previous resource-index/VFS-key rejection and reaches Activity creation, JNI callback registration, valid Surface creation, `Q3EJNI.init(ready=true)` and native thread creation. However, the supplied log contains only four early Q3E stdout messages and no confirmed GLES renderer, game menu, audio initialization or in-game state. BFG remains **not device-validated**; `androidDeviceSmokeTested=false`. A 0.5.61 package-only diagnostic candidate records native-output file metadata, Activity/surface/focus/thread heartbeats, audio and game-state callbacks and any Q3E backtrace. Native bundle #130 is unchanged; no BFG engine rebuild is selected.
 
 ## Pinned source and native build evidence
 
@@ -19,6 +19,30 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 - Successful isolated build #125: https://github.com/Lacee5210/OAgin/actions/runs/49277208672
 - Immutable native bundle: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49277208672
 - Native inventory: libRBDoom3BFG.so, libq3eloader.so, libc++_shared.so
+
+## 2026-12-16 — OAgin 0.5.60 device attempt: native thread starts, renderer not confirmed
+
+The uploaded `oagin.log` for `0.5.60-debug` on HONOR CRT-NX1 / Android 15 (API 35) records:
+
+- 394 game-data files staged, 8,107,693,409 bytes total.
+- `BFG_GAME_DATA_READY`: `base/_common.resources` exists/readable, 80,383,351 bytes.
+- `BFG_ACTIVITY_CREATED`, `BFG_Q3E_ACTIVITY_BOUND` and JNI callback registration completed with 37 methods.
+- `BFG_NATIVE_PREINIT_COMPLETE`; valid 2388x1080 Surface.
+- `BFG_NATIVE_INITIALIZATION_RESULT ready=true`.
+- `BFG_NATIVE_OUTPUT_MONITOR_STARTED`, `BFG_NATIVE_THREAD_STARTED` with a non-zero handle.
+- Native stdout contains only: `Load library`, the idTech4A++ data path, `using native event queue`, and `using pthread thread`.
+
+The log then shows GZDoom's successful Activity preflight/hand-off but no later BFG lines. It does not record a renderer/GLES initialization result, first-frame/menu state, BFG audio callback, native backtrace, explicit native failure or BFG Activity destruction. This means the failure has moved beyond the former resource validator and JNI thread-creation stages, but the exact native startup failure remains undetermined. Do not label BFG working or rebuild the immutable native engine from this evidence alone.
+
+The 0.5.61 diagnostic candidate adds:
+- 10-second `stdout.txt`/`stderr.txt` existence, byte-size, modification-time and read-offset heartbeats.
+- 10-second Activity/native-thread/surface/window-focus/lifecycle heartbeats and explicit window-focus transitions.
+- Q3E game-state and audio callback status records.
+- Forwarding of the Q3E `Backtrace` callback into `oagin.log`.
+
+The next BFG run should remain on the Activity for at least 30 seconds before testing another engine. If it still stops, collect the new `oagin.log` and Android logcat for PID/tag `OAgin.DOOMBFG`, `OAgin-BFG`, `DEBUG` and `libc`. The app log alone cannot prove or rule out an Android native signal crash.
+
+The native ARM64 bundle remains immutable BFG #130: https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653. No BFG engine rebuild is part of 0.5.61.
 
 ## 2026-12-16 — BFG VFS-key semantics correction for 0.5.60
 

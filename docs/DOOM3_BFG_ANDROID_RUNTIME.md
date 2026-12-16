@@ -2,7 +2,15 @@
 
 ## Status
 
-This combined branch preserves the Quake 4 / openQ4 ARM64 integration and carries a separate **DOOM 3 BFG Edition** source, native-build and Android-host implementation. The BFG ARM64 native engine was successfully built and published from `main` in isolated workflow [#130 / 49367346653](https://github.com/Lacee5210/OAgin/actions/runs/49367346653). Its immutable, license-complete native bundle is available at [oagin-engine-doom3bfg-49367346653](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653).
+## Latest device finding — OAgin 0.5.60 / 2026-12-16
+
+The 0.5.60 log shows that BFG now gets past the old resource-path rejection and reaches the native thread on the HONOR CRT-NX1 (Android 15/API 35). It stages all 394 files (8,107,693,409 bytes), validates `base/_common.resources` (80,383,351 bytes), creates the OAgin BFG Activity, registers 37 JNI callback methods, completes Q3E pre-init, receives a valid 2388x1080 Surface, returns `ready=true` from native initialization and receives a non-zero native thread handle. Q3E stdout then emits only the library load, game-data path, native-event-queue and pthread startup lines. The log contains no renderer/GLES-ready, menu/game-state, audio-init, native backtrace, explicit BFG failure or Activity-destroy event after that point. It therefore proves native thread creation, **not** successful game rendering or launch.
+
+The next package-only candidate (0.5.61) adds periodic native-output-file size/mtime/offset heartbeats, Activity/surface/focus/thread-state heartbeats, Q3E game-state and audio callback records, and BFG native backtrace forwarding. The purpose is to identify whether the next failure is an early native hang, missing output files, EGL/renderer initialization, audio callback or a native crash. The native BFG bundle remains immutable run #130; do not rebuild it based only on the current Java-side log.
+
+GZDoom has separately been confirmed working by the user in OAgin 0.5.60 on the same HONOR device. Its runtime and immutable native Release are recorded in [the GZDoom validation record](VALIDATION_GZDOOM.md); this does not change BFG's status.
+
+ and carries a separate **DOOM 3 BFG Edition** source, native-build and Android-host implementation. The BFG ARM64 native engine was successfully built and published from `main` in isolated workflow [#130 / 49367346653](https://github.com/Lacee5210/OAgin/actions/runs/49367346653). Its immutable, license-complete native bundle is available at [oagin-engine-doom3bfg-49367346653](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-49367346653).
 
 The #130 run compiled only `doom3bfg`, passed the native ELF64/AArch64, dependency closure, JNI/SDL export and 16 KB PT_LOAD checks, packaged the manifest and three upstream legal notices, and uploaded the archive plus SHA-256 sidecar. Quake 4 remains independently pinned to successful isolated run #120 / 49219816681. The package manifest now selects BFG #130 and Q4 #120; the package-only workflow is expected to restore those existing artifacts without invoking any native engine compiler.
 

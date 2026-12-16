@@ -86,6 +86,13 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("HandlerThread", diagnostics)
         self.assertIn("BFG_NATIVE_INITIALIZATION_RESULT", activity)
         self.assertIn("BFG_NATIVE_THREAD_STARTED", activity)
+        self.assertIn("BFG_NATIVE_ACTIVITY_HEARTBEAT", activity)
+        self.assertIn("BFG_WINDOW_FOCUS_CHANGED", activity)
+        self.assertIn("BFG_NATIVE_OUTPUT_HEARTBEAT", diagnostics)
+        self.assertIn("HEARTBEAT_INTERVAL_MS", diagnostics)
+        self.assertIn("BFG_NATIVE_GAME_STATE", callback)
+        self.assertIn("BFG_AUDIO_INITIALIZATION_FAILED", callback)
+        self.assertIn("BFG_NATIVE_BACKTRACE", callback)
 
     def test_bfg_launch_stages_the_complete_base_tree_without_mixing_installations(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")

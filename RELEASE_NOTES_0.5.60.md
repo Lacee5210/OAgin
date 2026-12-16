@@ -27,4 +27,4 @@
 - The combined ARM64 debug APK is 1,004,612,363 bytes; GitHub Release asset digest: `sha256:b8184f0f0dece1fad1cb33a54a7ea61efa04f490710b12bd2683902bb287c8a9`.
 - Package CI passed the full 13-runtime ARM64 matrix, 57-library native inventory, SHA-256 provenance, DEX host namespaces and 16 KB ELF/APK alignment.
 - The large APK includes the redistributable openQ4 `baseoq4` runtime overlay. Commercial Quake 4 retail PK4 game data remains user-provided and is not included.
-- The target-device smoke tests for DOOM 3 BFG and GZDoom remain pending; successful CI packaging does not establish in-game launch success.
+- GZDoom is user-confirmed working on HONOR CRT-NX1 / Android 15 in 0.5.60. DOOM 3 BFG remains unverified after native thread creation; its 0.5.61 diagnostics will capture the next startup attempt.

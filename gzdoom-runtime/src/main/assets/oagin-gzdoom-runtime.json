@@ -32,5 +32,17 @@
   "androidApi29Verified": false,
   "sdlSoname": "libGZDM.so",
   "sdlLoadLibraryName": "GZDM",
-  "sdlJavaPackage": "com.oagin.gzdoom.sdl"
+  "sdlJavaPackage": "com.oagin.gzdoom.sdl",
+  "androidDeviceSmokeTested": true,
+  "deviceSmokeTest": {
+    "result": "user-confirmed-working",
+    "appRelease": "0.5.60",
+    "appVersionCode": 68,
+    "device": "HONOR CRT-NX1",
+    "androidApi": 35,
+    "testDate": "2026-12-16",
+    "evidence": "User confirmed GZDoom operation in the published 0.5.60 APK; attached oagin.log records GZDOOM_ACTIVITY_PREFLIGHT and ENGINE_ACTIVITY_HANDOFF events.",
+    "nativeEngineRunId": 49753493713,
+    "nativeEngineRelease": "oagin-engine-gzdoom-49753493713"
+  }
 }

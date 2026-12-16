@@ -6,6 +6,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.File;
@@ -29,6 +30,7 @@ public final class BfgDiagnostics {
     private static final long MAX_LOG_BYTES = 5L * 1024L * 1024L;
     private static final int MAX_LINES_PER_POLL = 80;
     private static final long MAX_BACKLOG_BYTES = 256L * 1024L;
+    private static final long HEARTBEAT_INTERVAL_MS = 10_000L;
     private static final Object LOCK = new Object();
 
     private BfgDiagnostics() { }
@@ -129,12 +131,18 @@ public final class BfgDiagnostics {
         private Handler handler;
         private long stdoutOffset;
         private long stderrOffset;
+        private long lastHeartbeatElapsedRealtime;
         private volatile boolean running;
 
         private final Runnable poll = new Runnable() {
             @Override public void run() {
                 if (!running) return;
                 drain();
+                long now = SystemClock.elapsedRealtime();
+                if (now - lastHeartbeatElapsedRealtime >= HEARTBEAT_INTERVAL_MS) {
+                    lastHeartbeatElapsedRealtime = now;
+                    reportOutputHeartbeat();
+                }
                 if (running) handler.postDelayed(this, 1000L);
             }
         };
@@ -150,6 +158,7 @@ public final class BfgDiagnostics {
             workerThread.start();
             handler = new Handler(workerThread.getLooper());
             running = true;
+            lastHeartbeatElapsedRealtime = SystemClock.elapsedRealtime();
             info(context, "BFG_NATIVE_OUTPUT_MONITOR_STARTED",
                     "base=" + safePath(baseDirectory) + " files=stdout.txt,stderr.txt intervalMs=1000");
             handler.post(poll);
@@ -175,6 +184,39 @@ public final class BfgDiagnostics {
         private void drain() {
             drainFile("stdout.txt", "BFG_NATIVE_STDOUT", true);
             drainFile("stderr.txt", "BFG_NATIVE_STDERR", false);
+        }
+
+        private void reportOutputHeartbeat() {
+            info(context, "BFG_NATIVE_OUTPUT_HEARTBEAT",
+                    describeOutputFile("stdout.txt", stdoutOffset) + " "
+                            + describeOutputFile("stderr.txt", stderrOffset));
+        }
+
+        private String describeOutputFile(String name, long offset) {
+            String prefix = name.startsWith("stdout") ? "stdout" : "stderr";
+            try {
+                File rawBase = baseDirectory.getAbsoluteFile();
+                if (Files.isSymbolicLink(rawBase.toPath())) return prefix + "Status=symlink";
+                File base = rawBase.getCanonicalFile();
+                File filesRoot = new File(context.getFilesDir(), "oagin/runtime-staging").getCanonicalFile();
+                File cacheRoot = new File(context.getCacheDir(), "oagin/runtime-staging").getCanonicalFile();
+                if (!base.toPath().startsWith(filesRoot.toPath())
+                        && !base.toPath().startsWith(cacheRoot.toPath())) {
+                    return prefix + "Status=outside-private-staging";
+                }
+                File rawFile = new File(rawBase, name);
+                if (Files.isSymbolicLink(rawFile.toPath())) return prefix + "Status=symlink";
+                File file = rawFile.getCanonicalFile();
+                if (!base.equals(file.getParentFile())) return prefix + "Status=unexpected-parent";
+                boolean exists = file.isFile();
+                return prefix + "Exists=" + exists
+                        + " " + prefix + "Readable=" + (exists && file.canRead())
+                        + " " + prefix + "Bytes=" + (exists ? file.length() : -1L)
+                        + " " + prefix + "Modified=" + (exists ? file.lastModified() : 0L)
+                        + " " + prefix + "Offset=" + offset;
+            } catch (IOException | SecurityException failure) {
+                return prefix + "StatusError=" + failure.getClass().getSimpleName();
+            }
         }
 
         private void drainFile(String name, String event, boolean standardOutput) {
