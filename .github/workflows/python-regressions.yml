@@ -129,6 +129,19 @@ jobs:
       - name: Run complete Python regression suite
         run: python3 -m unittest discover -s tests -v
 
+      - name: Run Android app JVM unit tests and compile Java/Kotlin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "Android SDK is unavailable on this self-hosted runner: $SDK_ROOT" >&2
+            exit 2
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
       - name: Check OAgin shell script syntax
         shell: bash
         run: |
