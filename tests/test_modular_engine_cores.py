@@ -99,8 +99,9 @@ class ModularEngineCoresTests(unittest.TestCase):
         cache = self.read("app/src/main/java/com/oagin/app/storage/GameLibraryCache.java")
         self.assertIn("GZIPInputStream", cache)
         self.assertIn("GZIPOutputStream", cache)
-        self.assertIn("MAX_CACHE_BYTES", cache)
-        self.assertIn("MAX_ENTRIES", cache)
+        self.assertIn("MAX_CACHE_BYTES = 128 * 1024 * 1024", cache)
+        self.assertIn("MAX_ENTRIES = 110000", cache)
+        self.assertIn("cache exceeds the expanded size limit", cache)
         self.assertIn("sourceKey", cache)
         self.assertIn("game-library-index-v1.json.gz", cache)
 
