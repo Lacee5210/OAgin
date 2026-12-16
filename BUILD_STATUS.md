@@ -1,3 +1,10 @@
+## 2026-12-16 — Quake 4 Android host Java source for Gradle unit tests
+
+- The Quake 4 Gradle module's `Quake4Activity` extends the SDL3 host class `com.oagin.quake4.sdl.SDLActivity`. In the normal APK packaging path, those 12 Java source files are restored from the independently published Quake 4 Release asset together with the verified native runtime.
+- The standalone app JVM unit-test job initially failed because it compiles all Gradle project modules before the artifact-restore step and the generated SDL3 Java package was not checked into Git.
+- Added the exact SDL3 3.4.18 Java source classes under `quake4-runtime/src/main/java/com/oagin/quake4/sdl/`, preserving the isolated Java package and matching the native `com_oagin_quake4_sdl` JNI prefix. Added the upstream zlib license under `third_party/licenses/SDL3-3.4.18-LICENSE.txt`.
+- This is source availability only; it does not rebuild or modify Quake 4 native libraries. The standard package artifact restore continues to re-verify the release SHA-256, native inventory, Java source hash and provenance before packaging.
+
 ## 2026-12-16 — Modular Engine Core Store and persistent game-library index
 
 - Added a dedicated Core Store branch: `feature/modular-engine-cores-library-scan-cache`.
