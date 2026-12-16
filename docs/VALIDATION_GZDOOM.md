@@ -18,7 +18,7 @@ The published APK is [OAgin 0.5.60](https://github.com/Lacee5210/OAgin/releases/
 - The native runtime is pinned to isolated ARM64 build run \`49753493713\`; its archive is independently published and SHA-256 checked.
 - The 0.5.60 combined APK passed the full 13-runtime ARM64 ELF/dependency matrix, native-library SHA-256 attestation, DEX class/string namespace checks and 16 KB ELF/APK ZIP alignment.
 - The APK verifier confirmed the relocated \`com.oagin.gzdoom.sdl2012.SDLActivity\` direct superclass and no upstream \`org.libsdl.app2012\` class-name references in DEX or GZDoom native libraries.
-- No native GZDoom rebuild is part of OAgin 0.5.61. The known-good 0.5.60 native runtime and package source are reused unchanged.
+- No native GZDoom rebuild is part of OAgin 0.5.61 or 0.5.62. The known-good 0.5.60 native runtime from run 49753493713 is reused unchanged.
 
 ## Scope
 
