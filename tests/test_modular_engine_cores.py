@@ -56,6 +56,11 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("commercialGameDataBundled", source)
         self.assertIn("StandardCopyOption.ATOMIC_MOVE", source)
         self.assertIn("active-core.json", source)
+        self.assertIn("alignment < 0x4000L", source)
+        self.assertIn("alignment % 0x4000L", source)
+        self.assertIn("virtualAddress % 0x4000L", source)
+        self.assertIn('commercialDataFlag instanceof Boolean', source)
+        self.assertIn('archive.length() != release.archiveSizeBytes', source)
 
     def test_core_tar_extractor_rejects_traversal_links_devices_and_excessive_sizes(self):
         source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
@@ -81,6 +86,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("OAgin-ARM64-", source)
         self.assertIn("readExpectedChecksum", source)
         self.assertIn("expectedFile", source)
+        self.assertIn('(?:.*/)?', source)
         self.assertIn("downloadSmallAsset(repository, release.checksumAssetUrl", source)
         self.assertIn("downloadAsset(safeRepository, release.archiveAssetUrl", source)
 
@@ -116,6 +122,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("GameLibraryCache.load(this, sourceKey)", main)
         self.assertIn("GameLibraryCache.save(this, snapshot)", main)
         self.assertIn("Executors.newSingleThreadExecutor()", main)
+        self.assertIn("Process.THREAD_PRIORITY_BACKGROUND", main)
         self.assertIn("LIBRARY_INDEX_CACHE_HIT", main)
         self.assertIn("SCAN LIBRARY", main)
 
