@@ -3,7 +3,7 @@
 ## DOOM 3 BFG Edition
 
 - Corrected the Q3E/RBDoom3BFG command-line contract: the native Android entry point discards `argv[0]`, so OAgin now prefixes a dummy `doom3bfg` token before the first `+set` argument.
-- This preserves the explicit `fs_basepath` setting and prevents the BFG runtime from falling back to an incorrect nested `base/base` path.
+- This preserves the explicit `fs_basepath` setting. Without it, BFG checks for `base/` below its CWD (`gameRoot/base/base`) and then falls back to Android's `/sdcard/diii4a/doom3bfg`, where `default.cfg` may be missing.
 - Added a regression test for the argv[0] token and ordering of `fs_basepath`, `fs_savepath`, `fs_cdpath` and `fs_game`.
 
 ## Other engines and native build policy

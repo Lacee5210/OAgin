@@ -9,7 +9,7 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 ## 2026-12-16 — OAgin 0.5.66: startup command discarded its first filesystem cvar
 
 - The pinned Q3E `ParseCommandLine()` creates the argument array exactly from the command string, while RBDoom3BFG's Android `main()` drops `argv[0]` by calling `common->Init(argc - 1, &argv[1], NULL)`.
-- The old OAgin command started with `+set fs_basepath`, so that option was removed as though it were the executable name. Q3E had changed CWD to the staged `base/` directory, making the Android working-directory fallback incompatible with the intended `fs_game base` layout.
+- The old OAgin command started with `+set fs_basepath`, so that option was removed as though it were the executable name. Q3E had changed CWD to the staged `base/` directory. The BFG-specific `Sys_DefaultBasePath()` checks for a `base/` child under CWD (which would become `gameRoot/base/base`) and, if absent, falls back to `/sdcard/diii4a/doom3bfg` from `Licensee.h`. `FileSystem.cpp` then calls `FatalError("Couldn't load default.cfg")` if the staged game data is not reached.
 - OAgin 0.5.66 now prefixes `doom3bfg` as argv[0], preserving all startup filesystem cvars. A dedicated regression test asserts the program token and the order of the four important `+set` options.
 - Package-only correction. Reuse BFG #130, Quake 4 #120, GZDoom #49753493713 and every other verified immutable engine artifact unchanged. No native engine was rebuilt.
 - The fix is not yet device-validated. Keep `androidDeviceSmokeTested=false`; confirm the BFG GLES renderer and title/menu on HONOR CRT-NX1 before marking the motor as working.
