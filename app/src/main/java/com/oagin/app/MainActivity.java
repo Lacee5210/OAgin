@@ -3203,6 +3203,8 @@ public class MainActivity extends Activity {
                         + " safTreeSelected=" + (storage.getTree() != null));
         if ("library".equals(currentTab)) renderTab();
         executor.execute(() -> {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
+            catch (RuntimeException ignored) { }
             GameLibraryCache.Snapshot snapshot = null;
             boolean cacheHit = false;
             try {
