@@ -58,7 +58,6 @@ SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 2 -type d -iname SOUND -print -quit)"
 ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 [[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
 ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
-"$VENV_NOT_USED" 2>/dev/null || true
 
 mkdir -p "$CACHE_ROOT" "$WORK"
 JOBS="$OAGIN_BUILD_JOBS"; [[ -n "$JOBS" ]] || JOBS=2
@@ -159,7 +158,7 @@ else
   echo "Reusing verified local PC code-generation cache; input checksums and compiler base match."
 fi
 
-rm -rf "$BUILD"
+mkdir -p "$BUILD"
 cmake -S "$PC_SOURCE/android/app/src/main/cpp" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
