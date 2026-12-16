@@ -14,6 +14,13 @@ def readelf(tool, *args, path):
     return subprocess.run([tool, *args, str(path)], check=True, text=True,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def inspect(path, tool):
     header = readelf(tool, "-h", path=path)
     checks = {
@@ -44,7 +51,7 @@ def inspect(path, tool):
     if errors:
         raise ValueError(path.name + ": " + "; ".join(errors))
     return {"name": path.name, "sizeBytes": path.stat().st_size,
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "sha256": sha256_file(path),
         "ptLoadAlignments": [hex(x) for x in alignments],
         "soname": match.group(1) if match else None, "checks": checks}
 
