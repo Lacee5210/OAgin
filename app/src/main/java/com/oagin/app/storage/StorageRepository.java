@@ -1,5 +1,8 @@
 package com.oagin.app.storage;
 
+import com.oagin.app.catalog.GameCatalog;
+import com.oagin.app.catalog.GameDefinition;
+
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
@@ -74,7 +77,15 @@ public final class StorageRepository {
                 treeReadGranted = true;
             }
         }
-        String material = "v1|shared=" + OAginPublicStorage.hasAccess(context)
+        StringBuilder catalog = new StringBuilder();
+        for (GameDefinition game : GameCatalog.all()) {
+            catalog.append("|game=").append(game.id);
+            for (String pattern : game.dataPatterns) catalog.append("|file=").append(pattern);
+            for (String engineId : game.engineIds) catalog.append("|engine=").append(engineId);
+            for (String extension : game.modExtensions) catalog.append("|mod=").append(extension);
+        }
+        String material = "v2|catalog=" + catalog
+                + "|shared=" + OAginPublicStorage.hasAccess(context)
                 + "|tree=" + (tree == null ? "" : tree.toString())
                 + "|treeRead=" + treeReadGranted
                 + "|manual=" + prefs.getString("manual_files", "[]");
