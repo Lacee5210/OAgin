@@ -49,6 +49,19 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("PASS: server.dll and d3dx9_26.dll are valid x86 PE32 modules.", pc)
         self.assertIn("--reuse-generated", xbox)
 
+    def test_each_builder_uses_the_shared_ndk_host_resolver(self):
+        for relative in (
+            "scripts/build_nfsmw_xbox_android_arm64.sh",
+            "scripts/build_nfsmw_pc_android_arm64.sh",
+        ):
+            source = self.read(relative)
+            self.assertIn('source "$ROOT/scripts/android_ndk_host.sh"', source)
+            self.assertIn('oagin_ndk_init "$NDK"', source)
+            self.assertIn('OAGIN_NDK_READELF', source)
+            self.assertNotIn("prebuilt/linux-x86_64", source)
+        pc = self.read("scripts/build_nfsmw_pc_android_arm64.sh")
+        self.assertIn("OAGIN_NDK_CXX_RUNTIME", pc)
+
     def test_verifier_accepts_only_16k_aarch64_shared_objects(self):
         sys.path.insert(0, str(SCRIPTS))
         import verify_nfsmw_arm64_bundle as verifier
