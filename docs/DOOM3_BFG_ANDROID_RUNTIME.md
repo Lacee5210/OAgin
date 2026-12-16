@@ -2,6 +2,16 @@
 
 ## Status
 
+## 0.5.66 Q3E argv[0] correction — preserve fs_basepath at startup
+
+The pinned Q3E `ParseCommandLine()` routine copies tokens from the Java command string directly into `argv`; it does not synthesize an executable-name element. The RBDoom3BFG Android entry point in `neo/sys/android/android_main.cpp` uses the conventional C/C++ `argv[0]` contract and calls `common->Init(argc - 1, &argv[1], NULL)`. Thus the first command token is intentionally discarded by the engine entry point.
+
+Before 0.5.66, OAgin's command began with `+set fs_basepath "<gameRoot>"`. The engine therefore lost both that first `+set` and its path. Q3E also sets its current working directory to the supplied game subdirectory (`gameRoot/base`), and the Android `Sys_DefaultBasePath()` fallback is the current working directory. Combined with `fs_game base`, that fallback could resolve the game under an incorrect nested base path.
+
+OAgin 0.5.66 starts the command string with the harmless token `doom3bfg`, then emits the existing startup cvars. Once RBDoom3BFG discards `argv[0]`, the complete `+set fs_basepath`, `fs_savepath`, `fs_cdpath` and `fs_game` settings remain. The app-side regression suite now checks that ordering.
+
+No BFG native source/library or other engine artifact changes in this package-only correction. The fix is source-verified but not yet confirmed on the physical device; do not mark BFG as device-tested until it reaches the renderer/title menu and sustains gameplay.
+
 ## 0.5.65 post-exit recovery — preserve native output after the isolated process is killed
 
 The 0.5.64 HONOR CRT-NX1 / Android 15 log proves the Activity passes signalHandler=2, but the isolated process still exits with SIGNALED/status=6. The shared log has no BFG_NATIVE_BACKTRACE. A key diagnostic gap is that BfgDiagnostics.NativeOutputMonitor runs inside :doom3bfg; an abrupt signal death stops the monitor before its next 1-second poll can forward the final native output files.

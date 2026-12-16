@@ -272,5 +272,24 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertRegex(module, r"useLegacyPackaging\s*(?:=\s*)?true")
 
 
+    def test_bfg_command_line_supplies_q3e_program_name_before_startup_cvars(self):
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        command = activity.split("private String commandLine()", 1)[1].split(
+            "private static String quote", 1
+        )[0]
+        # Q3E ParseCommandLine copies tokens verbatim; BFG's Android main drops argv[0].
+        # The dummy executable token therefore preserves the first +set fs_basepath pair.
+        self.assertIn('return "doom3bfg +set fs_basepath "', command)
+        self.assertIn('" +set fs_savepath "', command)
+        self.assertIn('" +set fs_cdpath "', command)
+        self.assertIn('" +set fs_game base"', command)
+        self.assertLess(
+            command.index('return "doom3bfg +set fs_basepath "'),
+            command.index('" +set fs_savepath "'),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

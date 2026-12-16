@@ -1,10 +1,20 @@
-# OAgin 0.5.65 — BFG post-exit native output recovery
+# OAgin 0.5.66 — correct DOOM 3 BFG Q3E argv[0] contract
 
-> **Candidate:** versionCode 73 / versionName 0.5.65 (package-only Java/app diagnostics; physical-device verification pending).
-> **Latest stable:** [OAgin 0.5.64](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.64), published from package workflow [49799104088](https://github.com/Lacee5210/OAgin/actions/runs/49799104088).
-> **Native engine inputs:** **no native rebuild**. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and every other verified engine artifact unchanged.
-> **0.5.64 device finding:** the BFG Activity passes signalHandler=2; Android still reports SIGNALED/status=6. The shared OAgin log contains no BFG_NATIVE_BACKTRACE. The isolated process may be dying before its 1-second native-output tailer forwards the final Q3E signal-handler diagnostics.
-> **0.5.65 purpose:** after Android reports the isolated BFG process exit, the main OAgin process reads the last bounded portion of the staged base/stdout.txt and base/stderr.txt files and appends their lines to OAgin/Logs/oagin.log. BFG stays device-unverified.
+> **Candidate:** versionCode 74 / versionName 0.5.66 (package-only BFG launcher correction; target-device verification pending).
+> **Latest published package:** [OAgin 0.5.65](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.65), package workflow [#624](https://github.com/Lacee5210/OAgin/actions/runs/49861268996).
+> **Native engine inputs:** unchanged. Reuse GZDoom #49753493713, DOOM 3 BFG #130, Quake 4 #120 and all other independently verified engine artifacts.
+> **0.5.66 finding:** Q3E's ParseCommandLine() copies the supplied command tokens directly into argv. RBDoom3BFG's Android main() then intentionally drops argv[0] before calling common->Init(). OAgin previously began the command with +set fs_basepath, so that first setting was discarded. Since Q3E changes CWD to gameRoot/base, the BFG Android default base path would be base/ and fs_game=base could resolve against base/base.
+> **0.5.66 correction:** prepend the dummy argv[0] token "doom3bfg" before the first +set. This preserves the complete fs_basepath/fs_savepath/fs_cdpath/fs_game settings after the native main() drops argv[0]. No native source or .so is changed or rebuilt.
+
+## 2026-12-16 — OAgin 0.5.66: BFG command-line argv[0] alignment
+
+- Reviewed the pinned Q3E source at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`. `ParseCommandLine()` tokenizes the supplied string as-is and `Q3E_DumpArgs()` copies that exact argument list; it does not insert an executable name.
+- The pinned RBDoom3BFG Android `main()` calls `common->Init(argc - 1, &argv[1], NULL)`, which treats `argv[0]` as the executable token and drops it.
+- OAgin's previous command started with `+set fs_basepath ...`; therefore the first `+set fs_basepath` and its path were discarded before the engine processed startup variables. The Q3E launcher had already changed CWD to the staged `base/` directory, while Android `Sys_DefaultBasePath()` uses the working directory. With `fs_game base`, the fallback could then point to the wrong nested `base/base` location.
+- OAgin 0.5.66 prepends `doom3bfg` as a dummy program-name token. The remaining `+set` tokens now reach BFG intact. A source-contract regression test checks the token order and key filesystem settings.
+- This is a package-only Java/Gradle change. It reuses immutable BFG #130, Quake 4 #120, GZDoom #49753493713 and the other verified per-engine artifacts. No engine builder is selected.
+- **Validation boundary:** CI/package success does not equal physical-device success. The next HONOR CRT-NX1 run must reach native startup, GLES renderer creation and the BFG title/menu; capture the new `oagin.log` if it still exits. Keep `androidDeviceSmokeTested=false` and do not mark BFG playable until the device test passes.
+
 
 ## 2026-12-16 — OAgin 0.5.64 device result: Q3E signal-handler flag is enabled but SIGABRT persists
 

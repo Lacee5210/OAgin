@@ -6,6 +6,14 @@ This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from 
 
 **Status (2026-12-16 / OAgin 0.5.64 device log):** The BFG Activity now passes signalHandler=2, but Android still reports SIGNALED/status=6 (SIGABRT). No BFG_NATIVE_BACKTRACE or retained Android tombstone is present in the shared log. The 0.5.65 main-process exit reporter recovers bounded post-exit stdout.txt/stderr.txt output from the private BFG session. This is diagnostic only; BFG remains not device-validated, androidDeviceSmokeTested=false.
 
+## 2026-12-16 — OAgin 0.5.66: startup command discarded its first filesystem cvar
+
+- The pinned Q3E `ParseCommandLine()` creates the argument array exactly from the command string, while RBDoom3BFG's Android `main()` drops `argv[0]` by calling `common->Init(argc - 1, &argv[1], NULL)`.
+- The old OAgin command started with `+set fs_basepath`, so that option was removed as though it were the executable name. Q3E had changed CWD to the staged `base/` directory, making the Android working-directory fallback incompatible with the intended `fs_game base` layout.
+- OAgin 0.5.66 now prefixes `doom3bfg` as argv[0], preserving all startup filesystem cvars. A dedicated regression test asserts the program token and the order of the four important `+set` options.
+- Package-only correction. Reuse BFG #130, Quake 4 #120, GZDoom #49753493713 and every other verified immutable engine artifact unchanged. No native engine was rebuilt.
+- The fix is not yet device-validated. Keep `androidDeviceSmokeTested=false`; confirm the BFG GLES renderer and title/menu on HONOR CRT-NX1 before marking the motor as working.
+
 ## 2026-12-16 — OAgin 0.5.64 device result: signal handler active; post-exit native output not yet collected
 
 - The uploaded log is from 0.5.64-debug on HONOR CRT-NX1 / Android 15 (API 35).
