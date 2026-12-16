@@ -16,6 +16,14 @@
 - **Build state at this commit:** build scripts, dispatcher, manual workflow selection, input checks, provenance and documentation are prepared. Actual ARM64 compilation and target-device tests are still pending. These are native build targets only; neither edition is yet registered as a playable OAgin game because its OAgin Activity/JNI/NativeActivity, data staging and control adapters still need integration.
 - See [`docs/NFSMW_ARM64_BUILD.md`](docs/NFSMW_ARM64_BUILD.md), [`docs/ENGINE_PORTING_MATRIX.md`](docs/ENGINE_PORTING_MATRIX.md) and [`docs/WINDOWS11_ARM64_ENGINE_MATRIX.md`](docs/WINDOWS11_ARM64_ENGINE_MATRIX.md).
 
+## 2026-12-16 — NFS MW PC owner-input inspection
+
+- Inspected the newly supplied `speed.exe`, `server.dll`, `d3d9.dll` and `server.cfg` without committing or publishing the commercial binaries.
+- `speed.exe` is x86 PE32 and matches the exact supported SHA-256; `server.dll` is x86 PE32 and passes the builder's architecture requirement.
+- `d3d9.dll` is x86 PE32 but is not the separately required `d3dx9_26.dll`. The current PC builder does not treat the two names as interchangeable.
+- `server.cfg` is not consumed by the PC ARM64 build script. The correct `d3dx9_26.dll` and at least one `SOUND/**/*.abk` sound bank are still missing.
+- Conversation uploads are not automatically transferred to the self-hosted runner; PC build inputs must be placed under its private `oagin-private-game-data/nfsmw-pc/` folder. No PC ARM64 compile or launcher/device integration is claimed from file inspection alone. Details and SHA-256 records: [docs/NFSMW_ARM64_BUILD.md](docs/NFSMW_ARM64_BUILD.md).
+
 ## 2026-12-16 — OAgin 0.5.66: BFG command-line argv[0] alignment
 
 - Reviewed the pinned Q3E source at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1`. `ParseCommandLine()` tokenizes the supplied string as-is and `Q3E_DumpArgs()` copies that exact argument list; it does not insert an executable name.
