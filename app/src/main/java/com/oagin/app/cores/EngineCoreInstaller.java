@@ -69,11 +69,11 @@ public final class EngineCoreInstaller {
 
         try {
             if (listener != null) listener.onProgress("Downloading Core archive", 0, release.archiveSizeBytes);
-            GitHubCoreRepository.downloadAsset(release.archiveAssetUrl, token, archive,
+            GitHubCoreRepository.downloadAsset(safeRepository, release.archiveAssetUrl, token, archive,
                     MAX_ARCHIVE_BYTES, (done, total) -> {
                         if (listener != null) listener.onProgress("Downloading Core archive", done, total);
                     });
-            String expectedHash = readExpectedChecksum(release, token);
+            String expectedHash = readExpectedChecksum(safeRepository, release, token);
             String actualHash = sha256(archive);
             if (!expectedHash.equalsIgnoreCase(actualHash)) {
                 throw new IOException("Core archive SHA-256 does not match the GitHub checksum asset.");
@@ -199,15 +199,13 @@ public final class EngineCoreInstaller {
         }
     }
 
-    private static String readExpectedChecksum(CoreRelease release, String token) throws IOException {
-        byte[] bytes = GitHubCoreRepository.downloadSmallAsset(release.checksumAssetUrl, token, 32 * 1024);
+    private static String readExpectedChecksum(String repository, CoreRelease release, String token) throws IOException {
+        byte[] bytes = GitHubCoreRepository.downloadSmallAsset(repository, release.checksumAssetUrl, token, 32 * 1024);
         String text = new String(bytes, StandardCharsets.UTF_8).trim();
+        String expectedFile = "OAgin-ARM64-" + release.engineId + "-" + release.buildNumber + ".tar.gz";
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^([0-9a-fA-F]{64})\\s+.*$", java.util.regex.Pattern.DOTALL)
+                .compile("^([0-9a-fA-F]{64})(?:\\s+\\*?" + java.util.regex.Pattern.quote(expectedFile) + ")?$")
                 .matcher(text);
-        if (!matcher.matches()) {
-            matcher = java.util.regex.Pattern.compile("^([0-9a-fA-F]{64})$").matcher(text);
-        }
         if (!matcher.matches()) throw new IOException("GitHub checksum asset is not a valid SHA-256 file.");
         return matcher.group(1).toLowerCase(Locale.ROOT);
     }
