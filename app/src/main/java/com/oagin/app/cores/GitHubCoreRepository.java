@@ -111,7 +111,7 @@ public final class GitHubCoreRepository {
         try {
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_SEE_OTHER) {
+                    || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
                 String location = connection.getHeaderField("Location");
                 connection.disconnect();
                 if (location == null || location.trim().isEmpty()) throw new IOException("GitHub asset redirect has no destination.");
@@ -149,7 +149,7 @@ public final class GitHubCoreRepository {
         try {
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_SEE_OTHER) {
+                    || code == HttpURLConnection.HTTP_SEE_OTHER || code == 307 || code == 308) {
                 String location = connection.getHeaderField("Location");
                 connection.disconnect();
                 if (location == null || location.trim().isEmpty()) throw new IOException("GitHub asset redirect has no destination.");
