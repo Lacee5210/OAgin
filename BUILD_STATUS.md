@@ -1,3 +1,13 @@
+## 2026-12-17 — Public Core Store repository created and migration queued
+
+- The owner created `Lacee5210/OAgin-Core-Store` as a public GitHub repository. Its root README now defines a release-only policy; no source files or build artifacts are present.
+- The app's `GitHubCoreRepository.DEFAULT_REPOSITORY` now points to the public Core Store. Public release metadata and signed asset redirects are readable without a user-supplied token; any optional saved token remains encrypted in Android Keystore and is not included in the APK.
+- The private publishing workflow targets the actual repository name, `Lacee5210/OAgin-Core-Store`. It can use the dedicated `OAGIN_ENGINE_CORES_PUBLISH_TOKEN` Actions secret or the pre-existing `OAGIN_RELEASE_TOKEN` as a fallback; the token is never passed into app build configuration.
+- The only migration candidates remain the five independently completed ARM64 Core Releases listed in `docs/PUBLIC_ENGINE_CORE_REPOSITORY.md`: GZDoom 49753493713, Quake 4 49219816681, DOOM 3 BFG 49367346653, OpenJK 49140667702 and FTEQW 49090407738. Older duplicate versions and engines without an independently released Core are excluded.
+- The manual publishing workflow also has a guarded, branch-only push trigger for the explicit `[publish-public-cores]` commit marker. Its script validates each source job, source checksum, GitHub digest, TAR path and provenance manifest, then publishes only the original archive and checksum as final public releases.
+- **Migration result:** queued by this commit; the runner log must confirm public upload and unauthenticated re-read verification before the transfer is marked complete.
+- No native engine build is run by the migration. The package-only APK build may restore previously verified runtime artifacts, but it does not compile their native sources.
+
 ## 2026-12-17 — Prepare public release-only Engine Core repository
 
 - Audited all published `oagin-engine-<engine>-<build>` Releases in private `Lacee5210/OAgin`. Only five distinct engines currently have a latest published Core Release with its archive and SHA-256 sidecar: GZDoom, Quake 4, DOOM 3 BFG, OpenJK and FTEQW.
