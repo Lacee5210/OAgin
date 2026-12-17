@@ -6,11 +6,11 @@
   "yamagi": 48358104203,
   "serioussam": 48358104203,
   "dhewm3": 48358104203,
-  "revision": 31,
-  "package_request": "2026-12-16-0.5.60-gzdoom-arm64-package-after-run-49753493713",
+  "revision": 32,
+  "package_request": "2026-12-17-0.5.70-bfg-shader-correction-after-run-50082097988",
   "fteqw": 49090407738,
   "openjk": 49140667702,
   "gzdoom": 49753493713,
   "quake4": 49219816681,
-  "doom3bfg": 49367346653
+  "doom3bfg": 50082097988
 }

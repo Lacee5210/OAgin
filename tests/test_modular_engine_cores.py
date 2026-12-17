@@ -88,6 +88,14 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("MAX_TAR_ENTRIES", source)
         self.assertIn('Files.isSymbolicLink', self.read("app/src/main/java/com/oagin/app/storage/StorageRepository.java"))
 
+    def test_bfg_core_install_invalidates_main_activity_runtime_status_cache(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("ENGINE_CORE_INSTALL_COMPLETE", main)
+        self.assertIn("invalidateRuntimeStatusAfterCoreInstall(release.engineId)", main)
+        self.assertIn("ENGINE_RUNTIME_STATUS_INVALIDATED", main)
+        self.assertIn("ENGINE_RUNTIME_STATUS_REFRESH_SUPERSEDED", main)
+        self.assertIn("final long requestedGeneration = runtimeStatusGeneration;", main)
+
     def test_core_native_loader_rechecks_hashes_and_requires_process_restart_for_updates(self):
         source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreLoader.java")
         self.assertIn("System.load(library.getAbsolutePath())", source)

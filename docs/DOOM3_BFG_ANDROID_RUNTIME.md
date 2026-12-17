@@ -2,7 +2,21 @@
 
 ## Status
 
+## OAgin 0.5.70 — Core activation cache and corrected BFG shader payload
+
+The user-reported 0.5.69 screen showed a detected `DOOM 3/base/_common.resources` signature but still displayed “DOOM 3 BFG Engine Core is not installed”. The launcher caches engine readiness once at application startup. Core installation updates the app-private active Core pointer while MainActivity can remain alive; the in-memory readiness snapshot was not invalidated. A scan already in flight could also complete after activation and write back the older “not installed” status.
+
+OAgin 0.5.70 invalidates the engine-status cache after the Core installer returns a successfully activated `InstalledCore`, forces a background status inspection, and uses a monotonically increasing generation number to discard a pre-install scan that finishes later. Install success/failure, cache invalidation, superseded scans and the refreshed cache generation are recorded in `oagin.log`. Launch remains fail-closed until the new inspection returns.
+
+The uploaded 0.5.69 log independently proves a native GLES shader failure after BFG staged its game data and initialized JNI. Linking `builtin/lighting/ambient_lightgrid_IBL` failed with a float/int arithmetic mismatch. The renderer uses the generated `cg_renderprogs[]` array in `RenderProgs_embedded.h`, so correcting loose HLSL alone did not update the shader text shipped in the old BFG Core.
+
+The BFG-only preparation now regenerates the embedded header from the pinned HLSL manifest. Two source-encoding safeguards are required because some pinned legacy inputs contain Windows-1252 bytes: HLSL files are decoded as UTF-8 with a deterministic Windows-1252 fallback, and the previous generated header is compared/replaced as raw bytes instead of being decoded before overwrite. Generated output is always UTF-8. Regression tests cover both the raw `0xB7` legacy source byte and replacement of a legacy-encoded existing header, plus the generated C++ escaped newline format.
+
+Only the DOOM 3 BFG ARM64 Core is selected for native recompilation. All other engine Core run IDs must remain unchanged. The new Core and app package are not considered device-verified until the game reaches the menu and renders on the target device.
+
 ## Core Store distribution boundary — 2026-12-17
+
+**New shader-corrected Core published:** [oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). The ARM64 build passed three-library AArch64/ELF64, dependency, required symbol-export and 16 KB alignment checks. Archive SHA-256: `dd6e1c638f44ba15ede40af0979ae946d7834a4ed23a91c08eb9081a9436693b`. Only this engine's artifact was rebuilt.
 
 The DOOM 3 BFG ARM64 engine is distributed only as the `doom3bfg` Engine Core through OAgin's existing CORES tab. The base APK retains the Java Activity/JNI host and touch/input integration, but its BFG module contributes no `jniLibs` or `assets`. In particular, `libRBDoom3BFG.so`, `libq3eloader.so` and the BFG native provenance manifest must not appear in the APK.
 
