@@ -32,7 +32,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertFalse(manifest["sourceTreeImported"])
         self.assertFalse(manifest["nativeBuildCompleted"])
         self.assertTrue(manifest["androidHostIntegrated"])
-        self.assertFalse(manifest["gameDataInspectorIntegrated"])
+        self.assertTrue(manifest["gameDataInspectorIntegrated"])
         self.assertTrue(manifest["touchControlsIntegrated"])
         self.assertFalse(manifest["androidDeviceSmokeTested"])
         activity = self.read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastActivity.java")
@@ -45,18 +45,22 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("implementation project(':oagin-touchcontrols')", module)
         runtime_manifest = self.read("outlast-runtime/src/main/AndroidManifest.xml")
         self.assertIn('android:process=":outlast"', runtime_manifest)
+        self.assertIn('android.hardware.usb.host', runtime_manifest)
+        self.assertIn('android.permission.VIBRATE', runtime_manifest)
         self.assertNotIn("android.permission.INTERNET", runtime_manifest)
         self.assertEqual(manifest["nativeLibrariesExpected"], ["libmain.so", "libSDL2.so"])
         self.assertEqual(manifest["nativeLibrariesPackaged"], [])
         self.assertEqual(manifest["nativeLibrarySha256"], {})
 
-    def test_registry_is_metadata_only_and_supports_both_game_profiles(self):
+    def test_registry_uses_fail_closed_outlast_adapter_for_both_catalogued_profiles(self):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
-        descriptor = self.read("app/src/main/java/com/oagin/app/engine/EngineDescriptor.java")
-        self.assertIn('descriptor("outlast"', registry)
-        self.assertIn('new String[]{"outlast", "outlast-whistleblower"}', registry)
-        self.assertIn("isRuntimeBundled() { return false; }", descriptor)
-        self.assertNotIn("OutlastRuntimeAdapter", registry)
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastRuntimeAdapter.java")
+        self.assertIn("add(map, new OutlastRuntimeAdapter())", registry)
+        self.assertNotIn('descriptor("outlast"', registry)
+        self.assertIn('"outlast"', adapter)
+        self.assertIn('"outlast-whistleblower"', adapter)
+        self.assertIn('Whistleblower campaign activation is not verified', adapter)
+        self.assertIn("status().ready", adapter)
 
     def test_game_catalog_keeps_base_game_and_whistleblower_dlc_separate(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
