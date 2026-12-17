@@ -43,13 +43,19 @@ public final class Doom3BfgCoreLoader {
     public static synchronized LoadedCore load(Context context) throws IOException {
         if (context == null) throw new IOException("DOOM 3 BFG application context is missing.");
 
-        File coreRoot = new File(context.getFilesDir(), "oagin/engine-cores/" + ENGINE_ID).getCanonicalFile();
-        if (!coreRoot.isDirectory()) throw new IOException("DOOM 3 BFG Engine Core is not installed.");
+        File filesRoot = context.getFilesDir().getCanonicalFile();
+        File coreRoot = new File(filesRoot, "oagin/engine-cores/" + ENGINE_ID).getCanonicalFile();
+        if (!coreRoot.getPath().startsWith(filesRoot.getPath() + File.separator)
+                || !coreRoot.isDirectory()) {
+            throw new IOException("DOOM 3 BFG Engine Core is not installed in app-private storage.");
+        }
         File activeFile = child(coreRoot, "active-core.json");
         JSONObject active = readJson(activeFile, 64 * 1024);
         String version = active.optString("version", "");
+        long activeBuild = active.optLong("buildNumber", -1L);
         if (!ENGINE_ID.equals(active.optString("engineId", ""))
-                || !version.matches("[0-9]{1,20}")) {
+                || !version.matches("[0-9]{1,20}")
+                || activeBuild <= 0L || !version.equals(Long.toString(activeBuild))) {
             throw new IOException("DOOM 3 BFG active Core pointer is invalid.");
         }
         if (loadedVersion != null && !loadedVersion.equals(version)) {
@@ -60,6 +66,7 @@ public final class Doom3BfgCoreLoader {
         JSONObject installed = readJson(child(versionRoot, "installed-core.json"));
         if (!ENGINE_ID.equals(installed.optString("engineId", ""))
                 || !version.equals(installed.optString("version", ""))
+                || activeBuild != installed.optLong("buildNumber", -1L)
                 || !"arm64-v8a".equals(installed.optString("abi", ""))
                 || !installed.optBoolean("native16kAligned", false)) {
             throw new IOException("Installed DOOM 3 BFG Core metadata does not match the active version.");
@@ -80,7 +87,6 @@ public final class Doom3BfgCoreLoader {
         }
 
         Map<String, File> libraries = new LinkedHashMap<>();
-        Map<String, String> hashes = new LinkedHashMap<>();
         String nativeDirectory = null;
         for (int i = 0; i < libraryEntries.length(); i++) {
             JSONObject item = libraryEntries.optJSONObject(i);
@@ -124,7 +130,6 @@ public final class Doom3BfgCoreLoader {
                 }
             }
             libraries.put(name, library);
-            hashes.put(name, actualHash);
         }
 
         if (!libraries.keySet().equals(REQUIRED_LIBRARIES)) {
