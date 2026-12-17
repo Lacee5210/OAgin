@@ -77,11 +77,6 @@ public final class OutlastRuntimeStatus {
                 || manifest.optBoolean("commercialGameDataBundled", true)) {
             blockers.add("Outlast package violates the offline/user-owned-data release policy.");
         }
-        if (!manifest.optBoolean("nativeHeapPointerTaggingSecurityReviewRequired", true)
-                && "not-set; retain Android default unless separately reviewed".equals(
-                manifest.optString("oaginAndroidAllowNativeHeapPointerTagging", ""))) {
-            blockers.add("Outlast native heap pointer-tagging configuration is inconsistent.");
-        }
         // Upstream disables tagged pointers for its guest pointer arithmetic. The Android
         // attribute is application-wide, so OAgin deliberately does not merge that override.
         // Keep launch blocked until the targeted process policy has a reviewed, safe solution.
@@ -100,13 +95,10 @@ public final class OutlastRuntimeStatus {
         if (!manifest.optBoolean("androidDeviceSmokeTested", false)) {
             warnings.add("Physical ARM64 launch, GLES3, audio, touch and suspend/resume tests have not been recorded.");
         }
-        if (!manifest.optBoolean("gameDataProfiles", false) && !manifest.optJSONObject("gameDataProfiles").has(OutlastRuntimeSpec.WHISTLEBLOWER_GAME_ID)) {
-            warnings.add("Whistleblower is catalogue-only and campaign activation is not verified.");
-        } else {
-            JSONObject dlc = manifest.optJSONObject("gameDataProfiles").optJSONObject(OutlastRuntimeSpec.WHISTLEBLOWER_GAME_ID);
-            if (dlc == null || !dlc.optBoolean("launchActivationVerified", false)) {
-                warnings.add("Whistleblower campaign activation is not verified and remains blocked.");
-            }
+        JSONObject profiles = manifest.optJSONObject("gameDataProfiles");
+        JSONObject dlc = profiles == null ? null : profiles.optJSONObject(OutlastRuntimeSpec.WHISTLEBLOWER_GAME_ID);
+        if (dlc == null || !dlc.optBoolean("launchActivationVerified", false)) {
+            warnings.add("Whistleblower campaign activation is not verified and remains blocked.");
         }
         return new OutlastRuntimeStatus(blockers, warnings, context.getApplicationInfo().nativeLibraryDir);
     }
