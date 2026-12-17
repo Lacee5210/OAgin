@@ -1,3 +1,12 @@
+## 2026-12-17 — OAgin 0.5.71 Stable Final Release published (Latest)
+
+- **Status: SUCCESS — stable Final Release, marked Latest.** [GitHub Release v0.5.71](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.71), published as `draft=false`, `prerelease=false`, and `make_latest=true) by [package/release workflow #739](https://github.com/Lacee5210/OAgin/actions/runs/50125122111).
+- **APK:** [OAgin-v0.5.71-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.71/OAgin-v0.5.71-Android-ARM64-debug.apk), 216,281,677 bytes; versionCode 79 / versionName 0.5.71. SHA-256: `3e3ae958ff0911a27e2d764c91e231a9dddcf7c0810e38430c0fb64cbf52ceec`. [Checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.71/OAgin-v0.5.71-Android-ARM64-debug.apk.sha256).
+- **Validation PASS:** all 441 Python regression tests, Gradle APK assembly, Core Host ABI v1 ARM64 SDK example build/export/ELF checks, 13-engine native manifest/dependency/SHA-256 verification, and APK 16 KB alignment passed in Actions #739.
+- The package restored and reused the twelve independently successful engine Release artefacts plus the separately verified Xash3D runtime. **No engine native build was rerun** for this launcher/Core Host release.
+- The v0.5.71 tag targets the dedicated `release/oagin-0.5.71` branch, which carries the Core Host API v1 implementation. This publication did not merge application source changes into `main`; the main-branch change was limited to the workflow trigger/release guard required to permit this one-time publication.
+- **Device caveat:** CI/package verification does not replace physical-device smoke tests. A real ABI v1 engine Core still needs on-device startup, rendering, audio, input, pause/resume, repeat-launch and update/rollback validation; existing legacy engines require a one-time migration before they become ABI v1 plug-and-play Cores.
+
 ## 2026-12-17 — OAgin 0.5.70 stable Final Release published; DOOM 3 BFG Core corrected
 
 - **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` resolves to [v0.5.70](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.70), published with `draft=false` and `prerelease=false`.
