@@ -110,6 +110,14 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("isSafeCoreRelativePath", main)
         self.assertIn("loadCachedLibraryOrScan(true, false)", main)
         self.assertIn('if ("cores".equals(currentTab)', main)
+        self.assertIn("final EngineAdapter diagnosticEngine = engine;", main)
+        self.assertIn('showRuntimeDiagnostics(diagnosticEngine)', main)
+        self.assertNotIn('showRuntimeDiagnostics(engine));', main)
+
+    def test_core_installer_imports_nio_files_for_symlink_validation(self) -> None:
+        installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("import java.nio.file.Files;", installer)
+        self.assertIn("Files.isSymbolicLink(engineDirectory.toPath())", installer)
 
     def test_generic_host_library_is_built_by_the_apk_and_verified_inside_the_apk(self) -> None:
         gradle = read("app/build.gradle")
