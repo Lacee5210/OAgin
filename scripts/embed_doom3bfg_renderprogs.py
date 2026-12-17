@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path, PurePosixPath
 
 
@@ -35,6 +36,33 @@ def escape_cpp_string(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def read_shader_source(path: Path) -> str:
+    """Read UTF-8 HLSL, with an explicit Windows-1252 fallback for legacy comments.
+
+    Some pinned upstream shader files contain a Windows-1252 middle-dot byte in
+    comments. Treating every manifest entry as UTF-8 aborts the entire BFG build
+    before CMake. Decode that legacy text deterministically and write the generated
+    C++ header as UTF-8; shader tokens and source bytes outside the comment remain
+    unchanged.
+    """
+    raw = path.read_bytes()
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as utf8_error:
+        try:
+            decoded = raw.decode("cp1252")
+        except UnicodeDecodeError as cp1252_error:
+            raise RuntimeError(
+                f"Shader source is neither UTF-8 nor Windows-1252: {path} "
+                f"(UTF-8 error at byte {utf8_error.start}; Windows-1252 decode failed)"
+            ) from cp1252_error
+        print(
+            f"NOTICE: decoded legacy Windows-1252 shader comment as UTF-8 output: {path}",
+            file=sys.stderr,
+        )
+        return decoded
+
+
 def render_header(renderprogs_dir: Path, entries: list[str]) -> str:
     output = [
         "// Cg shaders, as static data buffers for release mode builds",
@@ -55,7 +83,7 @@ def render_header(renderprogs_dir: Path, entries: list[str]) -> str:
         shader_path = renderprogs_dir.joinpath(*PurePosixPath(relative).parts)
         if not shader_path.is_file():
             raise RuntimeError(f"Manifest shader source is missing: {shader_path}")
-        source = shader_path.read_text(encoding="utf-8")
+        source = read_shader_source(shader_path)
         output.extend([
             "\t{",
             f'\t\t"renderprogs/{relative}",',
