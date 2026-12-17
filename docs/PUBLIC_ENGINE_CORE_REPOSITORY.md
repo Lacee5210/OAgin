@@ -2,7 +2,7 @@
 
 ## Intended repository
 
-- Repository: `Lacee5210/OAgin-Engine-Cores`
+- Repository: `Lacee5210/OAgin-Core-Store`
 - Visibility: **Public**
 - Contents policy: Core Release assets only, plus a short root `README.md`.
 - No application sources, engine source trees, unfinished builds, game data, APKs, or development artifacts.
@@ -26,7 +26,7 @@ Only the newest verified release for each engine is included. Older duplicate re
 
 ## One-time destination setup
 
-Create `Lacee5210/OAgin-Engine-Cores` as a **Public** GitHub repository and initialize it with a `README.md`. Do not add source code, workflow files, engine source directories, or build outputs.
+Create `Lacee5210/OAgin-Core-Store` as a **Public** GitHub repository and initialize it with a `README.md`. Do not add source code, workflow files, engine source directories, or build outputs.
 
 Create a fine-grained GitHub token restricted to that destination repository with:
 
@@ -58,7 +58,7 @@ The workflow is idempotent for matching assets. It refuses to overwrite a confli
 
 ## Core Store cutover
 
-The Android app must continue to use its currently configured source until the destination repository is confirmed public and all five releases pass a second public, unauthenticated read check. Only then change `GitHubCoreRepository.DEFAULT_REPOSITORY` to `Lacee5210/OAgin-Engine-Cores`, update the regression tests, and produce a package-only APK. Do not embed a maintainer token in the APK.
+The Android app must continue to use its currently configured source until the destination repository is confirmed public and all five releases pass a second public, unauthenticated read check. Only then change `GitHubCoreRepository.DEFAULT_REPOSITORY` to `Lacee5210/OAgin-Core-Store`, update the regression tests, and produce a package-only APK. Do not embed a maintainer token in the APK.
 
 ## Current status — 2026-12-17
 
