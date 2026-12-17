@@ -52,7 +52,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
         self.assertEqual(runs["quake4"], 49219816681)
-        self.assertEqual(runs["doom3bfg"], 49367346653)  # Current license-complete immutable BFG Release from isolated build #130.
+        self.assertEqual(runs["doom3bfg"], 50082097988)  # Shader-corrected immutable BFG Core from isolated build #50082097988.
         self.assertIn('"quake4": "quake4"', workflow)
         self.assertIn('"doom3bfg": "doom3bfg"', workflow)
         self.assertIn('"quake4": (', downloader)
