@@ -1,3 +1,13 @@
+## 2026-12-17 — Switch Core Store distribution to original OAgin repository
+
+- The owner selected the original `Lacee5210/OAgin` repository to become public instead of using a separately published Core repository.
+- Set `GitHubCoreRepository.DEFAULT_REPOSITORY` back to `Lacee5210/OAgin`. The app will read the existing versioned Core Releases from that repository without a GitHub token once its visibility is changed to public.
+- No Core binary migration is required in this model: the five latest verified Core Releases and checksum sidecars already exist in the original repository (GZDoom 49753493713, Quake 4 49219816681, DOOM 3 BFG 49367346653, OpenJK 49140667702 and FTEQW 49090407738).
+- The separate `OAgin-Core-Store` repository remains unused/empty; no Core was copied there.
+- Removed the now-unneeded publishing workflow and helper script from the app branch in the next cleanup step; no private write token is needed for public read access.
+- **Owner action outstanding:** set `Lacee5210/OAgin` to Public via Settings → Danger Zone → Change repository visibility. The connected GitHub integration can read and modify files but does not expose a repository-visibility mutation action. Prior to the change, review tracked files and full commit history for secrets and non-redistributable assets. GitHub notes that repository code and Actions logs become public.
+- After the owner changes visibility, verify anonymous Release API access, then build and verify the app package. Do not mark the feed or final APK release complete until those checks pass.
+
 ## 2026-12-17 — Public Core Store repository created and migration queued
 
 - The owner created `Lacee5210/OAgin-Core-Store` as a public GitHub repository. Its root README now defines a release-only policy; no source files or build artifacts are present.
