@@ -11,7 +11,9 @@ android {
         main {
             java.srcDirs = ['src/main/java']
             // Outlast libmain.so/libSDL2.so and provenance are independently installed Cores.
-            assets.srcDirs = []
+            // Bundle the SDL zlib license for the SDLActivity Java sources only.
+            // The upstream runtime manifest and all native libraries stay Core-only.
+            assets.srcDirs = ['src/main/assets/licenses']
             jniLibs.srcDirs = []
         }
     }

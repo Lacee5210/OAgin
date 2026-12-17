@@ -13,10 +13,18 @@ def read(relative: str) -> str:
 class OutlastCoreStoreTests(unittest.TestCase):
     def test_native_payload_is_excluded_from_apk(self) -> None:
         gradle = read("outlast-runtime/build.gradle")
-        self.assertIn("assets.srcDirs = []", gradle)
+        self.assertIn("assets.srcDirs = ['src/main/assets/licenses']", gradle)
         self.assertIn("jniLibs.srcDirs = []", gradle)
+        self.assertNotIn("src/main/assets/outlast", gradle)
         activity = read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastActivity.java")
         self.assertIn("OutlastCoreLoader.load(this)", activity)
+
+    def test_apk_bundles_only_the_sdl_zlib_license_from_runtime_assets(self) -> None:
+        license_file = ROOT / "outlast-runtime/src/main/assets/licenses/SDL2-2.32.10-zlib-LICENSE.txt"
+        self.assertTrue(license_file.is_file())
+        content = license_file.read_text(encoding="utf-8")
+        self.assertIn("Copyright (C) 1997-2025 Sam Lantinga", content)
+        self.assertIn("This notice may not be removed or altered", content)
 
     def test_sdl_loads_installed_core_before_jni_setup(self) -> None:
         activity = read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastActivity.java")

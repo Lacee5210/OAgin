@@ -69,6 +69,9 @@ ASSETS="$ROOT/outlast-runtime/src/main/assets/outlast/licenses"
 mkdir -p "$ASSETS"
 install -m 0644 "$SOURCE/LICENSE" "$ASSETS/Outlast-MIT-LICENSE.txt"
 install -m 0644 "$SDL_DEST/LICENSE.txt" "$ASSETS/SDL2-2.32.10-zlib-LICENSE.txt"
+APK_LICENSES="$ROOT/outlast-runtime/src/main/assets/licenses"
+mkdir -p "$APK_LICENSES"
+install -m 0644 "$SDL_DEST/LICENSE.txt" "$APK_LICENSES/SDL2-2.32.10-zlib-LICENSE.txt"
 install -m 0644 "$SOURCE/jit/Cargo.lock" "$ASSETS/outlast-jit-Cargo.lock"
 
 # Copy only the pinned SDL Android Java host into the OAgin runtime module.
