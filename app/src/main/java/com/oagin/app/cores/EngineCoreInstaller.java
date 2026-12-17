@@ -170,7 +170,9 @@ public final class EngineCoreInstaller {
             File[] engines = root.listFiles();
             if (engines == null) return Collections.emptyList();
             for (File engineDirectory : engines) {
-                if (!engineDirectory.isDirectory() || !engineDirectory.getName().matches("[a-z0-9][a-z0-9-]{0,79}")) continue;
+                if (Files.isSymbolicLink(engineDirectory.toPath())
+                        || !engineDirectory.isDirectory()
+                        || !engineDirectory.getName().matches("[a-z0-9][a-z0-9-]{0,79}")) continue;
                 File canonical = engineDirectory.getCanonicalFile();
                 if (!canonical.getPath().startsWith(root.getPath() + File.separator)) continue;
                 InstalledCore installed = readInstalled(context, engineDirectory.getName());
@@ -190,6 +192,7 @@ public final class EngineCoreInstaller {
             File active = new File(engineRoot, ACTIVE_FILE);
             if (!active.isFile()) return null;
             JSONObject pointer = new JSONObject(readUtf8(active, 64 * 1024));
+            if (!engineId.equals(pointer.optString("engineId", ""))) return null;
             String version = pointer.optString("version", "");
             if (!version.matches("[0-9]{1,20}")) return null;
             File versionDir = new File(engineRoot, version).getCanonicalFile();
@@ -197,6 +200,8 @@ public final class EngineCoreInstaller {
             File info = new File(versionDir, "installed-core.json");
             if (!info.isFile()) return null;
             JSONObject json = new JSONObject(readUtf8(info, 1024 * 1024));
+            if (!engineId.equals(json.optString("engineId", ""))
+                    || !version.equals(json.optString("version", ""))) return null;
             JSONArray libs = json.optJSONArray("libraries");
             if (libs == null || libs.length() == 0) return null;
             return new InstalledCore(engineId, version, json.optLong("buildNumber", 0),
