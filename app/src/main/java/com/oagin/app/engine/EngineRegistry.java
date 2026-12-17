@@ -56,10 +56,22 @@ public final class EngineRegistry {
         return new EngineDescriptor(id, name, games, extensions, license, url, 29);
     }
     private static void add(Map<String, EngineAdapter> map, EngineAdapter engine) { map.put(engine.id(), engine); }
-    public static EngineAdapter get(String id) {
+    public static EngineAdapter getBuiltin(String id) {
         // Preserve profiles created before the dedicated openQ4 adapter replaced the catalogue-only idtech4 descriptor.
         if ("idtech4".equals(id)) return ENGINES.get("quake4");
         return ENGINES.get(id);
     }
-    public static Map<String, EngineAdapter> all() { return ENGINES; }
+
+    public static EngineAdapter get(String id) {
+        EngineAdapter builtin = getBuiltin(id);
+        if (builtin != null && !(builtin instanceof EngineDescriptor)) return builtin;
+        EngineAdapter plugin = CorePluginRegistry.get(id);
+        return plugin != null ? plugin : builtin;
+    }
+
+    public static Map<String, EngineAdapter> all() {
+        Map<String, EngineAdapter> result = new LinkedHashMap<>(ENGINES);
+        result.putAll(CorePluginRegistry.all());
+        return Collections.unmodifiableMap(result);
+    }
 }
