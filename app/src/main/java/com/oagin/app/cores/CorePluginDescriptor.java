@@ -6,6 +6,7 @@ import android.os.Build;
 import com.oagin.app.catalog.GameDefinition;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -74,9 +75,13 @@ public final class CorePluginDescriptor {
                 || !manifestFile.isFile() || manifestFile.length() > 2L * 1024L * 1024L) {
             throw new IOException("Installed Core runtime manifest path is missing or unsafe.");
         }
-        JSONObject runtime = new JSONObject(readUtf8(manifestFile));
-        JSONArray libraries = runtime.optJSONArray("nativeLibrariesPackaged");
-        return fromRuntimeManifest(installed.engineId, runtime, libraries);
+        try {
+            JSONObject runtime = new JSONObject(readUtf8(manifestFile));
+            JSONArray libraries = runtime.optJSONArray("nativeLibrariesPackaged");
+            return fromRuntimeManifest(installed.engineId, runtime, libraries);
+        } catch (JSONException failure) {
+            throw new IOException("Installed Core runtime manifest is not valid JSON.", failure);
+        }
     }
 
     public GameSpec game(String gameId) {
