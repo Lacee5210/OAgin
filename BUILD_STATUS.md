@@ -367,3 +367,8 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The card links to the existing Outlast game-details view and uses the cached runtime-status inspection rather than hashing native libraries on the UI thread.
 - Added regression coverage for Core visibility with missing game data.
 - No native engine was rebuilt; this is an APK Java/UI-only change.
+
+
+### Regression expectation update — 2026-12-17
+
+The full Python regression run for the shared-folder and installed-Core visibility changes completed 470 tests; all Outlast and shared-storage tests passed. One pre-existing Quake 4 release test still asserted the former OAgin versionCode 79 / versionName 0.5.71. Updated that expectation to the current source versionCode 80 / versionName 0.5.72. No Quake 4 or Outlast native library was rebuilt by this test-only correction.
