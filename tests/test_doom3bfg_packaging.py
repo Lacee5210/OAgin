@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -289,6 +292,66 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             command.index('return "doom3bfg +set fs_basepath "'),
             command.index('" +set fs_savepath "'),
         )
+
+
+    def test_bfg_embedded_shader_generator_tracks_hlsl_manifest_and_is_idempotent(self):
+        generator = ROOT / "scripts/embed_doom3bfg_renderprogs.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            bfg = source / "Q3E/src/main/jni/doom3bfg"
+            manifest = bfg / "base/renderprogs/_manifest.lua"
+            shader = bfg / "base/renderprogs/builtin/lighting/ambient_lightgrid_IBL.ps.hlsl"
+            header = bfg / "neo/renderer/RenderProgs_embedded.h"
+            shader.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            header.parent.mkdir(parents=True)
+            manifest.write_text(
+                'return\\n{\\n  -- keep the authoritative HLSL source\\n'
+                '  "builtin/lighting/ambient_lightgrid_IBL.ps.hlsl",\\n}\\n',
+                encoding="utf-8",
+            )
+            shader.write_text(
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
+                encoding="utf-8",
+            )
+
+            command = [sys.executable, str(generator), "--source", str(source)]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            embedded = header.read_text(encoding="utf-8")
+            self.assertIn(
+                "renderprogs/builtin/lighting/ambient_lightgrid_IBL.ps.hlsl",
+                embedded,
+            )
+            self.assertIn(
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\\\n",
+                embedded,
+            )
+
+            # Repeated source preparation must not rewrite a current generated header.
+            first_generation = header.read_bytes()
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            self.assertEqual(header.read_bytes(), first_generation)
+
+            shader.write_text(
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
+                encoding="utf-8",
+            )
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            self.assertNotEqual(header.read_bytes(), first_generation)
+            self.assertIn(
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\\\n",
+                header.read_text(encoding="utf-8"),
+            )
+
+    def test_bfg_source_preparation_and_verifier_gate_the_embedded_shader_sync(self):
+        preparation = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        self.assertIn("scripts/embed_doom3bfg_renderprogs.py", preparation)
+        self.assertIn("embeddedRenderProgsSha256", preparation)
+        self.assertIn("embeddedRenderProgsGenerated", verifier)
+        self.assertIn("ambient_lightgrid_IBL.ps.hlsl", verifier)
+        self.assertIn("float(lightGridBounds[0] * lightGridBounds[2])", verifier)
+        self.assertIn("embedded BFG render-prog header SHA-256", verifier)
 
 
 if __name__ == "__main__":
