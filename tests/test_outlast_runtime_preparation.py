@@ -105,6 +105,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
     def test_outlast_builder_is_isolated_and_uses_resolved_ndk_host_paths(self):
         dispatcher = self.read("scripts/build_one_android_arm64.sh")
         builder = self.read("scripts/build_outlast_android_arm64.sh")
+        importer = self.read("scripts/import_outlast_runtime.sh")
         self.assertIn('outlast) EXPECTED_NDK="27.3.13750724"', dispatcher)
         self.assertIn('bash "$ROOT/scripts/build_outlast_android_arm64.sh"', dispatcher)
         self.assertIn("OAGIN_NDK_BIN", builder)
@@ -173,11 +174,11 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
 
     def test_documentation_never_claims_outlast_or_whistleblower_playable(self):
         doc = self.read("docs/OUTLAST_ANDROID_RUNTIME.md")
-        self.assertIn("source-prepared / isolated native build wired, not yet built", doc)
+        self.assertIn("OAgin SDL host, profile adapter and private game-data inspector integrated", doc)
         self.assertIn("not a source port of the proprietary Unreal Engine 3 engine", doc)
         self.assertIn("launchActivationVerified=false", doc)
-        self.assertIn("no ARM64 runtime build or gameplay verification is claimed", doc)
-        self.assertIn("Keep device smoke flags false", doc)
+        self.assertIn("the pointer-tagging security gate is resolved", doc)
+        self.assertIn("Physical-device testing and Whistleblower activation remain unverified", doc)
 
 
     def test_outlast_game_data_inspector_enforces_linux_elf_and_bounded_private_tree(self):
