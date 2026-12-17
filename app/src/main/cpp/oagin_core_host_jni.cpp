@@ -188,7 +188,9 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeCreate(
     const int32_t result = plugin->api->create(&HOST_SERVICES, request.c_str(), &instance->opaque);
     if (result != 0 || !instance->opaque) {
         std::string message = "Core plugin create() failed.";
-        if (plugin->api->last_error) {
+        // A failed create() may leave out_instance null. Never call a plugin's
+        // last_error() with a null handle unless it explicitly opted into that contract.
+        if (instance->opaque && plugin->api->last_error) {
             const char* detail = plugin->api->last_error(instance->opaque);
             if (detail && detail[0]) message += std::string(" ") + detail;
         }
@@ -261,13 +263,13 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeTouch(
     instance->plugin->api->input(instance->opaque, &event);
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_oagin_app_cores_CorePluginNativeBridge_nativeKey(
         JNIEnv*, jclass, jlong plugin_handle, jlong instance_handle, jint action,
         jint source, jint key_code, jint scan_code, jint unicode_char,
         jint meta_state, jint repeat_count) {
     auto instance = find_instance(plugin_handle, instance_handle);
-    if (!instance) return;
+    if (!instance) return JNI_FALSE;
     OAginCoreInputEventV1 event{};
     event.struct_size = sizeof(event);
     event.type = OAGIN_CORE_INPUT_KEY;
@@ -278,16 +280,16 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeKey(
     event.unicode_char = unicode_char;
     event.meta_state = meta_state;
     event.repeat_count = repeat_count;
-    instance->plugin->api->input(instance->opaque, &event);
+    return instance->plugin->api->input(instance->opaque, &event) != 0 ? JNI_TRUE : JNI_FALSE;
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_oagin_app_cores_CorePluginNativeBridge_nativeMotion(
         JNIEnv*, jclass, jlong plugin_handle, jlong instance_handle, jint action,
         jint source, jfloat x, jfloat y, jfloat axis_x, jfloat axis_y,
         jfloat axis_z, jfloat axis_rz, jfloat hat_x, jfloat hat_y, jint buttons) {
     auto instance = find_instance(plugin_handle, instance_handle);
-    if (!instance) return;
+    if (!instance) return JNI_FALSE;
     OAginCoreInputEventV1 event{};
     event.struct_size = sizeof(event);
     event.type = OAGIN_CORE_INPUT_MOTION;
@@ -302,7 +304,7 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeMotion(
     event.hat_x = hat_x;
     event.hat_y = hat_y;
     event.buttons = buttons;
-    instance->plugin->api->input(instance->opaque, &event);
+    return instance->plugin->api->input(instance->opaque, &event) != 0 ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
