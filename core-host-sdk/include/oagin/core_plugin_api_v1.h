@@ -80,7 +80,8 @@ typedef struct OAginCorePluginApiV1 {
     void (*surface_changed)(void* instance, ANativeWindow* window, int32_t width, int32_t height);
     void (*surface_destroyed)(void* instance);
 
-    /* Called on the Android UI thread. Queue work internally if the engine needs another thread. */
+    /* Called on the Android UI thread. Return nonzero when handled; queue work internally if needed.
+     * The host uses this result for key and generic-motion fallback. Active touch gestures remain captured. */
     int32_t (*input)(void* instance, const OAginCoreInputEventV1* event);
     void (*pause)(void* instance);
     void (*resume)(void* instance);
