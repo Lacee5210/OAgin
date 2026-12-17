@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, release/oagin-0.5.71]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, feature/outlast-engine-core-mainline, release/oagin-0.5.71]
     # The default-branch allowlist also includes this dedicated one-time stable release branch.
     paths:
       - '.oagin-engine-artifact-runs.json'
@@ -61,7 +61,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     env:
       GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-      PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' }}
+      PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' || github.ref == 'refs/heads/feature/outlast-engine-core-mainline' }}
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
@@ -106,7 +106,10 @@ jobs:
           package_verified_only = os.environ.get("PACKAGE_VERIFIED_ENGINES_ONLY", "false").lower() == "true"
           branch_app_only = (
               os.environ.get("GITHUB_EVENT_NAME") == "push"
-              and os.environ.get("GITHUB_REF") == "refs/heads/feature/modular-engine-cores-library-scan-cache"
+              and os.environ.get("GITHUB_REF") in {
+                  "refs/heads/feature/modular-engine-cores-library-scan-cache",
+                  "refs/heads/feature/outlast-engine-core-mainline",
+              }
           )
           if package_verified_only and not (
               os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or branch_app_only
@@ -703,6 +706,21 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "oagin-apk-rc-modular-cores-${GITHUB_RUN_ID}" \
             --name "OAgin 0.5.67 Modular Core Store + Library cache candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
+      # The Outlast mainline integration remains a draft PR. Publish only a uniquely
+      # tagged prerelease candidate; never move the stable v0.5.71 / Latest release.
+      - name: Publish Outlast mainline APK as a non-latest candidate
+        if: github.ref == 'refs/heads/feature/outlast-engine-core-mainline'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-outlast-mainline-${GITHUB_RUN_ID}" \
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }} Outlast mainline candidate (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
 
