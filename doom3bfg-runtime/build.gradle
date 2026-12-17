@@ -13,19 +13,18 @@ android {
 
     sourceSets {
         main {
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            java.srcDirs = ['src/main/java']
+            // The APK contains only the small Java/Activity host bridge.
+            // DOOM 3 BFG native binaries and provenance manifest are delivered
+            // exclusively by the independently installable Engine Core.
+            assets.srcDirs = []
+            jniLibs.srcDirs = []
         }
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-
-    packaging {
-        jniLibs {
-            useLegacyPackaging true
-        }
     }
 }
 
