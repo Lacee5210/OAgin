@@ -51,12 +51,16 @@ class CoreHostApiV1Tests(unittest.TestCase):
             "nativePause", "nativeResume", "nativeLastError", "nativeDestroy",
         ):
             self.assertIn(method, bridge)
+        self.assertIn("native boolean nativeKey", bridge)
+        self.assertIn("native boolean nativeMotion", bridge)
         for marker in (
             "SurfaceHolder.Callback", "nativeSurfaceCreated", "nativeSurfaceChanged",
             "nativeSurfaceDestroyed", "nativeTouch", "nativeKey", "nativeMotion",
             "nativePause", "nativeResume", "EngineCoreLoader.load",
         ):
             self.assertIn(marker, activity)
+        self.assertIn("if (handled) return true;", activity)
+        self.assertIn("return handled || super.onGenericMotionEvent(event);", activity)
 
         manifest = read("app/src/main/AndroidManifest.xml")
         self.assertIn('android:name=".cores.CorePluginActivity"', manifest)
