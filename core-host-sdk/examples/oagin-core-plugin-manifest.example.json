@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "engineId": "example",
+  "nativeBuildAbi": "arm64-v8a",
+  "nativeBuildCompleted": true,
+  "native16kAligned": true,
+  "commercialGameDataBundled": false,
+  "nativeLibrariesExpected": [
+    "libexample_engine.so",
+    "libexample_oagin_plugin.so"
+  ],
+  "nativeLibrariesPackaged": [
+    "libexample_engine.so",
+    "libexample_oagin_plugin.so"
+  ],
+  "nativeLibrarySha256": {
+    "libexample_engine.so": "REPLACE_WITH_64_CHARACTER_SHA256",
+    "libexample_oagin_plugin.so": "REPLACE_WITH_64_CHARACTER_SHA256"
+  },
+  "oaginCorePlugin": {
+    "schemaVersion": 1,
+    "displayName": "Example Engine",
+    "license": "GPL-3.0",
+    "minimumAndroidApi": 29,
+    "hostApi": {
+      "minimum": 1,
+      "maximum": 1
+    },
+    "entrypointLibrary": "libexample_oagin_plugin.so",
+    "games": [
+      {
+        "id": "example-game",
+        "title": "Example Game",
+        "family": "Example Engine",
+        "description": "Original game data is required; no commercial data is bundled.",
+        "requiredFiles": [
+          "base/pak0.pak"
+        ],
+        "stageDirectories": [
+          "base"
+        ],
+        "stageFiles": [],
+        "primaryDataFile": "base/pak0.pak",
+        "baseGameDataFile": "",
+        "modExtensions": [
+          "pk3",
+          "cfg"
+        ]
+      }
+    ]
+  }
+}
