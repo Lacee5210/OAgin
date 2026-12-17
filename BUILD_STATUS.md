@@ -25,6 +25,7 @@
 - Release branch workflow: the default-branch workflow allowlist permits only this dedicated version branch for the one-time `[publish-latest]` commit; a `[skip-package-run]` / `[skip-latest]` guard prevented the workflow-configuration-only `main` commit from republishing or changing the existing stable release.
 - No existing native motor is selected for recompilation. This is a package-only launcher/host change; previously verified engine Release artefacts are reused.
 - Main source synchronization: this integration brings the exact v0.5.71 application/Core Host implementation, SDK, tests and updated engine documentation into `main`. It reuses the already verified engine artefacts; it does not request or perform any native engine rebuild.
+- Main merge verification: [PR #21](https://github.com/Lacee5210/OAgin/pull/21) was squash-merged as commit `3f84314898c026552b67110ea3e158dbc64a01fc`. The package workflow for this commit completed as **skipped** because `[skip-package-run]` and `[skip-latest]` were set; no new APK publication or engine-native rebuild was started.
 
 ## 2026-12-17 — OAgin 0.5.70 stable Final Release published; DOOM 3 BFG Core corrected
 
