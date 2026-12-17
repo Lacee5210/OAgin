@@ -2,6 +2,15 @@
 
 ## Status
 
+## Core Store distribution boundary — 2026-12-17
+
+The DOOM 3 BFG ARM64 engine is distributed only as the `doom3bfg` Engine Core through OAgin's existing CORES tab. The base APK retains the Java Activity/JNI host and touch/input integration, but its BFG module contributes no `jniLibs` or `assets`. In particular, `libRBDoom3BFG.so`, `libq3eloader.so` and the BFG native provenance manifest must not appear in the APK.
+
+The Core Store installs the versioned Core under app-private `files/oagin/engine-cores/doom3bfg/` storage. The separate `:doom3bfg` process validates the active Core metadata and native SHA-256 inventory, loads the packaged libraries in dependency order, and only then initializes Q3E JNI. The Q3EJNI Java declaration intentionally has no `System.loadLibrary()` static initializer; the engine is not shipped with the launcher.
+
+When no valid BFG Core is installed, OAgin must keep the game launch disabled and direct the user to the CORES tab. User-provided commercial game data continues to be staged separately into the profile's private `base/` directory and is never part of a Core archive. Native packaging success is not physical-device gameplay validation.
+
+
 ## 0.5.66 Q3E argv[0] correction — preserve fs_basepath at startup
 
 The pinned Q3E `ParseCommandLine()` routine copies tokens from the Java command string directly into `argv`; it does not synthesize an executable-name element. The RBDoom3BFG Android entry point in `neo/sys/android/android_main.cpp` uses the conventional C/C++ `argv[0]` contract and calls `common->Init(argc - 1, &argv[1], NULL)`. Thus the first command token is intentionally discarded by the engine entry point.
