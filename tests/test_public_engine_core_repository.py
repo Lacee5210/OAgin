@@ -81,6 +81,17 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
         self.assertIn("workflow_dispatch", workflow)
         self.assertNotIn("on:\n  push:", workflow)
 
+    def test_core_store_defaults_to_the_public_core_feed_without_a_token(self):
+        client = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
+        self.assertIn(
+            'DEFAULT_REPOSITORY = "Lacee5210/OAgin-Core-Store"',
+            client,
+        )
+        self.assertNotIn(
+            'DEFAULT_REPOSITORY = "Lacee5210/OAgin"',
+            client,
+        )
+
     def test_destination_is_the_dedicated_public_repository(self):
         source = self.read("scripts/publish_public_engine_cores.py")
         workflow = self.read(".github/workflows/publish-public-engine-cores.yml")
