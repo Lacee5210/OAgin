@@ -4,6 +4,9 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
+**Status (2026-12-17 / OAgin 0.5.66 device log):** BFG reaches GLES 3 renderer initialization, but `ambient_lightgrid_IBL` fragment shader linking fails with a float/int arithmetic type mismatch at generated GLSL line 162; native process exits with SIGABRT/status=6. Source analysis identifies a stale `RenderProgs_embedded.h` generated-resource table even though the loose pinned HLSL already contains explicit float casts. The isolated BFG source-preparation fix now regenerates the embedded shader table and verifies its contents/checksum. The corrected native binary and device launch are still pending; `androidDeviceSmokeTested=false`.
+
+
 ## 2026-12-17 — OAgin 0.5.66 device log: stale embedded GLES shader resources
 
 The uploaded `oagin.log` is from OAgin 0.5.66-debug on HONOR CRT-NX1 / Android 15 (API 35):
@@ -17,8 +20,6 @@ The uploaded `oagin.log` is from OAgin 0.5.66-debug on HONOR CRT-NX1 / Android 1
 
 The fix is source-level and regression-gated. It is not yet a device-tested game launch: after the BFG-only native build and APK packaging, confirm successful shader linking, first frame/title menu, audio, input and sustained gameplay on HONOR CRT-NX1 before changing `androidDeviceSmokeTested` from false.
 
-
-**Status (2026-12-17 / OAgin 0.5.66 device log):** BFG reaches GLES 3 renderer initialization, but `ambient_lightgrid_IBL` fragment shader linking fails with a float/int arithmetic type mismatch at generated GLSL line 162; native process exits with SIGABRT/status=6. Source analysis identifies a stale `RenderProgs_embedded.h` generated-resource table even though the loose pinned HLSL already contains explicit float casts. The isolated BFG source-preparation fix now regenerates the embedded shader table and verifies its contents/checksum. The corrected native binary and device launch are still pending; `androidDeviceSmokeTested=false`.
 
 ## 2026-12-16 — OAgin 0.5.66: startup command discarded its first filesystem cvar
 
