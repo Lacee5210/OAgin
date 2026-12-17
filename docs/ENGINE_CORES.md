@@ -12,7 +12,7 @@ Move native engine binaries out of the base OAgin APK and distribute them as ind
 
 ## Stable Core Host API v1 — new engines do not require a new APK
 
-OAgin implements the generic APK-owned Android/native connection layer on branch `feature/core-plugin-host-api-v1`; its package and device validation are tracked separately below.
+OAgin implements the generic APK-owned Android/native connection layer in `main` as of v0.5.71; package verification and physical-device validation are tracked separately below.
 
 - SDK header: `core-host-sdk/include/oagin/core_plugin_api_v1.h`.
 - ABI symbol: `oagin_core_query_v1(uint32_t requested_abi)`.
@@ -135,7 +135,7 @@ The Java host still requires an OAgin APK update when its Activity/JNI implement
 
 ## Stable host API v1 — implementation and validation boundary
 
-The APK-owned Core Host ABI v1 is implemented on `feature/core-plugin-host-api-v1`:
+The APK-owned Core Host ABI v1 is implemented in `main` as of v0.5.71:
 
 - `liboagin_core_host.so` exposes a JNI bridge that loads only the installed, hash-verified plugin entrypoint with `dlopen` and resolves `oagin_core_query_v1`.
 - `CorePluginActivity` provides the shared Surface, Android lifecycle, touch, key and controller event bridge in the isolated `:oaginCoreHost` process.
