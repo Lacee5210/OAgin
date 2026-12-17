@@ -24,6 +24,7 @@ class CoreHostApiV1Tests(unittest.TestCase):
             self.assertIn(f"(*{callback})", header)
         self.assertIn("ANativeWindow", header)
         self.assertIn("OAginCoreInputEventV1", header)
+        self.assertIn("Return nonzero when handled", header)
 
     def test_apk_native_host_loads_only_the_verified_native_plugin_entrypoint(self) -> None:
         host = read("app/src/main/cpp/oagin_core_host_jni.cpp")
@@ -35,6 +36,8 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("api->surface_changed", host)
         self.assertIn("api->surface_destroyed", host)
         self.assertIn("api->input", host)
+        self.assertIn("return instance->plugin->api->input(instance->opaque, &event) != 0 ? JNI_TRUE : JNI_FALSE;", host)
+        self.assertIn("if (instance->opaque && plugin->api->last_error)", host)
         self.assertNotIn("DexClassLoader", host)
         self.assertNotIn("PathClassLoader", host)
         self.assertNotIn("JNI_CreateJavaVM", host)
@@ -108,6 +111,19 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("oagin_core_host", cmake)
         self.assertIn("liboagin_core_host.so", verifier)
         self.assertIn("core-host-sdk/**", workflow)
+        self.assertIn("scripts/verify_core_host_sdk_example.py", workflow)
+
+    def test_sdk_example_has_an_independent_android_ndk_build_and_elf_verifier(self) -> None:
+        cmake = read("core-host-sdk/examples/CMakeLists.txt")
+        verifier = read("scripts/verify_core_host_sdk_example.py")
+        workflow = read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertIn("example_oagin_plugin", cmake)
+        self.assertIn("ANDROID_PLATFORM=android-29", cmake)
+        self.assertIn("-Wl,-z,max-page-size=16384", cmake)
+        self.assertIn("oagin_core_query_v1", verifier)
+        self.assertIn("AArch64", verifier)
+        self.assertIn("16384", verifier)
+        self.assertIn("Compile and verify Core Host SDK ABI v1 example", workflow)
 
     def test_plugin_manifest_example_has_a_declared_packaged_entrypoint_and_safe_game_data_rules(self) -> None:
         sample = json.loads(read("core-host-sdk/examples/oagin-core-plugin-manifest.example.json"))
@@ -138,6 +154,9 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("gameDirectory", adapter)
         self.assertNotIn("DexClassLoader", activity)
         self.assertNotIn("PathClassLoader", activity)
+        registry = read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
+        self.assertIn("CORE_PLUGIN_REGISTRATION_SKIPPED", registry)
+        self.assertIn("safeError(failure.getMessage())", registry)
 
 
 if __name__ == "__main__":
