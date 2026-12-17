@@ -180,5 +180,51 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("Keep device smoke flags false", doc)
 
 
+    def test_outlast_game_data_inspector_enforces_linux_elf_and_bounded_private_tree(self):
+        inspector = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastGameDataInspector.java")
+        self.assertIn('public static final String EXECUTABLE = "Binaries/Linux/OLGame.x86_64"', inspector)
+        self.assertIn("ELF64 little-endian", inspector)
+        self.assertIn("EM_X86_64", inspector)
+        self.assertIn("Files.isSymbolicLink", inspector)
+        self.assertIn("MAX_FILES = 50000", inspector)
+        self.assertIn("MAX_TOTAL_BYTES = 8L * 1024L * 1024L * 1024L", inspector)
+        self.assertIn("installationPrefixForMarker", inspector)
+        self.assertIn("relativePathInsideInstall", inspector)
+        self.assertIn("validateWhistleblowerOverlay", inspector)
+
+    def test_outlast_main_activity_stages_only_selected_install_and_keeps_dlc_blocked(self):
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("OutlastRuntimeAdapter.initialize(getApplicationContext())", activity)
+        self.assertIn("launchOutlastProfile(launchGameId, launchProfileId)", activity)
+        self.assertIn('if ("outlast-whistleblower".equals(game.id))', activity)
+        self.assertIn('this, "outlast", game.id, profileId)', activity)
+        self.assertIn("FileStager.stageEntries(this, stageEntries, session", activity)
+        self.assertIn("OutlastGameDataInspector.validateBase(gameRoot)", activity)
+        self.assertIn("outlastLaunchInProgress", activity)
+        self.assertIn("Whistleblower campaign activation is not verified", activity)
+
+    def test_outlast_runtime_status_fails_closed_for_pointer_tagging_and_native_attestation(self):
+        status = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastRuntimeStatus.java")
+        app_manifest = self.read("app/src/main/AndroidManifest.xml")
+        self.assertIn("nativeHeapPointerTaggingSecurityReviewRequired", status)
+        self.assertIn("process-scoped security review", status)
+        self.assertIn("native16kAligned", status)
+        self.assertIn("nativeLibrarySha256", status)
+        self.assertIn("NativeElfInspector.isAarch64Elf", status)
+        self.assertNotIn("allowNativeHeapPointerTagging", app_manifest)
+
+    def test_pinned_sdl_java_host_is_vendored_in_the_relocated_oagin_namespace(self):
+        sdl_dir = ROOT / "outlast-runtime/src/main/java/com/oagin/outlast/sdl"
+        expected = {"HIDDevice.java", "HIDDeviceBLESteamController.java", "HIDDeviceManager.java",
+                    "HIDDeviceUSB.java", "SDL.java", "SDLActivity.java", "SDLAudioManager.java",
+                    "SDLControllerManager.java", "SDLSurface.java"}
+        self.assertTrue(expected.issubset({path.name for path in sdl_dir.glob("*.java")}))
+        for path in sdl_dir.glob("*.java"):
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("package com.oagin.outlast.sdl;", source)
+            self.assertNotIn("org.libsdl.app", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
