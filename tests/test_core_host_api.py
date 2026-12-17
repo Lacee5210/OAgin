@@ -63,6 +63,10 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("if (handled) return true;", activity)
         self.assertIn("return handled || super.dispatchGenericMotionEvent(event);", activity)
         self.assertIn("Capture the complete gesture here", activity)
+        self.assertIn("AtomicInteger ACTIVE_HOST_ACTIVITIES", activity)
+        self.assertIn("ACTIVE_HOST_ACTIVITIES.incrementAndGet()", activity)
+        self.assertIn("ACTIVE_HOST_ACTIVITIES.decrementAndGet()", activity)
+        self.assertIn("if (remainingHostActivities <= 0)", activity)
 
         manifest = read("app/src/main/AndroidManifest.xml")
         self.assertIn('android:name=".cores.CorePluginActivity"', manifest)
