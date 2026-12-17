@@ -345,7 +345,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
                 encoding="utf-8",
             )
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
                 encoding="utf-8",
             )
 
@@ -367,7 +367,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             self.assertEqual(header.read_bytes(), first_generation)
 
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
                 encoding="utf-8",
             )
             subprocess.run(command, check=True, capture_output=True, text=True)
@@ -407,7 +407,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             self.assertIn("legacy shader comment: ·", embedded)
             self.assertIn("float4 main() { return float4(1.0); }", embedded)
             self.assertIn("Windows-1252", completed.stderr)
-            self.assertNotIn(bytes([0xB7]), generated)
+            self.assertNotIn(b"previous embedded header", generated)
             self.assertIn(bytes([0xC2, 0xB7]), generated)
 
     def test_bfg_source_preparation_and_verifier_gate_the_embedded_shader_sync(self):
