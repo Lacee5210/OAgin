@@ -74,7 +74,7 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("primaryDataFile", descriptor)
         self.assertIn("baseGameDataFile", descriptor)
         self.assertIn("CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged)", installer)
-        self.assertIn("CorePluginDescriptor.listInstalledCores", installer) if False else None
+        self.assertIn("listInstalledCores(Context context)", installer)
 
     def test_installed_core_plugins_are_merged_into_dynamic_engine_and_game_registries(self) -> None:
         plugin_registry = read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
@@ -130,8 +130,10 @@ class CoreHostApiV1Tests(unittest.TestCase):
         descriptor = read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
         activity = read("app/src/main/java/com/oagin/app/cores/CorePluginActivity.java")
         adapter = read("app/src/main/java/com/oagin/app/engine/CorePluginEngineAdapter.java")
-        self.assertIn("return null; // Legacy Core", read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java"))
-        self.assertIn("native plugin", descriptor.lower())
+        plugin_registry = read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
+        self.assertIn("if (descriptor == null)", plugin_registry)
+        self.assertIn("Legacy Core", plugin_registry)
+        self.assertIn("entrypointLibrary", descriptor)
         self.assertIn("CorePluginActivity.class", adapter)
         self.assertIn("gameDirectory", adapter)
         self.assertNotIn("DexClassLoader", activity)
