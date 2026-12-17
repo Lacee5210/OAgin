@@ -217,3 +217,6 @@ The #182 Core is reused as-is. The mainline Core-host integration and later pack
 ## 11. One-time OAgin 0.5.72 host package
 
 The planned app revision is `versionCode 80`, `versionName 0.5.72`. This is the one-time APK update that adds the SDLActivity/JNI host and Core-aware Outlast adapter. It must be produced using the existing twelve verified engine run IDs only; the Outlast #182 Core is separately downloaded at runtime. No native engine compiler is required for this APK package. This version bump is source preparation only until the verified package workflow publishes the APK.
+
+
+The first Android JVM compile check identified missing `java.util.Set` and `java.util.HashSet` imports in the MainActivity game-data staging path; both imports were added before the next validation run.

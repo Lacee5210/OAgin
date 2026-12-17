@@ -7,7 +7,8 @@
 - **Legacy-host boundary:** Outlast's upstream native entrypoint is SDL `SDL_main`, not `oagin_core_query_v1`. The SDL Activity/JNI host is a one-time APK dependency; subsequent Outlast native Core releases can update without recompiling the APK or another motor.
 - **Launch remains fail-closed:** the upstream pointer-tagging compatibility requirement still needs a process-scoped security review. The guest ELF loader's fixed-address mappings, segment bounds and W^X transitions also require an independent security audit. OAgin does not set the upstream app-wide `android:allowNativeHeapPointerTagging=false` attribute.
 - **Device testing pending:** no Outlast gameplay, GLES 3.2 rendering, Wwise audio, touch/controller, pause/resume, save/load, stability or Whistleblower campaign activation is claimed.
-- **Planned APK host package:** `versionCode 80`, `versionName 0.5.72`; package-only build must use the existing twelve verified engine artifacts and must not invoke any engine compiler. Whistleblower remains blocked until complete DLC and in-game activation tests pass.
+- **Planned APK host package:** `versionCode 80`, `versionName 0.5.72`; package-only build must use the existing twelve verified engine artifacts and must not invoke any engine compiler.
+- **Java compile correction:** the first Android JVM check found missing `Set`/`HashSet` imports in the Outlast staging path; the imports are added for the next CI run. Whistleblower remains blocked until complete DLC and in-game activation tests pass.
 
 ## 2026-12-17 — OAgin 0.5.71 Stable Final Release published (Latest) — Core Host API v1
 
