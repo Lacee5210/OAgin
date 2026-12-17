@@ -58,11 +58,14 @@ m["nativeLibrariesPackaged"] = []
 m["nativeLibrarySha256"] = {}
 p.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
 PY
-rm -rf "$LIBDIR" "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
-mkdir -p "$LIBDIR" "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
+rm -rf "$LIBDIR"
+mkdir -p "$LIBDIR"
 
 echo "==> [1/4] Import pinned Outlast source and checksum-verified SDL2 2.32.10"
 OAGIN_OUTLAST_SOURCE="$SOURCE" bash "$ROOT/scripts/import_outlast_runtime.sh"
+# The import must clone into an empty reserved directory. Create build outputs only after checkout.
+rm -rf "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
+mkdir -p "$SOURCE/android/app/src/main/jniLibs/arm64-v8a"
 rustup target add aarch64-linux-android
 
 echo "==> [2/4] Build only the Outlast Cranelift ARM64 static JIT"
