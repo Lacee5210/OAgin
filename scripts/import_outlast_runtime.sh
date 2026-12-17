@@ -21,6 +21,11 @@ command -v python3 >/dev/null 2>&1 || fail "Python 3 is required."
 
 mkdir -p "$(dirname "$SOURCE")" "$CACHE"
 if [[ ! -d "$SOURCE/.git" ]]; then
+  # mktemp creates an empty, run-unique directory. Remove only that empty
+  # placeholder so git clone can create the checkout at the reserved path.
+  if [[ -d "$SOURCE" && -z "$(find "$SOURCE" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+    rmdir "$SOURCE"
+  fi
   [[ ! -e "$SOURCE" ]] || fail "Outlast source path exists but is not a Git checkout: $SOURCE"
   git clone --filter=blob:none --no-checkout "$REPOSITORY" "$SOURCE"
 fi
