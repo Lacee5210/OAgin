@@ -47,7 +47,7 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
 
         try {
             startCorePlugin();
-        } catch (Exception failure) {
+        } catch (Exception | LinkageError failure) {
             showFailure(failure.getMessage());
         }
     }
