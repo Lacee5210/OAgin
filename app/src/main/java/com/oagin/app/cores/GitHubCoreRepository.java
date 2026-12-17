@@ -145,7 +145,7 @@ public final class GitHubCoreRepository {
     }
 
     private static byte[] readResponse(URL url, String accept, long maxBytes) throws IOException {
-        HttpURLConnection connection = open(url, token, accept);
+        HttpURLConnection connection = open(url, accept);
         try {
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM

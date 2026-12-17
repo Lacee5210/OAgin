@@ -56,6 +56,8 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn('open(URL url, String accept)', repository)
         self.assertNotIn('setRequestProperty("Authorization"', repository)
         self.assertNotIn("Bearer ", repository)
+        self.assertNotIn("open(url, token", repository)
+        self.assertNotIn("open(new URL(assetApiUrl), token", repository)
         self.assertIn("Only HTTPS Core repositories are supported", repository)
 
     def test_core_installer_verifies_checksum_elf_and_manifest_before_activation(self):

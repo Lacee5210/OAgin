@@ -18,3 +18,8 @@ Release status and the final APK SHA-256 are added here after the package workfl
 ## Device validation boundaries
 
 A successful package build proves compilation, source regression checks, native inventory/hash validation, APK verification and 16 KB alignment. It does not by itself prove that every game reaches its menu or renders on a physical Android device. Keep game-specific device-smoke-test claims separate from package CI.
+
+
+## JVM compile correction — 2026-12-17
+
+The first post-refactor JVM compile found one stale call in `GitHubCoreRepository.readResponse`: it still passed the removed token variable to the new two-argument HTTP opener. The call now uses `open(url, accept)`, and the Python source regression test explicitly rejects token-bearing calls to the opener. This is a Java-client-only correction; it does not change any native engine artifact.
