@@ -363,6 +363,14 @@ def main() -> int:
             source_asset_digest = digest(source_asset.read_bytes())
             if asset_hash and asset_hash != source_asset_digest:
                 fail(f"{engine} source engine asset checksum differs from its manifest: {asset}")
+            if engine == "Quake 4":
+                if not re.fullmatch(r"[0-9a-f]{64}", asset_hash or ""):
+                    fail(f"Quake 4 Core asset has no valid SHA-256: {asset}")
+                if source_asset_digest != asset_hash:
+                    fail(f"Quake 4 Core source asset checksum differs from its manifest: {asset}")
+                # Keep the source files in the restored Core workspace for provenance checks,
+                # but do not add them to the base APK asset inventory.
+                continue
             previous_asset_hash = expected_assets.get(apk_asset, "")
             if previous_asset_hash and source_asset_digest != previous_asset_hash:
                 fail(f"Two runtimes provide different content for the same APK asset path: {apk_asset}")
@@ -370,6 +378,17 @@ def main() -> int:
 
     with zipfile.ZipFile(apk_path) as archive:
         names = set(archive.namelist())
+        forbidden_quake4_assets = [
+            name for name in names
+            if name.startswith("assets/baseoq4/")
+            or name.startswith("assets/quake4/")
+            or name in {"assets/openq4-package-manifest.txt", "assets/openq4-package-version.txt"}
+        ]
+        if forbidden_quake4_assets:
+            fail(
+                "Quake 4 redistributable overlay must be supplied by the Engine Core, not the APK: "
+                + ", ".join(sorted(forbidden_quake4_assets)[:20])
+            )
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
@@ -422,6 +441,7 @@ def main() -> int:
             fail("APK unexpectedly contains non-ARM64 native libraries")
 
     print(f"PASS: combined OAgin APK includes {len(expected_files)} declared ARM64 native libraries.")
+    print("PASS: Quake 4 redistributable overlay assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: native library names and attested checksums match the runtime manifests.")
     print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
     return 0
