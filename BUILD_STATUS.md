@@ -1,16 +1,15 @@
-## 2026-12-17 — OAgin 0.5.70 DOOM 3 BFG correction in progress
+## 2026-12-17 — OAgin 0.5.70 stable Final Release published; DOOM 3 BFG Core corrected
 
-- User-reported 0.5.69 symptom: BFG data signature detected but the details panel still said that the BFG Engine Core was not installed, after the Core download had been completed.
-- Source diagnosis: MainActivity cached engine runtime readiness at app startup. A successful Core activation did not invalidate that snapshot; an in-flight earlier scan could also replace the post-install status with stale data.
-- 0.5.70 application fix: clear runtime status cache after Core installer success, increment a generation, force a background recheck and discard old-generation scans. Add explicit install success/failure and runtime-cache events to `oagin.log`.
-- Independent BFG native finding: the 0.5.69 device log shows `builtin/lighting/ambient_lightgrid_IBL` failing GLES linking with float/int type mismatch. The old BFG Core used a stale generated embedded shader header.
-- Shader generator corrections: legacy Windows-1252 HLSL comment bytes are decoded deterministically; the previous embedded header is compared and replaced as raw bytes, then generated output is written as UTF-8. Regression tests cover the source byte, the existing legacy header and C++ escaped newline expectations.
-- **BFG-only native build PASS:** [workflow run 50082097988](https://github.com/Lacee5210/OAgin/actions/runs/50082097988), source commit `9f0e1c00d2107c1b39063efaae803591ad89d686`. The selector chose only `doom3bfg`; no other engine was compiled.
-- **New immutable Core Release:** [oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). Archive `OAgin-ARM64-doom3bfg-50082097988.tar.gz`, 34,340,683 bytes; SHA-256 `dd6e1c638f44ba15ede40af0979ae946d7834a4ed23a91c08eb9081a9436693b`. [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-engine-doom3bfg-50082097988/OAgin-ARM64-doom3bfg-50082097988.tar.gz.sha256).
-- Native verification passed for all three BFG ARM64 ELF libraries: AArch64/ELF64, dependency closure, required defined `.dynsym` exports and 16 KB `PT_LOAD` alignment.
-- The package manifest changes only `doom3bfg` from #49367346653 to #50082097988. GZDoom #49753493713, Quake 4 #49219816681, OpenJK #49140667702, FTEQW #49090407738 and the other successful engine run IDs remain unchanged.
-- App package version is prepared as versionCode 78 / versionName 0.5.70. No 0.5.70 APK or stable Release is published yet; the app-side cache fix is prepared on this branch and must pass the package workflow.
-- CI success is not a physical-device smoke test. Keep BFG device-playability unconfirmed until the new Core and APK reach menu/rendering on the target device.
+- **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` resolves to [v0.5.70](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.70), published with `draft=false` and `prerelease=false`.
+- **APK:** [OAgin-v0.5.70-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.70/OAgin-v0.5.70-Android-ARM64-debug.apk), 215,217,744 bytes. SHA-256: `3978143074a4789c2a4a5535a21e83fa836f23376fd70b61fa15e46bda7c2538`. [Checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.70/OAgin-v0.5.70-Android-ARM64-debug.apk.sha256).
+- **BFG-only native build PASS:** [workflow #50082097988](https://github.com/Lacee5210/OAgin/actions/runs/50082097988), source commit `9f0e1c00d2107c1b39063efaae803591ad89d686`. The selector built only `doom3bfg`; other engines were not recompiled.
+- **New immutable BFG Core:** [oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). Archive `OAgin-ARM64-doom3bfg-50082097988.tar.gz`, 34,340,683 bytes; SHA-256 `dd6e1c638f44ba15ede40af0979ae946d7834a4ed23a91c08eb9081a9436693b`. [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-engine-doom3bfg-50082097988/OAgin-ARM64-doom3bfg-50082097988.tar.gz.sha256).
+- All three BFG ARM64 ELF files passed AArch64/ELF64, dependency closure, required defined `.dynsym` exports and 16 KB `PT_LOAD` alignment checks.
+- **Application-side Core detection fix:** after a verified Core activation, MainActivity invalidates the old runtime-status cache, forces a new background inspection and discards any older in-flight scan. Install/cache events are logged to `oagin.log`.
+- **Validation PASS:** [Python regression workflow #50086487045](https://github.com/Lacee5210/OAgin/actions/runs/50086487045) and [package/ APK verification workflow #50086486993](https://github.com/Lacee5210/OAgin/actions/runs/50086486993). The package workflow restored twelve already-verified engine builds, verified the 13-engine native matrix, generated the APK and passed APK/native manifest/checksum/16 KB alignment checks.
+- The package manifest changes only the DOOM 3 BFG engine artefact to run #50082097988. GZDoom #49753493713, Quake 4 #49219816681, OpenJK #49140667702, FTEQW #49090407738 and all other previously successful engine runs remain unchanged.
+- **Device caveat:** CI and package validation pass, but this does not prove gameplay on the target phone. The new APK/Core still need a physical-device launch test through the BFG menu, GLES rendering, audio and input before declaring DOOM 3 BFG fully playable.
+
 
 ## 2026-12-17 — OAgin 0.5.69 stable Final Release published
 
