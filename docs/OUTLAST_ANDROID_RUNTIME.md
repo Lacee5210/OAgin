@@ -209,3 +209,6 @@ The successful isolated native build is reused as a separately installed Core:
 - **Gameplay gate:** no Outlast title-screen/gameplay, GLES 3.2, Wwise audio, touch, controller, suspend/resume, save/load, long-session or Whistleblower campaign test is claimed. Whistleblower remains blocked pending its complete DLC tree and in-game campaign activation test.
 
 The #182 Core is reused as-is. The mainline Core-host integration and later package-only APK build must not recompile Outlast or any other engine.
+
+
+**Current device-validation status:** Physical-device testing and Whistleblower activation remain unverified. Outlast launch stays fail-closed while the process-scoped pointer-tagging security review is pending.

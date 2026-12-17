@@ -128,7 +128,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
         self.assertIn('if (!engine.supportsGame(game.id))', source)
         self.assertIn("RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);", source)
-        self.assertIn("boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;", source)
+        self.assertIn("boolean runtimeAvailable = engineSupportsGame && campaignLaunchVerified", source)
 
     def test_library_never_labels_an_unsupported_game_mode_as_runtime_available(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
