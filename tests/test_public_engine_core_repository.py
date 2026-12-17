@@ -87,7 +87,7 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
         self.assertIn("Lacee5210/OAgin-Engine-Cores", source)
         self.assertIn("Lacee5210/OAgin-Engine-Cores", workflow)
         self.assertIn("Lacee5210/OAgin-Engine-Cores", docs)
-        self.assertIn("Core-only", docs)
+        self.assertIn("Core Release assets only", docs)
 
 
 if __name__ == "__main__":
