@@ -306,12 +306,12 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             manifest.parent.mkdir(parents=True, exist_ok=True)
             header.parent.mkdir(parents=True)
             manifest.write_text(
-                'return\\n{\\n  -- keep the authoritative HLSL source\\n'
-                '  "builtin/lighting/ambient_lightgrid_IBL.ps.hlsl",\\n}\\n',
+                'return\n{\n  -- keep the authoritative HLSL source\n'
+                '  "builtin/lighting/ambient_lightgrid_IBL.ps.hlsl",\n}\n',
                 encoding="utf-8",
             )
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\n",
                 encoding="utf-8",
             )
 
@@ -323,7 +323,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
                 embedded,
             )
             self.assertIn(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
                 embedded,
             )
 
@@ -333,13 +333,13 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             self.assertEqual(header.read_bytes(), first_generation)
 
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\n",
                 encoding="utf-8",
             )
             subprocess.run(command, check=True, capture_output=True, text=True)
             self.assertNotEqual(header.read_bytes(), first_generation)
             self.assertIn(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
                 header.read_text(encoding="utf-8"),
             )
 
@@ -352,7 +352,6 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("ambient_lightgrid_IBL.ps.hlsl", verifier)
         self.assertIn("float(lightGridBounds[0] * lightGridBounds[2])", verifier)
         self.assertIn("embedded BFG render-prog header SHA-256", verifier)
-
 
 if __name__ == "__main__":
     unittest.main()
