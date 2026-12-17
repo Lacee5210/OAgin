@@ -135,3 +135,11 @@ The implementation has been ported onto the current OAgin mainline in the dedica
 ### Build attempt 1 — 2026-12-16
 
 The isolated workflow's selector job succeeded and the complete project regression suite passed. The SDK installation step then failed before NDK installation or native compilation because the step read `ENGINE_ID` under Bash `set -u` without receiving that matrix variable in its `env` block. The workflow now passes both `matrix.id` and `matrix.ndk` into that step. No native compiler was started and no prior engine artifacts were modified; the next run remains an Outlast-only retry.
+
+### Build attempt 2 — 2026-12-16 — Cargo path not persisted between Actions steps
+
+The retry after the Android SDK selector fix completed the source checkout, exact Git LFS materialization, Python regression suite, CMake/NDK installation and Rust toolchain/`aarch64-linux-android` target installation. The isolated native build step then exited before compilation with `ERROR: Rust cargo is required.`
+
+Root cause: the Rust setup step added `$HOME/.cargo/bin` only to its own shell's temporary `PATH`. GitHub Actions starts a fresh shell for the following build step, so `build_outlast_android_arm64.sh` could not resolve `cargo` or `rustup`. No Outlast Rust, C/C++ native compilation started and no other engine was selected.
+
+Correction: persist `$HOME/.cargo/bin` through `GITHUB_PATH`, persist the default `CARGO_HOME` through `GITHUB_ENV`, and make the Outlast builder prepend `$CARGO_HOME/bin` itself before checking for Cargo. A regression test requires all three safeguards. The next retry remains manually isolated to the `outlast` engine; it does not enter `all-pending` and does not request the combined APK package job.
