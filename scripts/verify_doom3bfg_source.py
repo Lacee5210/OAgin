@@ -100,6 +100,7 @@ def main() -> int:
     stale_shader_lines = (
         "float invXZ = ( 1.0 / ( lightGridBounds[0] * lightGridBounds[2] ) );",
         "float invY = ( 1.0 / lightGridBounds[1] );",
+        "v = max( 0, lightOrigin[i] * ( 1.0 / lightGridSize[i] ) );",
         "v = max ( 0 , lightOrigin [ i ] * ( 1.0 / lightGridSize [ i ] ) ) ;",
     )
     if any(line in embedded_header for line in stale_shader_lines):
