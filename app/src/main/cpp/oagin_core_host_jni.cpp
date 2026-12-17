@@ -141,7 +141,8 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeLoad(
     const OAginCorePluginApiV1* api = query(OAGIN_CORE_HOST_ABI_V1);
     if (!api || api->abi_version != OAGIN_CORE_HOST_ABI_V1
             || api->struct_size < sizeof(OAginCorePluginApiV1)
-            || !api->engine_id || expected_id != api->engine_id
+            || !api->engine_id || !api->display_name || !api->display_name[0]
+            || expected_id != api->engine_id
             || !api->create || !api->surface_created || !api->surface_changed
             || !api->surface_destroyed || !api->input || !api->pause
             || !api->resume || !api->destroy) {
@@ -347,6 +348,6 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeDestroy(
     g_instances.erase(instance_handle);
 }
 
-JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
     return JNI_VERSION_1_6;
 }
