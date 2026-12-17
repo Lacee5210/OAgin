@@ -147,6 +147,8 @@ public class MainActivity extends Activity {
     private final Map<String, RuntimeUiStatus> engineRuntimeStatusCache = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean runtimeStatusScanInProgress;
     private volatile boolean runtimeStatusesLoaded;
+    // Incremented after Core activation so a pre-install background scan cannot overwrite fresh readiness.
+    private volatile long runtimeStatusGeneration;
 
     private static final class RuntimeUiStatus {
         final boolean ready;
@@ -2633,6 +2635,10 @@ public class MainActivity extends Activity {
                             }
                         });
                 runOnUiThread(() -> {
+                    OAginLogger.info("ENGINE_CORE_INSTALL_COMPLETE",
+                            "engineId=" + release.engineId + " buildNumber=" + installed.buildNumber
+                                    + " archiveSha256=" + installed.archiveSha256);
+                    invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
                             + ". Restart OAgin after a Core update that is already loaded.");
                     coreStoreMessage = release.displayName() + " Core installed successfully.";
@@ -2641,6 +2647,8 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception failure) {
                 runOnUiThread(() -> {
+                    OAginLogger.warn("ENGINE_CORE_INSTALL_FAILED",
+                            "engineId=" + release.engineId + " message=" + safeError(failure.getMessage()));
                     coreInstallMessages.put(release.engineId, "Install failed: " + safeError(failure.getMessage()));
                     coreStoreMessage = "Core installation failed; the previous installed version remains active.";
                     renderTab();
@@ -3244,6 +3252,19 @@ public class MainActivity extends Activity {
                 regularFiles, directories, manualFiles.size());
     }
 
+    /**
+     * A Core install changes filesystem-backed runtime readiness while MainActivity can
+     * remain alive. Invalidate the snapshot and reject any older scan that completes later.
+     */
+    private void invalidateRuntimeStatusAfterCoreInstall(String engineId) {
+        runtimeStatusGeneration++;
+        engineRuntimeStatusCache.clear();
+        runtimeStatusesLoaded = false;
+        OAginLogger.info("ENGINE_RUNTIME_STATUS_INVALIDATED",
+                "engineId=" + engineId + " generation=" + runtimeStatusGeneration);
+        requestRuntimeStatusRefresh(true);
+    }
+
     private RuntimeUiStatus cachedRuntimeStatus(EngineAdapter engine) {
         if (engine == null) return null;
         RuntimeUiStatus value = engineRuntimeStatusCache.get(engine.id());
@@ -3257,6 +3278,7 @@ public class MainActivity extends Activity {
      */
     private void requestRuntimeStatusRefresh(boolean force) {
         if (runtimeStatusScanInProgress || (runtimeStatusesLoaded && !force)) return;
+        final long requestedGeneration = runtimeStatusGeneration;
         runtimeStatusScanInProgress = true;
         runtimeStatusExecutor.execute(() -> {
             try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
@@ -3273,12 +3295,20 @@ public class MainActivity extends Activity {
                 }
             }
             runOnUiThread(() -> {
+                runtimeStatusScanInProgress = false;
                 if (isFinishing() || isDestroyed()) return;
+                if (requestedGeneration != runtimeStatusGeneration) {
+                    OAginLogger.info("ENGINE_RUNTIME_STATUS_REFRESH_SUPERSEDED",
+                            "requestedGeneration=" + requestedGeneration
+                                    + " currentGeneration=" + runtimeStatusGeneration);
+                    requestRuntimeStatusRefresh(true);
+                    return;
+                }
                 engineRuntimeStatusCache.clear();
                 engineRuntimeStatusCache.putAll(refreshed);
                 runtimeStatusesLoaded = true;
-                runtimeStatusScanInProgress = false;
-                OAginLogger.info("ENGINE_RUNTIME_STATUS_CACHE_READY", "engines=" + refreshed.size());
+                OAginLogger.info("ENGINE_RUNTIME_STATUS_CACHE_READY",
+                        "generation=" + requestedGeneration + " engines=" + refreshed.size());
                 if ("library".equals(currentTab) || "mods".equals(currentTab)) renderTab();
             });
         });
