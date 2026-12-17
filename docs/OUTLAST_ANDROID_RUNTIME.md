@@ -143,3 +143,13 @@ The retry after the Android SDK selector fix completed the source checkout, exac
 Root cause: the Rust setup step added `$HOME/.cargo/bin` only to its own shell's temporary `PATH`. GitHub Actions starts a fresh shell for the following build step, so `build_outlast_android_arm64.sh` could not resolve `cargo` or `rustup`. No Outlast Rust, C/C++ native compilation started and no other engine was selected.
 
 Correction: persist `$HOME/.cargo/bin` through `GITHUB_PATH`, persist the default `CARGO_HOME` through `GITHUB_ENV`, and make the Outlast builder prepend `$CARGO_HOME/bin` itself before checking for Cargo. A regression test requires all three safeguards. The next retry remains manually isolated to the `outlast` engine; it does not enter `all-pending` and does not request the combined APK package job.
+
+### OAgin SDL Activity and shared touch HUD — 2026-12-17
+
+The Outlast runtime module now declares an OAgin-owned `com.oagin.outlast.OutlastActivity` in its isolated `:outlast` process. It subclasses the pinned SDL Activity under the relocated `com.oagin.outlast.sdl` namespace, loads `SDL2` before `main`, passes the private game/user paths as SDL arguments and supplies the Android AssetManager to the native bridge. The Activity rejects paths outside OAgin's internal files directory and rechecks the Linux x86-64 ELF64 executable signature before starting SDL. No Internet permission or upstream application-wide pointer-tagging override is added.
+
+The upstream SDL Java host is copied by `scripts/import_outlast_runtime.sh` into `outlast-runtime/src/main/java/com/oagin/outlast/sdl` after the pinned source/JNI relocation. Only SDL Java sources are imported; the upstream standalone Launcher and GameImporter are deliberately excluded so OAgin retains ownership of its library UI, SAF import, profile data and logging.
+
+The Activity overlays the shared `OaginTouchControlsView` from `:oagin-touchcontrols`. Its Outlast mapping exposes WASD movement, Shift sprint, Ctrl crouch, Space jump, E use, R battery, F night vision and right mouse/camcorder. The native bridge translates Android keycodes to SDL scancodes and converts OAgin's pointer-button bitmask to SDL mouse-button events. Physical keyboard/gamepad delivery continues through SDL's normal input path.
+
+**Still blocked:** the source tree is not yet materialized in a clean CI checkout and the ARM64 `libmain.so` / `libSDL2.so` bundle has not passed the native verifier. The profile-level FileStager/ELF/data-layout preflight and `EngineAdapter` launch registration are the next integration steps. `gameDataInspectorIntegrated` and device smoke-test flags intentionally remain false. Whistleblower activation remains unverified.
