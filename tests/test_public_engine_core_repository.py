@@ -77,6 +77,7 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
         self.assertNotIn("ndk-build", source)
         self.assertIn("secrets.OAGIN_ENGINE_CORES_PUBLISH_TOKEN", workflow)
         self.assertIn("GH_SOURCE_TOKEN: ${{ github.token }}", workflow)
+        self.assertNotIn("\\${{", workflow)
         self.assertIn("workflow_dispatch", workflow)
         self.assertNotIn("on:\n  push:", workflow)
 
