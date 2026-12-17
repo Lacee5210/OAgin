@@ -1,6 +1,6 @@
 # Outlast / Outlast: Whistleblower — Android ARM64 runtime preparation
 
-> Status: **source-prepared / isolated native build wired, not yet built**. The module is non-launchable; no Activity/JNI adapter or verified native libraries are packaged.
+> Status: **OAgin SDL host, profile adapter and private game-data inspector integrated; isolated ARM64 native build pending**. The app code remains fail-closed until both native libraries pass verification and the pointer-tagging security gate is resolved. No gameplay or device compatibility is claimed.
 
 ## 1. Selected runtime candidate
 
@@ -45,24 +45,23 @@ The upstream tree references `third_party/SDL2-2.32.10-src` from `android/native
 | C/C++ build | CMake + Ninja + Android NDK toolchain |
 | Expected outputs | `libmain.so`, `libSDL2.so` |
 
-The upstream build script calls `cargo build --release --target aarch64-linux-android --lib`, then CMake/Ninja for the Android native host and SDL2. It currently relies on a Docker image named `fc2-build:1`; OAgin needs a reproducible isolated runner setup for Rust/Cargo, the exact NDK, CMake and Ninja. That build environment has not been added yet.
+The upstream build script calls `cargo build --locked --release --target aarch64-linux-android --lib`, then CMake/Ninja for the Android native host and SDL2. OAgin's isolated per-engine Actions job now installs JDK 21, the pinned Android NDK `27.3.13750724`, SDK CMake 3.31.6, Ninja and Rust stable with the `aarch64-linux-android` target. The environment is wired, but native compilation has not yet completed successfully.
 
 The current upstream CMake file sets `-Wl,-z,max-page-size=16384` for `libmain.so`, but the SDL2 shared-library target does not visibly receive the same explicit link option. OAgin's native verifier must check **both** outputs and the final APK ZIP alignment; if SDL2 is below the 16 KB requirement, patch its target link options before considering the build complete.
 
 The upstream manifest sets `android:allowNativeHeapPointerTagging="false"`, uses a large heap and runs the game Activity in a separate `:game` process. The pointer-tagging flag is application-wide, not a setting confined to the `:game` process; copying it would affect OAgin's other processes too. Do not adopt it automatically. First determine whether the JIT/guest address model can operate with normal Android pointer tagging, and document the residual risk if a global disable is truly required. The upstream `runtime/src/libc_bridge.c` also forwards guest `socket`, `bind`, `listen`, `accept`, `connect`, `send` and `sendto` calls to host libc. The upstream manifest has no `INTERNET` permission, and OAgin currently has no `INTERNET` permission either, but that is only a second defensive layer: OAgin's single-player/offline policy must compile out or fail-close these HLE calls and include tests. The fact that the game is single-player is not itself a network sandbox. The guest ELF loader uses fixed-address `mmap` operations, so its segment bounds, collision handling and W^X transitions also require a focused audit.
 
-## 4. OAgin module and launch state
+## 4. OAgin module, host and launch path
 
-- Added a separate Gradle module: `:outlast-runtime`.
-- Added source/provenance assets under `outlast-runtime/src/main/assets/outlast/`.
-- Registered one metadata-only engine descriptor, `outlast`; it supports the base-game and Whistleblower profile IDs but always reports `isRuntimeBundled() == false`.
-- Added separate Game Library profiles: `outlast` and `outlast-whistleblower`.
-- The module has no Activity, native library or launch adapter yet. The Library entry is intentionally catalogue-only; Play remains unavailable.
-- No upstream Java/JNI/C/C++/Rust source was copied into OAgin in this preparation pass.
+- Added the separate Gradle module `:outlast-runtime` with an OAgin-owned `OutlastActivity` in the isolated `:outlast` process. The Activity subclasses the pinned SDL host, loads `SDL2` before `main`, passes the private game/user paths through SDL arguments and forwards the Android AssetManager to JNI.
+- Vendored the nine Java classes required by the pinned SDL host under `outlast-runtime/src/main/java/com/oagin/outlast/sdl/`. Their Java package and references are relocated to `com.oagin.outlast.sdl`; the native JNI exports are relocated to `com.oagin.outlast`. The pinned import step still verifies and materializes the exact upstream source. The upstream standalone Launcher and GameImporter are deliberately excluded.
+- Reuses OAgin's shared `OaginTouchControlsView` with an Outlast profile: WASD, sprint, crouch, jump, use, battery, night vision and camera/right-mouse action. The shared HUD supports per-game action labels while other engines keep their defaults.
+- Replaced the metadata-only registry entry with `OutlastRuntimeAdapter`, `OutlastRuntimeStatus` and `OutlastRuntimeSpec`. The status gate checks the isolated Activity process, ABI/API, pinned NDK, runtime provenance, exact two-library inventory, AArch64 ELF identity, SHA-256, 16 KB alignment and offline policy.
+- Added `OutlastGameDataInspector` and MainActivity profile staging. It derives the selected game-root prefix from the detected executable, stages only `Engine/`, `OLGame/` and `Binaries/Linux/` into app-private profile storage, rejects duplicate/case-colliding paths, symbolic links, path traversal, non-x86-64 input, more than 50,000 files or more than 8 GiB. Windows `OLGame.exe` is never accepted.
+- The base game is the only launch candidate. Whistleblower remains blocked even when a DLC marker is detected; a separate helper requires the complete DLC tree, but activation remains false until the campaign starts correctly on a device.
+- The isolated engine selector continues to build only Outlast. It is excluded from `all-pending` and the normal combined APK package job, so failure cannot rebuild GZDoom, BFG, Quake 4 or any other engine.
 
-SDL's upstream Java classes use `org.libsdl.app`; native JNI exports also encode `ch.plum.outlast.OutlastActivity`. The pinned source-preparation step relocates the Java package and **all** JNI string/symbol references to `com.oagin.outlast.sdl` / `com.oagin.outlast`. Verify the actual compiled `libmain.so` and DEX, not merely the copied audit source. Reuse OAgin's touch-control component instead of adding a second competing launcher/touch UI.
-
-The Android module remains independent from `dhewm3-runtime`, GZDoom and every other game engine. Build it through the dedicated manual-only `outlast` selector and publish its own immutable Release bundle. A failed Outlast build must not rebuild any existing runtime; keep it outside `all-pending`.
+**Remaining launch gate:** the two native ARM64 libraries have not yet passed the native verifier. In addition, the upstream `android:allowNativeHeapPointerTagging="false"` setting is application-wide. OAgin deliberately does not merge this attribute because it would change every app process; the Outlast runtime remains blocked until a process-scoped compatibility approach or a separate security review is completed. Device launch, rendering, audio, input and pause/resume tests are still outstanding.
 
 ## 5. Game-data profiles
 
@@ -152,7 +151,7 @@ The upstream SDL Java host is copied by `scripts/import_outlast_runtime.sh` into
 
 The Activity overlays the shared `OaginTouchControlsView` from `:oagin-touchcontrols`. Its Outlast mapping exposes WASD movement, Shift sprint, Ctrl crouch, Space jump, E use, R battery, F night vision and right mouse/camcorder. The native bridge translates Android keycodes to SDL scancodes and converts OAgin's pointer-button bitmask to SDL mouse-button events. Physical keyboard/gamepad delivery continues through SDL's normal input path.
 
-**Still blocked:** the source tree is not yet materialized in a clean CI checkout and the ARM64 `libmain.so` / `libSDL2.so` bundle has not passed the native verifier. The profile-level FileStager/ELF/data-layout preflight and `EngineAdapter` launch registration are the next integration steps. `gameDataInspectorIntegrated` and device smoke-test flags intentionally remain false. Whistleblower activation remains unverified.
+**Still blocked:** the current native build attempts have not yet reached compilation because the persistent self-hosted runner contained stale, non-Git Outlast source directories. The build now reserves a fresh `mktemp -d` checkout path and removes only its empty placeholder before cloning. `libmain.so` / `libSDL2.so` remain unbuilt/unverified, and the pointer-tagging review keeps launch fail-closed. Physical-device testing and Whistleblower activation remain unverified.
 
 ### Build attempt 3 — 2026-12-17 — stale non-Git Outlast source cache
 
@@ -171,3 +170,13 @@ Correction: the default temporary source checkout is now run-scoped: `$RUNNER_TE
 The run-scoped deterministic path `$RUNNER_TEMP/outlast-upstream-$GITHUB_RUN_ID` was also present as a non-Git directory when the self-hosted job began. Cargo setup and the full Python suite passed, but the importer correctly refused the occupied path; native compilation still did not start.
 
 Correction: the Outlast builder now allocates a genuinely unique source path with `mktemp -d` for each invocation (or honours an explicitly supplied `OAGIN_OUTLAST_SOURCE`). The importer removes the reserved placeholder only when it is demonstrably empty, then lets `git clone` create the checkout. It never removes, resets or overwrites a non-empty cache directory. A regression test covers both sides of this handoff.
+
+### Vendored SDL source and Outlast launch preflight — 2026-12-17
+
+The nine Java files used by the pinned SDL Activity have been committed under `outlast-runtime/src/main/java/com/oagin/outlast/sdl/` from upstream commit `92f2795cac9b265b83dd58441b2623380ec7436d`, with the package namespace rewritten to `com.oagin.outlast.sdl`. This is required for a clean Gradle checkout: the app must not rely on a build-time-only generated Java source tree. The import script keeps its pinned checkout and will materialize the relocated source for native preparation; the upstream standalone launcher and importer remain excluded.
+
+The OAgin `EngineAdapter` and MainActivity path now stage the selected base installation into a persistent app-private profile directory and run the bounded Linux ELF/data-tree inspector before handoff. The status/launch gate additionally blocks on the upstream pointer-tagging requirement. `android:allowNativeHeapPointerTagging` is an application-level manifest attribute; OAgin does not set it globally. The exact guest pointer behavior must be resolved without weakening other OAgin processes before launch can be enabled.
+
+### Build attempt 6 — 2026-12-17 — fresh temporary source checkout
+
+The latest retry uses a randomly reserved `mktemp -d` directory rather than the runner's persistent `.cache`, `_temp`, or run-ID paths. The importer now removes the reserved placeholder only when it is empty; it continues to refuse any occupied non-Git directory. Native build results from this run are recorded separately after the runner completes.
