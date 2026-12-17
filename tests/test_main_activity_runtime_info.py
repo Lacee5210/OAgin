@@ -123,7 +123,8 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_game_details_offer_play_only_when_the_engine_supports_the_game_and_runtime_is_ready(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);', source)
-        self.assertIn('if (engineSupportsGame && runtimeAvailable && dataLaunchable)', source)
+        self.assertIn('boolean campaignLaunchVerified = !"outlast-whistleblower".equals(game.id);', source)
+        self.assertIn('if (engineSupportsGame && campaignLaunchVerified && runtimeAvailable && dataLaunchable)', source)
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
         self.assertIn('if (!engine.supportsGame(game.id))', source)
         self.assertIn("RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);", source)
@@ -134,6 +135,13 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('!engineSupportsGame', source)
         self.assertIn('this game mode has no integrated Android launch target', source)
         self.assertIn('first device launch test not yet confirmed', source)
+
+
+    def test_outlast_game_details_dispatch_base_campaign_and_block_whistleblower(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);', source)
+        self.assertIn('if ("outlast-whistleblower".equals(game.id))', source)
+        self.assertIn('Whistleblower campaign activation is not verified; launch remains blocked', source)
 
     def test_launch_failures_include_engine_details_and_success_toast_is_not_overclaimed(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")

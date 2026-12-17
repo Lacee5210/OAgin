@@ -3963,6 +3963,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
+        else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);
         else if (engine instanceof CorePluginEngineAdapter) launchCorePluginProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
     }
@@ -3985,28 +3986,33 @@ public class MainActivity extends Activity {
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
         boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+        // Whistleblower shares the base native runtime but stays non-launchable until the actual DLC campaign is verified.
+        boolean campaignLaunchVerified = !"outlast-whistleblower".equals(game.id);
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
-        boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
-        String runtimeLabel = !engineSupportsGame
+        boolean runtimeAvailable = engineSupportsGame && campaignLaunchVerified
+                && runtimeUiStatus != null && runtimeUiStatus.ready;
+        String runtimeLabel = !campaignLaunchVerified
+                ? "Whistleblower campaign activation is not verified; launch remains blocked"
+                : (!engineSupportsGame
                 ? "Catalogue entry only; this game mode has no integrated Android launch target"
                 : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
                 : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Runtime not ready; " + runtimeUiStatus.summary))));
+                : "Runtime not ready; " + runtimeUiStatus.summary)))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         final EngineAdapter diagnosticEngine = engine;
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
-                + (engineSupportsGame ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
+                + (engineSupportsGame && campaignLaunchVerified ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nA detected signature and a verified native package do not prove successful gameplay on this device. The native engine must start and validate the complete game data.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
-        if (engineSupportsGame && runtimeAvailable && dataLaunchable) {
+        if (engineSupportsGame && campaignLaunchVerified && runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
-        } else if (!engineSupportsGame) {
+        } else if (!engineSupportsGame || !campaignLaunchVerified) {
             dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         } else {
             dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
