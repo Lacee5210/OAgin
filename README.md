@@ -30,7 +30,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **Yamagi Quake II** — Quake II and its supported mission packs.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
 
-DOOM 3 BFG has its own registered ARM64 runtime, isolated Activity/JNI host and private `base/` game-data staging path. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from native packaging.
+DOOM 3 BFG uses a separately downloadable ARM64 Engine Core from the CORES tab. The base APK contains only its isolated Activity/JNI host and touch-control integration; the BFG engine libraries and native provenance manifest are not bundled in the APK. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from Core packaging.
 
 Support is profile- and engine-specific; the presence of an engine integration does not guarantee compatibility with every game, expansion, mod or device.
 
