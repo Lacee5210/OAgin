@@ -268,6 +268,14 @@ jobs:
           git lfs install --local
           git lfs fetch origin "$remote_ref"
           git lfs checkout
+          # Re-add the SDK explicitly after the exact-commit checkout. The runner is
+          # long-lived and its prior sparse-index state may omit newly introduced roots.
+          git sparse-checkout add --cone core-host-sdk
+          git checkout --force "$GITHUB_SHA" -- core-host-sdk
+          echo "Sparse checkout roots:"
+          git sparse-checkout list
+          test -s core-host-sdk/include/oagin/core_plugin_api_v1.h
+          test -s core-host-sdk/examples/oagin-core-plugin-manifest.example.json
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
           test -s settings.gradle
