@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 
 SOURCE_REPOSITORY = "Lacee5210/OAgin"
 TARGET_REPOSITORY = os.environ.get(
-    "OAGIN_PUBLIC_CORE_REPOSITORY", "Lacee5210/OAgin-Engine-Cores"
+    "OAGIN_PUBLIC_CORE_REPOSITORY", "Lacee5210/OAgin-Core-Store"
 )
 API_ROOT = "https://api.github.com"
 MAX_CORE_BYTES = 2 * 1024 * 1024 * 1024
@@ -400,7 +400,7 @@ def validate_public_repository(token: str) -> None:
 def main() -> int:
     source_token = require_token("GH_SOURCE_TOKEN")
     target_token = require_token("OAGIN_PUBLIC_CORE_TOKEN")
-    if TARGET_REPOSITORY != "Lacee5210/OAgin-Engine-Cores":
+    if TARGET_REPOSITORY != "Lacee5210/OAgin-Core-Store":
         raise MigrationError("The destination repository is pinned; refusing an unreviewed target.")
     target = api_request("GET", f"/repos/{TARGET_REPOSITORY}", target_token)
     if target.get("visibility") != "public" or target.get("private") is True:
