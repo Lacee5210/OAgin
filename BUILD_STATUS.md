@@ -1,3 +1,13 @@
+## 2026-12-17 — CI regression correction after Core-only BFG packaging
+
+- The first package-only candidate for the DOOM 3 BFG Core-only migration (Actions run #670 / 50012320269) passed checkout, source syntax checks and the runner/JDK/Python setup, then stopped at the clean-source Python regression gate before SDK installation, artifact restore, Gradle or APK assembly.
+- The complete test output reported 421 tests, 2 skipped and 3 failures:
+  - The BFG APK verifier test expected hard-coded `lib/arm64-v8a/<library>` strings, but the verifier correctly composes this prefix from the exact `DOOM3BFG_CORE_ONLY_LIBRARIES` set. The test now checks the prefix construction and the fail-closed archive-name comparison, along with both BFG library names and the provenance-asset exclusion.
+  - The public-storage release test still expected versionName 0.5.68 after the app was intentionally bumped to 0.5.69.
+  - The Quake 4 integration version test still expected versionCode 76 / versionName 0.5.68 after the app was intentionally bumped to versionCode 77 / versionName 0.5.69.
+- Updated those three regression contracts only. No engine implementation or native artifact was changed as part of this CI correction.
+- **Validation state:** the next clean-source regression run is pending. Android SDK/NDK installation, restoration of the independently verified engine artifacts, app Java compilation, APK assembly, APK-content verification and publication have not yet run for the corrected test set.
+
 ## 2026-12-17 — OAgin 0.5.69: DOOM 3 BFG native engine delivered only through Core Store
 
 - Bumped the Core Store feature-branch APK identity to versionCode 77 / versionName 0.5.69.
