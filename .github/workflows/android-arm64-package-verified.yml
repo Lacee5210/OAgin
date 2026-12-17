@@ -255,7 +255,7 @@ jobs:
           test "$(git rev-parse "$GITHUB_SHA^{tree}")" != ""
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party \
+            app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
@@ -598,7 +598,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg
+          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg --require-core-host
           bash scripts/verify_apk_16k.sh "$APK"
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"

@@ -14,8 +14,8 @@
     "libexample_oagin_plugin.so"
   ],
   "nativeLibrarySha256": {
-    "libexample_engine.so": "REPLACE_WITH_64_CHARACTER_SHA256",
-    "libexample_oagin_plugin.so": "REPLACE_WITH_64_CHARACTER_SHA256"
+    "libexample_engine.so": "0000000000000000000000000000000000000000000000000000000000000000",
+    "libexample_oagin_plugin.so": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "oaginCorePlugin": {
     "schemaVersion": 1,

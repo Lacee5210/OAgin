@@ -268,6 +268,8 @@ def main() -> int:
                         help="fail unless the dedicated Quake 4 native runtime manifest is present")
     parser.add_argument("--require-doom3bfg", action="store_true",
                         help="require the BFG Java/JNI host and verify that native engine libraries are excluded from the APK")
+    parser.add_argument("--require-core-host", action="store_true",
+                        help="require the APK-owned liboagin_core_host.so built by the Gradle CMake step")
     args = parser.parse_args()
     apk_path = args.apk.resolve()
     if not apk_path.is_file():
@@ -383,21 +385,24 @@ def main() -> int:
             expected_assets[apk_asset] = source_asset_digest
 
     # The generic Core Host belongs to the APK, not to an independently downloaded engine Core.
-    # Gradle's CMake build places it in the merged ARM64 native-library intermediates.
-    host_library_name = "liboagin_core_host.so"
-    host_build_root = ROOT / "app/build"
-    host_candidates = [
-        item for item in host_build_root.rglob(host_library_name)
-        if item.is_file() and "arm64-v8a" in item.parts
-    ] if host_build_root.is_dir() else []
-    merged_candidates = [item for item in host_candidates if "merged_native_libs" in item.parts]
-    selected_host_candidates = merged_candidates or host_candidates
-    if not selected_host_candidates:
-        fail("APK-owned generic Core Host library was not built: liboagin_core_host.so")
-    host_hashes = {digest(item.read_bytes()) for item in selected_host_candidates}
-    if len(host_hashes) != 1:
-        fail("Multiple Core Host native build outputs have different contents.")
-    expected_files[host_library_name] = next(iter(host_hashes))
+    # Unit fixtures run before Gradle/CMake and intentionally omit this output. The real
+    # package workflow passes --require-core-host after assembleDebug, making it mandatory
+    # for the published APK without coupling source-only verifier tests to a native build.
+    if args.require_core_host:
+        host_library_name = "liboagin_core_host.so"
+        host_build_root = ROOT / "app/build"
+        host_candidates = [
+            item for item in host_build_root.rglob(host_library_name)
+            if item.is_file() and "arm64-v8a" in item.parts
+        ] if host_build_root.is_dir() else []
+        merged_candidates = [item for item in host_candidates if "merged_native_libs" in item.parts]
+        selected_host_candidates = merged_candidates or host_candidates
+        if not selected_host_candidates:
+            fail("APK-owned generic Core Host library was not built: liboagin_core_host.so")
+        host_hashes = {digest(item.read_bytes()) for item in selected_host_candidates}
+        if len(host_hashes) != 1:
+            fail("Multiple Core Host native build outputs have different contents.")
+        expected_files[host_library_name] = next(iter(host_hashes))
 
     with zipfile.ZipFile(apk_path) as archive:
         names = set(archive.namelist())
