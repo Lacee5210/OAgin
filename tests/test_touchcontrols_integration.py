@@ -157,6 +157,17 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", gzdoom)
         self.assertIn("controls.setGameplayMode(false)", gzdoom)
 
+    def test_outlast_uses_oagin_shared_fps_hud_with_game_specific_actions(self):
+        activity = self.read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastActivity.java")
+        shared = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        self.assertIn("OaginTouchControlsView", activity)
+        self.assertIn('config.fireLabel = "NIGHT VISION"', activity)
+        self.assertIn('config.reloadLabel = "BATTERY"', activity)
+        self.assertIn("nativeInjectMouseRel", activity)
+        self.assertIn("nativeInjectMouseButton", activity)
+        self.assertIn('public String fireLabel = "FIRE"', shared)
+        self.assertIn('addButton("FIRE", config.fireLabel,', shared)
+        self.assertIn("touchControls.setGameplayMode(false);", activity)
 
 if __name__ == "__main__":
     unittest.main()
