@@ -2,6 +2,17 @@
 
 ## Status
 
+## OAgin 0.5.70 — Core install readiness cache and shader-corrected BFG Core
+
+The 0.5.69 device report contained two distinct symptoms and they must not be conflated:
+
+1. The details dialog displayed “DOOM 3 BFG Engine Core is not installed” after the user reported completing the Core download. MainActivity had cached every engine's runtime state once at application startup. A successful Core install changed app-private storage but did not invalidate that in-memory snapshot, and the already-loaded snapshot was reused for later game details and launch gates.
+2. The earlier native startup log separately showed the GLES linker failure in `builtin/lighting/ambient_lightgrid_IBL` caused by the stale `RenderProgs_embedded.h` bundled in the previous BFG Core. The loose HLSL source had the corrected casts, but the runtime consumes the generated embedded array.
+
+OAgin 0.5.70 invalidates the runtime-status snapshot after a Core installer confirms activation, forces a new background inspection, and uses a generation counter to reject a scan that started before the install but finishes afterwards. The app log records Core install success/failure, cache invalidation, superseded scans and the refreshed engine status. The game remains fail-closed until the new inspection confirms the active installed Core.
+
+The BFG-only native build uses the existing `scripts/prepare_doom3bfg_source.py` / `scripts/embed_doom3bfg_renderprogs.py` preparation path. That regenerates the embedded shader header from the pinned HLSL manifest before native compilation. Only the BFG Core is rebuilt; GZDoom, Quake 4 and the other engine artefacts remain at their existing immutable run IDs. Keep `androidDeviceSmokeTested=false` until the updated APK and Core reach the title/menu and pass real-device rendering, input and audio tests.
+
 ## Core Store distribution boundary — 2026-12-17
 
 The DOOM 3 BFG ARM64 engine is distributed only as the `doom3bfg` Engine Core through OAgin's existing CORES tab. The base APK retains the Java Activity/JNI host and touch/input integration, but its BFG module contributes no `jniLibs` or `assets`. In particular, `libRBDoom3BFG.so`, `libq3eloader.so` and the BFG native provenance manifest must not appear in the APK.
