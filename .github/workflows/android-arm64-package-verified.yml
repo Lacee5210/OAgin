@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, release/oagin-0.5.71]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -706,8 +706,10 @@ jobs:
 
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
-      - name: Publish stable versioned GitHub Release (main only)
-        if: github.ref == 'refs/heads/main'
+      # The dedicated 0.5.71 release branch is allowed only on its explicit one-time
+      # [publish-latest] commit and only while its Gradle version remains exactly 0.5.71.
+      - name: Publish stable versioned GitHub Release
+        if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/release/oagin-0.5.71' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest]') && steps.release_asset.outputs.version_name == '0.5.71')
         shell: bash
         run: |
           set -euo pipefail
