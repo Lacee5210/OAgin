@@ -361,7 +361,7 @@ def validate_public_repository(token: str) -> None:
     if not isinstance(root_items, list):
         raise MigrationError("Public Core repository root could not be inspected.")
     unexpected_files = sorted(
-        item.get("name", "")
+        item.get("name", "<invalid>") if isinstance(item, dict) else "<invalid>"
         for item in root_items
         if not isinstance(item, dict) or item.get("name") != "README.md"
     )
