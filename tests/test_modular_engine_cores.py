@@ -187,6 +187,7 @@ class ModularEngineCoresTests(unittest.TestCase):
             self.assertNotIn("org_libsdl_app", content)
         self.assertTrue((ROOT / "third_party/licenses/SDL3-3.4.18-LICENSE.txt").is_file())
         license_text = self.read("third_party/licenses/SDL3-3.4.18-LICENSE.txt")
+        self.assertIn("Copyright (C) 1997-2026 Sam Lantinga", license_text)
         self.assertIn("Permission is granted to anyone", license_text)
         self.assertIn("This notice may not be removed", license_text)
 
