@@ -65,7 +65,7 @@ public final class CorePluginRegistry {
 
     private static String safeError(String value) {
         if (value == null || value.trim().isEmpty()) return "unknown validation error";
-        String clean = value.replace('\\n', ' ').replace('\\r', ' ').trim();
+        String clean = value.replace('\n', ' ').replace('\r', ' ').trim();
         return clean.length() > 220 ? clean.substring(0, 220) : clean;
     }
 
