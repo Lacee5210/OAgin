@@ -356,6 +356,47 @@ def ensure_target_release(
     print(f"PASS public Core release: https://github.com/{TARGET_REPOSITORY}/releases/tag/{tag}")
 
 
+def validate_public_repository(token: str) -> None:
+    root_items = api_request("GET", f"/repos/{TARGET_REPOSITORY}/contents", token)
+    if not isinstance(root_items, list):
+        raise MigrationError("Public Core repository root could not be inspected.")
+    unexpected_files = sorted(
+        item.get("name", "")
+        for item in root_items
+        if not isinstance(item, dict) or item.get("name") != "README.md"
+    )
+    if unexpected_files:
+        raise MigrationError(
+            "The public Core repository may contain only README.md at its root; "
+            "engine source trees and unfinished files are not allowed: "
+            + ", ".join(unexpected_files)
+        )
+
+    allowed_tags = {
+        f"oagin-engine-{item['engine']}-{item['build']}"
+        for item in COMPLETED_CORES
+    }
+    existing_tags = set()
+    for page in range(1, 6):
+        payload = api_request(
+            "GET",
+            f"/repos/{TARGET_REPOSITORY}/releases?per_page=100&page={page}",
+            token,
+        )
+        releases = payload if isinstance(payload, list) else []
+        existing_tags.update(
+            item.get("tag_name", "") for item in releases if isinstance(item, dict)
+        )
+        if len(releases) < 100:
+            break
+    unexpected_tags = sorted(tag for tag in existing_tags if tag not in allowed_tags)
+    if unexpected_tags:
+        raise MigrationError(
+            "The public repository already contains releases outside the pinned "
+            "completed-Core inventory: " + ", ".join(unexpected_tags)
+        )
+
+
 def main() -> int:
     source_token = require_token("GH_SOURCE_TOKEN")
     target_token = require_token("OAGIN_PUBLIC_CORE_TOKEN")
@@ -368,6 +409,7 @@ def main() -> int:
         )
     if target.get("permissions", {}).get("push") is False:
         raise MigrationError("The Core publisher token cannot write to the public destination repository.")
+    validate_public_repository(target_token)
 
     with tempfile.TemporaryDirectory(prefix="oagin-public-core-transfer-") as temporary:
         root = Path(temporary)
