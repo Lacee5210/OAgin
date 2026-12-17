@@ -678,10 +678,14 @@ public class MainActivity extends Activity {
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
         } else if (profileEngine instanceof OutlastRuntimeAdapter) {
-            OutlastRuntimeStatus runtimeStatus = ((OutlastRuntimeAdapter) profileEngine).status();
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if ("outlast-whistleblower".equals(activeGame.id)) {
                 profileCard.addView(text("WHISTLEBLOWER IS DETECTED SEPARATELY BUT REMAINS BLOCKED. The complete CookedLinuxDLC tree and an on-device campaign activation test are still required.", 10, ORANGE, false));
-            } else if (runtimeStatus.ready) {
+            } else if (runtimeStatus == null) {
+                profileCard.addView(text("Outlast Core readiness is being checked in the background.", 10, ORANGE, false));
+            } else if (!runtimeStatus.ready) {
+                profileCard.addView(text("Outlast runtime not ready: " + runtimeStatus.summary, 10, ORANGE, false));
+            } else {
                 Button launchGame = button("LAUNCH OUTLAST", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -689,10 +693,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
                 launchLp.topMargin = dp(8);
                 profileCard.addView(launchGame, launchLp);
-                profileCard.addView(text("Outlast ARM64 Core " + runtimeStatus.coreVersion + " is installed and verified. User-owned Linux Engine/ and OLGame/ files are staged privately; guest networking and multiplayer are disabled.", 10, GREEN, false));
-            } else {
-                profileCard.addView(text("Outlast runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
-                for (String blocker : runtimeStatus.blockers) profileCard.addView(text("• " + blocker, 10, RED, false));
+                profileCard.addView(text("Outlast Core verified. User-owned Linux Engine/ and OLGame/ files are staged privately; guest networking and multiplayer are disabled.", 10, GREEN, false));
             }
             profileCard.addView(text("Windows OLGame.exe is not supported. Whistleblower remains disabled until its full DLC tree and campaign activation are verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
@@ -3007,11 +3008,12 @@ public class MainActivity extends Activity {
         }
         EngineAdapter outlast = EngineRegistry.get("outlast");
         if (outlast instanceof OutlastRuntimeAdapter) {
-            OutlastRuntimeStatus outlastStatus = ((OutlastRuntimeAdapter) outlast).status();
-            runtime.addView(text("Outlast / Whistleblower · " + (outlastStatus.ready ? "PACKAGE VERIFIED / DEVICE TEST PENDING" : "SOURCE INTEGRATED / BLOCKED"),
-                    13, outlastStatus.ready ? ORANGE : RED, true));
-            for (String blocker : outlastStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
-            for (String warning : outlastStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+            RuntimeUiStatus outlastStatus = cachedRuntimeStatus(outlast);
+            boolean outlastReady = outlastStatus != null && outlastStatus.ready;
+            runtime.addView(text("Outlast / Whistleblower · " + (outlastReady ? "PACKAGE VERIFIED / DEVICE TEST PENDING" : "SOURCE INTEGRATED / BLOCKED"),
+                    13, outlastReady ? ORANGE : RED, true));
+            runtime.addView(text(outlastStatus == null ? "Readiness check is running in the background." : outlastStatus.summary,
+                    10, outlastReady ? ORANGE : RED, false));
             runtime.addView(text("Base campaign only. Whistleblower remains catalogue-only until complete DLC and campaign activation are verified.", 10, MUTED, false));
         }
         runtime.addView(text("Other engine families remain catalogued but are not runtime-enabled in this release.", 11, MUTED, false));
@@ -3575,6 +3577,10 @@ public class MainActivity extends Activity {
         }
         if (engine instanceof Doom3BfgRuntimeAdapter) {
             Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof OutlastRuntimeAdapter) {
+            OutlastRuntimeStatus s = ((OutlastRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
         if (engine instanceof CorePluginEngineAdapter) {

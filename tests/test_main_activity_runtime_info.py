@@ -27,6 +27,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
             "YamagiRuntimeAdapter",
             "Quake4RuntimeAdapter",
             "Doom3BfgRuntimeAdapter",
+            "OutlastRuntimeAdapter",
         ):
             with self.subTest(adapter=adapter):
                 self.assertIn(f"instanceof {adapter}", helper)

@@ -110,7 +110,7 @@ Suggested storage model: one shared read-only game-content store for the base in
 - [ ] Verify the complete Whistleblower DLC import and activation.
 - [ ] Build combined APK and complete target-device testing.
 
-Current state: **source-prepared / isolated native build wired, not yet built**. The manual-only builder is present on the mainline feature branch; no ARM64 runtime build or gameplay verification is claimed.
+Current state: **ARM64 Core built and published; mainline Core Store/host integration is under review.** Workflow #182 built only Outlast, verified both ARM64 shared objects and published the immutable Core archive with its SHA-256 sidecar. The existing native artifact is reused; package-only APK work must not invoke any engine compiler. Physical gameplay remains unverified.
 
 
 ## 8. Mainline integration wiring — 2026-12-16
@@ -151,7 +151,7 @@ The upstream SDL Java host is copied by `scripts/import_outlast_runtime.sh` into
 
 The Activity overlays the shared `OaginTouchControlsView` from `:oagin-touchcontrols`. Its Outlast mapping exposes WASD movement, Shift sprint, Ctrl crouch, Space jump, E use, R battery, F night vision and right mouse/camcorder. The native bridge translates Android keycodes to SDL scancodes and converts OAgin's pointer-button bitmask to SDL mouse-button events. Physical keyboard/gamepad delivery continues through SDL's normal input path.
 
-**Still blocked:** the current native build attempts have not yet reached compilation because the persistent self-hosted runner contained stale, non-Git Outlast source directories. The build now reserves a fresh `mktemp -d` checkout path and removes only its empty placeholder before cloning. `libmain.so` / `libSDL2.so` remain unbuilt/unverified, and the pointer-tagging review keeps launch fail-closed. Physical-device testing and Whistleblower activation remain unverified.
+**Historical note:** the earlier source-checkout failures in this section were corrected before workflow #182. The successful native build and Core Release are recorded in section 10. The pointer-tagging review still keeps launch fail-closed; physical-device testing and Whistleblower activation remain unverified.
 
 ### Build attempt 3 — 2026-12-17 — stale non-Git Outlast source cache
 
@@ -193,3 +193,19 @@ Every attempt remains manual-only for the `outlast` matrix entry. It does not re
 - Run #180 passed the clean checkout and build-environment preparation but ran 413 tests and stopped on one brittle adapter source assertion. The adapter correctly references `OutlastRuntimeSpec.ENGINE_ID`, `GAME_ID` and `WHISTLEBLOWER_GAME_ID`; the test incorrectly searched for literal IDs inside the adapter. The test now checks the constant references in the adapter and the exact values in `OutlastRuntimeSpec`. No native compile occurred in #180.
 
 - Run #181 passed all 413 Python regression tests and the Android SDK/NDK plus Rust toolchain setup. It then failed before compilation because `build_outlast_android_arm64.sh` created `SOURCE/android/app/src/main/jniLibs/arm64-v8a` before invoking the importer, making the fresh `mktemp` directory non-empty and causing the importer's safe refusal. The builder now clones and prepares the pinned source first, then creates the native output directory. A test checks that order. No native compiler was reached in #181.
+
+
+## 10. Core Store migration — 2026-12-17
+
+The successful isolated native build is reused as a separately installed Core:
+
+- **Native build:** [workflow #182](https://github.com/Lacee5210/OAgin/actions/runs/50148407137), source commit `2b7a68a8683c965abed3e11d0ff58598a08d5922`. Only the `outlast` matrix entry ran; other engine compilers and the APK package job were skipped.
+- **Published Core:** [`oagin-engine-outlast-50148407137`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50148407137). The public Release includes `OAgin-ARM64-outlast-50148407137.tar.gz` and its SHA-256 sidecar.
+- **Native payload:** `libSDL2.so` and `libmain.so`, Android `arm64-v8a`, NDK `27.3.13750724`. The build verifier passed the exact library inventory, AArch64 identity, JNI namespace, offline HLE network policy, dependency closure and 16 KB ELF/RELRO checks.
+- **APK boundary:** the base APK keeps the one-time relocated SDL Java host, OAgin-owned `OutlastActivity`, touch controls, game-data inspector and app-side adapter. The Outlast Gradle module excludes native `jniLibs` and runtime assets; the two engine libraries and provenance manifest are not bundled in the APK.
+- **Load path:** `OutlastActivity.loadLibraries()` loads the verified active Core from `files/oagin/engine-cores/outlast/<build>/payload` before SDL JNI setup. The loader validates active version, exact library inventory, ELF architecture, manifest hashes and dependency order (SDL2 before libmain) before `System.load()`.
+- **Legacy-host boundary:** this is intentionally not an ABI v1 plugin. The pinned upstream native entrypoint is SDL `SDL_main` and requires the SDLActivity JNI contract. The APK host is a one-time migration; future native Outlast Core updates use the existing public Core Store without rebuilding the APK.
+- **Security gate:** the upstream native heap pointer-tagging requirement remains unresolved. OAgin does not adopt the upstream application-wide `android:allowNativeHeapPointerTagging=false` attribute. Both the app-side status gate and isolated process loader remain fail-closed while `nativeHeapPointerTaggingSecurityReviewRequired` is true.
+- **Gameplay gate:** no Outlast title-screen/gameplay, GLES 3.2, Wwise audio, touch, controller, suspend/resume, save/load, long-session or Whistleblower campaign test is claimed. Whistleblower remains blocked pending its complete DLC tree and in-game campaign activation test.
+
+The #182 Core is reused as-is. The mainline Core-host integration and later package-only APK build must not recompile Outlast or any other engine.
