@@ -1,3 +1,13 @@
+## 2026-12-17 — OAgin 0.5.70 BFG Core/runtime correction in progress
+
+- User-reported issue on OAgin 0.5.69: the DOOM 3 BFG details dialog still reported “Engine Core is not installed” after the user completed the Core download.
+- MainActivity source diagnosis: runtime readiness was cached once when the app started. Core activation did not invalidate that in-memory snapshot, and an older scan could also complete after activation and overwrite a fresh status.
+- 0.5.70 source correction: after `EngineCoreInstaller.install()` confirms success, clear the readiness snapshot, increment a generation, and force a background recheck. A scan carrying an older generation is discarded. Core install success/failure, cache invalidation and superseded scans are logged.
+- Separate BFG native finding: the old Core #130 carries a stale generated GLES shader header for `ambient_lightgrid_IBL`, causing the logged float/int GLSL type mismatch. The current source-preparation path regenerates `RenderProgs_embedded.h` from the pinned HLSL manifest before native compilation.
+- BFG-only isolated build: [workflow run 50077889749](https://github.com/Lacee5210/OAgin/actions/runs/50077889749). Only `doom3bfg` is selected; all other engine Core artifacts remain unchanged.
+- The APK version is prepared as versionCode 78 / versionName 0.5.70 in branch `fix/bfg-core-activation-cache-05070`. No 0.5.70 APK or stable release is published yet.
+- Keep `androidDeviceSmokeTested=false` until the updated Core and APK pass a physical-device launch, GLES rendering, audio and input test.
+
 ## 2026-12-17 — OAgin 0.5.69 stable Final Release published
 
 - **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` endpoint resolves to [v0.5.69](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.69). The release is published (`draft=false`, `prerelease=false`), not a candidate.
