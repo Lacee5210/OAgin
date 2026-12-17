@@ -60,7 +60,7 @@ A Core update does not unload or replace libraries already mapped into the runni
 
 The intended public distribution endpoint is `Lacee5210/OAgin-Core-Store`. This is a separate release-only repository: its root may contain only a short `README.md`, and its Releases may contain only completed, provenance-verified Core archives plus their SHA-256 sidecars. It must not contain application code, engine source trees, APKs, game data, unfinished builds or developer artifacts.
 
-The destination repository did not exist in the GitHub account inventory at the time this migration was prepared. Consequently the Android app's default Core source remains unchanged until the destination is created, populated, and checked through unauthenticated public reads.
+The owner created the public destination repository on 2026-12-17 and initialized it with a release-only README. The app now defaults to `Lacee5210/OAgin-Core-Store`; its public Releases are readable without a user token. Binary migration and unauthenticated asset verification remain the final distribution checks.
 
 The initial migration inventory is intentionally frozen to one latest verified Core per engine:
 
