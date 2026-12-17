@@ -267,6 +267,12 @@ public final class Quake4RuntimeStatus {
         }
     }
 
+    private static String safe(String value) {
+        if (value == null || value.trim().isEmpty()) return "unknown Core verification error";
+        String clean = value.replace('\\n', ' ').replace('\\r', ' ').trim();
+        return clean.length() > 200 ? clean.substring(0, 200) : clean;
+    }
+
     private static String sha256(File file) throws IOException {
         try (InputStream input = new FileInputStream(file)) { return sha256(input); }
     }
