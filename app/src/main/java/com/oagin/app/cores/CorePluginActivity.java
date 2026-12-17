@@ -18,6 +18,7 @@ import com.oagin.app.storage.OAginLogger;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Generic Android host for all newly developed Core Host ABI v1 engines.
@@ -25,6 +26,7 @@ import java.io.IOException;
  * the Android Surface, input and Activity lifecycle contract.
  */
 public final class CorePluginActivity extends Activity implements SurfaceHolder.Callback {
+    private static final AtomicInteger ACTIVE_HOST_ACTIVITIES = new AtomicInteger(0);
     public static final String EXTRA_ENGINE_ID = "com.oagin.core.ENGINE_ID";
     public static final String EXTRA_CORE_BUILD = "com.oagin.core.CORE_BUILD";
     public static final String EXTRA_ENTRYPOINT = "com.oagin.core.ENTRYPOINT";
@@ -37,9 +39,12 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
     private boolean surfaceAvailable;
     private boolean destroyed;
     private SurfaceView surfaceView;
+    private boolean hostActivityCounted;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        ACTIVE_HOST_ACTIVITIES.incrementAndGet();
+        hostActivityCounted = true;
         OAginLogger.initialize(this);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -204,10 +209,18 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
             CorePluginNativeBridge.nativeDestroy(pluginHandle, instanceHandle);
             instanceHandle = 0;
         }
+        int remainingHostActivities = ACTIVE_HOST_ACTIVITIES.get();
+        if (hostActivityCounted) {
+            hostActivityCounted = false;
+            remainingHostActivities = ACTIVE_HOST_ACTIVITIES.decrementAndGet();
+        }
         super.onDestroy();
-        // This isolated process owns only the Core Host Activity. Terminating it releases
-        // System.load()'ed engine libraries so a later Core update can load a new build.
-        android.os.Process.killProcess(android.os.Process.myPid());
+        // Only terminate the isolated process after its final Core Host Activity closes.
+        // This releases System.load()'ed engine libraries without killing another game
+        // Activity that may still be using the same host process.
+        if (remainingHostActivities <= 0) {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
     }
 
     private void showFailure(String detail) {
