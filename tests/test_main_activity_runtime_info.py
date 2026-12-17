@@ -44,6 +44,37 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn("runtimeStatusesLoaded = true", helper)
         self.assertIn('if ("library".equals(currentTab) || "mods".equals(currentTab)) renderTab();', helper)
 
+    def test_successful_core_install_invalidates_and_rechecks_runtime_readiness(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        install_start = source.index("private void installCoreRelease(CoreRelease release)")
+        install_end = source.index("\\n    private void renderSettings", install_start)
+        install = source[install_start:install_end]
+        self.assertIn("ENGINE_CORE_INSTALL_COMPLETE", install)
+        self.assertIn("invalidateRuntimeStatusAfterCoreInstall(release.engineId)", install)
+        self.assertIn("ENGINE_CORE_INSTALL_FAILED", install)
+
+        invalidation_start = source.index("private void invalidateRuntimeStatusAfterCoreInstall(String engineId)")
+        invalidation_end = source.index("\\n    private RuntimeUiStatus cachedRuntimeStatus", invalidation_start)
+        invalidation = source[invalidation_start:invalidation_end]
+        self.assertIn("runtimeStatusGeneration++;", invalidation)
+        self.assertIn("engineRuntimeStatusCache.clear();", invalidation)
+        self.assertIn("runtimeStatusesLoaded = false;", invalidation)
+        self.assertIn("requestRuntimeStatusRefresh(true);", invalidation)
+
+    def test_runtime_scan_cannot_overwrite_a_core_install_that_finishes_mid_scan(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        start = source.index("private void requestRuntimeStatusRefresh(boolean force)")
+        end = source.index("\\n    private RuntimeUiStatus inspectRuntimeUiStatus", start)
+        helper = source[start:end]
+        self.assertIn("final long requestedGeneration = runtimeStatusGeneration;", helper)
+        self.assertIn("if (requestedGeneration != runtimeStatusGeneration)", helper)
+        self.assertIn("ENGINE_RUNTIME_STATUS_REFRESH_SUPERSEDED", helper)
+        self.assertIn("requestRuntimeStatusRefresh(true);", helper)
+        self.assertLess(
+            helper.index("runtimeStatusScanInProgress = false;"),
+            helper.index("if (requestedGeneration != runtimeStatusGeneration)"),
+        )
+
     def test_library_and_mods_rendering_do_not_inspect_native_runtime_directly(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         library_start = source.index("private void renderLibrary()")
