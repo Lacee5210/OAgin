@@ -1,6 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Source-preparation module only. No Activity, permission or native library is
-         declared until the upstream host/JNI code has been audited and relocated. -->
+    <!-- OAgin-owned SDL entry Activity; commercial game data and upstream launcher UI are excluded. -->
     <uses-feature android:glEsVersion="0x00030002" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
