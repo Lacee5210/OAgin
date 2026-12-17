@@ -4,7 +4,6 @@ import android.content.Context;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -94,6 +94,9 @@ public final class EngineCoreInstaller {
             if (packaged == null || packaged.length() == 0 || libraryHashes == null) {
                 throw new IOException("Core manifest has no verified native-library inventory.");
             }
+            // If present, the generic plugin contract must name a native library in this exact inventory.
+            // Legacy Core packages without oaginCorePlugin continue to use their existing APK adapters.
+            CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged);
             Map<String, File> libraryFiles = findLibraries(payload, packaged);
             Map<String, String> verifiedHashes = new LinkedHashMap<>();
             for (int i = 0; i < packaged.length(); i++) {
@@ -157,6 +160,30 @@ public final class EngineCoreInstaller {
         }
     }
 
+    /** Lists all currently active, structurally readable Core installations. */
+    public static List<InstalledCore> listInstalledCores(Context context) {
+        if (context == null) return Collections.emptyList();
+        List<InstalledCore> result = new ArrayList<>();
+        try {
+            File root = new File(context.getFilesDir(), "oagin/engine-cores").getCanonicalFile();
+            File[] engines = root.listFiles();
+            if (engines == null) return Collections.emptyList();
+            for (File engineDirectory : engines) {
+                if (Files.isSymbolicLink(engineDirectory.toPath())
+                        || !engineDirectory.isDirectory()
+                        || !engineDirectory.getName().matches("[a-z0-9][a-z0-9-]{0,79}")) continue;
+                File canonical = engineDirectory.getCanonicalFile();
+                if (!canonical.getPath().startsWith(root.getPath() + File.separator)) continue;
+                InstalledCore installed = readInstalled(context, engineDirectory.getName());
+                if (installed != null) result.add(installed);
+            }
+            result.sort(Comparator.comparing(core -> core.engineId));
+        } catch (IOException ignored) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(result);
+    }
+
     public static InstalledCore readInstalled(Context context, String engineId) {
         try {
             if (engineId == null || !engineId.matches("[a-z0-9-]{1,80}")) return null;
@@ -164,6 +191,7 @@ public final class EngineCoreInstaller {
             File active = new File(engineRoot, ACTIVE_FILE);
             if (!active.isFile()) return null;
             JSONObject pointer = new JSONObject(readUtf8(active, 64 * 1024));
+            if (!engineId.equals(pointer.optString("engineId", ""))) return null;
             String version = pointer.optString("version", "");
             if (!version.matches("[0-9]{1,20}")) return null;
             File versionDir = new File(engineRoot, version).getCanonicalFile();
@@ -171,6 +199,8 @@ public final class EngineCoreInstaller {
             File info = new File(versionDir, "installed-core.json");
             if (!info.isFile()) return null;
             JSONObject json = new JSONObject(readUtf8(info, 1024 * 1024));
+            if (!engineId.equals(json.optString("engineId", ""))
+                    || !version.equals(json.optString("version", ""))) return null;
             JSONArray libs = json.optJSONArray("libraries");
             if (libs == null || libs.length() == 0) return null;
             return new InstalledCore(engineId, version, json.optLong("buildNumber", 0),

@@ -10,6 +10,24 @@ Use this checklist for every new engine family. A game-detection signature or `E
 - Identify the Android application entry point, manifest, Gradle plugins, SDK levels, NDK pin and native ABI filters.
 - Record which upstream build scripts fetch further repositories or dependencies.
 
+## 2. Core-only integration for new engines (preferred after Core Host ABI v1)
+
+For a new engine, do not add a new Gradle module, MainActivity branch or Java Activity to OAgin. Implement the stable Core Host ABI v1 contract instead:
+
+- Use `core-host-sdk/include/oagin/core_plugin_api_v1.h`.
+- Build the engine's ARM64 native libraries and a small adapter entrypoint named `lib<engine-id-with-hyphens-as-underscores>_oagin_plugin.so`.
+- Export `oagin_core_query_v1(uint32_t requested_abi)` with C linkage and default visibility.
+- Implement create/destroy, Surface, input and pause/resume callbacks. Do not expose C++ classes or Java/Dex classes over the ABI.
+- Add an `oaginCorePlugin` object to the existing runtime manifest, including the supported host API range, entrypoint filename, game IDs, required data signatures, stage allow-list and mod extensions.
+- Keep all commercial game data outside the Core. OAgin stages user files into app-private storage and passes only private filesystem paths in the launch JSON.
+- Include the entrypoint library in the expected/packaged native inventory, SHA-256 manifest, dependency closure and 16 KB ELF validation.
+
+Once the generic host is present in the installed APK, publishing a compatible Core Release is sufficient. The CORES tab discovers the Release; the installer validates the manifest/entrypoint; the installed-Core registry adds the engine and declared games to OAgin; and the generic Activity starts it. No APK rebuild is required for subsequent ABI-compatible engines.
+
+See [Core Host API v1](CORE_HOST_API_V1.md), the [SDK guide](../core-host-sdk/README.md), the [minimal plugin](../core-host-sdk/examples/minimal_core_plugin.cpp) and the [manifest example](../core-host-sdk/examples/oagin-core-plugin-manifest.example.json).
+
+**Legacy migration:** existing engines that require bespoke Activity/JNI setup keep their current adapters until migrated. A one-time native wrapper/adapter is still needed for those engines; subsequent versions can then be delivered as Core-only Releases. Do not mark a Core auto-launchable just because its `.so` files download successfully.
+
 ## 2. Android runtime module
 
 - Add a dedicated `:<engine>-runtime` library module; do not mix engine Java/JNI code or assets into another engine module.

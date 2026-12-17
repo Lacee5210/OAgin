@@ -9,7 +9,8 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, release/oagin-0.5.71]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, release/oagin-0.5.71]
+    # The default-branch allowlist also includes this dedicated one-time stable release branch.
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -22,6 +23,9 @@ on:
       - 'tests/**'
       - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
+      - 'core-host-sdk/**'
+      - 'docs/CORE_HOST_API_V1.md'
+      - 'docs/ENGINE_CORES.md'
       - 'ioquake3-runtime/src/**'
       - 'app/build.gradle'
       - 'openjk-runtime/src/**'
@@ -253,7 +257,7 @@ jobs:
           test "$(git rev-parse "$GITHUB_SHA^{tree}")" != ""
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party \
+            app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
@@ -266,6 +270,16 @@ jobs:
           git lfs install --local
           git lfs fetch origin "$remote_ref"
           git lfs checkout
+          # Re-add the SDK explicitly after the exact-commit checkout. The runner is
+          # long-lived and its prior sparse-index state may omit newly introduced roots.
+          # Cone mode was already enabled by the earlier "sparse-checkout set --cone".
+          # Keep this add command compatible with the self-hosted runner's Git version.
+          git sparse-checkout add core-host-sdk
+          git checkout --force "$GITHUB_SHA" -- core-host-sdk
+          echo "Sparse checkout roots:"
+          git sparse-checkout list
+          test -s core-host-sdk/include/oagin/core_plugin_api_v1.h
+          test -s core-host-sdk/examples/oagin-core-plugin-manifest.example.json
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
           test -s settings.gradle
@@ -312,7 +326,7 @@ jobs:
         run: |
           set -euo pipefail
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party \
+            app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
@@ -321,6 +335,8 @@ jobs:
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
           test -s settings.gradle
+          test -s core-host-sdk/include/oagin/core_plugin_api_v1.h
+          test -s core-host-sdk/examples/oagin-core-plugin-manifest.example.json
 
       - name: Run source syntax checks before native builds
         shell: bash
@@ -588,7 +604,24 @@ jobs:
             --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
+            --tests com.oagin.app.cores.CorePluginDescriptorTest \
             :app:assembleDebug
+
+      - name: Compile and verify Core Host SDK ABI v1 example
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/oagin-core-host-sdk-${GITHUB_RUN_ID}"
+          cmake -S core-host-sdk/examples -B "$build_dir" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$build_dir" --config Release --parallel 2
+          python3 scripts/verify_core_host_sdk_example.py \
+            --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
+            --plugin "$build_dir/libexample_oagin_plugin.so"
 
       - name: Verify APK, engine manifests and 16 KB alignment
         shell: bash
@@ -596,7 +629,7 @@ jobs:
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg
+          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg --require-core-host
           bash scripts/verify_apk_16k.sh "$APK"
           bash scripts/verify_openjk_apk.sh "$APK"
           bash scripts/verify_fteqw_apk.sh "$APK"
@@ -675,8 +708,8 @@ jobs:
 
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
-      # A one-time 0.5.71 release branch is allowed only on its explicit marker commit.
-      # [skip-latest] suppresses publication for a CI-trigger configuration-only main commit.
+      # The dedicated 0.5.71 release branch is allowed only on its explicit one-time
+      # [publish-latest] commit and only while its Gradle version remains exactly 0.5.71.
       - name: Publish stable versioned GitHub Release
         if: (github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip-latest]')) || (github.ref == 'refs/heads/release/oagin-0.5.71' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest]') && steps.release_asset.outputs.version_name == '0.5.71')
         shell: bash

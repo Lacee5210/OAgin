@@ -20,7 +20,8 @@ public final class GameCatalog {
     // OpenJK add-on loading stays disabled until the Android fs_game/profile bridge is verified.
     private static final List<String> JEDI_MODS = Collections.emptyList();
     private static final List<String> XASH_MODS = Collections.emptyList();
-    private static final List<GameDefinition> GAMES;
+    private static final List<GameDefinition> BUILTIN_GAMES;
+    private static final List<GameDefinition> GAMES = new ArrayList<>();
 
     static {
         List<GameDefinition> games = new ArrayList<>();
@@ -62,7 +63,8 @@ public final class GameCatalog {
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("openarena", "OpenArena", "Quake III compatible", arr("ioquake3"), "OpenArena game data", arr("baseoa/pak0.pk3"), QUAKE3_MODS));
-        GAMES = Collections.unmodifiableList(games);
+        BUILTIN_GAMES = Collections.unmodifiableList(new ArrayList<>(games));
+        GAMES.addAll(games);
     }
 
     private GameCatalog() { }
@@ -76,12 +78,52 @@ public final class GameCatalog {
         return new GameDefinition(id, title, family, engines, desc, patterns, mods);
     }
 
-    public static List<GameDefinition> all() { return GAMES; }
+    public static synchronized List<GameDefinition> all() {
+        return Collections.unmodifiableList(new ArrayList<>(GAMES));
+    }
 
-    public static GameDefinition byId(String id) {
+    public static synchronized GameDefinition byId(String id) {
         if (id == null) return null;
         for (GameDefinition game : GAMES) if (game.id.equals(id)) return game;
         return null;
+    }
+
+    /**
+     * Rebuilds the dynamic game catalogue from installed Core Host plugin manifests.
+     * Built-in entries remain authoritative; a plugin may add an engine choice and data
+     * signatures to an existing game, but cannot replace its title/identity metadata.
+     */
+    public static synchronized void replaceCorePluginGames(List<GameDefinition> pluginGames) {
+        Map<String, GameDefinition> merged = new LinkedHashMap<>();
+        for (GameDefinition game : BUILTIN_GAMES) merged.put(game.id, game);
+        if (pluginGames != null) {
+            for (GameDefinition pluginGame : pluginGames) {
+                if (pluginGame == null) continue;
+                GameDefinition previous = merged.get(pluginGame.id);
+                if (previous == null) {
+                    merged.put(pluginGame.id, pluginGame);
+                    continue;
+                }
+                List<String> engines = new ArrayList<>(previous.engineIds);
+                for (String engine : pluginGame.engineIds) if (!engines.contains(engine)) engines.add(engine);
+                List<String> patterns = new ArrayList<>(previous.dataPatterns);
+                for (String pattern : pluginGame.dataPatterns) {
+                    boolean exists = false;
+                    for (String current : patterns) if (current.equalsIgnoreCase(pattern)) exists = true;
+                    if (!exists) patterns.add(pattern);
+                }
+                List<String> extensions = new ArrayList<>(previous.modExtensions);
+                for (String extension : pluginGame.modExtensions) {
+                    boolean exists = false;
+                    for (String current : extensions) if (current.equalsIgnoreCase(extension)) exists = true;
+                    if (!exists) extensions.add(extension);
+                }
+                merged.put(previous.id, new GameDefinition(previous.id, previous.title, previous.family,
+                        engines, previous.description, patterns, extensions));
+            }
+        }
+        GAMES.clear();
+        GAMES.addAll(merged.values());
     }
 
     public static List<GameDetectionResult> detectDetailed(List<StorageRepository.FileEntry> files) {
@@ -92,7 +134,7 @@ public final class GameCatalog {
                                                              JediGameDataInspector.Result jediResult) {
         if (jediResult == null) jediResult = JediGameDataInspector.uninspected(files);
         List<GameDetectionResult> results = new ArrayList<>();
-        for (GameDefinition game : GAMES) {
+        for (GameDefinition game : all()) {
             if (isJediGame(game.id)) {
                 results.add(new GameDetectionResult(game, jediResult.statusFor(game.id),
                         jediResult.matchesFor(game.id), jediResult.noteFor(game.id)));

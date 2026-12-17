@@ -66,4 +66,8 @@ The goal of OAgin is to provide a practical, maintainable Android home for class
 
 The Core Store reads public, independently published ARM64 engine Releases directly from `Lacee5210/OAgin`. Core discovery and downloads require no GitHub account, personal access token or API key. Core archives are checked against their SHA-256 sidecars and AArch64/16 KB ELF requirements before activation. Each installed Core is versioned in app-private storage and updates preserve the previous version until verification succeeds.
 
-Engine host integrations are migrated individually. A Core download alone does not make an engine launchable until its Activity/JNI adapter and runtime checks support that Core. See [Engine Cores](docs/ENGINE_CORES.md) for the migration and stable host API plan.
+## Generic Engine Core Host
+
+OAgin includes a versioned native Core Host ABI v1 for new compatible engines. A Core that supplies its engine libraries, an `oagin_core_query_v1` plugin entrypoint and a verified `oaginCorePlugin` runtime descriptor can be discovered, installed, registered and launched through the APK-owned generic host without adding a Java Activity, Gradle module or engine-specific registry entry to OAgin. Its game-data rules are declarative and are enforced before files are staged into app-private storage.
+
+Legacy engines that still require their own Android Activity/JNI host remain on their existing adapters until they are migrated once to ABI v1. A Core archive containing only native libraries is not automatically a plug-and-play engine. The generic ABI and package/device validation status are documented in [Core Host API v1](docs/CORE_HOST_API_V1.md) and [Engine Cores](docs/ENGINE_CORES.md).
