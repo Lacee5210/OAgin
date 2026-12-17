@@ -56,27 +56,23 @@ The installer stages an archive in a hidden .installing-<build> directory, check
 
 A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
 
-## Public verified Engine Core repository migration — 2026-12-17
+## Public Core Releases from the original OAgin repository — 2026-12-17
 
-The intended public distribution endpoint is `Lacee5210/OAgin-Core-Store`. This is a separate release-only repository: its root may contain only a short `README.md`, and its Releases may contain only completed, provenance-verified Core archives plus their SHA-256 sidecars. It must not contain application code, engine source trees, APKs, game data, unfinished builds or developer artifacts.
+The selected distribution model is to make the original `Lacee5210/OAgin` repository public and serve Core Releases directly from it. The Core Store default is therefore `Lacee5210/OAgin`. No copy of existing Core archives into the separate `OAgin-Core-Store` repository is required; the original repository already contains versioned Core Releases and their matching SHA-256 sidecars.
 
-The owner created the public destination repository on 2026-12-17 and initialized it with a release-only README. The app now defaults to `Lacee5210/OAgin-Core-Store`; its public Releases are readable without a user token. Binary migration and unauthenticated asset verification remain the final distribution checks.
+The currently verified latest completed Core builds are:
 
-The initial migration inventory is intentionally frozen to one latest verified Core per engine:
+- GZDoom — `49753493713`
+- Quake 4 — `49219816681`
+- DOOM 3 BFG — `49367346653`
+- OpenJK — `49140667702`
+- FTEQW — `49090407738`
 
-- GZDoom — build `49753493713`
-- Quake 4 — build `49219816681`
-- DOOM 3 BFG — build `49367346653`
-- OpenJK — build `49140667702`
-- FTEQW — build `49090407738`
+The Core Store reads the public GitHub Releases API without a user-supplied token. It selects the highest numeric build for each engine and ignores drafts. Downloads remain fail-closed: archive checksum, runtime provenance, native-library inventory, AArch64 ELF identity and 16 KB alignment are validated before activation.
 
-For each item, its isolated `Build <engine> (ARM64)` Actions job was independently checked as completed/success, and its source Release contains the exact archive and SHA-256 sidecar. Older duplicate releases and engines without a published completed Core Release are excluded. The frozen inventory, source run IDs and asset digests are recorded in `docs/PUBLIC_ENGINE_CORE_REPOSITORY.md`.
+Changing repository visibility does not change any engine build or release asset. Existing release tags, archives and checksums remain at their original URLs. The new `OAgin-Core-Store` repository is not used by the app in this model and may remain empty.
 
-The manual `publish-public-engine-cores.yml` workflow calls `scripts/publish_public_engine_cores.py`. It rechecks source jobs, archive checksum, TAR paths, runtime manifest, ARM64 ABI, 16 KB alignment, exact native library/hash inventory and `commercialGameDataBundled=false`. It creates immutable final (non-prerelease) Releases using the original tags and copies only the original archive plus sidecar. The workflow rejects unexpected files/releases in the public repository and never invokes an engine builder. Matching existing assets are accepted idempotently; conflicting assets are not overwritten.
-
-One-time setup still required: create the public repository initialized with `README.md`, then add a fine-grained token as the private OAgin Actions secret `OAGIN_ENGINE_CORES_PUBLISH_TOKEN`, restricted to that destination repository with Contents read/write and Metadata read-only. This token is only used by the private publishing workflow; it is not embedded in the Android APK. The source checkout uses its short-lived Actions `GITHUB_TOKEN`.
-
-Only after all five public releases and their asset digests pass unauthenticated public-read verification should `GitHubCoreRepository.DEFAULT_REPOSITORY` be changed to the public repository. Do not remove private-repository support or flip the default while the public endpoint is unavailable.
+**Visibility change is an owner-side GitHub Settings action.** Before making the repository public, review the complete Git history and current files for committed secrets, private data, proprietary source and non-redistributable game content. GitHub states that private-to-public exposes the code and Actions history/logs to everyone, and anyone can fork the repository. See the [GitHub visibility documentation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
 
 ## Private GitHub repository access
 
