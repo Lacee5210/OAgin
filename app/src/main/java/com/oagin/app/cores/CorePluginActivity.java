@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 import org.json.JSONObject;
+import com.oagin.app.storage.OAginLogger;
 
 import java.io.File;
 import java.io.IOException;
@@ -39,6 +40,7 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        OAginLogger.initialize(this);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         applyImmersiveMode();
@@ -200,6 +202,9 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
             instanceHandle = 0;
         }
         super.onDestroy();
+        // This isolated process owns only the Core Host Activity. Terminating it releases
+        // System.load()'ed engine libraries so a later Core update can load a new build.
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     private void showFailure(String detail) {
