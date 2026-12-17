@@ -7,8 +7,13 @@ export PATH="$CARGO_HOME/bin:$PATH"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
-SOURCE="${OAGIN_OUTLAST_SOURCE:-${RUNNER_TEMP:+$RUNNER_TEMP/outlast-upstream-${GITHUB_RUN_ID:-local}}}"
-SOURCE="${SOURCE:-$ROOT/.cache/outlast-upstream}"
+if [[ -n "${OAGIN_OUTLAST_SOURCE:-}" ]]; then
+  SOURCE="$OAGIN_OUTLAST_SOURCE"
+else
+  SOURCE_BASE="${RUNNER_TEMP:-$ROOT/.cache}"
+  mkdir -p "$SOURCE_BASE"
+  SOURCE="$(mktemp -d "$SOURCE_BASE/outlast-upstream.XXXXXX")"
+fi
 LIBDIR="$ROOT/outlast-runtime/src/main/jniLibs/arm64-v8a"
 MANIFEST="$ROOT/outlast-runtime/src/main/assets/outlast/oagin-outlast-runtime.json"
 EXPECTED_NDK="27.3.13750724"
