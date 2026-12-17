@@ -38,6 +38,27 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("QUAKE4_EXTRACTED_NATIVE_LIBRARIES", verifier)
         self.assertIn("info.compress_type != zipfile.ZIP_DEFLATED", verifier)
 
+    def test_quake4_redistributable_overlay_is_core_only_and_not_packaged_in_the_apk(self):
+        runtime_gradle = self.read("quake4-runtime/build.gradle")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        storage = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4PackageStorage.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+
+        self.assertIn("assets.srcDirs = []", runtime_gradle)
+        self.assertIn("jniLibs.srcDirs = ['src/main/jniLibs']", runtime_gradle)
+        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
+        self.assertNotIn("Quake4PackageStorage.extract(getAssets()", host)
+        self.assertIn("files/oagin/engine-cores/quake4", storage)
+        self.assertIn("openq4-package-manifest.txt", storage)
+        self.assertIn("SHA-256 verification", storage)
+        self.assertIn("EngineCoreInstaller.readInstalled(context, Quake4RuntimeSpec.ENGINE_ID)", status)
+        self.assertIn("Download the Quake 4 Core from the CORES tab", status)
+        self.assertIn('if engine == "Quake 4":', verifier)
+        self.assertIn("do not add them to the base APK asset inventory", verifier)
+        self.assertIn('name.startswith("assets/baseoq4/")', verifier)
+        self.assertIn('name.startswith("assets/quake4/")', verifier)
+
     def test_quake4_catalogue_points_at_the_dedicated_engine_and_real_data_marker(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
         self.assertIn('"Quake 4", "id Tech 4", "quake4"', catalog)
