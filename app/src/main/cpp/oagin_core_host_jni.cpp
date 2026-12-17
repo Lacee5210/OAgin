@@ -18,6 +18,7 @@ struct PluginHandle {
     void* library = nullptr;
     const OAginCorePluginApiV1* api = nullptr;
     std::string engine_id;
+    std::string library_path;
     std::string last_error;
 };
 
@@ -82,9 +83,11 @@ std::shared_ptr<PluginHandle> find_plugin(jlong handle) {
 std::shared_ptr<PluginInstance> find_instance(jlong handle, jlong instance_handle) {
     std::lock_guard<std::mutex> lock(g_mutex);
     const auto found = g_instances.find(instance_handle);
-    if (found == g_instances.end() || !found->second
-            || !found->second->plugin || found->second->plugin.get() == nullptr) return nullptr;
-    if (handle != 0 && found->second->plugin != g_plugins[handle]) return nullptr;
+    if (found == g_instances.end() || !found->second || !found->second->plugin) return nullptr;
+    if (handle != 0) {
+        const auto plugin = g_plugins.find(handle);
+        if (plugin == g_plugins.end() || found->second->plugin != plugin->second) return nullptr;
+    }
     return found->second;
 }
 
@@ -109,7 +112,7 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeLoad(
         if (existing != g_plugin_by_engine.end()) {
             const auto loaded = g_plugins.find(existing->second);
             if (loaded != g_plugins.end() && loaded->second) {
-                if (loaded->second->library && path == path) return existing->second;
+                if (loaded->second->library && loaded->second->library_path == path) return existing->second;
                 g_last_error = "This engine already has a native Core loaded in this process. Restart OAgin to switch versions.";
                 return 0;
             }
@@ -118,7 +121,9 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeLoad(
 
     void* library = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!library) {
-        set_error(std::string("dlopen failed for Core entrypoint: ") + (dlerror() ? dlerror() : "unknown linker error"));
+        const char* linker_error = dlerror();
+        set_error(std::string("dlopen failed for Core entrypoint: ")
+                + (linker_error ? linker_error : "unknown linker error"));
         return 0;
     }
 
@@ -149,6 +154,7 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeLoad(
     plugin->library = library;
     plugin->api = api;
     plugin->engine_id = expected_id;
+    plugin->library_path = path;
     const jlong handle = g_next_handle.fetch_add(1);
 
     {
@@ -185,6 +191,8 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeCreate(
             const char* detail = plugin->api->last_error(instance->opaque);
             if (detail && detail[0]) message += std::string(" ") + detail;
         }
+        if (instance->opaque) plugin->api->destroy(instance->opaque);
+        plugin->last_error = message;
         set_error(message);
         return 0;
     }
