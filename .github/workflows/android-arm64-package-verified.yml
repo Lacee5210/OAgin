@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -98,8 +98,14 @@ jobs:
                   marker[key.strip()] = value.strip()
           marker_engine = marker.get("engine", "")
           package_verified_only = os.environ.get("PACKAGE_VERIFIED_ENGINES_ONLY", "false").lower() == "true"
-          if package_verified_only and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
-              raise SystemExit("package_verified_engines_only is accepted only for an explicit manual dispatch.")
+          branch_app_only = (
+              os.environ.get("GITHUB_EVENT_NAME") == "push"
+              and os.environ.get("GITHUB_REF") == "refs/heads/feature/modular-engine-cores-library-scan-cache"
+          )
+          if package_verified_only and not (
+              os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or branch_app_only
+          ):
+              raise SystemExit("App-only packaging is accepted only for manual dispatch or the dedicated OAgin feature branch.")
           if marker_engine != "package" and not package_verified_only:
               print(
                   "Package deferred: isolated engine request is still active "
@@ -112,7 +118,7 @@ jobs:
               sys.exit(0)
           if package_verified_only:
               print(
-                  "Manual app-only package requested: using the last independently verified "
+                  "App-only package requested: using the last independently verified "
                   "engine Releases. No native engine build is started or replaced.",
                   file=sys.stderr,
               )
