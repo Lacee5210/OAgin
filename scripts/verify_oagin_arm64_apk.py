@@ -395,12 +395,12 @@ def main() -> int:
                 "Quake 4 redistributable overlay must be supplied by the Engine Core, not the APK: "
                 + ", ".join(sorted(forbidden_quake4_assets)[:20])
             )
+        forbidden_bfg_native = {
+            "lib/arm64-v8a/" + library for library in DOOM3BFG_CORE_ONLY_LIBRARIES
+        }
         forbidden_bfg_payload = sorted(
             name for name in names
-            if name in {
-                "lib/arm64-v8a/libRBDoom3BFG.so",
-                "lib/arm64-v8a/libq3eloader.so",
-            } or name.startswith("assets/doom3bfg/")
+            if name in forbidden_bfg_native or name.startswith("assets/doom3bfg/")
         )
         if forbidden_bfg_payload:
             fail(
