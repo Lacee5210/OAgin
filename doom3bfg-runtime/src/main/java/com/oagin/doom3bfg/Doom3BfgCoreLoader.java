@@ -209,6 +209,10 @@ public final class Doom3BfgCoreLoader {
         return resolved;
     }
 
+    private static JSONObject readJson(File file) throws IOException {
+        return readJson(file, 1024 * 1024);
+    }
+
     private static JSONObject readJson(File file, int maximumBytes) throws IOException {
         if (!file.isFile() || file.length() <= 0L || file.length() > maximumBytes) {
             throw new IOException("DOOM 3 BFG Core metadata is missing or exceeds its size limit.");
