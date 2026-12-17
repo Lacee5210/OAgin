@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -75,6 +76,35 @@ def main() -> int:
     if "com/n0n3m4/q3e/sdl/" in q3e_sdl:
         raise SystemExit("ERROR: stale upstream SDL Java package lookup remains.")
 
+    # Verify the exact resource that the Android renderer loads at runtime.
+    # The loose HLSL source was already corrected upstream, but the committed
+    # embedded header was stale and caused the GLES float/int shader failure.
+    shader_relative = "builtin/lighting/ambient_lightgrid_IBL.ps.hlsl"
+    shader_source = (
+        source / "Q3E/src/main/jni/doom3bfg/base/renderprogs" / shader_relative
+    ).read_text(encoding="utf-8")
+    embedded_header_path = (
+        source / "Q3E/src/main/jni/doom3bfg/neo/renderer/RenderProgs_embedded.h"
+    )
+    embedded_header = embedded_header_path.read_text(encoding="utf-8")
+    required_shader_lines = (
+        "float invXZ = ( 1.0 / ( float(lightGridBounds[0] * lightGridBounds[2]) ) );",
+        "float invY = ( 1.0 / float(lightGridBounds[1]) );",
+        "v = max( 0.0, lightOrigin[i] * ( 1.0 / float(lightGridSize[i]) ) );",
+    )
+    for line in required_shader_lines:
+        if line not in shader_source:
+            raise SystemExit(f"ERROR: pinned light-grid HLSL is missing required GLES conversion: {line}")
+        if line + '\\n"' not in embedded_header:
+            raise SystemExit(f"ERROR: embedded GLES shader is stale or missing conversion: {line}")
+    stale_shader_lines = (
+        "float invXZ = ( 1.0 / ( lightGridBounds[0] * lightGridBounds[2] ) );",
+        "float invY = ( 1.0 / lightGridBounds[1] );",
+        "v = max ( 0 , lightOrigin [ i ] * ( 1.0 / lightGridSize [ i ] ) ) ;",
+    )
+    if any(line in embedded_header for line in stale_shader_lines):
+        raise SystemExit("ERROR: stale float/int expressions remain in embedded ambient_lightgrid_IBL HLSL.")
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     if manifest.get("upstreamCommit") != EXPECTED_COMMIT:
         raise SystemExit("ERROR: runtime manifest source commit does not match the reviewed pin.")
@@ -82,6 +112,13 @@ def main() -> int:
         raise SystemExit("ERROR: the runtime manifest does not attest the relocated OAgin JNI namespace.")
     if manifest.get("sourceImportCompleted") is not True or manifest.get("sourceCmakePrepared") is not True:
         raise SystemExit("ERROR: runtime manifest does not attest successful source preparation.")
+    if manifest.get("embeddedRenderProgsGenerated") is not True:
+        raise SystemExit("ERROR: runtime manifest does not attest regenerated embedded BFG render-progs.")
+    if manifest.get("embeddedRenderProgsGenerator") != "scripts/embed_doom3bfg_renderprogs.py":
+        raise SystemExit("ERROR: runtime manifest does not identify the embedded render-prog generator.")
+    embedded_hash = hashlib.sha256(embedded_header_path.read_bytes()).hexdigest()
+    if manifest.get("embeddedRenderProgsSha256") != embedded_hash:
+        raise SystemExit("ERROR: embedded BFG render-prog header SHA-256 does not match the runtime manifest.")
     expected_notices = {
         "doom3bfg/licenses/LICENSE.md",
         "doom3bfg/licenses/LICENSE_EXCEPTIONS.md",
@@ -102,6 +139,7 @@ def main() -> int:
     print("PASS: SDL2-static is linked and the dlsym-required SDL_Android_GetAPI export is force-retained.")
     print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
+    print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")
     return 0
 
