@@ -377,6 +377,39 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
                 header.read_text(encoding="utf-8"),
             )
 
+    def test_bfg_embedded_shader_generator_replaces_legacy_header_without_decoding_it(self):
+        generator = ROOT / "scripts/embed_doom3bfg_renderprogs.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            bfg = source / "Q3E/src/main/jni/doom3bfg"
+            manifest = bfg / "base/renderprogs/_manifest.lua"
+            shader = bfg / "base/renderprogs/legacy-comment.ps.hlsl"
+            header = bfg / "neo/renderer/RenderProgs_embedded.h"
+            shader.parent.mkdir(parents=True)
+            manifest.parent.mkdir(parents=True, exist_ok=True)
+            header.parent.mkdir(parents=True)
+            manifest.write_text(
+                'return\\n{\\n  "legacy-comment.ps.hlsl",\\n}\\n',
+                encoding="utf-8",
+            )
+            # Existing generated upstream header can also contain a raw 0xB7 byte.
+            header.write_bytes(b"// previous embedded header: \\xb7\\n")
+            shader.write_bytes(b"// legacy shader comment: \\xb7\\nfloat4 main() { return float4(1.0); }\\n")
+
+            completed = subprocess.run(
+                [sys.executable, str(generator), "--source", str(source)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            generated = header.read_bytes()
+            embedded = generated.decode("utf-8")
+            self.assertIn("legacy shader comment: ·", embedded)
+            self.assertIn("float4 main() { return float4(1.0); }", embedded)
+            self.assertIn("Windows-1252", completed.stderr)
+            self.assertNotIn(b"\\xb7", generated)
+            self.assertIn(b"\\xc2\\xb7", generated)
+
     def test_bfg_source_preparation_and_verifier_gate_the_embedded_shader_sync(self):
         preparation = self.read("scripts/prepare_doom3bfg_source.py")
         verifier = self.read("scripts/verify_doom3bfg_source.py")
