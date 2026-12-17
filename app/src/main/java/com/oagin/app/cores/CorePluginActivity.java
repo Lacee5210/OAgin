@@ -130,16 +130,18 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
         CorePluginNativeBridge.nativeSurfaceDestroyed(pluginHandle, instanceHandle);
     }
 
-    @Override public boolean onTouchEvent(MotionEvent event) {
-        if (instanceHandle == 0 || destroyed) return super.onTouchEvent(event);
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (instanceHandle == 0 || destroyed) return super.dispatchTouchEvent(event);
+        if (event.getPointerCount() <= 0) return true;
         final int action = event.getActionMasked();
         final int actionIndex = Math.max(0, Math.min(event.getActionIndex(), event.getPointerCount() - 1));
-        if (event.getPointerCount() <= 0) return true;
         if (action == MotionEvent.ACTION_MOVE) {
             for (int i = 0; i < event.getPointerCount(); i++) sendTouch(event, i, action);
         } else {
             sendTouch(event, actionIndex, action);
         }
+        // Capture the complete gesture here: a child SurfaceView must not swallow a
+        // pointer-up/cancel event after the plugin received its pointer-down.
         return true;
     }
 
@@ -164,15 +166,15 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
         return super.dispatchKeyEvent(event);
     }
 
-    @Override public boolean onGenericMotionEvent(MotionEvent event) {
-        if (instanceHandle == 0 || destroyed) return super.onGenericMotionEvent(event);
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (instanceHandle == 0 || destroyed) return super.dispatchGenericMotionEvent(event);
         boolean handled = CorePluginNativeBridge.nativeMotion(pluginHandle, instanceHandle, event.getAction(),
                 event.getSource(), event.getX(), event.getY(),
                 event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
                 event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ),
                 event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y),
                 event.getButtonState());
-        return handled || super.onGenericMotionEvent(event);
+        return handled || super.dispatchGenericMotionEvent(event);
     }
 
     @Override protected void onResume() {
