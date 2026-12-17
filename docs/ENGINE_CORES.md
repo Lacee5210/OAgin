@@ -12,7 +12,7 @@ Move native engine binaries out of the base OAgin APK and distribute them as ind
 
 ## Stable Core Host API v1 — new engines do not require a new APK
 
-OAgin now has a generic APK-owned Android/native connection layer under development on branch `feature/core-plugin-host-api-v1`.
+OAgin implements the generic APK-owned Android/native connection layer on branch `feature/core-plugin-host-api-v1`; its package and device validation are tracked separately below.
 
 - SDK header: `core-host-sdk/include/oagin/core_plugin_api_v1.h`.
 - ABI symbol: `oagin_core_query_v1(uint32_t requested_abi)`.
@@ -133,21 +133,22 @@ The packaging verifier has the opposite requirement from the earlier BFG package
 
 The Java host still requires an OAgin APK update when its Activity/JNI implementation changes. This migration removes the BFG engine binary payload from the APK; it does not yet implement a universal ABI that can introduce arbitrary new Activities without an APK update. Source/package CI and physical-device smoke testing are separate gates, and no device gameplay validation is claimed until the target-device test passes.
 
-## Stable host API for future engines
+## Stable host API v1 — implementation and validation boundary
 
-To meet the full “add an engine without rebuilding OAgin” goal, future Cores need a versioned, stable binary host ABI. The intended contract is a small C ABI entry point such as oagin_engine_core_get_api(host_api_version), returning:
+The APK-owned Core Host ABI v1 is implemented on `feature/core-plugin-host-api-v1`:
 
-- Engine ID and Core API version.
-- Supported game IDs and required data-layout identifiers.
-- An opaque engine instance create/destroy pair.
-- Surface create/change/destroy callbacks.
-- Input events for touch, keyboard and gamepad.
-- Pause/resume/stop callbacks and log output.
-- A launch request containing an app-private game-data path and structured arguments.
+- `liboagin_core_host.so` exposes a JNI bridge that loads only the installed, hash-verified plugin entrypoint with `dlopen` and resolves `oagin_core_query_v1`.
+- `CorePluginActivity` provides the shared Surface, Android lifecycle, touch, key and controller event bridge in the isolated `:oaginCoreHost` process.
+- `CorePluginDescriptor` validates the archive-covered runtime descriptor, ABI range, engine-specific entrypoint, unique game IDs and app-private staging allow-list before Core activation.
+- `CorePluginRegistry` discovers installed plugin-capable Cores and merges their engine/game declarations into `EngineRegistry` and `GameCatalog`; invalid plugins are skipped and logged. Built-in runtime adapters cannot be shadowed.
+- The generic launch adapter stages only manifest-approved game files and explicitly allowed mod extensions; SAF URIs and external-storage paths do not cross the native ABI.
+- The SDK includes a minimal native example, manifest example, Android NDK CMake target, descriptor unit tests and an ELF verifier for the exported entrypoint and 16 KB load-segment alignment.
 
-The host API must not give a Core unrestricted SAF URIs or the GitHub token. The base app stages content into a profile-private directory and passes only the resulting path and user-selected launch options. Core ABI compatibility must be explicit; an incompatible Core is rejected before loading.
+A future engine that implements ABI v1 can therefore be built and published as its own Core; the already-installed compatible OAgin APK discovers and launches it without a new Java adapter, Activity, Gradle module, registry edit or APK build. This applies only to engines that genuinely implement the documented ABI and data contract.
 
-This stable host ABI and migration of the existing engine adapters are the next development phase. Until it is implemented, a genuinely new engine that needs new Java classes, a unique Activity, manifest declarations or a new Android permission still requires an OAgin APK update. Do not advertise arbitrary third-party .so packages as plug-and-play yet.
+**Remaining release gates:** the full Python/Gradle/CMake package workflow must pass, the SDK example must compile as Android `arm64-v8a`, and at least one real ABI v1 engine Core must pass on-device startup, rendering, audio, input, pause/resume, repeated launch and update/rollback checks. CI success alone does not prove gameplay.
+
+**Legacy migration:** current engines that require their own Activity/JNI stack keep using their existing APK adapters until migrated individually. Their native-only Core archives are not automatically converted to ABI v1 plugins. Each legacy engine needs a one-time native wrapper/adapter migration; subsequent compatible engine updates can then remain Core-only. No existing engine build is coupled to this host-only package work.
 
 
 ## Quake 4 Core asset relocation — 2026-12-17
