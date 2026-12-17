@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /** Reads the independently published OAgin engine Release assets over HTTPS. */
 public final class GitHubCoreRepository {
-    public static final String DEFAULT_REPOSITORY = "Lacee5210/OAgin-Core-Store";
+    public static final String DEFAULT_REPOSITORY = "Lacee5210/OAgin";
     private static final Pattern TAG = Pattern.compile("^oagin-engine-([a-z0-9-]+)-([0-9]+)$");
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 30000;
