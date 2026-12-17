@@ -345,7 +345,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
                 encoding="utf-8",
             )
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\n",
                 encoding="utf-8",
             )
 
@@ -357,7 +357,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
                 embedded,
             )
             self.assertIn(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2]) );\\n",
                 embedded,
             )
 
@@ -367,13 +367,13 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             self.assertEqual(header.read_bytes(), first_generation)
 
             shader.write_text(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\n",
                 encoding="utf-8",
             )
             subprocess.run(command, check=True, capture_output=True, text=True)
             self.assertNotEqual(header.read_bytes(), first_generation)
             self.assertIn(
-                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\n",
+                "float invXZ = ( 1.0 / float(lightGridBounds[0] * lightGridBounds[2] + 1) );\\n",
                 header.read_text(encoding="utf-8"),
             )
 
