@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.engine.gzdoom.NativeElfInspector;
 import com.oagin.quake4.Quake4RuntimeSpec;
 
@@ -52,9 +53,10 @@ public final class Quake4RuntimeStatus {
         if (!arm64) errors.add("Quake 4 requires an arm64-v8a device.");
         if (!isActivityAvailable(context)) errors.add("The isolated SDL3 Quake 4 Activity or Java/JNI package is unavailable.");
 
-        JSONObject manifest = readManifest(context);
+        CoreRuntime coreRuntime = readCoreRuntime(context, errors);
+        JSONObject manifest = coreRuntime == null ? null : coreRuntime.manifest;
         if (manifest == null) {
-            errors.add("Quake 4 runtime provenance manifest is missing or invalid.");
+            // readCoreRuntime() records the precise Core installation/provenance blocker.
         } else {
             if (manifest.optInt("schemaVersion", -1) != 1) errors.add("Quake 4 provenance schema is unsupported.");
             if (!Quake4RuntimeSpec.UPSTREAM_VERSION.equals(manifest.optString("upstreamVersion", "")) ||
@@ -94,7 +96,7 @@ public final class Quake4RuntimeStatus {
             }
             if (manifest.optBoolean("nativeBuildCompleted", false) && manifest.optBoolean("nativeLibrariesPackagedVerified", false)) {
                 verifyNativeLibraries(context, manifest, errors);
-                verifyEngineAssets(context, manifest, errors);
+                verifyEngineAssets(coreRuntime.assetsRoot, manifest, errors);
             }
             if (!manifest.optBoolean("androidDeviceSmokeTested", false)) {
                 notices.add("Physical Android GLES3, audio, SP/MP and touch-control smoke testing has not been recorded.");
@@ -121,14 +123,68 @@ public final class Quake4RuntimeStatus {
         }
     }
 
-    private static JSONObject readManifest(Context context) {
-        try (InputStream input = context.getAssets().open(Quake4RuntimeSpec.PROVENANCE_ASSET);
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) if (count > 0) output.write(buffer, 0, count);
-            return new JSONObject(output.toString("UTF-8"));
-        } catch (Exception failure) { return null; }
+    private static final class CoreRuntime {
+        final JSONObject manifest;
+        final File assetsRoot;
+
+        CoreRuntime(JSONObject manifest, File assetsRoot) {
+            this.manifest = manifest;
+            this.assetsRoot = assetsRoot;
+        }
+    }
+
+    private static CoreRuntime readCoreRuntime(Context context, List<String> errors) {
+        EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(context, Quake4RuntimeSpec.ENGINE_ID);
+        if (installed == null) {
+            errors.add("Quake 4 Engine Core is not installed. Download the Quake 4 Core from the CORES tab before launching.");
+            return null;
+        }
+        try {
+            File versionRoot = installed.versionDirectory.getCanonicalFile();
+            File payload = new File(versionRoot, "payload").getCanonicalFile();
+            String versionPrefix = versionRoot.getPath() + File.separator;
+            if (!payload.getPath().startsWith(versionPrefix)
+                    || !payload.getAbsoluteFile().equals(payload)) {
+                throw new IOException("Quake 4 Core payload escapes its installed version directory.");
+            }
+
+            String relativeManifest = installed.metadata.optString("runtimeManifest", "");
+            String expectedManifest = "quake4-runtime/src/main/assets/" + Quake4RuntimeSpec.PROVENANCE_ASSET;
+            if (!expectedManifest.equals(relativeManifest)) {
+                throw new IOException("Quake 4 Core runtime manifest path is unexpected.");
+            }
+            File manifestFile = new File(payload, relativeManifest).getCanonicalFile();
+            if (!manifestFile.getPath().startsWith(payload.getPath() + File.separator)
+                    || !manifestFile.getAbsoluteFile().equals(manifestFile)
+                    || !manifestFile.isFile() || manifestFile.length() <= 0
+                    || manifestFile.length() > 2L * 1024L * 1024L) {
+                throw new IOException("Quake 4 Core runtime provenance manifest is missing or unsafe.");
+            }
+            JSONObject manifest;
+            try (InputStream input = new FileInputStream(manifestFile);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (output.size() + count > 2 * 1024 * 1024) {
+                        throw new IOException("Quake 4 Core runtime manifest exceeds its size limit.");
+                    }
+                    output.write(buffer, 0, count);
+                }
+                manifest = new JSONObject(output.toString("UTF-8"));
+            }
+
+            File assetsRoot = new File(payload, "quake4-runtime/src/main/assets").getCanonicalFile();
+            if (!assetsRoot.getPath().startsWith(payload.getPath() + File.separator)
+                    || !assetsRoot.getAbsoluteFile().equals(assetsRoot)
+                    || !assetsRoot.isDirectory()) {
+                throw new IOException("Quake 4 Core engine asset directory is missing or unsafe.");
+            }
+            return new CoreRuntime(manifest, assetsRoot);
+        } catch (Exception failure) {
+            errors.add("Installed Quake 4 Core is invalid: " + safe(failure.getMessage()));
+            return null;
+        }
     }
 
     private static boolean sameInventory(JSONArray array, List<String> expected) {
@@ -138,18 +194,18 @@ public final class Quake4RuntimeStatus {
         return actual.equals(new HashSet<>(expected));
     }
 
-    private static void verifyEngineAssets(Context context, JSONObject manifest, List<String> errors) {
+    private static void verifyEngineAssets(File assetsRoot, JSONObject manifest, List<String> errors) {
         JSONArray assets = manifest.optJSONArray("engineAssets");
         JSONObject hashes = manifest.optJSONObject("engineAssetSha256");
         if (assets == null || assets.length() == 0 || hashes == null || hashes.length() != assets.length()) {
-            errors.add("Quake 4 runtime asset SHA-256 inventory is incomplete.");
+            errors.add("Quake 4 Core runtime asset SHA-256 inventory is incomplete.");
             return;
         }
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < assets.length(); i++) {
             String name = assets.optString(i, "");
             if (name.isEmpty() || !name.matches("[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")) {
-                errors.add("Quake 4 runtime asset manifest contains an unsafe path.");
+                errors.add("Quake 4 Core runtime asset manifest contains an unsafe path.");
                 continue;
             }
             boolean safe = true;
@@ -157,23 +213,27 @@ public final class Quake4RuntimeStatus {
                 if (".".equals(part) || "..".equals(part) || part.indexOf(':') >= 0) safe = false;
             }
             if (!safe || !seen.add(name)) {
-                errors.add("Quake 4 runtime asset manifest contains an unsafe or duplicate path: " + name);
+                errors.add("Quake 4 Core runtime asset manifest contains an unsafe or duplicate path: " + name);
                 continue;
             }
             String expected = hashes.optString(name, "");
             if (!expected.matches("(?i)[0-9a-f]{64}")) {
-                errors.add("Quake 4 runtime asset has no valid SHA-256: " + name);
+                errors.add("Quake 4 Core runtime asset has no valid SHA-256: " + name);
                 continue;
             }
-            try (InputStream input = context.getAssets().open(name, android.content.res.AssetManager.ACCESS_STREAMING)) {
-                String actual = sha256(input);
-                if (!expected.equalsIgnoreCase(actual)) {
-                    errors.add("Quake 4 runtime asset SHA-256 mismatch: " + name);
+            try {
+                File asset = new File(assetsRoot, name).getCanonicalFile();
+                if (!asset.getPath().startsWith(assetsRoot.getCanonicalPath() + File.separator)
+                        || !asset.getAbsoluteFile().equals(asset)
+                        || !asset.isFile() || asset.length() <= 0) {
+                    errors.add("Quake 4 Core runtime asset is missing or outside its Core payload: " + name);
                 }
             } catch (IOException failure) {
-                errors.add("Quake 4 runtime asset is missing or unreadable: " + name);
+                errors.add("Could not inspect Quake 4 Core runtime asset: " + name);
             }
         }
+        // The large baseoq4 package files receive full SHA-256 verification in
+        // Quake4PackageStorage immediately before launch, not on every UI status refresh.
     }
 
     private static void verifyNativeLibraries(Context context, JSONObject manifest, List<String> errors) {
