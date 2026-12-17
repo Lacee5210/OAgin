@@ -4,6 +4,7 @@ import android.content.Context;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.Comparator;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -94,6 +95,9 @@ public final class EngineCoreInstaller {
             if (packaged == null || packaged.length() == 0 || libraryHashes == null) {
                 throw new IOException("Core manifest has no verified native-library inventory.");
             }
+            // If present, the generic plugin contract must name a native library in this exact inventory.
+            // Legacy Core packages without oaginCorePlugin continue to use their existing APK adapters.
+            CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged);
             Map<String, File> libraryFiles = findLibraries(payload, packaged);
             Map<String, String> verifiedHashes = new LinkedHashMap<>();
             for (int i = 0; i < packaged.length(); i++) {
@@ -155,6 +159,28 @@ public final class EngineCoreInstaller {
             deleteTree(staging);
             throw failure;
         }
+    }
+
+    /** Lists all currently active, structurally readable Core installations. */
+    public static List<InstalledCore> listInstalledCores(Context context) {
+        if (context == null) return Collections.emptyList();
+        List<InstalledCore> result = new ArrayList<>();
+        try {
+            File root = new File(context.getFilesDir(), "oagin/engine-cores").getCanonicalFile();
+            File[] engines = root.listFiles();
+            if (engines == null) return Collections.emptyList();
+            for (File engineDirectory : engines) {
+                if (!engineDirectory.isDirectory() || !engineDirectory.getName().matches("[a-z0-9][a-z0-9-]{0,79}")) continue;
+                File canonical = engineDirectory.getCanonicalFile();
+                if (!canonical.getPath().startsWith(root.getPath() + File.separator)) continue;
+                InstalledCore installed = readInstalled(context, engineDirectory.getName());
+                if (installed != null) result.add(installed);
+            }
+            result.sort(Comparator.comparing(core -> core.engineId));
+        } catch (IOException ignored) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(result);
     }
 
     public static InstalledCore readInstalled(Context context, String engineId) {
