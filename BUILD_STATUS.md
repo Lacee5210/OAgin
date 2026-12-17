@@ -1,3 +1,15 @@
+## 2026-12-17 — Stable Core Host API v1 / OAgin 0.5.71 implementation in progress
+
+- User requirement: the OAgin APK must have one persistent connection layer so that future engines are discovered from the public Core repository, downloaded and launched without rebuilding the APK for every new motor.
+- Architecture: ABI v1 C interface in `core-host-sdk/include/oagin/core_plugin_api_v1.h`; APK-owned `liboagin_core_host.so`; isolated `:oaginCoreHost` Android Activity; versioned `oaginCorePlugin` descriptor embedded in the existing runtime manifest.
+- Automatic registration: the installed-Core scanner enumerates active Core installations, validates each plugin descriptor and entrypoint against the existing SHA-256-verified native inventory, and merges supported games/engine choices into `EngineRegistry` and `GameCatalog`.
+- Generic launch: the APK reads the descriptor's required data files, stages only manifest-allowed game data and mods into app-private storage, and forwards Surface, touch, keyboard, controller and Activity lifecycle events through the stable ABI.
+- Native libraries remain SHA-256/AArch64/16 KB validated. No downloaded DEX, JAR, Java Activity or remote class loader is used. Engine-specific rendering, audio and virtual-control mappings remain inside the Core plugin.
+- Legacy compatibility: existing Cores without `oaginCorePlugin` continue to use their existing APK adapters; they are not falsely auto-promoted. Each legacy engine needs a one-time migration to ABI v1. Future compatible releases are Core-only.
+- Version prepared on this branch: versionCode 79 / versionName 0.5.71. The change is not merged into main and no stable 0.5.71 Release is published yet.
+- Verification pending: complete Python regression, Android JVM/Java compile, CMake/NDK build of `liboagin_core_host.so`, APK inventory/checksum/16 KB verification, and physical-device plugin smoke test with a real Core implementation.
+- No existing native motor is selected for recompilation. This is a package-only launcher/host change; previously verified engine Release artefacts are reused.
+
 ## 2026-12-17 — OAgin 0.5.70 stable Final Release published; DOOM 3 BFG Core corrected
 
 - **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` resolves to [v0.5.70](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.70), published with `draft=false` and `prerelease=false`.
