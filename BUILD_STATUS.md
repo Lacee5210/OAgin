@@ -1,3 +1,15 @@
+## 2026-12-17 — OAgin 0.5.69: DOOM 3 BFG native engine delivered only through Core Store
+
+- Bumped the Core Store feature-branch APK identity to versionCode 77 / versionName 0.5.69.
+- Changed `doom3bfg-runtime` into an APK host-only module: its Gradle source sets explicitly exclude both `jniLibs` and `assets`. The app still includes the BFG Activity/JNI Java host and process manifest so the existing profile launcher can start the engine.
+- Added an isolated-process BFG Core loader. The `:doom3bfg` process reads the active Core pointer and installed metadata from app-private Core Store storage, verifies the runtime manifest, exact three-library inventory and SHA-256 values, and maps the libraries in the dependency order written by the transactional installer.
+- Removed Q3EJNI's APK-based `System.loadLibrary("q3eloader")` initializer. The JNI declarations are invoked only after the installed Core has been loaded successfully.
+- Reworked BFG readiness inspection to read the manifest and native libraries from `EngineCoreInstaller.readInstalled()` and the installed Core payload; it no longer searches the APK or Android `nativeLibraryDir` for BFG engine files.
+- Reversed the APK verifier contract: it still verifies the restored BFG Core artifact and checks that the BFG Java/JNI host exists, but it now fails if `libRBDoom3BFG.so`, `libq3eloader.so` or BFG provenance assets are packaged in the base APK. The shared `libc++_shared.so` may still be present when another engine requires it.
+- Updated DOOM 3 BFG Core Store, Android runtime and README documentation, plus regression tests for the Core-only packaging boundary.
+- No BFG/GZDoom/Quake 4 or other native engine builder was run or modified in this migration. The existing independent BFG Release remains a Core Store asset; any newer corrected BFG binary must be published as its own `oagin-engine-doom3bfg-<build>` Core Release and is discovered independently by the store.
+- **Validation state:** repository source changes and the APK verifier contract are updated; Python regression suite, Android host compilation, candidate APK inspection and physical-device Core install/launch/GLES/audio/input smoke tests remain pending. Do not mark BFG gameplay as device-verified.
+
 ## 2026-12-17 — OAgin 0.5.67: background runtime readiness and modular Core Store preparation
 
 - Bumped the launcher package to versionCode 75 / versionName 0.5.67. Version 0.5.66 is already published; this revision therefore receives a distinct APK release identity.
