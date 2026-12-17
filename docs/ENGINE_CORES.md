@@ -58,7 +58,7 @@ A Core update does not unload or replace libraries already mapped into the runni
 
 ## Public verified Engine Core repository migration — 2026-12-17
 
-The intended public distribution endpoint is `Lacee5210/OAgin-Engine-Cores`. This is a separate release-only repository: its root may contain only a short `README.md`, and its Releases may contain only completed, provenance-verified Core archives plus their SHA-256 sidecars. It must not contain application code, engine source trees, APKs, game data, unfinished builds or developer artifacts.
+The intended public distribution endpoint is `Lacee5210/OAgin-Core-Store`. This is a separate release-only repository: its root may contain only a short `README.md`, and its Releases may contain only completed, provenance-verified Core archives plus their SHA-256 sidecars. It must not contain application code, engine source trees, APKs, game data, unfinished builds or developer artifacts.
 
 The destination repository did not exist in the GitHub account inventory at the time this migration was prepared. Consequently the Android app's default Core source remains unchanged until the destination is created, populated, and checked through unauthenticated public reads.
 
