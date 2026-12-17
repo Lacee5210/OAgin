@@ -46,7 +46,7 @@ public final class Q3EJNI {
     public static native int Setenv(String name, String value, int overrideValue);
     public static native int AlignedStackSize(int kilobytes);
 
-    static {
-        System.loadLibrary("q3eloader");
-    }
+    // Native libraries are loaded from the installed DOOM 3 BFG Engine Core
+    // by Doom3BfgCoreLoader in the isolated :doom3bfg process. Do not use
+    // System.loadLibrary here: the Core is intentionally not bundled in the APK.
 }
