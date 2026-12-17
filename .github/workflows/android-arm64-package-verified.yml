@@ -324,7 +324,7 @@ jobs:
         run: |
           set -euo pipefail
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party \
+            app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
@@ -333,6 +333,8 @@ jobs:
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
           test -s settings.gradle
+          test -s core-host-sdk/include/oagin/core_plugin_api_v1.h
+          test -s core-host-sdk/examples/oagin-core-plugin-manifest.example.json
 
       - name: Run source syntax checks before native builds
         shell: bash
