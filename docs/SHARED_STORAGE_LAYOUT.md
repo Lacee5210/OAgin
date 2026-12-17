@@ -70,6 +70,10 @@ Only directories are created. OAgin does not download, ship, unpack or populate 
 
 When all-files access is available, the app recursively scans `OAgin/Games` with a maximum depth of 16 and up to 50,000 entries. Symbolic links are ignored and canonical paths are checked to remain inside the OAgin game library. This scan runs alongside the previously selected Storage Access Framework (SAF) folder and manually selected files.
 
+The scan is performed on a worker thread. OAgin persists a compressed metadata index in its app-private cache and reuses it on later launches and foreground resumes. It does not recursively re-read the same directories every time the app resumes. The index is invalidated when shared-storage access changes, the SAF tree or its read grant changes, or the manually selected file list changes.
+
+Files copied or deleted externally inside the same folder do not change the source URI or permission fingerprint. After changing files with a file manager, use **SCAN LIBRARY** to refresh the index. The manual scan also updates the persistent cache. The library scan does not decompress or inspect commercial archives; it uses path and filename metadata only.
+
 The shared folders are the user-facing source library, not the native engine working directory. Before starting an engine, the existing FileStager contract copies selected game data into OAgin's app-private per-game/profile staging folder. This preserves existing native adapter path assumptions and the existing profile separation.
 
 The directory names preserve important detection context:
@@ -102,3 +106,5 @@ This is an application-side Java diagnostic log. It cannot guarantee capture of 
 ## Implementation boundary
 
 The feature touches only the application Java layer, Android manifest, tests and documentation. It does not rebuild or replace any of the eleven native engine artifacts. All engines continue to receive app-private filesystem paths via their current adapters.
+
+See [Game library asynchronous indexing and persistent cache](GAME_LIBRARY_INDEX_CACHE.md) for the cache format, source invalidation and scan lifecycle.

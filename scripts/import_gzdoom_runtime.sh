@@ -218,6 +218,10 @@ p.write_text(s, encoding="utf-8")
 print("PASS: GZDoom Android host patched to use the shared OAgin FPS touch HUD.")
 PYTOUCHHUD
 
+# Install the Core-aware SDL host hooks. The imported GZDoom Activity will load
+# a verified Core from filesDir in :GzdoomGame, or retain the APK-bundled fallback.
+python3 "$ROOT/scripts/patch_gzdoom_engine_core_host.py" "$GAME_KT"
+
 if [[ -d "$JAVA_SOURCE/com/opentouchgaming/saffal" ]]; then
   copy_tree "$JAVA_SOURCE/com/opentouchgaming/saffal" "$RUNTIME/java/com/opentouchgaming/saffal"
 fi

@@ -29,7 +29,12 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('games.add(game("doom3bfg", "DOOM 3 BFG Edition"', catalog)
         self.assertIn("Doom3BfgRuntimeAdapter.initialize(getApplicationContext())", main)
         self.assertIn("import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;", main)
-        self.assertGreaterEqual(main.count("Doom3BfgRuntimeStatus runtimeStatus"), 2)
+        self.assertIn("Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();", main)
+        self.assertIn("RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);", main)
+        mods = main.split("private void renderMods()", 1)[1].split(
+            "private void addEngineCompatibilityCard", 1
+        )[0]
+        self.assertIn("if (runtimeStatus == null || !runtimeStatus.ready)", mods)
         self.assertIn("launchDoom3BfgProfile(launchGameId, launchProfileId)", main)
         self.assertIn("adapter.launch(request)", main)
         # Source manifests remain device-unverified; the package workflow promotes
@@ -39,6 +44,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             set(manifest["nativeLibrariesExpected"]),
             {"libRBDoom3BFG.so", "libq3eloader.so", "libc++_shared.so"},
         )
+
 
     def test_package_restores_q4_and_bfg_releases_without_running_native_builders(self):
         runs = json.loads(self.read(".oagin-engine-artifact-runs.json"))
@@ -196,15 +202,13 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('data["gameDataInspectorIntegrated"] = True', manifest_script)
         self.assertIn('data["androidDeviceSmokeTested"] = False', manifest_script)
         self.assertIn(
-            'if (manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
+            'if (manifest.optBoolean("commercialGameDataBundled", true))',
             status,
         )
-        self.assertNotIn(
-            'if (!manifest.optBoolean("commercialGameDataBundled", false)) blockers.add(',
-            status,
-        )
+        self.assertNotIn("context.getAssets().open", status)
         self.assertIn('("androidLaunchHostIntegrated", "touchControlsIntegrated",', verifier)
         self.assertIn('manifest.get("commercialGameDataBundled") is not False', verifier)
+
 
     def test_bfg_native_signal_handler_is_enabled_and_backtrace_arguments_are_labelled(self):
         activity = self.read(
@@ -266,14 +270,44 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("Lcom/oagin/doom3bfg/runtime/sdl/SDLActivity;", verifier)
         self.assertIn('descriptor.startswith("Lcom/n0n3m4/q3e/")', verifier)
 
-    def test_bfg_apk_verifier_requires_extracted_native_libraries(self):
+    def test_bfg_apk_verifier_requires_host_but_rejects_bundled_engine_libraries(self):
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         module = self.read("doom3bfg-runtime/build.gradle")
         self.assertIn("--require-doom3bfg", verifier)
-        self.assertIn("DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES", verifier)
-        self.assertIn("zipfile.ZIP_DEFLATED", verifier)
-        self.assertRegex(module, r"useLegacyPackaging\s*(?:=\s*)?true")
+        self.assertIn("DOOM3BFG_CORE_ONLY_LIBRARIES", verifier)
+        self.assertIn('"libRBDoom3BFG.so"', verifier)
+        self.assertIn('"libq3eloader.so"', verifier)
+        self.assertIn('"lib/arm64-v8a/" + library for library in DOOM3BFG_CORE_ONLY_LIBRARIES', verifier)
+        self.assertIn("name in forbidden_bfg_native", verifier)
+        self.assertIn('name.startswith("assets/doom3bfg/")', verifier)
+        self.assertIn("verify_doom3bfg_dex_hierarchy(dex_blobs)", verifier)
+        self.assertIn("assets.srcDirs = []", module)
+        self.assertIn("jniLibs.srcDirs = []", module)
+        self.assertNotIn("useLegacyPackaging", module)
 
+    def test_bfg_native_core_is_loaded_only_from_private_core_store_storage(self):
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        loader = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgCoreLoader.java"
+        )
+        jni = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3EJNI.java"
+        )
+        status = self.read(
+            "app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeStatus.java"
+        )
+        self.assertIn("Doom3BfgCoreLoader.load(this)", activity)
+        self.assertIn("engineCore.engineLibrary", activity)
+        self.assertIn("engineCore.nativeLibraryDirectory.getAbsolutePath()", activity)
+        self.assertIn("active-core.json", loader)
+        self.assertIn("installed-core.json", loader)
+        self.assertIn('System.load(library.getAbsolutePath())', loader)
+        self.assertIn("EngineCoreInstaller.readInstalled", status)
+        self.assertNotIn("context.getAssets().open", status)
+        self.assertNotIn("ZipFile", status)
+        self.assertNotIn('System.loadLibrary("q3eloader")', jni)
 
     def test_bfg_command_line_supplies_q3e_program_name_before_startup_cvars(self):
         activity = self.read(

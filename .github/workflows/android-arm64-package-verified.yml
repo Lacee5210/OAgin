@@ -2,8 +2,14 @@ name: OAgin Android ARM64 — package verified runtimes
 
 on:
   workflow_dispatch:
+    inputs:
+      package_verified_engines_only:
+        description: "Build this launcher revision using the last verified engine releases; do not start or replace a native engine build."
+        required: false
+        default: false
+        type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache]
     paths:
       - '.oagin-engine-artifact-runs.json'
       - '.github/workflows/android-arm64-package-verified.yml'
@@ -50,6 +56,7 @@ jobs:
     runs-on: [self-hosted, Linux, X64]
     env:
       GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' }}
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
@@ -91,7 +98,16 @@ jobs:
               if separator:
                   marker[key.strip()] = value.strip()
           marker_engine = marker.get("engine", "")
-          if marker_engine != "package":
+          package_verified_only = os.environ.get("PACKAGE_VERIFIED_ENGINES_ONLY", "false").lower() == "true"
+          branch_app_only = (
+              os.environ.get("GITHUB_EVENT_NAME") == "push"
+              and os.environ.get("GITHUB_REF") == "refs/heads/feature/modular-engine-cores-library-scan-cache"
+          )
+          if package_verified_only and not (
+              os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or branch_app_only
+          ):
+              raise SystemExit("App-only packaging is accepted only for manual dispatch or the dedicated OAgin feature branch.")
+          if marker_engine != "package" and not package_verified_only:
               print(
                   "Package deferred: isolated engine request is still active "
                   f"(engine={marker_engine or 'unspecified'}). Update the artifact manifest "
@@ -101,6 +117,12 @@ jobs:
               print("ready=false")
               print("runs={}")
               sys.exit(0)
+          if package_verified_only:
+              print(
+                  "App-only package requested: using the last independently verified "
+                  "engine Releases. No native engine build is started or replaced.",
+                  file=sys.stderr,
+              )
           engines = {
               "chocolate-doom": "chocolate_doom",
               "uhexen2": "uhexen2",
@@ -634,6 +656,21 @@ jobs:
               output.write(f"apk_name={apk_name}\n")
           print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
           PY
+
+      # The modular Core feature stays in a draft PR. Publish a unique, non-latest
+      # prerelease so the verified APK can be downloaded without changing stable main.
+      - name: Publish modular Core Store APK as a non-latest candidate
+        if: github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-modular-cores-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.67 Modular Core Store + Library cache candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
 
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.

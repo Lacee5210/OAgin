@@ -1,3 +1,13 @@
+## 2026-12-17 — Public repository and modular Core Store release candidate
+
+- Confirmed by the unauthenticated GitHub repository API that `Lacee5210/OAgin` is public. Its existing Core Releases and archive/checksum assets are anonymously readable.
+- The Core Store defaults to `Lacee5210/OAgin`; no maintainer token is embedded in the APK and public Core discovery uses no user token.
+- The latest completed Core Release for each currently supported downloadable engine is already in this repository: GZDoom `49753493713`, Quake 4 `49219816681`, DOOM 3 BFG `49367346653`, OpenJK `49140667702`, FTEQW `49090407738`. All are published non-draft Releases with their archive and SHA-256 sidecar. Older versions remain available as rollback history.
+- Package-only candidate workflow `#681` completed successfully: clean-source regression suite, twelve restored isolated ARM64 engine artefacts, 13-engine native manifest matrix, native SHA-256 inventory, APK archive checks and 16 KB ELF alignment all passed. It published a non-latest prerelease candidate; the main-only stable Release step was correctly skipped on the feature branch.
+- DOOM 3 BFG's Java/JNI host remains in the APK while `libRBDoom3BFG.so` and `libq3eloader.so` are Core-only. The main-branch embedded GLES shader regeneration and source-verification fixes are retained in this merge; the previously released BFG Core remains the latest completed BFG artefact until a newer isolated BFG build is published.
+- The feature changes are being merged with current main while retaining main's 2026-12-17 BFG shader-source corrections and Quake 4 SDL3 host sources. No native engine build is triggered by this merge.
+- **Release gate:** package the merged main commit and publish `v0.5.69` as a stable, non-prerelease latest release only after the clean-source tests, Gradle build, APK contents, native manifests and 16 KB checks pass.
+
 # OAgin 0.5.66 — DOOM 3 BFG correction and NFS MW ARM64 build preparation
 
 > **Candidate:** versionCode 74 / versionName 0.5.66 (package-only BFG launcher correction; target-device verification pending).

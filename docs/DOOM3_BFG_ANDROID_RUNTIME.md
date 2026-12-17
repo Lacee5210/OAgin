@@ -2,6 +2,15 @@
 
 ## Status
 
+## Core Store distribution boundary — 2026-12-17
+
+The DOOM 3 BFG ARM64 engine is distributed only as the `doom3bfg` Engine Core through OAgin's existing CORES tab. The base APK retains the Java Activity/JNI host and touch/input integration, but its BFG module contributes no `jniLibs` or `assets`. In particular, `libRBDoom3BFG.so`, `libq3eloader.so` and the BFG native provenance manifest must not appear in the APK.
+
+The Core Store installs the versioned Core under app-private `files/oagin/engine-cores/doom3bfg/` storage. The separate `:doom3bfg` process validates the active Core metadata and native SHA-256 inventory, loads the packaged libraries in dependency order, and only then initializes Q3E JNI. The Q3EJNI Java declaration intentionally has no `System.loadLibrary()` static initializer; the engine is not shipped with the launcher.
+
+When no valid BFG Core is installed, OAgin must keep the game launch disabled and direct the user to the CORES tab. User-provided commercial game data continues to be staged separately into the profile's private `base/` directory and is never part of a Core archive. Native packaging success is not physical-device gameplay validation.
+
+
 ## 0.5.67 BFG-only shader resource correction — regenerate the embedded GLES programs
 
 The 2026-12-17 OAgin 0.5.66 device log confirms that game-data staging, JNI initialization, the native thread and GLES 3.0 context all succeed. Startup then fails while linking `builtin/lighting/ambient_lightgrid_IBL`: the GLES compiler reports `0:162: S0001: Type mismatch in arithmetic operation between 'float' and 'int'`, followed by the missing-fragment-shader error and SIGABRT/status=6.

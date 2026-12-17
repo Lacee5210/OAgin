@@ -37,10 +37,11 @@ public final class Quake4Activity extends SDLActivity {
             File logs = new File(user, "logs");
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
-            File contentRoot = Quake4PackageStorage.extract(getAssets(), getFilesDir());
-            Os.setenv("OPENQ4_SAVE_ROOT", user.getAbsolutePath(), true);
-            Os.setenv("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir, true);
-            Os.setenv("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath(), true);
+            // The redistributable overlay is read from the installed Quake 4 Core; no APK asset copy remains.
+            File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+            setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
+            setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir);
+            setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());
             return new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
                     "+set", "fs_savepath", user.getAbsolutePath(),
@@ -55,8 +56,16 @@ public final class Quake4Activity extends SDLActivity {
                     "+set", "logFile", "2",
                     "+set", "logFileName", "logs/openq4.log"
             };
-        } catch (IOException | ErrnoException failure) {
+        } catch (IOException failure) {
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
+        }
+    }
+
+    private static void setEnvironmentVariable(String name, String value) throws IOException {
+        try {
+            Os.setenv(name, value, true);
+        } catch (ErrnoException failure) {
+            throw new IOException("Could not set Quake 4 environment variable: " + name, failure);
         }
     }
 

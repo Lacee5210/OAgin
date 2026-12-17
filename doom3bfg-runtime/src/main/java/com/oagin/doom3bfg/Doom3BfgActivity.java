@@ -40,6 +40,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     private Q3ECallbackObj callbacks;
     private File gameRoot;
     private File userRoot;
+    private Doom3BfgCoreLoader.LoadedCore engineCore;
     private Surface latestSurface;
     private boolean nativeInitialized;
     private boolean nativeThreadStarted;
@@ -81,6 +82,17 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
         Q3E.activity = this;
+        try {
+            // Load the installed Core in this isolated process before Q3EJNI is initialized.
+            engineCore = Doom3BfgCoreLoader.load(this);
+            BfgDiagnostics.info(this, "BFG_CORE_LOADED", "version=" + engineCore.version
+                    + " engine=" + engineCore.engineLibrary.getAbsolutePath()
+                    + " nativeDir=" + engineCore.nativeLibraryDirectory.getAbsolutePath());
+        } catch (Exception error) {
+            BfgDiagnostics.error(this, "BFG_CORE_LOAD_FAILED", "install the DOOM 3 BFG Core from the CORES tab", error);
+            fail("DOOM 3 BFG Engine Core is not installed or failed verification. Install/update it from the CORES tab.");
+            return;
+        }
         BfgDiagnostics.info(this, "BFG_Q3E_ACTIVITY_BOUND", "activity=" + getClass().getName());
         layout = new FrameLayout(this);
         layout.setBackgroundColor(Color.BLACK);
@@ -211,10 +223,16 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         BfgDiagnostics.info(this, "BFG_NATIVE_START_REQUESTED", "width=" + width + " height=" + height);
         try {
             ensureUserFolders();
-            File engine = new File(getApplicationInfo().nativeLibraryDir, "libRBDoom3BFG.so");
-            if (!engine.isFile() || !engine.canRead()) throw new IllegalStateException("libRBDoom3BFG.so is missing from this APK.");
+            File engine = engineCore == null ? null : engineCore.engineLibrary;
+            File nativeDirectory = engineCore == null ? null : engineCore.nativeLibraryDirectory;
+            if (engine == null || !engine.isFile() || !engine.canRead()
+                    || nativeDirectory == null || !nativeDirectory.isDirectory()) {
+                throw new IllegalStateException("The verified DOOM 3 BFG Engine Core library directory is unavailable.");
+            }
             BfgDiagnostics.info(this, "BFG_NATIVE_LIBRARY_CHECK", "path=" + engine.getAbsolutePath()
-                    + " exists=" + engine.isFile() + " readable=" + engine.canRead() + " bytes=" + engine.length());
+                    + " exists=" + engine.isFile() + " readable=" + engine.canRead() + " bytes=" + engine.length()
+                    + " coreVersion=" + engineCore.version
+                    + " nativeDir=" + nativeDirectory.getAbsolutePath());
             String command = commandLine();
             int refreshRate = 60;
             try {
@@ -224,7 +242,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                     + " engine=" + engine.getAbsolutePath() + " base=" + new File(gameRoot, "base").getAbsolutePath()
                     + " refreshRate=" + refreshRate + " signalHandler=" + SIGNAL_HANDLER_BACKTRACE);
             boolean ready = Q3EJNI.init(
-                    engine.getAbsolutePath(), getApplicationInfo().nativeLibraryDir,
+                    engine.getAbsolutePath(), nativeDirectory.getAbsolutePath(),
                     width, height, gameRoot.getAbsolutePath(), "base", command,
                     latestSurface, 0x8888, 24, 0, 0x00030000,
                     true, SIGNAL_HANDLER_BACKTRACE, false, refreshRate, userRoot.getAbsolutePath(),

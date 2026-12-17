@@ -54,7 +54,7 @@ Before launch, OAgin copies all 22 required archives and all discovered optional
 
 The primary data file is q4base/pak001.pk4. The launch plan checks the canonical paths, file readability and ZIP/PK4 central directories for all staged archives, rejects unsafe archive entry names, and refuses partial or duplicate package sets. A hard limit of 128 q4base PK4 archives prevents unbounded input. Saves, configuration and logs are stored separately under the profile's user-data directory. The native log path is user-data/logs/openq4.log.
 
-The upstream redistributable runtime overlay (`baseoq4`) and upstream license notices are packaged separately from commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. On first launch the runtime extracts the overlay to app-private storage and re-verifies every file; corrupted or missing files are repaired from the packaged asset copy.
+The upstream redistributable runtime overlay (`baseoq4`) and upstream license notices are packaged separately from commercial retail data. Its deterministic package manifest records SHA-256 and size for every file. The overlay is distributed inside the independently versioned Quake 4 Engine Core, not in the base APK. The runtime reads the files directly from the installed Core payload and verifies every file against the package manifest before launch; it does not extract or duplicate the overlay into another private directory.
 
 For OAgin 0.5.60, the dedicated Quake 4 engine Release bundle (native libraries, the redistributable overlay, package manifests, attribution and relocated Java host) is 769,058,152 bytes. The resulting combined APK is 1,004,612,363 bytes. The overlay contributes substantially to the large APK size; it is not the commercial retail `q4base/*.pk4` data, which remains user-provided and is staged by the app from the user's installation. The published 0.5.60 asset is available at https://github.com/Lacee5210/OAgin/releases/tag/v0.5.60.
 
@@ -101,3 +101,36 @@ Until the corrected 0.5.50 package passes CI and the target-device renderer/game
 The OAgin 0.5.51 candidate uses the same successful Quake 4 native bundle from isolated run [49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681). The package workflow also restores the separately verified DOOM 3 BFG native bundle from run [49277208672](https://github.com/Lacee5210/OAgin/actions/runs/49277208672). Neither engine is recompiled during APK assembly.
 
 Quake 4 retains its dedicated SDL3 Activity, Java/JNI namespace, isolated `:quake4` process, retail-data staging and existing launch adapter. The BFG module is included only as a native library bundle; the Q3E Activity/JNI host, data staging and BFG launcher adapter remain future work. The package is a prerelease candidate and does not replace the stable APK until all combined package checks pass.
+
+
+## Quake 4 SDL3 Android host source in the OAgin repository — 2026-12-16
+
+The 12 Android Java host classes from the pinned SDL3 3.4.18 release are now present under
+`quake4-runtime/src/main/java/com/oagin/quake4/sdl/` so Gradle/JVM unit-test compilation does
+not depend on a preceding download of the 769 MB Quake 4 native Release archive.
+
+- SDL source: `libsdl-org/SDL`, ref `release-3.4.18`.
+- SDL zlib license: `third_party/licenses/SDL3-3.4.18-LICENSE.txt`.
+- All Java packages and source references are relocated to `com.oagin.quake4.sdl`.
+- The matching native SDL3 JNI prefix remains `com_oagin_quake4_sdl`.
+- The independent Quake 4 native Release continues to contain its own source hash and the same relocated Java host. During normal APK packaging, `download_engine_release_artifact.py quake4 <run-id>` restores the verified Java source alongside the seven native libraries and overlay; no Quake 4 native compiler is invoked during this restore.
+
+This is a Java host source availability/verification correction only. It does not rebuild Quake 4, alter its seven existing native libraries, modify its launch adapter, or change any other engine artifact.
+
+
+## Quake 4 redistributable assets moved to Engine Core — 2026-12-17
+
+The Quake 4 Engine Core already contains the \`baseoq4\` overlay, its package version/manifest files, upstream licenses, SDL3 Java host and seven ARM64 native libraries. The base APK no longer needs the \`baseoq4\` files, the Quake 4 provenance asset or the openQ4 package manifest/version assets.
+
+The Quake 4 Gradle module now retains its Java source and native-library source sets but sets its Android asset source set to empty. This removes the redistributable overlay from APK assembly while keeping the existing SDL3 host and the seven native libraries available under Android's \`nativeLibraryDir\`. Those libraries remain in the APK in this phase because openQ4 loads the GLES renderer and SP/MP game modules by filesystem path from that directory.
+
+At launch, \`Quake4PackageStorage.verifyInstalledCoreContent()\` resolves \`files/oagin/engine-cores/quake4/<build>/payload/quake4-runtime/src/main/assets\` from the active Core pointer. It validates the installed Core metadata, the exact runtime-manifest path, the overlay revision hash, the package-manifest SHA-256, the runtime asset hashes for the package metadata and every required \`baseoq4\` file, each file size, and canonical path containment. The resulting asset root is passed to \`OPENQ4_CONTENT_ROOT\`. No APK asset extraction or second 700+ MB overlay copy is performed.
+
+The app-level Quake 4 runtime status now blocks launch until a Quake 4 Core is installed and reads the provenance/asset inventory from that Core. It checks that required Core assets exist without hashing the entire overlay during every UI status refresh; the full overlay hashes are checked again by the runtime host immediately before openQ4 starts. APK verification still checks the restored Core source files against their provenance hashes and explicitly fails if \`assets/baseoq4/\`, \`assets/quake4/\`, or the openQ4 package manifest/version files are present in the APK.
+
+This is a package-only change. The existing independent Quake 4 ARM64 Release artifact is restored and reused; Quake 4 and all other native engines are not rebuilt. The new path is not considered device-tested until the next candidate is installed on the target Android device and a Quake 4 launch is confirmed. The expected APK reduction is dominated by the removed redistributable overlay (over 700 MB in the previous package layout); the exact new APK size must be taken from the successful package output rather than estimated.
+
+
+## Quake 4 host environment error handling — 2026-12-17
+
+The first 0.5.68 package attempt (workflow 50002972424) restored and validated all twelve independent ARM64 engine artifacts, then failed during Java compilation of `quake4-runtime`. Android's `Os.setenv()` declares the checked `ErrnoException`; the Quake 4 Activity had not handled it at its three environment-variable assignments. The host now routes those assignments through one helper that converts `ErrnoException` to an `IOException`, which is already handled by the launch preparation failure path. Environment setup failures therefore remain fail-closed instead of being ignored. A source-level regression test covers the three assignments and exception conversion. This fix changes only the Java host/package source; it does not rebuild or modify any native engine artifact. The corrected candidate still requires a successful package workflow, APK verification and target-device testing.

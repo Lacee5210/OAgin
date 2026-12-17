@@ -74,6 +74,12 @@ import com.oagin.app.mods.ModRepository;
 import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
+import com.oagin.app.storage.GameLibraryCache;
+import com.oagin.app.cores.CoreRelease;
+import com.oagin.app.cores.EngineCoreInstaller;
+import com.oagin.app.cores.EngineCoreLoader;
+import com.oagin.app.cores.GitHubCoreRepository;
+import com.oagin.app.cores.GitHubTokenStore;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
 
@@ -132,7 +138,31 @@ public class MainActivity extends Activity {
     private int scannedRegularFileCount;
     private int scannedDirectoryCount;
     private int manualFileCount;
+    private long libraryScannedAt;
+    private String librarySourceKey;
+    private boolean libraryScanInProgress;
+    private boolean libraryCacheLoaded;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService coreExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService runtimeStatusExecutor = Executors.newSingleThreadExecutor();
+    private final Map<String, RuntimeUiStatus> engineRuntimeStatusCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile boolean runtimeStatusScanInProgress;
+    private volatile boolean runtimeStatusesLoaded;
+
+    private static final class RuntimeUiStatus {
+        final boolean ready;
+        final String summary;
+        RuntimeUiStatus(boolean ready, String summary) {
+            this.ready = ready;
+            this.summary = summary == null ? "No runtime summary is available." : summary;
+        }
+    }
+    private List<CoreRelease> coreReleases = new ArrayList<>();
+    private boolean coreCatalogLoading;
+    private boolean coreCatalogChecked;
+    private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
+    private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
     private StorageRepository storage;
@@ -172,6 +202,8 @@ public class MainActivity extends Activity {
         mods = new ModRepository(this);
         buildShell();
         promptForOaginSharedStorageAccess();
+        loadCachedLibraryOrScan(false, false);
+        requestRuntimeStatusRefresh(false);
     }
 
     @Override protected void onResume() {
@@ -199,9 +231,10 @@ public class MainActivity extends Activity {
                 OAginLogger.error("SHARED_STORAGE_SETUP_FAILED", failure.getMessage(), failure);
             }
         }
-        // Re-scan on return to the foreground so files copied with a file manager
-        // while OAgin was paused are detected without requiring a USB connection.
-        if (storage != null) refreshLibrary(false);
+        // Reuse the saved index. A full disk/SAF traversal is started only when
+        // the source permissions or selected folders changed; external file copies
+        // can be picked up with the explicit SCAN LIBRARY action.
+        ensureLibraryCacheCurrent();
     }
 
     private void promptForOaginSharedStorageAccess() {
@@ -295,6 +328,7 @@ public class MainActivity extends Activity {
         nav.setGravity(Gravity.CENTER);
         nav.setPadding(0, dp(8), 0, dp(4));
         nav.addView(navButton("LIBRARY", "library"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.addView(navButton("CORES", "cores"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("MODS", "mods"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("SETTINGS", "settings"), new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(nav);
@@ -317,6 +351,7 @@ public class MainActivity extends Activity {
         if (content == null) return;
         content.removeAllViews();
         if ("mods".equals(currentTab)) renderMods();
+        else if ("cores".equals(currentTab)) renderCores();
         else if ("settings".equals(currentTab)) renderSettings();
         else renderLibrary();
         refreshNavColors();
@@ -329,7 +364,8 @@ public class MainActivity extends Activity {
             LinearLayout row = (LinearLayout) nav;
             for (int i = 0; i < row.getChildCount(); i++) {
                 Button b = (Button) row.getChildAt(i);
-                String tab = i == 0 ? "library" : (i == 1 ? "mods" : "settings");
+                String[] tabs = {"library", "cores", "mods", "settings"};
+                String tab = tabs[Math.min(i, tabs.length - 1)];
                 b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
             }
         }
@@ -404,6 +440,11 @@ public class MainActivity extends Activity {
         }
         int folderDetailsColor = sharedGamesScanFailed || (!sharedGamesAccess && libraryScanError != null)
                 ? RED : MUTED;
+        if (libraryScanInProgress) {
+            folderDetails += " · OAgin is indexing in the background; the interface remains available.";
+        } else if (libraryScannedAt > 0) {
+            folderDetails += " · cached index; use SCAN LIBRARY after adding files externally.";
+        }
         status.addView(text(folderDetails, 12, folderDetailsColor, false));
         if (libraryDetectionWarning != null && !libraryDetectionWarning.isEmpty()) {
             TextView detectionWarning = text(libraryDetectionWarning, 10, ORANGE, false);
@@ -411,7 +452,8 @@ public class MainActivity extends Activity {
             warningLp.topMargin = dp(5);
             status.addView(detectionWarning, warningLp);
         }
-        Button scan = button("SCAN LIBRARY", false);
+        Button scan = button(libraryScanInProgress ? "SCANNING IN BACKGROUND…" : "SCAN LIBRARY", false);
+        scan.setEnabled(!libraryScanInProgress);
         scan.setOnClickListener(v -> refreshLibrary(true));
         LinearLayout.LayoutParams scanLp = new LinearLayout.LayoutParams(-1, dp(42));
         scanLp.topMargin = dp(10);
@@ -441,12 +483,16 @@ public class MainActivity extends Activity {
             row.addView(badge);
             item.addView(row);
             boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+            RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
             String runtimeLabel = !engineSupportsGame
                     ? "Catalogued only · this game mode has no integrated Android launch target"
-                    : (engine.isRuntimeBundled()
+                    : (runtimeUiStatus == null
+                    ? "Checking Android runtime in the background…"
+                    : (runtimeUiStatus.ready
                     ? "Native package verified · first device launch test not yet confirmed"
-                    : (engine instanceof EngineDescriptor ? "Catalogued only · Android runtime not integrated"
-                    : "Engine adapter integrated · ARM64 runtime verification pending"));
+                    : (engine instanceof EngineDescriptor
+                    ? "Catalogued only · Android runtime not integrated"
+                    : "Runtime not ready · " + runtimeUiStatus.summary)));
             TextView runtime = text(runtimeLabel, 11, MUTED, false);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
@@ -571,8 +617,8 @@ public class MainActivity extends Activity {
         addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
         if (profileEngine instanceof YamagiRuntimeAdapter) {
-            YamagiRuntimeStatus runtimeStatus = ((YamagiRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -582,12 +628,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Yamagi Quake II ARM64 GLES3 runtime passed native checks. Quake II PAK files are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Yamagi Quake II runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Yamagi Quake II runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
         } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
-            Ioquake3RuntimeStatus runtimeStatus = ((Ioquake3RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -597,12 +643,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("ioquake3 ARM64 GLES2 runtime passed native checks. Quake III PK3 archives and QVMs are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("ioquake3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("ioquake3 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Quake4RuntimeAdapter) {
-            Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
                 Button singlePlayer = button("SINGLE PLAYER", true);
@@ -617,12 +663,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(multiplayer, multiLp);
                 profileCard.addView(text("openQ4 ARM64 GLES3 runtime. The complete 22-archive retail q4base set is staged privately; SP and MP use separate game modes.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Quake 4 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Quake 4 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
-            Doom3BfgRuntimeStatus runtimeStatus = ((Doom3BfgRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -632,12 +678,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("RBDoom3BFG 1.4.0 ARM64 GLES3 runtime is packaged. The complete BFG base/ directory is staged into the private game profile.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("Single-player/offline only. Original DOOM 3 PK4 files are not compatible; provide a complete BFG Edition installation.", 10, MUTED, false));
         } else if (profileEngine instanceof Dhewm3RuntimeAdapter) {
-            Dhewm3RuntimeStatus runtimeStatus = ((Dhewm3RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -647,12 +693,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("dhewm3 offline ARM64 runtime passed native checks. The complete PK4 set is staged privately; multiplayer and external mods are disabled.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("dhewm3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("dhewm3 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("This build is single-player/offline only. Network transport is compiled out due to upstream multiplayer security concerns.", 10, MUTED, false));
         } else if (profileEngine instanceof QuakeSpasmRuntimeAdapter) {
-            QuakeSpasmRuntimeStatus runtimeStatus = ((QuakeSpasmRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -662,12 +708,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("QuakeSpasm ARM64 and GL4ES runtime passed native checks. Quake PAK files are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("QuakeSpasm runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("QuakeSpasm runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until QuakeSpasm's Android mod search-path handling is verified.", 10, MUTED, false));
         } else if (profileEngine instanceof GzdoomRuntimeAdapter) {
-            GzdoomRuntimeStatus runtimeStatus = ((GzdoomRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -677,11 +723,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("GZDoom ARM64 runtime passed the package checks. The game will start in a separate SDL process.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("GZDoom runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "missing runtime components" : runtimeStatus.blockers.get(0)), 10, RED, false));
+                profileCard.addView(text("GZDoom runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof FteqwRuntimeAdapter) {
-            FteqwRuntimeStatus runtimeStatus = ((FteqwRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -691,11 +737,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("FTEQW ARM64 runtime passed package checks. Original game archives are staged privately before the native Activity starts.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("FTEQW runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "native runtime has not been built and verified" : runtimeStatus.blockers.get(0)), 10, RED, false));
+                profileCard.addView(text("FTEQW runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof Xash3dRuntimeAdapter) {
-            Xash3dRuntimeStatus runtimeStatus = ((Xash3dRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -705,11 +751,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Xash3D ARM64 runtime passed package checks. GoldSrc game folders are staged privately before the SDL Activity starts.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Xash3D runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("Xash3D runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof OpenJkRuntimeAdapter) {
-            OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -719,11 +765,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("OpenJK ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("OpenJK runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("OpenJK runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
-            ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -733,11 +779,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Chocolate Doom ARM64 runtime passed its provenance and native-library checks. The selected IWAD and add-ons are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Chocolate Doom runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("Chocolate Doom runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof UHexen2RuntimeAdapter) {
-            UHexen2RuntimeStatus runtimeStatus = ((UHexen2RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -747,11 +793,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("uHexen2 ARM64 runtime passed its native package checks. Hexen II PAKs are validated and copied to the profile data directory.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("uHexen2 runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("uHexen2 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
-            SeriousSamRuntimeStatus runtimeStatus = ((SeriousSamRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -761,7 +807,7 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Serious Sam ARM64 runtime passed its native checks. All eight GRO packages are validated and staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Serious Sam runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Serious Sam runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
         }
         Button exportProfile = button("EXPORT PORTABLE PROFILE", false);
@@ -847,7 +893,10 @@ public class MainActivity extends Activity {
         }
 
         GameDetectionResult gameData = detectionResults.get(game.id);
-        LaunchReadinessAnalyzer.Report report = LaunchReadinessAnalyzer.analyze(game, engine, gameData, items);
+        RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
+        boolean runtimeAvailable = engine != null && runtimeUiStatus != null && runtimeUiStatus.ready;
+        LaunchReadinessAnalyzer.Report report = LaunchReadinessAnalyzer.analyze(
+                game, engine, gameData, items, runtimeAvailable);
         int headlineColor = report.canLaunch() ? GREEN : RED;
         status.addView(text(report.headline(), 13, headlineColor, true));
         status.addView(text("Game data signature: " + (gameData == null ? "not scanned" : gameData.status.name())
@@ -2458,6 +2507,231 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    private void renderCores() {
+        addTitle("Engine Cores", "Download and update each ARM64 engine independently, without rebuilding the OAgin application.");
+        LinearLayout connection = card();
+        connection.addView(text("CORE REPOSITORY", 11, ORANGE, true));
+        android.content.SharedPreferences preferences = getSharedPreferences("oagin_core_store", MODE_PRIVATE);
+        String savedRepository = preferences.getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
+
+        EditText repositoryInput = new EditText(this);
+        repositoryInput.setSingleLine(true);
+        repositoryInput.setText(savedRepository);
+        repositoryInput.setHint("owner/repository");
+        repositoryInput.setTextColor(TEXT);
+        repositoryInput.setHintTextColor(MUTED);
+        repositoryInput.setTextSize(13);
+        connection.addView(repositoryInput, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        EditText tokenInput = new EditText(this);
+        tokenInput.setSingleLine(true);
+        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenInput.setHint("GitHub read-only token (private repo only)");
+        tokenInput.setTextColor(TEXT);
+        tokenInput.setHintTextColor(MUTED);
+        tokenInput.setTextSize(13);
+        connection.addView(tokenInput, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        boolean tokenSaved = GitHubTokenStore.hasSaved(this);
+        connection.addView(text(tokenSaved
+                ? "GitHub access token: saved securely in Android Keystore."
+                : "No GitHub token saved. Public repositories work without one; private OAgin releases need a read-only token.",
+                10, tokenSaved ? GREEN : MUTED, false));
+
+        LinearLayout credentialActions = new LinearLayout(this);
+        credentialActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button saveRepository = button("SAVE SOURCE", false);
+        saveRepository.setOnClickListener(v -> {
+            String value = repositoryInput.getText().toString().trim();
+            try {
+                String validated = GitHubCoreRepository.validateRepository(value);
+                preferences.edit().putString("repository", validated).apply();
+                coreStoreMessage = "Core repository saved: " + validated;
+                toast("Core repository saved.");
+                renderTab();
+            } catch (IOException failure) {
+                toast(safeError(failure.getMessage()));
+            }
+        });
+        credentialActions.addView(saveRepository, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button saveToken = button("SAVE TOKEN", false);
+        saveToken.setOnClickListener(v -> {
+            String value = tokenInput.getText().toString();
+            try {
+                if (value.trim().isEmpty()) throw new IllegalArgumentException("Paste a read-only GitHub token first.");
+                GitHubTokenStore.save(this, value);
+                tokenInput.setText("");
+                coreStoreMessage = "GitHub token encrypted and saved in Android Keystore.";
+                toast("GitHub token saved securely.");
+                renderTab();
+            } catch (Exception failure) {
+                toast(safeError(failure.getMessage()));
+            }
+        });
+        LinearLayout.LayoutParams tokenLp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        tokenLp.leftMargin = dp(8);
+        credentialActions.addView(saveToken, tokenLp);
+        connection.addView(credentialActions);
+
+        Button removeToken = button("REMOVE SAVED TOKEN", false);
+        removeToken.setOnClickListener(v -> {
+            GitHubTokenStore.clear(this);
+            coreStoreMessage = "Saved GitHub token removed.";
+            toast("GitHub token removed.");
+            renderTab();
+        });
+        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(-1, dp(40));
+        removeLp.topMargin = dp(6);
+        connection.addView(removeToken, removeLp);
+
+        Button check = button(coreCatalogLoading ? "CHECKING CORE RELEASES…" : "CHECK FOR CORE UPDATES", true);
+        check.setEnabled(!coreCatalogLoading);
+        check.setOnClickListener(v -> checkForCoreUpdates(repositoryInput.getText().toString()));
+        LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(-1, dp(44));
+        checkLp.topMargin = dp(10);
+        connection.addView(check, checkLp);
+
+        LinearLayout.LayoutParams connectionLp = new LinearLayout.LayoutParams(-1, -2);
+        connectionLp.topMargin = dp(8);
+        content.addView(connection, connectionLp);
+
+        LinearLayout status = card();
+        status.addView(text(coreStoreMessage, 12,
+                coreCatalogLoading ? ORANGE : (coreCatalogChecked ? GREEN : MUTED), false));
+        status.addView(text("A Core archive is downloaded to OAgin's private app storage, SHA-256 checked, safely extracted and activated atomically. Updating a Core keeps the previous version until the replacement passes verification.",
+                11, MUTED, false));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(-1, -2);
+        statusLp.topMargin = dp(8);
+        content.addView(status, statusLp);
+
+        addSectionLabel("AVAILABLE ARM64 CORES");
+        if (coreReleases.isEmpty()) {
+            content.addView(text(coreCatalogChecked
+                    ? "No independently published Core releases were found in this repository."
+                    : "Check the Core repository to discover motor packages. The native engine archives are published independently from the main APK.",
+                    12, MUTED, false));
+        }
+        for (CoreRelease release : coreReleases) {
+            EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
+            boolean current = installed != null && installed.buildNumber >= release.buildNumber;
+            boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
+            LinearLayout item = card();
+            LinearLayout top = new LinearLayout(this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout heading = new LinearLayout(this);
+            heading.setOrientation(LinearLayout.VERTICAL);
+            heading.addView(text(release.displayName(), 16, TEXT, true));
+            heading.addView(text("Build #" + release.buildNumber + "  ·  "
+                    + String.format(java.util.Locale.ROOT, "%.1f MB", release.archiveSizeBytes / 1048576.0),
+                    11, MUTED, false));
+            top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+            top.addView(text(current ? "INSTALLED" : (installed == null ? "AVAILABLE" : "UPDATE"),
+                    10, current ? GREEN : ORANGE, true));
+            item.addView(top);
+
+            if (installed != null) {
+                item.addView(text("Installed build #" + installed.buildNumber
+                        + (loaded ? " · loaded in this process" : "")
+                        + (current ? "" : " · update available"), 11, MUTED, false));
+            }
+            String installMessage = coreInstallMessages.get(release.engineId);
+            if (installMessage != null && !installMessage.isEmpty()) {
+                TextView progress = text(installMessage, 10, ORANGE, false);
+                LinearLayout.LayoutParams progressLp = new LinearLayout.LayoutParams(-1, -2);
+                progressLp.topMargin = dp(5);
+                item.addView(progress, progressLp);
+            }
+            Button install = button(current ? "CORE UP TO DATE" : (installed == null ? "DOWNLOAD CORE" : "UPDATE CORE"), !current);
+            install.setEnabled(!current && (installMessage == null || !installMessage.startsWith("Installing")));
+            install.setOnClickListener(v -> installCoreRelease(release));
+            LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(-1, dp(42));
+            installLp.topMargin = dp(9);
+            item.addView(install, installLp);
+
+            if (!current) {
+                item.addView(text("The downloaded native package is independently versioned. Existing Java/Android launch-host integration is migrated per engine; a Core download alone does not mark a game playable.",
+                        10, MUTED, false));
+            }
+            LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+            itemLp.topMargin = dp(8);
+            content.addView(item, itemLp);
+        }
+    }
+
+    private void checkForCoreUpdates(String repositoryName) {
+        final String repository;
+        try { repository = GitHubCoreRepository.validateRepository(repositoryName); }
+        catch (IOException failure) {
+            toast(safeError(failure.getMessage()));
+            return;
+        }
+        getSharedPreferences("oagin_core_store", MODE_PRIVATE).edit()
+                .putString("repository", repository).apply();
+        coreCatalogLoading = true;
+        coreStoreMessage = "Checking GitHub Releases for separately published ARM64 Core packages…";
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                String token = GitHubTokenStore.load(this);
+                List<CoreRelease> releases = GitHubCoreRepository.fetchLatestCores(repository, token);
+                runOnUiThread(() -> {
+                    coreCatalogLoading = false;
+                    coreCatalogChecked = true;
+                    coreReleases = new ArrayList<>(releases);
+                    coreStoreMessage = "Found " + releases.size() + " separately published ARM64 Core(s) in " + repository + ".";
+                    renderTab();
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    coreCatalogLoading = false;
+                    coreCatalogChecked = true;
+                    coreStoreMessage = "Could not read the Core repository: " + safeError(failure.getMessage());
+                    renderTab();
+                });
+            }
+        });
+    }
+
+    private void installCoreRelease(CoreRelease release) {
+        if (release == null) return;
+        String repository = getSharedPreferences("oagin_core_store", MODE_PRIVATE)
+                .getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
+        coreInstallMessages.put(release.engineId, "Installing: preparing download…");
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                String token = GitHubTokenStore.load(this);
+                EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.install(this,
+                        repository, token, release, (stage, done, total) -> {
+                            String message = stage;
+                            if (total > 0) message += " · " + Math.min(100, (int) ((done * 100L) / total)) + "%";
+                            coreInstallMessages.put(release.engineId, "Installing · " + message);
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - lastCoreProgressUiUpdate > 350L) {
+                                lastCoreProgressUiUpdate = now;
+                                runOnUiThread(() -> { if ("cores".equals(currentTab)) renderTab(); });
+                            }
+                        });
+                runOnUiThread(() -> {
+                    coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
+                            + ". Restart OAgin after a Core update that is already loaded.");
+                    coreStoreMessage = release.displayName() + " Core installed successfully.";
+                    renderTab();
+                    toast(release.displayName() + " Core installed.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    coreInstallMessages.put(release.engineId, "Install failed: " + safeError(failure.getMessage()));
+                    coreStoreMessage = "Core installation failed; the previous installed version remains active.";
+                    renderTab();
+                    toast("Core installation failed: " + safeError(failure.getMessage()));
+                });
+            }
+        });
+    }
+
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
 
@@ -2926,92 +3200,235 @@ public class MainActivity extends Activity {
         return uris;
     }
 
-    private void refreshLibrary(boolean showToast) {
-        if (showToast) toast("Scanning game data…");
-        OAginLogger.info("LIBRARY_SCAN_START", "sharedAccess=" + OAginPublicStorage.hasAccess(this)
-                + " safTreeSelected=" + (storage.getTree() != null));
-        executor.execute(() -> {
-            List<StorageRepository.FileEntry> files = new ArrayList<>();
-            String scanError = null;
-            try {
-                files.addAll(storage.scanOaginGamesDirectory());
-            } catch (Exception e) {
-                scanError = "OAgin/Games: " + safeError(e.getMessage());
-                OAginLogger.error("SHARED_GAME_FOLDER_SCAN_FAILED", scanError, e);
-            }
-            try {
-                files.addAll(storage.scanSavedTree());
-            } catch (Exception e) {
-                String safError = "SAF: " + safeError(e.getMessage());
-                scanError = scanError == null ? safError : scanError + "; " + safError;
-                OAginLogger.error("SAF_GAME_FOLDER_SCAN_FAILED", safError, e);
-            }
-            List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
-            files.addAll(manualFiles);
-            int regularFiles = 0;
-            int directories = 0;
-            for (StorageRepository.FileEntry file : files) {
-                if (file == null) continue;
-                if (file.directory) directories++;
-                else regularFiles++;
-            }
+    private void ensureLibraryCacheCurrent() {
+        if (storage == null || libraryScanInProgress) return;
+        String currentKey = storage.scanSourceKey();
+        if (libraryCacheLoaded && currentKey.equals(librarySourceKey)) return;
+        loadCachedLibraryOrScan(false, false);
+    }
 
-            // Restore the original folder-based contract: Jedi title directories
-            // identify Outcast/Academy, and assets0.pk3 must be beneath their base/ folder.
-            // The scan does not open or decompress the commercial PK3 archives.
-            JediGameDataInspector.Result jediResult =
-                    JediGameDataInspector.inspect(null, files);
-            List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
-            Map<String, String> detected = GameCatalog.detectFromResults(detailed);
-            Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
-            for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
-            final String resultScanError = scanError;
-            final String resultDetectionWarning = jediResult.warningSummary();
-            final int resultRegularFiles = regularFiles;
-            final int resultDirectories = directories;
-            final int resultManualFiles = manualFiles.size();
+    private void refreshLibrary(boolean showToast) {
+        loadCachedLibraryOrScan(true, showToast);
+    }
+
+    private void loadCachedLibraryOrScan(boolean forceScan, boolean showToast) {
+        if (storage == null) return;
+        if (libraryScanInProgress) {
+            if (showToast) toast("The game library is already being scanned.");
+            return;
+        }
+        final String sourceKey = storage.scanSourceKey();
+        libraryScanInProgress = true;
+        OAginLogger.info(forceScan ? "LIBRARY_RESCAN_START" : "LIBRARY_INDEX_LOAD_START",
+                "force=" + forceScan + " sharedAccess=" + OAginPublicStorage.hasAccess(this)
+                        + " safTreeSelected=" + (storage.getTree() != null));
+        if ("library".equals(currentTab)) renderTab();
+        executor.execute(() -> {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
+            catch (RuntimeException ignored) { }
+            GameLibraryCache.Snapshot snapshot = null;
+            boolean cacheHit = false;
+            try {
+                if (!forceScan) {
+                    snapshot = GameLibraryCache.load(this, sourceKey);
+                    cacheHit = snapshot != null;
+                }
+                if (snapshot == null) {
+                    snapshot = scanLibrarySnapshot(sourceKey);
+                    try {
+                        GameLibraryCache.save(this, snapshot);
+                    } catch (IOException cacheFailure) {
+                        OAginLogger.warn("LIBRARY_CACHE_SAVE_FAILED", safeError(cacheFailure.getMessage()));
+                    }
+                }
+            } catch (Exception failure) {
+                OAginLogger.error("LIBRARY_INDEX_LOAD_FAILED", safeError(failure.getMessage()), failure);
+                snapshot = new GameLibraryCache.Snapshot(sourceKey, System.currentTimeMillis(),
+                        Collections.emptyList(), Collections.emptyMap(), Collections.emptyMap(),
+                        "Library indexing failed: " + safeError(failure.getMessage()), null, 0, 0, 0);
+            }
+            final GameLibraryCache.Snapshot result = snapshot;
+            final boolean fromCache = cacheHit;
             runOnUiThread(() -> {
-                scannedFiles = files;
-                detectedGames = detected;
-                detectionResults = byId;
-                libraryScanError = resultScanError;
-                libraryDetectionWarning = resultDetectionWarning;
-                scannedRegularFileCount = resultRegularFiles;
-                scannedDirectoryCount = resultDirectories;
-                manualFileCount = resultManualFiles;
+                if (isFinishing() || isDestroyed()) return;
+                libraryScanInProgress = false;
+                libraryCacheLoaded = true;
+                librarySourceKey = sourceKey;
+                scannedFiles = new ArrayList<>(result.files);
+                detectedGames = new java.util.LinkedHashMap<>(result.detectedGames);
+                detectionResults = new java.util.LinkedHashMap<>(result.detectionResults);
+                libraryScanError = result.scanError;
+                libraryDetectionWarning = result.detectionWarning;
+                scannedRegularFileCount = result.regularFileCount;
+                scannedDirectoryCount = result.directoryCount;
+                manualFileCount = result.manualFileCount;
+                libraryScannedAt = result.scannedAt;
                 if ("library".equals(currentTab)) renderTab();
-                OAginLogger.info("LIBRARY_SCAN_COMPLETE", "files=" + resultRegularFiles
-                        + " directories=" + resultDirectories + " detected=" + detected.size()
-                        + " error=" + (resultScanError == null ? "none" : resultScanError));
+                OAginLogger.info(fromCache ? "LIBRARY_INDEX_CACHE_HIT" : "LIBRARY_SCAN_COMPLETE",
+                        "files=" + result.regularFileCount + " directories=" + result.directoryCount
+                                + " detected=" + result.detectedGames.size()
+                                + " cache=" + fromCache
+                                + " error=" + (result.scanError == null ? "none" : result.scanError));
                 if (showToast) {
-                    String message = resultScanError == null
-                            ? "Scan complete: " + detectedGames.size() + " game data set(s) detected from "
-                                    + resultRegularFiles + " files."
-                            : "Folder scan failed: " + resultScanError;
-                    if (resultDetectionWarning != null && !resultDetectionWarning.isEmpty()) {
-                        message += " " + resultDetectionWarning;
+                    String message = result.scanError == null
+                            ? "Scan complete: " + result.detectedGames.size()
+                                    + " game data set(s) detected from " + result.regularFileCount + " files."
+                            : "Folder scan failed: " + result.scanError;
+                    if (result.detectionWarning != null && !result.detectionWarning.isEmpty()) {
+                        message += " " + result.detectionWarning;
                     }
                     toast(message);
+                }
+                // A permission change may have completed while the previous worker
+                // was still scanning. Start one follow-up only if the source fingerprint changed.
+                if (!sourceKey.equals(storage.scanSourceKey())) {
+                    root.post(this::ensureLibraryCacheCurrent);
                 }
             });
         });
     }
 
+    private GameLibraryCache.Snapshot scanLibrarySnapshot(String sourceKey) {
+        List<StorageRepository.FileEntry> files = new ArrayList<>();
+        String scanError = null;
+        try {
+            files.addAll(storage.scanOaginGamesDirectory());
+        } catch (Exception e) {
+            scanError = "OAgin/Games: " + safeError(e.getMessage());
+            OAginLogger.error("SHARED_GAME_FOLDER_SCAN_FAILED", scanError, e);
+        }
+        try {
+            files.addAll(storage.scanSavedTree());
+        } catch (Exception e) {
+            String safError = "SAF: " + safeError(e.getMessage());
+            scanError = scanError == null ? safError : scanError + "; " + safError;
+            OAginLogger.error("SAF_GAME_FOLDER_SCAN_FAILED", safError, e);
+        }
+        List<StorageRepository.FileEntry> manualFiles = storage.getManualFiles();
+        files.addAll(manualFiles);
+        int regularFiles = 0;
+        int directories = 0;
+        for (StorageRepository.FileEntry file : files) {
+            if (file == null) continue;
+            if (file.directory) directories++;
+            else regularFiles++;
+        }
+
+        // Game-data detection uses cached path metadata only. It never opens or decompresses
+        // commercial PK3/WAD/PAK archives as part of the library scan.
+        JediGameDataInspector.Result jediResult = JediGameDataInspector.inspect(null, files);
+        List<GameDetectionResult> detailed = GameCatalog.detectDetailed(files, jediResult);
+        Map<String, String> detected = GameCatalog.detectFromResults(detailed);
+        Map<String, GameDetectionResult> byId = new java.util.LinkedHashMap<>();
+        for (GameDetectionResult result : detailed) byId.put(result.game.id, result);
+        return new GameLibraryCache.Snapshot(sourceKey, System.currentTimeMillis(), files,
+                detected, byId, scanError, jediResult.warningSummary(),
+                regularFiles, directories, manualFiles.size());
+    }
+
+    private RuntimeUiStatus cachedRuntimeStatus(EngineAdapter engine) {
+        if (engine == null) return null;
+        RuntimeUiStatus value = engineRuntimeStatusCache.get(engine.id());
+        if (value == null) requestRuntimeStatusRefresh(false);
+        return value;
+    }
+
+    /**
+     * Runtime readiness checks can hash native libraries and inspect APK assets.
+     * Run them once per engine on a worker; never execute them while building views.
+     */
+    private void requestRuntimeStatusRefresh(boolean force) {
+        if (runtimeStatusScanInProgress || (runtimeStatusesLoaded && !force)) return;
+        runtimeStatusScanInProgress = true;
+        runtimeStatusExecutor.execute(() -> {
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); }
+            catch (RuntimeException ignored) { }
+            Map<String, RuntimeUiStatus> refreshed = new java.util.LinkedHashMap<>();
+            for (EngineAdapter engine : EngineRegistry.all().values()) {
+                try {
+                    refreshed.put(engine.id(), inspectRuntimeUiStatus(engine));
+                } catch (Throwable failure) {
+                    refreshed.put(engine.id(), new RuntimeUiStatus(false,
+                            "Runtime status inspection failed: " + safeError(failure.getMessage())));
+                    OAginLogger.warn("ENGINE_RUNTIME_STATUS_FAILED",
+                            engine.id() + ": " + safeError(failure.getMessage()));
+                }
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                engineRuntimeStatusCache.clear();
+                engineRuntimeStatusCache.putAll(refreshed);
+                runtimeStatusesLoaded = true;
+                runtimeStatusScanInProgress = false;
+                OAginLogger.info("ENGINE_RUNTIME_STATUS_CACHE_READY", "engines=" + refreshed.size());
+                if ("library".equals(currentTab) || "mods".equals(currentTab)) renderTab();
+            });
+        });
+    }
+
+    private RuntimeUiStatus inspectRuntimeUiStatus(EngineAdapter engine) {
+        if (engine instanceof GzdoomRuntimeAdapter) {
+            GzdoomRuntimeStatus s = ((GzdoomRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof FteqwRuntimeAdapter) {
+            FteqwRuntimeStatus s = ((FteqwRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Xash3dRuntimeAdapter) {
+            Xash3dRuntimeStatus s = ((Xash3dRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof OpenJkRuntimeAdapter) {
+            OpenJkRuntimeStatus s = ((OpenJkRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof ChocolateDoomRuntimeAdapter) {
+            ChocolateDoomRuntimeStatus s = ((ChocolateDoomRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof UHexen2RuntimeAdapter) {
+            UHexen2RuntimeStatus s = ((UHexen2RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof SeriousSamRuntimeAdapter) {
+            SeriousSamRuntimeStatus s = ((SeriousSamRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof QuakeSpasmRuntimeAdapter) {
+            QuakeSpasmRuntimeStatus s = ((QuakeSpasmRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Ioquake3RuntimeAdapter) {
+            Ioquake3RuntimeStatus s = ((Ioquake3RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Dhewm3RuntimeAdapter) {
+            Dhewm3RuntimeStatus s = ((Dhewm3RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof YamagiRuntimeAdapter) {
+            YamagiRuntimeStatus s = ((YamagiRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Quake4RuntimeAdapter) {
+            Quake4RuntimeStatus s = ((Quake4RuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Doom3BfgRuntimeAdapter) {
+            Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof EngineDescriptor) {
+            return new RuntimeUiStatus(false, ((EngineDescriptor) engine).runtimeStatus());
+        }
+        return new RuntimeUiStatus(engine.isRuntimeBundled(),
+                "Runtime reported by the registered engine adapter.");
+    }
+
     private String runtimeStatusMessage(EngineAdapter engine) {
-        if (engine instanceof GzdoomRuntimeAdapter) return ((GzdoomRuntimeAdapter) engine).status().summary();
-        if (engine instanceof FteqwRuntimeAdapter) return ((FteqwRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Xash3dRuntimeAdapter) return ((Xash3dRuntimeAdapter) engine).status().summary();
-        if (engine instanceof OpenJkRuntimeAdapter) return ((OpenJkRuntimeAdapter) engine).status().summary();
-        if (engine instanceof ChocolateDoomRuntimeAdapter) return ((ChocolateDoomRuntimeAdapter) engine).status().summary();
-        if (engine instanceof UHexen2RuntimeAdapter) return ((UHexen2RuntimeAdapter) engine).status().summary();
-        if (engine instanceof SeriousSamRuntimeAdapter) return ((SeriousSamRuntimeAdapter) engine).status().summary();
-        if (engine instanceof QuakeSpasmRuntimeAdapter) return ((QuakeSpasmRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Ioquake3RuntimeAdapter) return ((Ioquake3RuntimeAdapter) engine).status().summary();
-        if (engine instanceof Dhewm3RuntimeAdapter) return ((Dhewm3RuntimeAdapter) engine).status().summary();
-        if (engine instanceof YamagiRuntimeAdapter) return ((YamagiRuntimeAdapter) engine).status().summary();
-        if (engine instanceof Quake4RuntimeAdapter) return ((Quake4RuntimeAdapter) engine).status().summary();
-        if (engine instanceof EngineDescriptor) return ((EngineDescriptor) engine).runtimeStatus();
-        return "No runtime status is registered for this engine.";
+        RuntimeUiStatus status = cachedRuntimeStatus(engine);
+        return status == null ? "Runtime status is being checked in the background." : status.summary;
     }
 
     private String runtimeDiagnosticsMessage(EngineAdapter engine) {
@@ -3049,11 +3466,18 @@ public class MainActivity extends Activity {
             toast("No Android runtime is registered for this game.");
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Runtime diagnostics")
-                .setMessage(engine.displayName() + "\n\n" + runtimeDiagnosticsMessage(engine))
-                .setPositiveButton("CLOSE", null)
-                .show();
+        toast("Collecting runtime diagnostics in the background…");
+        runtimeStatusExecutor.execute(() -> {
+            String details = runtimeDiagnosticsMessage(engine);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this)
+                        .setTitle("Runtime diagnostics")
+                        .setMessage(engine.displayName() + "\n\n" + details)
+                        .setPositiveButton("CLOSE", null)
+                        .show();
+            });
+        });
     }
 
     /**
@@ -3093,7 +3517,13 @@ public class MainActivity extends Activity {
                     .setPositiveButton("CLOSE", null).show();
             return;
         }
-        if (!engine.isRuntimeBundled()) {
+        RuntimeUiStatus runtimeUiStatus = cachedRuntimeStatus(engine);
+        if (runtimeUiStatus == null) {
+            requestRuntimeStatusRefresh(false);
+            toast("Checking " + engine.displayName() + " runtime in the background. Select Launch again after the status check completes.");
+            return;
+        }
+        if (!runtimeUiStatus.ready) {
             showRuntimeDiagnostics(engine);
             return;
         }
@@ -3166,14 +3596,16 @@ public class MainActivity extends Activity {
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
         boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
-        boolean runtimeAvailable = engineSupportsGame && engine.isRuntimeBundled();
+        RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
+        boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
         String runtimeLabel = !engineSupportsGame
                 ? "Catalogue entry only; this game mode has no integrated Android launch target"
+                : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
                 : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Engine adapter integrated; ARM64 runtime verification pending")));
+                : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
@@ -3236,6 +3668,8 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
         executor.shutdownNow();
+        coreExecutor.shutdownNow();
+        runtimeStatusExecutor.shutdownNow();
         super.onDestroy();
     }
 }

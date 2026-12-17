@@ -1,0 +1,133 @@
+# OAgin Engine Cores — modular runtime distribution
+
+## Goal
+
+Move native engine binaries out of the base OAgin APK and distribute them as independent, versioned ARM64 Engine Cores, following the general model used by RetroArch cores:
+
+- The base application owns the library, profiles, storage, touch/UI, Core Store and stable Android host contract.
+- Each engine has a separate GitHub Release and a separate versioned Core archive.
+- A user can download or update one engine without rebuilding the application or the other engines.
+- A failed Core update must leave the previous installed Core intact.
+- A new engine can be added without an APK update once it implements the published OAgin Core Host API and the app already supports that API version.
+
+## Implementation state — first Core Store phase
+
+This branch adds the Core Store and native package lifecycle foundation:
+
+- GitHub Release discovery for tags of the form oagin-engine-<engine-id>-<build-number>.
+- Exact archive names: OAgin-ARM64-<engine-id>-<build-number>.tar.gz and matching .sha256 sidecar.
+- Private repository access with an optional user-supplied, read-only fine-grained GitHub token. The token is AES-GCM encrypted by an Android Keystore key; it is not embedded in the APK or logged.
+- A Core Store tab for repository configuration, checking available releases and downloading/updating a Core.
+- A transactional app-private installer under files/oagin/engine-cores/<engine-id>/<build-number>/.
+- SHA-256 validation, a strict TAR extractor, AArch64 ELF checks, 16 KB PT_LOAD alignment checks, manifest checks and native dependency ordering.
+- An atomic active-version pointer and retention of a previous version for rollback.
+- A process loader that re-hashes native libraries before loading them and refuses an in-process replacement of a loaded version.
+
+**Current boundary:** the generic Core Store installs and verifies native packages. The GZDoom Activity host bridge selects an installed GZDoom Core inside the dedicated `:GzdoomGame` process and verifies its provenance, native-library hashes, ELF64/AArch64 identity and 16 KB PT_LOAD alignment before loading; its APK-bundled fallback remains available when no Core is installed. The Quake 4 host requires an installed Quake 4 Core for its redistributable `baseoq4` overlay; those support assets are read directly from the Core payload and excluded from the base APK. Quake 4's seven native libraries and SDL3 Java host remain in the APK because its renderer/SP/MP modules still resolve from Android `nativeLibraryDir`. **DOOM 3 BFG is migrated to a Core-only native payload:** its Java Activity/JNI host, touch controls and launch adapter remain in the APK, but `libRBDoom3BFG.so` and `libq3eloader.so` plus the BFG provenance manifest are excluded from the APK and installed as a separately versioned DOOM 3 BFG Core. The isolated `:doom3bfg` process validates and loads that Core from app-private storage before initializing Q3E JNI. GZDoom native libraries/support assets and Quake 4 native libraries still remain in the APK; other engine adapters have not yet been migrated. The BFG code path is source- and package-verifiable, but device-confirmed launch/gameplay still requires physical-device smoke tests.
+
+## Release contract
+
+Every distributable Core Release uses:
+
+- Tag: oagin-engine-<engine-id>-<numeric-build>
+- Archive: OAgin-ARM64-<engine-id>-<numeric-build>.tar.gz
+- Checksum: the archive filename with .sha256 appended.
+- A single oagin-*-runtime.json provenance manifest in the archive.
+- The exact native library inventory and SHA-256 values recorded in that manifest.
+- nativeBuildCompleted=true, nativeBuildAbi=arm64-v8a (or the current legacy nativeAbi field), native16kAligned=true, and the explicit commercialGameDataBundled=false flag.
+
+The GitHub Release API asset URLs must belong to the configured owner/repository; only HTTPS api.github.com/repos/<owner>/<repo>/releases/assets/<id> URLs are accepted. Redirects to GitHub's HTTPS object storage are followed without forwarding the private token.
+
+## Installation layout
+
+    files/
+    └── oagin/
+        └── engine-cores/
+            ├── gzdoom/
+            │   ├── active-core.json
+            │   ├── 49753493713/
+            │   │   ├── installed-core.json
+            │   │   └── payload/
+            │   └── <new-build>/
+            ├── doom3bfg/
+            └── quake4/
+
+The installer stages an archive in a hidden .installing-<build> directory, checks its sidecar SHA-256, rejects archive traversal and link/device entries, extracts into a private payload, validates the manifest and every declared native library, then renames the complete version directory into place. Only after that succeeds does it atomically update active-core.json. A failed download, checksum, extraction or ELF check leaves the previous active pointer unchanged.
+
+A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
+
+## Public Core Releases from the original OAgin repository — 2026-12-17
+
+The selected distribution model is to make the original `Lacee5210/OAgin` repository public and serve Core Releases directly from it. The Core Store default is therefore `Lacee5210/OAgin`. No copy of existing Core archives into the separate `OAgin-Core-Store` repository is required; the original repository already contains versioned Core Releases and their matching SHA-256 sidecars.
+
+The currently verified latest completed Core builds are:
+
+- GZDoom — `49753493713`
+- Quake 4 — `49219816681`
+- DOOM 3 BFG — `49367346653`
+- OpenJK — `49140667702`
+- FTEQW — `49090407738`
+
+The Core Store reads the public GitHub Releases API without a user-supplied token. It selects the highest numeric build for each engine and ignores drafts. Downloads remain fail-closed: archive checksum, runtime provenance, native-library inventory, AArch64 ELF identity and 16 KB alignment are validated before activation.
+
+Changing repository visibility does not change any engine build or release asset. Existing release tags, archives and checksums remain at their original URLs. The new `OAgin-Core-Store` repository is not used by the app in this model and may remain empty.
+
+**Visibility change is an owner-side GitHub Settings action.** Before making the repository public, review the complete Git history and current files for committed secrets, private data, proprietary source and non-redistributable game content. GitHub states that private-to-public exposes the code and Actions history/logs to everyone, and anyone can fork the repository. See the [GitHub visibility documentation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
+
+## Private GitHub repository access
+
+The default Core source is Lacee5210/OAgin. Public repositories need no token. For the private repository, the user supplies a fine-grained GitHub token scoped to that repository with **Contents: Read-only** permission. The token is stored encrypted with AES-GCM using a key held by Android Keystore. It is not stored in plain SharedPreferences, included in a diagnostic log or forwarded to redirected asset hosts.
+
+An installation distributed to users outside the GitHub repository collaborators must use an access model appropriate to that distribution. Do not embed a maintainer's personal token in the APK. A public Core feed or a dedicated authenticated download service is the cleaner long-term option for broad distribution.
+
+## Launch/runtime migration plan
+
+A native .so download alone is not a complete engine plugin. Existing OAgin engines have distinct Java Activities, SDL/JNI namespaces, launch argument contracts, resources, touch controls and process/lifecycle behavior. Those host pieces must be migrated deliberately.
+
+The migration is per-engine:
+
+1. Keep the existing engine module and APK-bundled libraries working.
+2. Ensure the Core Release contains the exact native inventory and provenance manifest.
+3. Add a Core-aware status gate and load the Core from app-private storage in that engine's adapter.
+4. Verify its custom Activity/JNI host and support assets still resolve when native libraries are external to the APK.
+5. Test launch, pause/resume, touch/gamepad, audio, save/load, repeated launch and update/rollback on the target device.
+6. Only then remove that engine's native .so files from the base APK dependency path and record the per-engine migration as complete.
+
+The first candidate should be an engine with a known-good device baseline, with GZDoom a practical initial migration target. DOOM 3 BFG and Quake 4 must be migrated independently; they must not be coupled to a GZDoom Core update.
+
+## DOOM 3 BFG Core-only migration — 2026-12-17
+
+DOOM 3 BFG now uses the existing Core Store for its native runtime. The base APK retains only the Android host needed to launch the game: the OAgin-owned Activity, Q3E JNI declarations/callbacks, SDL Java support, touch-control integration, profile launcher and game-data staging. The BFG Gradle module explicitly has empty `assets` and `jniLibs` source sets, so neither the BFG provenance JSON nor its native libraries are packaged into the launcher.
+
+The independently released `doom3bfg` Core contains the three verified ARM64 libraries (`libc++_shared.so`, `libq3eloader.so`, `libRBDoom3BFG.so`) and its native provenance manifest. Core Store installation checks the archive SHA-256, runtime manifest, ELF64/AArch64 identity, 16 KB PT_LOAD alignment, library hashes and dependency order before atomically activating a version under `files/oagin/engine-cores/doom3bfg/<build>/`. The app's BFG readiness gate reads the manifest and native files from this installed Core, not from APK assets or `nativeLibraryDir`.
+
+The `:doom3bfg` Activity loads the active Core inside its own Android process. It verifies the active pointer, installed metadata, exact native library inventory and SHA-256 values, then calls `System.load()` for the libraries in the installer-generated dependency order. Only after that succeeds does it invoke the Q3E JNI methods. The Q3E JNI class no longer calls `System.loadLibrary()`, because the engine is not an APK dependency. Missing, damaged or incompatible Cores fail closed and direct the user to the CORES tab.
+
+The packaging verifier has the opposite requirement from the earlier BFG package preview: it verifies the restored Core artifact and the Java/JNI host, and fails if `libRBDoom3BFG.so`, `libq3eloader.so` or BFG provenance assets appear in the APK. The generic Core Store release discovery and installer are reused; GZDoom and Quake 4 builds are not rebuilt or modified by this migration.
+
+The Java host still requires an OAgin APK update when its Activity/JNI implementation changes. This migration removes the BFG engine binary payload from the APK; it does not yet implement a universal ABI that can introduce arbitrary new Activities without an APK update. Source/package CI and physical-device smoke testing are separate gates, and no device gameplay validation is claimed until the target-device test passes.
+
+## Stable host API for future engines
+
+To meet the full “add an engine without rebuilding OAgin” goal, future Cores need a versioned, stable binary host ABI. The intended contract is a small C ABI entry point such as oagin_engine_core_get_api(host_api_version), returning:
+
+- Engine ID and Core API version.
+- Supported game IDs and required data-layout identifiers.
+- An opaque engine instance create/destroy pair.
+- Surface create/change/destroy callbacks.
+- Input events for touch, keyboard and gamepad.
+- Pause/resume/stop callbacks and log output.
+- A launch request containing an app-private game-data path and structured arguments.
+
+The host API must not give a Core unrestricted SAF URIs or the GitHub token. The base app stages content into a profile-private directory and passes only the resulting path and user-selected launch options. Core ABI compatibility must be explicit; an incompatible Core is rejected before loading.
+
+This stable host ABI and migration of the existing engine adapters are the next development phase. Until it is implemented, a genuinely new engine that needs new Java classes, a unique Activity, manifest declarations or a new Android permission still requires an OAgin APK update. Do not advertise arbitrary third-party .so packages as plug-and-play yet.
+
+
+## Quake 4 Core asset relocation — 2026-12-17
+
+The Quake 4 ARM64 Core archive already contains the redistributable openQ4 `baseoq4` overlay and its signed-off package manifest. The app now uses that installed Core payload as the source of `OPENQ4_CONTENT_ROOT`; it no longer copies the overlay from Android APK assets into a second private directory. The Quake 4 Gradle module excludes its asset source set from the base APK, while keeping the SDL3 Java host and seven native libraries in the APK.
+
+The Core-host activity verifies the active Core pointer, runtime provenance path, package-manifest revision and every `baseoq4` file's declared size and SHA-256 before passing the Core asset directory to openQ4. The app's runtime status requires the Quake 4 Core to be installed and reads the native/asset inventory from that Core's provenance manifest. APK verification still checks all Quake 4 source assets and their hashes in the restored Core workspace, and additionally fails if the overlay or its package manifests appear in the APK.
+
+This is a package-only migration of redistributable Quake 4 content. It reuses the already published Quake 4 native bundle; it does not rebuild Quake 4 or any other engine. Quake 4 native libraries remain in the APK in this phase because openQ4 dynamically loads its renderer and SP/MP game modules from `nativeLibraryDir`. The new Core asset-loading path must pass the package workflow and target-device launch test before the migration is considered complete.

@@ -1,5 +1,8 @@
 package com.oagin.app.storage;
 
+import com.oagin.app.catalog.GameCatalog;
+import com.oagin.app.catalog.GameDefinition;
+
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.Cursor;
@@ -49,6 +52,52 @@ public final class StorageRepository {
     public Uri getTree() {
         String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TREE_URI, null);
         return raw == null ? null : Uri.parse(raw);
+    }
+
+    /**
+     * Stable cache key for the current scan sources. External file changes inside
+     * OAgin/Games require an explicit rescan; permission, SAF tree or manual-file
+     * changes automatically invalidate the persisted index.
+     */
+    public String scanSourceKey() {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Uri tree = getTree();
+        boolean treeReadGranted = false;
+        if (tree != null) {
+            try {
+                for (android.content.UriPermission permission
+                        : context.getContentResolver().getPersistedUriPermissions()) {
+                    if (tree.equals(permission.getUri()) && permission.isReadPermission()) {
+                        treeReadGranted = true;
+                        break;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // Older providers can expose a usable grant without listing it in persisted permissions.
+                treeReadGranted = true;
+            }
+        }
+        StringBuilder catalog = new StringBuilder();
+        for (GameDefinition game : GameCatalog.all()) {
+            catalog.append("|game=").append(game.id);
+            for (String pattern : game.dataPatterns) catalog.append("|file=").append(pattern);
+            for (String engineId : game.engineIds) catalog.append("|engine=").append(engineId);
+            for (String extension : game.modExtensions) catalog.append("|mod=").append(extension);
+        }
+        String material = "v2|catalog=" + catalog
+                + "|shared=" + OAginPublicStorage.hasAccess(context)
+                + "|tree=" + (tree == null ? "" : tree.toString())
+                + "|treeRead=" + treeReadGranted
+                + "|manual=" + prefs.getString("manual_files", "[]");
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(material.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder output = new StringBuilder(64);
+            for (byte value : hash) output.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+            return output.toString();
+        } catch (Exception e) {
+            return Integer.toHexString(material.hashCode());
+        }
     }
     /**
      * Scans OAgin/Games when Android's all-files access is enabled. Shared files are

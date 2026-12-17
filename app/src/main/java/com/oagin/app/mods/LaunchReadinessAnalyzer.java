@@ -89,11 +89,21 @@ public final class LaunchReadinessAnalyzer {
 
     public static Report analyze(GameDefinition game, EngineAdapter engine,
                                  GameDetectionResult gameData, List<ModItem> mods) {
+        return analyze(game, engine, gameData, mods, engine != null && engine.isRuntimeBundled());
+    }
+
+    /**
+     * UI callers may pass a previously checked runtime flag so this metadata audit
+     * does not synchronously hash/load native libraries on the Android main thread.
+     */
+    public static Report analyze(GameDefinition game, EngineAdapter engine,
+                                 GameDetectionResult gameData, List<ModItem> mods,
+                                 boolean runtimeAvailable) {
         List<Issue> issues = new ArrayList<>();
         int enabled = 0;
         int compatible = 0;
         boolean metadataConsistent = true;
-        boolean runtimeAvailable = engine != null && engine.isRuntimeBundled();
+        runtimeAvailable = engine != null && runtimeAvailable;
 
         if (game == null) {
             add(issues, Severity.BLOCKER, "NO_GAME", "No game is selected.");

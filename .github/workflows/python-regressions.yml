@@ -31,6 +31,10 @@ concurrency:
 
 jobs:
   regression-tests:
+    # The verified APK packaging workflow runs this full Python + Android JVM suite
+    # before assembling the package. Avoid occupying the single self-hosted runner
+    # twice for the same feature PR; package workflow remains the required test gate.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/modular-engine-cores-library-scan-cache' }}
     name: Python and packaging regression tests
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 20
@@ -42,7 +46,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE"
+          PROJECT_ROOT="$RUNNER_TEMP/oagin-regression-$GITHUB_RUN_ID"
+          mkdir -p "$PROJECT_ROOT"
+          if [[ -n "$(find "$PROJECT_ROOT" -mindepth 1 -maxdepth 1 -print -quit)" && ! -d "$PROJECT_ROOT/.git" ]]; then
+            echo "Per-run regression workspace is not empty and has no Git checkout; refusing destructive cleanup." >&2
+            exit 2
+          fi
+          echo "PROJECT_ROOT=$PROJECT_ROOT" >> "$GITHUB_ENV"
+          cd "$PROJECT_ROOT"
           test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
           basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
 
@@ -91,6 +102,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd "$PROJECT_ROOT"
           python3 --version
           python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
 
@@ -122,15 +134,35 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          cd "$PROJECT_ROOT"
           uname -a
           python3 --version
           java -version
 
       - name: Run complete Python regression suite
-        run: python3 -m unittest discover -s tests -v
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          python3 -m unittest discover -s tests -v
+
+      - name: Run Android app JVM unit tests and compile Java/Kotlin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "Android SDK is unavailable on this self-hosted runner: $SDK_ROOT" >&2
+            exit 2
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          bash ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Check OAgin shell script syntax
         shell: bash
         run: |
           set -euo pipefail
+          cd "$PROJECT_ROOT"
           find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n

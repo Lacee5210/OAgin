@@ -10,8 +10,8 @@ MAIN_ACTIVITY = ROOT / "app/src/main/java/com/oagin/app/MainActivity.java"
 class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_runtime_info_routes_every_integrated_engine_adapter(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
-        helper_start = source.index("private String runtimeStatusMessage(EngineAdapter engine)")
-        helper_end = source.index("\n    private void showGameDetails", helper_start)
+        helper_start = source.index("private RuntimeUiStatus inspectRuntimeUiStatus(EngineAdapter engine)")
+        helper_end = source.index("\n    private String runtimeStatusMessage", helper_start)
         helper = source[helper_start:helper_end]
         for adapter in (
             "GzdoomRuntimeAdapter",
@@ -25,16 +25,45 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
             "Ioquake3RuntimeAdapter",
             "Dhewm3RuntimeAdapter",
             "YamagiRuntimeAdapter",
+            "Quake4RuntimeAdapter",
+            "Doom3BfgRuntimeAdapter",
         ):
             with self.subTest(adapter=adapter):
                 self.assertIn(f"instanceof {adapter}", helper)
-                self.assertIn("status().summary()", helper)
+                self.assertIn(f"(({adapter}) engine).status()", helper)
+        self.assertIn("s.summary()", helper)
+
+    def test_runtime_readiness_is_inspected_once_on_a_background_executor(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        start = source.index("private void requestRuntimeStatusRefresh(boolean force)")
+        end = source.index("\n    private RuntimeUiStatus inspectRuntimeUiStatus", start)
+        helper = source[start:end]
+        self.assertIn("runtimeStatusExecutor.execute", helper)
+        self.assertIn("THREAD_PRIORITY_BACKGROUND", helper)
+        self.assertIn("engineRuntimeStatusCache.putAll(refreshed)", helper)
+        self.assertIn("runtimeStatusesLoaded = true", helper)
+        self.assertIn('if ("library".equals(currentTab) || "mods".equals(currentTab)) renderTab();', helper)
+
+    def test_library_and_mods_rendering_do_not_inspect_native_runtime_directly(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        library_start = source.index("private void renderLibrary()")
+        mods_start = source.index("private void renderMods()")
+        mods_end = source.index("\n    private void addEngineCompatibilityCard", mods_start)
+        library = source[library_start:mods_start]
+        mods = source[mods_start:mods_end]
+        self.assertIn("cachedRuntimeStatus(engine)", library)
+        self.assertIn("cachedRuntimeStatus(profileEngine)", mods)
+        self.assertNotIn(".status()", library)
+        self.assertNotIn(".status()", mods)
+        self.assertNotIn(".isRuntimeBundled()", library)
+        self.assertNotIn(".isRuntimeBundled()", mods)
+        self.assertEqual(mods.count("if (runtimeStatus == null || !runtimeStatus.ready)"), 13)
 
     def test_catalogue_only_engines_are_not_reported_as_unintegrated_adapters(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("engine instanceof EngineDescriptor", source)
         self.assertIn("Catalogued only; Android runtime is not integrated", source)
-        self.assertIn("Engine adapter integrated; ARM64 runtime verification pending", source)
+        self.assertIn("Native package verified; device launch is not yet confirmed", source)
         self.assertIn("Catalogued only · Android runtime not integrated", source)
         self.assertIn("Native package verified · first device launch test not yet confirmed", source)
         self.assertIn("Catalogued only · this game mode has no integrated Android launch target", source)
@@ -53,7 +82,8 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('if (engineSupportsGame && runtimeAvailable && dataLaunchable)', source)
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
         self.assertIn('if (!engine.supportsGame(game.id))', source)
-        self.assertIn('if (!engine.isRuntimeBundled())', source)
+        self.assertIn("RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);", source)
+        self.assertIn("boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;", source)
 
     def test_library_never_labels_an_unsupported_game_mode_as_runtime_available(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
