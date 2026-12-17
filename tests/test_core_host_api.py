@@ -128,7 +128,7 @@ class CoreHostApiV1Tests(unittest.TestCase):
         verifier = read("scripts/verify_core_host_sdk_example.py")
         workflow = read(".github/workflows/android-arm64-package-verified.yml")
         self.assertIn("example_oagin_plugin", cmake)
-        self.assertIn("ANDROID_PLATFORM=android-29", cmake)
+        self.assertIn("-DANDROID_PLATFORM=android-29", workflow)
         self.assertIn("-Wl,-z,max-page-size=16384", cmake)
         self.assertIn("oagin_core_query_v1", verifier)
         self.assertIn("AArch64", verifier)
