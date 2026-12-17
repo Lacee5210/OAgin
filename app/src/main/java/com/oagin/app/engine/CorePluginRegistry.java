@@ -6,6 +6,7 @@ import com.oagin.app.catalog.GameCatalog;
 import com.oagin.app.catalog.GameDefinition;
 import com.oagin.app.cores.CorePluginDescriptor;
 import com.oagin.app.cores.EngineCoreInstaller;
+import com.oagin.app.storage.OAginLogger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,8 +49,10 @@ public final class CorePluginRegistry {
                 for (CorePluginDescriptor.GameSpec game : descriptor.games) {
                     pluginGames.add(game.toGameDefinition());
                 }
-            } catch (Exception ignored) {
+            } catch (Exception failure) {
                 skipped++;
+                OAginLogger.warn("CORE_PLUGIN_REGISTRATION_SKIPPED",
+                        "engineId=" + core.engineId + " message=" + safeError(failure.getMessage()));
             }
         }
 
@@ -58,6 +61,12 @@ public final class CorePluginRegistry {
         GameCatalog.replaceCorePluginGames(pluginGames);
         lastRefreshSummary = "Installed Cores=" + installed
                 + " · Core Host plugins=" + discovered.size() + " · ignored=" + skipped;
+    }
+
+    private static String safeError(String value) {
+        if (value == null || value.trim().isEmpty()) return "unknown validation error";
+        String clean = value.replace('\\n', ' ').replace('\\r', ' ').trim();
+        return clean.length() > 220 ? clean.substring(0, 220) : clean;
     }
 
     public static synchronized CorePluginEngineAdapter get(String engineId) {
