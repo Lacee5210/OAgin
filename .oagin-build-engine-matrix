@@ -1,3 +1,3 @@
 engine=doom3bfg
-reason=retry-bfg-only-with-legacy-source-and-embedded-header-regression-tests
-revision=40
+reason=retry-bfg-only-after-regression-test-expectation-correction
+revision=41
