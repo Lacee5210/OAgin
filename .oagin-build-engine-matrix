@@ -1,3 +1,3 @@
-engine=doom3bfg
-reason=regenerate-stale-embedded-gles-shader-resources
-revision=35
+engine=package
+reason=publish-oagin-0.5.69-public-core-store-without-rebuilding-verified-engines
+revision=36

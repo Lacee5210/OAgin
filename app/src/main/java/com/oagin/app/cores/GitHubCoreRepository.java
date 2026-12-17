@@ -29,12 +29,12 @@ public final class GitHubCoreRepository {
 
     private GitHubCoreRepository() { }
 
-    public static List<CoreRelease> fetchLatestCores(String repository, String token) throws IOException {
+    public static List<CoreRelease> fetchLatestCores(String repository) throws IOException {
         String repo = validateRepository(repository);
         Map<String, CoreRelease> latest = new LinkedHashMap<>();
         for (int page = 1; page <= 5; page++) {
             URL url = new URL("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + page);
-            byte[] body = readResponse(url, token, "application/vnd.github+json", MAX_METADATA_BYTES);
+            byte[] body = readResponse(url, "application/vnd.github+json", MAX_METADATA_BYTES);
             JSONArray releases;
             try {
                 releases = new JSONArray(new String(body, java.nio.charset.StandardCharsets.UTF_8));
@@ -99,15 +99,15 @@ public final class GitHubCoreRepository {
                 archiveUrl, checksumUrl, browserUrl, archiveSize);
     }
 
-    public static byte[] downloadSmallAsset(String repository, String assetApiUrl, String token, long maxBytes) throws IOException {
+    public static byte[] downloadSmallAsset(String repository, String assetApiUrl, long maxBytes) throws IOException {
         validateAssetApiUrl(repository, assetApiUrl);
-        return readResponse(new URL(assetApiUrl), token, "application/octet-stream", maxBytes);
+        return readResponse(new URL(assetApiUrl), "application/octet-stream", maxBytes);
     }
 
-    public static void downloadAsset(String repository, String assetApiUrl, String token, java.io.File destination,
+    public static void downloadAsset(String repository, String assetApiUrl, java.io.File destination,
                                      long maxBytes, ProgressListener listener) throws IOException {
         validateAssetApiUrl(repository, assetApiUrl);
-        HttpURLConnection connection = open(new URL(assetApiUrl), token, "application/octet-stream");
+        HttpURLConnection connection = open(new URL(assetApiUrl), "application/octet-stream");
         try {
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_TEMP || code == HttpURLConnection.HTTP_MOVED_PERM
@@ -118,7 +118,7 @@ public final class GitHubCoreRepository {
                 URL redirect = new URL(location);
                 if (!"https".equalsIgnoreCase(redirect.getProtocol())) throw new IOException("Refusing a non-HTTPS GitHub asset redirect.");
                 // GitHub's signed object-storage redirect is already authorized by the short-lived URL.
-                connection = open(redirect, null, "application/octet-stream");
+                connection = open(redirect, "application/octet-stream");
                 code = connection.getResponseCode();
             }
             if (code != HttpURLConnection.HTTP_OK) throw httpError(connection, code);
@@ -144,7 +144,7 @@ public final class GitHubCoreRepository {
         }
     }
 
-    private static byte[] readResponse(URL url, String token, String accept, long maxBytes) throws IOException {
+    private static byte[] readResponse(URL url, String accept, long maxBytes) throws IOException {
         HttpURLConnection connection = open(url, token, accept);
         try {
             int code = connection.getResponseCode();
@@ -155,8 +155,8 @@ public final class GitHubCoreRepository {
                 if (location == null || location.trim().isEmpty()) throw new IOException("GitHub asset redirect has no destination.");
                 URL redirect = new URL(location);
                 if (!"https".equalsIgnoreCase(redirect.getProtocol())) throw new IOException("Refusing a non-HTTPS GitHub asset redirect.");
-                // The redirect is a short-lived signed asset URL; do not forward the user's token.
-                connection = open(redirect, null, accept);
+                // The public redirect is already signed; no authorization credentials are used.
+                connection = open(redirect, accept);
                 code = connection.getResponseCode();
             }
             if (code != HttpURLConnection.HTTP_OK) throw httpError(connection, code);
@@ -180,7 +180,7 @@ public final class GitHubCoreRepository {
         }
     }
 
-    private static HttpURLConnection open(URL url, String token, String accept) throws IOException {
+    private static HttpURLConnection open(URL url, String accept) throws IOException {
         if (!"https".equalsIgnoreCase(url.getProtocol())) throw new IOException("Only HTTPS Core repositories are supported.");
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -189,9 +189,6 @@ public final class GitHubCoreRepository {
         connection.setRequestProperty("User-Agent", "OAgin-Android-Engine-Core-Manager");
         connection.setRequestProperty("Accept", accept);
         connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-        if (token != null && !token.trim().isEmpty()) {
-            connection.setRequestProperty("Authorization", "Bearer " + token.trim());
-        }
         return connection;
     }
 
@@ -211,7 +208,7 @@ public final class GitHubCoreRepository {
         }
         if (code == 401 || code == 403 || code == 404) {
             return new IOException("GitHub returned HTTP " + code
-                    + ". For a private repository, add a read-only fine-grained token with Contents: Read-only.");
+                    + ". Confirm that the public OAgin repository and the requested Core Release are available.");
         }
         return new IOException("GitHub Core repository request failed (HTTP " + code + "). "
                 + (message.isEmpty() ? "" : message.substring(0, Math.min(300, message.length()))));

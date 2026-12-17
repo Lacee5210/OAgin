@@ -79,7 +79,6 @@ import com.oagin.app.cores.CoreRelease;
 import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
-import com.oagin.app.cores.GitHubTokenStore;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
 
@@ -2510,84 +2509,13 @@ public class MainActivity extends Activity {
     private void renderCores() {
         addTitle("Engine Cores", "Download and update each ARM64 engine independently, without rebuilding the OAgin application.");
         LinearLayout connection = card();
-        connection.addView(text("CORE REPOSITORY", 11, ORANGE, true));
-        android.content.SharedPreferences preferences = getSharedPreferences("oagin_core_store", MODE_PRIVATE);
-        String savedRepository = preferences.getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
-
-        EditText repositoryInput = new EditText(this);
-        repositoryInput.setSingleLine(true);
-        repositoryInput.setText(savedRepository);
-        repositoryInput.setHint("owner/repository");
-        repositoryInput.setTextColor(TEXT);
-        repositoryInput.setHintTextColor(MUTED);
-        repositoryInput.setTextSize(13);
-        connection.addView(repositoryInput, new LinearLayout.LayoutParams(-1, dp(46)));
-
-        EditText tokenInput = new EditText(this);
-        tokenInput.setSingleLine(true);
-        tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
-                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        tokenInput.setHint("GitHub read-only token (private repo only)");
-        tokenInput.setTextColor(TEXT);
-        tokenInput.setHintTextColor(MUTED);
-        tokenInput.setTextSize(13);
-        connection.addView(tokenInput, new LinearLayout.LayoutParams(-1, dp(46)));
-
-        boolean tokenSaved = GitHubTokenStore.hasSaved(this);
-        connection.addView(text(tokenSaved
-                ? "GitHub access token: saved securely in Android Keystore."
-                : "No GitHub token saved. Public repositories work without one; private OAgin releases need a read-only token.",
-                10, tokenSaved ? GREEN : MUTED, false));
-
-        LinearLayout credentialActions = new LinearLayout(this);
-        credentialActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button saveRepository = button("SAVE SOURCE", false);
-        saveRepository.setOnClickListener(v -> {
-            String value = repositoryInput.getText().toString().trim();
-            try {
-                String validated = GitHubCoreRepository.validateRepository(value);
-                preferences.edit().putString("repository", validated).apply();
-                coreStoreMessage = "Core repository saved: " + validated;
-                toast("Core repository saved.");
-                renderTab();
-            } catch (IOException failure) {
-                toast(safeError(failure.getMessage()));
-            }
-        });
-        credentialActions.addView(saveRepository, new LinearLayout.LayoutParams(0, dp(42), 1));
-        Button saveToken = button("SAVE TOKEN", false);
-        saveToken.setOnClickListener(v -> {
-            String value = tokenInput.getText().toString();
-            try {
-                if (value.trim().isEmpty()) throw new IllegalArgumentException("Paste a read-only GitHub token first.");
-                GitHubTokenStore.save(this, value);
-                tokenInput.setText("");
-                coreStoreMessage = "GitHub token encrypted and saved in Android Keystore.";
-                toast("GitHub token saved securely.");
-                renderTab();
-            } catch (Exception failure) {
-                toast(safeError(failure.getMessage()));
-            }
-        });
-        LinearLayout.LayoutParams tokenLp = new LinearLayout.LayoutParams(0, dp(42), 1);
-        tokenLp.leftMargin = dp(8);
-        credentialActions.addView(saveToken, tokenLp);
-        connection.addView(credentialActions);
-
-        Button removeToken = button("REMOVE SAVED TOKEN", false);
-        removeToken.setOnClickListener(v -> {
-            GitHubTokenStore.clear(this);
-            coreStoreMessage = "Saved GitHub token removed.";
-            toast("GitHub token removed.");
-            renderTab();
-        });
-        LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(-1, dp(40));
-        removeLp.topMargin = dp(6);
-        connection.addView(removeToken, removeLp);
+        connection.addView(text("PUBLIC CORE SOURCE", 11, ORANGE, true));
+        connection.addView(text(GitHubCoreRepository.DEFAULT_REPOSITORY, 14, TEXT, true));
+        connection.addView(text("Public GitHub Releases · no GitHub account, token or API key required.", 11, GREEN, false));
 
         Button check = button(coreCatalogLoading ? "CHECKING CORE RELEASES…" : "CHECK FOR CORE UPDATES", true);
         check.setEnabled(!coreCatalogLoading);
-        check.setOnClickListener(v -> checkForCoreUpdates(repositoryInput.getText().toString()));
+        check.setOnClickListener(v -> checkForCoreUpdates());
         LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(-1, dp(44));
         checkLp.topMargin = dp(10);
         connection.addView(check, checkLp);
@@ -2660,22 +2588,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void checkForCoreUpdates(String repositoryName) {
-        final String repository;
-        try { repository = GitHubCoreRepository.validateRepository(repositoryName); }
-        catch (IOException failure) {
-            toast(safeError(failure.getMessage()));
-            return;
-        }
-        getSharedPreferences("oagin_core_store", MODE_PRIVATE).edit()
-                .putString("repository", repository).apply();
+    private void checkForCoreUpdates() {
+        final String repository = GitHubCoreRepository.DEFAULT_REPOSITORY;
         coreCatalogLoading = true;
-        coreStoreMessage = "Checking GitHub Releases for separately published ARM64 Core packages…";
+        coreStoreMessage = "Checking public GitHub Releases for separately published ARM64 Core packages…";
         renderTab();
         coreExecutor.execute(() -> {
             try {
-                String token = GitHubTokenStore.load(this);
-                List<CoreRelease> releases = GitHubCoreRepository.fetchLatestCores(repository, token);
+                List<CoreRelease> releases = GitHubCoreRepository.fetchLatestCores(repository);
                 runOnUiThread(() -> {
                     coreCatalogLoading = false;
                     coreCatalogChecked = true;
@@ -2687,7 +2607,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     coreCatalogLoading = false;
                     coreCatalogChecked = true;
-                    coreStoreMessage = "Could not read the Core repository: " + safeError(failure.getMessage());
+                    coreStoreMessage = "Could not read the public Core repository: " + safeError(failure.getMessage());
                     renderTab();
                 });
             }
@@ -2696,15 +2616,13 @@ public class MainActivity extends Activity {
 
     private void installCoreRelease(CoreRelease release) {
         if (release == null) return;
-        String repository = getSharedPreferences("oagin_core_store", MODE_PRIVATE)
-                .getString("repository", GitHubCoreRepository.DEFAULT_REPOSITORY);
+        String repository = GitHubCoreRepository.DEFAULT_REPOSITORY;
         coreInstallMessages.put(release.engineId, "Installing: preparing download…");
         renderTab();
         coreExecutor.execute(() -> {
             try {
-                String token = GitHubTokenStore.load(this);
                 EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.install(this,
-                        repository, token, release, (stage, done, total) -> {
+                        repository, release, (stage, done, total) -> {
                             String message = stage;
                             if (total > 0) message += " · " + Math.min(100, (int) ((done * 100L) / total)) + "%";
                             coreInstallMessages.put(release.engineId, "Installing · " + message);

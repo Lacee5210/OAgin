@@ -16,7 +16,7 @@ This branch adds the Core Store and native package lifecycle foundation:
 
 - GitHub Release discovery for tags of the form oagin-engine-<engine-id>-<build-number>.
 - Exact archive names: OAgin-ARM64-<engine-id>-<build-number>.tar.gz and matching .sha256 sidecar.
-- Private repository access with an optional user-supplied, read-only fine-grained GitHub token. The token is AES-GCM encrypted by an Android Keystore key; it is not embedded in the APK or logged.
+- Public GitHub Release discovery and asset download from `Lacee5210/OAgin`, with no account, personal access token or API key required. The Android client never sends an Authorization header.
 - A Core Store tab for repository configuration, checking available releases and downloading/updating a Core.
 - A transactional app-private installer under files/oagin/engine-cores/<engine-id>/<build-number>/.
 - SHA-256 validation, a strict TAR extractor, AArch64 ELF checks, 16 KB PT_LOAD alignment checks, manifest checks and native dependency ordering.
@@ -74,11 +74,11 @@ Changing repository visibility does not change any engine build or release asset
 
 **Visibility change is an owner-side GitHub Settings action.** Before making the repository public, review the complete Git history and current files for committed secrets, private data, proprietary source and non-redistributable game content. GitHub states that private-to-public exposes the code and Actions history/logs to everyone, and anyone can fork the repository. See the [GitHub visibility documentation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
 
-## Private GitHub repository access
+## Public Core download access
 
-The default Core source is Lacee5210/OAgin. Public repositories need no token. For the private repository, the user supplies a fine-grained GitHub token scoped to that repository with **Contents: Read-only** permission. The token is stored encrypted with AES-GCM using a key held by Android Keystore. It is not stored in plain SharedPreferences, included in a diagnostic log or forwarded to redirected asset hosts.
+The application is configured to use the public `Lacee5210/OAgin` repository as its only Core source. Release discovery uses the public GitHub Releases API; archive and checksum assets are downloaded over HTTPS through GitHub's public asset endpoint. No GitHub login, personal access token, API key, credential field or secret configuration is required on the device.
 
-An installation distributed to users outside the GitHub repository collaborators must use an access model appropriate to that distribution. Do not embed a maintainer's personal token in the APK. A public Core feed or a dedicated authenticated download service is the cleaner long-term option for broad distribution.
+The Android HTTP client does not send an `Authorization` header. GitHub's temporary asset redirect is followed over HTTPS without forwarding credentials. The app still validates repository-bound asset URLs, SHA-256 sidecars, runtime provenance, native-library hashes, AArch64 ELF identity and 16 KB alignment before activating the Core. Public access removes the credential requirement; it does not weaken package verification.
 
 ## Launch/runtime migration plan
 
@@ -131,3 +131,10 @@ The Quake 4 ARM64 Core archive already contains the redistributable openQ4 `base
 The Core-host activity verifies the active Core pointer, runtime provenance path, package-manifest revision and every `baseoq4` file's declared size and SHA-256 before passing the Core asset directory to openQ4. The app's runtime status requires the Quake 4 Core to be installed and reads the native/asset inventory from that Core's provenance manifest. APK verification still checks all Quake 4 source assets and their hashes in the restored Core workspace, and additionally fails if the overlay or its package manifests appear in the APK.
 
 This is a package-only migration of redistributable Quake 4 content. It reuses the already published Quake 4 native bundle; it does not rebuild Quake 4 or any other engine. Quake 4 native libraries remain in the APK in this phase because openQ4 dynamically loads its renderer and SP/MP game modules from `nativeLibraryDir`. The new Core asset-loading path must pass the package workflow and target-device launch test before the migration is considered complete.
+
+
+## OAgin 0.5.69 public Core access and package-only release
+
+The 0.5.69 launcher uses the original public `Lacee5210/OAgin` repository as the fixed Core Store source. Core discovery and download are unauthenticated: the UI no longer shows a token input or repository override, and the HTTP client never emits an Authorization header. The installer continues to validate the SHA-256 sidecar, manifest, native inventory, ARM64 ELF headers and 16 KB alignment.
+
+The 0.5.69 release workflow is a package-only handoff. The build marker selects `engine=package`, which bypasses all isolated native engine compilation and assembles the APK from the last successful per-engine Release assets. A failed package verification therefore does not require successful engine builds to be repeated. The package workflow publishes the stable `v0.5.69` release only after APK and native inventory verification succeed.

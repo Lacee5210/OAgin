@@ -36,14 +36,27 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn('connection = open(redirect, null, "application/octet-stream")', source)
         self.assertIn('if (!"https".equalsIgnoreCase(url.getProtocol()))', source)
 
-    def test_github_token_uses_android_keystore_authenticated_encryption(self):
-        source = self.read("app/src/main/java/com/oagin/app/cores/GitHubTokenStore.java")
-        self.assertIn('KeyStore.getInstance("AndroidKeyStore")', source)
-        self.assertIn('"AES/GCM/NoPadding"', source)
-        self.assertIn("setRandomizedEncryptionRequired(true)", source)
-        self.assertIn("token_ciphertext", source)
-        self.assertIn("token_iv", source)
-        self.assertNotIn("Log.", source)
+    def test_public_core_source_is_fixed_and_requires_no_user_credentials(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        repository = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
+        installer = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn('DEFAULT_REPOSITORY = "Lacee5210/OAgin"', repository)
+        self.assertIn("fetchLatestCores(repository)", main)
+        self.assertRegex(main, r"EngineCoreInstaller\\.install\\(this,\\s*repository, release,")
+        self.assertNotIn("GitHubTokenStore", main)
+        self.assertNotIn("tokenInput", main)
+        self.assertNotIn("SAVE TOKEN", main)
+        self.assertNotIn("String token", repository)
+        self.assertNotIn("Authorization", repository)
+        self.assertNotIn("String token", installer)
+        self.assertNotIn(" token,", installer)
+
+    def test_public_core_http_client_never_sends_authorization_header(self):
+        repository = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
+        self.assertIn('open(URL url, String accept)', repository)
+        self.assertNotIn('setRequestProperty("Authorization"', repository)
+        self.assertNotIn("Bearer ", repository)
+        self.assertIn("Only HTTPS Core repositories are supported", repository)
 
     def test_core_installer_verifies_checksum_elf_and_manifest_before_activation(self):
         source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")

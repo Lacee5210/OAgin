@@ -10,7 +10,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Touchscreen controls:** use on-screen controls alongside compatible device input.
 - **Native Android runtimes:** use ARM64 engine integrations with Android lifecycle handling, including pause and resume.
 - **Runtime-aware launching:** OAgin checks whether the selected engine and its required files are available before offering a game launch.
-- **Engine Core Store:** the application is being migrated to independently downloadable and updateable ARM64 engine packages, separate from the base launcher.
+- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
 
 ## Integrated engine families
 
@@ -64,6 +64,6 @@ The goal of OAgin is to provide a practical, maintainable Android home for class
 
 ## Modular Engine Cores
 
-OAgin is introducing a RetroArch-style Core Store that discovers separately published ARM64 engine releases and can download or update one Core at a time. Core archives are checked against SHA-256 sidecars and AArch64/16 KB ELF requirements before activation. Private GitHub repositories can use an optional read-only token encrypted by Android Keystore.
+The Core Store reads public, independently published ARM64 engine Releases directly from `Lacee5210/OAgin`. Core discovery and downloads require no GitHub account, personal access token or API key. Core archives are checked against their SHA-256 sidecars and AArch64/16 KB ELF requirements before activation. Each installed Core is versioned in app-private storage and updates preserve the previous version until verification succeeds.
 
-The first phase provides Core discovery, download, verification and versioned private installation. Existing game launch adapters still use the current APK-bundled modules until each engine has been migrated and verified individually. The base APK has therefore not yet been reduced by this infrastructure alone. See [Engine Cores](docs/ENGINE_CORES.md) for the migration and stable host API plan.
+Engine host integrations are migrated individually. A Core download alone does not make an engine launchable until its Activity/JNI adapter and runtime checks support that Core. See [Engine Cores](docs/ENGINE_CORES.md) for the migration and stable host API plan.

@@ -42,7 +42,7 @@ public final class EngineCoreInstaller {
 
     private EngineCoreInstaller() { }
 
-    public static InstalledCore install(Context context, String repository, String token,
+    public static InstalledCore install(Context context, String repository,
                                         CoreRelease release, ProgressListener listener) throws Exception {
         if (context == null || release == null) throw new IllegalArgumentException("Context and Core release are required.");
         if (!release.engineId.matches("[a-z0-9-]{1,80}") || release.buildNumber <= 0) {
@@ -69,14 +69,14 @@ public final class EngineCoreInstaller {
 
         try {
             if (listener != null) listener.onProgress("Downloading Core archive", 0, release.archiveSizeBytes);
-            GitHubCoreRepository.downloadAsset(safeRepository, release.archiveAssetUrl, token, archive,
+            GitHubCoreRepository.downloadAsset(safeRepository, release.archiveAssetUrl, archive,
                     MAX_ARCHIVE_BYTES, (done, total) -> {
                         if (listener != null) listener.onProgress("Downloading Core archive", done, total);
                     });
             if (archive.length() != release.archiveSizeBytes) {
                 throw new IOException("Downloaded Core archive size does not match GitHub Release metadata.");
             }
-            String expectedHash = readExpectedChecksum(safeRepository, release, token);
+            String expectedHash = readExpectedChecksum(safeRepository, release);
             String actualHash = sha256(archive);
             if (!expectedHash.equalsIgnoreCase(actualHash)) {
                 throw new IOException("Core archive SHA-256 does not match the GitHub checksum asset.");
@@ -202,8 +202,8 @@ public final class EngineCoreInstaller {
         }
     }
 
-    private static String readExpectedChecksum(String repository, CoreRelease release, String token) throws IOException {
-        byte[] bytes = GitHubCoreRepository.downloadSmallAsset(repository, release.checksumAssetUrl, token, 32 * 1024);
+    private static String readExpectedChecksum(String repository, CoreRelease release) throws IOException {
+        byte[] bytes = GitHubCoreRepository.downloadSmallAsset(repository, release.checksumAssetUrl, 32 * 1024);
         String text = new String(bytes, StandardCharsets.UTF_8).trim();
         String expectedFile = "OAgin-ARM64-" + release.engineId + "-" + release.buildNumber + ".tar.gz";
         java.util.regex.Matcher matcher = java.util.regex.Pattern
