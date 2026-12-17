@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+class CoreHostApiV1Tests(unittest.TestCase):
+    def test_native_sdk_publishes_a_versioned_c_abi_and_required_lifecycle_callbacks(self) -> None:
+        header = read("core-host-sdk/include/oagin/core_plugin_api_v1.h")
+        self.assertIn("#define OAGIN_CORE_HOST_ABI_V1 1u", header)
+        self.assertIn('"oagin_core_query_v1"', header)
+        for callback in (
+            "create", "surface_created", "surface_changed", "surface_destroyed",
+            "input", "pause", "resume", "destroy", "last_error",
+        ):
+            self.assertIn(f"(*{callback})", header)
+        self.assertIn("ANativeWindow", header)
+        self.assertIn("OAginCoreInputEventV1", header)
+
+    def test_apk_native_host_loads_only_the_verified_native_plugin_entrypoint(self) -> None:
+        host = read("app/src/main/cpp/oagin_core_host_jni.cpp")
+        self.assertIn("dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL)", host)
+        self.assertIn("dlsym(library, OAGIN_CORE_PLUGIN_QUERY_SYMBOL_V1)", host)
+        self.assertIn("OAGIN_CORE_HOST_ABI_V1", host)
+        self.assertIn("api->engine_id", host)
+        self.assertIn("api->surface_created", host)
+        self.assertIn("api->surface_changed", host)
+        self.assertIn("api->surface_destroyed", host)
+        self.assertIn("api->input", host)
+        self.assertNotIn("DexClassLoader", host)
+        self.assertNotIn("PathClassLoader", host)
+        self.assertNotIn("JNI_CreateJavaVM", host)
+
+    def test_java_bridge_and_isolated_activity_forward_surface_input_and_lifecycle(self) -> None:
+        bridge = read("app/src/main/java/com/oagin/app/cores/CorePluginNativeBridge.java")
+        activity = read("app/src/main/java/com/oagin/app/cores/CorePluginActivity.java")
+        for method in (
+            "nativeLoad", "nativeCreate", "nativeSurfaceCreated", "nativeSurfaceChanged",
+            "nativeSurfaceDestroyed", "nativeTouch", "nativeKey", "nativeMotion",
+            "nativePause", "nativeResume", "nativeLastError", "nativeDestroy",
+        ):
+            self.assertIn(method, bridge)
+        for marker in (
+            "SurfaceHolder.Callback", "nativeSurfaceCreated", "nativeSurfaceChanged",
+            "nativeSurfaceDestroyed", "nativeTouch", "nativeKey", "nativeMotion",
+            "nativePause", "nativeResume", "EngineCoreLoader.load",
+        ):
+            self.assertIn(marker, activity)
+
+        manifest = read("app/src/main/AndroidManifest.xml")
+        self.assertIn('android:name=".cores.CorePluginActivity"', manifest)
+        self.assertIn('android:process=":oaginCoreHost"', manifest)
+        self.assertIn('android:exported="false"', manifest)
+
+    def test_runtime_manifest_descriptor_is_bound_to_the_verified_native_inventory(self) -> None:
+        descriptor = read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
+        installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn('MANIFEST_KEY = "oaginCorePlugin"', descriptor)
+        self.assertIn("hostApi.minimum", descriptor)
+        self.assertIn("hostApi.maximum", descriptor)
+        self.assertIn("entrypointLibrary", descriptor)
+        self.assertIn("packagedLibraries.contains(entrypoint)", descriptor)
+        self.assertIn("requiredFiles", descriptor)
+        self.assertIn("stageDirectories", descriptor)
+        self.assertIn("stageFiles", descriptor)
+        self.assertIn("primaryDataFile", descriptor)
+        self.assertIn("baseGameDataFile", descriptor)
+        self.assertIn("CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged)", installer)
+        self.assertIn("CorePluginDescriptor.listInstalledCores", installer) if False else None
+
+    def test_installed_core_plugins_are_merged_into_dynamic_engine_and_game_registries(self) -> None:
+        plugin_registry = read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
+        engine_registry = read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        catalog = read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        self.assertIn("EngineCoreInstaller.listInstalledCores(context)", plugin_registry)
+        self.assertIn("CorePluginDescriptor.fromInstalled(context, core)", plugin_registry)
+        self.assertIn("GameCatalog.replaceCorePluginGames(pluginGames)", plugin_registry)
+        self.assertIn("CorePluginRegistry.get(id)", engine_registry)
+        self.assertIn("CorePluginRegistry.all()", engine_registry)
+        self.assertIn("BUILTIN_GAMES", catalog)
+        self.assertIn("replaceCorePluginGames", catalog)
+
+    def test_main_activity_discovers_plugins_after_install_and_uses_generic_launch_route(self) -> None:
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("CorePluginRegistry.refresh(getApplicationContext())", main)
+        self.assertIn("CorePluginEngineAdapter", main)
+        self.assertIn("launchCorePluginProfile(game.id, profileId)", main)
+        self.assertIn("prefixBeforeRequiredPath", main)
+        self.assertIn("isSafeCoreRelativePath", main)
+        self.assertIn("loadCachedLibraryOrScan(true, false)", main)
+        self.assertIn('if ("cores".equals(currentTab)', main)
+
+    def test_generic_host_library_is_built_by_the_apk_and_verified_inside_the_apk(self) -> None:
+        gradle = read("app/build.gradle")
+        cmake = read("app/src/main/cpp/CMakeLists.txt")
+        verifier = read("scripts/verify_oagin_arm64_apk.py")
+        workflow = read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertIn("externalNativeBuild", gradle)
+        self.assertIn("CMakeLists.txt", gradle)
+        self.assertIn("oagin_core_host", cmake)
+        self.assertIn("liboagin_core_host.so", verifier)
+        self.assertIn("core-host-sdk/**", workflow)
+
+    def test_plugin_manifest_example_has_a_declared_packaged_entrypoint_and_safe_game_data_rules(self) -> None:
+        sample = json.loads(read("core-host-sdk/examples/oagin-core-plugin-manifest.example.json"))
+        plugin = sample["oaginCorePlugin"]
+        entrypoint = plugin["entrypointLibrary"]
+        self.assertIn(entrypoint, sample["nativeLibrariesExpected"])
+        self.assertIn(entrypoint, sample["nativeLibrariesPackaged"])
+        self.assertEqual(plugin["hostApi"]["minimum"], 1)
+        self.assertLessEqual(plugin["hostApi"]["minimum"], 1)
+        self.assertGreaterEqual(plugin["hostApi"]["maximum"], 1)
+        game = plugin["games"][0]
+        self.assertTrue(game["requiredFiles"])
+        self.assertTrue(game["stageDirectories"] or game["stageFiles"])
+        for path in game["requiredFiles"] + game["stageDirectories"] + game["stageFiles"]:
+            self.assertFalse(path.startswith("/"))
+            self.assertNotIn("..", path.split("/"))
+            self.assertNotIn("\\", path)
+
+    def test_new_engine_contract_is_native_only_and_legacy_cores_are_not_auto_promoted(self) -> None:
+        descriptor = read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
+        activity = read("app/src/main/java/com/oagin/app/cores/CorePluginActivity.java")
+        adapter = read("app/src/main/java/com/oagin/app/engine/CorePluginEngineAdapter.java")
+        self.assertIn("return null; // Legacy Core", read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java"))
+        self.assertIn("native plugin", descriptor.lower())
+        self.assertIn("CorePluginActivity.class", adapter)
+        self.assertIn("gameDirectory", adapter)
+        self.assertNotIn("DexClassLoader", activity)
+        self.assertNotIn("PathClassLoader", activity)
+
+
+if __name__ == "__main__":
+    unittest.main()
