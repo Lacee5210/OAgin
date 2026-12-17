@@ -16,6 +16,8 @@ Only the DOOM 3 BFG ARM64 Core is selected for native recompilation. All other e
 
 ## Core Store distribution boundary — 2026-12-17
 
+**New shader-corrected Core published:** [oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). The ARM64 build passed three-library AArch64/ELF64, dependency, required symbol-export and 16 KB alignment checks. Archive SHA-256: `dd6e1c638f44ba15ede40af0979ae946d7834a4ed23a91c08eb9081a9436693b`. Only this engine's artifact was rebuilt.
+
 The DOOM 3 BFG ARM64 engine is distributed only as the `doom3bfg` Engine Core through OAgin's existing CORES tab. The base APK retains the Java Activity/JNI host and touch/input integration, but its BFG module contributes no `jniLibs` or `assets`. In particular, `libRBDoom3BFG.so`, `libq3eloader.so` and the BFG native provenance manifest must not appear in the APK.
 
 The Core Store installs the versioned Core under app-private `files/oagin/engine-cores/doom3bfg/` storage. The separate `:doom3bfg` process validates the active Core metadata and native SHA-256 inventory, loads the packaged libraries in dependency order, and only then initializes Q3E JNI. The Q3EJNI Java declaration intentionally has no `System.loadLibrary()` static initializer; the engine is not shipped with the launcher.
