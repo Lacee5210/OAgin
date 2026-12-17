@@ -123,6 +123,12 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("core-host-sdk/**", workflow)
         self.assertIn("scripts/verify_core_host_sdk_example.py", workflow)
 
+    def test_package_checkout_uses_git_compatible_sparse_checkout_add_syntax(self) -> None:
+        workflow = read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertIn("git sparse-checkout set --cone", workflow)
+        self.assertIn("git sparse-checkout add core-host-sdk", workflow)
+        self.assertNotIn("git sparse-checkout add --cone", workflow)
+
     def test_sdk_example_has_an_independent_android_ndk_build_and_elf_verifier(self) -> None:
         cmake = read("core-host-sdk/examples/CMakeLists.txt")
         verifier = read("scripts/verify_core_host_sdk_example.py")
