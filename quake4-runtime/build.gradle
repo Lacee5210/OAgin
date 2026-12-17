@@ -16,7 +16,9 @@ android {
     sourceSets {
         main {
             java.srcDirs = ['src/main/java']
-            assets.srcDirs = ['src/main/assets']
+            // Redistributable openQ4 overlay assets are delivered by the Quake 4 Engine Core.
+            // Keeping this source set empty removes the >700 MB payload from the base APK.
+            assets.srcDirs = []
             jniLibs.srcDirs = ['src/main/jniLibs']
         }
     }
