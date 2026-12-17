@@ -263,7 +263,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime outlast-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git clean -ffdx
           export GIT_LFS_SKIP_SMUDGE=1
@@ -332,7 +332,7 @@ jobs:
             app tests scripts tools gradle .github docs third_party core-host-sdk \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
-            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
+            ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime outlast-runtime \
             gzdoom-touchcontrols oagin-touchcontrols
           git lfs checkout
           test -s app/build.gradle
