@@ -1,6 +1,6 @@
 # Outlast / Outlast: Whistleblower — Android ARM64 runtime preparation
 
-> Status: **OAgin SDL host, profile adapter and private game-data inspector integrated; Outlast ARM64 Core build and public Release complete.** The app remains fail-closed until the pointer-tagging security gate is resolved through a process-scoped review. No gameplay or device compatibility is claimed.
+> Status: **OAgin SDL host, profile adapter and private game-data inspector integrated; Outlast ARM64 Core build and public Release complete.** The app remains fail-closed until both the process-scoped pointer-tagging review and the guest ELF loader address-space/W^X review are complete. No gameplay or device compatibility is claimed.
 
 ## 1. Selected runtime candidate
 
@@ -145,7 +145,7 @@ Correction: persist `$HOME/.cargo/bin` through `GITHUB_PATH`, persist the defaul
 
 ### OAgin SDL Activity and shared touch HUD — 2026-12-17
 
-The Outlast runtime module now declares an OAgin-owned `com.oagin.outlast.OutlastActivity` in its isolated `:outlast` process. It subclasses the pinned SDL Activity under the relocated `com.oagin.outlast.sdl` namespace, loads `SDL2` before `main`, passes the private game/user paths as SDL arguments and supplies the Android AssetManager to the native bridge. The Activity rejects paths outside OAgin's internal files directory and rechecks the Linux x86-64 ELF64 executable signature before starting SDL. No Internet permission or upstream application-wide pointer-tagging override is added.
+The Outlast runtime module now declares an OAgin-owned `com.oagin.outlast.OutlastActivity` in its isolated `:outlast` process. It subclasses the pinned SDL Activity under the relocated `com.oagin.outlast.sdl` namespace, loads `SDL2` before `main`, passes the private game/user paths as SDL arguments and supplies the Android AssetManager to the native bridge. The Activity rejects paths outside OAgin's internal files directory and rechecks the Linux x86-64 ELF64 executable signature before starting SDL. No Outlast-specific INTERNET permission is added; the main application still uses INTERNET for public Core Store downloads. Guest network syscalls are denied in the Outlast HLE bridge, and no upstream application-wide pointer-tagging override is added.
 
 The upstream SDL Java host is copied by `scripts/import_outlast_runtime.sh` into `outlast-runtime/src/main/java/com/oagin/outlast/sdl` after the pinned source/JNI relocation. Only SDL Java sources are imported; the upstream standalone Launcher and GameImporter are deliberately excluded so OAgin retains ownership of its library UI, SAF import, profile data and logging.
 
@@ -205,10 +205,15 @@ The successful isolated native build is reused as a separately installed Core:
 - **APK boundary:** the base APK keeps the one-time relocated SDL Java host, OAgin-owned `OutlastActivity`, touch controls, game-data inspector and app-side adapter. The Outlast Gradle module excludes native `jniLibs` and the engine provenance manifest; it includes only the SDL zlib license notice needed by the bundled SDLActivity Java sources. The two engine libraries and provenance manifest are not bundled in the APK.
 - **Load path:** `OutlastActivity.loadLibraries()` loads the verified active Core from `files/oagin/engine-cores/outlast/<build>/payload` before SDL JNI setup. The loader validates active version, exact library inventory, ELF architecture, manifest hashes and dependency order (SDL2 before libmain) before `System.load()`.
 - **Legacy-host boundary:** this is intentionally not an ABI v1 plugin. The pinned upstream native entrypoint is SDL `SDL_main` and requires the SDLActivity JNI contract. The APK host is a one-time migration; future native Outlast Core updates use the existing public Core Store without rebuilding the APK.
-- **Security gate:** the upstream native heap pointer-tagging requirement remains unresolved. OAgin does not adopt the upstream application-wide `android:allowNativeHeapPointerTagging=false` attribute. Both the app-side status gate and isolated process loader remain fail-closed while `nativeHeapPointerTaggingSecurityReviewRequired` is true.
+- **Security gates:** the upstream native heap pointer-tagging requirement remains unresolved. OAgin does not adopt the upstream application-wide `android:allowNativeHeapPointerTagging=false` attribute. The guest ELF loader also uses fixed-address mappings; segment bounds, `MAP_FIXED` collisions, W^X transitions and guest memory permissions have not been independently reviewed. Both the app-side status gate and isolated process loader remain fail-closed while `nativeHeapPointerTaggingSecurityReviewRequired` or `guestElfLoaderSecurityReviewRequired` is true.
 - **Gameplay gate:** no Outlast title-screen/gameplay, GLES 3.2, Wwise audio, touch, controller, suspend/resume, save/load, long-session or Whistleblower campaign test is claimed. Whistleblower remains blocked pending its complete DLC tree and in-game campaign activation test.
 
 The #182 Core is reused as-is. The mainline Core-host integration and later package-only APK build must not recompile Outlast or any other engine.
 
 
 **Current device-validation status:** Physical-device testing and Whistleblower activation remain unverified. Outlast launch stays fail-closed while the process-scoped pointer-tagging security review is pending.
+
+
+## 11. One-time OAgin 0.5.72 host package
+
+The planned app revision is `versionCode 80`, `versionName 0.5.72`. This is the one-time APK update that adds the SDLActivity/JNI host and Core-aware Outlast adapter. It must be produced using the existing twelve verified engine run IDs only; the Outlast #182 Core is separately downloaded at runtime. No native engine compiler is required for this APK package. This version bump is source preparation only until the verified package workflow publishes the APK.

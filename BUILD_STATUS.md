@@ -5,8 +5,9 @@
 - **Published public Core:** [`oagin-engine-outlast-50148407137`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50148407137). Archive: `OAgin-ARM64-outlast-50148407137.tar.gz`, with SHA-256 sidecar. No GitHub token is required by the app's public Core Store.
 - **Core Store integration:** the APK retains the one-time SDLActivity/JNI host, touch controls and the private game-data inspector. The Outlast module excludes native `jniLibs` and the engine provenance asset; only the SDL zlib license notice is bundled with the Java host. The native libraries and provenance manifest are installed separately under `files/oagin/engine-cores/outlast/<build>/payload`.
 - **Legacy-host boundary:** Outlast's upstream native entrypoint is SDL `SDL_main`, not `oagin_core_query_v1`. The SDL Activity/JNI host is a one-time APK dependency; subsequent Outlast native Core releases can update without recompiling the APK or another motor.
-- **Launch remains fail-closed:** the upstream pointer-tagging compatibility requirement still needs a process-scoped security review. OAgin does not set the upstream app-wide `android:allowNativeHeapPointerTagging=false` attribute.
-- **Device testing pending:** no Outlast gameplay, GLES 3.2 rendering, Wwise audio, touch/controller, pause/resume, save/load, stability or Whistleblower campaign activation is claimed. Whistleblower remains blocked until complete DLC and in-game activation tests pass.
+- **Launch remains fail-closed:** the upstream pointer-tagging compatibility requirement still needs a process-scoped security review. The guest ELF loader's fixed-address mappings, segment bounds and W^X transitions also require an independent security audit. OAgin does not set the upstream app-wide `android:allowNativeHeapPointerTagging=false` attribute.
+- **Device testing pending:** no Outlast gameplay, GLES 3.2 rendering, Wwise audio, touch/controller, pause/resume, save/load, stability or Whistleblower campaign activation is claimed.
+- **Planned APK host package:** `versionCode 80`, `versionName 0.5.72`; package-only build must use the existing twelve verified engine artifacts and must not invoke any engine compiler. Whistleblower remains blocked until complete DLC and in-game activation tests pass.
 
 ## 2026-12-17 — OAgin 0.5.71 Stable Final Release published (Latest) — Core Host API v1
 

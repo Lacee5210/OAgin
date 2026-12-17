@@ -191,6 +191,9 @@ public final class OutlastRuntimeStatus {
         if (manifest.optBoolean("nativeHeapPointerTaggingSecurityReviewRequired", true)) {
             throw new IOException("Outlast launch is blocked pending a reviewed process-scoped native heap pointer-tagging solution.");
         }
+        if (manifest.optBoolean("guestElfLoaderSecurityReviewRequired", true)) {
+            throw new IOException("Outlast launch is blocked pending the guest ELF loader address-space and W^X security review.");
+        }
         if (!sameInventory(manifest.optJSONArray("nativeLibrariesExpected"))
                 || !sameInventory(manifest.optJSONArray("nativeLibrariesPackaged"))) {
             throw new IOException("Outlast Core manifest has an unexpected native-library inventory.");

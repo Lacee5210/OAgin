@@ -174,3 +174,6 @@ Outlast's first independently built ARM64 native package is available as [`oagin
 The APK-side Outlast host is a deliberate one-time legacy adapter: SDLActivity JNI and the Outlast `SDL_main` entrypoint are not the generic `oagin_core_query_v1` contract. The APK includes the relocated SDL Java host, launch Activity, game-data validator and Core-aware adapter, plus the SDL zlib license notice required by the bundled Java sources. It excludes Outlast `.so` files and the Core provenance asset. The host resolves the installed Core in private storage and calls `System.load()` on the verified dependency-ordered library paths before SDL JNI setup.
 
 This meets the native Core update goal: later Outlast `.so`/runtime Core updates use the existing public Core Store and do not require rebuilding the APK or another engine. It does not claim that Outlast is an ABI v1 plug-in or that the current build has passed device gameplay testing. The process-scoped pointer-tagging review remains a blocking launch gate.
+
+
+The next launcher package is planned as OAgin 0.5.72 (versionCode 80). It reuses the already verified twelve native engine artifacts; Outlast stays in its independent Core Release. No native engine build is part of this package-only update. The two Outlast security reviews described above remain mandatory launch gates.

@@ -56,7 +56,17 @@ class OutlastCoreStoreTests(unittest.TestCase):
         ):
             source = read(path)
             self.assertIn("nativeHeapPointerTaggingSecurityReviewRequired", source)
+            self.assertIn("guestElfLoaderSecurityReviewRequired", source)
             self.assertIn("process-scoped", source)
+
+    def test_guest_elf_loader_security_review_remains_fail_closed(self) -> None:
+        for relative in (
+            "app/src/main/java/com/oagin/app/engine/outlast/OutlastRuntimeStatus.java",
+            "outlast-runtime/src/main/java/com/oagin/outlast/OutlastCoreLoader.java",
+        ):
+            source = read(relative)
+            self.assertIn("guestElfLoaderSecurityReviewRequired", source)
+            self.assertIn("address-space and W^X security review", source)
 
     def test_outlast_is_manual_only_in_engine_matrix(self) -> None:
         workflow = read(".github/workflows/android-arm64-per-engine.yml")

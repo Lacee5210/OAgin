@@ -101,5 +101,7 @@
   "oaginNetworkPolicyCompiledOut": false,
   "offlineRuntimeSecurityReviewRequired": true,
   "upstreamAndroidAllowNativeHeapPointerTagging": false,
-  "oaginAndroidAllowNativeHeapPointerTagging": "not-set; retain Android default unless separately reviewed"
+  "oaginAndroidAllowNativeHeapPointerTagging": "not-set; retain Android default unless separately reviewed",
+  "guestElfLoaderSecurityReviewRequired": true,
+  "guestElfLoaderSecurityReviewReason": "Guest ELF loading uses fixed-address mappings; segment bounds, address collisions, W^X transitions and guest memory permissions have not been independently reviewed."
 }

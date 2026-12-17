@@ -194,7 +194,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("OAgin SDL host, profile adapter and private game-data inspector integrated", doc)
         self.assertIn("not a source port of the proprietary Unreal Engine 3 engine", doc)
         self.assertIn("launchActivationVerified=false", doc)
-        self.assertIn("the pointer-tagging security gate is resolved", doc)
+        self.assertIn("both the process-scoped pointer-tagging review and the guest ELF loader address-space/W^X review are complete", doc)
         self.assertIn("Physical-device testing and Whistleblower activation remain unverified", doc)
 
 
@@ -225,8 +225,12 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         status = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastRuntimeStatus.java")
         app_manifest = self.read("app/src/main/AndroidManifest.xml")
         self.assertIn("nativeHeapPointerTaggingSecurityReviewRequired", status)
+        self.assertIn("guestElfLoaderSecurityReviewRequired", status)
+        self.assertIn("guest ELF loader address-space and W^X security review", status)
         self.assertIn("process-scoped", status)
-        self.assertIn("OutlastCoreLoader", self.read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastCoreLoader.java"))
+        core_loader = self.read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastCoreLoader.java")
+        self.assertIn("OutlastCoreLoader", core_loader)
+        self.assertIn("guestElfLoaderSecurityReviewRequired", core_loader)
         self.assertIn("native16kAligned", status)
         self.assertIn("nativeLibrarySha256", status)
         self.assertIn("NativeElfInspector.isAarch64Elf", status)

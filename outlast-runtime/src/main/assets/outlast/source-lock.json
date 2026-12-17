@@ -105,6 +105,12 @@
       "file": "runtime/src/elf_loader.c",
       "usesFixedAddressMappings": true,
       "action": "Audit guest ELF segment bounds, MAP_FIXED range collisions, W^X transitions and guest memory permissions before import/build."
+    },
+    "guestElfLoader": {
+      "file": "runtime/src/elf_loader.c",
+      "usesFixedAddressMappings": true,
+      "reviewed": false,
+      "action": "Audit guest ELF segment bounds, MAP_FIXED address collisions, W^X transitions and guest memory permissions before enabling launch."
     }
   }
 }
