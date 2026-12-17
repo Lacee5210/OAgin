@@ -78,6 +78,7 @@ import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.app.storage.GameLibraryCache;
 import com.oagin.app.cores.CoreRelease;
+import com.oagin.app.cores.CorePluginDescriptor;
 import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
