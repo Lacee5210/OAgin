@@ -17,9 +17,9 @@ public final class CorePluginNativeBridge {
     public static native void nativeSurfaceDestroyed(long pluginHandle, long instanceHandle);
     public static native void nativeTouch(long pluginHandle, long instanceHandle, int action,
                                           int pointerId, float x, float y, float pressure, int source);
-    public static native void nativeKey(long pluginHandle, long instanceHandle, int action, int source,
+    public static native boolean nativeKey(long pluginHandle, long instanceHandle, int action, int source,
                                         int keyCode, int scanCode, int unicodeChar, int metaState, int repeatCount);
-    public static native void nativeMotion(long pluginHandle, long instanceHandle, int action, int source,
+    public static native boolean nativeMotion(long pluginHandle, long instanceHandle, int action, int source,
                                            float x, float y, float axisX, float axisY, float axisZ,
                                            float axisRz, float hatX, float hatY, int buttons);
     public static native void nativePause(long pluginHandle, long instanceHandle);
