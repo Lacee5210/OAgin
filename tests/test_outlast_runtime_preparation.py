@@ -15,7 +15,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
     def json(self, relative: str) -> dict:
         return json.loads(self.read(relative))
 
-    def test_outlast_has_a_separate_arm64_gradle_module_but_no_launch_adapter(self):
+    def test_outlast_has_an_isolated_arm64_module_and_oagin_owned_sdl_host(self):
         settings = self.read("settings.gradle")
         app = self.read("app/build.gradle")
         module = self.read("outlast-runtime/build.gradle")
@@ -31,10 +31,21 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertEqual(manifest["android"]["ndkVersionRequired"], "27.3.13750724")
         self.assertFalse(manifest["sourceTreeImported"])
         self.assertFalse(manifest["nativeBuildCompleted"])
-        self.assertFalse(manifest["androidHostIntegrated"])
+        self.assertTrue(manifest["androidHostIntegrated"])
         self.assertFalse(manifest["gameDataInspectorIntegrated"])
-        self.assertFalse(manifest["touchControlsIntegrated"])
+        self.assertTrue(manifest["touchControlsIntegrated"])
         self.assertFalse(manifest["androidDeviceSmokeTested"])
+        activity = self.read("outlast-runtime/src/main/java/com/oagin/outlast/OutlastActivity.java")
+        self.assertIn("extends SDLActivity", activity)
+        self.assertIn("nativeSetAssetManager", activity)
+        self.assertIn("getArguments()", activity)
+        self.assertIn("EXTRA_GAME_DIRECTORY", activity)
+        self.assertIn("requireOutlastInstallation(gameDirectory)", activity)
+        self.assertIn("OaginTouchControlsView", activity)
+        self.assertIn("implementation project(':oagin-touchcontrols')", module)
+        runtime_manifest = self.read("outlast-runtime/src/main/AndroidManifest.xml")
+        self.assertIn('android:process=":outlast"', runtime_manifest)
+        self.assertNotIn("android.permission.INTERNET", runtime_manifest)
         self.assertEqual(manifest["nativeLibrariesExpected"], ["libmain.so", "libSDL2.so"])
         self.assertEqual(manifest["nativeLibrariesPackaged"], [])
         self.assertEqual(manifest["nativeLibrarySha256"], {})
@@ -111,6 +122,9 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("Outlast-MIT-LICENSE.txt", importer)
         self.assertIn("SDL2-2.32.10-zlib-LICENSE.txt", importer)
         self.assertIn("outlast-jit-Cargo.lock", importer)
+        self.assertIn("SDL_JAVA_SOURCE", importer)
+        self.assertIn("SDL_JAVA_DEST", importer)
+        self.assertIn("The upstream Launcher.java and GameImporter.java are intentionally excluded", importer)
 
     def test_source_preparation_denies_guest_network_and_enforces_sdl_16k(self):
         prepare = self.read("tools/prepare_outlast_source.py")
