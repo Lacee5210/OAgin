@@ -85,9 +85,9 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
         source = self.read("scripts/publish_public_engine_cores.py")
         workflow = self.read(".github/workflows/publish-public-engine-cores.yml")
         docs = self.read("docs/PUBLIC_ENGINE_CORE_REPOSITORY.md")
-        self.assertIn("Lacee5210/OAgin-Engine-Cores", source)
-        self.assertIn("Lacee5210/OAgin-Engine-Cores", workflow)
-        self.assertIn("Lacee5210/OAgin-Engine-Cores", docs)
+        self.assertIn("Lacee5210/OAgin-Core-Store", source)
+        self.assertIn("Lacee5210/OAgin-Core-Store", workflow)
+        self.assertIn("Lacee5210/OAgin-Core-Store", docs)
         self.assertIn("Core Release assets only", docs)
 
 
