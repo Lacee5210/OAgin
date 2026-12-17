@@ -801,6 +801,22 @@ public class MainActivity extends Activity {
             } else {
                 profileCard.addView(text("uHexen2 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
+        } else if (profileEngine instanceof CorePluginEngineAdapter) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchCorePluginProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Automatically registered through OAgin Core Host ABI v1. Surface, touch, keyboard, controller and Activity lifecycle events use the shared APK host.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Core Host runtime not ready: "
+                        + (runtimeStatus == null ? "Checking the installed Core in the background." : runtimeStatus.summary),
+                        10, ORANGE, false));
+            }
         } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
@@ -3771,7 +3787,16 @@ public class MainActivity extends Activity {
 
     private void showGameDetails(GameDefinition game) {
         boolean found = detectedGames.containsKey(game.id);
-        EngineAdapter engine = EngineRegistry.get(game.engineId);
+        EngineAdapter engine = null;
+        if (selectedProfileId != null) {
+            JSONObject selected = mods.profile(selectedProfileId);
+            if (selected != null && game.id.equals(selected.optString("gameId", ""))) {
+                EngineAdapter candidate = EngineRegistry.get(selected.optString("engineId", ""));
+                if (candidate != null && game.supportsEngine(candidate.id())
+                        && candidate.supportsGame(game.id)) engine = candidate;
+            }
+        }
+        if (engine == null) engine = EngineRegistry.get(game.engineId);
         String path = detectedGames.get(game.id);
         GameDetectionResult detection = detectionResults.get(game.id);
         boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
