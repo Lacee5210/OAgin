@@ -11,6 +11,10 @@ The 0.5.69 device report contained two distinct symptoms and they must not be co
 
 OAgin 0.5.70 invalidates the runtime-status snapshot after a Core installer confirms activation, forces a new background inspection, and uses a generation counter to reject a scan that started before the install but finishes afterwards. The app log records Core install success/failure, cache invalidation, superseded scans and the refreshed engine status. The game remains fail-closed until the new inspection confirms the active installed Core.
 
+The first BFG-only attempt [#50077889749](https://github.com/Lacee5210/OAgin/actions/runs/50077889749) passed its regression gate and SDK/NDK preparation but stopped in the shader embedding script before CMake/native compilation. One manifest-listed legacy shader source contains a Windows-1252 middle-dot byte (`0xB7`), so the generator's unconditional UTF-8 read raised `UnicodeDecodeError`. The generator now reads UTF-8 normally and explicitly falls back to Windows-1252 for legacy shader text, then emits a UTF-8 C++ header. A regression test reproduces the raw `0xB7` input and checks the generated header.
+
+The corrected BFG-only retry is queued as [#50078997986](https://github.com/Lacee5210/OAgin/actions/runs/50078997986). This is still a one-engine build; the other Core run IDs are unchanged.
+
 The BFG-only native build uses the existing `scripts/prepare_doom3bfg_source.py` / `scripts/embed_doom3bfg_renderprogs.py` preparation path. That regenerates the embedded shader header from the pinned HLSL manifest before native compilation. Only the BFG Core is rebuilt; GZDoom, Quake 4 and the other engine artefacts remain at their existing immutable run IDs. Keep `androidDeviceSmokeTested=false` until the updated APK and Core reach the title/menu and pass real-device rendering, input and audio tests.
 
 ## Core Store distribution boundary — 2026-12-17
