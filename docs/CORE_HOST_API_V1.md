@@ -58,14 +58,14 @@ The SDK's `OAginCorePluginApiV1` exposes:
 | `surface_created(instance, window)` | Attach the Android `ANativeWindow` supplied by the generic Activity. |
 | `surface_changed(instance, window, width, height)` | Update the drawable size after resize/orientation changes. |
 | `surface_destroyed(instance)` | Stop rendering against the old surface. |
-| `input(instance, event)` | Receive touch, key and generic motion/gamepad events. |
+| `input(instance, event)` | Receive touch, key and generic motion/gamepad events. Return nonzero when the engine handled a key or generic-motion event; return zero to let Android apply its normal fallback behavior. Touch events stay captured by the host for the duration of a touch gesture. |
 | `pause(instance)` / `resume(instance)` | Follow the Android Activity lifecycle. |
 | `destroy(instance)` | Stop/join engine-owned threads and release the instance. |
 | `last_error(instance)` | Return an optional UTF-8 diagnostic string. |
 
 The generic Activity owns the Surface lifecycle and its `ANativeWindow` reference. The plugin may use the window while it is valid but must not release the host's reference. Surface callbacks arrive on the Android UI thread; plugins should queue work to their render thread rather than blocking Android callbacks.
 
-The input structure carries pointer IDs and coordinates for touch, Android key/scan/unicode/meta/repeat data, and generic motion axes/button state for controllers. The APK forwards the Android events; engine-specific action mapping and any visual touch-control layout remain part of the engine plugin's implementation. A plugin must not assume that every device has a physical keyboard or controller.
+The input structure carries pointer IDs and coordinates for touch, Android key/scan/unicode/meta/repeat data, and generic motion axes/button state for controllers. `input()` returns nonzero when a key or generic-motion event was consumed; zero allows Android's normal fallback path (including the Back action) to continue. The host retains active touch gestures so pointer-up/cancel events are not lost. The APK forwards Android events; engine-specific action mapping and any visual touch-control layout remain part of the engine plugin's implementation. A plugin must not assume that every device has a physical keyboard or controller.
 
 ## Launch request JSON
 
@@ -170,6 +170,8 @@ target_link_options(example_oagin_plugin PRIVATE
 ```
 
 Copy the resulting library to the Core archive as `libexample_oagin_plugin.so`, add it to the native manifest's exact inventory and calculate its SHA-256 with the other libraries. The [minimal plugin example](../core-host-sdk/examples/minimal_core_plugin.cpp) shows the required C entrypoint and ABI table.
+
+The repository CI builds this example with the Android NDK for `arm64-v8a` and checks its exported `oagin_core_query_v1` symbol plus every ELF `PT_LOAD` alignment. To reproduce locally, use `core-host-sdk/examples/CMakeLists.txt` with the NDK CMake toolchain, `ANDROID_ABI=arm64-v8a` and `ANDROID_PLATFORM=android-29`, then run `scripts/verify_core_host_sdk_example.py` with the NDK `llvm-readelf` and resulting `libexample_oagin_plugin.so`.
 
 ## Discovery and registration in OAgin
 
