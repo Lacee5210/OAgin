@@ -618,7 +618,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
         if (profileEngine instanceof YamagiRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -633,7 +633,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
         } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -648,7 +648,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Quake4RuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
                 Button singlePlayer = button("SINGLE PLAYER", true);
@@ -668,7 +668,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -683,7 +683,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("Single-player/offline only. Original DOOM 3 PK4 files are not compatible; provide a complete BFG Edition installation.", 10, MUTED, false));
         } else if (profileEngine instanceof Dhewm3RuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -698,7 +698,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("This build is single-player/offline only. Network transport is compiled out due to upstream multiplayer security concerns.", 10, MUTED, false));
         } else if (profileEngine instanceof QuakeSpasmRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -713,7 +713,7 @@ public class MainActivity extends Activity {
             profileCard.addView(text("External profile mods are disabled until QuakeSpasm's Android mod search-path handling is verified.", 10, MUTED, false));
         } else if (profileEngine instanceof GzdoomRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof FteqwRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -741,7 +741,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof Xash3dRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -755,7 +755,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof OpenJkRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -769,7 +769,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -783,7 +783,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof UHexen2RuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -797,7 +797,7 @@ public class MainActivity extends Activity {
             }
         } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
-            if (runtimeStatus != null && runtimeStatus.ready) {
+            if (runtimeStatus == null || !runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;

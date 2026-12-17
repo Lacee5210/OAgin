@@ -6,7 +6,10 @@
 - Added an explicit manual **package verified engines only** option to the verified APK workflow. It packages this app revision using the last independently verified engine Release artifacts and does not start, replace or aggregate native engine builds. The in-progress per-engine marker is preserved.
 - The dedicated feature PR skips the separate duplicate Python-regression job on the single self-hosted runner; the verified APK packaging job itself still runs the complete Python suite, Android JVM unit tests and APK verifiers before publishing. This avoids queueing two jobs for the same source revision while keeping the package test gate intact.
 - The Core Store still provides discovery/download/verification/installation infrastructure only. Existing engine launch adapters are not yet wired to downloaded Cores, and native engine libraries remain in the base APK. No APK size reduction is claimed.
-- **Validation state:** pending Python regressions, Android JVM tests, full verified-runtime restore, APK assembly, ARM64/16 KB APK verification and release asset checksum verification. A successful CI/package workflow is required before distribution.
+- Corrected the Mod profile card to use cached runtime status without inverting the ready/not-ready condition. Unknown or not-ready status now shows a background-check/runtime warning; ready engines are not falsely reported as unavailable.
+- Added the full 12-file SDL3 3.4.18 Android Java host source set under `quake4-runtime/src/main/java/com/oagin/quake4/sdl/`, copied from the pinned upstream tag and relocated from `org.libsdl.app` to `com.oagin.quake4.sdl`. The matching SDL license remains in `third_party/licenses/SDL3-3.4.18-LICENSE.txt`.
+- Updated version-contract regressions to require OAgin 0.5.67 / versionCode 75 and updated the BFG readiness test to assert background cache routing.
+- **Validation state:** the first clean-source run found four stale/missing-source contract failures. Those are corrected in this commit; Python regressions, Android JVM tests, full verified-runtime restore, APK assembly, ARM64/16 KB APK verification and candidate publication remain pending.
 
 ## 2026-12-16 — Move engine readiness inspection off the Android UI thread
 

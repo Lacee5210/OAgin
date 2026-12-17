@@ -57,6 +57,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertNotIn(".status()", mods)
         self.assertNotIn(".isRuntimeBundled()", library)
         self.assertNotIn(".isRuntimeBundled()", mods)
+        self.assertEqual(mods.count("if (runtimeStatus == null || !runtimeStatus.ready)"), 13)
 
     def test_catalogue_only_engines_are_not_reported_as_unintegrated_adapters(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
