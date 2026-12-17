@@ -151,27 +151,28 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (instanceHandle != 0 && !destroyed
-                && event.getKeyCode() != KeyEvent.KEYCODE_BACK
                 && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_UP
                 && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_DOWN
                 && event.getKeyCode() != KeyEvent.KEYCODE_VOLUME_MUTE) {
-            CorePluginNativeBridge.nativeKey(pluginHandle, instanceHandle, event.getAction(),
+            boolean handled = CorePluginNativeBridge.nativeKey(pluginHandle, instanceHandle, event.getAction(),
                     event.getSource(), event.getKeyCode(), event.getScanCode(),
                     event.getUnicodeChar(), event.getMetaState(), event.getRepeatCount());
-            return true;
+            if (handled) return true;
         }
+        // In particular, an unhandled Android BACK event keeps the platform's normal
+        // close-game behavior instead of trapping the user inside the native host.
         return super.dispatchKeyEvent(event);
     }
 
     @Override public boolean onGenericMotionEvent(MotionEvent event) {
         if (instanceHandle == 0 || destroyed) return super.onGenericMotionEvent(event);
-        CorePluginNativeBridge.nativeMotion(pluginHandle, instanceHandle, event.getAction(),
+        boolean handled = CorePluginNativeBridge.nativeMotion(pluginHandle, instanceHandle, event.getAction(),
                 event.getSource(), event.getX(), event.getY(),
                 event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
                 event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ),
                 event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y),
                 event.getButtonState());
-        return true;
+        return handled || super.onGenericMotionEvent(event);
     }
 
     @Override protected void onResume() {
