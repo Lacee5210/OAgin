@@ -153,3 +153,9 @@ The upstream SDL Java host is copied by `scripts/import_outlast_runtime.sh` into
 The Activity overlays the shared `OaginTouchControlsView` from `:oagin-touchcontrols`. Its Outlast mapping exposes WASD movement, Shift sprint, Ctrl crouch, Space jump, E use, R battery, F night vision and right mouse/camcorder. The native bridge translates Android keycodes to SDL scancodes and converts OAgin's pointer-button bitmask to SDL mouse-button events. Physical keyboard/gamepad delivery continues through SDL's normal input path.
 
 **Still blocked:** the source tree is not yet materialized in a clean CI checkout and the ARM64 `libmain.so` / `libSDL2.so` bundle has not passed the native verifier. The profile-level FileStager/ELF/data-layout preflight and `EngineAdapter` launch registration are the next integration steps. `gameDataInspectorIntegrated` and device smoke-test flags intentionally remain false. Whistleblower activation remains unverified.
+
+### Build attempt 3 — 2026-12-17 — stale non-Git Outlast source cache
+
+The Cargo PATH persistence correction worked: the build step entered `scripts/import_outlast_runtime.sh`, so `cargo` and `rustup` were now found. Import then stopped before native compilation because the persistent runner workspace already contained `.cache/outlast-upstream` as a directory without `.git`. The importer correctly refused to overwrite that path. No Rust/CMake native compilation or engine artefact publication occurred.
+
+Correction: the builder now defaults to `$RUNNER_TEMP/outlast-upstream` on GitHub Actions runners, falling back to the repository cache only for local runs where `RUNNER_TEMP` is unavailable. The explicitly supplied `OAGIN_OUTLAST_SOURCE` still has precedence. Existing stale cache content is left untouched; no other engine workspace/artifact is changed. A regression assertion covers this isolated temporary source path.
