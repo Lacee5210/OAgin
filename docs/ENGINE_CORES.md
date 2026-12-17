@@ -56,6 +56,28 @@ The installer stages an archive in a hidden .installing-<build> directory, check
 
 A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
 
+## Public verified Engine Core repository migration — 2026-12-17
+
+The intended public distribution endpoint is `Lacee5210/OAgin-Engine-Cores`. This is a separate release-only repository: its root may contain only a short `README.md`, and its Releases may contain only completed, provenance-verified Core archives plus their SHA-256 sidecars. It must not contain application code, engine source trees, APKs, game data, unfinished builds or developer artifacts.
+
+The destination repository did not exist in the GitHub account inventory at the time this migration was prepared. Consequently the Android app's default Core source remains unchanged until the destination is created, populated, and checked through unauthenticated public reads.
+
+The initial migration inventory is intentionally frozen to one latest verified Core per engine:
+
+- GZDoom — build `49753493713`
+- Quake 4 — build `49219816681`
+- DOOM 3 BFG — build `49367346653`
+- OpenJK — build `49140667702`
+- FTEQW — build `49090407738`
+
+For each item, its isolated `Build <engine> (ARM64)` Actions job was independently checked as completed/success, and its source Release contains the exact archive and SHA-256 sidecar. Older duplicate releases and engines without a published completed Core Release are excluded. The frozen inventory, source run IDs and asset digests are recorded in `docs/PUBLIC_ENGINE_CORE_REPOSITORY.md`.
+
+The manual `publish-public-engine-cores.yml` workflow calls `scripts/publish_public_engine_cores.py`. It rechecks source jobs, archive checksum, TAR paths, runtime manifest, ARM64 ABI, 16 KB alignment, exact native library/hash inventory and `commercialGameDataBundled=false`. It creates immutable final (non-prerelease) Releases using the original tags and copies only the original archive plus sidecar. The workflow rejects unexpected files/releases in the public repository and never invokes an engine builder. Matching existing assets are accepted idempotently; conflicting assets are not overwritten.
+
+One-time setup still required: create the public repository initialized with `README.md`, then add a fine-grained token as the private OAgin Actions secret `OAGIN_ENGINE_CORES_PUBLISH_TOKEN`, restricted to that destination repository with Contents read/write and Metadata read-only. This token is only used by the private publishing workflow; it is not embedded in the Android APK. The source checkout uses its short-lived Actions `GITHUB_TOKEN`.
+
+Only after all five public releases and their asset digests pass unauthenticated public-read verification should `GitHubCoreRepository.DEFAULT_REPOSITORY` be changed to the public repository. Do not remove private-repository support or flip the default while the public endpoint is unavailable.
+
 ## Private GitHub repository access
 
 The default Core source is Lacee5210/OAgin. Public repositories need no token. For the private repository, the user supplies a fine-grained GitHub token scoped to that repository with **Contents: Read-only** permission. The token is stored encrypted with AES-GCM using a key held by Android Keystore. It is not stored in plain SharedPreferences, included in a diagnostic log or forwarded to redirected asset hosts.
