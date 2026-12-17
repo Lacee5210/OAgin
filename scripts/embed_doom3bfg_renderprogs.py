@@ -123,12 +123,16 @@ def main() -> int:
 
     entries = manifest_entries(manifest_path)
     generated = render_header(renderprogs_dir, entries)
-    current = header_path.read_text(encoding="utf-8") if header_path.is_file() else None
-    if current == generated:
+    generated_bytes = generated.encode("utf-8")
+    # The checked-in upstream header may itself contain legacy Windows-1252
+    # comment bytes. Compare raw bytes instead of decoding a file that is about
+    # to be replaced; the generated output is always normalized UTF-8.
+    current_bytes = header_path.read_bytes() if header_path.is_file() else None
+    if current_bytes == generated_bytes:
         print(f"PASS: embedded render-prog header is current ({len(entries)} HLSL resources).")
         return 0
 
-    header_path.write_text(generated, encoding="utf-8", newline="\n")
+    header_path.write_bytes(generated_bytes)
     print(f"UPDATED: regenerated {header_path} from {len(entries)} manifest HLSL resources.")
     return 0
 
