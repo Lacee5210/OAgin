@@ -79,7 +79,7 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
         self.assertIn("GH_SOURCE_TOKEN: ${{ github.token }}", workflow)
         self.assertNotIn("\\${{", workflow)
         self.assertIn("workflow_dispatch", workflow)
-        self.assertNotIn("on:\n  push:", workflow)
+        self.assertIn("push:\n    branches:", workflow)
 
     def test_core_store_defaults_to_the_public_core_feed_without_a_token(self):
         client = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
