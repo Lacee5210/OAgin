@@ -87,6 +87,7 @@ import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
+import com.oagin.app.storage.OAginStorageLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -421,6 +422,7 @@ public class MainActivity extends Activity {
         if (sharedGamesAccess) {
             StringBuilder details = new StringBuilder(
                     "Automatic game library: /storage/emulated/0/OAgin/Games");
+            details.append(" · Outlast Linux install: Games/Outlast/ (copy Engine/, OLGame/ and Binaries/Linux/ directly here)");
             if (sharedGamesScanFailed) {
                 details.append(" · could not scan this folder: ")
                         .append(libraryScanError);
@@ -442,6 +444,7 @@ public class MainActivity extends Activity {
             folderDetails = manualFileCount > 0
                     ? "No folder selected · " + manualFileCount + " manually selected file(s) retained."
                     : "Choose a game folder, or enable automatic OAgin/Games scanning in Settings.";
+            folderDetails += " Outlast data folder: OAgin/Games/Outlast/ (or choose the Linux installation with IMPORT GAME FOLDER).";
         } else if (libraryScanError != null) {
             folderDetails = "Could not read the selected folder: " + libraryScanError
                     + ". Re-select the game folder to restore Android access.";
@@ -2838,14 +2841,17 @@ public class MainActivity extends Activity {
                     OAginLogger.info("ENGINE_CORE_INSTALL_COMPLETE",
                             "engineId=" + release.engineId + " buildNumber=" + installed.buildNumber
                                     + " archiveSha256=" + installed.archiveSha256);
+                    String gameDataFolderStatus = ensureOutlastGameDataFolderAfterInstall(release.engineId);
                     CorePluginRegistry.refresh(getApplicationContext());
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     loadCachedLibraryOrScan(true, false);
                     boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required."));
+                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required.")
+                            + gameDataFolderStatus);
                     coreStoreMessage = release.displayName() + " Core installed successfully."
-                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.");
+                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.")
+                            + gameDataFolderStatus;
                     renderTab();
                     toast(release.displayName() + " Core installed.");
                 });
@@ -2862,6 +2868,32 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Create the user-visible Outlast data folder as soon as its separate Core is installed. */
+    private String ensureOutlastGameDataFolderAfterInstall(String engineId) {
+        if (!"outlast".equals(engineId)) return "";
+        if (!OAginPublicStorage.hasAccess(this)) {
+            String message = " · Android all-files access is required to create OAgin/Games/Outlast; IMPORT GAME FOLDER remains available.";
+            OAginLogger.warn("OUTLAST_GAME_DATA_FOLDER_PERMISSION_REQUIRED", message);
+            return message;
+        }
+        try {
+            java.io.File sharedRoot = OAginPublicStorage.ensureCreated(this);
+            java.io.File gamesRoot = new java.io.File(sharedRoot, OAginStorageLayout.GAMES_NAME).getCanonicalFile();
+            java.io.File outlastFolder = new java.io.File(gamesRoot,
+                    OAginStorageLayout.OUTLAST_DIRECTORY_NAME).getCanonicalFile();
+            String gamesPrefix = gamesRoot.getPath() + java.io.File.separator;
+            if (!outlastFolder.getPath().startsWith(gamesPrefix) || !outlastFolder.isDirectory()) {
+                throw new IOException("The Outlast game folder was not created inside OAgin/Games.");
+            }
+            String path = outlastFolder.getAbsolutePath();
+            OAginLogger.info("OUTLAST_GAME_DATA_FOLDER_READY", "path=" + path);
+            return " · game files folder created: " + path;
+        } catch (IOException | SecurityException failure) {
+            OAginLogger.error("OUTLAST_GAME_DATA_FOLDER_FAILED", safeError(failure.getMessage()), failure);
+            return " · Outlast game folder setup failed: " + safeError(failure.getMessage());
+        }
+    }
+
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
 
@@ -2875,6 +2907,8 @@ public class MainActivity extends Activity {
                     12, publicStorageGranted ? GREEN : ORANGE, true));
             publicStorageCard.addView(text("Game folder: "
                     + OAginPublicStorage.rootDirectory(this).getAbsolutePath() + "/Games", 11, MUTED, false));
+            publicStorageCard.addView(text("Outlast Linux installation: "
+                    + OAginPublicStorage.rootDirectory(this).getAbsolutePath() + "/Games/Outlast/", 11, MUTED, false));
             publicStorageCard.addView(text("Diagnostic log: "
                     + OAginPublicStorage.rootDirectory(this).getAbsolutePath()
                     + "/Logs/oagin.log", 11, MUTED, false));

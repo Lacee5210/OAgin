@@ -67,6 +67,8 @@ The upstream manifest sets `android:allowNativeHeapPointerTagging="false"`, uses
 
 ### Outlast base game
 
+After the Outlast Core is installed, OAgin pre-creates the user-visible folder `/storage/emulated/0/OAgin/Games/Outlast/` when Android all-files access is granted. The Core Store completion handler performs this setup immediately; the normal shared-storage setup also repairs the layout on the next app resume. Copy the CONTENTS of the complete Linux x86-64 installation directly into this folder, without an extra nested `Outlast/` directory. The expected paths are `Engine/`, `OLGame/` and `Binaries/Linux/OLGame.x86_64`. Optional Whistleblower files go under `OLGame/CookedLinuxDLC/`. If all-files access is not granted, the app cannot create the public shared-root folder; use **IMPORT GAME FOLDER** (SAF) or grant access from Settings.
+
 The upstream importer looks for:
 
 - `Binaries/Linux/OLGame.x86_64` — Linux ELF64 x86-64 game executable;
@@ -220,3 +222,8 @@ The planned app revision is `versionCode 80`, `versionName 0.5.72`. This is the 
 
 
 The first Android JVM compile check identified missing `java.util.Set` and `java.util.HashSet` imports in the MainActivity game-data staging path; both imports were added before the next validation run.
+
+
+### Shared game-data folder fix — 2026-12-17
+
+The shared-storage catalogue previously omitted Outlast from `OAginStorageLayout.GAME_DIRECTORIES`, so installing the Outlast Core did not create a visible destination folder. The layout now pre-creates `Games/Outlast/Engine`, `Games/Outlast/OLGame`, `Games/Outlast/Binaries/Linux` and the optional `Games/Outlast/OLGame/CookedLinuxDLC` directory. The Core Store success callback also calls the shared-layout initializer immediately for the Outlast Core, records the resulting path in the OAgin log and reports when Android all-files access is missing. This changes only the Java/storage layer; it does not rebuild or replace the Outlast native Core or any other engine artifact.

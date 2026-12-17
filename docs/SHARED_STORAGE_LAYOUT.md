@@ -57,14 +57,20 @@ OAgin/
 │   │   └── GameData/base/
 │   ├── Jedi Academy/
 │   │   └── GameData/base/
-│   └── OpenArena/
-│       └── baseoa/
+│   ├── OpenArena/
+│   │   └── baseoa/
+│   └── Outlast/
+│       ├── Engine/
+│       ├── OLGame/
+│       │   └── CookedLinuxDLC/       # optional Whistleblower files
+│       └── Binaries/Linux/
+│           └── OLGame.x86_64
 └── Logs/
     ├── oagin.log
     └── oagin.previous.log   # present after log rotation
 ```
 
-Only directories are created. OAgin does not download, ship, unpack or populate commercial game content. Users copy game data that they are entitled to use into the matching directory.
+Only directories are created. OAgin does not download, ship, unpack or populate commercial game content. Users copy game data that they are entitled to use into the matching directory. After a successful Outlast Core installation, OAgin creates `Games/Outlast/` immediately when shared-storage access is granted. Copy the CONTENTS of the complete Linux x86-64 installation into that folder (not an extra nested `Outlast/` folder), preserving `Engine/`, `OLGame/` and `Binaries/Linux/OLGame.x86_64`. Whistleblower data, when present, belongs beneath `OLGame/CookedLinuxDLC/`.
 
 ## Automatic discovery and engine staging
 
@@ -79,6 +85,7 @@ The shared folders are the user-facing source library, not the native engine wor
 The directory names preserve important detection context:
 - `Jedi Knight II` and `Jedi Academy` remain separate title-parent folders. Their `GameData/base/assets0.pk3` data is therefore distinguishable by the current folder-based Jedi inspector.
 - `Quake/rogue` and `Quake II/rogue` distinguish the two similarly named mission-pack folders.
+- `Outlast/` is the Linux x86-64 installation root; the complete game tree is copied there before OAgin stages it into private profile storage.
 - Other folders mirror the current GameCatalog's primary relative paths.
 
 ## Permission behavior

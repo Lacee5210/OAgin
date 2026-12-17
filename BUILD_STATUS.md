@@ -349,3 +349,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Combined package: the earlier 0.5.51 snapshot restored #120 and #125 artefacts and passed the 13-runtime ARM64 package verification. It predates the latest BFG Activity/JNI source changes; see the current validation gate above.
 
 
+
+
+## Outlast shared game-data folder — 2026-12-17
+
+- Added `Games/Outlast/` to the public shared-storage layout, with `Engine/`, `OLGame/`, `Binaries/Linux/` and optional `OLGame/CookedLinuxDLC/` directories.
+- The Outlast Core Store success callback now repairs/creates the shared folder immediately if Android all-files access is granted and logs the exact destination. Without that permission it reports that Android Settings access or the existing SAF import flow is required; it does not attempt to bypass Android storage controls.
+- The Game Library, Settings, shared-storage README and runtime guide now show the exact destination and Linux x86-64 folder layout.
+- Updated shared-storage regression tests for the Outlast tree, Core-install hook and OAgin 0.5.72 APK source version.
+- No native engine was rebuilt and no Core archive was modified.

@@ -17,6 +17,7 @@ public final class OAginStorageLayout {
     public static final String GAMES_NAME = "Games";
     public static final String LOGS_NAME = "Logs";
     public static final String LOG_FILE_NAME = "oagin.log";
+    public static final String OUTLAST_DIRECTORY_NAME = "Outlast";
     public static final String README_FILE_NAME = "README.txt";
 
     private static final List<String> GAME_DIRECTORIES = Collections.unmodifiableList(Arrays.asList(
@@ -30,7 +31,9 @@ public final class OAginStorageLayout {
             "Quake III Arena/baseq3", "Quake III Arena/missionpack",
             "DOOM 3/base", "DOOM 3/d3xp", "Quake 4/q4base",
             "Jedi Knight II/GameData/base", "Jedi Academy/GameData/base",
-            "OpenArena/baseoa"
+            "OpenArena/baseoa",
+            "Outlast/Engine", "Outlast/OLGame", "Outlast/Binaries/Linux",
+            "Outlast/OLGame/CookedLinuxDLC"
     ));
 
     private static final String README_CONTENT =
@@ -69,11 +72,19 @@ public final class OAginStorageLayout {
             "  Games/Quake 4/q4base/               Quake 4 data\n" +
             "  Games/Jedi Knight II/GameData/base/ Jedi Outcast assets*.pk3\n" +
             "  Games/Jedi Academy/GameData/base/  Jedi Academy assets*.pk3\n" +
-            "  Games/OpenArena/baseoa/            OpenArena data\n\n" +
+            "  Games/OpenArena/baseoa/            OpenArena data\n" +
+            "  Games/Outlast/                       complete Linux x86-64 installation\n" +
+            "    Engine/ and OLGame/                Outlast engine and game content\n" +
+            "    Binaries/Linux/OLGame.x86_64       Linux game executable\n" +
+            "    OLGame/CookedLinuxDLC/             optional Whistleblower data\n\n" +
             "Jedi title recognition uses the Jedi Knight II / Jedi Outcast and Jedi Academy\n" +
             "parent-folder names. Keep those folder names even when the intermediate GameData\n" +
             "folder is renamed. Quake I and Quake II rogue mission packs must stay under their\n" +
             "respective Quake or Quake II folders.\n\n" +
+            "For Outlast, copy the CONTENTS of the complete Linux x86-64 installation into Games/Outlast.\n" +
+            "Keep Engine/, OLGame/ and Binaries/Linux/OLGame.x86_64 directly under that folder;\n" +
+            "do not add an extra nested Outlast/ directory. Whistleblower data belongs under\n" +
+            "OLGame/CookedLinuxDLC/ and is optional until the campaign is validated.\n\n" +
             "Logs/oagin.log contains OAgin app, scan, staging and engine hand-off events.\n" +
             "Engine game data is copied into OAgin's private profile directory before launch.\n";
 
