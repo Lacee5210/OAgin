@@ -13,7 +13,7 @@ public final class OutlastGameDataInspector {
     public static final String EXECUTABLE = "Binaries/Linux/OLGame.x86_64";
     private static final long MAX_TOTAL_BYTES = 8L * 1024L * 1024L * 1024L;
     private static final int MAX_FILES = 50000;
-    private static final String[] ALLOWED_ROOTS = {"Engine/", "OLGame/", "Binaries/Linux/"};
+    private static final String[] ALLOWED_ROOTS = {"Engine/", "OLGame/"};
 
     private OutlastGameDataInspector() { }
 
@@ -50,6 +50,7 @@ public final class OutlastGameDataInspector {
         String relative = normalized.substring(safePrefix.length());
         if (relative.isEmpty()) return null;
         String lower = relative.toLowerCase(Locale.ROOT);
+        if (lower.equals(EXECUTABLE.toLowerCase(Locale.ROOT))) return relative;
         for (String allowed : ALLOWED_ROOTS) {
             if (lower.startsWith(allowed.toLowerCase(Locale.ROOT))) return relative;
         }
