@@ -1,3 +1,14 @@
+## 2026-12-17 — OAgin 0.5.70 DOOM 3 BFG correction in progress
+
+- User-reported 0.5.69 symptom: BFG data signature detected but the details panel still said that the BFG Engine Core was not installed, after the Core download had been completed.
+- Source diagnosis: MainActivity cached engine runtime readiness at app startup. A successful Core activation did not invalidate that snapshot; an in-flight earlier scan could also replace the post-install status with stale data.
+- 0.5.70 application fix: clear runtime status cache after Core installer success, increment a generation, force a background recheck and discard old-generation scans. Add explicit install success/failure and runtime-cache events to `oagin.log`.
+- Independent BFG native finding: the 0.5.69 device log shows `builtin/lighting/ambient_lightgrid_IBL` failing GLES linking with float/int type mismatch. The old BFG Core used a stale generated embedded shader header.
+- Shader generator corrections: legacy Windows-1252 HLSL comment bytes are decoded deterministically; the previous embedded header is compared and replaced as raw bytes, then generated output is written as UTF-8. Regression tests cover the source byte, the existing legacy header and C++ escaped newline expectations.
+- Only `doom3bfg` is selected in the isolated ARM64 build marker. Other motor/Core artefacts must not be recompiled or replaced. Build retry and regression run IDs are documented in the Actions history; the new Core Release ID and digest are added here only after successful native compilation and publication.
+- App package version is prepared as versionCode 78 / versionName 0.5.70. No 0.5.70 APK or stable Release is published by this branch preparation.
+- CI success is not a physical-device smoke test. Keep BFG device-playability unconfirmed until the new Core and APK reach menu/rendering on the target device.
+
 ## 2026-12-17 — OAgin 0.5.69 stable Final Release published
 
 - **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` endpoint resolves to [v0.5.69](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.69). The release is published (`draft=false`, `prerelease=false`), not a candidate.
