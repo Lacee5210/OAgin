@@ -130,6 +130,23 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn("RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);", source)
         self.assertIn("boolean runtimeAvailable = engineSupportsGame && campaignLaunchVerified", source)
 
+    def test_library_surfaces_installed_outlast_core_without_faking_game_data(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        library_start = source.index("private void renderLibrary()")
+        mods_start = source.index("private void renderMods()")
+        library = source[library_start:mods_start]
+        self.assertIn("renderInstalledOutlastCoreCard();", library)
+        helper_start = source.index("private void renderInstalledOutlastCoreCard()")
+        helper_end = source.index("\n    private void renderMods()", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn('EngineCoreInstaller.readInstalled(this, "outlast")', helper)
+        self.assertIn('"OUTLAST ENGINE CORE · INSTALLED"', helper)
+        self.assertIn("installed.buildNumber", helper)
+        self.assertIn("detectedGames.containsKey", helper)
+        self.assertIn('"GAME DATA NOT IMPORTED"', helper)
+        self.assertIn("cachedRuntimeStatus(engine)", helper)
+        self.assertIn('showGameDetails(game)', helper)
+
     def test_library_never_labels_an_unsupported_game_mode_as_runtime_available(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('!engineSupportsGame', source)

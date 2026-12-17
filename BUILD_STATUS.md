@@ -358,3 +358,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The Game Library, Settings, shared-storage README and runtime guide now show the exact destination and Linux x86-64 folder layout.
 - Updated shared-storage regression tests for the Outlast tree, Core-install hook and OAgin 0.5.72 APK source version.
 - No native engine was rebuilt and no Core archive was modified.
+
+
+## Outlast Game Library visibility — 2026-12-17
+
+- Game Library renders a separate Outlast Engine Core card when the active Core installation is present, including build number and release tag.
+- The card clearly distinguishes installed runtime from user-imported game data and does not fabricate a data match, mark the game ready, or bypass the existing runtime/security launch gate.
+- The card links to the existing Outlast game-details view and uses the cached runtime-status inspection rather than hashing native libraries on the UI thread.
+- Added regression coverage for Core visibility with missing game data.
+- No native engine was rebuilt; this is an APK Java/UI-only change.

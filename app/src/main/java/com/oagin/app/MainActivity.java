@@ -478,6 +478,7 @@ public class MainActivity extends Activity {
         statusLp.topMargin = dp(12);
         content.addView(status, statusLp);
 
+        renderInstalledOutlastCoreCard();
         addSectionLabel("SUPPORTED GAMES & DATA PACKS");
         for (GameDefinition game : GameCatalog.all()) {
             GameDetectionResult detection = detectionResults.get(game.id);
@@ -530,6 +531,48 @@ public class MainActivity extends Activity {
             lp.topMargin = dp(10);
             content.addView(hint, lp);
         }
+    }
+
+    /** Surface an installed legacy Core even before its commercial game data is imported. */
+    private void renderInstalledOutlastCoreCard() {
+        EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, "outlast");
+        if (installed == null) return;
+
+        GameDefinition game = GameCatalog.byId("outlast");
+        if (game == null) return;
+        GameDetectionResult detection = detectionResults.get(game.id);
+        boolean dataFound = detection != null && detectedGames.containsKey(game.id)
+                && detection.isDetected() && !detection.matchedFiles.isEmpty();
+        EngineAdapter engine = EngineRegistry.get("outlast");
+        RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(engine);
+
+        LinearLayout item = card();
+        item.addView(text("OUTLAST ENGINE CORE · INSTALLED", 12, ORANGE, true));
+        item.addView(text("ARM64 Core build #" + installed.buildNumber + " · " + installed.releaseTag,
+                11, MUTED, false));
+        String dataSummary = dataFound
+                ? "GAME DATA SIGNATURE FOUND · full Linux installation is checked again before staging."
+                : "GAME DATA NOT IMPORTED · copy the Linux x86-64 installation into OAgin/Games/Outlast/ or use IMPORT GAME FOLDER.";
+        item.addView(text(dataSummary, 11, dataFound ? GREEN : ORANGE, false));
+        String runtimeSummary = runtimeStatus == null
+                ? "Checking installed Core and Android runtime status in the background…"
+                : (runtimeStatus.ready
+                ? "Core package verified · first device gameplay test remains pending."
+                : "Core installed, but launch is currently blocked: " + runtimeStatus.summary);
+        TextView runtime = text(runtimeSummary, 11,
+                runtimeStatus != null && runtimeStatus.ready ? ORANGE : MUTED, false);
+        LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
+        runtimeLp.topMargin = dp(6);
+        item.addView(runtime, runtimeLp);
+
+        Button details = button("VIEW OUTLAST GAME ENTRY", true);
+        details.setOnClickListener(v -> showGameDetails(game));
+        LinearLayout.LayoutParams detailsLp = new LinearLayout.LayoutParams(-1, dp(42));
+        detailsLp.topMargin = dp(9);
+        item.addView(details, detailsLp);
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+        itemLp.topMargin = dp(8);
+        content.addView(item, itemLp);
     }
 
     private void renderMods() {

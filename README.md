@@ -10,7 +10,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Touchscreen controls:** use on-screen controls alongside compatible device input.
 - **Native Android runtimes:** use ARM64 engine integrations with Android lifecycle handling, including pause and resume.
 - **Runtime-aware launching:** OAgin checks whether the selected engine and its required files are available before offering a game launch.
-- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
+- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed. Installed Outlast Core packages are shown separately in Game Library even before the user imports the corresponding Linux game data.
 
 ## Integrated engine families
 

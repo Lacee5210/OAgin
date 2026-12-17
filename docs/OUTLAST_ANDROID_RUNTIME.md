@@ -227,3 +227,8 @@ The first Android JVM compile check identified missing `java.util.Set` and `java
 ### Shared game-data folder fix — 2026-12-17
 
 The shared-storage catalogue previously omitted Outlast from `OAginStorageLayout.GAME_DIRECTORIES`, so installing the Outlast Core did not create a visible destination folder. The layout now pre-creates `Games/Outlast/Engine`, `Games/Outlast/OLGame`, `Games/Outlast/Binaries/Linux` and the optional `Games/Outlast/OLGame/CookedLinuxDLC` directory. The Core Store success callback also calls the shared-layout initializer immediately for the Outlast Core, records the resulting path in the OAgin log and reports when Android all-files access is missing. This changes only the Java/storage layer; it does not rebuild or replace the Outlast native Core or any other engine artifact.
+
+
+### Installed Outlast Core in Game Library — 2026-12-17
+
+The Game Library now shows a dedicated `OUTLAST ENGINE CORE · INSTALLED` card when `EngineCoreInstaller.readInstalled(..., "outlast")` finds the active Core. The card reports its build and release tag, distinguishes an absent game-data signature from imported data, and shows the cached Android runtime readiness/blocker summary. It links to the existing Outlast game-details screen. The card is driven by installed-Core metadata rather than game-file detection, so an installed runtime remains visible even when the user has not copied the commercial game installation. It never sets `DATA FOUND` or enables PLAY by itself.
