@@ -159,3 +159,9 @@ The Activity overlays the shared `OaginTouchControlsView` from `:oagin-touchcont
 The Cargo PATH persistence correction worked: the build step entered `scripts/import_outlast_runtime.sh`, so `cargo` and `rustup` were now found. Import then stopped before native compilation because the persistent runner workspace already contained `.cache/outlast-upstream` as a directory without `.git`. The importer correctly refused to overwrite that path. No Rust/CMake native compilation or engine artefact publication occurred.
 
 Correction: the builder now defaults to `$RUNNER_TEMP/outlast-upstream` on GitHub Actions runners, falling back to the repository cache only for local runs where `RUNNER_TEMP` is unavailable. The explicitly supplied `OAGIN_OUTLAST_SOURCE` still has precedence. Existing stale cache content is left untouched; no other engine workspace/artifact is changed. A regression assertion covers this isolated temporary source path.
+
+### Build attempt 4 — 2026-12-17 — runner temporary directory is persistent
+
+The RUNNER_TEMP fallback removed the old repository `.cache` path, but the self-hosted runner preserves its `_temp` directory between workflow runs too. The next retry therefore found a stale `/.../_temp/outlast-upstream` non-Git directory and correctly refused to overwrite it. Cargo/Rust setup succeeded; source import stopped before native compilation.
+
+Correction: the default temporary source checkout is now run-scoped: `$RUNNER_TEMP/outlast-upstream-$GITHUB_RUN_ID`. Each Actions invocation receives an independent checkout directory; explicit `OAGIN_OUTLAST_SOURCE` remains supported for deliberate local reuse. All old cache directories are left untouched. The per-run path is covered by a regression assertion.
