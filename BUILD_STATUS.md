@@ -27,7 +27,7 @@
 
 ## 2026-12-17 — OAgin 0.5.70 stable Final Release published; DOOM 3 BFG Core corrected
 
-- **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` resolves to [v0.5.70](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.70), published with `draft=false` and `prerelease=false`.
+- **Status: SUCCESS — stable Final Release, published at that time; superseded as Latest by [v0.5.71](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.71).** The v0.5.70 release remains published with `draft=false` and `prerelease=false`.
 - **APK:** [OAgin-v0.5.70-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.70/OAgin-v0.5.70-Android-ARM64-debug.apk), 215,217,744 bytes. SHA-256: `3978143074a4789c2a4a5535a21e83fa836f23376fd70b61fa15e46bda7c2538`. [Checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.70/OAgin-v0.5.70-Android-ARM64-debug.apk.sha256).
 - **BFG-only native build PASS:** [workflow #50082097988](https://github.com/Lacee5210/OAgin/actions/runs/50082097988), source commit `9f0e1c00d2107c1b39063efaae803591ad89d686`. The selector built only `doom3bfg`; other engines were not recompiled.
 - **New immutable BFG Core:** [oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). Archive `OAgin-ARM64-doom3bfg-50082097988.tar.gz`, 34,340,683 bytes; SHA-256 `dd6e1c638f44ba15ede40af0979ae946d7834a4ed23a91c08eb9081a9436693b`. [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-engine-doom3bfg-50082097988/OAgin-ARM64-doom3bfg-50082097988.tar.gz.sha256).
