@@ -96,12 +96,19 @@ public final class Doom3BfgRuntimeStatus {
                                                   EngineCoreInstaller.InstalledCore core) throws Exception {
         if (!Doom3BfgRuntimeSpec.ENGINE_ID.equals(core.engineId)
                 || !core.version.matches("[0-9]{1,20}")
-                || !core.archiveSha256.matches("(?i)[0-9a-f]{64}")) {
-            throw new IOException("Active Core identity or archive checksum is invalid.");
+                || !core.archiveSha256.matches("(?i)[0-9a-f]{64}")
+                || !Doom3BfgRuntimeSpec.ENGINE_ID.equals(core.metadata.optString("engineId", ""))
+                || !core.version.equals(core.metadata.optString("version", ""))
+                || !"arm64-v8a".equals(core.metadata.optString("abi", ""))
+                || !core.metadata.optBoolean("native16kAligned", false)
+                || core.metadata.optLong("buildNumber", -1L) != Long.parseLong(core.version)) {
+            throw new IOException("Active Core identity, ABI, alignment or archive checksum is invalid.");
         }
 
-        File engineRoot = new File(context.getFilesDir(),
+        File filesRoot = context.getFilesDir().getCanonicalFile();
+        File engineRoot = new File(filesRoot,
                 "oagin/engine-cores/" + Doom3BfgRuntimeSpec.ENGINE_ID).getCanonicalFile();
+        requireInside(filesRoot, engineRoot, "Core installation root");
         File versionRoot = core.versionDirectory.getCanonicalFile();
         requireInside(engineRoot, versionRoot, "Core version directory");
         File payload = resolveInside(versionRoot, "payload");
