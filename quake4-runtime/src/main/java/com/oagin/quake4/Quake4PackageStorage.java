@@ -156,7 +156,7 @@ final class Quake4PackageStorage {
 
     private static File resolveInside(File root, String relative, boolean allowRoot) throws IOException {
         if (relative == null || relative.isEmpty() || relative.startsWith("/")
-                || relative.startsWith("\\\\") || relative.indexOf('\\\\') >= 0
+                || relative.startsWith("\\") || relative.indexOf('\\') >= 0
                 || relative.matches("^[A-Za-z]:.*")) {
             throw new IOException("Quake 4 Core contains an invalid relative path.");
         }
