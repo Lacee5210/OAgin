@@ -43,7 +43,7 @@ public class GitHubCoreRepositoryTest {
         assertEquals(123456L, parsed.archiveSizeBytes);
     }
 
-    @Test public void refusesAnAssetUrlOutsideTheConfiguredPrivateRepository() throws Exception {
+    @Test public void refusesAnAssetUrlOutsideTheConfiguredPublicRepository() throws Exception {
         JSONObject fixture = release("gzdoom", 123L,
                 "https://attacker.example/releases/assets/123",
                 "https://api.github.com/repos/" + REPOSITORY + "/releases/assets/124");
