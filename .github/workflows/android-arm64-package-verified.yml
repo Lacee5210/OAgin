@@ -270,7 +270,9 @@ jobs:
           git lfs checkout
           # Re-add the SDK explicitly after the exact-commit checkout. The runner is
           # long-lived and its prior sparse-index state may omit newly introduced roots.
-          git sparse-checkout add --cone core-host-sdk
+          # Cone mode was already enabled by the earlier "sparse-checkout set --cone".
+          # Keep this add command compatible with the self-hosted runner's Git version.
+          git sparse-checkout add core-host-sdk
           git checkout --force "$GITHUB_SHA" -- core-host-sdk
           echo "Sparse checkout roots:"
           git sparse-checkout list
