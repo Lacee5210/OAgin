@@ -598,7 +598,24 @@ jobs:
             --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
+            --tests com.oagin.app.cores.CorePluginDescriptorTest \
             :app:assembleDebug
+
+      - name: Compile and verify Core Host SDK ABI v1 example
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/oagin-core-host-sdk-${GITHUB_RUN_ID}"
+          cmake -S core-host-sdk/examples -B "$build_dir" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$build_dir" --config Release --parallel 2
+          python3 scripts/verify_core_host_sdk_example.py \
+            --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" \
+            --plugin "$build_dir/libexample_oagin_plugin.so"
 
       - name: Verify APK, engine manifests and 16 KB alignment
         shell: bash
