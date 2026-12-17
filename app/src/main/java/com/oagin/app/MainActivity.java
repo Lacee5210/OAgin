@@ -35,6 +35,8 @@ import com.oagin.app.engine.EngineDescriptor;
 import com.oagin.app.engine.EngineLaunchRequest;
 import com.oagin.app.engine.EngineNotAvailableException;
 import com.oagin.app.engine.EngineRegistry;
+import com.oagin.app.engine.CorePluginEngineAdapter;
+import com.oagin.app.engine.CorePluginRegistry;
 import com.oagin.app.engine.gzdoom.GzdoomRuntimeAdapter;
 import com.oagin.app.engine.gzdoom.GzdoomRuntimeStatus;
 import com.oagin.app.engine.fteqw.FteqwLaunchPlan;
@@ -76,6 +78,7 @@ import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.app.storage.GameLibraryCache;
 import com.oagin.app.cores.CoreRelease;
+import com.oagin.app.cores.CorePluginDescriptor;
 import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
@@ -199,6 +202,8 @@ public class MainActivity extends Activity {
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
         Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
+        // Installed Core Host ABI v1 plugins register without adding Java/Gradle modules to this APK.
+        CorePluginRegistry.refresh(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
         buildShell();
@@ -795,6 +800,22 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("uHexen2 ARM64 runtime passed its native package checks. Hexen II PAKs are validated and copied to the profile data directory.", 10, GREEN, false));
             } else {
                 profileCard.addView(text("uHexen2 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
+            }
+        } else if (profileEngine instanceof CorePluginEngineAdapter) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchCorePluginProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Automatically registered through OAgin Core Host ABI v1. Surface, touch, keyboard, controller and Activity lifecycle events use the shared APK host.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Core Host runtime not ready: "
+                        + (runtimeStatus == null ? "Checking the installed Core in the background." : runtimeStatus.summary),
+                        10, ORANGE, false));
             }
         } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
@@ -2510,6 +2531,7 @@ public class MainActivity extends Activity {
 
     private void renderCores() {
         addTitle("Engine Cores", "Download and update each ARM64 engine independently, without rebuilding the OAgin application.");
+        content.addView(text("Core Host ABI v1: compatible new engines automatically register after install. They do not need a new APK, Java adapter or Gradle module.", 11, MUTED, false));
         LinearLayout connection = card();
         connection.addView(text("PUBLIC CORE SOURCE", 11, ORANGE, true));
         connection.addView(text(GitHubCoreRepository.DEFAULT_REPOSITORY, 14, TEXT, true));
@@ -2546,6 +2568,7 @@ public class MainActivity extends Activity {
             EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
             boolean current = installed != null && installed.buildNumber >= release.buildNumber;
             boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
+            boolean hostRegistered = CorePluginRegistry.isRegistered(release.engineId);
             LinearLayout item = card();
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
@@ -2557,7 +2580,9 @@ public class MainActivity extends Activity {
                     + String.format(java.util.Locale.ROOT, "%.1f MB", release.archiveSizeBytes / 1048576.0),
                     11, MUTED, false));
             top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-            top.addView(text(current ? "INSTALLED" : (installed == null ? "AVAILABLE" : "UPDATE"),
+            top.addView(text(current
+                            ? (hostRegistered ? "INSTALLED · HOST API v1" : "INSTALLED")
+                            : (installed == null ? "AVAILABLE" : "UPDATE"),
                     10, current ? GREEN : ORANGE, true));
             item.addView(top);
 
@@ -2580,13 +2605,18 @@ public class MainActivity extends Activity {
             installLp.topMargin = dp(9);
             item.addView(install, installLp);
 
-            if (!current) {
-                item.addView(text("The downloaded native package is independently versioned. Existing Java/Android launch-host integration is migrated per engine; a Core download alone does not mark a game playable.",
-                        10, MUTED, false));
-            }
+            item.addView(text(hostRegistered
+                            ? "Registered automatically through OAgin Core Host ABI v1. New engine updates can be delivered as Core-only Releases."
+                            : "After download, a Core declaring oaginCorePlugin Host ABI v1 registers its engine and games automatically. Legacy Core packages without that descriptor still require their existing APK adapter.",
+                    10, MUTED, false));
             LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
             itemLp.topMargin = dp(8);
             content.addView(item, itemLp);
+        }
+        if (!coreCatalogChecked && !coreCatalogLoading && root != null) {
+            root.post(() -> {
+                if ("cores".equals(currentTab) && !coreCatalogChecked && !coreCatalogLoading) checkForCoreUpdates();
+            });
         }
     }
 
@@ -2638,10 +2668,14 @@ public class MainActivity extends Activity {
                     OAginLogger.info("ENGINE_CORE_INSTALL_COMPLETE",
                             "engineId=" + release.engineId + " buildNumber=" + installed.buildNumber
                                     + " archiveSha256=" + installed.archiveSha256);
+                    CorePluginRegistry.refresh(getApplicationContext());
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
+                    loadCachedLibraryOrScan(true, false);
+                    boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + ". Restart OAgin after a Core update that is already loaded.");
-                    coreStoreMessage = release.displayName() + " Core installed successfully.";
+                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required."));
+                    coreStoreMessage = release.displayName() + " Core installed successfully."
+                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.");
                     renderTab();
                     toast(release.displayName() + " Core installed.");
                 });
@@ -3367,6 +3401,10 @@ public class MainActivity extends Activity {
             Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
+        if (engine instanceof CorePluginEngineAdapter) {
+            CorePluginEngineAdapter plugin = (CorePluginEngineAdapter) engine;
+            return new RuntimeUiStatus(plugin.isReady(), plugin.statusSummary());
+        }
         if (engine instanceof EngineDescriptor) {
             return new RuntimeUiStatus(false, ((EngineDescriptor) engine).runtimeStatus());
         }
@@ -3434,6 +3472,217 @@ public class MainActivity extends Activity {
      * for this game/engine yet. The normal runtime and game-data launch gates
      * remain authoritative inside the existing engine-specific launch methods.
      */
+    /**
+     * Generic game-data staging and Activity hand-off for all Core Host ABI v1 engines.
+     * The manifest controls only relative include paths; SAF URIs never cross the host ABI.
+     */
+    private void launchCorePluginProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId", ""))) {
+            toast("The selected Core plugin profile is no longer available.");
+            return;
+        }
+        String engineId = profile.optString("engineId", "");
+        EngineAdapter registered = EngineRegistry.get(engineId);
+        if (!(registered instanceof CorePluginEngineAdapter)) {
+            toast("The selected game Core is not registered. Open CORES and install a Core Host ABI v1 package.");
+            return;
+        }
+        CorePluginEngineAdapter adapter = (CorePluginEngineAdapter) registered;
+        CorePluginDescriptor.GameSpec spec = adapter.descriptor().game(gameId);
+        if (spec == null || !adapter.isReady()) {
+            showRuntimeDiagnostics(adapter);
+            return;
+        }
+        GameDetectionResult detection = detectionResults.get(gameId);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("Required game data was not detected. Import the original game folder and scan again.");
+            return;
+        }
+
+        // Every required file must belong to one unambiguous source root.
+        String sourcePrefix = null;
+        for (String required : spec.requiredFiles) {
+            int matchCount = 0;
+            String candidatePrefix = null;
+            for (StorageRepository.FileEntry entry : scannedFiles) {
+                if (entry == null || entry.directory || entry.uri == null) continue;
+                String candidate = normalizeGamePath(entry.relativePath, entry.name);
+                String prefix = prefixBeforeRequiredPath(candidate, required);
+                if (prefix != null) {
+                    candidatePrefix = prefix;
+                    matchCount++;
+                }
+            }
+            if (matchCount != 1) {
+                toast(matchCount == 0
+                        ? "Required game data is missing: " + required
+                        : "More than one copy of required game data was found: " + required);
+                return;
+            }
+            if (sourcePrefix == null) sourcePrefix = candidatePrefix;
+            else if (!sourcePrefix.equalsIgnoreCase(candidatePrefix)) {
+                toast("Required game files are spread across different source folders. Select one complete game installation.");
+                return;
+            }
+        }
+        if (sourcePrefix == null) {
+            toast("The selected game installation could not be located.");
+            return;
+        }
+
+        Map<String, StorageRepository.FileEntry> staged = new java.util.LinkedHashMap<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (relative == null || relative.length() <= sourcePrefix.length()
+                    || !relative.regionMatches(true, 0, sourcePrefix, 0, sourcePrefix.length())) continue;
+            String suffix = relative.substring(sourcePrefix.length());
+            if (!isSafeCoreRelativePath(suffix)) {
+                toast("Unsafe game-data path rejected: " + suffix);
+                return;
+            }
+            boolean include = false;
+            for (String file : spec.stageFiles) {
+                if (file.equalsIgnoreCase(suffix)) { include = true; break; }
+            }
+            if (!include) {
+                for (String directory : spec.stageDirectories) {
+                    if (suffix.regionMatches(true, 0, directory + "/", 0, directory.length() + 1)) {
+                        include = true;
+                        break;
+                    }
+                }
+            }
+            if (!include) continue;
+            String key = suffix.toLowerCase(java.util.Locale.ROOT);
+            if (staged.put(key, new StorageRepository.FileEntry(entry.name, "game/" + suffix, entry.uri, false)) != null) {
+                toast("Duplicate or case-colliding game-data path rejected: " + suffix);
+                return;
+            }
+        }
+        for (String required : spec.requiredFiles) {
+            if (!staged.containsKey(required.toLowerCase(java.util.Locale.ROOT))) {
+                toast("A required file could not be staged: " + required);
+                return;
+            }
+        }
+        if (!staged.containsKey(spec.primaryDataFile.toLowerCase(java.util.Locale.ROOT))
+                || (!spec.baseGameDataFile.isEmpty()
+                && !staged.containsKey(spec.baseGameDataFile.toLowerCase(java.util.Locale.ROOT)))) {
+            toast("The Core plugin's primary/base game data files are not included in its staging rules.");
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>(staged.values());
+        List<String> stagedModPaths = new ArrayList<>();
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            int modIndex = 0;
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod == null || !mod.optBoolean("enabled", true)) continue;
+                String uriValue = mod.optString("uri", "");
+                String name = mod.optString("name", "");
+                String extension = mod.optString("extension",
+                        ModFileInspector.extensionOf(name)).toLowerCase(java.util.Locale.ROOT);
+                if (uriValue.isEmpty() || name.isEmpty() || !spec.modExtensions.contains(extension)) {
+                    toast("An active mod is missing its source or uses an unsupported format: " + name);
+                    return;
+                }
+                String relative = String.format(java.util.Locale.ROOT, "mods/mod_%03d.%s", modIndex++, extension);
+                try {
+                    stageEntries.add(new StorageRepository.FileEntry(name, relative, Uri.parse(uriValue), false));
+                    stagedModPaths.add(relative);
+                } catch (RuntimeException failure) {
+                    toast("An active mod has an invalid Android document reference: " + name);
+                    return;
+                }
+            }
+        }
+
+        toast("Preparing game data for " + adapter.displayName() + "…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, engineId, gameId, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File gameDirectory = new java.io.File(session, "game");
+                java.io.File primary = new java.io.File(gameDirectory, spec.primaryDataFile);
+                java.io.File base = spec.baseGameDataFile.isEmpty()
+                        ? null : new java.io.File(gameDirectory, spec.baseGameDataFile);
+                if (!primary.isFile() || !primary.canRead()
+                        || (base != null && (!base.isFile() || !base.canRead()))) {
+                    throw new IOException("Staged Core plugin primary/base game data file is missing.");
+                }
+                List<java.io.File> stagedMods = new ArrayList<>();
+                for (String modPath : stagedModPaths) {
+                    java.io.File mod = new java.io.File(session, modPath);
+                    if (!mod.isFile() || !mod.canRead()) throw new IOException("A staged mod file is missing: " + modPath);
+                    stagedMods.add(mod);
+                }
+                EngineLaunchRequest request = new EngineLaunchRequest(engineId, gameId, gameDirectory,
+                        primary, base, stagedMods, profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF",
+                        "engineId=" + engineId + " gameId=" + gameId + " profile=" + request.profileName
+                                + " hostApi=1");
+            } catch (Exception problem) {
+                Log.e("OAgin.Launch", "Core Host game staging or Activity hand-off failed for " + gameId, problem);
+                failure = safeError(problem.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
+                    } catch (IOException cleanupFailure) {
+                        failure += " (staging cleanup also failed)";
+                    }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) {
+                    toast(adapter.displayName() + " launch request accepted; native gameplay is not yet confirmed.");
+                } else {
+                    showLaunchFailureDialog(adapter.displayName(), launchFailure);
+                }
+            });
+        });
+    }
+
+    private static String prefixBeforeRequiredPath(String candidate, String required) {
+        if (candidate == null || required == null) return null;
+        String normalized = candidate.replace('\\', '/');
+        String suffix = required.replace('\\', '/');
+        if (normalized.length() < suffix.length()
+                || !normalized.regionMatches(true, normalized.length() - suffix.length(),
+                suffix, 0, suffix.length())) return null;
+        int prefixLength = normalized.length() - suffix.length();
+        if (prefixLength > 0 && normalized.charAt(prefixLength - 1) != '/') return null;
+        return normalized.substring(0, prefixLength);
+    }
+
+    private static boolean isSafeCoreRelativePath(String path) {
+        if (path == null || path.isEmpty() || path.length() > 1024
+                || path.startsWith("/") || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0) return false;
+        String[] parts = path.split("/", -1);
+        if (parts.length > 32) return false;
+        for (String part : parts) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) return false;
+            for (int i = 0; i < part.length(); i++) {
+                if (Character.isISOControl(part.charAt(i))) return false;
+            }
+        }
+        return true;
+    }
+
     private void launchGameFromDetails(GameDefinition game) {
         if (game == null) {
             toast("The selected game is no longer available.");
@@ -3532,12 +3781,22 @@ public class MainActivity extends Activity {
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
+        else if (engine instanceof CorePluginEngineAdapter) launchCorePluginProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
     }
 
     private void showGameDetails(GameDefinition game) {
         boolean found = detectedGames.containsKey(game.id);
-        EngineAdapter engine = EngineRegistry.get(game.engineId);
+        EngineAdapter engine = null;
+        if (selectedProfileId != null) {
+            JSONObject selected = mods.profile(selectedProfileId);
+            if (selected != null && game.id.equals(selected.optString("gameId", ""))) {
+                EngineAdapter candidate = EngineRegistry.get(selected.optString("engineId", ""));
+                if (candidate != null && game.supportsEngine(candidate.id())
+                        && candidate.supportsGame(game.id)) engine = candidate;
+            }
+        }
+        if (engine == null) engine = EngineRegistry.get(game.engineId);
         String path = detectedGames.get(game.id);
         GameDetectionResult detection = detectionResults.get(game.id);
         boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
@@ -3555,6 +3814,7 @@ public class MainActivity extends Activity {
                 ? "Catalogued only; Android runtime is not integrated"
                 : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
+        final EngineAdapter diagnosticEngine = engine;
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
@@ -3565,9 +3825,9 @@ public class MainActivity extends Activity {
         if (engineSupportsGame && runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
         } else if (!engineSupportsGame) {
-            dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(engine));
+            dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         } else {
-            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine));
+            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         }
         dialog.setNeutralButton("MOD PROFILES", (d, w) -> {
             selectedGameId = game.id;
