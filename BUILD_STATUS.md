@@ -1,12 +1,12 @@
-## 2026-12-17 — Public repository and modular Core Store release candidate
+## 2026-12-17 — OAgin 0.5.69 stable Final Release published
 
-- Confirmed by the unauthenticated GitHub repository API that `Lacee5210/OAgin` is public. Its existing Core Releases and archive/checksum assets are anonymously readable.
-- The Core Store defaults to `Lacee5210/OAgin`; no maintainer token is embedded in the APK and public Core discovery uses no user token.
-- The latest completed Core Release for each currently supported downloadable engine is already in this repository: GZDoom `49753493713`, Quake 4 `49219816681`, DOOM 3 BFG `49367346653`, OpenJK `49140667702`, FTEQW `49090407738`. All are published non-draft Releases with their archive and SHA-256 sidecar. Older versions remain available as rollback history.
-- Package-only candidate workflow `#681` completed successfully: clean-source regression suite, twelve restored isolated ARM64 engine artefacts, 13-engine native manifest matrix, native SHA-256 inventory, APK archive checks and 16 KB ELF alignment all passed. It published a non-latest prerelease candidate; the main-only stable Release step was correctly skipped on the feature branch.
-- DOOM 3 BFG's Java/JNI host remains in the APK while `libRBDoom3BFG.so` and `libq3eloader.so` are Core-only. The main-branch embedded GLES shader regeneration and source-verification fixes are retained in this merge; the previously released BFG Core remains the latest completed BFG artefact until a newer isolated BFG build is published.
-- The feature changes are being merged with current main while retaining main's 2026-12-17 BFG shader-source corrections and Quake 4 SDL3 host sources. No native engine build is triggered by this merge.
-- **Release gate:** package the merged main commit and publish `v0.5.69` as a stable, non-prerelease latest release only after the clean-source tests, Gradle build, APK contents, native manifests and 16 KB checks pass.
+- **Status: SUCCESS — stable Final Release, marked Latest.** GitHub's `/releases/latest` endpoint resolves to [v0.5.69](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.69). The release is published (`draft=false`, `prerelease=false`), not a candidate.
+- Public repository: `Lacee5210/OAgin`. Core Store discovery, Core archive downloads and SHA-256 sidecar downloads require no user token or GitHub account. The application sends no `Authorization` header for public Core requests; no token field/storage is present in the app. The GitHub Actions publisher credential is CI-only and is not shipped in the APK.
+- Main commit: `4a32b47f07763f6eced75c43e2c4310bd5f7e062`; successful package workflow [#50063428462](https://github.com/Lacee5210/OAgin/actions/runs/50063428462); successful regression workflow [#50063428334](https://github.com/Lacee5210/OAgin/actions/runs/50063428334).
+- APK: [OAgin-v0.5.69-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.69/OAgin-v0.5.69-Android-ARM64-debug.apk), 215,216,672 bytes. SHA-256: `9f54afed07a063783e0da1534e339c91f410593d24036bab8dcb7d12a483d9e2`. [Checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.69/OAgin-v0.5.69-Android-ARM64-debug.apk.sha256).
+- Python regression, Android JVM tests, Java compilation, shell checks, APK-content checks, engine-manifest checks and 16 KB native alignment all passed.
+- The package restored twelve previously compiled ARM64 engine artifacts and the separately attested Xash3D runtime, verified the full 13-engine native matrix and SHA-256 inventory, and did not rebuild any engine. A failed package stage therefore cannot force successful individual engine builds to be repeated.
+- This is a package/CI verification result, not a claim that every supported game has been smoke-tested on a physical device. In particular, keep the DOOM 3 BFG device-playability status separate until a new device log confirms startup and rendering.
 
 # OAgin 0.5.66 — DOOM 3 BFG correction and NFS MW ARM64 build preparation
 
