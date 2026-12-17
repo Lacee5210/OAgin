@@ -108,7 +108,7 @@ class OutlastRuntimePreparationTests(unittest.TestCase):
         self.assertIn("cargo build --locked --release --target aarch64-linux-android --lib", builder)
         self.assertIn('CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"', builder)
         self.assertIn('export PATH="$CARGO_HOME/bin:$PATH"', builder)
-        self.assertIn('SOURCE="${OAGIN_OUTLAST_SOURCE:-${RUNNER_TEMP:-$ROOT/.cache}/outlast-upstream}"', builder)
+        self.assertIn("outlast-upstream-${GITHUB_RUN_ID:-local}", builder)
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn('echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"', workflow)
         self.assertIn('echo "CARGO_HOME=$HOME/.cargo" >> "$GITHUB_ENV"', workflow)
