@@ -8,7 +8,7 @@
 - No application sources, engine source trees, unfinished builds, game data, APKs, or development artifacts.
 - Native build jobs remain in the private `Lacee5210/OAgin` repository. Publishing or migrating Core assets never starts an engine build.
 
-The destination repository did not exist in the GitHub account inventory when this migration was prepared on 2026-12-17. Do not change the app's Core Store default repository until the public destination exists and its five initial Core Releases have been uploaded and verified.
+The public destination repository was created by the owner on 2026-12-17 and is configured with `main` as its default branch. Its root README documents the release-only policy. The Android app's default Core source has now been changed to this public repository; public Core Releases are the only accepted source for the default feed.
 
 ## Pinned completed Core inventory
 
@@ -64,7 +64,8 @@ The Android app must continue to use its currently configured source until the d
 
 - Source build verification: five of five Core builds confirmed successful.
 - Migration script, manual workflow, and regression tests: prepared on `feature/modular-engine-cores-library-scan-cache`.
-- Destination GitHub repository: **not yet created**.
-- Destination write token: **not yet configured as an Actions secret**.
-- Public Core asset transfer: **not yet run**.
-- Android Core Store default source: remains unchanged until public releases are verified.
+- Destination GitHub repository: **created and public**; root contains only the release-policy README.
+- Initial inventory: five completed Core Releases pinned and source build jobs independently rechecked.
+- Destination write credential: use `OAGIN_ENGINE_CORES_PUBLISH_TOKEN` Actions secret if configured, otherwise the existing `OAGIN_RELEASE_TOKEN` fallback; the workflow checks credentials before transfer.
+- Public Core asset transfer: pending the guarded publishing workflow run.
+- Android Core Store default source: `Lacee5210/OAgin-Core-Store`; users need no GitHub token to read public Releases.
