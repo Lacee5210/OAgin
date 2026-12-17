@@ -180,3 +180,12 @@ The OAgin `EngineAdapter` and MainActivity path now stage the selected base inst
 ### Build attempt 6 — 2026-12-17 — fresh temporary source checkout
 
 The latest retry uses a randomly reserved `mktemp -d` directory rather than the runner's persistent `.cache`, `_temp`, or run-ID paths. The importer now removes the reserved placeholder only when it is empty; it continues to refuse any occupied non-Git directory. Native build results from this run are recorded separately after the runner completes.
+
+## 9. Isolated CI retry history — 2026-12-17
+
+- Run #176 passed the Rust/Cargo setup step after the PATH fix. The builder then stopped because the old persistent `.cache/outlast-upstream` directory was not a Git checkout.
+- Run #177 stopped on a pre-existing, non-Git `$RUNNER_TEMP/outlast-upstream` directory. Run #178 stopped on the equivalent run-ID source path. Neither attempt started Rust or C/C++ compilation.
+- The current builder reserves a fresh `mktemp -d` source directory under `RUNNER_TEMP` for each run. The importer may remove that path only when it is an empty placeholder, after which `git clone` creates the checkout. Any non-empty pre-existing directory is rejected and left untouched.
+- Run #179 passed checkout, toolchain preparation and environment checks but the pre-build regression suite failed on two test-only errors: the EngineRegistry test expected the retired metadata descriptor after `OutlastRuntimeAdapter` had replaced it, and the isolated builder test referenced `importer` before assigning it. The current branch updates the assertion for the adapter and declares the importer content in the test. The next Outlast-only run must pass all tests before invoking Cargo.
+
+Every attempt remains manual-only for the `outlast` matrix entry. It does not rebuild or publish other engine artifacts and skips the combined APK package workflow. A successful Python suite is not evidence that the Outlast native libraries compile; they still require AArch64 ELF, dependency, JNI/offline-network and 16 KB alignment verification. The pointer-tagging security gate and a real Android device smoke test remain release blockers.
