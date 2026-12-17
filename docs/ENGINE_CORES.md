@@ -23,7 +23,7 @@ This branch adds the Core Store and native package lifecycle foundation:
 - An atomic active-version pointer and retention of a previous version for rollback.
 - A process loader that re-hashes native libraries before loading them and refuses an in-process replacement of a loaded version.
 
-**Important boundary:** native libraries downloaded by this first phase are installed and verified, but are not yet selected by the existing game launch adapters. The existing per-engine Android modules are still dependencies of app/build.gradle; their bundled libraries have not yet been removed from the APK. Therefore this branch does not yet claim a smaller APK or that downloaded Cores are playable. This avoids breaking the currently working GZDoom, BFG, Quake 4, OpenJK and other launch paths before each adapter has been migrated.
+**Current boundary:** the generic Core Store installs and verifies native packages, and the first GZDoom Activity host bridge is now wired to select an installed GZDoom Core inside the dedicated `:GzdoomGame` process. The bridge re-checks the installed provenance manifest, every native library SHA-256 value, ELF64/AArch64 identity and 16 KB PT_LOAD alignment before loading; if no GZDoom Core is installed, the existing APK-bundled loader remains the fallback. The other engine adapters have not yet been migrated. The GZDoom native libraries are still present in the APK at this stage, and the support PK3/SF2 assets remain APK assets. Therefore this work does not yet claim a smaller APK or device-confirmed Core playback. Keep the existing bundled path until the downloaded-Core path has passed the same physical-device gameplay and lifecycle tests.
 
 ## Release contract
 
