@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 EXPECTED_COMMIT = "413a7b318078286ce5c4f2c4c1923491586999c1"
@@ -225,6 +226,20 @@ endif()''',
         for relative in license_assets
     }
 
+    # The pinned upstream checkout commits current HLSL sources alongside a
+    # stale RenderProgs_embedded.h. Runtime shader lookup uses the embedded
+    # resource array, so regenerate it before CMake/Ninja compiles the renderer.
+    # This is the deterministic Python equivalent of upstream "premake4 embed".
+    embedded_generator = ROOT / "scripts/embed_doom3bfg_renderprogs.py"
+    subprocess.run(
+        [sys.executable, str(embedded_generator), "--source", str(source)],
+        check=True,
+    )
+    embedded_header = (
+        source / "Q3E/src/main/jni/doom3bfg/neo/renderer/RenderProgs_embedded.h"
+    )
+    embedded_header_hash = hashlib.sha256(embedded_header.read_bytes()).hexdigest()
+
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest.update(
         {
@@ -233,6 +248,12 @@ endif()''',
             "engineAssetSha256": license_hashes,
             "sourceImportCompleted": True,
             "sourceCmakePrepared": True,
+            "embeddedRenderProgsGenerated": True,
+            "embeddedRenderProgsGenerator": "scripts/embed_doom3bfg_renderprogs.py",
+            "embeddedRenderProgsSha256": embedded_header_hash,
+            "sourceShaderPatches": [
+                "Regenerate neo/renderer/RenderProgs_embedded.h from base/renderprogs/_manifest.lua before native compilation; the pinned upstream embedded header lagged its HLSL sources and emitted invalid GLES float/int arithmetic.",
+            ],
             "q3eJniNamespaceRelocated": True,
             "q3eJniPackage": "com.oagin.doom3bfg.runtime",
             "sdlJavaPackage": "com.oagin.doom3bfg.runtime.sdl",
