@@ -129,6 +129,18 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("git sparse-checkout add core-host-sdk", workflow)
         self.assertNotIn("git sparse-checkout add --cone", workflow)
 
+    def test_package_materialization_keeps_core_host_sdk_available_for_regression_tests(self) -> None:
+        workflow = read(".github/workflows/android-arm64-package-verified.yml")
+        materialize = workflow.split(
+            "- name: Materialize required project sources from the sparse runner checkout", 1
+        )[1].split("- name: Run source syntax checks before native builds", 1)[0]
+        self.assertIn("core-host-sdk", materialize)
+        self.assertIn("test -s core-host-sdk/include/oagin/core_plugin_api_v1.h", materialize)
+        self.assertIn(
+            "test -s core-host-sdk/examples/oagin-core-plugin-manifest.example.json",
+            materialize,
+        )
+
     def test_sdk_example_has_an_independent_android_ndk_build_and_elf_verifier(self) -> None:
         cmake = read("core-host-sdk/examples/CMakeLists.txt")
         verifier = read("scripts/verify_core_host_sdk_example.py")
