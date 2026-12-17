@@ -13,6 +13,7 @@
 - Added a standalone Android NDK CMake target for the minimal SDK plugin example and `scripts/verify_core_host_sdk_example.py`, which checks the AArch64 shared-object type, exported global `oagin_core_query_v1` symbol and all 16 KB `PT_LOAD` alignments.
 - Updated the package workflow to run the descriptor tests and compile/verify the SDK example before APK verification. Invalid installed plugins are now recorded as bounded `CORE_PLUGIN_REGISTRATION_SKIPPED` log events instead of being silently discarded.
 - Updated `docs/CORE_HOST_API_V1.md`, `docs/ENGINE_CORES.md` and the README so the implemented ABI and legacy migration boundary are accurately described.
+- Checkout failure diagnosed from Actions run #728: the self-hosted runner's Git supports `git sparse-checkout add` without the newer `--cone` option. The cone mode is already established by the preceding `git sparse-checkout set --cone`; the redundant unsupported option is removed, with a regression assertion added.
 - Verification pending: the branch Actions run must pass the complete Python regression, Android JVM/Java compile, Android NDK build of `liboagin_core_host.so` and the SDK example, APK inventory/checksum/16 KB verification. A real ABI v1 engine Core still needs physical-device smoke tests for startup, rendering, audio, input, pause/resume, repeat launch and rollback.
 - No existing native motor is selected for recompilation. This is a package-only launcher/host change; previously verified engine Release artefacts are reused.
 
