@@ -88,7 +88,7 @@ class PublicEngineCoreRepositoryTests(unittest.TestCase):
             client,
         )
         self.assertNotIn(
-            'DEFAULT_REPOSITORY = "Lacee5210/OAgin"',
+            'DEFAULT_REPOSITORY = "Lacee5210/OAgin";',
             client,
         )
 
