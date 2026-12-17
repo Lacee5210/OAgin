@@ -143,7 +143,10 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertIn('"OUTLAST ENGINE CORE · INSTALLED"', helper)
         self.assertIn("installed.buildNumber", helper)
         self.assertIn("detectedGames.containsKey", helper)
-        self.assertIn('"GAME DATA NOT IMPORTED"', helper)
+        self.assertIn('boolean dataFound = detection != null && detectedGames.containsKey(game.id)', helper)
+        self.assertIn('&& detection.isDetected() && !detection.matchedFiles.isEmpty();', helper)
+        self.assertIn('"GAME DATA NOT IMPORTED · copy the Linux x86-64 installation', helper)
+        self.assertIn('"GAME DATA SIGNATURE FOUND · full Linux installation is checked again before staging.', helper)
         self.assertIn("cachedRuntimeStatus(engine)", helper)
         self.assertIn('showGameDetails(game)', helper)
 
