@@ -27,7 +27,7 @@ jobs:
     env:
       GH_SOURCE_TOKEN: ${{ github.token }}
       OAGIN_PUBLIC_CORE_TOKEN: ${{ secrets.OAGIN_ENGINE_CORES_PUBLISH_TOKEN }}
-      OAGIN_PUBLIC_CORE_REPOSITORY: Lacee5210/OAgin-Engine-Cores
+      OAGIN_PUBLIC_CORE_REPOSITORY: Lacee5210/OAgin-Core-Store
     steps:
       - name: Check credentials and runner tools
         shell: bash
@@ -36,7 +36,7 @@ jobs:
           test -n "$GH_SOURCE_TOKEN"
           test -n "$OAGIN_PUBLIC_CORE_TOKEN" || {
             echo "Missing Actions secret OAGIN_ENGINE_CORES_PUBLISH_TOKEN." >&2
-            echo "Create a fine-grained token with Contents: Read and write on Lacee5210/OAgin-Engine-Cores only." >&2
+            echo "Create a fine-grained token with Contents: Read and write on Lacee5210/OAgin-Core-Store only." >&2
             exit 2
           }
           command -v git >/dev/null
