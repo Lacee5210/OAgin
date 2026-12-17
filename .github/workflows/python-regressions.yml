@@ -31,6 +31,10 @@ concurrency:
 
 jobs:
   regression-tests:
+    # The verified APK packaging workflow runs this full Python + Android JVM suite
+    # before assembling the package. Avoid occupying the single self-hosted runner
+    # twice for the same feature PR; package workflow remains the required test gate.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'feature/modular-engine-cores-library-scan-cache' }}
     name: Python and packaging regression tests
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 20
