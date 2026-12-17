@@ -190,6 +190,13 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("Permission is granted to anyone", license_text)
         self.assertIn("This notice may not be removed", license_text)
 
+    def test_modular_core_feature_branch_publishes_a_non_latest_apk_candidate(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertIn("Publish modular Core Store APK as a non-latest candidate", workflow)
+        self.assertIn("refs/heads/feature/modular-engine-cores-library-scan-cache", workflow)
+        self.assertIn("oagin-apk-rc-modular-cores-${GITHUB_RUN_ID}", workflow)
+        self.assertIn("--prerelease --no-make-latest", workflow)
+
     def test_current_native_module_dependencies_are_not_removed_before_adapter_migration(self):
         # The Core Store is only the first step. Removing module dependencies before
         # each Activity/JNI/status adapter has migrated would break current game launch.
