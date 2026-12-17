@@ -18,7 +18,7 @@ The DOOM 3 BFG game-data signature was detected, while the details dialog still 
 
 The earlier device log reached GLES shader creation and then failed linking `builtin/lighting/ambient_lightgrid_IBL` because the previous Core's generated embedded shader header lagged behind its corrected HLSL sources. The pinned source-preparation script regenerates the embedded header before compiling BFG.
 
-The isolated build is BFG-only; all other engine Core run IDs must remain unchanged. The new build run ID and Release digest are recorded here after successful publication.
+The isolated build is BFG-only; all other engine Core run IDs must remain unchanged. First attempt #50077889749 stopped before CMake/native compilation because one legacy HLSL source contains a Windows-1252 byte. The generator now decodes that encoding explicitly and writes UTF-8 output; regression coverage includes a raw 0xB7 byte. Corrected retry #50078997986 is queued. The new successful build run ID and Release digest will be added only after publication.
 
 ## Verification status
 
