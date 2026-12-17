@@ -1,3 +1,19 @@
+## 2026-12-17 — Prepare public release-only Engine Core repository
+
+- Audited all published `oagin-engine-<engine>-<build>` Releases in private `Lacee5210/OAgin`. Only five distinct engines currently have a latest published Core Release with its archive and SHA-256 sidecar: GZDoom, Quake 4, DOOM 3 BFG, OpenJK and FTEQW.
+- Independently fetched each referenced isolated-engine Actions run and its exact `Build <engine> (ARM64)` job. All five runs/jobs are completed with conclusion success:
+  - GZDoom `49753493713`
+  - Quake 4 `49219816681`
+  - DOOM 3 BFG `49367346653`
+  - OpenJK `49140667702`
+  - FTEQW `49090407738`
+- Excluded older duplicate builds for GZDoom, OpenJK and DOOM 3 BFG. No engine without a published completed Core Release was added to the inventory.
+- Added `scripts/publish_public_engine_cores.py`, which pins exactly these five builds, revalidates the original build-job results, downloads source Release assets one at a time, verifies sidecar SHA-256, GitHub asset digest, TAR member paths and the single runtime provenance manifest, and requires ARM64, 16 KB alignment, a complete native-library hash inventory and no commercial game data.
+- Added manual workflow `.github/workflows/publish-public-engine-cores.yml`. It copies the original archive and checksum unchanged into final Releases, rejects conflicting/unknown destination assets and unrelated root/release content, and does not invoke any engine builder. The publisher credential is an Actions secret scoped to the destination repository; no token is compiled into OAgin.
+- Added regression coverage and `docs/PUBLIC_ENGINE_CORE_REPOSITORY.md`. The app's current Core Store default remains unchanged until the public destination is created, five releases are transferred, and unauthenticated public reads verify all assets.
+- **External setup still required:** `Lacee5210/OAgin-Engine-Cores` did not exist in the connected GitHub account inventory during this task. The available GitHub connection can read repositories and modify existing files/PRs, but exposes no repository-creation or binary Release-asset upload operation. The repository and its destination-scoped Actions token therefore cannot be created/configured from this session. No Core has been falsely reported as transferred.
+- **Current migration state:** source Core inventory verified (5/5); transfer tooling prepared; public repository creation, Actions-secret setup, asset transfer and app-default cutover pending. No native engine was rebuilt.
+
 ## 2026-12-17 — CI regression correction after Core-only BFG packaging
 
 - The first package-only candidate for the DOOM 3 BFG Core-only migration (Actions run #670 / 50012320269) passed checkout, source syntax checks and the runner/JDK/Python setup, then stopped at the clean-source Python regression gate before SDK installation, artifact restore, Gradle or APK assembly.
