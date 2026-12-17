@@ -4,7 +4,22 @@
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-16 / OAgin 0.5.64 device log):** The BFG Activity now passes signalHandler=2, but Android still reports SIGNALED/status=6 (SIGABRT). No BFG_NATIVE_BACKTRACE or retained Android tombstone is present in the shared log. The 0.5.65 main-process exit reporter recovers bounded post-exit stdout.txt/stderr.txt output from the private BFG session. This is diagnostic only; BFG remains not device-validated, androidDeviceSmokeTested=false.
+**Status (2026-12-17 / OAgin 0.5.66 device log):** BFG reaches GLES 3 renderer initialization, but `ambient_lightgrid_IBL` fragment shader linking fails with a float/int arithmetic type mismatch at generated GLSL line 162; native process exits with SIGABRT/status=6. Source analysis identifies a stale `RenderProgs_embedded.h` generated-resource table even though the loose pinned HLSL already contains explicit float casts. The isolated BFG source-preparation fix now regenerates the embedded shader table and verifies its contents/checksum. The corrected native binary and device launch are still pending; `androidDeviceSmokeTested=false`.
+
+
+## 2026-12-17 — OAgin 0.5.66 device log: stale embedded GLES shader resources
+
+The uploaded `oagin.log` is from OAgin 0.5.66-debug on HONOR CRT-NX1 / Android 15 (API 35):
+
+- BFG stages all 394 game-data files (8,107,693,409 bytes), and `base/_common.resources` is readable (80,383,351 bytes). The BFG Activity binds, JNI callback registration completes, `Q3EJNI.init` returns `ready=true`, a valid Surface is attached, and the native thread receives a non-zero handle.
+- `libRBDoom3BFG.so` is present and readable (95,114,744 bytes). The renderer creates an OpenGL ES 3.0 context, then the `builtin/lighting/ambient_lightgrid_IBL` fragment shader fails to compile/link: `0:162: S0001: Type mismatch in arithmetic operation between 'float' and 'int'`. The missing fragment shader makes render-program linking fail and the isolated process exits with SIGABRT/status=6.
+- The pinned upstream `base/renderprogs/builtin/lighting/ambient_lightgrid_IBL.ps.hlsl` already contains explicit conversions for the light-grid bounds and grid-size arithmetic. The runtime does not compile these loose HLSL files directly: `RenderProgs_GLSL.cpp` resolves the embedded `cg_renderprogs[]` resources from `neo/renderer/RenderProgs_embedded.h`.
+- The committed `RenderProgs_embedded.h` is stale and still contains the uncast integer expressions. Upstream `neo/premake4.lua` explicitly requires `premake4 embed` before release builds; the OAgin source-preparation pipeline had not regenerated this file after the HLSL corrections. This source/embedded-resource mismatch explains why the previous native build passed while the device's GLES compiler rejected the shader.
+- The fix branch adds `scripts/embed_doom3bfg_renderprogs.py`, a deterministic generator driven by the upstream `_manifest.lua`. `prepare_doom3bfg_source.py` now runs it before native compilation and records the generated header SHA-256 in the BFG manifest. `verify_doom3bfg_source.py` rejects stale light-grid expressions and checks the embedded shader lines and manifest checksum. Regression tests cover generation, idempotency, and regeneration after an HLSL edit.
+- The next native run must select **only `doom3bfg`** using the isolated BFG build workflow and pinned NDK 28.2.13676358. Do not rebuild Quake 4, GZDoom, GZDoom's runtime or any other engine. Package-only work should reuse their existing immutable engine artifacts.
+
+The fix is source-level and regression-gated. It is not yet a device-tested game launch: after the BFG-only native build and APK packaging, confirm successful shader linking, first frame/title menu, audio, input and sustained gameplay on HONOR CRT-NX1 before changing `androidDeviceSmokeTested` from false.
+
 
 ## 2026-12-16 — OAgin 0.5.66: startup command discarded its first filesystem cvar
 

@@ -2,6 +2,19 @@
 
 ## Status
 
+## 0.5.67 BFG-only shader resource correction — regenerate the embedded GLES programs
+
+The 2026-12-17 OAgin 0.5.66 device log confirms that game-data staging, JNI initialization, the native thread and GLES 3.0 context all succeed. Startup then fails while linking `builtin/lighting/ambient_lightgrid_IBL`: the GLES compiler reports `0:162: S0001: Type mismatch in arithmetic operation between 'float' and 'int'`, followed by the missing-fragment-shader error and SIGABRT/status=6.
+
+The pinned upstream HLSL source `base/renderprogs/builtin/lighting/ambient_lightgrid_IBL.ps.hlsl` already has explicit float casts for the relevant light-grid arithmetic. The runtime renderer does not load that loose file as its built-in resource. `RenderProgs_GLSL.cpp` resolves the shader from the static `cg_renderprogs[]` array generated into `neo/renderer/RenderProgs_embedded.h`. That generated header still contained older, uncast expressions.
+
+Upstream `neo/premake4.lua` documents `premake4 embed` as a required pre-release step. OAgin's import/build preparation had not run this step after the source HLSL was corrected, so the prior successful ARM64 native build still embedded stale shader code.
+
+The isolated fix adds `scripts/embed_doom3bfg_renderprogs.py`, which reads the upstream `base/renderprogs/_manifest.lua` and deterministically regenerates the embedded header from every listed HLSL source. `scripts/prepare_doom3bfg_source.py` runs the generator before CMake/Ninja starts, then records the output SHA-256 and generator identity in the BFG runtime manifest. `scripts/verify_doom3bfg_source.py` checks the corrected light-grid expressions in both the HLSL source and generated header, rejects the stale forms, and verifies the manifest checksum. Regression tests exercise the generator, idempotency, and source-change regeneration.
+
+The follow-up build is **BFG-only** on the pinned NDK 28.2.13676358 / arm64-v8a toolchain. Reuse Quake 4 #120, GZDoom and every other immutable engine build unchanged. A successful native compile still does not equal a successful game launch: keep `androidDeviceSmokeTested=false` until the new APK reaches the BFG renderer/title menu and demonstrates audio, input and sustained gameplay on the target device.
+
+
 ## 0.5.66 Q3E argv[0] correction — preserve fs_basepath at startup
 
 The pinned Q3E `ParseCommandLine()` routine copies tokens from the Java command string directly into `argv`; it does not synthesize an executable-name element. The RBDoom3BFG Android entry point in `neo/sys/android/android_main.cpp` uses the conventional C/C++ `argv[0]` contract and calls `common->Init(argc - 1, &argv[1], NULL)`. Thus the first command token is intentionally discarded by the engine entry point.
