@@ -52,6 +52,7 @@ public class OaginTouchControlsView extends View {
         public int sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
         public int menuKey = KeyEvent.KEYCODE_ESCAPE;
         public int fireKey = 0;
+        public String fireLabel = "FIRE";
         public int fireMouseMask = 1;
         public int aimMouseMask = 2;
         public String reloadLabel = "RELOAD";
@@ -77,6 +78,7 @@ public class OaginTouchControlsView extends View {
             c.jumpKey = jumpKey; c.crouchKey = crouchKey;
             c.reloadKey = reloadKey; c.useKey = useKey;
             c.sprintKey = sprintKey; c.menuKey = menuKey; c.fireKey = fireKey;
+            c.fireLabel = fireLabel;
             c.fireMouseMask = fireMouseMask; c.aimMouseMask = aimMouseMask;
             c.reloadLabel = reloadLabel;
             c.sensitivity = sensitivity; c.opacity = opacity; c.scale = scale;
@@ -160,7 +162,7 @@ public class OaginTouchControlsView extends View {
 
     private void buildButtons() {
         buttons.clear();
-        addButton("FIRE", "FIRE", config.fireKey, config.fireMouseMask, config.fireX, config.fireY, 37);
+        addButton("FIRE", config.fireLabel, config.fireKey, config.fireMouseMask, config.fireX, config.fireY, 37);
         addButton("AIM", "AIM", 0, config.aimMouseMask, config.aimX, config.aimY, 28);
         addButton("JUMP", "JUMP", config.jumpKey, 0, config.jumpX, config.jumpY, 27);
         addButton("CROUCH", "CROUCH", config.crouchKey, 0, config.crouchX, config.crouchY, 26);

@@ -91,6 +91,8 @@ dependencies {
     implementation project(':quake4-runtime')
     // Isolated BFG ARM64 runtime, OAgin Activity/JNI host and native diagnostics.
     implementation project(':doom3bfg-runtime')
+    // One-time SDL Activity/JNI host; Outlast native binaries remain in the downloadable Core.
+    implementation project(':outlast-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
