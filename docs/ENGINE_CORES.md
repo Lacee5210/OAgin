@@ -56,6 +56,12 @@ The installer stages an archive in a hidden .installing-<build> directory, check
 
 A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
 
+## Runtime status refresh after Core activation — 2026-12-17
+
+The launcher caches engine readiness checks on a background executor so file hashing and ELF inspection do not run while constructing UI views. That cache is an in-memory snapshot, not an authority for Core installation state. Whenever a Core installer returns successfully after activating its atomic `active-core.json` pointer, MainActivity invalidates the readiness snapshot and schedules a fresh inspection.
+
+A monotonically increasing runtime-status generation prevents a background scan that began before a Core installation from writing its stale result after the install finishes. If such a scan is superseded, its completion is discarded and a new scan is started. Until the refreshed status arrives, the game details and launch gate remain disabled rather than optimistically assuming the Core is ready. The log records install success/failure, invalidation, superseded scans and the new status-cache generation.
+
 ## Public Core Releases from the original OAgin repository — 2026-12-17
 
 The selected distribution model is to make the original `Lacee5210/OAgin` repository public and serve Core Releases directly from it. The Core Store default is therefore `Lacee5210/OAgin`. No copy of existing Core archives into the separate `OAgin-Core-Store` repository is required; the original repository already contains versioned Core Releases and their matching SHA-256 sidecars.
