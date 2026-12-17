@@ -10,6 +10,26 @@ Move native engine binaries out of the base OAgin APK and distribute them as ind
 - A failed Core update must leave the previous installed Core intact.
 - A new engine can be added without an APK update once it implements the published OAgin Core Host API and the app already supports that API version.
 
+## Stable Core Host API v1 — new engines do not require a new APK
+
+OAgin now has a generic APK-owned Android/native connection layer under development on branch `feature/core-plugin-host-api-v1`.
+
+- SDK header: `core-host-sdk/include/oagin/core_plugin_api_v1.h`.
+- ABI symbol: `oagin_core_query_v1(uint32_t requested_abi)`.
+- Native APK host: `liboagin_core_host.so`, which loads a verified Core entrypoint using `dlopen` and resolves the versioned C function table.
+- Android host Activity: `CorePluginActivity`, which forwards Surface, lifecycle, touch, key and controller motion events.
+- Runtime descriptor: the `oaginCorePlugin` object inside the Core's existing `oagin-*-runtime.json` manifest.
+- Dynamic registration: installed plugin Cores populate `EngineRegistry` and `GameCatalog` without hard-coded Java engine adapters.
+- Data staging: the manifest lists required game files, allowed directories/files and accepted mod extensions. OAgin copies only those files to private app storage before passing absolute paths to the plugin.
+
+A new ABI v1 engine is therefore built and released independently. Its Core archive must include the engine libraries, the `lib<engine-id>_oagin_plugin.so` entrypoint and the `oaginCorePlugin` manifest descriptor. The entrypoint is included in the exact expected/packaged native-library inventory and SHA-256 manifest. The installer validates the descriptor and entrypoint before activating the Core. On the next Core Store refresh/install, the engine and its declared game modes register automatically in the already-installed OAgin APK.
+
+The manifest schema, callbacks, launch request, build example and security requirements are specified in [CORE_HOST_API_V1.md](CORE_HOST_API_V1.md). A minimal implementation is provided in [core-host-sdk](../core-host-sdk/README.md).
+
+**Compatibility boundary:** a legacy Core that has only native `.so` files and no plugin descriptor remains usable by its existing APK adapter, but is not automatically exposed as a new engine. Porting a legacy Activity/JNI engine to the common host is a one-time migration. After that migration, later engine changes are Core-only. ABI v1 plugins contain native code only; OAgin never downloads or executes DEX/JAR/Activity classes from a Core.
+
+The generic host is a stable base, not proof that arbitrary engine code will start correctly. A plugin still has to implement its renderer, audio, game-data validation and input mapping, and pass physical-device tests. The APK host forwards touch and controller input; game-specific virtual button layout remains part of the engine plugin's implementation.
+
 ## Implementation state — first Core Store phase
 
 This branch adds the Core Store and native package lifecycle foundation:
