@@ -102,7 +102,19 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_game_details_and_runtime_diagnostics_share_the_same_status_source(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('"\\nRuntime details: " + runtimeStatusMessage(engine)', source)
-        self.assertIn('dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine))', source)
+        self.assertIn("final EngineAdapter diagnosticEngine = engine;", source)
+        self.assertIn(
+            'dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(diagnosticEngine))',
+            source,
+        )
+        self.assertIn(
+            'dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(diagnosticEngine))',
+            source,
+        )
+        self.assertNotIn(
+            'dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine))',
+            source,
+        )
         self.assertIn('private String runtimeDiagnosticsMessage(EngineAdapter engine)', source)
         self.assertIn('blockers = status.blockers;', source)
         self.assertIn('warnings = status.warnings;', source)
