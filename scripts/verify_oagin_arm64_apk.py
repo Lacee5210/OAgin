@@ -36,10 +36,9 @@ QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libgame-mp_arm64.so",
     "libOQ4OpenAL.so",
 }
-DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES = {
+DOOM3BFG_CORE_ONLY_LIBRARIES = {
     "libRBDoom3BFG.so",
     "libq3eloader.so",
-    "libc++_shared.so",
 }
 
 LIBRARY_DIRS = {
@@ -268,7 +267,7 @@ def main() -> int:
     parser.add_argument("--require-quake4", action="store_true",
                         help="fail unless the dedicated Quake 4 native runtime manifest is present")
     parser.add_argument("--require-doom3bfg", action="store_true",
-                        help="fail unless the verified DOOM 3 BFG native-only bundle is present")
+                        help="require the BFG Java/JNI host and verify that native engine libraries are excluded from the APK")
     args = parser.parse_args()
     apk_path = args.apk.resolve()
     if not apk_path.is_file():
@@ -328,10 +327,14 @@ def main() -> int:
                 fail(f"{engine} manifest has no valid SHA-256 for native library: {name}")
             if digest_value != source_digest:
                 fail(f"{engine} source native library checksum differs from its manifest: {name}")
-            previous = expected_files.get(name)
-            if previous and previous != source_digest:
-                fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
-            expected_files[name] = source_digest
+            # BFG's checked native files are the separately downloadable Core payload.
+            # Verify their provenance in the build workspace, but never add them to
+            # the base APK's expected native-library inventory.
+            if engine != "DOOM 3 BFG (native bundle only)":
+                previous = expected_files.get(name)
+                if previous and previous != source_digest:
+                    fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
+                expected_files[name] = source_digest
 
         if engine == "Quake 4":
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl":
@@ -371,6 +374,9 @@ def main() -> int:
                 # Keep the source files in the restored Core workspace for provenance checks,
                 # but do not add them to the base APK asset inventory.
                 continue
+            # BFG legal/provenance assets travel inside its Core archive as well.
+            if engine == "DOOM 3 BFG (native bundle only)":
+                continue
             previous_asset_hash = expected_assets.get(apk_asset, "")
             if previous_asset_hash and source_asset_digest != previous_asset_hash:
                 fail(f"Two runtimes provide different content for the same APK asset path: {apk_asset}")
@@ -389,6 +395,18 @@ def main() -> int:
                 "Quake 4 redistributable overlay must be supplied by the Engine Core, not the APK: "
                 + ", ".join(sorted(forbidden_quake4_assets)[:20])
             )
+        forbidden_bfg_payload = sorted(
+            name for name in names
+            if name in {
+                "lib/arm64-v8a/libRBDoom3BFG.so",
+                "lib/arm64-v8a/libq3eloader.so",
+            } or name.startswith("assets/doom3bfg/")
+        )
+        if forbidden_bfg_payload:
+            fail(
+                "DOOM 3 BFG native binaries and provenance assets must be supplied by the Engine Core, not the APK: "
+                + ", ".join(forbidden_bfg_payload[:20])
+            )
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
@@ -396,9 +414,9 @@ def main() -> int:
         verify_gzdoom_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
-        if "DOOM 3 BFG (native bundle only)" in manifests:
+        if args.require_doom3bfg or "DOOM 3 BFG (native bundle only)" in manifests:
             verify_doom3bfg_dex_hierarchy(dex_blobs)
-            print("PASS: DOOM 3 BFG Activity/JNI host is package-attested; device gameplay remains a separate smoke-test gate.")
+            print("PASS: DOOM 3 BFG Java/JNI host is in the APK; its native engine is Core-only.")
 
         actual_arm64 = sorted(
             name.rsplit("/", 1)[-1]
@@ -422,11 +440,6 @@ def main() -> int:
                     f"Quake 4 library is not compressed for install-time extraction: {name}. "
                     "openQ4 loads renderer/game modules from nativeLibraryDir using dlopen."
                 )
-            if name in DOOM3BFG_EXTRACTED_NATIVE_LIBRARIES and info.compress_type != zipfile.ZIP_DEFLATED:
-                fail(
-                    f"DOOM 3 BFG library is not compressed for install-time extraction: {name}. "
-                    "The Q3E loader resolves the BFG engine from Android's native library directory."
-                )
             content = archive.read(apk_name)
             if expected_hash and digest(content) != expected_hash:
                 fail(f"APK native library differs from the attested runtime: {name}")
@@ -442,6 +455,7 @@ def main() -> int:
 
     print(f"PASS: combined OAgin APK includes {len(expected_files)} declared ARM64 native libraries.")
     print("PASS: Quake 4 redistributable overlay assets are excluded from the APK and supplied by its installed Core.")
+    print("PASS: DOOM 3 BFG engine libraries and provenance assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: native library names and attested checksums match the runtime manifests.")
     print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
     return 0
