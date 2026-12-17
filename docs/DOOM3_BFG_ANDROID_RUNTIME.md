@@ -12,7 +12,11 @@ The uploaded 0.5.69 log independently proves a native GLES shader failure after 
 
 The BFG-only preparation now regenerates the embedded header from the pinned HLSL manifest. Two source-encoding safeguards are required because some pinned legacy inputs contain Windows-1252 bytes: HLSL files are decoded as UTF-8 with a deterministic Windows-1252 fallback, and the previous generated header is compared/replaced as raw bytes instead of being decoded before overwrite. Generated output is always UTF-8. Regression tests cover both the raw `0xB7` legacy source byte and replacement of a legacy-encoded existing header, plus the generated C++ escaped newline format.
 
-Only the DOOM 3 BFG ARM64 Core is selected for native recompilation. All other engine Core run IDs must remain unchanged. The new Core and app package are not considered device-verified until the game reaches the menu and renders on the target device.
+Only the DOOM 3 BFG ARM64 Core was selected for native recompilation. [BFG-only workflow #50082097988](https://github.com/Lacee5210/OAgin/actions/runs/50082097988) passed and published [Core release oagin-engine-doom3bfg-50082097988](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50082097988). The non-BFG engine run IDs remain unchanged.
+
+OAgin [0.5.70 stable Final Release](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.70) is published. Its [ARM64 APK](https://github.com/Lacee5210/OAgin/releases/download/v0.5.70/OAgin-v0.5.70-Android-ARM64-debug.apk) passed the application regression suite and combined APK/native manifest/checksum/16 KB verification workflows. MainActivity now invalidates its runtime readiness cache after Core activation and rejects pre-install scan results.
+
+The new Core and app package are CI-verified, but they are not yet physical-device smoke-tested. Do not mark BFG gameplay as device-confirmed until the game reaches the menu and renders on the target device; audio and touch/input must also be checked.
 
 ## Core Store distribution boundary — 2026-12-17
 
