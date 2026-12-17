@@ -47,14 +47,14 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_successful_core_install_invalidates_and_rechecks_runtime_readiness(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         install_start = source.index("private void installCoreRelease(CoreRelease release)")
-        install_end = source.index("\\n    private void renderSettings", install_start)
+        install_end = source.index("\n    private void renderSettings", install_start)
         install = source[install_start:install_end]
         self.assertIn("ENGINE_CORE_INSTALL_COMPLETE", install)
         self.assertIn("invalidateRuntimeStatusAfterCoreInstall(release.engineId)", install)
         self.assertIn("ENGINE_CORE_INSTALL_FAILED", install)
 
         invalidation_start = source.index("private void invalidateRuntimeStatusAfterCoreInstall(String engineId)")
-        invalidation_end = source.index("\\n    private RuntimeUiStatus cachedRuntimeStatus", invalidation_start)
+        invalidation_end = source.index("\n    private RuntimeUiStatus cachedRuntimeStatus", invalidation_start)
         invalidation = source[invalidation_start:invalidation_end]
         self.assertIn("runtimeStatusGeneration++;", invalidation)
         self.assertIn("engineRuntimeStatusCache.clear();", invalidation)
@@ -64,7 +64,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_runtime_scan_cannot_overwrite_a_core_install_that_finishes_mid_scan(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         start = source.index("private void requestRuntimeStatusRefresh(boolean force)")
-        end = source.index("\\n    private RuntimeUiStatus inspectRuntimeUiStatus", start)
+        end = source.index("\n    private RuntimeUiStatus inspectRuntimeUiStatus", start)
         helper = source[start:end]
         self.assertIn("final long requestedGeneration = runtimeStatusGeneration;", helper)
         self.assertIn("if (requestedGeneration != runtimeStatusGeneration)", helper)
