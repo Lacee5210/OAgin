@@ -16,8 +16,15 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 78
-        versionName '0.5.70'
+        versionCode 79
+        versionName '0.5.71'
+
+        externalNativeBuild {
+            cmake {
+                cppFlags "-std=c++17"
+                arguments "-DANDROID_PLATFORM=android-29"
+            }
+        }
 
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
         ndk {
@@ -32,6 +39,14 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+    }
+
+    // The APK owns the stable JNI/Surface/input host. Engine binaries remain in separate Core Releases.
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
     }
 
     // libc++_shared.so is the only intentionally shared native SONAME.
