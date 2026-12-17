@@ -2552,6 +2552,7 @@ public class MainActivity extends Activity {
             EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
             boolean current = installed != null && installed.buildNumber >= release.buildNumber;
             boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
+            boolean hostRegistered = CorePluginRegistry.isRegistered(release.engineId);
             LinearLayout item = card();
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
@@ -2563,7 +2564,9 @@ public class MainActivity extends Activity {
                     + String.format(java.util.Locale.ROOT, "%.1f MB", release.archiveSizeBytes / 1048576.0),
                     11, MUTED, false));
             top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-            top.addView(text(current ? "INSTALLED" : (installed == null ? "AVAILABLE" : "UPDATE"),
+            top.addView(text(current
+                            ? (hostRegistered ? "INSTALLED · HOST API v1" : "INSTALLED")
+                            : (installed == null ? "AVAILABLE" : "UPDATE"),
                     10, current ? GREEN : ORANGE, true));
             item.addView(top);
 
@@ -2586,10 +2589,10 @@ public class MainActivity extends Activity {
             installLp.topMargin = dp(9);
             item.addView(install, installLp);
 
-            if (!current) {
-                item.addView(text("The downloaded native package is independently versioned. Existing Java/Android launch-host integration is migrated per engine; a Core download alone does not mark a game playable.",
-                        10, MUTED, false));
-            }
+            item.addView(text(hostRegistered
+                            ? "Registered automatically through OAgin Core Host ABI v1. New engine updates can be delivered as Core-only Releases."
+                            : "After download, a Core declaring oaginCorePlugin Host ABI v1 registers its engine and games automatically. Legacy Core packages without that descriptor still require their existing APK adapter.",
+                    10, MUTED, false));
             LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
             itemLp.topMargin = dp(8);
             content.addView(item, itemLp);
