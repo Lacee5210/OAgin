@@ -21,12 +21,12 @@ concurrency:
 jobs:
   publish-verified-cores:
     name: Transfer completed Core Releases only
-    if: \${{ inputs.confirm_publish == 'PUBLISH_ONLY_PINNED_VERIFIED_CORES' }}
+    if: ${{ inputs.confirm_publish == 'PUBLISH_ONLY_PINNED_VERIFIED_CORES' }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 180
     env:
-      GH_SOURCE_TOKEN: \${{ github.token }}
-      OAGIN_PUBLIC_CORE_TOKEN: \${{ secrets.OAGIN_ENGINE_CORES_PUBLISH_TOKEN }}
+      GH_SOURCE_TOKEN: ${{ github.token }}
+      OAGIN_PUBLIC_CORE_TOKEN: ${{ secrets.OAGIN_ENGINE_CORES_PUBLISH_TOKEN }}
       OAGIN_PUBLIC_CORE_REPOSITORY: Lacee5210/OAgin-Engine-Cores
     steps:
       - name: Check credentials and runner tools
