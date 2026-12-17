@@ -3814,6 +3814,7 @@ public class MainActivity extends Activity {
                 ? "Catalogued only; Android runtime is not integrated"
                 : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
+        final EngineAdapter diagnosticEngine = engine;
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
@@ -3824,9 +3825,9 @@ public class MainActivity extends Activity {
         if (engineSupportsGame && runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
         } else if (!engineSupportsGame) {
-            dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(engine));
+            dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         } else {
-            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(engine));
+            dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         }
         dialog.setNeutralButton("MOD PROFILES", (d, w) -> {
             selectedGameId = game.id;
