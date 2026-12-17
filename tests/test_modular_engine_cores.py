@@ -32,8 +32,8 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("validateAssetApiUrl(repository, archiveUrl)", source)
         self.assertIn("validateAssetApiUrl(repository, checksumUrl)", source)
         self.assertIn('"api.github.com".equalsIgnoreCase(url.getHost())', source)
-        self.assertIn('connection = open(redirect, null, accept)', source)
-        self.assertIn('connection = open(redirect, null, "application/octet-stream")', source)
+        self.assertIn('connection = open(redirect, accept)', source)
+        self.assertIn('connection = open(redirect, "application/octet-stream")', source)
         self.assertIn('if (!"https".equalsIgnoreCase(url.getProtocol()))', source)
 
     def test_public_core_source_is_fixed_and_requires_no_user_credentials(self):
@@ -42,7 +42,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         installer = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
         self.assertIn('DEFAULT_REPOSITORY = "Lacee5210/OAgin"', repository)
         self.assertIn("fetchLatestCores(repository)", main)
-        self.assertRegex(main, r"EngineCoreInstaller\\.install\\(this,\\s*repository, release,")
+        self.assertRegex(main, r"EngineCoreInstaller\.install\(this,\s*repository, release,")
         self.assertNotIn("GitHubTokenStore", main)
         self.assertNotIn("tokenInput", main)
         self.assertNotIn("SAVE TOKEN", main)
