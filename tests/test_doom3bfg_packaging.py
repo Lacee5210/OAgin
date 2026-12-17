@@ -389,12 +389,12 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             manifest.parent.mkdir(parents=True, exist_ok=True)
             header.parent.mkdir(parents=True)
             manifest.write_text(
-                'return\\n{\\n  "legacy-comment.ps.hlsl",\\n}\\n',
+                'return\n{\n  "legacy-comment.ps.hlsl",\n}\n',
                 encoding="utf-8",
             )
             # 0xB7 is the Windows-1252 middle-dot byte present in a legacy
             # upstream shader comment; it is not valid as a standalone UTF-8 byte.
-            shader.write_bytes(b"// legacy middle dot: \\xb7\\nfloat4 main() { return float4(1.0); }\\n")
+            shader.write_bytes(b"// legacy middle dot: \xb7\nfloat4 main() { return float4(1.0); }\n")
 
             completed = subprocess.run(
                 [sys.executable, str(generator), "--source", str(source)],
