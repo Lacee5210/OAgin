@@ -65,6 +65,24 @@ mkdir -p "$ASSETS"
 install -m 0644 "$SOURCE/LICENSE" "$ASSETS/Outlast-MIT-LICENSE.txt"
 install -m 0644 "$SDL_DEST/LICENSE.txt" "$ASSETS/SDL2-2.32.10-zlib-LICENSE.txt"
 install -m 0644 "$SOURCE/jit/Cargo.lock" "$ASSETS/outlast-jit-Cargo.lock"
+
+# Copy only the pinned SDL Android Java host into the OAgin runtime module.
+# The upstream Launcher.java and GameImporter.java are intentionally excluded;
+# OAgin owns game-library UI, private staging and profile lifecycle.
+SDL_JAVA_SOURCE="$SOURCE/android/app/src/main/java/com/oagin/outlast/sdl"
+SDL_JAVA_DEST="$ROOT/outlast-runtime/src/main/java/com/oagin/outlast/sdl"
+[[ -d "$SDL_JAVA_SOURCE" ]] || fail "Relocated SDL Java package is missing: $SDL_JAVA_SOURCE"
+[[ -f "$SDL_JAVA_SOURCE/SDLActivity.java" && -f "$SDL_JAVA_SOURCE/SDL.java" ]] || fail "Relocated SDL Java host is incomplete."
+rm -rf "$SDL_JAVA_DEST"
+mkdir -p "$SDL_JAVA_DEST"
+while IFS= read -r -d "" source_file; do
+  relative="${source_file#"$SDL_JAVA_SOURCE/"}"
+  destination="$SDL_JAVA_DEST/$relative"
+  mkdir -p "$(dirname "$destination")"
+  install -m 0644 "$source_file" "$destination"
+done < <(find "$SDL_JAVA_SOURCE" -type f -name "*.java" -print0 | sort -z)
+test -s "$SDL_JAVA_DEST/SDLActivity.java"
+echo "PASS: imported only the relocated SDL Java host; the upstream launcher/importer are excluded."
 python3 - "$ROOT/outlast-runtime/src/main/assets/outlast/oagin-outlast-runtime.json" "$SOURCE" "$SDL_ARCHIVE" <<'PY'
 import hashlib, json, pathlib, subprocess, sys
 manifest_path, source, sdl_archive = map(pathlib.Path, sys.argv[1:])
