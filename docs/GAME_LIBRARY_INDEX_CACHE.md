@@ -28,4 +28,6 @@ Changing or revoking the SAF grant, selecting another SAF tree, changing the man
 
 The library view also displays runtime package status. A single status inspection can hash multiple native libraries and inspect APK assets, so it must not run while Android is building the game list. OAgin now collects the status of each registered engine once on a separate background executor, stores the result by engine ID and reuses it when the Library, Mods and game-details views render.
 
+The Library, Mods and game-details views reuse this per-engine background status snapshot; the Mods profile controls no longer invoke each adapter's native status inspector while constructing a view. A single status refresh updates both Library and Mods when either tab is visible.
+
 The launch path still has a strict runtime gate. It uses the cached readiness result before starting the game; the engine's own adapter performs its final validation at launch. Detailed diagnostics are collected on a worker before the dialog is shown. Thus moving the status checks off the UI thread does not relax engine readiness requirements.

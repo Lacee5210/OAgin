@@ -1,3 +1,12 @@
+## 2026-12-17 — OAgin 0.5.67: background runtime readiness and modular Core Store preparation
+
+- Bumped the launcher package to versionCode 75 / versionName 0.5.67. Version 0.5.66 is already published; this revision therefore receives a distinct APK release identity.
+- Extended the per-engine runtime status cache to the Mods profile screen. Library and Mods row rendering now reuse cached readiness and summary values; APK hashing and native package inspection remain on the background runtime-status executor.
+- Updated source-contract tests to verify the asynchronous status-inspection architecture rather than the removed synchronous UI path.
+- Added an explicit manual **package verified engines only** option to the verified APK workflow. It packages this app revision using the last independently verified engine Release artifacts and does not start, replace or aggregate native engine builds. The in-progress per-engine marker is preserved.
+- The Core Store still provides discovery/download/verification/installation infrastructure only. Existing engine launch adapters are not yet wired to downloaded Cores, and native engine libraries remain in the base APK. No APK size reduction is claimed.
+- **Validation state:** pending Python regressions, Android JVM tests, full verified-runtime restore, APK assembly, ARM64/16 KB APK verification and release asset checksum verification. A successful CI/package workflow is required before distribution.
+
 ## 2026-12-16 — Move engine readiness inspection off the Android UI thread
 
 - The Library and Mods views no longer call `EngineAdapter.isRuntimeBundled()` for every game row. The registered engines are checked once on a dedicated background executor and their readiness/summary is cached by engine ID.

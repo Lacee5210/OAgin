@@ -2,6 +2,12 @@ name: OAgin Android ARM64 — package verified runtimes
 
 on:
   workflow_dispatch:
+    inputs:
+      package_verified_engines_only:
+        description: "Build this launcher revision using the last verified engine releases; do not start or replace a native engine build."
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
@@ -91,7 +97,10 @@ jobs:
               if separator:
                   marker[key.strip()] = value.strip()
           marker_engine = marker.get("engine", "")
-          if marker_engine != "package":
+          package_verified_only = os.environ.get("PACKAGE_VERIFIED_ENGINES_ONLY", "false").lower() == "true"
+          if package_verified_only and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+              raise SystemExit("package_verified_engines_only is accepted only for an explicit manual dispatch.")
+          if marker_engine != "package" and not package_verified_only:
               print(
                   "Package deferred: isolated engine request is still active "
                   f"(engine={marker_engine or 'unspecified'}). Update the artifact manifest "
@@ -101,6 +110,12 @@ jobs:
               print("ready=false")
               print("runs={}")
               sys.exit(0)
+          if package_verified_only:
+              print(
+                  "Manual app-only package requested: using the last independently verified "
+                  "engine Releases. No native engine build is started or replaced.",
+                  file=sys.stderr,
+              )
           engines = {
               "chocolate-doom": "chocolate_doom",
               "uhexen2": "uhexen2",

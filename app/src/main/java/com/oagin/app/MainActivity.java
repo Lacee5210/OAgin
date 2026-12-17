@@ -617,8 +617,8 @@ public class MainActivity extends Activity {
         addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
         LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
         if (profileEngine instanceof YamagiRuntimeAdapter) {
-            YamagiRuntimeStatus runtimeStatus = ((YamagiRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -628,12 +628,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Yamagi Quake II ARM64 GLES3 runtime passed native checks. Quake II PAK files are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Yamagi Quake II runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Yamagi Quake II runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
         } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
-            Ioquake3RuntimeStatus runtimeStatus = ((Ioquake3RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -643,12 +643,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("ioquake3 ARM64 GLES2 runtime passed native checks. Quake III PK3 archives and QVMs are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("ioquake3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("ioquake3 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until ioquake3 search paths and pure-server handling are verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Quake4RuntimeAdapter) {
-            Quake4RuntimeStatus runtimeStatus = ((Quake4RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
                 Button singlePlayer = button("SINGLE PLAYER", true);
@@ -663,12 +663,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(multiplayer, multiLp);
                 profileCard.addView(text("openQ4 ARM64 GLES3 runtime. The complete 22-archive retail q4base set is staged privately; SP and MP use separate game modes.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Quake 4 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Quake 4 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
-            Doom3BfgRuntimeStatus runtimeStatus = ((Doom3BfgRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -678,12 +678,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("RBDoom3BFG 1.4.0 ARM64 GLES3 runtime is packaged. The complete BFG base/ directory is staged into the private game profile.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("DOOM 3 BFG runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("Single-player/offline only. Original DOOM 3 PK4 files are not compatible; provide a complete BFG Edition installation.", 10, MUTED, false));
         } else if (profileEngine instanceof Dhewm3RuntimeAdapter) {
-            Dhewm3RuntimeStatus runtimeStatus = ((Dhewm3RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -693,12 +693,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("dhewm3 offline ARM64 runtime passed native checks. The complete PK4 set is staged privately; multiplayer and external mods are disabled.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("dhewm3 runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("dhewm3 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("This build is single-player/offline only. Network transport is compiled out due to upstream multiplayer security concerns.", 10, MUTED, false));
         } else if (profileEngine instanceof QuakeSpasmRuntimeAdapter) {
-            QuakeSpasmRuntimeStatus runtimeStatus = ((QuakeSpasmRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -708,12 +708,12 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("QuakeSpasm ARM64 and GL4ES runtime passed native checks. Quake PAK files are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("QuakeSpasm runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("QuakeSpasm runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until QuakeSpasm's Android mod search-path handling is verified.", 10, MUTED, false));
         } else if (profileEngine instanceof GzdoomRuntimeAdapter) {
-            GzdoomRuntimeStatus runtimeStatus = ((GzdoomRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -723,11 +723,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("GZDoom ARM64 runtime passed the package checks. The game will start in a separate SDL process.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("GZDoom runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "missing runtime components" : runtimeStatus.blockers.get(0)), 10, RED, false));
+                profileCard.addView(text("GZDoom runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof FteqwRuntimeAdapter) {
-            FteqwRuntimeStatus runtimeStatus = ((FteqwRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -737,11 +737,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("FTEQW ARM64 runtime passed package checks. Original game archives are staged privately before the native Activity starts.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("FTEQW runtime not ready: " + (runtimeStatus.blockers.isEmpty() ? "native runtime has not been built and verified" : runtimeStatus.blockers.get(0)), 10, RED, false));
+                profileCard.addView(text("FTEQW runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof Xash3dRuntimeAdapter) {
-            Xash3dRuntimeStatus runtimeStatus = ((Xash3dRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -751,11 +751,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Xash3D ARM64 runtime passed package checks. GoldSrc game folders are staged privately before the SDL Activity starts.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Xash3D runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("Xash3D runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof OpenJkRuntimeAdapter) {
-            OpenJkRuntimeStatus runtimeStatus = ((OpenJkRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -765,11 +765,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("OpenJK ARM64 runtime passed its native, provenance and package checks. Game data is staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("OpenJK runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("OpenJK runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof ChocolateDoomRuntimeAdapter) {
-            ChocolateDoomRuntimeStatus runtimeStatus = ((ChocolateDoomRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -779,11 +779,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Chocolate Doom ARM64 runtime passed its provenance and native-library checks. The selected IWAD and add-ons are staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Chocolate Doom runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("Chocolate Doom runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof UHexen2RuntimeAdapter) {
-            UHexen2RuntimeStatus runtimeStatus = ((UHexen2RuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -793,11 +793,11 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("uHexen2 ARM64 runtime passed its native package checks. Hexen II PAKs are validated and copied to the profile data directory.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("uHexen2 runtime not ready: " + runtimeStatus.summary(), 10, RED, false));
+                profileCard.addView(text("uHexen2 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, RED, false));
             }
         } else if (profileEngine instanceof SeriousSamRuntimeAdapter) {
-            SeriousSamRuntimeStatus runtimeStatus = ((SeriousSamRuntimeAdapter) profileEngine).status();
-            if (runtimeStatus.ready) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
                 Button launchGame = button("LAUNCH GAME", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -807,7 +807,7 @@ public class MainActivity extends Activity {
                 profileCard.addView(launchGame, launchLp);
                 profileCard.addView(text("Serious Sam ARM64 runtime passed its native checks. All eight GRO packages are validated and staged privately.", 10, GREEN, false));
             } else {
-                profileCard.addView(text("Serious Sam runtime not ready: " + runtimeStatus.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Serious Sam runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
         }
         Button exportProfile = button("EXPORT PORTABLE PROFILE", false);
