@@ -163,7 +163,7 @@ class CoreHostApiV1Tests(unittest.TestCase):
         registry = read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
         self.assertIn("CORE_PLUGIN_REGISTRATION_SKIPPED", registry)
         self.assertIn("safeError(failure.getMessage())", registry)
-        self.assertRegex(registry, r"value\\.replace\\('\\\\n', ' '\\)\\.replace\\('\\\\r', ' '\\)")
+        self.assertRegex(registry, r"value\.replace\('\\n', ' '\)\.replace\('\\r', ' '\)")
 
 
 if __name__ == "__main__":
