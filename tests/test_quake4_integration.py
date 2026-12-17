@@ -38,6 +38,15 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("QUAKE4_EXTRACTED_NATIVE_LIBRARIES", verifier)
         self.assertIn("info.compress_type != zipfile.ZIP_DEFLATED", verifier)
 
+    def test_quake4_host_wraps_android_environment_errno_as_io_error(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn("import android.system.ErrnoException;", host)
+        self.assertEqual(3, host.count('setEnvironmentVariable("OPENQ4_'))
+        self.assertEqual(1, host.count("Os.setenv("))
+        self.assertIn("catch (ErrnoException failure)", host)
+        self.assertIn("throws IOException", host)
+        self.assertIn('Could not set Quake 4 environment variable: " + name, failure)', host)
+
     def test_quake4_redistributable_overlay_is_core_only_and_not_packaged_in_the_apk(self):
         runtime_gradle = self.read("quake4-runtime/build.gradle")
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
