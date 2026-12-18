@@ -12,6 +12,8 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <stdexcept>
+#include <unistd.h>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -304,7 +306,8 @@ struct CoreInstance {
         }
         physicalKeys.clear();
         setGuestPadConnected(false);
-        setGuestPad(nullptr, 0, 0, 0);
+        const float neutralAxes[6] = {};
+        setGuestPad(neutralAxes, 0, 0, 0);
         clearGuestInput();
         sentKeys.fill(false);
         touchKeyCounts.fill(0);
@@ -366,6 +369,12 @@ uint32_t touchScanCode(float x, float y) {
 
 void handleTouch(CoreInstance& instance, const OAginCoreInputEventV1& event) {
     const bool driving = guestDrivingControls();
+    int32_t width = 0, height = 0;
+    {
+        std::lock_guard<std::mutex> stateLock(instance.stateMutex);
+        width = instance.surfaceWidth;
+        height = instance.surfaceHeight;
+    }
     const int32_t action = event.action;
     if (action == 3) { // ACTION_CANCEL.
         std::lock_guard<std::mutex> lock(instance.inputMutex);
@@ -379,8 +388,8 @@ void handleTouch(CoreInstance& instance, const OAginCoreInputEventV1& event) {
 
     if (!driving) {
         const int phase = (action == 1 || action == 6) ? 2 : (action == 2 ? 1 : 0);
-        setGuestPointer(instance.surfaceWidth > 0 ? event.x / instance.surfaceWidth : 0.f,
-                        instance.surfaceHeight > 0 ? event.y / instance.surfaceHeight : 0.f,
+        setGuestPointer(width > 0 ? event.x / width : 0.f,
+                        height > 0 ? event.y / height : 0.f,
                         phase);
         if (phase == 2) {
             std::lock_guard<std::mutex> lock(instance.inputMutex);
@@ -391,8 +400,8 @@ void handleTouch(CoreInstance& instance, const OAginCoreInputEventV1& event) {
 
     const bool ended = action == 1 || action == 6;
     const uint32_t scan = ended ? kNoScanCode : touchScanCode(
-            instance.surfaceWidth > 0 ? event.x / instance.surfaceWidth : 0.f,
-            instance.surfaceHeight > 0 ? event.y / instance.surfaceHeight : 0.f);
+            width > 0 ? event.x / width : 0.f,
+            height > 0 ? event.y / height : 0.f);
     std::lock_guard<std::mutex> lock(instance.inputMutex);
     instance.setTouchKey(event.pointer_id, scan);
 }
@@ -578,12 +587,10 @@ void surfaceDestroyed(void* opaque) {
 void pausePlugin(void* opaque) {
     if (!opaque) return;
     auto& instance = *static_cast<CoreInstance*>(opaque);
-    ANativeWindow* window = nullptr;
     {
         std::lock_guard<std::mutex> lock(instance.stateMutex);
         if (instance.destroyed || instance.paused) return;
         instance.paused = true;
-        window = instance.window;
     }
     setGuestPaused(true);
     instance.clearInput();
