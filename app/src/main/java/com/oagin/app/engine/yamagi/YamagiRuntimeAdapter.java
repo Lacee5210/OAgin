@@ -44,6 +44,8 @@ public final class YamagiRuntimeAdapter implements EngineAdapter {
             intent.putExtra(YamagiRuntimeSpec.EXTRA_ARGUMENTS, plan.arguments.toArray(new String[0]));
             intent.putExtra(YamagiRuntimeSpec.EXTRA_DATA_DIRECTORY, plan.dataDirectory.getAbsolutePath());
             intent.putExtra(YamagiRuntimeSpec.EXTRA_USER_DIRECTORY, plan.userDirectory.getAbsolutePath());
+            intent.putExtra(YamagiRuntimeSpec.EXTRA_NATIVE_LIBRARY_DIRECTORY, runtime.nativeLibraryDirectory);
+            intent.putExtra(YamagiRuntimeSpec.EXTRA_NATIVE_LIBRARY_ORDER, runtime.libraryLoadOrder);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (IOException | ActivityNotFoundException | SecurityException e) {
