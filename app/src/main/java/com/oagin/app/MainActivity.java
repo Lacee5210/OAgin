@@ -121,6 +121,7 @@ public class MainActivity extends Activity {
     private static final int REQ_PROFILE_EXPORT = 1004;
     private static final int REQ_PROFILE_IMPORT = 1005;
     private static final int REQ_MOD_RELINK = 1006;
+    private static final int REQ_LOCAL_CORE_ARCHIVE = 1007;
     private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
 
     private static final int BG = 0xFF101318;
@@ -177,6 +178,7 @@ public class MainActivity extends Activity {
     private List<CoreRelease> coreReleases = new ArrayList<>();
     private boolean coreCatalogLoading;
     private boolean coreCatalogChecked;
+    private volatile boolean localCoreImportInProgress;
     private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
     private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
     private final ExecutorService appUpdateExecutor = Executors.newSingleThreadExecutor();
@@ -3046,6 +3048,27 @@ public class MainActivity extends Activity {
         statusLp.topMargin = dp(8);
         content.addView(status, statusLp);
 
+        LinearLayout privateImport = card();
+        privateImport.addView(text("PRIVATE / LOCAL CORE", 11, ORANGE, true));
+        privateImport.addView(text(
+                "Import a locally built ARM64 Core archive without publishing it to the public Core Store. OAgin validates the archive, manifest, native-library hashes, ELF architecture and 16 KB alignment before activation.",
+                11, MUTED, false));
+        String localImportMessage = coreInstallMessages.get("local-core-import");
+        if (localImportMessage != null && !localImportMessage.isEmpty()) {
+            privateImport.addView(text(localImportMessage, 10, ORANGE, false));
+        }
+        Button importPrivate = button(
+                localCoreImportInProgress ? "IMPORTING PRIVATE CORE…" : "IMPORT PRIVATE CORE ARCHIVE",
+                !localCoreImportInProgress);
+        importPrivate.setEnabled(!localCoreImportInProgress);
+        importPrivate.setOnClickListener(v -> chooseLocalCoreArchive());
+        LinearLayout.LayoutParams privateImportButtonLp = new LinearLayout.LayoutParams(-1, dp(42));
+        privateImportButtonLp.topMargin = dp(8);
+        privateImport.addView(importPrivate, privateImportButtonLp);
+        LinearLayout.LayoutParams privateImportLp = new LinearLayout.LayoutParams(-1, -2);
+        privateImportLp.topMargin = dp(8);
+        content.addView(privateImport, privateImportLp);
+
         addSectionLabel("AVAILABLE ARM64 CORES");
         if (coreReleases.isEmpty()) {
             content.addView(text(coreCatalogChecked
@@ -3102,6 +3125,32 @@ public class MainActivity extends Activity {
             itemLp.topMargin = dp(8);
             content.addView(item, itemLp);
         }
+        List<EngineCoreInstaller.InstalledCore> privateCores = new ArrayList<>();
+        for (EngineCoreInstaller.InstalledCore installedCore : EngineCoreInstaller.listInstalledCores(this)) {
+            if ("local-file".equals(installedCore.metadata.optString("repository", ""))) {
+                privateCores.add(installedCore);
+            }
+        }
+        if (!privateCores.isEmpty()) {
+            addSectionLabel("INSTALLED PRIVATE CORES");
+            for (EngineCoreInstaller.InstalledCore privateCore : privateCores) {
+                EngineAdapter installedAdapter = EngineRegistry.get(privateCore.engineId);
+                String displayName = installedAdapter == null
+                        ? privateCore.engineId : installedAdapter.displayName();
+                boolean registered = CorePluginRegistry.isRegistered(privateCore.engineId);
+                LinearLayout item = card();
+                item.addView(text(displayName, 15, TEXT, true));
+                item.addView(text("Build #" + privateCore.buildNumber
+                        + " · LOCAL ARCHIVE · " + (registered ? "HOST API v1 REGISTERED" : "ENGINE NOT REGISTERED"),
+                        10, registered ? GREEN : ORANGE, true));
+                item.addView(text("Installed on this device only. This private build is not published in the public Core Store.",
+                        10, MUTED, false));
+                LinearLayout.LayoutParams privateCoreLp = new LinearLayout.LayoutParams(-1, -2);
+                privateCoreLp.topMargin = dp(8);
+                content.addView(item, privateCoreLp);
+            }
+        }
+
         if (!coreCatalogChecked && !coreCatalogLoading && root != null) {
             root.post(() -> {
                 if ("cores".equals(currentTab) && !coreCatalogChecked && !coreCatalogLoading) checkForCoreUpdates();
@@ -3179,6 +3228,72 @@ public class MainActivity extends Activity {
             if (rescanLibrary) {
                 runOnUiThread(() -> {
                     if (!isFinishing()) loadCachedLibraryOrScan(true, false);
+                });
+            }
+        });
+    }
+
+    private void installLocalCoreArchive(Uri archiveUri) {
+        if (archiveUri == null || localCoreImportInProgress) return;
+        localCoreImportInProgress = true;
+        coreInstallMessages.put("local-core-import", "Importing private Core archive…");
+        coreStoreMessage = "Importing a local/private Core archive into OAgin's app-private storage…";
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.installLocalArchive(
+                        getApplicationContext(), archiveUri, (stage, done, total) -> {
+                            String message = stage;
+                            if (total > 0) message += " · " + Math.min(100, (int) ((done * 100L) / total)) + "%";
+                            coreInstallMessages.put("local-core-import", "Importing · " + message);
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - lastCoreProgressUiUpdate > 350L) {
+                                lastCoreProgressUiUpdate = now;
+                                runOnUiThread(() -> {
+                                    if ("cores".equals(currentTab)) renderTab();
+                                });
+                            }
+                        });
+                runOnUiThread(() -> {
+                    localCoreImportInProgress = false;
+                    OAginLogger.info("ENGINE_CORE_LOCAL_IMPORT_COMPLETE",
+                            "engineId=" + installed.engineId + " buildNumber=" + installed.buildNumber
+                                    + " archiveSha256=" + installed.archiveSha256);
+                    CorePluginRegistry.refresh(getApplicationContext());
+                    invalidateRuntimeStatusAfterCoreInstall(installed.engineId);
+                    loadCachedLibraryOrScan(true, false);
+                    boolean pluginReady = CorePluginRegistry.isRegistered(installed.engineId);
+                    boolean catalogued = CorePluginRegistry.isCatalogued(installed.engineId)
+                            || GameCatalog.hasEngine(installed.engineId);
+                    CoreGameDirectoryProvisioner.Result folderResult = installed.gameDirectoryProvisioning;
+                    if (folderResult == null || !folderResult.ready) {
+                        lastCoreDirectoryAccessFingerprint = "";
+                        provisionInstalledCoreGameDirectories();
+                    }
+                    coreInstallMessages.put(installed.engineId,
+                            "Privately imported and SHA-256 verified · build #" + installed.buildNumber
+                                    + (pluginReady ? " · Core Host ABI v1 registered." : ""));
+                    coreInstallMessages.put("local-core-import", "");
+                    coreStoreMessage = "Private Core " + installed.engineId + " imported successfully."
+                            + (pluginReady ? " Its engine is registered through Core Host ABI v1."
+                            : (catalogued ? " Its game catalogue entry is registered."
+                            : " The archive is verified; check its runtime manifest if the game is not visible."));
+                    if (folderResult != null && !folderResult.ready) {
+                        coreStoreMessage += " Game folder setup: " + folderResult.userMessage();
+                    }
+                    renderTab();
+                    toast("Private " + installed.engineId + " Core imported.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    localCoreImportInProgress = false;
+                    String message = safeError(failure.getMessage());
+                    OAginLogger.warn("ENGINE_CORE_LOCAL_IMPORT_FAILED",
+                            "message=" + message + " source=local-archive");
+                    coreInstallMessages.put("local-core-import", "Import failed: " + message);
+                    coreStoreMessage = "Private local Core import failed: " + message;
+                    renderTab();
+                    toast("Private Core import failed: " + message);
                 });
             }
         });
@@ -3455,6 +3570,14 @@ public class MainActivity extends Activity {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent, REQ_DATA_FILES);
     }
+
+    private void chooseLocalCoreArchive() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(intent, REQ_LOCAL_CORE_ARCHIVE);
+    }
     private void chooseModFiles(String profileId) {
         pendingProfileId = profileId;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -3507,6 +3630,10 @@ public class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null) {
             if (requestCode == REQ_PROFILE_EXPORT) pendingExportProfileJson = null;
             if (requestCode == REQ_MOD_RELINK) { pendingRelinkProfileId = null; pendingRelinkModId = null; }
+            return;
+        }
+        if (requestCode == REQ_LOCAL_CORE_ARCHIVE && data.getData() != null) {
+            installLocalCoreArchive(data.getData());
             return;
         }
         if (requestCode == REQ_GAME_TREE && data.getData() != null) {
@@ -4177,9 +4304,17 @@ public class MainActivity extends Activity {
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File gameDirectory = new java.io.File(session, "game");
-                java.io.File primary = new java.io.File(gameDirectory, spec.primaryDataFile);
-                java.io.File base = spec.baseGameDataFile.isEmpty()
-                        ? null : new java.io.File(gameDirectory, spec.baseGameDataFile);
+                StorageRepository.FileEntry primaryEntry =
+                        staged.get(spec.primaryDataFile.toLowerCase(java.util.Locale.ROOT));
+                StorageRepository.FileEntry baseEntry = spec.baseGameDataFile.isEmpty()
+                        ? null : staged.get(spec.baseGameDataFile.toLowerCase(java.util.Locale.ROOT));
+                if (primaryEntry == null || ( !spec.baseGameDataFile.isEmpty() && baseEntry == null)) {
+                    throw new IOException("Staged Core plugin primary/base game data file is missing from its manifest allow-list.");
+                }
+                // Use the actual staged relative path, not manifest capitalization. Windows
+                // source trees are case-insensitive; Android's app-private filesystem is not.
+                java.io.File primary = new java.io.File(session, primaryEntry.relativePath);
+                java.io.File base = baseEntry == null ? null : new java.io.File(session, baseEntry.relativePath);
                 if (!primary.isFile() || !primary.canRead()
                         || (base != null && (!base.isFile() || !base.canRead()))) {
                     throw new IOException("Staged Core plugin primary/base game data file is missing.");

@@ -37,7 +37,9 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("api->surface_destroyed", host)
         self.assertIn("api->input", host)
         self.assertIn("return instance->plugin->api->input(instance->opaque, &event) != 0 ? JNI_TRUE : JNI_FALSE;", host)
-        self.assertIn("if (instance->opaque && plugin->api->last_error)", host)
+        self.assertIn("if (plugin->api->last_error)", host)
+        self.assertIn("ABI v1 explicitly permits NULL here", host)
+        self.assertIn("plugin->api->last_error(instance->opaque)", host)
         self.assertNotIn("DexClassLoader", host)
         self.assertNotIn("PathClassLoader", host)
         self.assertNotIn("JNI_CreateJavaVM", host)
@@ -104,6 +106,9 @@ class CoreHostApiV1Tests(unittest.TestCase):
     def test_main_activity_discovers_plugins_after_install_and_uses_generic_launch_route(self) -> None:
         main = read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("CorePluginRegistry.refresh(getApplicationContext())", main)
+        self.assertIn("EngineCoreInstaller.listInstalledCores(this)", main)
+        self.assertIn('"local-file".equals(installedCore.metadata.optString("repository", ""))', main)
+        self.assertIn("INSTALLED PRIVATE CORES", main)
         self.assertIn("CorePluginEngineAdapter", main)
         self.assertIn("launchCorePluginProfile(game.id, profileId)", main)
         self.assertIn("prefixBeforeRequiredPath", main)
@@ -216,6 +221,35 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("CORE_PLUGIN_REGISTRATION_SKIPPED", registry)
         self.assertIn("safeError(failure.getMessage())", registry)
         self.assertRegex(registry, r"value\.replace\('\\n', ' '\)\.replace\('\\r', ' '\)")
+
+
+    def test_core_plugin_staging_uses_actual_case_preserved_source_paths(self) -> None:
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("staged.get(spec.primaryDataFile.toLowerCase(java.util.Locale.ROOT))", main)
+        self.assertIn("staged.get(spec.baseGameDataFile.toLowerCase(java.util.Locale.ROOT))", main)
+        self.assertIn("new java.io.File(session, primaryEntry.relativePath)", main)
+        self.assertIn("new java.io.File(session, baseEntry.relativePath)", main)
+        self.assertIn("Windows source trees are case-insensitive", main)
+        self.assertNotIn("new java.io.File(gameDirectory, spec.primaryDataFile)", main)
+
+    def test_private_core_archive_has_a_user_initiated_local_import_path(self) -> None:
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("REQ_LOCAL_CORE_ARCHIVE", main)
+        self.assertIn("Intent.ACTION_OPEN_DOCUMENT", main)
+        self.assertIn("chooseLocalCoreArchive()", main)
+        self.assertIn("EngineCoreInstaller.installLocalArchive(", main)
+        self.assertIn("CorePluginRegistry.refresh(getApplicationContext())", main)
+        self.assertIn("Local imports are intentionally separate", installer)
+        local_method = installer.split("public static InstalledCore installLocalArchive", 1)[1].split(
+            "private static void copyLocalArchive", 1
+        )[0]
+        self.assertIn("TarGzExtractor.extract", local_method)
+        self.assertIn('activateExtractedPayload(context, "local-file"', local_method)
+        self.assertNotIn("GitHubCoreRepository", local_method)
+        self.assertIn("nativeLibrariesPackaged", installer)
+        self.assertIn("nativeLibrarySha256", installer)
+
 
 
 if __name__ == "__main__":

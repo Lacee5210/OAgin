@@ -6,7 +6,7 @@ from pathlib import Path
 
 REQUIRED = {
     "xbox": {"libmain.so", "libSDL3.so", "libc++_shared.so"},
-    "pc": {"libnfsmw_android.so", "libnfsmw_diagnostics.so", "libc++_shared.so", "libmain_hook.so",
+    "pc": {"libnfsmw_pc_oagin_plugin.so", "libnfsmw_diagnostics.so", "libdxvk_android.so", "libc++_shared.so", "libmain_hook.so",
            "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libhook_impl.so"},
 }
 
@@ -62,6 +62,7 @@ def main():
     p.add_argument("--manifest", type=Path, required=True)
     p.add_argument("--ndk-version", required=True)
     p.add_argument("--source-commit", required=True)
+    p.add_argument("--build-number", type=int)
     p.add_argument("--input", action="append", default=[])
     p.add_argument("--readelf", required=True)
     a = p.parse_args()
@@ -85,16 +86,56 @@ def main():
             raise SystemExit("Duplicate private input digest key: " + key)
         inputs[key] = digest
     libs = [inspect(found[name], a.readelf) for name in sorted(REQUIRED[a.engine])]
+    engine_id = "nfsmw-pc" if a.engine == "pc" else "nfsmw-xbox"
+    packaged_names = sorted(REQUIRED[a.engine])
     manifest = {
-        "schemaVersion": 1, "engine": a.engine,
+        "schemaVersion": 1,
+        "engineId": engine_id,
+        "engine": a.engine,
         "game": "Need for Speed: Most Wanted (2005)",
-        "target": "Android arm64-v8a", "ndkVersion": a.ndk_version,
+        "target": "Android arm64-v8a",
+        "nativeBuildAbi": "arm64-v8a",
+        "ndkVersion": a.ndk_version,
         "upstreamSourceCommit": a.source_commit,
-        "nativeBuildCompleted": True, "native16kAligned": True,
-        "androidDeviceSmokeTested": False, "publicRedistributionAllowed": False,
-        "privateInputDigestsAndPins": inputs, "nativeLibraries": libs,
+        "nativeBuildCompleted": True,
+        "native16kAligned": True,
+        "commercialGameDataBundled": False,
+        "androidDeviceSmokeTested": False,
+        "publicRedistributionAllowed": False,
+        "privateInputDigestsAndPins": inputs,
+        "nativeLibraries": libs,
+        "nativeLibrariesPackaged": packaged_names,
+        "nativeLibrarySha256": {item["name"]: item["sha256"] for item in libs},
         "verifiedAtUtc": datetime.now(timezone.utc).isoformat(),
     }
+    if a.engine == "pc":
+        if a.build_number is None or a.build_number <= 0:
+            raise SystemExit("PC Core requires a positive --build-number for local installation.")
+        manifest["buildNumber"] = a.build_number
+        manifest["oaginCorePlugin"] = {
+            "schemaVersion": 1,
+            "displayName": "Need for Speed: Most Wanted (PC)",
+            "license": "Proprietary game-derived code; private user build",
+            "minimumAndroidApi": 29,
+            "hostApi": {"minimum": 1, "maximum": 1},
+            "entrypointLibrary": "libnfsmw_pc_oagin_plugin.so",
+            "games": [{
+                "id": "nfsmw-pc",
+                "title": "Need for Speed: Most Wanted (2005) - PC",
+                "family": "Need for Speed",
+                "description": "Requires the matching 2005 PC game data. Original Xbox game files are not compatible.",
+                "libraryDirectory": "Need for Speed Most Wanted",
+                "requiredFiles": ["Speed.exe", "d3dx9_26.dll"],
+                "stageDirectories": [
+                    "CARS", "FRONTEND", "GLOBAL", "LANGUAGES",
+                    "MOVIES", "NIS", "SOUND", "TRACKS"
+                ],
+                "stageFiles": ["Speed.exe", "d3dx9_26.dll", "server.dll", "server.cfg"],
+                "primaryDataFile": "Speed.exe",
+                "baseGameDataFile": "",
+                "modExtensions": []
+            }]
+        }
     a.manifest.parent.mkdir(parents=True, exist_ok=True)
     a.manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("PASS: " + a.engine + " ARM64 bundle: " + str(len(libs)) +

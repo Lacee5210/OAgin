@@ -190,7 +190,8 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeCreate(
         std::string message = "Core plugin create() failed.";
         // A failed create() may leave out_instance null. Never call a plugin's
         // last_error() with a null handle unless it explicitly opted into that contract.
-        if (instance->opaque && plugin->api->last_error) {
+        if (plugin->api->last_error) {
+            // ABI v1 explicitly permits NULL here when create() did not produce an instance.
             const char* detail = plugin->api->last_error(instance->opaque);
             if (detail && detail[0]) message += std::string(" ") + detail;
         }

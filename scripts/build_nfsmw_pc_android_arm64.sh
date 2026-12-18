@@ -26,7 +26,10 @@ DXVK_PREPARED="$NFSU2/build/dxvk-source"
 WORK="$CACHE/work"
 BUILD="$CACHE/cmake-build-arm64"
 LIBS="$CACHE/native-libs/arm64-v8a"
-MANIFEST="$CACHE/oagin-nfsmw-pc-arm64.json"
+MANIFEST="$CACHE/oagin-nfsmw-pc-runtime.json"
+PACKAGE_ROOT="$CACHE/core-package"
+PRIVATE_ARCHIVE="$CACHE/OAgin-ARM64-nfsmw-pc-private.tar.gz"
+PRIVATE_CHECKSUM="$PRIVATE_ARCHIVE.sha256"
 VENV="$CACHE/venv"
 PATCH_MARKER="$PCRECOMP/.oagin-pcrecomp-patches-0001-0014"
 
@@ -62,6 +65,18 @@ ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
 
 mkdir -p "$CACHE_ROOT" "$WORK"
+CORE_BUILD_NUMBER="$(printenv OAGIN_NFSMW_PC_BUILD_NUMBER || true)"
+[[ -n "$CORE_BUILD_NUMBER" ]] || CORE_BUILD_NUMBER="$(printenv GITHUB_RUN_ID || true)"
+[[ -n "$CORE_BUILD_NUMBER" ]] || CORE_BUILD_NUMBER="$(date -u +%s)"
+python3 - "$CORE_BUILD_NUMBER" <<'PY'
+import sys
+try:
+    value = int(sys.argv[1])
+except ValueError:
+    raise SystemExit("PC Core build number must be a positive integer.")
+if value <= 0 or value >= 2**63:
+    raise SystemExit("PC Core build number is outside the supported positive 64-bit range.")
+PY
 JOBS="$(printenv OAGIN_BUILD_JOBS || true)"; [[ -n "$JOBS" ]] || JOBS=2
 clone_pin() {
   local url="$1" dir="$2" commit="$3"
@@ -169,27 +184,36 @@ else
   echo "Reusing verified local PC code-generation cache; input checksums and compiler base match."
 fi
 
+python3 "$ROOT/scripts/patch_nfsmw_pc_oagin_core.py" \
+  --cmake "$PC_SOURCE/android/app/src/main/cpp/CMakeLists.txt"
+
 mkdir -p "$BUILD"
 cmake -S "$PC_SOURCE/android/app/src/main/cpp" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
   -DANDROID_NDK="$NDK" -DNFSU2_ROOT="$NFSU2" -DDXVK_SOURCE="$DXVK_PREPARED" \
+  -DOAGIN_CORE_SDK_INCLUDE="$ROOT/core-host-sdk/include" \
+  -DOAGIN_CORE_PLUGIN_SOURCE="$ROOT/core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp" \
   -DNFS_GUEST_LTO=ON
 cmake --build "$BUILD" --parallel "$JOBS" \
-  --target nfsmw_android nfsmw_diagnostics main_hook file_redirect_hook gsl_alloc_hook hook_impl
+  --target nfsmw_pc_oagin_plugin nfsmw_diagnostics main_hook file_redirect_hook gsl_alloc_hook hook_impl
 
 rm -rf "$LIBS"
 mkdir -p "$LIBS"
-while IFS= read -r -d '' library; do
-  cp "$library" "$LIBS/$(basename "$library")"
-done < <(find "$BUILD" -type f -name '*.so' -print0)
+for name in libnfsmw_pc_oagin_plugin.so libnfsmw_diagnostics.so libdxvk_android.so \
+            libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so libhook_impl.so; do
+  library="$(find "$BUILD" -type f -name "$name" -print -quit)"
+  [[ -n "$library" && -s "$library" ]] || fail "Expected PC Core native library was not produced: $name"
+  cp "$library" "$LIBS/$name"
+done
 CXX_RUNTIME="$OAGIN_NDK_CXX_RUNTIME"
 [[ -s "$CXX_RUNTIME" ]] || fail "NDK libc++_shared runtime is missing: $CXX_RUNTIME"
 cp "$CXX_RUNTIME" "$LIBS/libc++_shared.so"
 python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --engine pc --native-dir "$LIBS" --manifest "$MANIFEST" \
   --ndk-version "$NDK_VERSION" --source-commit "$PC_COMMIT" \
+  --build-number "$CORE_BUILD_NUMBER" \
   --input "speed.exe.sha256=$ACTUAL_EXE_SHA" \
   --input "server.dll.sha256=$(sha256sum "$SERVER_DLL" | awk '{print $1}')" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
@@ -198,9 +222,27 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "pcrecomp.base.commit=$PCRECOMP_BASE" \
   --input "nfsu2.source.commit=$NFSU2_COMMIT" \
   --input "dxvk.source.commit=$DXVK_COMMIT" \
+  --input "oagin-plugin-source.sha256=$(sha256sum "$ROOT/core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp" | awk '{print $1}')" \
+  --input "oagin-cmake-patch.sha256=$(sha256sum "$ROOT/scripts/patch_nfsmw_pc_oagin_core.py" | awk '{print $1}')" \
   --readelf "$READELF"
 
 echo "PASS: PC NFS Most Wanted ARM64 native libraries built separately."
 echo "PRIVATE_OUTPUT_DIR=$LIBS"
 echo "PRIVATE_MANIFEST=$MANIFEST"
+
+# Package only the generated ARM64 libraries and runtime manifest for explicit local import.
+# Commercial game files, DLLs, soundbanks, lifted sources and game-derived loose inputs stay out.
+rm -rf "$PACKAGE_ROOT"
+mkdir -p "$PACKAGE_ROOT/jniLibs/arm64-v8a"
+cp "$LIBS"/*.so "$PACKAGE_ROOT/jniLibs/arm64-v8a/"
+cp "$MANIFEST" "$PACKAGE_ROOT/$(basename "$MANIFEST")"
+rm -f "$PRIVATE_ARCHIVE" "$PRIVATE_CHECKSUM"
+tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -I 'gzip -n' -czf "$PRIVATE_ARCHIVE" -C "$PACKAGE_ROOT" .
+[[ -s "$PRIVATE_ARCHIVE" ]] || fail "Private PC Core archive was not created."
+tar -tzf "$PRIVATE_ARCHIVE" >/dev/null || fail "Private PC Core archive failed the tar/gzip integrity check."
+sha256sum "$PRIVATE_ARCHIVE" > "$PRIVATE_CHECKSUM"
+sha256sum -c "$PRIVATE_CHECKSUM" || fail "Private PC Core archive checksum verification failed."
+echo "PRIVATE_CORE_ARCHIVE=$PRIVATE_ARCHIVE"
+echo "PRIVATE_CORE_CHECKSUM=$PRIVATE_CHECKSUM"
+echo "PRIVATE_CORE_BUILD_NUMBER=$CORE_BUILD_NUMBER"
 sha256sum "$LIBS"/*.so

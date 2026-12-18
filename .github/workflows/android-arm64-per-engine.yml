@@ -85,7 +85,7 @@ jobs:
                "manifest":"oagin-private-engine-cache/nfsmw-xbox/oagin-nfsmw-xbox-arm64.json"},
               {"id":"nfsmw-pc","ndk":"28.2.13676358",
                "native_dir":"oagin-private-engine-cache/nfsmw-pc/native-libs/arm64-v8a",
-               "manifest":"oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-arm64.json"}
+               "manifest":"oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-runtime.json"}
           ]
           choice = os.environ.get("ENGINE_CHOICE", "").strip()
           if not choice:

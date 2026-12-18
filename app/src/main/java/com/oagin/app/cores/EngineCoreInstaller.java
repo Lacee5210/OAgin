@@ -1,6 +1,7 @@
 package com.oagin.app.cores;
 
 import android.content.Context;
+import android.net.Uri;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 
 /** Transactional installer for OAgin's independently versioned ARM64 engine Release bundles. */
@@ -85,84 +87,209 @@ public final class EngineCoreInstaller {
             if (listener != null) listener.onProgress("Checking Core archive", 1, 1);
 
             TarGzExtractor.extract(archive, payload, listener);
-            File runtimeManifestFile = findRuntimeManifest(payload);
-            if (runtimeManifestFile == null) throw new IOException("Core archive has no OAgin runtime manifest.");
-            JSONObject runtimeManifest = new JSONObject(readUtf8(runtimeManifestFile, 2L * 1024L * 1024L));
-            validateRuntimeManifest(release, runtimeManifest);
-
-            JSONArray packaged = runtimeManifest.optJSONArray("nativeLibrariesPackaged");
-            JSONObject libraryHashes = runtimeManifest.optJSONObject("nativeLibrarySha256");
-            if (packaged == null || packaged.length() == 0 || libraryHashes == null) {
-                throw new IOException("Core manifest has no verified native-library inventory.");
-            }
-            // If present, the generic plugin contract must name a native library in this exact inventory.
-            // Legacy Core packages without oaginCorePlugin continue to use their existing APK adapters.
-            CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged);
-            CoreCatalogDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest);
-            Map<String, File> libraryFiles = findLibraries(payload, packaged);
-            Map<String, String> verifiedHashes = new LinkedHashMap<>();
-            for (int i = 0; i < packaged.length(); i++) {
-                String name = packaged.optString(i, "");
-                File library = libraryFiles.get(name);
-                String expected = libraryHashes.optString(name, "");
-                if (library == null || !expected.matches("(?i)[0-9a-f]{64}")) {
-                    throw new IOException("Core library inventory or SHA-256 is incomplete: " + name);
-                }
-                verifyArm64Elf(library);
-                String actual = sha256(library);
-                if (!expected.equalsIgnoreCase(actual)) {
-                    throw new IOException("Core library hash mismatch: " + name);
-                }
-                verifiedHashes.put(name, actual);
-            }
-
-            List<String> loadOrder = computeDependencyOrder(libraryFiles);
-            JSONObject installedJson = new JSONObject();
-            installedJson.put("schemaVersion", 1);
-            installedJson.put("engineId", release.engineId);
-            installedJson.put("version", release.version());
-            installedJson.put("buildNumber", release.buildNumber);
-            installedJson.put("releaseTag", release.tagName);
-            installedJson.put("repository", safeRepository);
-            installedJson.put("publishedAt", release.publishedAt);
-            installedJson.put("archiveSha256", actualHash);
-            installedJson.put("runtimeManifest", relativePath(payload, runtimeManifestFile));
-            installedJson.put("abi", "arm64-v8a");
-            installedJson.put("native16kAligned", true);
-            JSONArray librariesJson = new JSONArray();
-            for (String name : loadOrder) {
-                JSONObject library = new JSONObject();
-                library.put("name", name);
-                library.put("path", relativePath(payload, libraryFiles.get(name)));
-                library.put("sha256", verifiedHashes.get(name));
-                librariesJson.put(library);
-            }
-            installedJson.put("libraries", librariesJson);
-            writeUtf8(new File(staging, "installed-core.json"), installedJson.toString(2));
-
-            if (archive.exists() && !archive.delete()) throw new IOException("Could not remove temporary Core archive.");
-            if (finalDirectory.exists()) deleteTree(finalDirectory);
-            if (!staging.renameTo(finalDirectory)) {
-                throw new IOException("Could not atomically finalize the downloaded Core version.");
-            }
-            JSONObject active = new JSONObject();
-            active.put("engineId", release.engineId);
-            active.put("version", release.version());
-            active.put("buildNumber", release.buildNumber);
-            writeAtomically(new File(engineRoot, ACTIVE_FILE), active.toString());
-
-            cleanupOldVersions(engineRoot, release.version());
-            InstalledCore installed = readInstalled(context, release.engineId);
-            if (installed == null) throw new IOException("Installed Core could not be reopened after activation.");
-            CoreGameDirectoryProvisioner.Result directories =
-                    CoreGameDirectoryProvisioner.provision(context, installed);
-            installed = installed.withGameDirectoryProvisioning(directories);
-            if (listener != null) listener.onProgress("Core installed and verified", 1, 1);
-            return installed;
+            return activateExtractedPayload(context, safeRepository, release, actualHash,
+                    staging, archive, payload, listener);
         } catch (Exception failure) {
             deleteTree(staging);
             throw failure;
         }
+    }
+
+    /**
+     * Imports a Core archive selected by the user. Local imports are intentionally separate
+     * from the public GitHub Core Store: private builds derived from a user's commercial game
+     * executable must never be published as public Release assets.
+     */
+    public static InstalledCore installLocalArchive(Context context, Uri archiveUri,
+                                                    ProgressListener listener) throws Exception {
+        if (context == null || archiveUri == null) {
+            throw new IllegalArgumentException("Context and local Core archive URI are required.");
+        }
+        File temporaryArchive = new File(context.getCacheDir(),
+                "oagin-local-core-" + UUID.randomUUID().toString() + ".tar.gz");
+        File root = new File(context.getFilesDir(), "oagin/engine-cores").getCanonicalFile();
+        ensureDirectory(root);
+        File preflight = new File(root, ".local-preflight-" + UUID.randomUUID().toString());
+        File preflightPayload = new File(preflight, "payload");
+        File staging = null;
+        try {
+            copyLocalArchive(context, archiveUri, temporaryArchive, listener);
+            String archiveHash = sha256(temporaryArchive);
+            ensureDirectory(preflight);
+            ensureDirectory(preflightPayload);
+            TarGzExtractor.extract(temporaryArchive, preflightPayload, listener);
+
+            File runtimeManifestFile = findRuntimeManifest(preflightPayload);
+            if (runtimeManifestFile == null) {
+                throw new IOException("Selected file is not an OAgin Core archive: runtime manifest is missing.");
+            }
+            JSONObject runtimeManifest = new JSONObject(readUtf8(runtimeManifestFile, 2L * 1024L * 1024L));
+            String engineId = runtimeManifest.optString("engineId", "");
+            long buildNumber = runtimeManifest.optLong("buildNumber", -1L);
+            if (!engineId.matches("[a-z0-9][a-z0-9-]{0,79}") || buildNumber <= 0) {
+                throw new IOException("Local Core manifest must declare a valid engineId and positive buildNumber.");
+            }
+            CoreRelease release = new CoreRelease(
+                    engineId,
+                    buildNumber,
+                    "local-" + engineId + "-" + buildNumber,
+                    runtimeManifest.optString("game", engineId),
+                    runtimeManifest.optString("verifiedAtUtc", "local import"),
+                    "",
+                    "",
+                    "",
+                    temporaryArchive.length()
+            );
+
+            File engineRoot = new File(root, engineId);
+            ensureDirectory(engineRoot);
+            InstalledCore already = readInstalled(context, engineId);
+            if (already != null && already.buildNumber == buildNumber
+                    && archiveHash.equalsIgnoreCase(already.archiveSha256)) {
+                deleteTree(preflight);
+                return already.withGameDirectoryProvisioning(
+                        CoreGameDirectoryProvisioner.provision(context, already));
+            }
+            if (already != null && already.buildNumber > buildNumber) {
+                throw new IOException("Selected local Core is older than the installed build; refusing to roll back.");
+            }
+
+            staging = new File(engineRoot, ".installing-" + buildNumber);
+            deleteTree(staging);
+            ensureDirectory(staging);
+            File payload = new File(staging, "payload");
+            if (!preflightPayload.renameTo(payload)) {
+                throw new IOException("Could not move the verified local Core payload into private staging.");
+            }
+            deleteTree(preflight);
+            return activateExtractedPayload(context, "local-file", release, archiveHash,
+                    staging, temporaryArchive, payload, listener);
+        } catch (Exception failure) {
+            deleteTree(preflight);
+            if (staging != null) deleteTree(staging);
+            throw failure;
+        } finally {
+            if (temporaryArchive.exists() && !temporaryArchive.delete()) {
+                temporaryArchive.deleteOnExit();
+            }
+        }
+    }
+
+    private static void copyLocalArchive(Context context, Uri source, File destination,
+                                         ProgressListener listener) throws IOException {
+        InputStream raw = context.getContentResolver().openInputStream(source);
+        if (raw == null) throw new IOException("Android could not open the selected Core archive.");
+        long copied = 0;
+        try (InputStream input = new BufferedInputStream(raw);
+             FileOutputStream rawOutput = new FileOutputStream(destination, false);
+             BufferedOutputStream output = new BufferedOutputStream(rawOutput)) {
+            byte[] buffer = new byte[128 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count == 0) continue;
+                copied += count;
+                if (copied > MAX_ARCHIVE_BYTES) {
+                    throw new IOException("Selected local Core archive exceeds OAgin's 2 GiB limit.");
+                }
+                output.write(buffer, 0, count);
+                if (listener != null) listener.onProgress("Copying local Core archive", copied, -1);
+            }
+            output.flush();
+            rawOutput.getFD().sync();
+        } catch (IOException | RuntimeException failure) {
+            if (destination.exists()) destination.delete();
+            if (failure instanceof IOException) throw (IOException) failure;
+            throw new IOException("Could not copy the selected Core archive.", failure);
+        }
+        if (copied <= 0) {
+            destination.delete();
+            throw new IOException("Selected local Core archive is empty.");
+        }
+    }
+
+    private static InstalledCore activateExtractedPayload(Context context, String repository,
+                                                           CoreRelease release, String actualHash,
+                                                           File staging, File archive, File payload,
+                                                           ProgressListener listener) throws Exception {
+        File runtimeManifestFile = findRuntimeManifest(payload);
+        if (runtimeManifestFile == null) throw new IOException("Core archive has no OAgin runtime manifest.");
+        JSONObject runtimeManifest = new JSONObject(readUtf8(runtimeManifestFile, 2L * 1024L * 1024L));
+        validateRuntimeManifest(release, runtimeManifest);
+
+        JSONArray packaged = runtimeManifest.optJSONArray("nativeLibrariesPackaged");
+        JSONObject libraryHashes = runtimeManifest.optJSONObject("nativeLibrarySha256");
+        if (packaged == null || packaged.length() == 0 || libraryHashes == null) {
+            throw new IOException("Core manifest has no verified native-library inventory.");
+        }
+        CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged);
+        CoreCatalogDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest);
+        Map<String, File> libraryFiles = findLibraries(payload, packaged);
+        Map<String, String> verifiedHashes = new LinkedHashMap<>();
+        for (int i = 0; i < packaged.length(); i++) {
+            String name = packaged.optString(i, "");
+            File library = libraryFiles.get(name);
+            String expected = libraryHashes.optString(name, "");
+            if (library == null || !expected.matches("(?i)[0-9a-f]{64}")) {
+                throw new IOException("Core library inventory or SHA-256 is incomplete: " + name);
+            }
+            verifyArm64Elf(library);
+            String actual = sha256(library);
+            if (!expected.equalsIgnoreCase(actual)) {
+                throw new IOException("Core library hash mismatch: " + name);
+            }
+            verifiedHashes.put(name, actual);
+        }
+
+        List<String> loadOrder = computeDependencyOrder(libraryFiles);
+        JSONObject installedJson = new JSONObject();
+        installedJson.put("schemaVersion", 1);
+        installedJson.put("engineId", release.engineId);
+        installedJson.put("version", release.version());
+        installedJson.put("buildNumber", release.buildNumber);
+        installedJson.put("releaseTag", release.tagName);
+        installedJson.put("repository", repository);
+        installedJson.put("publishedAt", release.publishedAt);
+        installedJson.put("archiveSha256", actualHash);
+        installedJson.put("runtimeManifest", relativePath(payload, runtimeManifestFile));
+        installedJson.put("abi", "arm64-v8a");
+        installedJson.put("native16kAligned", true);
+        JSONArray librariesJson = new JSONArray();
+        for (String name : loadOrder) {
+            JSONObject library = new JSONObject();
+            library.put("name", name);
+            library.put("path", relativePath(payload, libraryFiles.get(name)));
+            library.put("sha256", verifiedHashes.get(name));
+            librariesJson.put(library);
+        }
+        installedJson.put("libraries", librariesJson);
+        writeUtf8(new File(staging, "installed-core.json"), installedJson.toString(2));
+
+        if (archive != null && archive.exists()
+                && archive.getParentFile() != null
+                && archive.getParentFile().getCanonicalFile().equals(staging.getCanonicalFile())
+                && !archive.delete()) {
+            throw new IOException("Could not remove temporary Core archive.");
+        }
+        File engineRoot = staging.getParentFile();
+        File finalDirectory = new File(engineRoot, release.version());
+        if (finalDirectory.exists()) deleteTree(finalDirectory);
+        if (!staging.renameTo(finalDirectory)) {
+            throw new IOException("Could not atomically finalize the Engine Core version.");
+        }
+        JSONObject active = new JSONObject();
+        active.put("engineId", release.engineId);
+        active.put("version", release.version());
+        active.put("buildNumber", release.buildNumber);
+        writeAtomically(new File(engineRoot, ACTIVE_FILE), active.toString());
+
+        cleanupOldVersions(engineRoot, release.version());
+        InstalledCore installed = readInstalled(context, release.engineId);
+        if (installed == null) throw new IOException("Installed Core could not be reopened after activation.");
+        CoreGameDirectoryProvisioner.Result directories =
+                CoreGameDirectoryProvisioner.provision(context, installed);
+        installed = installed.withGameDirectoryProvisioning(directories);
+        if (listener != null) listener.onProgress("Core installed and verified", 1, 1);
+        return installed;
     }
 
     /** Lists all currently active, structurally readable Core installations. */

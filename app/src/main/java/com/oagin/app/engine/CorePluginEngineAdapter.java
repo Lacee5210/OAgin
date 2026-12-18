@@ -118,6 +118,9 @@ public final class CorePluginEngineAdapter implements EngineAdapter {
             launch.put("gameDirectory", gameDirectory.getAbsolutePath());
             launch.put("saveDirectory", saveDirectory.getCanonicalPath());
             launch.put("cacheDirectory", cacheDirectory.getCanonicalPath());
+            if ("nfsmw-pc".equals(descriptor.engineId)) {
+                launch.put("networkIdentity", nfsmwPcNetworkIdentity());
+            }
             launch.put("primaryDataFile", request.primaryDataFile == null ? JSONObject.NULL : request.primaryDataFile.getCanonicalPath());
             launch.put("baseGameDataFile", request.baseGameDataFile == null ? JSONObject.NULL : request.baseGameDataFile.getCanonicalPath());
             JSONArray mods = new JSONArray();
@@ -135,6 +138,32 @@ public final class CorePluginEngineAdapter implements EngineAdapter {
             throw new EngineNotAvailableException("Could not start " + descriptor.displayName
                     + " through the Core Host: " + safeError(failure.getMessage()));
         }
+    }
+
+    /** A random, app-install-scoped NetBIOS identity; never derived from Android/device identifiers. */
+    private String nfsmwPcNetworkIdentity() throws IOException {
+        final String preferenceName = "nfsmw_pc_network_identity_v1";
+        final String preferenceKey = "id_hex";
+        android.content.SharedPreferences preferences =
+                appContext.getSharedPreferences(preferenceName, Context.MODE_PRIVATE);
+        String existing = preferences.getString(preferenceKey, "");
+        if (existing != null && existing.matches("[0-9a-f]{16}")
+                && !existing.equals("0000000000000000")) {
+            return existing;
+        }
+
+        String identity;
+        do {
+            identity = Long.toHexString(java.util.UUID.randomUUID().getLeastSignificantBits());
+            if (identity.length() < 16) {
+                identity = "0000000000000000".substring(identity.length()) + identity;
+            }
+        } while (identity.equals("0000000000000000"));
+
+        if (!preferences.edit().putString(preferenceKey, identity).commit()) {
+            throw new IOException("Could not persist the private Need for Speed network identity.");
+        }
+        return identity;
     }
 
     private static String safeError(String value) {
