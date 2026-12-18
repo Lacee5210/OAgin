@@ -282,6 +282,10 @@ class NfsmwBuildContractTests(unittest.TestCase):
             second = cmake.read_text(encoding="utf-8")
             self.assertEqual(first, second)
             self.assertEqual(second.count("OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN"), 1)
+            self.assertIn("\n# OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN", second)
+            self.assertNotIn("\\n# OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN", second)
+            self.assertIn("\n# OAGIN_NFSMW_DXVK_16K_LAYOUT", second)
+            self.assertNotIn("\\n# OAGIN_NFSMW_DXVK_16K_LAYOUT", second)
             self.assertEqual(second.count("OAGIN_NFSMW_DXVK_16K_LAYOUT"), 1)
             self.assertIn("if(TARGET dxvk_android)", second)
             self.assertIn("target_link_options(dxvk_android PRIVATE", second)
@@ -290,6 +294,15 @@ class NfsmwBuildContractTests(unittest.TestCase):
             self.assertIn('"-Wl,-z,max-page-size=16384"', dxvk_layout)
             self.assertIn('"-Wl,-z,common-page-size=16384"', dxvk_layout)
             self.assertIn('${OAGIN_CORE_PLUGIN_SOURCE}', second)
+            # Existing self-hosted caches can already contain the older ABI block,
+            # but not the new DXVK alignment block. The patcher must migrate them.
+            legacy = second.split("# OAGIN_NFSMW_DXVK_16K_LAYOUT", 1)[0].rstrip() + "\n"
+            cmake.write_text(legacy, encoding="utf-8")
+            self.assertTrue(patcher.patch(cmake))
+            migrated = cmake.read_text(encoding="utf-8")
+            self.assertEqual(migrated.count("OAGIN_NFSMW_DXVK_16K_LAYOUT"), 1)
+            self.assertFalse(patcher.patch(cmake))
+            self.assertEqual(migrated, cmake.read_text(encoding="utf-8"))
             self.assertIn('$<TARGET_OBJECTS:nfs_guest>', second)
 
     def test_dispatcher_invokes_exactly_one_nfsmw_builder(self):
