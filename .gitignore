@@ -17,3 +17,8 @@ gzdoom-runtime/src/main/assets/*.sf2
 .cache/doom3bfg-upstream/
 .cache/doom3bfg-build/
 doom3bfg-runtime/src/main/jniLibs/arm64-v8a/
+
+# Outlast Linux Android Core build outputs (generated per-engine CI payload)
+.cache/outlast-android/
+.cache/outlast-build-arm64/
+outlast-core/native-libs/
