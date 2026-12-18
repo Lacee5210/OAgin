@@ -1,3 +1,13 @@
+## 2026-12-18 — Preserve historical Core folders when synthesizing catalogue entries
+
+- The Python suite passed on run `50266967771`; Android JVM testing then completed 163 unit tests with one failure: `CoreGameDirectoryProvisionerTest.legacyBfgCoreReceivesItsBaseFolder`.
+- Root cause: when an old Core had no `gameDataDirectories`, the generic catalogue fallback synthesized a folder from the engine ID (`Doom3bfg`) before the existing legacy folder fallback could run. The same issue could replace OpenJK's two established game directories with one generic folder.
+- Updated the compatibility logic so catalogue-only legacy Cores with no explicit game-folder declaration first reuse the engine's established legacy directory list. Unknown engines still get the human-readable generic fallback. A manifest-provided `gameDataDirectories` or `catalogLibraryDirectory` remains authoritative and is preserved.
+- The legacy catalogue descriptor's `libraryDirectory` now uses the first established folder for known engines, so the catalogue metadata and provisioned directory agree.
+- Added JVM regression assertions for the exact BFG folder and both OpenJK game folders; the BFG test also asserts there is no extra generic folder and that the fallback catalogue uses the same path.
+- The failing JVM run was `50266967771`; the fix is in commits `75ac15b`, `1ae3583` and `d086d1b`. Python remains passing on the preceding tested commit, but Python/JVM regression must be rerun on this new source before the APK is built.
+- No native engine source or Core archive is rebuilt by this compatibility fix.
+
 ## 2026-12-18 — Remove shadowed Core tests and consolidate APK updater lifecycle
 
 - Re-inspection of the Python regression source found two definitions each of `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion` and `test_folder_provisioning_merges_all_manifest_and_catalogue_paths`. Python unittest silently used only the later duplicate definition, which still contained the stale `EngineAdapter builtIn` substring slice. Removed the duplicate definitions and retained one test per behavior.
