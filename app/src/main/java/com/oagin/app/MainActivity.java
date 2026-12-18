@@ -70,6 +70,7 @@ import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
 import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
+import com.oagin.app.engine.outlast.OutlastDataCompatibility;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
@@ -1773,6 +1774,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    private boolean hasWindowsOutlastExecutable() {
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory) continue;
+            String relative = normalizeGamePath(entry.relativePath, entry.name);
+            if (OutlastDataCompatibility.isWindowsExecutablePath(relative)) return true;
+        }
+        return false;
+    }
+
     private void launchOutlastProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
@@ -1804,7 +1814,11 @@ public class MainActivity extends Activity {
 
         GameDetectionResult detection = detectionResults.get(game.id);
         if (detection == null || !detection.isDetected() || detection.matchedFiles.size() != 1) {
-            toast("Exactly one Outlast Linux installation must be detected. Put the complete GOG Linux folder in OAgin/Games/Outlast and scan again.");
+            if (hasWindowsOutlastExecutable()) {
+                toast("A Windows Outlast GOG installation was detected. This Android Core requires the Linux Binaries/Linux/OLGame.x86_64 executable; Windows OLGame.exe cannot be loaded or fixed by renaming it.");
+            } else {
+                toast("Exactly one Outlast Linux installation must be detected. Put the complete GOG Linux folder in OAgin/Games/Outlast and scan again.");
+            }
             return;
         }
         StorageRepository.FileEntry matched = findMatchedGameFile(detection);
