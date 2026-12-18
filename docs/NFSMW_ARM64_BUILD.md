@@ -63,11 +63,11 @@ Game-derived native code and its provenance manifest remain on the self-hosted r
 
 ## Integration boundary and validation status
 
-These scripts create and verify ARM64 native libraries; they do **not** yet register a working NFS launcher in OAgin. In particular:
-- The Xbox upstream builds an SDL3-backed libmain.so; OAgin still needs its own Activity/JNI and data-staging adapter.
-- The PC upstream builds libnfsmw_android.so, diagnostics and driver-hook libraries; OAgin still needs its own NativeActivity/Surface lifecycle, JNI bridge, game-data staging and input/control adapter.
+These scripts build and verify the isolated ARM64 native targets. The OAgin host-integration state differs by edition:
+- The Xbox target still needs an OAgin-owned Activity/JNI, game-data staging and input adapter.
+- The PC target now has a dedicated OAgin Core Host ABI v1 adapter on development branch feature/nfsmw-pc-core-abi-v1. Its CMake target bypasses the upstream NativeActivity bootstrap and uses the OAgin Surface/lifecycle/input callbacks. The native target has not yet been compiled or validated on a device.
 
-Keep both runtimes out of the playable game library until those host adapters, package inventories, renderer/audio/input lifecycle and real-device gameplay checks have passed. CI ELF validation must not set androidDeviceSmokeTested=true or mark either edition playable.
+Keep either edition out of the playable game library until its host integration, exact native inventory, renderer/audio/input lifecycle and real-device gameplay checks have passed. CI ELF validation must not set androidDeviceSmokeTested=true or mark either edition playable.
 
 
 ## Owner-supplied PC input inspection — 2026-12-16
@@ -85,7 +85,7 @@ The following files were uploaded for inspection in the development conversation
 
 **Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
 
-**Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
+**Build state:** these inspections validate inputs only. The ABI v1 host adapter is now committed to feature/nfsmw-pc-core-abi-v1, but the PC native ARM64 compilation, Core packaging/install and device launch have not run. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier and real-device tests pass.
 
 
 ## OAgin Core Host v1 integration for the PC edition — 2026-12-18
@@ -97,8 +97,8 @@ The PC edition now has a dedicated OAgin ABI v1 adapter on development branch fe
 - PC builder: scripts/build_nfsmw_pc_android_arm64.sh now patches the pinned CMake file and builds only nfsmw_pc_oagin_plugin, diagnostics and the existing PC hook targets. It copies an explicit library allow-list and cannot accidentally pick up a stale libnfsmw_android.so.
 - Runtime manifest: oagin-nfsmw-pc-runtime.json now carries the OAgin-required ARM64 ABI, native library checksum inventory, commercialGameDataBundled=false and the oaginCorePlugin descriptor. The declared plugin entrypoint is libnfsmw_pc_oagin_plugin.so.
 - APK host: CorePluginActivity displays a PC-only landscape touch-control guide. It draws controls without consuming the pointer stream; the normal ABI input callback continues to receive the gestures. The PC Core is discovered through the existing dynamic CorePluginRegistry and contributes the nfsmw-pc game entry from its verified runtime manifest.
-- Runtime data folder: OAgin/Games/Need for Speed Most Wanted/, with Speed.exe, d3dx9_26.dll and the CARS/, FRONTEND/, GLOBAL/, LANGUAGES/, MOVIES/, NIS/, SOUND/ and TRACKS/ directories.
-- Runtime validation checks a case-insensitive Speed.exe name, the supported executable size and PE signature, an x86 PE32 d3dx9_26.dll, all required game-data directories and at least one .abk bank under SOUND/. The isolated builder additionally verifies the exact supported Speed.exe SHA-256 listed above.
+- Runtime data folder: OAgin/Games/Need for Speed Most Wanted/, with Speed.exe, server.dll, d3dx9_26.dll and the CARS/, FRONTEND/, GLOBAL/, LANGUAGES/, MOVIES/, NIS/, SOUND/ and TRACKS/ directories.
+- Runtime validation checks case-insensitive Speed.exe, server.dll and d3dx9_26.dll names; the supported executable size and PE signature; x86 PE32 validation for server.dll and d3dx9_26.dll; all required game-data directories and at least one .abk bank under SOUND/. The isolated builder additionally verifies the exact supported Speed.exe SHA-256 listed above.
 - Input support includes the on-screen PC control guide, keyboard scan-code forwarding, controller sticks, D-pad, buttons and digital L2/R2 events. ABI v1 does not currently forward analog trigger axes; these are mapped as digital buttons. Controller hot-unplug detection and rumble are not provided by the current host contract.
 
 The engine remains a **private user build**. Lifted code is generated from the owner's commercial PC executable and support modules; no game-derived native library, game file or private manifest may be committed or sent to a public Actions artifact/Release. The Core Store's public Release flow is intentionally not used for this target.
