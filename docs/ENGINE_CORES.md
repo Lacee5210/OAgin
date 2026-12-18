@@ -78,6 +78,8 @@ The GitHub Release API asset URLs must belong to the configured owner/repository
 
 The installer stages an archive in a hidden .installing-<build> directory, checks its sidecar SHA-256, rejects archive traversal and link/device entries, extracts into a private payload, validates the manifest and every declared native library, then renames the complete version directory into place. Only after that succeeds does it atomically update active-core.json. A failed download, checksum, extraction or ELF check leaves the previous active pointer unchanged.
 
+**Archive format requirement:** Core assets must use the POSIX USTAR subset accepted by `EngineCoreInstaller.TarGzExtractor`: regular-file and directory records only. PAX/GNU extension records, links and device records are rejected. In particular, Python `tarfile.PAX_FORMAT` can emit a `././@PaxHeader` record for filesystem timestamp metadata; the safe path validator correctly rejects its `.` component. Build Core archives with `tarfile.USTAR_FORMAT`, clear filesystem PAX metadata and validate the final archive member list before publishing.
+
 A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
 
 ## Runtime readiness refresh after Core activation — 2026-12-17
