@@ -293,7 +293,7 @@ def main() -> None:
         raise SystemExit("PC port CMakeLists.txt does not exist: " + str(args.cmake))
     changed = patch(args.cmake)
     runtime_changed = patch_runtime_sources(args.cmake.parent)
-    print("PASS: OAgin PC Core Host target " + ("added." if changed else "already present (idempotent)."))
+    print("PASS: OAgin PC CMake integration " + ("updated." if changed else "already present and aligned."))
     print("PASS: persistent game saves and registry " + ("patched." if runtime_changed else "already patched."))
 
 
