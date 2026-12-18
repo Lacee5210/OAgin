@@ -79,6 +79,10 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn('android:name=".engine.outlast.OutlastActivity"', manifest)
         self.assertIn('android:process=":outlast"', manifest)
         self.assertIn('android:exported="false"', manifest)
+        self.assertIn("EngineCoreLoader.load(", activity)
+        self.assertIn("protected String getMainSharedObject()", activity)
+        self.assertIn("mainLibraryPath", activity)
+        self.assertIn("nativeSetAssetManager(getAssets())", activity)
 
     def test_catalog_profile_and_linux_executable_validation_are_connected(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
