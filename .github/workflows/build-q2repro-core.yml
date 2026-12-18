@@ -1,0 +1,74 @@
+name: Build Q2REPRO Quake II Enhanced Core
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integrate/quake2-enhanced-q2repro
+    paths:
+      - ".github/workflows/build-q2repro-core.yml"
+      - "scripts/build_q2repro_android_arm64.sh"
+      - "scripts/package_q2repro_core.py"
+      - "tools/prepare_q2repro_android.py"
+      - "tools/verify_q2repro_native.py"
+      - "scripts/android_ndk_host.sh"
+      - "tests/test_q2repro_integration.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-q2repro-core
+  cancel-in-progress: false
+
+jobs:
+  build-q2repro:
+    name: Build and verify Q2REPRO ARM64 only
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      OAGIN_BUILD_JOBS: "4"
+      ANDROID_SDK_ROOT: ${{ vars.ANDROID_SDK_ROOT || '/usr/local/lib/android/sdk' }}
+    steps:
+      - name: Checkout OAgin build and verification scripts
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          clean: false
+
+      - name: Validate Android build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          bash --version | head -n1
+          git --version
+          test -d "$ANDROID_SDK_ROOT"
+          test -f "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
+          grep -F 'Pkg.Revision = 28.2.13676358' "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
+          command -v patchelf
+          command -v sha256sum
+
+      - name: Check shell syntax and Python regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/build_q2repro_android_arm64.sh
+          python3 -m compileall -q tools/prepare_q2repro_android.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py tests/test_q2repro_integration.py
+          python3 -m unittest discover -s tests -p 'test_q2repro_integration.py' -v
+
+      - name: Build only Q2REPRO ARM64 Android client and rerelease game module
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_q2repro_android_arm64.sh
+
+      - name: Upload verified standalone Core archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-ARM64-q2repro-${{ github.run_id }}
+          path: |
+            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz
+            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
