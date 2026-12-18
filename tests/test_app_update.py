@@ -37,6 +37,16 @@ class AppUpdateIntegrationTests(unittest.TestCase):
         self.assertIn("getLongVersionCode()", repository)
         self.assertIn("signingCertificates(installed).equals(signingCertificates(candidate))", repository)
 
+    def test_activity_has_one_lifecycle_teardown_and_closes_update_executor(self):
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertEqual(1, activity.count("@Override protected void onDestroy()"))
+        teardown = activity.split("@Override protected void onDestroy()", 1)[1]
+        teardown = teardown.split("\\n    }", 1)[0]
+        self.assertIn("appUpdateExecutor.shutdownNow()", teardown)
+        self.assertIn("executor.shutdownNow()", teardown)
+        self.assertIn("coreExecutor.shutdownNow()", teardown)
+        self.assertIn("runtimeStatusExecutor.shutdownNow()", teardown)
+
     def test_android_package_installer_is_started_only_after_explicit_user_action(self):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         receiver = self.read("app/src/main/java/com/oagin/app/updates/AppUpdateInstallReceiver.java")
