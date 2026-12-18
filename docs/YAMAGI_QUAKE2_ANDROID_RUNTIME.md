@@ -31,7 +31,7 @@ The intended Android native inventory is deliberately limited to four libraries:
 | `libref_gles3.so` | GLES3 renderer exporting `GetRefAPI` |
 | `libgame.so` | Quake II game module exporting `GetGameAPI` |
 
-The Android entry point validates private app directories, configures `HOME` and the engine binary directory, applies `-datadir` / `-cfgdir`, then calls `Qcommon_Init`. The engine loads the renderer and game module from the app's `nativeLibraryDir`. The dedicated server target is excluded from Android builds. External networking/mod loading has not been enabled by this integration.
+The Android entry point validates private app directories, configures `HOME` and the engine binary directory, applies `-datadir` / `-cfgdir`, then calls `Qcommon_Init`. The engine loads the renderer and game module from the installed Core's private native-library directory, not from the APK's `nativeLibraryDir`. The dedicated server target is excluded from Android builds. External networking/mod loading has not been enabled by this integration.
 
 ## Game-data import and launch safety
 
@@ -68,8 +68,23 @@ bash tools/build_yamagi_android_arm64.sh
 
 The builder configures API 29 / `arm64-v8a`, GLES3 and flexible 16 KB pages. It refuses missing toolchains, and does not copy or mark native libraries complete until the verifier accepts the staged output. The verifier checks exact inventory, ELF64/little-endian/AArch64 `ET_DYN`, 16 KB-multiple `PT_LOAD` alignments, SONAMEs, required exported symbols, allowed `DT_NEEDED` dependencies and the SDL alias dependency. It then calculates each library SHA-256 and only then updates the provenance manifest.
 
+## Standalone Engine Core distribution
+
+The Yamagi native runtime is distributed separately from the base APK, using the existing OAgin Core Store contract:
+
+- Core ID: `yamagi`.
+- Release tag: `oagin-engine-yamagi-<build-number>`.
+- Archive: `OAgin-ARM64-yamagi-<build-number>.tar.gz` plus its SHA-256 sidecar.
+- Install location: `files/oagin/engine-cores/yamagi/<build-number>/payload/`.
+- The archive contains only the four verified ARM64 libraries, the runtime manifest and the GPL-2.0 / SDL2 license notices. It never contains Quake II game data.
+- `YamagiCoreLoader` validates the active pointer, source and NDK provenance, exact library inventory, AArch64 ELF identity, 16 KB PT_LOAD alignment and SHA-256 values before mapping each library in the isolated `:yamagi` process.
+- The SDL Activity loads the Core by absolute file path. The engine's renderer and game-module search path points to that same installed Core directory.
+- `YamagiRuntimeStatus` reports the adapter ready only when a compatible Core is installed and all payload checks pass. The APK verifier rejects the four Yamagi native library names if any are embedded in `lib/arm64-v8a/`.
+
+The native binaries from isolated GitHub Actions run [`48358104203`](https://github.com/Lacee5210/OAgin/actions/runs/48358104203) were already built and passed the native verifier (ELF64/AArch64, SONAMEs, exported symbols, dependency allowlist and 16 KB segments). The dedicated publishing workflow restores that successful artifact and verifies/packages it again; it deliberately does not invoke the native build script. This keeps the Yamagi package operation independent of all other engines.
+
 ## Current status / limitations
 
-The OAgin source and Java launch integration are present. The 12-case host-JVM launch-plan harness passes. The preparation script completed twice, including its repeatability check. The Android SDK and NDK are not installed/configured in the current workspace, so an ARM64 compile, Android Gradle APK build and physical-device test have not been performed.
+The independent Core packager, Core Store loader, app readiness check and APK exclusion rule are implemented in source. The build workflow writes the NDK and SONAME attestations into the native manifest for subsequent engine builds. The source-only manifest remains fail-closed; a verified build artifact supplies the attested manifest used by the Core packager.
 
-Consequently, the four `.so` files are not included, the provenance manifest deliberately keeps `nativeBuildCompleted`, `native16kAligned`, `androidApi29BuildVerified` and `nativeLibrariesPackagedVerified` false, and the app adapter blocks launch. Yamagi is not yet declared playable. See [`VALIDATION_0.5.23.md`](VALIDATION_0.5.23.md) and [`../BUILD_STATUS.md`](../BUILD_STATUS.md).
+The standalone Release publication is driven by [`publish-yamagi-core.yml`](../.github/workflows/publish-yamagi-core.yml). Physical Android testing is still outstanding: `androidDeviceSmokeTested=false`. A successful native compile and ELF verifier do not yet prove GLES3 rendering, audio, touch/mouse input, pause/resume or save/load on the target device. Yamagi must not be labelled fully playable until those tests pass. See [`VALIDATION_0.5.23.md`](VALIDATION_0.5.23.md) and [`../BUILD_STATUS.md`](../BUILD_STATUS.md).
