@@ -106,3 +106,15 @@ The PC edition now has a dedicated OAgin ABI v1 adapter on development branch fe
 The engine remains a **private user build**. Lifted code is generated from the owner's commercial PC executable and support modules; no game-derived native library, game file or private manifest may be committed or sent to a public Actions artifact/Release. The Core Store's public Release flow is intentionally not used for this target.
 
 **Validation boundary:** source and manifest integration have been committed to the development branch, but the native ARM64 target has not been compiled, packaged or launched on a device. The previously inspected input set still lacks the correct d3dx9_26.dll and at least one SOUND/**/*.abk file in the self-hosted runner's private input directory. The supplied d3d9.dll is not a valid replacement for d3dx9_26.dll. No workflow build or gameplay success is claimed. Continue only after the missing owner-supplied inputs are available; run the isolated nfsmw-pc builder only, then verify the plugin ELF, manifest/install path, renderer, audio, controls, pause/resume and repeated launch on the target device.
+
+
+## Private workflow output and regression verification — 2026-12-18
+
+The PC builder emits its private runtime manifest as oagin-nfsmw-pc-runtime.json. The per-engine workflow now points its private-output verification step at that exact filename and at the same nfsmw-pc cache directory. It does not publish the private game-derived output as a public Core Release.
+
+The complete PR validation run 50293736522 (commit ab71719e025702af1fa4e40bd48f49de8c205ef8) passed:
+- 467 Python regression tests passed (2 skipped).
+- Android application JVM tests and Java/Kotlin compilation passed.
+- Shell syntax checks passed.
+
+These checks validate repository integration and source contracts only. They do not compile the private PC native engine or verify the DXVK renderer, sound, gamepad, touch controls or gameplay on an Android device. Native compilation remains blocked until the private runner has the matching d3dx9_26.dll and at least one .abk sound bank under SOUND/. It also needs the owner-supplied server.dll in its private build-input directory for the optional LAN-server code-generation target. Run only the nfsmw-pc engine selection after those inputs are copied; do not select nfsmw-xbox or all-pending.
