@@ -23,7 +23,7 @@ Each engine is registered by a stable ID and exposes its supported game IDs and 
 | `serioussam` | Serious Sam Classic: The Second Encounter | Supplied Android source is ARMv7-only; ARM64 port not implemented |
 | `quakespasm` | Quake I | Metadata registered; runtime not integrated |
 | `darkplaces` | Quake I | Metadata registered; runtime not integrated |
-| `yamagi` | Yamagi Quake II | Metadata registered; runtime not integrated |
+| `yamagi` | Yamagi Quake II 8.70 | Standalone ARM64 Core published; OAgin 0.5.76 adapter update is under APK validation; physical-device gameplay test pending |
 | `ioquake3` | Quake III / OpenArena | Metadata registered; runtime not integrated |
 | `dhewm3` | DOOM 3 | Metadata registered; runtime not integrated |
 | `idtech4` | Quake 4 / id Tech 4 | Metadata registered; runtime not integrated |
@@ -97,7 +97,7 @@ The mandatory porting workflow and the precise meaning of each readiness state a
 - **Serious Sam Classic: The Second Encounter:** source-integrated in OAgin 0.5.19 with a dedicated runtime module, LP64 source-port changes, JNI/Activity, validated eight-GRO private staging and a pinned ARM64 NDK builder. Its actual Android ARM64 libraries and device tests are still pending; see the current runtime guide.
 - **dhewm3:** the Android manifest/Gradle files found in the archive belong to a vendored Dear ImGui Android example, not to the dhewm3 engine. The engine itself has CMake source but no complete Android app entry point in the supplied archive.
 - **UZDoom:** Android-looking Gradle files in this archive are under vendored FluidSynth's `test-android` sample, not a UZDoom engine app. The existing OAgin GZDoom Android port continues to use its separately documented port source.
-- **ioquake3, OpenArena engine, OpenJK, iortcw, QuakeSpasm, Quake2/Yamagi, The Dark Mod, Wolf3D and Quake4 dependency bundle:** supplied archives contain engine or dependency source, but the inspected archive roots do not provide a complete Android application/manifest. They remain per-engine port candidates; a common descriptor is not evidence of Android readiness.
+- **ioquake3, OpenArena engine, OpenJK, iortcw, QuakeSpasm, The Dark Mod, Wolf3D and Quake4 dependency bundle:** supplied archives contain engine or dependency source, but the inspected archive roots do not provide a complete Android application/manifest. They remain per-engine port candidates; a common descriptor is not evidence of Android readiness. Yamagi Quake II is now handled separately by the native Core integration below.
 - **Original Wolfenstein 3D source:** the supplied archive is the old DOS source release and includes a restrictive `LICENCE.DOC` (educational source-use terms, plus prohibitions on redistribution/commercial exploitation). It is not treated as a permissive redistributable engine and is deliberately excluded from OAgin runtime registration pending independent legal review.
 - **Freedoom:** this is freely licensed Doom-family game data, not an engine, so it must not receive its own runtime adapter.
 
@@ -179,7 +179,7 @@ A successful engine package check only proves that required classes, files and n
 
 After the Doom and FTEQW adapters are stable, integrate one adapter at a time:
 
-- Quake 1–3: dedicated QuakeSpasm and ioquake3 adapters are now present; DarkPlaces and Yamagi remain separate candidates. Engine game-code and mod support is not interchangeable.
+- Quake 1–3: dedicated QuakeSpasm, ioquake3 and Yamagi Quake II adapters are now present; DarkPlaces remains a separate candidate. Engine game-code and mod support is not interchangeable.
 - id Tech 4: DOOM 3 and Quake 4 require separate runtime/game-code validation; an engine name match is not enough.
 - Jedi: OpenJK's supported SP/MP branches and asset requirements need separate tests for Outcast and Academy.
 
