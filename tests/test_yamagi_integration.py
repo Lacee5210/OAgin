@@ -20,6 +20,9 @@ class YamagiIntegrationTests(unittest.TestCase):
         assert_app_version_contract(self, (ROOT / 'app/build.gradle').read_text())
         self.assertIn(":yamagi-runtime", self.read("settings.gradle"))
         self.assertIn("implementation project(':yamagi-runtime')", self.read("app/build.gradle"))
+        gradle = self.read("yamagi-runtime/build.gradle")
+        self.assertIn("assets.srcDirs = []", gradle)
+        self.assertIn("jniLibs.srcDirs = []", gradle)
         self.assertIn("new YamagiRuntimeAdapter()", self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java"))
 
     def test_source_archives_are_pinned_and_manifest_is_fail_closed(self):
@@ -28,6 +31,9 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), manifest["sourceArchiveSha256"])
         self.assertTrue(manifest["sourceCmakePatched"])
         self.assertTrue(manifest["androidGles3RendererConfigured"])
+        self.assertEqual(manifest["engineId"], "yamagi")
+        self.assertEqual(manifest["gameDataDirectories"],
+                         ["Quake II/baseq2", "Quake II/xatrix", "Quake II/rogue"])
         self.assertFalse(manifest["nativeBuildCompleted"])
         self.assertFalse(manifest["native16kAligned"])
         self.assertFalse(manifest["androidApi29BuildVerified"])
@@ -65,6 +71,12 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("config.fireMouseMask = 1;", activity)
         self.assertIn("config.aimMouseMask = 2;", activity)
         self.assertIn("OaginTouchControlsView.InputSink()", activity)
+        self.assertIn("@Override public void loadLibraries()", activity)
+        self.assertIn("System.load(library.getAbsolutePath());", activity)
+        self.assertIn("EXTRA_NATIVE_ORDER", activity)
+        self.assertIn("oagin/engine-cores/yamagi", activity)
+        self.assertIn("coreNativeLibraryDirectory", activity)
+        self.assertIn("result[supplied.length + 1] = coreNativeLibraryDirectory;", activity)
         relocator = self.read("tools/prepare_yamagi_android.py")
         self.assertIn("com.oagin.yamagi.sdl", relocator)
 
@@ -115,6 +127,36 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('"libref_gles3.so": "GetRefAPI"', verifier)
         self.assertIn('"libgame.so": "GetGameAPI"', verifier)
 
+
+    def test_native_core_is_verified_and_loaded_from_app_private_storage(self):
+        status = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeStatus.java")
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeAdapter.java")
+        activity = self.read("yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java")
+        spec = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeSpec.java")
+        self.assertIn("EngineCoreInstaller.readInstalled(context, YamagiRuntimeSpec.ENGINE_ID)", status)
+        self.assertIn('installed.metadata.optString("runtimeManifest", "")', status)
+        self.assertIn('installed.metadata.optJSONArray("libraries")', status)
+        self.assertIn("NativeElfInspector.isAarch64Elf(library)", status)
+        self.assertIn("manifestHash.equalsIgnoreCase(sha256(library))", status)
+        self.assertIn("runtime.nativeLibraryDirectory", adapter)
+        self.assertIn("runtime.libraryLoadOrder", adapter)
+        self.assertIn("EXTRA_NATIVE_LIBRARY_DIRECTORY", spec)
+        self.assertIn("EXTRA_NATIVE_LIBRARY_ORDER", spec)
+        self.assertIn("System.load(library.getAbsolutePath());", activity)
+        self.assertIn("getMainSharedObject()", activity)
+        self.assertIn("coreNativeLibraryDirectory", activity)
+
+    def test_yamagi_native_payload_is_excluded_from_base_apk(self):
+        gradle = self.read("yamagi-runtime/build.gradle")
+        verifier = self.read("scripts/verify_oagin_arm64_apk.py")
+        for library in ("libYQ2S.so", "libyquake2.so", "libref_gles3.so", "libgame.so"):
+            self.assertIn('"' + library + '"', verifier)
+        self.assertIn("assets.srcDirs = []", gradle)
+        self.assertIn("jniLibs.srcDirs = []", gradle)
+        self.assertIn("forbidden_yamagi_payload", verifier)
+        self.assertIn('name == "assets/yamagi/oagin-yamagi-runtime.json"', verifier)
+        self.assertIn("verify_yamagi_dex_hierarchy(dex_blobs)", verifier)
+
     def test_build_matrix_registers_yamagi_as_eleventh_runtime(self):
         audit = self.read("scripts/verify_arm64_runtime_matrix.py")
         build = self.read("scripts/build_all_arm64_runtimes.sh")
@@ -123,7 +165,9 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl")', audit)
         self.assertIn("build_yamagi_android_arm64.sh", build)
         self.assertIn("eleven runtime manifests", build)
-        self.assertIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"', apk)
+        self.assertIn("YAMAGI_CORE_ONLY_LIBRARIES", apk)
+        self.assertIn("verify_yamagi_dex_hierarchy", apk)
+        self.assertNotIn('"Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"', apk)
 
     def test_full_matrix_reports_pending_native_yamagi_not_playable(self):
         result = subprocess.run([sys.executable, str(ROOT / "scripts/verify_arm64_runtime_matrix.py")],
