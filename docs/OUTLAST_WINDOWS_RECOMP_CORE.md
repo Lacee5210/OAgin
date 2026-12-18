@@ -23,7 +23,21 @@ The reviewed upstream source's `re/target.sha256` records this expected GOG Win3
 fc06a9d562ea41757fa7c95abae67c89fb4f56a9c970122fdef2f15758f2bb0d  Binaries/Win32/OLGame.exe
 ```
 
-The device-side data import must verify the user's local file against this target before selecting the recompiled Core. A different GOG/Steam build must not be silently accepted; it requires its own recompiler function map and rebuilt native Core.
+### User-supplied executable verified
+
+On 2026-12-18, the user supplied `OLGame.exe` for preflight. The file was read locally and its result is:
+
+- Size: `26,000,896` bytes.
+- DOS signature: `MZ`; valid PE signature at `e_lfanew=0x148`.
+- Machine: `0x014c` (`IMAGE_FILE_MACHINE_I386`).
+- Optional-header magic: `0x010b` (PE32).
+- Image base: `0x00400000`.
+- Sections: `.text`, `.rdata`, `.data`, `.rsrc`, `.reloc`.
+- SHA-256: `fc06a9d562ea41757fa7c95abae67c89fb4f56a9c970122fdef2f15758f2bb0d`.
+
+**The supplied file's SHA-256 exactly matches the upstream `re/target.sha256` GOG Win32 target.** The executable-version/architecture preflight gate is therefore passed. The file itself remains only in the user's upload; it has not been added to the OAgin repository or any public Core.
+
+A different GOG/Steam build must not be silently accepted; it requires its own recompiler function map and rebuilt native Core.
 
 The upstream README's required runtime layout is:
 - `Binaries/Win32/`
@@ -59,8 +73,8 @@ The upstream Makefile's default ARM64 target uses ARMv8.2+RCpc and its Android l
 
 Before native integration can be completed:
 1. Obtain explicit upstream permission or a source/binary license covering the needed integration and private Core packaging.
-2. Verify the user's `Binaries/Win32/OLGame.exe` SHA-256 against the pinned target above. The Win64 executable is not a substitute.
-3. Obtain the matching Ghidra function export and extra-image recompilation metadata, or another upstream-approved reproducible build input.
-4. Build and validate only the Outlast Windows-recomp ARM64 runtime; then integrate and package the OAgin Android host separately.
+2. ~~Verify the user's `Binaries/Win32/OLGame.exe` SHA-256 against the pinned target above.~~ **Passed 2026-12-18:** the supplied file is PE32/I386 and its SHA-256 exactly matches the pinned GOG target. The Win64 executable is not a substitute.
+3. Obtain the matching Ghidra function export (`re/functions.csv`) and extra-image recompilation metadata, or another upstream-approved reproducible build input. This is still missing.
+4. Provide a licensed/reproducible source route and an Android NDK/Ghidra build host. The current execution environment has no Android SDK/NDK, Ghidra or adb, so no native build can be run here. Then build and validate only the Outlast Windows-recomp ARM64 runtime; integrate and package the OAgin Android host separately.
 
 Until those gates pass, OAgin must continue to label the existing Linux Core as incompatible with the Windows-only installation. The external upstream APK may be used separately from its official Releases, but that does not make it an OAgin Core or establish OAgin device-playability.
