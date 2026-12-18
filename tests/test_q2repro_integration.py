@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import tarfile
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def load_packager():
+    path = ROOT / "scripts/package_q2repro_core.py"
+    spec = importlib.util.spec_from_file_location("q2repro_core_packager_fixture", path)
+    if spec is None or spec.loader is None:
+        raise AssertionError("Could not load Q2REPRO Core packager.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Q2ReproIntegrationTests(unittest.TestCase):
+    def read(self, relative: str) -> str:
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_upstream_pins_and_android_hooks_are_explicit(self):
+        prepare = self.read("tools/prepare_q2repro_android.py")
+        build = self.read("scripts/build_q2repro_android_arm64.sh")
+        self.assertIn("d9b759715e798cdba37200998607152480231850", prepare)
+        self.assertIn("e4e233a5f38bd0a7c2c143916723386051241091", prepare)
+        self.assertIn("17cdce41baa1032dee9e79cfe2f110a90f7b13e8", prepare)
+        self.assertIn("SDL_main", prepare)
+        self.assertIn("OAGIN_Q2REPRO_GAME_LIBRARY", prepare)
+        self.assertIn("SDL_GL_CONTEXT_MAJOR_VERSION, 3", prepare)
+        self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
+        self.assertIn("com_oagin_quake4_sdl", prepare)
+        self.assertIn("compile -C", build)
+        self.assertIn("q2repro copy_game_dll", build)
+        self.assertIn("28.2.13676358", build)
+        self.assertIn("max-page-size=16384", build)
+        self.assertNotIn("build_yamagi_android_arm64.sh", build)
+        self.assertNotIn("build_quake4_android_arm64.sh", build)
+
+    def test_q2repro_core_archive_is_strict_ustar(self):
+        packager = load_packager()
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-package-") as temporary:
+            root = pathlib.Path(temporary)
+            payload = root / "payload"
+            native = payload / "q2repro-runtime/src/main/jniLibs/arm64-v8a"
+            native.mkdir(parents=True)
+            (native / "libq2repro.so").write_bytes(b"engine")
+            (native / "libOQ2SDL3.so").write_bytes(b"sdl")
+            manifest = payload / "q2repro-runtime/src/main/assets/q2repro/oagin-q2repro-runtime.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("{}", encoding="utf-8")
+            archive = root / "core.tar.gz"
+            packager.write_ustar(archive, payload)
+            with tarfile.open(archive, "r:gz") as result:
+                members = result.getmembers()
+            self.assertTrue(members)
+            for member in members:
+                self.assertFalse(member.pax_headers, member.name)
+                self.assertTrue(member.isfile() or member.isdir(), member.name)
+                self.assertNotIn(".", member.name.rstrip("/").split("/"))
+                self.assertNotIn("..", member.name.rstrip("/").split("/"))
+
+    def test_q2repro_core_rejects_unsafe_archive_paths(self):
+        packager = load_packager()
+        for value in ("../escape", "/absolute", "a/../b", "a/./b", "a//b", r"a\b"):
+            with self.subTest(value=value):
+                with self.assertRaises(SystemExit):
+                    packager.validate_path(value)
+
+    def test_q2repro_core_manifest_never_bundles_game_data(self):
+        packager = self.read("scripts/package_q2repro_core.py")
+        self.assertIn('"commercialGameDataBundled": False', packager)
+        self.assertIn('"requiredGameFiles": ["rerelease/baseq2/pak0.pak"]', packager)
+        self.assertNotIn('"pak1.pak"', packager)
+        self.assertNotIn('"pak2.pak"', packager)
+
+    def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
+        verifier = self.read("tools/verify_q2repro_native.py")
+        self.assertIn("ELF64", verifier)
+        self.assertIn("AArch64", verifier)
+        self.assertIn("0x4000", verifier)
+        self.assertIn("SDL_main", verifier)
+        self.assertIn("libOQ2SDL3.so", verifier)
+        self.assertIn("libOQ2Cxx.so", verifier)
+
+
+if __name__ == "__main__":
+    unittest.main()
