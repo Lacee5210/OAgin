@@ -57,6 +57,13 @@ if [[ ! -x "$CARGO_HOME/bin/rustup" || ! -x "$CARGO_HOME/bin/cargo" ]]; then
 fi
 [[ -x "$CARGO_HOME/bin/rustup" && -x "$CARGO_HOME/bin/cargo" ]] || fail "Could not install the isolated Rust toolchain."
 export PATH="$CARGO_HOME/bin:$PATH"
+ANDROID_API=29
+RUST_ANDROID_LINKER="$OAGIN_NDK_BIN/aarch64-linux-android${ANDROID_API}-clang${OAGIN_NDK_EXE_SUFFIX}"
+[[ -x "$RUST_ANDROID_LINKER" ]] || fail "Android ARM64 NDK linker is missing: $RUST_ANDROID_LINKER"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$RUST_ANDROID_LINKER"
+export CC_aarch64_linux_android="$RUST_ANDROID_LINKER"
+export AR_aarch64_linux_android="$OAGIN_NDK_BIN/llvm-ar${OAGIN_NDK_EXE_SUFFIX}"
+export CARGO_BUILD_JOBS="$JOBS"
 rustup target add aarch64-linux-android
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
