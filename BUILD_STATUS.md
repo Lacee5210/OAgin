@@ -1,3 +1,14 @@
+## IN PROGRESS — Yamagi Quake II standalone Core migration
+
+- Reused the successful isolated Yamagi ARM64 native build from GitHub Actions run [48358104203](https://github.com/Lacee5210/OAgin/actions/runs/48358104203); its four libraries had already passed the ELF64/AArch64, SONAME, exported-symbol, dependency-allowlist and 16 KB PT_LOAD checks. No new Yamagi native compile or build of another engine was started for this migration.
+- Added `scripts/package_yamagi_core.py` and `.github/workflows/publish-yamagi-core.yml` to restore, re-verify and package that exact native artifact as `oagin-engine-yamagi-48358104203`, with SHA-256 sidecar and Yamagi GPL-2.0 / SDL2 license notices.
+- Added `YamagiCoreLoader` in the isolated `:yamagi` process. It validates the active Core pointer, source/NDK provenance, native-library inventory, app-private paths, AArch64 ELF headers, 16 KB load-segment alignment and per-library hashes before loading the four libraries from the installed Core payload.
+- Updated the Yamagi Activity and app readiness adapter to use the installed Core Store payload. The Gradle module excludes Yamagi JNI libraries from the base APK, and the APK verifier now fails if any of the four Yamagi Core libraries are embedded in the APK.
+- Updated `docs/YAMAGI_QUAKE2_ANDROID_RUNTIME.md`, `docs/ENGINE_CORES.md` and this status log. Added regression coverage for Core loading and artifact-only packaging.
+- The standalone Core Release workflow has been added but its publication result is not yet confirmed. Physical Android smoke testing remains outstanding (`androidDeviceSmokeTested=false`); do not treat Quake II gameplay as device-verified or fully playable yet.
+
+---
+
 ## FINAL — OAgin 0.5.75 Outlast Linux Core integration released
 
 - Stable release **v0.5.75** was published on 2026-12-18 at 10:49:18 UTC, as a non-draft, non-prerelease GitHub Release and verified as the repository's **latest** release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.75
