@@ -1,3 +1,18 @@
+## 2026-12-18 — Yamagi Quake II native Core separation (in progress)
+
+- Work is isolated on `feature/quake2-yamagi-core`; it does not change the native build or package inputs for any other engine.
+- The APK retains the Yamagi Java adapter, namespaced SDL2 Java Activity, touch controls and the built-in Quake II / The Reckoning / Ground Zero profile launch path.
+- The four native libraries (`libYQ2S.so`, `libyquake2.so`, `libref_gles3.so`, `libgame.so`) and `oagin-yamagi-runtime.json` are now designated as a separate `yamagi` Core payload. The Yamagi Gradle module excludes its asset and JNI library source sets from the base APK, while the per-engine archive job continues to read the same isolated native build output directory.
+- `YamagiRuntimeStatus` now reads the active installed Core manifest from app-private storage, validates the four-file inventory, ELF64/AArch64 identity, manifest/installed SHA-256 agreement and each actual library hash. The adapter passes the verified native directory and the installer's dependency order to the isolated `:yamagi` Activity.
+- The Activity now loads the Core libraries by absolute path using `System.load`, launches `libyquake2.so`, and passes the Core library directory to the native renderer/game-module lookup through `-oagin-libdir`. The isolated Activity process exits after teardown so a later Core version is loaded in a fresh process.
+- The source manifest declares the user-facing `Quake II/baseq2`, `Quake II/xatrix` and `Quake II/rogue` directories; no commercial PAK files are placed in the repository, APK or Core archive.
+- Updated the APK verifier to fail if any of the four Yamagi Core libraries or its provenance manifest appears in the APK, while checking that the Java Activity and relocated SDL host remain present. Added source-contract regression coverage for Core verification, absolute-path loading and APK exclusion.
+- The existing per-engine workflow and dispatcher already support `engine=yamagi` (NDK `28.2.13676358`), so the native build can be started independently without selecting or rebuilding another engine.
+- **Validation state:** repository source edits are committed, but the complete Python/JVM/Java compilation regression has not yet been run against this branch. The native ARM64 builder has not been run, the separate Yamagi Core Release has not been published or installed, and no physical-device startup/gameplay test has been performed. The runtime manifest remains fail-closed with all native build/alignment/package attestations false; the game is not yet launchable through this Core path.
+- Detailed integration and build instructions: [Yamagi Quake II Core](docs/YAMAGI_QUAKE2_ANDROID_RUNTIME.md). Generic distribution behavior: [Engine Cores](docs/ENGINE_CORES.md).
+
+---
+
 ## FINAL — OAgin 0.5.75 Outlast Linux Core integration released
 
 - Stable release **v0.5.75** was published on 2026-12-18 at 10:49:18 UTC, as a non-draft, non-prerelease GitHub Release and verified as the repository's **latest** release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.75
