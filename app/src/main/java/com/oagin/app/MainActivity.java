@@ -1773,6 +1773,169 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void launchOutlastProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Outlast profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof OutlastRuntimeAdapter)) {
+            toast("This profile is not assigned to the Outlast Linux runtime.");
+            return;
+        }
+        OutlastRuntimeStatus runtimeStatus = ((OutlastRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("Outlast runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("Outlast external mods are disabled until Linux-port compatibility is verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.size() != 1) {
+            toast("Exactly one Outlast Linux installation must be detected. Put the complete GOG Linux folder in OAgin/Games/Outlast and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            toast("The detected Outlast Linux executable cannot be opened. Re-import the complete Linux game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String executableMarker = "binaries/linux/olgame.x86_64";
+        String lowerPath = sourcePath == null ? "" : sourcePath.toLowerCase(java.util.Locale.ROOT);
+        int markerIndex = lowerPath.lastIndexOf(executableMarker);
+        if (markerIndex < 0) {
+            toast("The Outlast Linux executable must be stored under Binaries/Linux/OLGame.x86_64.");
+            return;
+        }
+        String sourcePrefix = sourcePath.substring(0, markerIndex);
+        String sourcePrefixLower = sourcePrefix.toLowerCase(java.util.Locale.ROOT);
+
+        java.io.File directGameRoot = null;
+        if ("file".equalsIgnoreCase(matched.uri.getScheme())) {
+            java.io.File executable = new java.io.File(matched.uri.getPath());
+            java.io.File linux = executable.getParentFile();
+            java.io.File binaries = linux == null ? null : linux.getParentFile();
+            directGameRoot = binaries == null ? null : binaries.getParentFile();
+            if (directGameRoot != null && (!directGameRoot.isDirectory()
+                    || !new java.io.File(directGameRoot, "Engine").isDirectory()
+                    || !new java.io.File(directGameRoot, "OLGame").isDirectory())) {
+                directGameRoot = null;
+            }
+        }
+
+        final java.io.File selectedDirectRoot = directGameRoot;
+        final List<StorageRepository.FileEntry> importEntries = new ArrayList<>();
+        if (selectedDirectRoot == null) {
+            java.util.Map<String, StorageRepository.FileEntry> found = new java.util.TreeMap<>();
+            for (StorageRepository.FileEntry entry : scannedFiles) {
+                if (entry == null || entry.directory || entry.uri == null) continue;
+                String relative = normalizeGamePath(entry.relativePath, entry.name);
+                if (relative == null) continue;
+                String lower = relative.toLowerCase(java.util.Locale.ROOT);
+                if (!lower.startsWith(sourcePrefixLower)) continue;
+                String suffix = relative.substring(sourcePrefix.length()).replace('\\', '/');
+                String[] parts = suffix.split("/", -1);
+                boolean unsafe = suffix.startsWith("/") || suffix.indexOf(':') >= 0;
+                for (String part : parts) {
+                    if (part.isEmpty() || ".".equals(part) || "..".equals(part)) unsafe = true;
+                }
+                if (unsafe) {
+                    toast("An unsafe path was found in the Outlast Linux game folder: " + entry.name);
+                    return;
+                }
+                String target = "game-incoming/" + suffix;
+                String key = target.toLowerCase(java.util.Locale.ROOT);
+                if (found.put(key, new StorageRepository.FileEntry(entry.name, target, entry.uri, false)) != null) {
+                    toast("Duplicate or case-colliding Outlast game file detected: " + suffix);
+                    return;
+                }
+            }
+            if (!found.containsKey("game-incoming/binaries/linux/olgame.x86_64")
+                    || found.isEmpty()) {
+                toast("The complete Outlast Linux folder could not be collected. Include Binaries/, Engine/ and OLGame/.");
+                return;
+            }
+            importEntries.addAll(found.values());
+        }
+
+        if (outlastLaunchInProgress) {
+            OAginLogger.warn("OUTLAST_DUPLICATE_LAUNCH_IGNORED",
+                    "profileId=" + profileId + " reason=staging-or-activity-handoff");
+            toast("Outlast is already being prepared. Wait for the current launch to finish.");
+            return;
+        }
+        outlastLaunchInProgress = true;
+        toast(selectedDirectRoot != null
+                ? "Validating the Outlast Linux installation…"
+                : "Preparing the Outlast Linux game folder for the first launch…");
+
+        executor.execute(() -> {
+            java.io.File session = null;
+            boolean stagingAttempted = false;
+            String failure = null;
+            try {
+                java.io.File gameRoot = selectedDirectRoot;
+                if (gameRoot == null) {
+                    session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                            this, "outlast", game.id, profileId);
+                    java.io.File incoming = new java.io.File(session, "game-incoming");
+                    boolean reusable = new java.io.File(incoming, "Binaries/Linux/OLGame.x86_64").isFile()
+                            && new java.io.File(incoming, "Engine").isDirectory()
+                            && new java.io.File(incoming, "OLGame").isDirectory();
+                    if (!reusable) {
+                        stagingAttempted = true;
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                        com.oagin.app.storage.FileStager.stageEntries(this, importEntries, session,
+                                com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                                com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                    }
+                    gameRoot = incoming;
+                }
+                java.io.File executable = new java.io.File(gameRoot, "Binaries/Linux/OLGame.x86_64");
+                EngineLaunchRequest request = new EngineLaunchRequest("outlast", game.id, gameRoot,
+                        executable, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=outlast gameId=" + game.id
+                        + " profile=" + request.profileName + " source="
+                        + (selectedDirectRoot != null ? "shared-file-tree" : "private-saf-staging")
+                        + " importedFiles=" + importEntries.size());
+            } catch (Exception e) {
+                Log.e("OAgin.Launch", "Outlast Linux game-data validation/staging or Activity hand-off failed.", e);
+                failure = safeError(e.getMessage());
+                if (session != null && stagingAttempted) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                    } catch (IOException cleanupError) {
+                        failure += " (staging cleanup also failed)";
+                    }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                outlastLaunchInProgress = false;
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "Outlast Android Activity request returned; native gameplay is not yet device-confirmed.");
+                    toast("Outlast launch request accepted; native startup is being checked.");
+                } else {
+                    showLaunchFailureDialog("Outlast", launchFailure);
+                }
+            });
+        });
+    }
+
     private void launchDoom3BfgProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
