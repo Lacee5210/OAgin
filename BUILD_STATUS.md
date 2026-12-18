@@ -649,3 +649,6 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 
 - Follow-up clean-cache audit: SDL3 source relocation now runs before the OAgin touch-HUD patch without comparing against the already-patched vendored copy. The byte-for-byte source/vendor comparison runs only after both source trees have received the same idempotent patch, so a first build from a pristine SDL3 archive is supported as well as a cached retry.
+
+
+- Test-harness correction: workflow #50371914484 stopped in the focused Python regression step because the synthetic Meson fixture encoded literal backslash-n text instead of real newlines. The fixture was corrected to write actual Meson line breaks; the production target-wrapping logic was unchanged by this test-only correction.
