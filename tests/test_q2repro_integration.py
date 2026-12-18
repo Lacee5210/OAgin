@@ -46,6 +46,37 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn("build_yamagi_android_arm64.sh", build)
         self.assertNotIn("build_quake4_android_arm64.sh", build)
 
+    def test_sdl3_jni_relocation_is_idempotent_for_cached_sources(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_prepare_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-sdl-jni-") as temporary:
+            source = pathlib.Path(temporary)
+            java_root = source / "android-project/app/src/main/java/org/libsdl/app"
+            java_root.mkdir(parents=True)
+            native_root = source / "src/core/android"
+            native_root.mkdir(parents=True)
+            java_file = java_root / "SDLActivity.java"
+            native_file = native_root / "SDL_android.c"
+
+            java_file.write_text("package org.libsdl.app;\\nclass SDLActivity {}\\n", encoding="utf-8")
+            native_file.write_text(
+                '#define SDL_JAVA_PREFIX org_libsdl_app\\n'
+                'register_methods(env, "org/libsdl/app/SDLActivity", methods, 1);\\n',
+                encoding="utf-8"
+            )
+            changed = prepare.relocate_sdl_jni_namespace(source)
+            self.assertGreater(changed, 0)
+            self.assertIn("com.oagin.q2repro.sdl", java_file.read_text(encoding="utf-8"))
+            self.assertIn("com_oagin_q2repro_sdl", native_file.read_text(encoding="utf-8"))
+
+            # A self-hosted runner reuses the already prepared source tree on retry.
+            self.assertEqual(0, prepare.relocate_sdl_jni_namespace(source))
+
     def test_q2repro_core_archive_is_strict_ustar(self):
         packager = load_packager()
         with tempfile.TemporaryDirectory(prefix="oagin-q2repro-package-") as temporary:
@@ -88,7 +119,6 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         yamagi_spec = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeSpec.java")
         self.assertIn('"quake2-enhanced"', catalog)
         self.assertIn('"q2repro"', catalog)
-        self.assertIn('baseq2/pak0.pak', catalog)
         self.assertIn('baseq2/pak0.pak', catalog)
         self.assertIn('rerelease/baseq2/pak0.pak', catalog)
         adapter = self.read("app/src/main/java/com/oagin/app/engine/q2repro/Q2ReproRuntimeAdapter.java")
