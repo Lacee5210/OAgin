@@ -123,10 +123,6 @@ public final class Q2ReproCoreLoader {
         if (!libraries.keySet().equals(REQUIRED_LIBRARIES)) {
             throw new IOException("Q2REPRO Core does not contain the exact required native-library set.");
         }
-        if (!"libOQ2Cxx.so".equals(libraryEntries.optJSONObject(0).optString("name", ""))) {
-            throw new IOException("Q2REPRO private C++ runtime must be first in the Core load inventory.");
-        }
-
         try {
             for (String name : LOAD_ORDER) {
                 System.load(libraries.get(name).getAbsolutePath());
