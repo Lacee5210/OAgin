@@ -685,3 +685,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Proprietary Quake II Enhanced game data is not included. The app continues to require only the user-supplied `baseq2/pak0.pak`; classic `pak1.pak` and `pak2.pak` are not required.
 - No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. The classic Yamagi Core remains unchanged.
 - **Not yet released as latest stable and not device-verified.** A separate OAgin APK/Core Store integration verification and physical-device tests (installation, process start, title screen, GLES3, audio, touch/controller input, pause/resume and save/load) remain outstanding.
+
+
+## IN PROGRESS — Publish the verified Q2REPRO Core into the public Core Store
+
+- Reuse the already successful Q2REPRO native build and Core archive from workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361); do not run the Q2REPRO native build again for publication.
+- The Core Store consumes prereleases using tag `oagin-engine-q2repro-<numeric-build>`, archive `OAgin-ARM64-q2repro-<numeric-build>.tar.gz` and matching `.sha256` sidecar.
+- Added a dedicated publisher workflow to restore the exact successful Actions artifact, validate the source run, strict USTAR inventory, source/submodule/SDL pins, manifest and library hashes, and run the ARM64/16 KB ELF verifier. It never invokes the native engine build script.
+- Added release archive regressions for checksum mismatch, missing libraries, unexpected classic PAK data, unsafe paths, symlinks and PAX extensions.
+- The Core Store card will display `Quake II Enhanced · Q2REPRO`. The public release remains a prerelease / not-latest; device launch and gameplay remain unverified.
