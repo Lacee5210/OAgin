@@ -78,6 +78,55 @@ def extract_sdl_license(source_dir: Path, destination: Path) -> None:
     destination.write_bytes(payload)
 
 
+def validate_archive_path(name: str) -> None:
+    normalized = name[:-1] if name.endswith("/") else name
+    if (not normalized or normalized.startswith("/") or normalized.startswith("\\")
+            or "\\" in normalized or re.match(r"^[A-Za-z]:", normalized)
+            or len(normalized) > 255):
+        fail(f"Core archive contains an unsafe or unsupported path: {name!r}")
+    if any(part in ("", ".", "..") for part in normalized.split("/")):
+        fail(f"Core archive contains a path traversal component: {name!r}")
+
+
+def strict_ustar_filter(info: tarfile.TarInfo) -> tarfile.TarInfo:
+    validate_archive_path(info.name)
+    if not (info.isfile() or info.isdir()):
+        fail(f"Core archive contains an unsupported link/device entry: {info.name!r}")
+    info.uid = 0
+    info.gid = 0
+    info.uname = ""
+    info.gname = ""
+    info.mtime = 0
+    return info
+
+
+def write_core_archive(archive_path: Path, sources: list[tuple[Path, str]]) -> None:
+    """Write the Core Store's strict TAR subset (regular files/directories, USTAR only).
+
+    The Android installer intentionally rejects PAX/GNU extension records. Python's
+    PAX_FORMAT emits a synthetic '././@PaxHeader' path, which its safe extractor
+    correctly rejects as a traversal component. Every Yamagi archive path fits USTAR.
+    """
+    with tarfile.open(archive_path, "w:gz", format=tarfile.USTAR_FORMAT) as archive:
+        for source, arcname in sources:
+            validate_archive_path(arcname)
+            archive.add(source, arcname=arcname, recursive=True, filter=strict_ustar_filter)
+
+    seen: set[str] = set()
+    with tarfile.open(archive_path, "r:gz") as archive:
+        members = archive.getmembers()
+        if not members:
+            fail("Yamagi Core archive is empty.")
+        for member in members:
+            validate_archive_path(member.name)
+            normalized = member.name.rstrip("/")
+            if normalized in seen:
+                fail(f"Yamagi Core archive contains a duplicate path: {normalized}")
+            seen.add(normalized)
+            if member.pax_headers or not (member.isfile() or member.isdir()):
+                fail(f"Yamagi Core archive is not compatible with the strict Android TAR extractor: {member.name}")
+
+
 def validate_and_annotate_manifest(manifest_path: Path, source_run: int) -> dict:
     manifest = read_manifest(manifest_path)
     required_true = (
@@ -183,10 +232,11 @@ def main() -> int:
     manifest_archive_path = MANIFEST_RELATIVE.as_posix()
     native_archive_path = NATIVE_RELATIVE.as_posix()
     licenses_archive_path = LICENSE_RELATIVE.as_posix()
-    with tarfile.open(archive_path, "w:gz", format=tarfile.PAX_FORMAT) as archive:
-        archive.add(native_dir, arcname=native_archive_path, recursive=True)
-        archive.add(manifest_path, arcname=manifest_archive_path, recursive=False)
-        archive.add(license_dir, arcname=licenses_archive_path, recursive=True)
+    write_core_archive(archive_path, [
+        (native_dir, native_archive_path),
+        (manifest_path, manifest_archive_path),
+        (license_dir, licenses_archive_path),
+    ])
 
     digest = sha256_file(archive_path)
     checksum_path = args.output_dir / (archive_name + ".sha256")
