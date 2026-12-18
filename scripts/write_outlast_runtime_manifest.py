@@ -11,6 +11,7 @@ from pathlib import Path
 
 EXPECTED = ("libOLSL.so", "liboutlast.so")
 UPSTREAM_REPOSITORY = "https://github.com/zwaetschge/outlast-android"
+SDL_REPOSITORY = "https://github.com/libsdl-org/SDL"
 
 
 def sha256(path: Path) -> str:
@@ -51,12 +52,15 @@ def main() -> None:
     parser.add_argument("--native-dir", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--upstream-commit", required=True)
+    parser.add_argument("--sdl-commit", required=True)
     parser.add_argument("--ndk-version", required=True)
     parser.add_argument("--readelf", required=True, type=Path)
     args = parser.parse_args()
 
     if not re.fullmatch(r"[0-9a-f]{40}", args.upstream_commit):
         raise SystemExit("Upstream source commit must be a full lowercase 40-character SHA.")
+    if not re.fullmatch(r"[0-9a-f]{40}", args.sdl_commit):
+        raise SystemExit("SDL source commit must be a full lowercase 40-character SHA.")
     if not args.readelf.is_file():
         raise SystemExit(f"NDK llvm-readelf not found: {args.readelf}")
 
@@ -102,6 +106,10 @@ def main() -> None:
         "upstreamRepository": UPSTREAM_REPOSITORY,
         "upstreamCommit": args.upstream_commit,
         "upstreamLicense": "MIT",
+        "sdlRepository": SDL_REPOSITORY,
+        "sdlVersion": "2.32.10",
+        "sdlCommit": args.sdl_commit,
+        "sdlLicense": "zlib",
         "sourceAttributionRequired": True,
         "androidHostNamespace": "com.oagin.app.engine.outlast",
         "sdlJavaNamespace": "com.oagin.outlast.sdl",
