@@ -29,6 +29,16 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertNotIn('find "$NDK/toolchains/llvm/prebuilt" -type f -name llvm-readelf', script)
         self.assertTrue((ROOT / "scripts/find_ndk_llvm_readelf.sh").is_file())
 
+    def test_sdl_jni_onload_returns_a_supported_android_version(self):
+        prepare = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        self.assertIn("SDL_android.c", prepare)
+        self.assertIn("SDL JNI_OnLoad version contract", prepare)
+        self.assertIn("return JNI_VERSION_1_6;", prepare)
+        self.assertIn("JNI_OnLoad must return JNI_VERSION_1_6", verifier)
+        self.assertIn("return 0;", verifier)
+        self.assertIn("re.DOTALL", verifier)
+
     def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
         prep = self.read("scripts/prepare_doom3bfg_source.py")
         source_verifier = self.read("scripts/verify_doom3bfg_source.py")
