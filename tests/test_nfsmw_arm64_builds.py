@@ -186,6 +186,88 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("instance == NULL for a diagnostic", api)
         self.assertNotIn("if (instance->opaque && plugin->api->last_error)", bridge)
 
+    def test_pc_patcher_moves_profile_data_and_registry_out_of_game_staging(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import patch_nfsmw_pc_oagin_core as patcher
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "guest_files.inc").write_text(
+                'std::string guestWorkingDirectory="C:\\\\nfsmw";\n'
+                '    auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves nfsmw: "+guest);\n'
+                '    if(mods)if(auto* mod=gameMods.find(relative,"NFSMW"))return mod->path;\n'
+                '    auto result=std::filesystem::path(hostGameRoot);\n'
+                '    auto root=std::filesystem::weakly_canonical(hostGameRoot);auto resolved=std::filesystem::weakly_canonical(result);\n',
+                encoding="utf-8",
+            )
+            (root / "guest_kernel.inc").write_text(
+                'std::string registryFile(){return hostGameRoot+"/android_registry.dat";}\n',
+                encoding="utf-8",
+            )
+            (root / "guest_runtime.h").write_text(
+                "void setGuestNetworkIdentity(uint64_t identity);\n",
+                encoding="utf-8",
+            )
+            (root / "guest_runtime.cpp").write_text(
+                "void setGuestNetworkIdentity(uint64_t identity){\n"
+                "    std::lock_guard<MachineMutex> lock(machine);if(memory)return;\n"
+                "    for(unsigned i=0;i<6;++i)guestNetworkMac[i]=uint8_t(identity>>(8*i));\n"
+                "    guestNetworkMac[0]=(guestNetworkMac[0]&0xfcu)|2u; // locally administered, unicast\n"
+                "}\n",
+                encoding="utf-8",
+            )
+
+            patcher.patch_runtime_sources(root)
+            first = {name: (root / name).read_text(encoding="utf-8") for name in (
+                "guest_files.inc", "guest_kernel.inc", "guest_runtime.h", "guest_runtime.cpp"
+            )}
+            patcher.patch_runtime_sources(root)
+            second = {name: (root / name).read_text(encoding="utf-8") for name in first}
+            self.assertEqual(first, second)
+            self.assertIn("std::string hostSaveRoot;", first["guest_files.inc"])
+            self.assertIn('top == "appdata" || top == "documents"', first["guest_files.inc"])
+            self.assertIn("const std::filesystem::path baseRoot", first["guest_files.inc"])
+            self.assertIn("weakly_canonical(baseRoot)", first["guest_files.inc"])
+            self.assertIn('path(hostSaveRoot)/"android_registry.dat"', first["guest_kernel.inc"])
+            self.assertIn("void setGuestSaveDirectory(const std::string& directory);", first["guest_runtime.h"])
+            self.assertIn("hostSaveRoot=canonical.string();", first["guest_runtime.cpp"])
+
+    def test_pc_patcher_fails_closed_when_profile_path_source_contract_changes(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import patch_nfsmw_pc_oagin_core as patcher
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "guest_files.inc").write_text("std::string guestWorkingDirectory = changed;\n", encoding="utf-8")
+            (root / "guest_kernel.inc").write_text(
+                'std::string registryFile(){return hostGameRoot+"/android_registry.dat";}\n',
+                encoding="utf-8",
+            )
+            (root / "guest_runtime.h").write_text("void setGuestNetworkIdentity(uint64_t identity);\n", encoding="utf-8")
+            (root / "guest_runtime.cpp").write_text(
+                "void setGuestNetworkIdentity(uint64_t identity){\n"
+                "    std::lock_guard<MachineMutex> lock(machine);if(memory)return;\n"
+                "    for(unsigned i=0;i<6;++i)guestNetworkMac[i]=uint8_t(identity>>(8*i));\n"
+                "    guestNetworkMac[0]=(guestNetworkMac[0]&0xfcu)|2u; // locally administered, unicast\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(SystemExit):
+                patcher.patch_runtime_sources(root)
+
+    def test_pc_save_directory_is_separate_from_recreated_game_staging(self):
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/CorePluginEngineAdapter.java")
+        launcher = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        plugin = self.read("core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp")
+        patcher = self.read("scripts/patch_nfsmw_pc_oagin_core.py")
+        self.assertIn('new File(profileDirectory, "user_files")', adapter)
+        self.assertIn('launch.put("saveDirectory", saveDirectory.getCanonicalPath())', adapter)
+        self.assertIn('clearStagingSubdirectory(this, session, "game")', launcher)
+        self.assertIn('clearStagingSubdirectory(this, session, "mods")', launcher)
+        self.assertIn("validatePersistentSaveDirectory", plugin)
+        self.assertIn("setGuestSaveDirectory(instance->saveRoot.string())", plugin)
+        self.assertIn("persistentProfilePath", patcher)
+        self.assertIn('top == "appdata" || top == "documents"', patcher)
+        self.assertIn('path(hostSaveRoot)/"android_registry.dat"', patcher)
+
     def test_pc_cmake_patch_is_idempotent(self):
         sys.path.insert(0, str(SCRIPTS))
         import patch_nfsmw_pc_oagin_core as patcher
