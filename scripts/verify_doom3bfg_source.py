@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -49,6 +50,20 @@ def main() -> int:
         raise SystemExit("ERROR: pinned SDL2 source does not define the SDL2-static target.")
     if '__attribute__((visibility("default"))) void SDL_Android_GetAPI(' not in sdl_android:
         raise SystemExit("ERROR: pinned SDL2 Android source no longer exports SDL_Android_GetAPI.")
+
+    jni_onload_match = re.search(
+        r"JNIEXPORT\\s+int\\s+JNICALL\\s+JNI_OnLoad\\s*\\([^)]*\\)\\s*\\{(?P<body>.*?)\\}",
+        sdl_android,
+        re.DOTALL,
+    )
+    if (
+        jni_onload_match is None
+        or "return JNI_VERSION_1_6;" not in jni_onload_match.group("body")
+        or "return 0;" in jni_onload_match.group("body")
+    ):
+        raise SystemExit(
+            "ERROR: SDL JNI_OnLoad must return JNI_VERSION_1_6; return 0 makes Android reject libRBDoom3BFG.so."
+        )
     if 'dlsym(libdl, "SDL_Android_GetAPI")' not in q3e_sdl:
         raise SystemExit("ERROR: pinned Q3E loader no longer resolves SDL_Android_GetAPI dynamically.")
     if 'LINK_FLAGS " -Wl,-u,SDL_Android_GetAPI"' not in engine:
@@ -140,6 +155,7 @@ def main() -> int:
     print("PASS: SDL2-static is linked and the dlsym-required SDL_Android_GetAPI export is force-retained.")
     print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
+    print("PASS: SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")
     return 0
