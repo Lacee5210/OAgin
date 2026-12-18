@@ -72,10 +72,10 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             java_file = java_root / "SDLActivity.java"
             native_file = native_root / "SDL_android.c"
 
-            java_file.write_text("package org.libsdl.app;\\nclass SDLActivity {}\\n", encoding="utf-8")
+            java_file.write_text("package org.libsdl.app;\nclass SDLActivity {}\n", encoding="utf-8")
             native_file.write_text(
-                '#define SDL_JAVA_PREFIX org_libsdl_app\\n'
-                'register_methods(env, "org/libsdl/app/SDLActivity", methods, 1);\\n',
+                '#define SDL_JAVA_PREFIX org_libsdl_app\n'
+                'register_methods(env, "org/libsdl/app/SDLActivity", methods, 1);\n',
                 encoding="utf-8"
             )
             changed = prepare.relocate_sdl_jni_namespace(source)
@@ -101,17 +101,17 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             upstream.mkdir(parents=True)
             vendored.mkdir(parents=True)
             (upstream / "SDLActivity.java").write_text(
-                "package com.oagin.q2repro.sdl;\\nclass SDLActivity {}\\n", encoding="utf-8"
+                "package com.oagin.q2repro.sdl;\nclass SDLActivity {}\n", encoding="utf-8"
             )
             (upstream / "SDL.java").write_text(
-                "package com.oagin.q2repro.sdl;\\nclass SDL {}\\n", encoding="utf-8"
+                "package com.oagin.q2repro.sdl;\nclass SDL {}\n", encoding="utf-8"
             )
             for source in upstream.glob("*.java"):
                 (vendored / source.name).write_bytes(source.read_bytes())
 
             prepare.verify_java_bridge_sources(upstream, vendored)
             (vendored / "SDL.java").write_text(
-                "package com.oagin.q2repro.sdl;\\nclass SDL { int drift; }\\n", encoding="utf-8"
+                "package com.oagin.q2repro.sdl;\nclass SDL { int drift; }\n", encoding="utf-8"
             )
             with self.assertRaises(SystemExit):
                 prepare.verify_java_bridge_sources(upstream, vendored)
@@ -128,14 +128,14 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             source = pathlib.Path(temporary)
             meson = source / "meson.build"
             meson.write_text(
-                "executable('q2reproded', common_src, server_src,\\n  install: true,\\n)\\n"
-                "shared_library('game' + cpu, game_src,\\n  install: true,\\n)\\n",
+                "executable('q2reproded', common_src, server_src,\n  install: true,\n)\n"
+                "shared_library('game' + cpu, game_src,\n  install: true,\n)\n",
                 encoding="utf-8",
             )
             prepare.patch_android_default_targets(source)
             first = meson.read_text(encoding="utf-8")
-            self.assertIn("if host_machine.system() != 'android'\\nexecutable('q2reproded'", first)
-            self.assertIn("if host_machine.system() != 'android'\\nshared_library('game' + cpu", first)
+            self.assertIn("if host_machine.system() != 'android'\nexecutable('q2reproded'", first)
+            self.assertIn("if host_machine.system() != 'android'\nshared_library('game' + cpu", first)
             self.assertNotIn("build_by_default:", first)
             prepare.patch_android_default_targets(source)
             self.assertEqual(first, meson.read_text(encoding="utf-8"))
