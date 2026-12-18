@@ -52,7 +52,7 @@ def main() -> int:
         raise SystemExit("ERROR: pinned SDL2 Android source no longer exports SDL_Android_GetAPI.")
 
     jni_onload_match = re.search(
-        r"JNIEXPORT\\s+int\\s+JNICALL\\s+JNI_OnLoad\\s*\\([^)]*\\)\\s*\\{(?P<body>.*?)\\}",
+        r"JNIEXPORT\s+int\s+JNICALL\s+JNI_OnLoad\s*\([^)]*\)\s*\{(?P<body>.*?)\}",
         sdl_android,
         re.DOTALL,
     )
