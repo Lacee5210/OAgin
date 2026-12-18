@@ -1,3 +1,13 @@
+## 2026-12-18 — In-app OAgin APK update support (0.5.74)
+
+- Added a public GitHub Latest Release checker that runs at launcher startup and can also be started manually from Settings.
+- The Core Store and app-update checker remain separate: the app updater looks for the stable `vMAJOR.MINOR.PATCH` release and the version-matched ARM64 APK plus its `.sha256` sidecar.
+- APK downloads are stored in private app storage and are not offered for installation until the downloaded size, SHA-256, package ID/build variant, versionName, increasing versionCode and signing certificate all match.
+- Added a user-initiated Android PackageInstaller flow. OAgin requests install-source approval through Android settings when needed, then opens the system installer confirmation; no silent or automatic install is performed.
+- Added Java unit tests for stable-release parsing and version comparison, Python source-contract tests, manifest permissions/receiver registration and `docs/APP_UPDATES.md`.
+- Application target remains versionCode 82 / versionName 0.5.74. The updater is an APK-only feature; existing ARM64 engine Cores are not rebuilt or replaced.
+- **Validation state:** the in-app updater source and tests are committed to the catalogue-fix PR. Full Python/JVM regression, package-only APK build, Release asset/signing verification and physical-device update confirmation are still required. The public Latest Release remains v0.5.73 until a new package has been built and published.
+
 ## 2026-12-18 — Dynamic catalogue registration for installed and unknown Cores
 
 - Root cause: CorePluginRegistry.refresh() previously skipped every installed Core without the ABI v1 oaginCorePlugin descriptor. The Core Store therefore installed and verified a legacy native Core but added no GameDefinition; the library catalogue is APK-owned and could not infer an unknown game.
