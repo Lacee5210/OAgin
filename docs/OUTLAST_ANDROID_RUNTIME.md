@@ -232,3 +232,7 @@ The shared-storage catalogue previously omitted Outlast from `OAginStorageLayout
 ### Installed Outlast Core in Game Library — 2026-12-17
 
 The Game Library now shows a dedicated `OUTLAST ENGINE CORE · INSTALLED` card when `EngineCoreInstaller.readInstalled(..., "outlast")` finds the active Core. The card reports its build and release tag, distinguishes an absent game-data signature from imported data, and shows the cached Android runtime readiness/blocker summary. It links to the existing Outlast game-details screen. The card is driven by installed-Core metadata rather than game-file detection, so an installed runtime remains visible even when the user has not copied the commercial game installation. It never sets `DATA FOUND` or enables PLAY by itself.
+
+## GOG Linux edition import
+
+For the exact GOG Linux package, executable format, required directory layout and OAgin import steps, see [Outlast — GOG Linux game-data import](OUTLAST_GOG_LINUX_GAME_DATA.md). The Windows GOG installer and `OLGame.exe` are not valid substitutes for `Binaries/Linux/OLGame.x86_64`.
