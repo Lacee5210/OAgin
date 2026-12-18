@@ -739,3 +739,17 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added Q2ReproRuntimeAdapter to inspectRuntimeUiStatus(), switched the Enhanced profile UI to cachedRuntimeStatus(profileEngine), and made the launch action appear only after background readiness verification succeeds. The existing separate Q2REPRO Core and single baseq2/pak0.pak contract are unchanged.
 - Updated the Yamagi compatibility regression to assert the actual explicit catalog wording and separately verify the quake2-enhanced / q2repro catalog registration. This is a test-contract correction; the classic Yamagi profile and three-PAK requirements are unchanged.
 - No native engine source or binary was rebuilt. The APK-only workflow must rerun the complete regression gate, assemble the combined APK, and pass the Core-only asset / 16 KB APK verification before version 0.5.76 is published.
+
+
+## FINAL — OAgin 0.5.76 with Quake II Enhanced / Q2REPRO released
+
+- Stable application source includes the Q2REPRO Android runtime module, namespaced SDL3 3.4.14 Java bridge, isolated `:q2repro` Activity/process, native Core loader, OAgin launch adapter, background readiness status, and the `quake2-enhanced` catalogue profile.
+- The package-only workflow [#50384146625](https://github.com/Lacee5210/OAgin/actions/runs/50384146625) completed successfully. It restored the twelve previously verified ARM64 engine artifacts; verified the complete 13/13 native-runtime matrix and all per-library SHA-256 attestations; assembled the APK with Gradle; and passed APK inventory, provenance, and 16 KB alignment checks. **No native engine was rebuilt for this app-only update.**
+- The clean-source suite passed **497 tests, 2 skipped**. Gradle completed **347/347 actionable tasks** and reported BUILD SUCCESSFUL.
+- Final APK: [OAgin-v0.5.76-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.76/OAgin-v0.5.76-Android-ARM64-debug.apk)
+- SHA-256 sidecar: [OAgin-v0.5.76-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/v0.5.76/OAgin-v0.5.76-Android-ARM64-debug.apk.sha256)
+- APK size: **211,936,824 bytes**. SHA-256: `2544a42c7fb7c53e4c55a355bf0672a96155b920e97b95e6e2debb3409d8ea6a`.
+- Stable GitHub Latest Release: [v0.5.76](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.76), versionCode `84`, versionName `0.5.76`.
+- Q2REPRO Core remains a separate public Core Store prerelease: [oagin-engine-q2repro-50375427361](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-50375427361). Its four native libraries are not embedded in this APK. The application installs/verifies them from the Core Store and stages only the user's original `baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not requested.
+- The classic Yamagi Core and other engine versions remain unchanged.
+- **Physical-device gameplay is still unverified.** Install the APK, install/update Q2REPRO from CORES, and test launch, GLES3, audio, touch/controller input, pause/resume and save/load on the target device before describing gameplay as confirmed.
