@@ -91,6 +91,8 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("OutlastRuntimeAdapter.initialize(getApplicationContext())", main)
         self.assertIn("launchOutlastProfile(game.id, profileId)", main)
         self.assertIn("detection.matchedFiles.size() != 1", main)
+        self.assertIn("OutlastGameDataInspector.validateBase(incoming)", main)
+        self.assertIn("Existing Outlast staging tree is incomplete; re-importing", main)
         self.assertIn('"Binaries/Linux/OLGame.x86_64"', catalog)
         self.assertIn("OutlastGameDataInspector.validateBase(requestedRoot)", plan)
         self.assertIn('relative.split("/")', plan)
