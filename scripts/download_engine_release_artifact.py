@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Restore one isolated OAgin ARM64 engine artifact.
 
-Preferred transport is an immutable GitHub Release asset. If that release asset
-does not exist, fall back to the Actions artifact attached to the same run.
-Only the expected native .so files and the engine provenance manifest are
-extracted; paths are validated and symlinks are rejected.
+By default, restore from the immutable GitHub Release asset and fall back to
+the Actions artifact attached to the same run. Use --prefer-actions-artifact
+when rebuilding a Release from its original native build output, so an older
+or defective Release cannot be mistaken for the source artifact. Only the
+expected native .so files and provenance manifest are extracted; paths are
+validated and symlinks are rejected.
 """
 from __future__ import annotations
 
@@ -424,26 +426,32 @@ def download_actions_artifact(repo: str, engine: str, run_id: int, token: str) -
     return request_bytes(matches[0]["archive_download_url"], token, "application/vnd.github+json")
 
 
-def main() -> None:
-    if len(sys.argv) != 3:
-        fail("Usage: download_engine_release_artifact.py <engine-id> <workflow-run-id>")
-    engine, run_text = sys.argv[1:]
-    if engine not in ENGINES:
-        fail(f"Unsupported engine ID: {engine}")
-    if not run_text.isdecimal() or int(run_text) <= 0:
-        fail(f"Invalid workflow run ID: {run_text!r}")
-    run_id = int(run_text)
-    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    token = os.environ.get("GH_TOKEN", "").strip()
-    if not repo or "/" not in repo:
-        fail("GITHUB_REPOSITORY is not available.")
-    if not token:
-        fail("GH_TOKEN is not available.")
+
+def restore_engine_artifact(
+    repo: str,
+    engine: str,
+    run_id: int,
+    token: str,
+    prefer_actions_artifact: bool = False,
+) -> None:
+    """Restore one engine's attested native output without compiling it."""
     native_dir, manifest = ENGINES[engine]
     root = Path.cwd()
 
     if engine == "quake4":
         remove_quake4_payload(root)
+
+    if prefer_actions_artifact:
+        print(
+            f"Restoring {engine} from the original Actions artifact in run {run_id}; "
+            "existing Release assets are intentionally skipped."
+        )
+        archive = download_actions_artifact(repo, engine, run_id, token)
+        clear_native_output(root, native_dir)
+        count = extract_actions_zip(archive, root, native_dir, manifest)
+        verify_restored(root, native_dir, manifest, count)
+        return
+
     archive = download_release(repo, engine, run_id, token)
     if archive is not None:
         clear_native_output(root, native_dir)
@@ -456,6 +464,37 @@ def main() -> None:
     clear_native_output(root, native_dir)
     count = extract_actions_zip(archive, root, native_dir, manifest)
     verify_restored(root, native_dir, manifest, count)
+
+def main() -> None:
+    arguments = list(sys.argv[1:])
+    prefer_actions_artifact = "--prefer-actions-artifact" in arguments
+    if prefer_actions_artifact:
+        arguments.remove("--prefer-actions-artifact")
+    if len(arguments) != 2:
+        fail(
+            "Usage: download_engine_release_artifact.py [--prefer-actions-artifact] "
+            "<engine-id> <workflow-run-id>"
+        )
+    engine, run_text = arguments
+    if engine not in ENGINES:
+        fail(f"Unsupported engine ID: {engine}")
+    if not run_text.isdecimal() or int(run_text) <= 0:
+        fail(f"Invalid workflow run ID: {run_text!r}")
+    run_id = int(run_text)
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    token = os.environ.get("GH_TOKEN", "").strip()
+    if not repo or "/" not in repo:
+        fail("GITHUB_REPOSITORY is not available.")
+    if not token:
+        fail("GH_TOKEN is not available.")
+
+    restore_engine_artifact(
+        repo,
+        engine,
+        run_id,
+        token,
+        prefer_actions_artifact=prefer_actions_artifact,
+    )
 
 
 if __name__ == "__main__":
