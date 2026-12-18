@@ -26,7 +26,7 @@ permissions:
 
 concurrency:
   group: oagin-q2repro-core
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-q2repro:
