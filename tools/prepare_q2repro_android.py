@@ -225,60 +225,45 @@ def verify_java_bridge_sources(java_root: pathlib.Path, java_destination: pathli
         )
 
 
+def _exclude_meson_target_for_android(
+    path: pathlib.Path, marker: str, label: str
+) -> None:
+    """Wrap one desktop-only Meson target so it is not declared for Android."""
+    text = read(path)
+    count = text.count(marker)
+    if count != 1:
+        fail(f"source drift in {path}: expected one {label} target, found {count}")
+    start = text.index(marker)
+    prior_lines = text[:start].splitlines()
+    condition = "if host_machine.system() != 'android'"
+    if prior_lines and prior_lines[-1].strip() == condition:
+        return
+
+    close = text.find("\n)", start)
+    if close < 0:
+        fail(f"source drift in {path}: could not find the end of {label} target")
+    end = close + 2
+    block = text[start:end]
+    cleaned_lines = []
+    for line in block.splitlines():
+        if line.strip().startswith("build_by_default:"):
+            if "false" not in line:
+                fail(f"unexpected build_by_default setting in {label} target")
+            continue
+        cleaned_lines.append(line)
+    block = "\n".join(cleaned_lines)
+    wrapped = condition + "\n" + block + "\nendif"
+    path.write_text(text[:start] + wrapped + text[end:], encoding="utf-8")
+
+
 def patch_android_default_targets(source: pathlib.Path) -> None:
     path = source / "meson.build"
-
-    dedicated_old = """executable('q2reproded', common_src, server_src,
-  dependencies:          common_deps + server_deps,
-  include_directories:   ['inc', 'q2proto/inc'],
-  gnu_symbol_visibility: 'hidden',
-  win_subsystem:         'console,6.0',
-  link_args:             exe_link_args,
-  c_args:                ['-DUSE_SERVER=1', engine_args],
-  install:               true,
-  install_dir:           bindir,
-)
-"""
-    dedicated_new = """executable('q2reproded', common_src, server_src,
-  dependencies:          common_deps + server_deps,
-  include_directories:   ['inc', 'q2proto/inc'],
-  gnu_symbol_visibility: 'hidden',
-  win_subsystem:         'console,6.0',
-  link_args:             exe_link_args,
-  c_args:                ['-DUSE_SERVER=1', engine_args],
-  build_by_default:      false,
-  install:               true,
-  install_dir:           bindir,
-)
-"""
-    replace_once(path, dedicated_old, dedicated_new, "Android dedicated-server exclusion")
-
-    game_old = """shared_library('game' + cpu, game_src,
-  name_prefix:           '',
-  dependencies:          game_deps,
-  include_directories:   ['inc', '.'],
-  gnu_symbol_visibility: 'hidden',
-  link_args:             dll_link_args,
-  build_subdir:          get_option('base-game'),
-  install:               true,
-  install_dir:           libdir / get_option('base-game'),
-  override_options:      get_option('game-build-options'),
-)
-"""
-    game_new = """shared_library('game' + cpu, game_src,
-  name_prefix:           '',
-  dependencies:          game_deps,
-  include_directories:   ['inc', '.'],
-  gnu_symbol_visibility: 'hidden',
-  link_args:             dll_link_args,
-  build_subdir:          get_option('base-game'),
-  build_by_default:      false,
-  install:               true,
-  install_dir:           libdir / get_option('base-game'),
-  override_options:      get_option('game-build-options'),
-)
-"""
-    replace_once(path, game_old, game_new, "Android classic game-module exclusion")
+    _exclude_meson_target_for_android(
+        path, "executable('q2reproded', common_src, server_src,", "Q2REPRO dedicated server"
+    )
+    _exclude_meson_target_for_android(
+        path, "shared_library('game' + cpu, game_src,", "classic game module"
+    )
 
 
 def relocate_sdl_jni_namespace(
