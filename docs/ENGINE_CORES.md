@@ -206,3 +206,12 @@ Outlast is a legacy Activity/JNI integration, not an ABI v1 plugin. Its ARM64 na
 - External mods and Whistleblower are not enabled. Physical-device launch, graphics, audio, input, lifecycle and gameplay remain unverified until tested on the target device.
 
 See [Outlast Linux ARM64 Core](OUTLAST_LINUX_ANDROID_CORE.md), [OAgin 0.5.75 validation](VALIDATION_0.5.75.md) and [BUILD_STATUS.md](../BUILD_STATUS.md).
+
+
+## Quake II Enhanced compatibility boundary
+
+The device's game data is Quake II Enhanced / 2023 rerelease, which supplies a single `rerelease/baseq2/pak0.pak`; it does not supply the original retail `pak1.pak` and `pak2.pak` files. The existing `yamagi` Core is the classic 8.70 / Quake II 3.21 engine and cannot load the Enhanced asset/game-code layout. Upstream Yamagi has documented the missing classic `pics/conchars.pcx` resource when trying to launch the rerelease PAK. Removing OAgin's old three-PAK preflight requirement would not make that Core compatible.
+
+The experimental `yquake2remaster` fork is not the selected path because its own README still lists rerelease single-player support as unfinished. OAgin's reviewed candidate is [Q2REPRO](https://github.com/Paril/q2repro), a Q2PRO fork targeting the KEX Quake II rerelease and its single-player content. Upstream master was reviewed at commit `d9b759715e798cdba37200998607152480231850` (2026-11-18). The source has an SDL2 client and an OpenGL ES-aware QGL loader, but no OAgin Android target yet; the SDL window setup, Android entrypoint, ARM64 build, Core loader and touch/lifecycle integration must be ported and verified.
+
+Track the dedicated effort in [QUAKE2_ENHANCED_ANDROID_RUNTIME.md](QUAKE2_ENHANCED_ANDROID_RUNTIME.md). Q2REPRO is only a source candidate; no Android Core is built or device-tested yet. Keep the existing classic `yamagi` Core intact and build Q2REPRO as its own isolated Core. Do not require the user to obtain classic `pak1.pak` / `pak2.pak` files for the Enhanced edition.
