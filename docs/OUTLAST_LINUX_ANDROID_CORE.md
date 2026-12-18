@@ -26,6 +26,12 @@ A Windows OLGame.exe, a Windows-only game directory, a 32-bit Linux executable, 
 
 The SDL Java/JNI namespace and SDL ELF SONAME are deliberately unique so Outlast cannot collide with other SDL-based engines in the same OAgin installation. The Android Java host is an app-side integration; native libraries remain an independently downloadable Core.
 
+## Pinned native build dependencies
+
+The pinned Outlast Android-port commit references `third_party/SDL2-2.32.10-src`, but does not vendor that directory in its clean Git checkout. The Outlast-only builder fetches the official `libsdl-org/SDL` source repository at immutable commit `5d249570393f7a37e037abf22cd6012a4cc56a71`, associated with SDL 2.32.10. It validates the exact version fields and the upstream license file before starting the Rust or CMake build. The checkout is stored below the ignored per-engine source cache and is not included in the published native Core.
+
+The cache root is initialized before the SDL source path is derived. The builder checks out only the pinned Outlast and SDL commits, keeps all generated files in the Outlast cache/output directories, and invokes no other engine builder.
+
 ## Build one engine only
 
 Run the existing per-engine workflow with engine=outlast, or invoke the selected builder on a configured NDK host:

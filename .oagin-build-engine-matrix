@@ -1,2 +1,3 @@
 engine=outlast
-# Retry after the Outlast builder shell syntax fix
+reason=retry-outlast-after-sdl-cache-and-java-host-fixes
+revision=4

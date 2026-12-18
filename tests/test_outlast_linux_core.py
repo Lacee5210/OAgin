@@ -24,6 +24,9 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn('cp "$SDL_ROOT/LICENSE.txt" "$OUTPUT_ROOT/licenses/SDL2-ZLIB-LICENSE.txt"', builder)
         self.assertIn('"sdlCommit": args.sdl_commit', self.read("scripts/write_outlast_runtime_manifest.py"))
         self.assertIn("SDL_ROOT", builder)
+        cache_assignment = builder.index('CACHE_ROOT="${OAGIN_OUTLAST_CACHE:-$ROOT/.cache/outlast-android}"')
+        sdl_root_assignment = builder.index('SDL_ROOT="$CACHE_ROOT/third_party/SDL2-2.32.10-src"')
+        self.assertLess(cache_assignment, sdl_root_assignment)
         self.assertIn("grep -Fqx", builder)
         self.assertIn("SDL_MICRO_VERSION 10", builder)
         self.assertIn('"sdlVersion": "2.32.10"', self.read("scripts/write_outlast_runtime_manifest.py"))
@@ -100,6 +103,15 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("Binaries/Linux/OLGame.x86_64", layout)
         provisioner = self.read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
         self.assertIn('"outlast"', provisioner.lower())
+
+    def test_mouse_overlay_button_uses_the_declared_label_parameter(self):
+        activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
+        start = activity.index("private TextView makeMouseBtn(")
+        end = activity.index("    private TextView makeBtnView(", start)
+        method = activity[start:end]
+        self.assertIn("private TextView makeMouseBtn(String label, final int sdlButton)", method)
+        self.assertIn("TextView tv = makeBtnView(label);", method)
+        self.assertNotIn("labelRes", method)
 
     def test_device_validation_is_not_falsely_attested(self):
         generator = self.read("scripts/write_outlast_runtime_manifest.py")

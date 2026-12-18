@@ -1,3 +1,11 @@
+## 2026-12-18 — Outlast native dependency and Java host corrections
+
+- Outlast-only workflow run `50255047406` reached the selected native-builder step after source audit and NDK setup, then exited before Cargo/CMake compilation. The pinned Outlast upstream tree does not vendor the SDL2 source directory required by its CMake project.
+- The Outlast builder now checks out SDL2 from the official `libsdl-org/SDL` repository at immutable commit `5d249570393f7a37e037abf22cd6012a4cc56a71`, verifies version 2.32.10 and its license, and stores the checkout in the ignored Outlast source cache. The cache variable is initialized before constructing the SDL path, and the version checks compare the exact CMake fields.
+- Regression workflow run `50255221151` passed the Python test suite but failed Android Java compilation at `OutlastActivity.makeMouseBtn()`, where the method referenced undefined `labelRes` rather than its `label` parameter. This reference is corrected; a targeted source regression test now covers the method, and another assertion protects SDL cache initialization order.
+- **Validation state:** the SDL source materialization and Java source corrections are committed on the Outlast feature branch. The current PR regression run and the next Outlast-only native build must pass before publishing a Core. No Outlast native Release, finished APK or physical-device gameplay test is claimed.
+- **Build isolation:** the workflow matrix marker continues to select `engine=outlast` only. Existing engine Release artifacts are untouched and must not be rebuilt.
+
 ## 2026-12-18 — Outlast missing SDL2 source dependency identified and pinned
 
 - Isolated build run `50255047406` passed source checkout, LFS materialization, host setup, Python regression tests, selected NDK installation and the Outlast source audit. The build stopped before Rust/CMake because the pinned `zwaetschge/outlast-android` repository references `third_party/SDL2-2.32.10-src` but does not include that directory in its tracked source.

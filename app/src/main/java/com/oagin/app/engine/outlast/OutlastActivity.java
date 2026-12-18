@@ -455,7 +455,7 @@ public class OutlastActivity extends SDLActivity {
     }
 
     private TextView makeMouseBtn(String label, final int sdlButton) {
-        TextView tv = makeBtnView(labelRes);
+        TextView tv = makeBtnView(label);
         tv.setOnTouchListener((v, ev) -> {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
