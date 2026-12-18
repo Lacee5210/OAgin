@@ -12,6 +12,8 @@ The Android port executes the original Linux x86-64 game executable through its 
 
 A Windows OLGame.exe, a Windows-only game directory, a 32-bit Linux executable, or a partial installation is rejected before launch. The game must come from the user's own GOG Linux installer; the Core build does not download, extract, transform, or redistribute commercial game data.
 
+A Windows GOG installation that contains only Binaries/Win32/OLGame.exe and/or Binaries/Win64/OLGame.exe is a different executable target. OAgin reports this platform mismatch explicitly; renaming the PE executable or copying the Windows Binaries tree does not create the required Linux ELF. The Linux Core remains installed, but launch is blocked until a complete Linux GOG installation is supplied.
+
 ## Runtime architecture
 
 - Android target: arm64-v8a, API 29 or newer.
@@ -67,10 +69,11 @@ The user's source game files remain in their selected folder. The public Core Re
 
 - External mods are disabled until the Linux port's mod search paths are verified.
 - This Core is single-player; multiplayer support is not claimed.
-- The Android game Activity and native Core have not yet been compiled together on the self-hosted runner.
-- No physical-device startup, rendering, audio, input, save/load, or gameplay test is claimed.
-- androidDeviceSmokeTested remains false until those checks are performed on the target device.
-- A successful native Core build is not sufficient to mark the game playable; the APK host integration and real GOG Linux data must also pass the device smoke test.
+- **Native Core build and publication passed:** Outlast-only workflow [#188 / 50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977) built the ARM64 Lazy JIT and SDL libraries, verified the exact two-library inventory and 16 KB ELF alignment, and published [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). The archive contains runtime code and license notices only.
+- **APK-side source validation passed:** PR regression run [50256613451](https://github.com/Lacee5210/OAgin/actions/runs/50256613451) completed the full Python suite, Android JVM unit tests, Java/Kotlin source compilation and shell syntax checks.
+- The combined OAgin APK package workflow has not yet been run with this Outlast Activity/adapter merged into the current 0.5.74 mainline.
+- No physical-device startup, rendering, audio, input, save/load, or gameplay test is claimed. androidDeviceSmokeTested remains false.
+- A successful native Core build and Java source compile are not sufficient to mark the game playable; the merged APK, a complete user-owned Linux GOG installation and the target-device smoke test must all pass.
 
 ## Source and notices
 
