@@ -73,6 +73,7 @@ import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
 import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
 import com.oagin.app.engine.outlast.OutlastDataCompatibility;
+import com.oagin.app.engine.outlast.OutlastGameDataInspector;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
