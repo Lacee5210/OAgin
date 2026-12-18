@@ -161,6 +161,10 @@ public final class AppUpdateRepository {
         if (release.apkSizeBytes <= 0 || release.apkSizeBytes > MAX_APK_BYTES) {
             throw new IOException("The OAgin APK exceeds the download size limit.");
         }
+        String expectedAssetName = "OAgin-v" + release.versionName + "-Android-ARM64-debug.apk";
+        if (!expectedAssetName.equals(release.apkAssetName)) {
+            throw new IOException("The OAgin APK asset name does not match its release version.");
+        }
 
         File root = new File(context.getFilesDir(), "app-updates").getCanonicalFile();
         if (Files.isSymbolicLink(root.toPath())) throw new IOException("The app update directory must not be a symbolic link.");
@@ -172,7 +176,12 @@ public final class AppUpdateRepository {
 
         File partial = new File(root, release.apkAssetName + ".part");
         File apk = new File(root, release.apkAssetName);
-        if (partial.exists() && !partial.delete()) throw new IOException("Could not clear the previous partial APK download.");
+        if (Files.isSymbolicLink(partial.toPath()) || Files.isSymbolicLink(apk.toPath())) {
+            throw new IOException("Refusing symbolic links in the private OAgin APK update directory.");
+        }
+        if (partial.exists() && (!partial.isFile() || !partial.delete())) {
+            throw new IOException("Could not safely clear the previous partial APK download.");
+        }
 
         try {
             GitHubCoreRepository.downloadAsset(DEFAULT_REPOSITORY, release.apkAssetUrl,
