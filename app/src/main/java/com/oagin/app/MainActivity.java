@@ -646,11 +646,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onDestroy() {
-        appUpdateExecutor.shutdown();
-        super.onDestroy();
-    }
-
     private void refreshNavColors() {
         // Navigation buttons are rebuilt with the active state when the page changes.
         View nav = root.getChildAt(root.getChildCount() - 1);
@@ -4232,6 +4227,7 @@ public class MainActivity extends Activity {
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
+        appUpdateExecutor.shutdownNow();
         executor.shutdownNow();
         coreExecutor.shutdownNow();
         runtimeStatusExecutor.shutdownNow();
