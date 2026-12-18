@@ -46,6 +46,7 @@ public final class GameCatalog {
         games.add(game("quake1-hipnotic", "Quake: Scourge of Armagon", "Quake I mission pack", arr("fteqw", "quakespasm", "darkplaces"), "Hipnotic mission pack data", arr("hipnotic/pak0.pak"), QUAKE1_MODS));
         games.add(game("quake1-rogue", "Quake: Dissolution of Eternity", "Quake I mission pack", arr("fteqw", "quakespasm", "darkplaces"), "Rogue mission pack data", arr("rogue/pak0.pak"), QUAKE1_MODS));
         games.add(game("quake2", "Quake II (classic)", "Quake II", arr("yamagi", "fteqw"), "Classic Quake II 3.21 baseq2 data; Quake II Enhanced / rerelease requires a remaster-compatible engine and is not supported by the classic Yamagi Core.", arr("baseq2/pak0.pak"), QUAKE2_MODS));
+        games.add(game("quake2-enhanced", "Quake II Enhanced", "Quake II · KEX rerelease", "q2repro", "Quake II Enhanced / 2023 rerelease data; the single rerelease/baseq2/pak0.pak archive is required.", arr("rerelease/baseq2/pak0.pak"), QUAKE2_MODS));
         games.add(game("quake2-xatrix", "Quake II: The Reckoning", "Quake II mission pack", arr("yamagi", "fteqw"), "Xatrix mission pack data", arr("xatrix/pak0.pak"), QUAKE2_MODS));
         games.add(game("quake2-rogue", "Quake II: Ground Zero", "Quake II mission pack", arr("yamagi", "fteqw"), "Rogue mission pack data", arr("rogue/pak0.pak"), QUAKE2_MODS));
         games.add(game("quake3", "Quake III Arena", "Quake III", arr("ioquake3", "fteqw"), "Quake III baseq3 game data", arr("baseq3/pak0.pk3"), QUAKE3_MODS));
