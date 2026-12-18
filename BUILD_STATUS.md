@@ -461,3 +461,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Combined package: the earlier 0.5.51 snapshot restored #120 and #125 artefacts and passed the 13-runtime ARM64 package verification. It predates the latest BFG Activity/JNI source changes; see the current validation gate above.
 
 
+
+
+## 2026-12-18 — OAgin 0.5.75 package-only sparse-checkout correction
+
+- The merged Outlast integration passed the complete PR regression workflow [#50275600823](https://github.com/Lacee5210/OAgin/actions/runs/50275600823) and the post-merge mainline Python/JVM/Java/shell regression workflow [#50276126146](https://github.com/Lacee5210/OAgin/actions/runs/50276126146).
+- Package-only workflow [#50276126277](https://github.com/Lacee5210/OAgin/actions/runs/50276126277) successfully validated all twelve previously built engine releases and completed checkout/host preparation, then its clean-source test gate found that sparse checkout omitted the repository-root `licenses/` directory.
+- Added `licenses` to both sparse-checkout root lists in `.github/workflows/android-arm64-package-verified.yml`. This makes the original Outlast MIT and SDL2 zlib notices available to the test that compares them byte-for-byte with the APK asset copies.
+- This is a package-workflow source-materialization fix only. It does not change any native engine source, binary, build run ID or engine artifact; the package selector remains `engine=package`.
+- A fresh package-only run must pass clean-source regression, restore the twelve verified runtimes, verify the thirteen-engine matrix and 16 KB alignment, assemble the 0.5.75 APK and publish its stable release before this update is considered complete.
