@@ -583,3 +583,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - OAgin already passes `profileDirectory/user_files` as `saveDirectory`; this remains separate from the sibling `game/` folder which is explicitly cleared and restaged at launch.
 - Added regression fixtures for patcher idempotency, exact-source drift rejection, profile path remapping and registry relocation. Updated the older Core Host regression that still expected the pre-fix nullable-`last_error` condition.
 - **Validation pending:** latest code is on `feature/nfsmw-pc-core-abi-v1`; CI must pass before treating the source patch as verified. This is not a native ARM64 compilation or Android gameplay result. The private runner still needs the matching owner-supplied `d3dx9_26.dll` and at least one `SOUND/**/*.abk` sound bank; the separately required `server.dll` is used for private LAN-server code generation.
+
+
+## 2026-12-18 — NFS PC private Core import UI
+
+- Connected the existing `EngineCoreInstaller.installLocalArchive()` implementation to the OAgin CORES screen with a user-initiated Android document picker. The local archive route is visibly separate from public GitHub Core Releases and is intended for private/game-derived PC builds.
+- The import UI uses the existing transactional installer. It copies the selected archive into app-private cache, safely extracts it to a preflight directory, validates the runtime manifest and engine/build identity, verifies every declared ARM64 native-library hash and ELF/16 KB alignment, calculates the dependency load order, and atomically activates the Core. It does not publish or upload the archive.
+- After activation, OAgin refreshes the dynamic Core plugin registry, invalidates the engine runtime status cache, rescans the library and reports whether the Core Host ABI v1 adapter registered.
+- Documented the private archive path produced by the isolated NFS PC builder and the Android import sequence in `docs/NFSMW_ARM64_BUILD.md` and the generic local-install boundary in `docs/CORE_HOST_API_V1.md`.
+- Added a regression test for the user-initiated local import picker, installer handoff and separation from GitHub Release APIs.
+- **Validation pending:** the self-hosted regression runner still has a previous workflow job stuck in `in_progress`, which is blocking later queued workflow runs. The latest source changes are not marked CI-verified. No private native build or Android gameplay has been completed.
