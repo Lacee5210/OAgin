@@ -33,35 +33,35 @@ def patch(cmake_path: Path) -> bool:
 # OAgin instead loads this separate shared object through CorePluginActivity.
 set(OAGIN_CORE_SDK_INCLUDE "" CACHE PATH "OAgin Core Host ABI include directory")
 set(OAGIN_CORE_PLUGIN_SOURCE "" CACHE FILEPATH "OAgin PC Core Host adapter source")
-if(NOT EXISTS "\${OAGIN_CORE_SDK_INCLUDE}/oagin/core_plugin_api_v1.h")
-    message(FATAL_ERROR "OAgin Core Host ABI header is missing: \${OAGIN_CORE_SDK_INCLUDE}")
+if(NOT EXISTS "${OAGIN_CORE_SDK_INCLUDE}/oagin/core_plugin_api_v1.h")
+    message(FATAL_ERROR "OAgin Core Host ABI header is missing: ${OAGIN_CORE_SDK_INCLUDE}")
 endif()
-if(NOT EXISTS "\${OAGIN_CORE_PLUGIN_SOURCE}")
-    message(FATAL_ERROR "OAgin PC Core Host adapter source is missing: \${OAGIN_CORE_PLUGIN_SOURCE}")
+if(NOT EXISTS "${OAGIN_CORE_PLUGIN_SOURCE}")
+    message(FATAL_ERROR "OAgin PC Core Host adapter source is missing: ${OAGIN_CORE_PLUGIN_SOURCE}")
 endif()
 
 add_library(nfsmw_pc_oagin_plugin SHARED
-    "\${OAGIN_CORE_PLUGIN_SOURCE}"
+    "${OAGIN_CORE_PLUGIN_SOURCE}"
     guest_runtime.cpp
     d3d9_bridge.cpp
-    "\${NFS_ROOT}/src/runtime/overrides.c"
-    "\${NFS_ROOT}/src/runtime/widescreen.c"
-    "\${NFS_ROOT}/src/runtime/abk_code.c"
+    "${NFS_ROOT}/src/runtime/overrides.c"
+    "${NFS_ROOT}/src/runtime/widescreen.c"
+    "${NFS_ROOT}/src/runtime/abk_code.c"
     $<TARGET_OBJECTS:nfs_guest>
 )
 target_include_directories(nfsmw_pc_oagin_plugin SYSTEM PRIVATE
-    "\${DXVK_SOURCE}/include/native"
-    "\${DXVK_SOURCE}/include/native/windows"
-    "\${DXVK_SOURCE}/include/native/directx"
+    "${DXVK_SOURCE}/include/native"
+    "${DXVK_SOURCE}/include/native/windows"
+    "${DXVK_SOURCE}/include/native/directx"
 )
 target_include_directories(nfsmw_pc_oagin_plugin PRIVATE
-    "\${OAGIN_CORE_SDK_INCLUDE}"
-    "\${PCRECOMP}/runtime/recomp32"
-    "\${PCRECOMP}/runtime/win32hle"
-    "\${GEN_DIR}"
-    "\${SERVER_GEN_DIR}"
-    "\${NFS_ROOT}/src/runtime"
-    "\${NFSU2_ROOT}/src/runtime"
+    "${OAGIN_CORE_SDK_INCLUDE}"
+    "${PCRECOMP}/runtime/recomp32"
+    "${PCRECOMP}/runtime/win32hle"
+    "${GEN_DIR}"
+    "${SERVER_GEN_DIR}"
+    "${NFS_ROOT}/src/runtime"
+    "${NFSU2_ROOT}/src/runtime"
 )
 target_compile_definitions(nfsmw_pc_oagin_plugin PRIVATE
     RECOMP_STRICT_ICALL
@@ -82,7 +82,7 @@ if(NFS_GUEST_LTO)
     target_link_options(nfsmw_pc_oagin_plugin PRIVATE
         -flto=thin
         "-Wl,--thinlto-jobs=4"
-        "-Wl,--thinlto-cache-dir=\${CMAKE_BINARY_DIR}/thinlto-cache"
+        "-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/thinlto-cache"
     )
 endif()
 '''
