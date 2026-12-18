@@ -1,5 +1,16 @@
 # DOOM 3 BFG Edition Android runtime — OAgin integration design
 
+## 2026-12-18 — SDL JNI_OnLoad rejection fixed in the BFG source pipeline
+
+The latest HONOR CRT-NX1 / Android 15 device log proves the current Core fails before the engine starts: all 394 user game-data files (8,107,693,409 bytes) are staged, the BFG Activity is created, then Android rejects `libRBDoom3BFG.so` with `Bad JNI version returned from JNI_OnLoad ...: 0`. Repeated Play attempts are poisoned by Android's prior failed native-load record; they do not represent separate engine failures.
+
+The pinned upstream SDL2 source at `glKarin/com.n0n3m4.diii4a` commit `413a7b318078286ce5c4f2c4c1923491586999c1` defines `SDL_android.c::JNI_OnLoad()` as `return 0;`. OAgin statically links SDL2 into `libRBDoom3BFG.so`, so that upstream function becomes the engine library's JNI load callback. Android requires a supported `JNI_VERSION_*` value; zero is invalid.
+
+The BFG-only source-preparation script now patches that exact pinned function to return `JNI_VERSION_1_6`, explicitly marks unused parameters, and fails if the SDL Android source file is absent or the expected patch anchor changes. The BFG source verifier parses the function body and rejects both a missing `JNI_VERSION_1_6` return and the old `return 0;`. A dedicated regression test covers the new source-preparation/verifier contract.
+
+The defective immutable Core `oagin-engine-doom3bfg-50082097988` cannot be repaired on an already-installed device; a new **BFG-only ARM64 Core build** is required. The build remains isolated to `doom3bfg` with NDK `28.2.13676358`; no other engine artifact is selected or rebuilt. CI success will establish source/build/package integrity only. Keep `androidDeviceSmokeTested=false` until the new Core loads on the HONOR device, reaches the title/menu and confirms renderer, audio and input.
+
+
 ## Status
 
 ## OAgin 0.5.70 — Core activation cache and corrected BFG shader payload
