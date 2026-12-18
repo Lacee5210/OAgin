@@ -751,22 +751,24 @@ void resumePlugin(void* opaque) {
     {
         std::lock_guard<std::mutex> lock(instance.stateMutex);
         if (instance.destroyed) return;
-        instance.paused = false;
         window = instance.window;
         width = instance.surfaceWidth;
         height = instance.surfaceHeight;
+        instance.paused = window == nullptr;
     }
-    if (window) {
-        setD3D9HostWindow(window);
-        acknowledgeD3D9Surface(true);
-        if (width > 0 && height > 0) {
-            setGuestDisplaySize(static_cast<unsigned>(width), static_cast<unsigned>(height));
-            const float scale = std::min({1.f, 1280.f / static_cast<float>(width),
-                                          720.f / static_cast<float>(height)});
-            const unsigned renderWidth = std::max(320u, static_cast<unsigned>(width * scale));
-            const unsigned renderHeight = std::max(240u, static_cast<unsigned>(height * scale));
-            setD3D9RenderSize(renderWidth, renderHeight);
-        }
+    if (!window) {
+        setGuestPaused(true);
+        return;
+    }
+    setD3D9HostWindow(window);
+    acknowledgeD3D9Surface(true);
+    if (width > 0 && height > 0) {
+        setGuestDisplaySize(static_cast<unsigned>(width), static_cast<unsigned>(height));
+        const float scale = std::min({1.f, 1280.f / static_cast<float>(width),
+                                      720.f / static_cast<float>(height)});
+        const unsigned renderWidth = std::max(320u, static_cast<unsigned>(width * scale));
+        const unsigned renderHeight = std::max(240u, static_cast<unsigned>(height * scale));
+        setD3D9RenderSize(renderWidth, renderHeight);
     }
     setGuestPaused(false);
 }
