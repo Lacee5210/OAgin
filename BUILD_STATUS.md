@@ -534,3 +534,15 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - **No provenance-verified Linux Outlast game binary was found on GitHub in this review.** No binary was downloaded, imported, or added to the OAgin Core.
 - Updated [OUTLAST_LINUX_ANDROID_CORE.md](docs/OUTLAST_LINUX_ANDROID_CORE.md) with the search scope and findings.
 - The existing ARM64 Outlast runtime Core remains unchanged and continues to require the user's own legitimate GOG Linux `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/` data. No engine was rebuilt.
+
+## 2026-12-18 — User-supplied Outlast source matched to existing Core build
+
+- User provided [https://github.com/zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android) as the source for the Outlast Core.
+- Verified upstream `main` HEAD is `92f2795cac9b265b83dd58441b2623380ec7436d`; OAgin's `scripts/build_outlast_android_arm64.sh` pins the same exact commit.
+- Inspected completed isolated Outlast build run [50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977): the only native engine job was `Build outlast (ARM64)`, and it completed successfully. The package-combination job was skipped.
+- Build log confirms upstream checkout at `92f2795...`, `liboutlast.so` linked successfully, SDL was namespaced to `libOLSL.so`, the unique SONAME and `DT_NEEDED` references passed, and the runtime manifest passed SHA-256 plus 16 KB ELF validation.
+- Publish job verified the native archive and SHA-256 sidecar (archive size 3,413,504 bytes) and uploaded both successfully.
+- Existing separate Core Release: [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977).
+- No new native build was started because the exact current upstream HEAD is already the build pin and an independently published Core exists from that revision. Rebuilding would duplicate the same source revision. No other engine or the combined APK was rebuilt.
+- The Core contains the ARM64 runtime, runtime manifest and license notices only. It does not contain the commercial `OLGame.x86_64` executable or game assets. A complete user-owned Linux GOG installation remains required for play.
+- Updated [OUTLAST_LINUX_ANDROID_CORE.md](docs/OUTLAST_LINUX_ANDROID_CORE.md) with the source-pin comparison and build/release evidence. Physical-device launch/gameplay remains unverified.
