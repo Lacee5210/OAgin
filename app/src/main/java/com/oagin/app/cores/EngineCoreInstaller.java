@@ -98,6 +98,7 @@ public final class EngineCoreInstaller {
             // If present, the generic plugin contract must name a native library in this exact inventory.
             // Legacy Core packages without oaginCorePlugin continue to use their existing APK adapters.
             CorePluginDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest, packaged);
+            CoreCatalogDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest);
             Map<String, File> libraryFiles = findLibraries(payload, packaged);
             Map<String, String> verifiedHashes = new LinkedHashMap<>();
             for (int i = 0; i < packaged.length(); i++) {
