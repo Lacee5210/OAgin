@@ -55,9 +55,12 @@ public final class YamagiActivity extends SDLActivity {
                 if (name == null || !expected.remove(name)) {
                     throw new IOException("Yamagi Core load order contains an unknown or duplicate library.");
                 }
-                File library = new File(directory, name).getCanonicalFile();
-                if (Files.isSymbolicLink(library.toPath())
-                        || !directory.equals(library.getParentFile())
+                File libraryCandidate = new File(directory, name);
+                if (Files.isSymbolicLink(libraryCandidate.toPath())) {
+                    throw new IOException("Yamagi Core libraries cannot be symbolic links.");
+                }
+                File library = libraryCandidate.getCanonicalFile();
+                if (!directory.equals(library.getParentFile())
                         || !library.isFile() || !library.canRead()) {
                     throw new IOException("Yamagi Core library is missing or outside its verified directory: " + name);
                 }
