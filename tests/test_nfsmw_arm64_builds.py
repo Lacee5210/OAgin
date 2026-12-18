@@ -94,9 +94,66 @@ class NfsmwBuildContractTests(unittest.TestCase):
         sys.path.insert(0, str(SCRIPTS))
         import verify_nfsmw_arm64_bundle as verifier
         self.assertIn("libSDL3.so", verifier.REQUIRED["xbox"])
-        self.assertIn("libnfsmw_android.so", verifier.REQUIRED["pc"])
+        self.assertIn("libnfsmw_pc_oagin_plugin.so", verifier.REQUIRED["pc"])
+        self.assertNotIn("libnfsmw_android.so", verifier.REQUIRED["pc"])
         self.assertNotIn("libmain.so", verifier.REQUIRED["pc"])
         self.assertIn('"privateInputDigestsAndPins": inputs', self.read("scripts/verify_nfsmw_arm64_bundle.py"))
+
+    def test_pc_builder_uses_the_oagin_core_host_target(self):
+        pc = self.read("scripts/build_nfsmw_pc_android_arm64.sh")
+        patcher = self.read("scripts/patch_nfsmw_pc_oagin_core.py")
+        self.assertIn("patch_nfsmw_pc_oagin_core.py", pc)
+        self.assertIn("--target nfsmw_pc_oagin_plugin", pc)
+        self.assertIn("OAGIN_CORE_SDK_INCLUDE", pc)
+        self.assertIn("OAGIN_CORE_PLUGIN_SOURCE", pc)
+        self.assertIn("libnfsmw_pc_oagin_plugin.so", pc)
+        self.assertIn("oagin-nfsmw-pc-runtime.json", pc)
+        self.assertIn("oagin-plugin-source.sha256", pc)
+        self.assertIn("OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN", patcher)
+        self.assertIn("add_library(nfsmw_pc_oagin_plugin SHARED", patcher)
+        self.assertIn("target_link_libraries(nfsmw_pc_oagin_plugin", patcher)
+        self.assertNotIn("-uANativeActivity_onCreate", patcher)
+
+    def test_pc_manifest_contains_the_core_installer_contract(self):
+        verifier = self.read("scripts/verify_nfsmw_arm64_bundle.py")
+        self.assertIn('"nativeBuildAbi": "arm64-v8a"', verifier)
+        self.assertIn('"commercialGameDataBundled": False', verifier)
+        self.assertIn('"nativeLibrariesPackaged": packaged_names', verifier)
+        self.assertIn('"nativeLibrarySha256": {item["name"]: item["sha256"] for item in libs}', verifier)
+        self.assertIn('"entrypointLibrary": "libnfsmw_pc_oagin_plugin.so"', verifier)
+        self.assertIn('"id": "nfsmw-pc"', verifier)
+        self.assertIn('"stageDirectories": [', verifier)
+        self.assertIn('"Speed.exe"', verifier)
+        self.assertIn('"d3dx9_26.dll"', verifier)
+
+    def test_pc_core_input_and_touch_contract_is_separate_from_xbox(self):
+        plugin = self.read("core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp")
+        activity = self.read("app/src/main/java/com/oagin/app/cores/CorePluginActivity.java")
+        overlay = self.read("app/src/main/java/com/oagin/app/cores/NfsmwPcTouchOverlayView.java")
+        self.assertIn('constexpr char kEngineId[] = "nfsmw-pc"', plugin)
+        self.assertIn('findChildCaseInsensitive(root, "Speed.exe")', plugin)
+        self.assertIn('findChildCaseInsensitive(root, "d3dx9_26.dll")', plugin)
+        self.assertIn('lowerAscii(it->path().extension().string()) == ".abk"', plugin)
+        self.assertIn("instance.padAxes = {event->axis_x, event->axis_y, event->axis_z, event->axis_rz, 0.f, 0.f}", plugin)
+        self.assertIn('if ("nfsmw-pc".equals(engineId))', activity)
+        self.assertIn('button(canvas, width * 0.965f', overlay)
+        self.assertIn("setClickable(false)", overlay)
+
+    def test_pc_cmake_patch_is_idempotent(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import patch_nfsmw_pc_oagin_core as patcher
+        with tempfile.TemporaryDirectory() as temp:
+            cmake = Path(temp) / "CMakeLists.txt"
+            cmake.write_text("cmake_minimum_required(VERSION 3.22)\\nadd_library(nfs_guest OBJECT guest.c)\\n",
+                             encoding="utf-8")
+            self.assertTrue(patcher.patch(cmake))
+            first = cmake.read_text(encoding="utf-8")
+            self.assertFalse(patcher.patch(cmake))
+            second = cmake.read_text(encoding="utf-8")
+            self.assertEqual(first, second)
+            self.assertEqual(second.count("OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN"), 1)
+            self.assertIn('${OAGIN_CORE_PLUGIN_SOURCE}', second)
+            self.assertIn('$<TARGET_OBJECTS:nfs_guest>', second)
 
     def test_dispatcher_invokes_exactly_one_nfsmw_builder(self):
         dispatcher = self.read("scripts/build_one_android_arm64.sh")
