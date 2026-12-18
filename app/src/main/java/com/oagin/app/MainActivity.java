@@ -586,7 +586,9 @@ public class MainActivity extends Activity {
             try {
                 PackageInstaller.SessionParams params =
                         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                params.setAppPackageName(getPackageName());
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    params.setAppPackageName(getPackageName());
+                }
                 params.setSize(downloadedAppUpdate.length());
                 sessionId = installer.createSession(params);
                 PackageInstaller.Session session = installer.openSession(sessionId);
