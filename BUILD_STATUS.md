@@ -753,3 +753,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Q2REPRO Core remains a separate public Core Store prerelease: [oagin-engine-q2repro-50375427361](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-50375427361). Its four native libraries are not embedded in this APK. The application installs/verifies them from the Core Store and stages only the user's original `baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not requested.
 - The classic Yamagi Core and other engine versions remain unchanged.
 - **Physical-device gameplay is still unverified.** Install the APK, install/update Q2REPRO from CORES, and test launch, GLES3, audio, touch/controller input, pause/resume and save/load on the target device before describing gameplay as confirmed.
+
+
+## 2026-12-18 — Fix Quake II Enhanced details-screen PLAY dispatch (OAgin 0.5.77)
+
+- Reviewed the supplied device screenshots. They showed the Q2REPRO Core installed/verified and the Quake II Enhanced pak0 signature detected; pressing PLAY showed `Direct launch is not implemented for this engine yet.`
+- Traced the message to `MainActivity.launchGameFromDetails()`. The MODS screen already invoked `launchQ2ReproProfile()`, but the game-details dispatcher did not contain a `Q2ReproRuntimeAdapter` branch and therefore fell through to the generic unimplemented-engine toast.
+- Added the missing dispatch branch so the details-screen PLAY button calls the existing fail-closed `launchQ2ReproProfile(game.id, profileId)` path. That method rechecks the installed Core/profile, verifies the detected source file is the Enhanced `baseq2/pak0.pak`, stages only that file privately, and starts the isolated Q2REPRO Activity.
+- Added a regression test that checks the Q2REPRO dispatch branch is present before the generic Core Host fallback and that it invokes the existing single-PAK launcher.
+- Bumped the Android app to versionName 0.5.77 / versionCode 85 because 0.5.76 is already published; do not overwrite the published APK.
+- This is Java/UI dispatch and app packaging only. Reuse the public Q2REPRO Core Release and all existing engine artifacts. Do not select any engine build; no native engine is rebuilt. Physical-device launch, GLES3, audio, input and gameplay remain to be verified after installing the new APK.

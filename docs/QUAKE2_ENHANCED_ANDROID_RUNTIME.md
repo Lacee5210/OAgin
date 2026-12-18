@@ -120,3 +120,12 @@ After installation, OAgin should report Q2REPRO ready only when the installed Co
 ### Core Store publisher environment correction
 
 The artifact-only publication job must export the same Android SDK root used to find the pinned NDK as both `ANDROID_HOME` and `ANDROID_SDK_ROOT` before invoking Gradle. This is a Java host/app compile dependency only; it does not rebuild the Q2REPRO native engine.
+
+
+## OAgin 0.5.77 — Quake II Enhanced details-screen PLAY dispatch — 2026-12-18
+
+The target-device screenshot showed the Q2REPRO Core installed and verified and the Enhanced pak0 signature detected, but pressing PLAY on the game-details dialog produced "Direct launch is not implemented for this engine yet." The Core loader and dedicated launch routine were already present. The defect was the central `launchGameFromDetails()` dispatch: it handled the other legacy adapters and the generic Core Host plugin, but omitted `Q2ReproRuntimeAdapter`.
+
+The dispatcher now routes Q2REPRO to `launchQ2ReproProfile(game.id, profileId)`, the same fail-closed staging/launch path already used by the MODS profile button. That path validates the Enhanced profile and installed Core, confirms the indexed source is `baseq2/pak0.pak`, stages only that file into the app-private `game-incoming/baseq2/` directory, then hands off to the isolated `:q2repro` SDL3 Activity. Classic Yamagi and its separate three-PAK profile are unchanged.
+
+A regression test asserts that the game-details PLAY dispatcher contains this Q2REPRO branch before the generic Core Host fallback and that the branch targets the existing single-PAK launcher. App version is bumped to 0.5.77 / versionCode 85. This is an application-only correction: the already published Q2REPRO Core is reused and no native engine is rebuilt. Native gameplay still requires a successful launch test on the target device.

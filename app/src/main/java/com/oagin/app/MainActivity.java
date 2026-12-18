@@ -4540,6 +4540,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof Ioquake3RuntimeAdapter) launchIoquake3Profile(game.id, profileId);
         else if (engine instanceof Dhewm3RuntimeAdapter) launchDhewm3Profile(game.id, profileId);
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
+        else if (engine instanceof Q2ReproRuntimeAdapter) launchQ2ReproProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
         else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);

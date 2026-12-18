@@ -291,6 +291,28 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("EngineCoreInstaller.readInstalled", status)
         self.assertIn("com.oagin.q2repro.Q2ReproActivity", status)
 
+    def test_quake2_enhanced_details_play_routes_to_q2repro_profile_launcher(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        dispatch = main.split("private void launchGameFromDetails", 1)[1].split(
+            "private void showGameDetails", 1
+        )[0]
+        q2repro_route = (
+            "else if (engine instanceof Q2ReproRuntimeAdapter) "
+            "launchQ2ReproProfile(game.id, profileId);"
+        )
+        self.assertIn(q2repro_route, dispatch)
+        self.assertLess(
+            dispatch.index(q2repro_route),
+            dispatch.index("else if (engine instanceof CorePluginEngineAdapter)"),
+        )
+
+        launcher = main.split("private void launchQ2ReproProfile", 1)[1].split(
+            "private void launchXash3dProfile", 1
+        )[0]
+        self.assertIn("Q2REPRO_LAUNCH_PREFLIGHT_START", launcher)
+        self.assertIn('new java.io.File(incoming, "baseq2/pak0.pak")', launcher)
+        self.assertIn('new EngineLaunchRequest("q2repro", game.id, incoming', launcher)
+
     def test_q2repro_core_store_publisher_reuses_verified_artifact_without_native_rebuild(self):
         workflow = self.read(".github/workflows/publish-q2repro-core.yml")
         self.assertIn("actions/download-artifact@v4", workflow)
