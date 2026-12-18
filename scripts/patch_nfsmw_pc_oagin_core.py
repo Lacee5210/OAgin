@@ -20,6 +20,9 @@ def patch(cmake_path: Path) -> bool:
             "add_library(nfsmw_pc_oagin_plugin SHARED",
             "OAGIN_CORE_PLUGIN_SOURCE",
             "oagin/core_plugin_api_v1.h",
+            "vulkan_driver.cpp",
+            "NFS_CUSTOM_DRIVERS",
+            "adrenotools",
         )
         missing = [item for item in required if item not in source]
         if missing:
