@@ -126,6 +126,21 @@ std::string jsonStringField(const char* json, const std::string& key) {
     throw std::runtime_error("Unterminated Core launch JSON string: " + key + ".");
 }
 
+uint64_t parseNetworkIdentity(const std::string& value) {
+    if (value.size() != 16) {
+        throw std::runtime_error("Need for Speed network identity must be 16 hexadecimal characters.");
+    }
+    uint64_t result = 0;
+    for (unsigned char c : value) {
+        result <<= 4;
+        if (c >= '0' && c <= '9') result |= static_cast<uint64_t>(c - '0');
+        else if (c >= 'a' && c <= 'f') result |= static_cast<uint64_t>(c - 'a' + 10);
+        else throw std::runtime_error("Need for Speed network identity contains invalid hexadecimal data.");
+    }
+    if (result == 0) throw std::runtime_error("Need for Speed network identity must not be zero.");
+    return result;
+}
+
 std::string lowerAscii(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -654,6 +669,7 @@ int32_t createPlugin(const OAginCoreHostServicesV1* host, const char* launchJson
         instance->host = *host;
         instance->gameRoot = files.root;
         instance->executable = files.executable;
+        setGuestNetworkIdentity(parseNetworkIdentity(jsonStringField(launchJson, "networkIdentity")));
         const std::string cache = jsonStringField(launchJson, "cacheDirectory");
         writeAdapterCache(fs::path(cache));
         setGuestWidescreen(true);
