@@ -147,6 +147,8 @@ payload/
   oagin-example-runtime.json
 ```
 
+Private/local Core archives can also be installed from a user-selected file with OAgin's `EngineCoreInstaller.installLocalArchive`. This path performs the same manifest, native inventory, per-library SHA-256, ELF64/AArch64, 16 KB load-segment and dependency-order checks, then activates the Core transactionally in app-private storage. It does not create a GitHub Release or upload the archive. Use this route for game-derived or otherwise private native builds whose outputs are not eligible for public redistribution.
+
 The archive is published under the established immutable tag/name format:
 
 - Tag: `oagin-engine-example-<build-number>`
