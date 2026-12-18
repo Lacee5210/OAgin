@@ -1,4 +1,22 @@
-## 2026-12-18 — Outlast Linux Core integrated against the current 0.5.74 source
+## FINAL — OAgin 0.5.75 Outlast Linux Core integration released
+
+- Stable release **v0.5.75** was published on 2026-12-18 at 10:49:18 UTC, as a non-draft, non-prerelease GitHub Release and verified as the repository's **latest** release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.75
+- APK: `OAgin-v0.5.75-Android-ARM64-debug.apk` — 216,480,233 bytes.
+- APK SHA-256: `bf877367b115d74349fad136dee446ce34f0250e6f041dedcdafbdab0e58effe`.
+- Checksum sidecar: `OAgin-v0.5.75-Android-ARM64-debug.apk.sha256` (104 bytes). GitHub reports both release assets as `uploaded`.
+- App version: `versionCode 83`, `versionName 0.5.75`.
+- Mainline source commit packaged: `eeb18699d0501f50d56cf75fe9061483eb527248`. The package workflow [#50277143510](https://github.com/Lacee5210/OAgin/actions/runs/50277143510) completed with `success`.
+- Outlast application integration is included: isolated non-exported SDL Activity, JNI host, runtime adapter, Core loader, catalogue/Engine Registry entry, game-folder provisioning, Windows/Linux platform diagnostics, bounded Linux game-data validation and APK license assets.
+- The separately downloadable Outlast ARM64 native Core remains [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). The application APK contains the Java/SDL host and adapter; it does not embed the Outlast native Core libraries or proprietary GOG game data.
+- The package workflow reused the twelve previously successful engine build artefacts. It passed the full thirteen-engine native-library matrix, SHA-256 inventory, dependency closure and 16 KB ELF/ZIP alignment checks. **No engine-native build was started by this application release.**
+- Clean-source regression in the package workflow passed **463 Python tests**. Mainline regression workflow [#50276126146](https://github.com/Lacee5210/OAgin/actions/runs/50276126146) and integration PR regression [#50275600823](https://github.com/Lacee5210/OAgin/actions/runs/50275600823) also completed successfully; Android JVM tests, Java/Kotlin compilation and shell syntax checks passed.
+- The sparse-checkout omission of the repository-root `licenses/` folder was corrected in the package workflow before the successful run. Both original license notices and APK asset copies are now included in the tested source tree.
+- **Physical-device state:** `androidDeviceSmokeTested=false`. A successful APK build does not prove Outlast gameplay on the target device. First launch, GLES rendering, audio, touch/controller input, pause/resume and save/load still require a real-device test with a complete GOG Linux installation.
+- Required Outlast data: `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/`. A Windows-only `Binaries/Win32/OLGame.exe` / `Binaries/Win64/OLGame.exe` installation is not compatible with this Linux Core; renaming the EXE does not convert it.
+
+---
+
+## Historical integration notes — Outlast Linux Core (superseded by final release status above)
 
 - Created clean integration branch `integration/outlast-linux-core-0.5.75` from the exact 0.5.74 mainline head. This avoids merging the stale, diverged Outlast draft branch and preserves the in-app APK updater and dynamic Core catalogue changes.
 - Reused the separately published native Outlast Core [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). The successful Outlast-only native run is [50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977); no other engine was rebuilt.
