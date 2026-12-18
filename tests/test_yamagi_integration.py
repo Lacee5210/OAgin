@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
 import subprocess
 import sys
+import tarfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -146,6 +148,37 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("make_latest: false", workflow)
         self.assertNotIn("build_yamagi_android_arm64.sh", workflow)
         self.assertNotIn("cmake --build", workflow)
+
+    def test_yamagi_core_archive_uses_strict_android_compatible_ustar(self):
+        packager_path = ROOT / "scripts/package_yamagi_core.py"
+        spec = importlib.util.spec_from_file_location("yamagi_core_packager_fixture", packager_path)
+        self.assertIsNotNone(spec)
+        packager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packager)
+        with __import__("tempfile").TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            native = root / "arm64-v8a"
+            native.mkdir()
+            (native / "libyquake2.so").write_bytes(b"native")
+            manifest = root / "oagin-yamagi-runtime.json"
+            manifest.write_text("{}", encoding="utf-8")
+            licenses = root / "licenses"
+            licenses.mkdir()
+            (licenses / "YAMAGI-LICENSE").write_text("GPL-2.0", encoding="utf-8")
+            archive_path = root / "core.tar.gz"
+            packager.write_core_archive(archive_path, [
+                (native, "yamagi-runtime/src/main/jniLibs/arm64-v8a"),
+                (manifest, "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"),
+                (licenses, "yamagi-runtime/src/main/assets/yamagi/licenses"),
+            ])
+            with tarfile.open(archive_path, "r:gz") as archive:
+                members = archive.getmembers()
+            self.assertTrue(members)
+            for member in members:
+                self.assertFalse(member.pax_headers, member.name)
+                self.assertTrue(member.isfile() or member.isdir(), member.name)
+                self.assertNotIn(".", member.name.rstrip("/").split("/"))
+                self.assertNotIn("..", member.name.rstrip("/").split("/"))
 
     def test_native_verifier_requires_aarch64_16k_elf_and_exports(self):
         verifier = self.read("tools/verify_yamagi_native.py")
