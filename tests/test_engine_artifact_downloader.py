@@ -263,5 +263,61 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
                     "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
                 )
 
+
+    def test_extract_yamagi_release_ignores_only_its_two_pinned_license_notices(self) -> None:
+        import io
+        import tarfile
+        import tempfile
+
+        native_dir = "yamagi-runtime/src/main/jniLibs/arm64-v8a"
+        manifest_name = "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"
+        license_names = (
+            "yamagi-runtime/src/main/assets/yamagi/licenses/YAMAGI-LICENSE",
+            "yamagi-runtime/src/main/assets/yamagi/licenses/SDL2-LICENSE.txt",
+        )
+        native_names = ("libYQ2S.so", "libyquake2.so", "libref_gles3.so", "libgame.so")
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w:gz") as archive:
+            for name in native_names:
+                member = tarfile.TarInfo(native_dir + "/" + name)
+                member.size = 6
+                archive.addfile(member, io.BytesIO(b"native"))
+            manifest = tarfile.TarInfo(manifest_name)
+            manifest.size = 2
+            archive.addfile(manifest, io.BytesIO(b"{}"))
+            for name in license_names:
+                notice = tarfile.TarInfo(name)
+                notice.size = 7
+                archive.addfile(notice, io.BytesIO(b"license"))
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            count = extract_tar(archive_bytes.getvalue(), root, native_dir, manifest_name)
+            self.assertEqual(4, count)
+            for name in native_names:
+                self.assertEqual(b"native", (root / native_dir / name).read_bytes())
+            self.assertEqual(b"{}", (root / manifest_name).read_bytes())
+            for name in license_names:
+                self.assertFalse((root / name).exists())
+
+    def test_extract_yamagi_release_still_rejects_unexpected_license_or_asset_files(self) -> None:
+        import io
+        import tarfile
+        import tempfile
+
+        native_dir = ENGINES["yamagi"][0]
+        manifest_name = ENGINES["yamagi"][1]
+        unexpected = "yamagi-runtime/src/main/assets/yamagi/licenses/THIRD-PARTY.txt"
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w:gz") as archive:
+            member = tarfile.TarInfo(unexpected)
+            member.size = 7
+            archive.addfile(member, io.BytesIO(b"license"))
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(SystemExit):
+                extract_tar(archive_bytes.getvalue(), pathlib.Path(temporary), native_dir, manifest_name)
+
+
 if __name__ == "__main__":
     unittest.main()
