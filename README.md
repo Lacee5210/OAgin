@@ -29,6 +29,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **RBDoom3BFG** — DOOM 3 BFG Edition (separate BFG `.resources` data format).
 - **Yamagi Quake II** — Quake II and its supported mission packs.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
+- **Outlast (Linux port)** — the separately downloadable ARM64 Lazy JIT Core runs the user's Linux x86-64 GOG installation. Windows-only `OLGame.exe` files are not compatible with this Core.
 
 DOOM 3 BFG uses a separately downloadable ARM64 Engine Core from the CORES tab. The base APK contains only its isolated Activity/JNI host and touch-control integration; the BFG engine libraries and native provenance manifest are not bundled in the APK. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from Core packaging.
 
