@@ -66,8 +66,9 @@ git -C "$SOURCE" submodule update --init --recursive
 git -C "$SOURCE" submodule status --recursive
 
 # Meson downloads the exact SDL3 3.4.14 source archive from q2repro's pinned wrap.
-python3 -m mesonbuild.mesonmain subprojects download sdl3 --sourcedir "$SOURCE"
 SDL_SOURCE="$SOURCE/subprojects/SDL3-$SDL3_VERSION"
+rm -rf "$SDL_SOURCE"
+python3 -m mesonbuild.mesonmain subprojects download sdl3 --sourcedir "$SOURCE"
 [[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
 printf '%s  %s\n' "$SDL3_SHA256" "$SOURCE/subprojects/packagecache/SDL3-$SDL3_VERSION.tar.gz" | sha256sum --check --strict
 
@@ -129,8 +130,7 @@ python3 -m mesonbuild.mesonmain setup "$BUILD" "$SOURCE" \
   -Dsave-games=true \
   -Dtests=false \
   -Ddebug=false \
-  -Dzlib:force-sse2=false \
-  -Dwrap_mode=forcefallback
+  -Dzlib-ng:force-sse2=false
 
 # Only the Android client and the upstream rerelease game DLL are compiled.
 python3 -m mesonbuild.mesonmain compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
@@ -177,7 +177,17 @@ python3 "$ROOT/tools/verify_q2repro_native.py" \
   --nm "$NM" \
   --report "$WORK/native-verification.json"
 
+BUILD_NUMBER="${GITHUB_RUN_ID:-$(date +%s)}"
+[[ "$BUILD_NUMBER" =~ ^[0-9]{5,20}$ ]] || fail "Core build number must be a numeric Actions run ID."
+OUTPUT="$WORK/core-release"
+python3 "$ROOT/scripts/package_q2repro_core.py" \
+  --native-dir "$STAGE" \
+  --upstream-dir "$SOURCE" \
+  --build-number "$BUILD_NUMBER" \
+  --output-dir "$OUTPUT"
+
 echo "PASS: Q2REPRO Android ARM64 native build completed in isolation."
+echo "Core package: $OUTPUT/OAgin-ARM64-q2repro-$BUILD_NUMBER.tar.gz"
 echo "Source: $UPSTREAM_COMMIT"
 echo "SDL3: $SDL3_VERSION ($SDL3_SHA256)"
 echo "NDK: $NDK_VERSION / API $API / $ABI"
