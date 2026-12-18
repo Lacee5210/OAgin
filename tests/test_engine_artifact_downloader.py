@@ -17,6 +17,7 @@ from download_engine_release_artifact import (
     clear_native_output,
     extract_tar,
     request_bytes,
+    restore_engine_artifact,
 )
 
 
@@ -55,6 +56,36 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
         self.assertEqual("application/vnd.github+json", redirected_headers["accept"])
         self.assertEqual("OAgin-engine-artifact-downloader", redirected_headers["user-agent"])
 
+
+    def test_prefer_actions_artifact_skips_existing_release_assets(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch("download_engine_release_artifact.Path.cwd", return_value=Path(temporary)), \
+                 patch("download_engine_release_artifact.download_release", return_value=b"old-release") as release, \
+                 patch("download_engine_release_artifact.download_actions_artifact", return_value=b"native-actions-zip") as actions, \
+                 patch("download_engine_release_artifact.clear_native_output") as clear, \
+                 patch("download_engine_release_artifact.extract_actions_zip", return_value=4) as extract, \
+                 patch("download_engine_release_artifact.verify_restored") as verify:
+                restore_engine_artifact(
+                    "Lacee5210/OAgin",
+                    "yamagi",
+                    48358104203,
+                    "test-token",
+                    prefer_actions_artifact=True,
+                )
+
+        release.assert_not_called()
+        actions.assert_called_once_with("Lacee5210/OAgin", "yamagi", 48358104203, "test-token")
+        clear.assert_called_once()
+        extract.assert_called_once_with(
+            b"native-actions-zip",
+            Path(temporary),
+            ENGINES["yamagi"][0],
+            ENGINES["yamagi"][1],
+        )
+        verify.assert_called_once_with(Path(temporary), ENGINES["yamagi"][0], ENGINES["yamagi"][1], 4)
     def test_native_restore_clears_stale_prebuilt_libraries_before_extracting_authoritative_asset(self) -> None:
         import tempfile
 
