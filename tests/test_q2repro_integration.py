@@ -45,6 +45,8 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("pkg-config --modversion sdl3", build)
         self.assertNotIn('subprojects download sdl3', build)
         self.assertIn("method: 'pkg-config'", prepare)
+        self.assertIn("--wrap-mode=default", build)
+        self.assertNotIn("--wrap-mode=forcefallback", build)
         self.assertNotIn("build_yamagi_android_arm64.sh", build)
         self.assertNotIn("build_quake4_android_arm64.sh", build)
 
