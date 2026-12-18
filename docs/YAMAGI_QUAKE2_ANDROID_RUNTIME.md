@@ -68,6 +68,16 @@ bash tools/build_yamagi_android_arm64.sh
 
 The builder configures API 29 / `arm64-v8a`, GLES3 and flexible 16 KB pages. It refuses missing toolchains, and does not copy or mark native libraries complete until the verifier accepts the staged output. The verifier checks exact inventory, ELF64/little-endian/AArch64 `ET_DYN`, 16 KB-multiple `PT_LOAD` alignments, SONAMEs, required exported symbols, allowed `DT_NEEDED` dependencies and the SDL alias dependency. It then calculates each library SHA-256 and only then updates the provenance manifest.
 
+## Core archive compatibility fix — 2026-12-18
+
+The target-device log showed that the original Core Release was rejected by the strict Android TAR extractor before the Yamagi Activity started:
+
+`ENGINE_CORE_INSTALL_FAILED engineId=yamagi message=Core archive contains a path traversal entry.`
+
+The packager used Python `tarfile.PAX_FORMAT`. Filesystem timestamps can cause that format to prepend a PAX extended header named `././@PaxHeader`; the Android extractor correctly rejects the literal `.` path component and intentionally does not support PAX/GNU extension records. This was an archive-format incompatibility, not a Quake II renderer or game-data failure.
+
+The packager now emits POSIX USTAR only, clears filesystem PAX metadata, restricts entries to regular files and directories, and reopens the finished archive to verify that every member is traversal-free and has no PAX headers or unsupported types. A regression test creates a representative Core archive and checks the same constraints. The already verified ARM64 native libraries are reused; this packaging fix does not invoke the Yamagi native build.
+
 ## Standalone Engine Core distribution
 
 The Yamagi native runtime is distributed separately from the base APK, using the existing OAgin Core Store contract:
