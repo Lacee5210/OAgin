@@ -602,3 +602,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The patcher now migrates an already-patched self-hosted CMake cache that has the older ABI v1 plugin block but lacks DXVK alignment settings; it does not regenerate guest code or rebuild any other engine.
 - Extended the NFS ARM64 regression test to verify real newline insertion (not a literal backslash-n), the distinct DXVK marker, both linker flags and migration/idempotence of an older CMake cache.
 - **Validation pending:** the self-hosted GitHub Actions runner remains stuck on an earlier workflow in `in_progress`; no green CI result is claimed for this patch. The private NFS PC native build remains blocked by the missing owner-supplied x86 `d3dx9_26.dll` and at least one `SOUND/**/*.abk` bank. No native compilation or device gameplay is claimed.
+
+
+## 2026-12-18 — NFS PC staging and private-Core visibility
+
+- Corrected ABI v1 game staging to look up the primary/base data entries in the case-insensitive staged allow-list and then reopen them through their actual staged `FileEntry.relativePath`. The app no longer assumes the Windows source executable casing matches the manifest casing on Android's case-sensitive filesystem.
+- The CORES screen now lists installed archives with `repository=local-file` in a distinct **INSTALLED PRIVATE CORES** section, showing the local build number and whether Core Host ABI v1 registration succeeded after app restart. Private builds remain separate from public GitHub Release results.
+- Added regression checks for case-preserved staging and persistent private Core visibility; updated the NFS PC build guide.
+- **Validation status unchanged:** repository changes are committed, but the latest self-hosted Actions job is still `in_progress` without completed test steps, and the next run is queued. No green CI result, private native build or physical Android gameplay is claimed.
