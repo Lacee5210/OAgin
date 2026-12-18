@@ -76,6 +76,8 @@ The launcher does not use a primary-file signature as proof that the installatio
 
 The Windows PE executable in `Binaries/Win32` or `Binaries/Win64` is reported as a platform mismatch and never satisfies the Linux runtime signature. The inspector does not modify or convert user files.
 
+The application package includes the Outlast Android port MIT notice and SDL2 zlib notice in `app/src/main/assets/licenses/`; the independent native Core archive also retains the corresponding notices.
+
 ## Current limitations and validation gates
 
 - External mods are disabled until the Linux port's mod search paths are verified.
