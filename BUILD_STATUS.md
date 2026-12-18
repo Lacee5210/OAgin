@@ -672,3 +672,16 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The earlier #59 run [#50373481533](https://github.com/Lacee5210/OAgin/actions/runs/50373481533) was cancelled by the serialized workflow; #60 is the actual native compile failure described above. A new Q2REPRO-only workflow must verify the fix, ELF checks and USTAR packaging before Core publication.
 - No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt or modified. No Core Release or device playability claim is made.
 - Post-commit source verification caught an escaping error in the new synthetic Meson test fixture before the Python gate ran: it wrote literal backslash-n text instead of real Meson line breaks. Corrected the fixture to use Python newline escapes and preserved the production Meson patch unchanged; the correction is included in the next Q2REPRO-only run.
+
+## FINAL — Q2REPRO Quake II Enhanced ARM64 Core compiled and verified (2026-12-18)
+
+- The dedicated Q2REPRO-only GitHub Actions workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361) completed with **success** on branch `integrate/quake2-enhanced-q2repro`, commit `77720ce7a0e35c2cd148cce2c897bc1046b8f626`. Every job step passed.
+- The workflow passed the pinned SDK/NDK bootstrap, all **14** focused Python regression tests, Gradle Java compilation for `:q2repro-runtime` and `:app`, native build, ELF verifier, USTAR packager and artifact upload.
+- Ninja completed **367/367** build tasks. It linked the Q2REPRO client and pinned rerelease game module; desktop-only `q2reproded` and classic desktop game targets remained excluded.
+- Native target: `arm64-v8a`, Android API 29, NDK `28.2.13676358`, SDL3 3.4.14, GLES3. The verifier reported `passed=true`, ELF64, AArch64, ET_DYN, 16 KB PT_LOAD alignment, SONAME, DT_NEEDED and SDL_main checks.
+- Verified private library inventory: `libOQ2Cxx.so`, `libOQ2SDL3.so`, `libq2repro.so`, `libOQ2Game.so`.
+- Packaged Core: `OAgin-ARM64-q2repro-50375427361.tar.gz`; **2,791,880 bytes**; SHA-256 `01b009037a1aa9a8f1b1b652d72592e67ae6c576aa0e47143b722ca0a0a3954a`.
+- Uploaded the Core archive and its `.sha256` sidecar as Actions artifact `OAgin-ARM64-q2repro-50375427361`, ID `17261751925`, 2,773,455 bytes, 30-day retention. Artifact ZIP SHA-256: `6c61309963cdfc1de4f817f5ca5d901d7f2f8db0d11f1431b757c11ff8cc0e50`.
+- Proprietary Quake II Enhanced game data is not included. The app continues to require only the user-supplied `baseq2/pak0.pak`; classic `pak1.pak` and `pak2.pak` are not required.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. The classic Yamagi Core remains unchanged.
+- **Not yet released as latest stable and not device-verified.** A separate OAgin APK/Core Store integration verification and physical-device tests (installation, process start, title screen, GLES3, audio, touch/controller input, pause/resume and save/load) remain outstanding.

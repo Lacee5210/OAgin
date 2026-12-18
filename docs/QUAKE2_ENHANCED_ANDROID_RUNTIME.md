@@ -70,13 +70,13 @@ The focused Python tests cover the source pins, Android hooks, CMake-built SDL3 
 
 ## Remaining release gates
 
-- The latest Q2REPRO native build and Core packager workflow must complete successfully.
-- Android Java compilation, app compile, manifest merging and source regression checks must pass.
-- A separately packaged OAgin APK must be verified without embedding Q2REPRO Core libraries.
+- The Q2REPRO ARM64 native build, native ELF verifier and strict USTAR Core packager **passed** in workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361). Its Core archive and SHA-256 sidecar are available as a 30-day Actions artifact.
+- The focused Q2REPRO Python regression suite passed all 14 tests, and Gradle compilation passed for both `:q2repro-runtime` and `:app` in the same workflow.
+- A separately assembled OAgin APK must still be verified to ensure it does not embed the Q2REPRO Core libraries.
 - On the HONOR Android device, test Core installation, isolated process start, title screen, GLES3 rendering, audio, touch input, save/load, suspend/resume and process recreation.
 - Only after those tests pass may the Q2REPRO Core be marked playable or published as the latest stable Core.
 
-Until then, the classic Yamagi Core must not be represented as compatible with Quake II Enhanced, and Q2REPRO must remain an unverified development integration.
+The current state is a **verified native Core build artifact**, not yet a device-verified game integration. The classic Yamagi Core must remain separate and must not be represented as compatible with Quake II Enhanced.
 
 
 ## Android NDK compile fix — bionic directory entry mode mapping
@@ -89,4 +89,20 @@ The first full ARM64 Q2REPRO build reached native compilation and compiled 290+ 
 The Q2REPRO-only ARM64 build after the bionic `DTTOIF` fix successfully compiled `src/unix/system.c`, then stopped in pinned upstream `src/server/entities.c:781`. The Android cross-build correctly passes `-Dmvd-client=false`, but upstream Meson only emits `USE_MVD_CLIENT` into generated `config.h` inside the enabled-only branch. `entities.c` also references this flag in a normal C boolean expression (`!USE_MVD_CLIENT`), where an omitted macro is an undeclared identifier rather than a preprocessor value of zero.
 
 The Android source-preparation step now makes the Meson configuration emit `config.set10('USE_MVD_CLIENT', get_option('mvd-client'))` unconditionally, before the optional MVD source-file block. The disabled Android feature is therefore explicitly `0`; MVD client source files remain excluded. This is applied only to the pinned source tree prepared for the isolated Android Core build. A focused regression checks the generated-config rule and patch idempotence.
+
+
+## Verified ARM64 Core build — workflow #62 (2026-12-18)
+
+The dedicated Q2REPRO workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361) completed successfully for commit `77720ce7a0e35c2cd148cce2c897bc1046b8f626`.
+
+- All workflow steps passed: pinned Android SDK/NDK validation, 14 focused Python regressions, Java compilation for `:q2repro-runtime` and `:app`, the isolated Q2REPRO ARM64 native build, native verification, Core archive packaging and artifact upload.
+- Ninja completed all **367/367** build tasks, including the Q2REPRO client and the pinned rerelease game module. The classic desktop server target and classic desktop game module were excluded.
+- Target: `arm64-v8a`, Android API 29, NDK `28.2.13676358`, SDL3 3.4.14, GLES3.
+- Native verifier result: `passed=true`; all four libraries passed ELF64 / AArch64 / ET_DYN, 16 KB `PT_LOAD` alignment, SONAME, dependency allowlist and exported `SDL_main` checks.
+- Exact native library inventory: `libOQ2Cxx.so`, `libOQ2SDL3.so`, `libq2repro.so`, `libOQ2Game.so`.
+- Core archive: `OAgin-ARM64-q2repro-50375427361.tar.gz`; size **2,791,880 bytes**; SHA-256 `01b009037a1aa9a8f1b1b652d72592e67ae6c576aa0e47143b722ca0a0a3954a`.
+- The archive and checksum sidecar were uploaded as Actions artifact `OAgin-ARM64-q2repro-50375427361`, artifact ID `17261751925` (ZIP size 2,773,455 bytes; 30-day retention).
+- The archive contains native runtime binaries and license notices only; proprietary game data is not bundled. The app launch contract continues to require only the user's `baseq2/pak0.pak` file, not classic `pak1.pak` / `pak2.pak`.
+
+This is a successful native build and package verification, **not** evidence of successful gameplay on the target Android device. The Core is not yet a latest stable Core release; device installation, first launch, rendering, audio and input smoke tests remain mandatory.
 
