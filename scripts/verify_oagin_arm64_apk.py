@@ -23,7 +23,6 @@ MANIFESTS = {
     "QuakeSpasm": "quakespasm-runtime/src/main/assets/quakespasm/oagin-quakespasm-runtime.json",
     "ioquake3": "ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json",
     "dhewm3": "dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json",
-    "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
     "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
 }
@@ -40,6 +39,12 @@ DOOM3BFG_CORE_ONLY_LIBRARIES = {
     "libRBDoom3BFG.so",
     "libq3eloader.so",
 }
+YAMAGI_CORE_ONLY_LIBRARIES = {
+    "libYQ2S.so",
+    "libyquake2.so",
+    "libref_gles3.so",
+    "libgame.so",
+}
 
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -52,7 +57,6 @@ LIBRARY_DIRS = {
     "QuakeSpasm": "quakespasm-runtime/src/main/jniLibs/arm64-v8a",
     "ioquake3": "ioquake3-runtime/src/main/jniLibs/arm64-v8a",
     "dhewm3": "dhewm3-runtime/src/main/jniLibs/arm64-v8a",
-    "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
     "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
     "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
 }
@@ -261,6 +265,29 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: DOOM 3 BFG Activity/JNI/SDL host classes are present in the OAgin namespace; no stale Q3E DEX classes detected.")
 
 
+
+def verify_yamagi_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/yamagi/YamagiActivity;"
+    sdl_activity = "Lcom/oagin/yamagi/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking Yamagi: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking Yamagi: {descriptor}")
+            all_classes[descriptor] = superclass
+    if activity not in all_classes or sdl_activity not in all_classes:
+        fail("APK is missing the Yamagi Activity or its namespaced SDL2 Java host.")
+    if all_classes[activity] != sdl_activity:
+        fail("YamagiActivity does not directly extend the isolated Yamagi SDLActivity.")
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Yamagi SDLActivity does not directly extend android.app.Activity.")
+    print("PASS: Yamagi Java/SDL Activity host remains in the APK while native engine libraries are Core-only.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
@@ -420,6 +447,19 @@ def main() -> int:
         forbidden_bfg_native = {
             "lib/arm64-v8a/" + library for library in DOOM3BFG_CORE_ONLY_LIBRARIES
         }
+        forbidden_yamagi_native = {
+            "lib/arm64-v8a/" + library for library in YAMAGI_CORE_ONLY_LIBRARIES
+        }
+        forbidden_yamagi_payload = sorted(
+            name for name in names
+            if name in forbidden_yamagi_native
+            or name == "assets/yamagi/oagin-yamagi-runtime.json"
+        )
+        if forbidden_yamagi_payload:
+            fail(
+                "Yamagi native libraries and provenance manifest must be supplied by the Engine Core, not the APK: "
+                + ", ".join(forbidden_yamagi_payload[:20])
+            )
         forbidden_bfg_payload = sorted(
             name for name in names
             if name in forbidden_bfg_native or name.startswith("assets/doom3bfg/")
@@ -434,6 +474,7 @@ def main() -> int:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        verify_yamagi_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
         if args.require_doom3bfg or "DOOM 3 BFG (native bundle only)" in manifests:
@@ -478,6 +519,7 @@ def main() -> int:
     print(f"PASS: combined OAgin APK includes {len(expected_files)} declared ARM64 native libraries.")
     print("PASS: Quake 4 redistributable overlay assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: DOOM 3 BFG engine libraries and provenance assets are excluded from the APK and supplied by its installed Core.")
+    print("PASS: Yamagi native libraries and provenance manifest are excluded from the APK and supplied by its installed Core.")
     print("PASS: native library names and attested checksums match the runtime manifests.")
     print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
     return 0
