@@ -1,10 +1,26 @@
 # DOOM 3 BFG Edition — OAgin Android ARM64 validation record
 
+## 2026-12-18 — SDL JNI_OnLoad returns an invalid version in the published Core
+
+The uploaded `oagin.log` is from OAgin on HONOR CRT-NX1 / Android 15 (API 35):
+
+- `FILE_STAGING_COMPLETE files=394 bytes=8107693409` confirms the complete user-provided game-data tree is staged.
+- `BFG_ACTIVITY_CREATED` confirms the dedicated BFG Activity is reached.
+- The first native load fails at `Doom3BfgCoreLoader.load()`: Android reports `Bad JNI version returned from JNI_OnLoad ... libRBDoom3BFG.so: 0`. The next attempt reports `JNI_OnLoad failed on a previous attempt to load`, confirming the failed library load is cached in that process.
+- The path in the exception identifies installed Core build `50082097988`. This is a native JNI contract failure, not a missing `base/` directory, bad .resources file, Core download or staging failure.
+
+The pinned upstream source at commit `413a7b318078286ce5c4f2c4c1923491586999c1` shows `Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c` returning 0 from `JNI_OnLoad(JavaVM *, void *)`. Because OAgin links SDL2 statically into `libRBDoom3BFG.so`, Android invokes this function when the BFG engine library is loaded. Zero is not a valid JNI version.
+
+**Source fix committed:** `scripts/prepare_doom3bfg_source.py` now changes only this pinned BFG SDL callback to return `JNI_VERSION_1_6`; it also rejects an absent or changed patch anchor. `scripts/verify_doom3bfg_source.py` validates the exact JNI_OnLoad body before compilation, and `tests/test_doom3bfg_build.py` adds a regression assertion for the fix.
+
+**Build/validation boundary:** only the DOOM 3 BFG ARM64 native Core is to be rebuilt using NDK `28.2.13676358`. The successful Quake 4, GZDoom and all other per-engine artifacts remain immutable and are not rebuilt. The old Core `50082097988` is known defective. A new successful CI build must publish a new Core release; then the new Core must be installed from CORES and tested on the physical HONOR device. This source diagnosis and CI build are not yet proof that gameplay works. Keep `androidDeviceSmokeTested=false`.
+
+
 ## Scope and current state
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-17 / OAgin 0.5.66 device log):** BFG reaches GLES 3 renderer initialization, but `ambient_lightgrid_IBL` fragment shader linking fails with a float/int arithmetic type mismatch at generated GLSL line 162; native process exits with SIGABRT/status=6. Source analysis identifies a stale `RenderProgs_embedded.h` generated-resource table even though the loose pinned HLSL already contains explicit float casts. The isolated BFG source-preparation fix now regenerates the embedded shader table and verifies its contents/checksum. The corrected native binary and device launch are still pending; `androidDeviceSmokeTested=false`.
+**Status (2026-12-18 / latest device log):** the 0.5.70-era BFG Core fails during `System.load(libRBDoom3BFG.so)` because statically linked SDL2's upstream `JNI_OnLoad()` returns 0. The game files are not the blocker: 394 files / 8,107,693,409 bytes stage successfully and the BFG Activity is created. The source-preparation pipeline now patches SDL `JNI_OnLoad()` to return `JNI_VERSION_1_6`, and the BFG source verifier rejects a regression to 0. The isolated BFG native rebuild and physical-device retest are pending; `androidDeviceSmokeTested=false`. The previous stale embedded-shader correction remains part of the build.
 
 
 ## 2026-12-17 — OAgin 0.5.66 device log: stale embedded GLES shader resources
