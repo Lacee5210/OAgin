@@ -169,7 +169,6 @@ bool isX86Pe32(const fs::path& file) {
 struct GameFiles {
     fs::path root;
     fs::path executable;
-    fs::path server;
     fs::path d3dx;
 };
 
@@ -191,10 +190,6 @@ GameFiles validateGameDirectory(const std::string& suppliedPath) {
     if (image.gcount() != sizeof(mz) || mz[0] != 'M' || mz[1] != 'Z')
         throw std::runtime_error("Speed.exe is not a valid Windows PE image.");
 
-    const fs::path server = findChildCaseInsensitive(root, "server.dll");
-    if (server.empty() || !fs::is_regular_file(server, error) || error || !isX86Pe32(server))
-        throw std::runtime_error("PC game data is incomplete: the x86 PE32 server.dll module is required.");
-
     const fs::path d3dx = findChildCaseInsensitive(root, "d3dx9_26.dll");
     if (d3dx.empty() || !fs::is_regular_file(d3dx, error) || error || !isX86Pe32(d3dx))
         throw std::runtime_error("PC game data is incomplete: the x86 PE32 d3dx9_26.dll is required.");
@@ -214,7 +209,7 @@ GameFiles validateGameDirectory(const std::string& suppliedPath) {
     }
     if (!hasAbk) throw std::runtime_error("PC game data is incomplete: SOUND contains no .abk audio banks.");
 
-    return {root, executable, server, d3dx};
+    return {root, executable, d3dx};
 }
 
 void writeAdapterCache(const fs::path& cacheDirectory) {
