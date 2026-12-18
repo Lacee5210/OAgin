@@ -18,7 +18,7 @@ A Windows OLGame.exe, a Windows-only game directory, a 32-bit Linux executable, 
 - Native build: Android NDK 27.3.13750724.
 - Rust target: aarch64-linux-android, using the matching API-29 NDK linker.
 - Engine entry point: liboutlast.so.
-- SDL2: built from the pinned upstream tree, then namespaced as libOLSL.so.
+- SDL2 2.32.10: fetched from the official libsdl-org/SDL repository at commit 5d249570393f7a37e037abf22cd6012a4cc56a71, then namespaced as libOLSL.so. The Outlast port's source checkout references this SDL tree but does not vendor it; the build fetches this separate pinned dependency and checks the exact upstream version.
 - SDL Java namespace: com.oagin.outlast.sdl.
 - Outlast Activity/JNI namespace: com.oagin.app.engine.outlast.
 - Android process: :outlast.
@@ -69,5 +69,5 @@ The user's source game files remain in their selected folder. The public Core Re
 ## Source and notices
 
 - Android port: https://github.com/zwaetschge/outlast-android, MIT, pinned commit above. The MIT notice is preserved in the Core archive.
-- SDL2 2.32.10: zlib license. Its notice is preserved in the Core archive.
+- SDL2 2.32.10: official source libsdl-org/SDL at commit 5d249570393f7a37e037abf22cd6012a4cc56a71, zlib license. The exact upstream LICENSE.txt is copied into the Core archive.
 - Original Outlast game code and content remain proprietary and are supplied only by the user through the GOG Linux installation.
