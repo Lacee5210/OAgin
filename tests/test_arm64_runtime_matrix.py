@@ -24,16 +24,20 @@ def make_gzdoom_test_dex(
     game = "Lcom/msa/freedoom/Game;"
     sdl = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
     native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
+    yamagi_activity = "Lcom/oagin/yamagi/YamagiActivity;"
+    yamagi_sdl = "Lcom/oagin/yamagi/sdl/SDLActivity;"
     activity = "Landroid/app/Activity;"
     object_class = "Ljava/lang/Object;"
-    type_descriptors = sorted({game, sdl, native, activity, object_class, game_superclass})
+    type_descriptors = sorted({
+        game, sdl, native, yamagi_activity, yamagi_sdl, activity, object_class, game_superclass
+    })
     strings = sorted(set(type_descriptors).union(extra_strings))
     string_index = {value: i for i, value in enumerate(strings)}
     type_index = {value: i for i, value in enumerate(type_descriptors)}
     string_ids_off = 0x70
     type_ids_off = string_ids_off + len(strings) * 4
     class_defs_off = type_ids_off + len(type_descriptors) * 4
-    data_off = class_defs_off + 3 * 32
+    data_off = class_defs_off + 5 * 32
 
     string_data = bytearray()
     string_offsets = []
@@ -51,7 +55,7 @@ def make_gzdoom_test_dex(
     struct.pack_into("<III", dex, 0x20, len(dex), 0x70, 0x12345678)
     struct.pack_into("<II", dex, 0x38, len(strings), string_ids_off)
     struct.pack_into("<II", dex, 0x40, len(type_descriptors), type_ids_off)
-    struct.pack_into("<II", dex, 0x60, 3, class_defs_off)
+    struct.pack_into("<II", dex, 0x60, 5, class_defs_off)
     struct.pack_into("<II", dex, 0x68, len(string_data), data_off)
 
     for i, offset in enumerate(string_offsets):
@@ -63,6 +67,8 @@ def make_gzdoom_test_dex(
         (game, game_superclass),
         (sdl, activity),
         (native, object_class),
+        (yamagi_activity, yamagi_sdl),
+        (yamagi_sdl, activity),
     ), key=lambda item: type_index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
         class_index = type_index[class_name]
@@ -427,7 +433,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertNotIn('org.libsdl.app', native_text)
 
     def _run_combined_apk_verifier_fixture(
-        self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False
+        self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False,
+        bundle_yamagi_library=False, bundle_yamagi_manifest=False,
     ):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
@@ -471,6 +478,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 # Yamagi is a Core-only native payload: retain its verified source
                 # fixture for the manifest hash check, but never place its .so in the APK.
                 if engine != 'Yamagi Quake II':
+                    if engine != 'Yamagi Quake II':
                     apk_entries['lib/arm64-v8a/' + library_name] = library_data
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The verifier checks the actual Game -> relocated SDLActivity
@@ -480,12 +488,29 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             extra_strings = (
                 ["org.libsdl.app2012.SDLActivity"] if stale_gzdoom_string else []
             )
+            if bundle_yamagi_library:
+                apk_entries['lib/arm64-v8a/libYQ2S.so'] = b'forbidden-yamagi-native'
+            if bundle_yamagi_manifest:
+                apk_entries['assets/yamagi/oagin-yamagi-runtime.json'] = b'{}'
             apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super, extra_strings)
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
             with mock.patch.object(module, 'ROOT', root), mock.patch.object(sys, 'argv', [str(script), str(apk_path)]):
                 return module.main()
+
+
+    def test_combined_apk_verifier_rejects_yamagi_native_core_library(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(bundle_yamagi_library=True)
+        self.assertIn("Yamagi native libraries and provenance manifest must be supplied by the Engine Core",
+                      str(error.exception))
+
+    def test_combined_apk_verifier_rejects_yamagi_core_manifest_asset(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(bundle_yamagi_manifest=True)
+        self.assertIn("Yamagi native libraries and provenance manifest must be supplied by the Engine Core",
+                      str(error.exception))
 
     def test_combined_apk_verifier_checks_asset_hashes_as_well_as_library_hashes(self):
         self.assertEqual(self._run_combined_apk_verifier_fixture(), 0)
