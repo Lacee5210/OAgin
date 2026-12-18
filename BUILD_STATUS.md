@@ -5,6 +5,8 @@
 - Added `YamagiCoreLoader` in the isolated `:yamagi` process. It validates the active Core pointer, source/NDK provenance, native-library inventory, app-private paths, AArch64 ELF headers, 16 KB load-segment alignment and per-library hashes before loading the four libraries from the installed Core payload.
 - Updated the Yamagi Activity and app readiness adapter to use the installed Core Store payload. The Gradle module excludes Yamagi JNI libraries from the base APK, and the APK verifier now fails if any of the four Yamagi Core libraries are embedded in the APK.
 - Updated `docs/YAMAGI_QUAKE2_ANDROID_RUNTIME.md`, `docs/ENGINE_CORES.md` and this status log. Added regression coverage for Core loading and artifact-only packaging.
+- The first artifact-only publication retry successfully restored the existing run 48358104203 and passed the four-library native verifier, but package creation stopped because SDL's top-level `LICENSE.txt` was incorrectly searched as a unique archive member. The packager now reads the notice from the hash-verified prepared SDL source tree, validates its SDL/zlib text and records that exact source in the runtime guide. No native build was repeated.
+- The APK regression fixture was updated to keep Yamagi source-library files available for hash checks without inserting those Core-only libraries into the synthetic APK; the corresponding test asserts this boundary.
 - The standalone Core Release workflow has been added but its publication result is not yet confirmed. Physical Android smoke testing remains outstanding (`androidDeviceSmokeTested=false`); do not treat Quake II gameplay as device-verified or fully playable yet.
 
 ---
