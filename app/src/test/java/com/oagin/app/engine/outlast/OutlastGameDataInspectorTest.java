@@ -27,7 +27,7 @@ public final class OutlastGameDataInspectorTest {
     @Test
     public void rejectsWindowsOnlyInstall() throws Exception {
         File root = temporary.newFolder("windows-outlast");
-        write(new File(root, "Binaries/Win64/OLGame.exe"), new byte[] { 'M', 'Z' });
+        write(new File(root, "Binaries/Win64/OLGame.exe"), new byte[] { (byte) 'M', (byte) 'Z' });
         write(new File(root, "Engine/Config/Default.ini"), new byte[] { 1 });
         write(new File(root, "OLGame/Config/Default.ini"), new byte[] { 1 });
         try {
