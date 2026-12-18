@@ -285,8 +285,10 @@ class NfsmwBuildContractTests(unittest.TestCase):
             self.assertEqual(second.count("OAGIN_NFSMW_DXVK_16K_LAYOUT"), 1)
             self.assertIn("if(TARGET dxvk_android)", second)
             self.assertIn("target_link_options(dxvk_android PRIVATE", second)
-            self.assertIn('" -Wl,-z,max-page-size=16384"', second)
-            self.assertIn('" -Wl,-z,common-page-size=16384"', second)
+            dxvk_layout = second.split("# OAGIN_NFSMW_DXVK_16K_LAYOUT", 1)[1]
+            self.assertIn("target_link_options(dxvk_android PRIVATE", dxvk_layout)
+            self.assertIn('"-Wl,-z,max-page-size=16384"', dxvk_layout)
+            self.assertIn('"-Wl,-z,common-page-size=16384"', dxvk_layout)
             self.assertIn('${OAGIN_CORE_PLUGIN_SOURCE}', second)
             self.assertIn('$<TARGET_OBJECTS:nfs_guest>', second)
 
