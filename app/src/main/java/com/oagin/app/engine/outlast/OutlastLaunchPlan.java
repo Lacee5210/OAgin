@@ -57,19 +57,4 @@ final class OutlastLaunchPlan {
         return new OutlastLaunchPlan(requestedRoot, executable, userDirectory);
     }
 
-    private static File resolveInside(File root, String relative) throws IOException {
-        File current = root;
-        for (String part : relative.split("/")) {
-            current = new File(current, part);
-            if (Files.isSymbolicLink(current.toPath())) {
-                throw new IOException("Symbolic links are not allowed in the Outlast game folder: " + part);
-            }
-        }
-        File canonical = current.getCanonicalFile();
-        if (!canonical.getPath().startsWith(root.getCanonicalPath() + File.separator)) {
-            throw new IOException("An Outlast game-data path escaped the selected folder.");
-        }
-        return canonical;
-    }
-
 }
