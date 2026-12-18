@@ -96,6 +96,22 @@ The Outlast Android host and launcher integration is included in the stable [OAg
 
 The game-data requirements remain strict: `Binaries/Linux/OLGame.x86_64` (little-endian ELF64 x86-64), non-empty `Engine/` and `OLGame/`, no symbolic links or paths escaping the selected root, at most 50,000 regular files and 8 GiB total game data. Windows-only `Binaries/Win32/OLGame.exe` / `Binaries/Win64/OLGame.exe` files are explicitly incompatible and cannot be made compatible by renaming.
 
+## GitHub Linux game-binary availability review — 2026-12-18
+
+The public GitHub search was checked for the exact Linux executable name and expected path (`OLGame.x86_64`, `Binaries/Linux/OLGame.x86_64`), as well as Outlast Linux/GOG repositories, source ports, and the known Android-port forks.
+
+Findings:
+
+- The only directly relevant maintained source project located was [zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android). Its README explicitly states that the repository and its prebuilt Lazy-JIT APK contain zero copyrighted game files, binaries, shaders or assets, and requires the user's own Linux installation.
+- Its published GitHub Releases expose Android APK assets and SHA-256 files only; no `OLGame.x86_64`, Linux GOG installer, or Linux game-data archive is published there.
+- The checked Android-port forks/mirrors also did not expose a Linux Outlast executable in their tracked repository trees or Releases.
+- Exact GitHub code searches for `OLGame.x86_64` and `Binaries/Linux/OLGame.x86_64` returned source references and Mesa application-profile entries, not the proprietary Linux executable itself.
+- Other Outlast-related results were source/mod projects or unrelated repositories, not a verifiable Linux GOG game binary.
+
+**Result: no usable, provenance-verified Linux Outlast game executable was found on GitHub in this review.** No binary was downloaded, imported, or added to the OAgin Core.
+
+The existing Core architecture remains unchanged: the independently published Core contains the ARM64 runtime only; the user supplies their own game data. Even if an unauthorized copy of a commercial game executable appeared in a public repository, OAgin must not mirror it into a public Core release. Use the Linux executable from the user's own legitimate GOG installation and import it into `OAgin/Games/Outlast/Binaries/Linux/OLGame.x86_64`.
+
 ## Source and notices
 
 - Android port: https://github.com/zwaetschge/outlast-android, MIT, pinned commit above. The MIT notice is preserved in the Core archive.
