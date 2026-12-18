@@ -115,7 +115,7 @@ public final class CoreGameDirectoryProvisionerTest {
             CoreGameDirectoryProvisioner.ensureDirectories(games, Arrays.asList("Outlast"));
             throw new AssertionError("Expected symbolic-link rejection.");
         } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("symbolic"));
+            assertTrue(expected.getMessage().toLowerCase(java.util.Locale.ROOT).contains("symbolic"));
         }
     }
 }
