@@ -85,16 +85,21 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         plan = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastLaunchPlan.java")
+        inspector = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastGameDataInspector.java")
         self.assertIn('game("outlast", "Outlast", "Unreal Engine 3", "outlast"', catalog)
         self.assertIn("new OutlastRuntimeAdapter()", registry)
         self.assertIn("OutlastRuntimeAdapter.initialize(getApplicationContext())", main)
         self.assertIn("launchOutlastProfile(game.id, profileId)", main)
         self.assertIn("detection.matchedFiles.size() != 1", main)
         self.assertIn('"Binaries/Linux/OLGame.x86_64"', catalog)
+        self.assertIn("OutlastGameDataInspector.validateBase(requestedRoot)", plan)
         self.assertIn('relative.split("/")', plan)
-        self.assertIn("verifyLinuxX86_64Elf(executable)", plan)
-        self.assertIn("(header[18] & 0xff) != 62", plan)
-        self.assertIn("The Windows OLGame.exe cannot be used", plan)
+        self.assertIn('EXECUTABLE = "Binaries/Linux/OLGame.x86_64"', inspector)
+        self.assertIn("verifyLinuxX86_64Executable(executable)", inspector)
+        self.assertIn("machine != 62", inspector)
+        self.assertIn("MAX_FILES = 50000", inspector)
+        self.assertIn("MAX_TOTAL_BYTES = 8L * 1024L * 1024L * 1024L", inspector)
+        self.assertIn("The Windows OLGame.exe cannot be used", inspector)
 
     def test_outlast_game_folder_and_readme_are_declared(self):
         layout = self.read("app/src/main/java/com/oagin/app/storage/OAginStorageLayout.java")
@@ -117,6 +122,15 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         generator = self.read("scripts/write_outlast_runtime_manifest.py")
         self.assertIn('"androidDeviceSmokeTested": False', generator)
         self.assertIn('"commercialGameDataBundled": False', generator)
+
+    def test_outlast_game_data_inspector_is_bounded_and_rejects_incomplete_trees(self):
+        inspector = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastGameDataInspector.java")
+        java_test = self.read("app/src/test/java/com/oagin/app/engine/outlast/OutlastGameDataInspectorTest.java")
+        self.assertIn("Files.isSymbolicLink", inspector)
+        self.assertIn("Files.walk(root.toPath())", inspector)
+        self.assertIn("engineFiles == 0 || gameFiles == 0", inspector)
+        self.assertIn("rejectsWindowsOnlyInstall", java_test)
+        self.assertIn("rejectsEmptyEngineOrGameTree", java_test)
 
 
     def test_windows_only_install_is_diagnosed_without_becoming_linux_launch_data(self):
