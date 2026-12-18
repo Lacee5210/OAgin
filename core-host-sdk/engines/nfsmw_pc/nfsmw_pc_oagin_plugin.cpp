@@ -490,6 +490,10 @@ uint32_t touchScanCode(float x, float y) {
 
 void handleTouch(CoreInstance& instance, const OAginCoreInputEventV1& event) {
     const bool driving = guestDrivingControls();
+    {
+        std::lock_guard<std::mutex> inputLock(instance.inputMutex);
+        refreshGamepad(instance, driving);
+    }
     int32_t width = 0, height = 0;
     {
         std::lock_guard<std::mutex> stateLock(instance.stateMutex);
@@ -693,6 +697,10 @@ void surfaceCreated(void* opaque, ANativeWindow* window) {
         const unsigned renderHeight = std::max(240u, static_cast<unsigned>(height * scale));
         setGuestResolution(renderWidth, renderHeight);
         setD3D9RenderSize(renderWidth, renderHeight);
+    }
+    {
+        std::lock_guard<std::mutex> inputLock(instance.inputMutex);
+        refreshGamepad(instance, guestDrivingControls());
     }
     setGuestPaused(false);
     startGuest(instance);
