@@ -88,6 +88,7 @@ typedef struct OAginCorePluginApiV1 {
 
     /* Must stop/join all plugin-owned threads and release engine resources. */
     void (*destroy)(void* instance);
+    /* Optional. After create() fails, the host may call this with instance == NULL for a diagnostic. */
     const char* (*last_error)(void* instance);
 } OAginCorePluginApiV1;
 
