@@ -60,4 +60,4 @@ Outlast/
 └── OLGame/
 ```
 
-Renaming `OLGame.exe` does not convert PE/Windows code to Linux ELF. The Windows recomp implementation remains a separate blocked development track and is not included in 0.5.75.
+Renaming `OLGame.exe` does not convert PE/Windows code to Linux ELF. A Windows-data Android alternative was subsequently identified as the external `VinTeRuS/outlast-re` Win32 x86 static recompilation project. It is not integrated into OAgin 0.5.75; see [OUTLAST_WINDOWS_RECOMP_CORE.md](OUTLAST_WINDOWS_RECOMP_CORE.md) for its PE32 target hash, required user files, source-license and reproducible-build blockers.
