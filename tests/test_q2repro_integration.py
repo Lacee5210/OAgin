@@ -95,6 +95,44 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             prepare.patch_android_dirent_compat(source)
             self.assertEqual(first, system_file.read_text(encoding="utf-8"))
 
+    def test_android_mvd_client_disabled_flag_is_defined_and_idempotent(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_mvd_config_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-mvd-config-") as temporary:
+            source = pathlib.Path(temporary)
+            meson = source / "meson.build"
+            meson.write_text(
+                "config = configuration_data()\\n"
+                "if get_option('mvd-client')\\n"
+                "  common_src += [\\n"
+                "    'src/server/mvd/client.c',\\n"
+                "    'src/server/mvd/game.c',\\n"
+                "    'src/server/mvd/parse.c'\\n"
+                "  ]\\n"
+                "  config.set10('USE_MVD_CLIENT', true)\\n"
+                "endif\\n",
+                encoding="utf-8",
+            )
+
+            prepare.patch_android_mvd_client_config_default(source)
+            first = meson.read_text(encoding="utf-8")
+            self.assertIn(
+                "config.set10('USE_MVD_CLIENT', get_option('mvd-client'))", first
+            )
+            self.assertLess(
+                first.index("config.set10('USE_MVD_CLIENT', get_option('mvd-client'))"),
+                first.index("if get_option('mvd-client')"),
+            )
+            self.assertNotIn("config.set10('USE_MVD_CLIENT', true)", first)
+            self.assertEqual(1, first.count("config.set10('USE_MVD_CLIENT'"))
+
+            prepare.patch_android_mvd_client_config_default(source)
+            self.assertEqual(first, meson.read_text(encoding="utf-8"))
     def test_android_sdl_main_entrypoint_has_explicit_prototype(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
         spec = importlib.util.spec_from_file_location("q2repro_sdl_main_fixture", prepare_path)

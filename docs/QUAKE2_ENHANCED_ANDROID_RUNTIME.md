@@ -82,3 +82,11 @@ Until then, the classic Yamagi Core must not be represented as compatible with Q
 ## Android NDK compile fix — bionic directory entry mode mapping
 
 The first full ARM64 Q2REPRO build reached native compilation and compiled 290+ translation units before Clang stopped in `src/unix/system.c`: Android bionic exposes `DT_*` directory-entry constants but does not provide glibc's `DTTOIF()` macro. The Android preparation now supplies a guarded `DTTOIF` compatibility mapping from `DT_REG`, `DT_DIR`, `DT_LNK`, `DT_FIFO`, `DT_SOCK`, `DT_CHR` and `DT_BLK` to their `S_IF*` mode values. The compatibility is compiled only for Android and only when the platform does not already define `DTTOIF`; other host platforms keep their native definition. The exported `SDL_main` entry point also now has an explicit prototype to remove the `-Wmissing-prototypes` warning. A focused regression checks the mapping and patch idempotence. The failed compile is documented in `BUILD_STATUS.md`; the Q2REPRO-only workflow must be rerun before claiming native build success.
+
+
+## Android Meson feature-flag compile fix — disabled MVD client
+
+The Q2REPRO-only ARM64 build after the bionic `DTTOIF` fix successfully compiled `src/unix/system.c`, then stopped in pinned upstream `src/server/entities.c:781`. The Android cross-build correctly passes `-Dmvd-client=false`, but upstream Meson only emits `USE_MVD_CLIENT` into generated `config.h` inside the enabled-only branch. `entities.c` also references this flag in a normal C boolean expression (`!USE_MVD_CLIENT`), where an omitted macro is an undeclared identifier rather than a preprocessor value of zero.
+
+The Android source-preparation step now makes the Meson configuration emit `config.set10('USE_MVD_CLIENT', get_option('mvd-client'))` unconditionally, before the optional MVD source-file block. The disabled Android feature is therefore explicitly `0`; MVD client source files remain excluded. This is applied only to the pinned source tree prepared for the isolated Android Core build. A focused regression checks the generated-config rule and patch idempotence.
+

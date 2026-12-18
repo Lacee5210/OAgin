@@ -661,3 +661,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added an Android-only, `#ifndef DTTOIF` fallback mapping of all supported directory-entry types to `S_IF*` mode constants. Non-Android builds and platforms with a native `DTTOIF` are unchanged. Added an explicit prototype for exported `SDL_main` to remove the NDK's missing-prototype warning.
 - Added focused tests for the directory-entry mapping, patch idempotence and SDL_main prototype. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
 - Only Q2REPRO sources and its dedicated build were changed. No other engine was rebuilt or modified. The corrected native build and Core packaging are still unverified until the next isolated Actions run completes.
+
+
+## 2026-12-18 — Define disabled Q2REPRO MVD client flag in Android Meson config
+
+- Inspected the failed Q2REPRO-only native build [#50373489103](https://github.com/Lacee5210/OAgin/actions/runs/50373489103). The preceding Android SDK/NDK, focused Python tests and Java build gates passed. The native compile progressed through 320 successful translation units; `src/unix/system.c` also compiled, confirming the earlier bionic `DTTOIF` failure is no longer blocking.
+- Clang then stopped at pinned upstream `src/server/entities.c:781`: `USE_MVD_CLIENT` was referenced in a regular C expression but was absent from generated `config.h`. The build explicitly sets `-Dmvd-client=false`; upstream Meson only calls `config.set10('USE_MVD_CLIENT', true)` inside the enabled branch, so the disabled state is not emitted.
+- Updated the Q2REPRO Android preparation to emit `config.set10('USE_MVD_CLIENT', get_option('mvd-client'))` unconditionally before the source inclusion branch. The Android MVD client remains disabled and its source files remain excluded; the generated macro is now explicitly `0`.
+- Added a focused regression for the Meson rewrite, disabled feature configuration and idempotence. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md` and this build log.
+- The earlier #59 run [#50373481533](https://github.com/Lacee5210/OAgin/actions/runs/50373481533) was cancelled by the serialized workflow; #60 is the actual native compile failure described above. A new Q2REPRO-only workflow must verify the fix, ELF checks and USTAR packaging before Core publication.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt or modified. No Core Release or device playability claim is made.

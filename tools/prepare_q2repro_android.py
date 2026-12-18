@@ -88,6 +88,18 @@ def patch_android_dirent_compat(source: pathlib.Path) -> None:
     path.write_text(text.replace(marker, marker + compatibility, 1), encoding="utf-8")
 
 
+def patch_android_mvd_client_config_default(source: pathlib.Path) -> None:
+    """Emit USE_MVD_CLIENT as 0 when the Android build disables MVD."""
+    path = source / "meson.build"
+    original = "if get_option('mvd-client')\n  common_src += [\n    'src/server/mvd/client.c',\n    'src/server/mvd/game.c',\n    'src/server/mvd/parse.c'\n  ]\n  config.set10('USE_MVD_CLIENT', true)\nendif"
+    replacement = "# Keep this feature flag explicit: entities.c also evaluates USE_MVD_CLIENT\n# in a regular C expression, not only in preprocessor conditionals.\nconfig.set10('USE_MVD_CLIENT', get_option('mvd-client'))\n\nif get_option('mvd-client')\n  common_src += [\n    'src/server/mvd/client.c',\n    'src/server/mvd/game.c',\n    'src/server/mvd/parse.c'\n  ]\nendif"
+    text = read(path)
+    if replacement in text:
+        return
+    if text.count(original) != 1:
+        fail(f"source drift in {path}: expected one MVD client option block")
+    path.write_text(text.replace(original, replacement, 1), encoding="utf-8")
+
 def patch_system_entrypoint(source: pathlib.Path) -> None:
     path = source / "src/unix/system.c"
     replace_once(
@@ -397,6 +409,7 @@ def main() -> int:
     if not (sdl_source / "CMakeLists.txt").is_file() or not (sdl_source / "include/SDL3/SDL.h").is_file():
         fail("SDL3 source tree is incomplete")
 
+    patch_android_mvd_client_config_default(source)
     patch_android_dirent_compat(source)
     patch_system_entrypoint(source)
     patch_game_library_override(source)
