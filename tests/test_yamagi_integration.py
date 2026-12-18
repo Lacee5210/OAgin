@@ -154,7 +154,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("assets.srcDirs = []", gradle)
         self.assertIn("jniLibs.srcDirs = []", gradle)
         self.assertIn("forbidden_yamagi_payload", verifier)
-        self.assertIn('name == "assets/yamagi/oagin-yamagi-runtime.json"', verifier)
+        self.assertIn('name.startswith("assets/yamagi/")', verifier)
         self.assertIn("verify_yamagi_dex_hierarchy(dex_blobs)", verifier)
 
     def test_build_matrix_registers_yamagi_as_eleventh_runtime(self):
