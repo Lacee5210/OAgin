@@ -6,7 +6,7 @@ from pathlib import Path
 
 REQUIRED = {
     "xbox": {"libmain.so", "libSDL3.so", "libc++_shared.so"},
-    "pc": {"libnfsmw_pc_oagin_plugin.so", "libnfsmw_diagnostics.so", "libc++_shared.so", "libmain_hook.so",
+    "pc": {"libnfsmw_pc_oagin_plugin.so", "libnfsmw_diagnostics.so", "libdxvk_android.so", "libc++_shared.so", "libmain_hook.so",
            "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libhook_impl.so"},
 }
 
