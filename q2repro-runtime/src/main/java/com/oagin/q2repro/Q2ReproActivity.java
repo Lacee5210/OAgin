@@ -56,10 +56,9 @@ public final class Q2ReproActivity extends SDLActivity {
         String dataPath = getIntent().getStringExtra(EXTRA_DATA_DIRECTORY);
         String userPath = getIntent().getStringExtra(EXTRA_USER_DIRECTORY);
         try {
-            File data = requirePrivateDirectory(dataPath,
-                    new File(getFilesDir(), "oagin/runtime-staging/quake2-enhanced"));
-            File user = requirePrivateDirectory(userPath,
-                    new File(getFilesDir(), "oagin/user-data/q2repro"));
+            File allowedRoot = new File(getFilesDir(), "oagin/runtime-staging/q2repro_quake2-enhanced");
+            File data = requirePrivateDirectory(dataPath, allowedRoot);
+            File user = requirePrivateDirectory(userPath, allowedRoot);
             File base = new File(data, "baseq2").getCanonicalFile();
             if (!base.isDirectory() || !base.getPath().startsWith(data.getCanonicalPath() + File.separator)) {
                 throw new IOException("The staged Enhanced baseq2 directory is unavailable.");
