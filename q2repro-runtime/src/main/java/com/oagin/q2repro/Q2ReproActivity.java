@@ -80,6 +80,7 @@ public final class Q2ReproActivity extends SDLActivity {
             return new String[]{
                     "+set", "basedir", data.getAbsolutePath(),
                     "+set", "homedir", user.getAbsolutePath(),
+                    "+set", "com_rerelease", "1",
                     "+set", "vid_fullscreen", "1",
                     "+set", "vid_hwgamma", "0"
             };
