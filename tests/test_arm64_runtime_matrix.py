@@ -433,7 +433,8 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             self.assertNotIn('org.libsdl.app', native_text)
 
     def _run_combined_apk_verifier_fixture(
-        self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False
+        self, tamper_asset=False, stale_gzdoom_super=False, stale_gzdoom_string=False,
+        bundle_yamagi_library=False, bundle_yamagi_manifest=False,
     ):
         script = ROOT / 'scripts/verify_oagin_arm64_apk.py'
         spec = importlib.util.spec_from_file_location('verify_oagin_arm64_apk_fixture', script)
@@ -483,12 +484,29 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             extra_strings = (
                 ["org.libsdl.app2012.SDLActivity"] if stale_gzdoom_string else []
             )
+            if bundle_yamagi_library:
+                apk_entries['lib/arm64-v8a/libYQ2S.so'] = b'forbidden-yamagi-native'
+            if bundle_yamagi_manifest:
+                apk_entries['assets/yamagi/oagin-yamagi-runtime.json'] = b'{}'
             apk_entries['classes.dex'] = make_gzdoom_test_dex(game_super, extra_strings)
             with zipfile.ZipFile(apk_path, 'w') as archive:
                 for name, content in apk_entries.items():
                     archive.writestr(name, content)
             with mock.patch.object(module, 'ROOT', root), mock.patch.object(sys, 'argv', [str(script), str(apk_path)]):
                 return module.main()
+
+
+    def test_combined_apk_verifier_rejects_yamagi_native_core_library(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(bundle_yamagi_library=True)
+        self.assertIn("Yamagi native libraries and provenance manifest must be supplied by the Engine Core",
+                      str(error.exception))
+
+    def test_combined_apk_verifier_rejects_yamagi_core_manifest_asset(self):
+        with self.assertRaises(SystemExit) as error:
+            self._run_combined_apk_verifier_fixture(bundle_yamagi_manifest=True)
+        self.assertIn("Yamagi native libraries and provenance manifest must be supplied by the Engine Core",
+                      str(error.exception))
 
     def test_combined_apk_verifier_checks_asset_hashes_as_well_as_library_hashes(self):
         self.assertEqual(self._run_combined_apk_verifier_fixture(), 0)
