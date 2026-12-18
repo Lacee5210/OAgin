@@ -3125,6 +3125,32 @@ public class MainActivity extends Activity {
             itemLp.topMargin = dp(8);
             content.addView(item, itemLp);
         }
+        List<EngineCoreInstaller.InstalledCore> privateCores = new ArrayList<>();
+        for (EngineCoreInstaller.InstalledCore installedCore : EngineCoreInstaller.listInstalledCores(this)) {
+            if ("local-file".equals(installedCore.metadata.optString("repository", ""))) {
+                privateCores.add(installedCore);
+            }
+        }
+        if (!privateCores.isEmpty()) {
+            addSectionLabel("INSTALLED PRIVATE CORES");
+            for (EngineCoreInstaller.InstalledCore privateCore : privateCores) {
+                EngineAdapter installedAdapter = EngineRegistry.get(privateCore.engineId);
+                String displayName = installedAdapter == null
+                        ? privateCore.engineId : installedAdapter.displayName();
+                boolean registered = CorePluginRegistry.isRegistered(privateCore.engineId);
+                LinearLayout item = card();
+                item.addView(text(displayName, 15, TEXT, true));
+                item.addView(text("Build #" + privateCore.buildNumber
+                        + " · LOCAL ARCHIVE · " + (registered ? "HOST API v1 REGISTERED" : "ENGINE NOT REGISTERED"),
+                        10, registered ? GREEN : ORANGE, true));
+                item.addView(text("Installed on this device only. This private build is not published in the public Core Store.",
+                        10, MUTED, false));
+                LinearLayout.LayoutParams privateCoreLp = new LinearLayout.LayoutParams(-1, -2);
+                privateCoreLp.topMargin = dp(8);
+                content.addView(item, privateCoreLp);
+            }
+        }
+
         if (!coreCatalogChecked && !coreCatalogLoading && root != null) {
             root.post(() -> {
                 if ("cores".equals(currentTab) && !coreCatalogChecked && !coreCatalogLoading) checkForCoreUpdates();
