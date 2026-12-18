@@ -36,6 +36,7 @@ def prepare(source: Path) -> None:
     bfg_cmake = source / "Q3E/src/main/jni/doom3bfg/CMakeLists.txt"
     bfg_neo_cmake = source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt"
     sdl_cmake = source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt"
+    sdl_android_source = source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c"
     openal_cmake = source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt"
     oboe_cmake = source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt"
     required = [
@@ -45,6 +46,7 @@ def prepare(source: Path) -> None:
         source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt",
         source / "Q3E/src/main/jni/q3e/CMakeLists.txt",
         sdl_cmake,
+        sdl_android_source,
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
         source / "Q3E/src/main/jni/common/bt/CMakeLists.txt",
         openal_cmake,
@@ -142,6 +144,24 @@ endif()''',
     sdl_text = sdl_cmake.read_text(encoding="utf-8")
     if "add_library(SDL2-static STATIC ${SOURCE_FILES})" not in sdl_text:
         raise RuntimeError("Pinned SDL2 CMake does not define the expected SDL2-static target.")
+
+    # SDL2 is statically linked into libRBDoom3BFG.so. Android calls the
+    # library's JNI_OnLoad during System.load(); returning 0 is an invalid
+    # JNI version and causes the entire BFG Core load to fail.
+    patch_once(
+        sdl_android_source,
+        """JNIEXPORT int JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
+{
+    return 0;
+}""",
+        """JNIEXPORT int JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
+{
+    (void)vm;
+    (void)reserved;
+    return JNI_VERSION_1_6;
+}""",
+        "SDL JNI_OnLoad version contract",
+    )
 
     # OpenAL Soft's pinned CMakeLists only creates the Android `openal`
     # interface target in its SHARED branch. OAgin builds it as STATIC, while
@@ -257,6 +277,9 @@ endif()''',
             "q3eJniNamespaceRelocated": True,
             "q3eJniPackage": "com.oagin.doom3bfg.runtime",
             "sdlJavaPackage": "com.oagin.doom3bfg.runtime.sdl",
+            "sourceJniPatches": [
+                "SDL2 JNI_OnLoad returns JNI_VERSION_1_6; the upstream return 0 is rejected by Android System.load",
+            ],
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
                 "Force-retain SDL_Android_GetAPI from SDL2-static for Q3E dynamic lookup",
