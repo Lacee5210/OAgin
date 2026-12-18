@@ -5,10 +5,8 @@ import android.content.Context;
 import com.oagin.app.engine.EngineLaunchRequest;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.Collections;
 
 /** Validates a user-owned Linux Outlast installation without copying or modifying its game files. */
 final class OutlastLaunchPlan {
@@ -74,21 +72,4 @@ final class OutlastLaunchPlan {
         return canonical;
     }
 
-    private static void verifyLinuxX86_64Elf(File file) throws IOException {
-        try (FileInputStream input = new FileInputStream(file)) {
-            byte[] header = new byte[64];
-            int offset = 0;
-            while (offset < header.length) {
-                int count = input.read(header, offset, header.length - offset);
-                if (count < 0) break;
-                offset += count;
-            }
-            if (offset != header.length
-                    || header[0] != 0x7f || header[1] != 'E' || header[2] != 'L' || header[3] != 'F'
-                    || header[4] != 2 || header[5] != 1
-                    || (header[18] & 0xff) != 62 || header[19] != 0) {
-                throw new IOException("OLGame.x86_64 is not a little-endian ELF64 x86-64 Linux executable. Use the Linux GOG installer, not the Windows version.");
-            }
-        }
-    }
 }
