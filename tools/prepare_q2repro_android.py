@@ -60,12 +60,41 @@ def verify_pinned_submodules(source: pathlib.Path) -> None:
         fail("one or more pinned Q2REPRO submodules are uninitialized or at the wrong commit")
 
 
+def patch_android_dirent_compat(source: pathlib.Path) -> None:
+    """Provide glibc's DTTOIF mapping when building against Android bionic."""
+    path = source / "src/unix/system.c"
+    marker = "#include <errno.h>\n"
+    compatibility = """#if defined(__ANDROID__) && !defined(DTTOIF)
+ /*
+  * Android bionic defines the DT_* directory-entry types but omits glibc's
+  * DTTOIF helper. Preserve the d_type fast path with the POSIX mode mapping.
+  */
+ #define DTTOIF(type) \\
+     ((type) == DT_REG ? S_IFREG : \\
+      (type) == DT_DIR ? S_IFDIR : \\
+      (type) == DT_LNK ? S_IFLNK : \\
+      (type) == DT_FIFO ? S_IFIFO : \\
+      (type) == DT_SOCK ? S_IFSOCK : \\
+      (type) == DT_CHR ? S_IFCHR : \\
+      (type) == DT_BLK ? S_IFBLK : 0)
+#endif
+
+"""
+    text = read(path)
+    if compatibility.strip() in text:
+        return
+    if text.count(marker) != 1:
+        fail(f"source drift in {path}: expected one errno.h include for Android DTTOIF compatibility")
+    path.write_text(text.replace(marker, marker + compatibility, 1), encoding="utf-8")
+
+
 def patch_system_entrypoint(source: pathlib.Path) -> None:
     path = source / "src/unix/system.c"
     replace_once(
         path,
         "int main(int argc, char **argv)\n{\n",
         "#if defined(__ANDROID__)\n"
+        "q_exported int SDL_main(int argc, char **argv);\n"
         "q_exported int SDL_main(int argc, char **argv)\n"
         "#else\n"
         "int main(int argc, char **argv)\n"
@@ -368,6 +397,7 @@ def main() -> int:
     if not (sdl_source / "CMakeLists.txt").is_file() or not (sdl_source / "include/SDL3/SDL.h").is_file():
         fail("SDL3 source tree is incomplete")
 
+    patch_android_dirent_compat(source)
     patch_system_entrypoint(source)
     patch_game_library_override(source)
     patch_android_gles(source)
