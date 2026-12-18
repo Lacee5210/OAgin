@@ -11,6 +11,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Native Android runtimes:** use ARM64 engine integrations with Android lifecycle handling, including pause and resume.
 - **Runtime-aware launching:** OAgin checks whether the selected engine and its required files are available before offering a game launch.
 - **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
+- **In-app application updates:** check the latest stable OAgin APK release, download it through the launcher and verify its SHA-256, package identity and signing certificate before handing installation to Android.
 
 ## Integrated engine families
 
@@ -33,6 +34,10 @@ OAgin brings together Android integrations for the following open-source engine 
 DOOM 3 BFG uses a separately downloadable ARM64 Engine Core from the CORES tab. The base APK contains only its isolated Activity/JNI host and touch-control integration; the BFG engine libraries and native provenance manifest are not bundled in the APK. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from Core packaging.
 
 Support is profile- and engine-specific; the presence of an engine integration does not guarantee compatibility with every game, expansion, mod or device.
+
+## Updating OAgin itself
+
+OAgin checks the public GitHub Latest Release when it starts and offers a manual check in Settings. When a newer stable ARM64 APK exists, it can be downloaded inside OAgin. The launcher checks the release SHA-256, APK package/version and signing certificate before enabling **INSTALL OAGIN**. Android's system PackageInstaller displays the final confirmation; OAgin never silently replaces itself. See [APP_UPDATES.md](docs/APP_UPDATES.md) for the release asset and verification contract.
 
 ## Game files and ownership
 
