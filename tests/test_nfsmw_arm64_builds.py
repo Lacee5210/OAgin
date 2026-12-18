@@ -112,6 +112,10 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN", patcher)
         self.assertIn("add_library(nfsmw_pc_oagin_plugin SHARED", patcher)
         self.assertIn("target_link_libraries(nfsmw_pc_oagin_plugin", patcher)
+        self.assertIn("vulkan_driver.cpp", patcher)
+        self.assertIn("NFS_CUSTOM_DRIVERS", patcher)
+        self.assertIn("adrenotools", patcher)
+        self.assertIn("--exclude-libs,libadrenotools.a:liblinkernsbypass.a", patcher)
         self.assertNotIn("-uANativeActivity_onCreate", patcher)
 
     def test_pc_manifest_contains_the_core_installer_contract(self):
@@ -125,6 +129,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('"stageDirectories": [', verifier)
         self.assertIn('"Speed.exe"', verifier)
         self.assertIn('"d3dx9_26.dll"', verifier)
+        self.assertIn('"server.dll"', verifier)
 
     def test_pc_core_input_and_touch_contract_is_separate_from_xbox(self):
         plugin = self.read("core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp")
@@ -133,8 +138,10 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('constexpr char kEngineId[] = "nfsmw-pc"', plugin)
         self.assertIn('findChildCaseInsensitive(root, "Speed.exe")', plugin)
         self.assertIn('findChildCaseInsensitive(root, "d3dx9_26.dll")', plugin)
+        self.assertIn('findChildCaseInsensitive(root, "server.dll")', plugin)
         self.assertIn('lowerAscii(it->path().extension().string()) == ".abk"', plugin)
-        self.assertIn("instance.padAxes = {event->axis_x, event->axis_y, event->axis_z, event->axis_rz, 0.f, 0.f}", plugin)
+        self.assertIn("instance.padAxes = {event->axis_x, event->axis_y, 0.f, event->axis_z, event->axis_rz, 0.f}", plugin)
+        self.assertIn("instance.padAxes[2] = down ? 1.f : 0.f", plugin)
         self.assertIn('if ("nfsmw-pc".equals(engineId))', activity)
         self.assertIn('button(canvas, width * 0.965f', overlay)
         self.assertIn("setClickable(false)", overlay)
