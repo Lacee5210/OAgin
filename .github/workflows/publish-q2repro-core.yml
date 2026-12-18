@@ -84,6 +84,13 @@ jobs:
           python3 -c 'import sys; assert sys.version_info >= (3,12)'
           SDK_ROOT="$(printenv ANDROID_SDK_ROOT || printenv ANDROID_HOME || printf '%s' "$HOME/Android/Sdk")"
           [[ -d "$SDK_ROOT" ]] || SDK_ROOT="/usr/local/lib/android/sdk"
+          [[ -d "$SDK_ROOT/platforms/android-29" ]] || {
+            echo "Android SDK platforms/android-29 is missing from $SDK_ROOT" >&2
+            exit 2
+          }
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           NDK="$SDK_ROOT/ndk/28.2.13676358"
           [[ -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" ]]
           [[ -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" ]]
