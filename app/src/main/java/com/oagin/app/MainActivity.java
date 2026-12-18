@@ -2993,8 +2993,8 @@ public class MainActivity extends Activity {
             return;
         }
 
-        OAginLogger.info("Q2REPRO_SOURCE_PAK_READY",
-                "source=" + sourcePath + " size=" + matched.sizeBytes);
+        OAginLogger.info("Q2REPRO_SOURCE_PAK_READY", "source=" + sourcePath
+                + " uriScheme=" + matched.uri.getScheme());
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
         stageEntries.add(new StorageRepository.FileEntry(
                 matched.name, "game-incoming/baseq2/pak0.pak", matched.uri, false));
