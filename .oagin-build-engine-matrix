@@ -1,3 +1,3 @@
-engine=package
-reason=package-oagin-0.5.70-with-bfg-shader-core-and-runtime-cache-refresh
-revision=43
+engine=doom3bfg
+reason=fix-sdl-jni-onload-version-bfg-core-only
+revision=44
