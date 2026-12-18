@@ -37,7 +37,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("build_q2repro_targets.py", build)
         self.assertIn("build_by_default:      false", prepare)
         self.assertIn("q2reproded", prepare)
-        self.assertIn("game" + " + cpu", prepare)
+        self.assertIn("shared_library(\'game\' + cpu", prepare)
         self.assertNotIn("compile -C", build)
         self.assertNotIn("q2repro copy_game_dll", build)
         self.assertIn("28.2.13676358", build)
