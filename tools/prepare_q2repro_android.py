@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Apply the reviewed, deterministic Android host patch to the pinned Q2REPRO tree."""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import subprocess
+import sys
+
+UPSTREAM_COMMIT = "d9b759715e798cdba37200998607152480231850"
+RERELEASE_GAME_COMMIT = "e4e233a5f38bd0a7c2c143916723386051241091"
+Q2PROTO_COMMIT = "17cdce41baa1032dee9e79cfe2f110a90f7b13e8"
+SDL3_VERSION = "3.4.14"
+SDL3_SHA256 = "30d4aa2b3037718142b32dffd4e72f917ebb6cc5227150e7bb9c45efb2153aeb"
+
+
+def fail(message: str) -> None:
+    raise SystemExit(f"ERROR: {message}")
+
+
+def git(source: pathlib.Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(source), *args],
+        check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if result.returncode:
+        fail(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def read(path: pathlib.Path) -> str:
+    if not path.is_file():
+        fail(f"required upstream source file is missing: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def replace_once(path: pathlib.Path, original: str, replacement: str, label: str) -> None:
+    text = read(path)
+    if replacement in text:
+        return
+    count = text.count(original)
+    if count != 1:
+        fail(f"source drift in {path}: expected one {label} anchor, found {count}")
+    path.write_text(text.replace(original, replacement, 1), encoding="utf-8")
+
+
+def verify_pinned_submodules(source: pathlib.Path) -> None:
+    actual = {
+        "subprojects/rerelease-game": git(source, "rev-parse", "HEAD:subprojects/rerelease-game"),
+        "q2proto": git(source, "rev-parse", "HEAD:q2proto"),
+    }
+    expected = {
+        "subprojects/rerelease-game": RERELEASE_GAME_COMMIT,
+        "q2proto": Q2PROTO_COMMIT,
+    }
+    if actual != expected:
+        fail(f"upstream submodule pins changed: expected {expected}, found {actual}")
+    status = git(source, "submodule", "status", "--recursive")
+    if status.startswith("-") or any(line.startswith(("-", "+", "U")) for line in status.splitlines()):
+        fail("one or more pinned Q2REPRO submodules are uninitialized or at the wrong commit")
+
+
+def patch_system_entrypoint(source: pathlib.Path) -> None:
+    path = source / "src/unix/system.c"
+    replace_once(
+        path,
+        "int main(int argc, char **argv)\n{\n",
+        "#if defined(__ANDROID__)\n"
+        "q_exported int SDL_main(int argc, char **argv)\n"
+        "#else\n"
+        "int main(int argc, char **argv)\n"
+        "#endif\n"
+        "{\n",
+        "Android SDL_main entry point",
+    )
+
+
+def patch_game_library_override(source: pathlib.Path) -> None:
+    path = source / "src/common/gamedll.c"
+    old = """void *GameDll_Load(void)
+{
+    void *gamelib = NULL;
+
+    // for debugging or mods
+"""
+    new = """void *GameDll_Load(void)
+{
+    void *gamelib = NULL;
+
+#if defined(__ANDROID__)
+    /*
+     * OAgin loads only the hash-verified rerelease game module from its active
+     * Core. Do not silently fall back to another game DLL when this path is set.
+     */
+    const char *oagin_game_library = getenv("OAGIN_Q2REPRO_GAME_LIBRARY");
+    if (oagin_game_library && *oagin_game_library) {
+        if (oagin_game_library[0] != '/') {
+            Com_EPrintf("OAgin game library path must be absolute\\\\n");
+            return NULL;
+        }
+        return LoadGameLibraryFrom(oagin_game_library);
+    }
+#endif
+
+    // for debugging or mods
+"""
+    replace_once(path, old, new, "verified game library override")
+
+
+def patch_android_gles(source: pathlib.Path) -> None:
+    path = source / "src/unix/video/sdl.c"
+    old = """    if (cfg.profile) {
+        if (cfg.profile == QGL_PROFILE_ES)
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        else
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, cfg.major_ver);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, cfg.minor_ver);
+    }
+"""
+    new = """#if defined(__ANDROID__)
+    /* Q2REPRO's QGL loader supports ES 3.0; ES 1.1 cannot run the shader path. */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#else
+    if (cfg.profile) {
+        if (cfg.profile == QGL_PROFILE_ES)
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        else
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, cfg.major_ver);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, cfg.minor_ver);
+    }
+#endif
+"""
+    replace_once(path, old, new, "Android OpenGL ES 3.0 context")
+
+
+def patch_android_shared_target(source: pathlib.Path) -> None:
+    path = source / "meson.build"
+    old = """executable('q2repro', common_src, client_src, refresh_src,
+  dependencies:          common_deps + client_deps,
+  include_directories:   ['inc', 'q2proto/inc'],
+  gnu_symbol_visibility: 'hidden',
+  win_subsystem:         'windows,6.0',
+  link_args:             exe_link_args,
+  c_args:                ['-DUSE_CLIENT=1', '-DUSE_REF=1', engine_args],
+  install:               true,
+  install_dir:           bindir,
+)
+"""
+    android = """if host_machine.system() == 'android'
+  shared_library('q2repro', common_src, client_src, refresh_src,
+    dependencies:          common_deps + client_deps,
+    include_directories:   ['inc', 'q2proto/inc'],
+    gnu_symbol_visibility: 'hidden',
+    link_args:             exe_link_args + ['-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384'],
+    c_args:                ['-DUSE_CLIENT=1', '-DUSE_REF=1', '-DSDL_MAIN_HANDLED=1', engine_args],
+    install:               true,
+    install_dir:           bindir,
+  )
+else
+""" + old + """endif
+"""
+    replace_once(path, old, android, "Android shared client target")
+
+    old_profile = """if host_machine.system() == 'darwin'
+  config.set_quoted('DEFGLPROFILE', 'gl3.2')
+elif get_option('opengl-es1')
+  config.set_quoted('DEFGLPROFILE', 'es1')
+else
+  config.set_quoted('DEFGLPROFILE', '')
+endif
+"""
+    new_profile = """if host_machine.system() == 'android'
+  config.set_quoted('DEFGLPROFILE', 'es3.0')
+elif host_machine.system() == 'darwin'
+  config.set_quoted('DEFGLPROFILE', 'gl3.2')
+elif get_option('opengl-es1')
+  config.set_quoted('DEFGLPROFILE', 'es1')
+else
+  config.set_quoted('DEFGLPROFILE', '')
+endif
+"""
+    replace_once(path, old_profile, new_profile, "Android default GLES3 profile")
+
+
+def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
+    java_root = sdl_source / "android-project/app/src/main/java/org/libsdl/app"
+    if not java_root.is_dir() or not (java_root / "SDLActivity.java").is_file():
+        fail(f"pinned SDL3 {SDL3_VERSION} Android Java source tree is missing")
+    native_extensions = {".c", ".h", ".cc", ".cpp", ".cxx", ".m", ".mm"}
+    changed = 0
+    references = 0
+    for path in sorted(sdl_source.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in native_extensions:
+            continue
+        try:
+            original = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        updated = original.replace("org_libsdl_app", "com_oagin_quake4_sdl")
+        updated = updated.replace("org/libsdl/app", "com/oagin/quake4/sdl")
+        updated = updated.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+            changed += 1
+        references += original.count("org_libsdl_app") + original.count("org/libsdl/app") + original.count("org.libsdl.app")
+    if changed == 0 or references == 0:
+        fail("SDL3 JNI namespace relocation found no upstream JNI references; refusing an unverified package")
+    for path in sdl_source.rglob("*"):
+        if path.is_file() and path.suffix.lower() in native_extensions:
+            try:
+                value = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
+            if "org_libsdl_app" in value or "org/libsdl/app" in value or "org.libsdl.app" in value:
+                fail(f"stale SDL JNI package reference remains in {path}")
+    return changed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-dir", type=pathlib.Path, required=True)
+    parser.add_argument("--sdl-source-dir", type=pathlib.Path, required=True)
+    args = parser.parse_args()
+    source = args.source_dir.resolve()
+    sdl_source = args.sdl_source_dir.resolve()
+
+    actual_commit = git(source, "rev-parse", "HEAD")
+    if actual_commit != UPSTREAM_COMMIT:
+        fail(f"Q2REPRO source pin mismatch: expected {UPSTREAM_COMMIT}, found {actual_commit}")
+    verify_pinned_submodules(source)
+
+    wrap_text = read(source / "subprojects/sdl3.wrap")
+    if f"directory = SDL3-{SDL3_VERSION}" not in wrap_text or SDL3_SHA256 not in wrap_text:
+        fail("Q2REPRO SDL3 wrap no longer matches the reviewed 3.4.14 source archive pin")
+    if not (sdl_source / "CMakeLists.txt").is_file() or not (sdl_source / "include/SDL3/SDL.h").is_file():
+        fail("SDL3 source tree is incomplete")
+
+    patch_system_entrypoint(source)
+    patch_game_library_override(source)
+    patch_android_gles(source)
+    patch_android_shared_target(source)
+    changed = relocate_sdl_jni_namespace(sdl_source)
+    print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
+    print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.quake4.sdl.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
