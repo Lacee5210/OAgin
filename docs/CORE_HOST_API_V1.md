@@ -61,7 +61,7 @@ The SDK's `OAginCorePluginApiV1` exposes:
 | `input(instance, event)` | Receive touch, key and generic motion/gamepad events. Return nonzero when the engine handled a key or generic-motion event; return zero to let Android apply its normal fallback behavior. Touch events stay captured by the host for the duration of a touch gesture. |
 | `pause(instance)` / `resume(instance)` | Follow the Android Activity lifecycle. |
 | `destroy(instance)` | Stop/join engine-owned threads and release the instance. |
-| `last_error(instance)` | Return an optional UTF-8 diagnostic string. |
+| `last_error(instance)` | Return an optional UTF-8 diagnostic string. After a failed `create()`, the host may call this with a null instance to retrieve the creation error. |
 
 The generic Activity owns the Surface lifecycle and its `ANativeWindow` reference. The plugin may use the window while it is valid but must not release the host's reference. Surface callbacks arrive on the Android UI thread; plugins should queue work to their render thread rather than blocking Android callbacks.
 
