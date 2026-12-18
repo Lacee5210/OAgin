@@ -2,7 +2,9 @@ package com.oagin.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -85,6 +87,9 @@ import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
+import com.oagin.app.updates.AppUpdateRelease;
+import com.oagin.app.updates.AppUpdateRepository;
+import com.oagin.app.updates.AppUpdateInstallReceiver;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -170,6 +175,18 @@ public class MainActivity extends Activity {
     private boolean coreCatalogChecked;
     private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
     private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
+    private final ExecutorService appUpdateExecutor = Executors.newSingleThreadExecutor();
+    private AppUpdateRelease appUpdateRelease;
+    private java.io.File downloadedAppUpdate;
+    private boolean appUpdateChecking;
+    private boolean appUpdateAvailable;
+    private boolean appUpdateDownloading;
+    private boolean appUpdateDownloadReady;
+    private boolean appUpdateAwaitingInstallPermission;
+    private boolean appUpdateInstallInProgress;
+    private int appUpdateProgressPercent;
+    private long lastAppUpdateProgressUiUpdate;
+    private String appUpdateMessage = "OAgin checks the official GitHub release for APK updates automatically.";
     private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
@@ -215,6 +232,7 @@ public class MainActivity extends Activity {
         promptForOaginSharedStorageAccess();
         loadCachedLibraryOrScan(false, false);
         requestRuntimeStatusRefresh(false);
+        checkForAppUpdates(false);
     }
 
     @Override protected void onResume() {
@@ -244,6 +262,7 @@ public class MainActivity extends Activity {
         }
         // Retry deferred Core folder provisioning when the storage permission or SAF destination changes.
         provisionInstalledCoreGameDirectories();
+        handleAppUpdatePermissionReturn();
         // Reuse the saved index. A full disk/SAF traversal is started only when
         // the source permissions or selected folders changed; external file copies
         // can be picked up with the explicit SCAN LIBRARY action.
@@ -363,6 +382,9 @@ public class MainActivity extends Activity {
     private void renderTab() {
         if (content == null) return;
         content.removeAllViews();
+        if (appUpdateAvailable || appUpdateDownloading || appUpdateDownloadReady) {
+            renderAppUpdateBanner();
+        }
         if ("mods".equals(currentTab)) renderMods();
         else if ("cores".equals(currentTab)) renderCores();
         else if ("settings".equals(currentTab)) renderSettings();
@@ -2766,6 +2788,7 @@ public class MainActivity extends Activity {
 
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
+        renderAppUpdateSettingsCard();
 
         LinearLayout publicStorageCard = card();
         publicStorageCard.addView(text("SHARED OAGIN STORAGE", 11, ORANGE, true));
