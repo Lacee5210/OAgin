@@ -35,8 +35,9 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
         self.assertIn("com_oagin_q2repro_sdl", prepare)
         self.assertIn("build_q2repro_targets.py", build)
-        self.assertIn("build_by_default:      false", prepare)
+        self.assertIn("if host_machine.system() != 'android'", prepare)
         self.assertIn("q2reproded", prepare)
+        self.assertIn("shared_library('game' + cpu", prepare)
         self.assertIn("shared_library(\'game\' + cpu", prepare)
         self.assertNotIn("compile -C", build)
         self.assertNotIn("q2repro copy_game_dll", build)
@@ -115,6 +116,30 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 prepare.verify_java_bridge_sources(upstream, vendored)
 
+    def test_android_preparer_excludes_desktop_meson_targets_idempotently(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_prepare_target_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-meson-patch-") as temporary:
+            source = pathlib.Path(temporary)
+            meson = source / "meson.build"
+            meson.write_text(
+                "executable('q2reproded', common_src, server_src,\\n  install: true,\\n)\\n"
+                "shared_library('game' + cpu, game_src,\\n  install: true,\\n)\\n",
+                encoding="utf-8",
+            )
+            prepare.patch_android_default_targets(source)
+            first = meson.read_text(encoding="utf-8")
+            self.assertIn("if host_machine.system() != 'android'\\nexecutable('q2reproded'", first)
+            self.assertIn("if host_machine.system() != 'android'\\nshared_library('game' + cpu", first)
+            self.assertNotIn("build_by_default:", first)
+            prepare.patch_android_default_targets(source)
+            self.assertEqual(first, meson.read_text(encoding="utf-8"))
+
     def test_meson_default_graph_contains_only_q2repro_client_and_rerelease_copy(self):
         helper_path = ROOT / "tools/build_q2repro_targets.py"
         spec = importlib.util.spec_from_file_location("q2repro_target_builder_fixture", helper_path)
@@ -129,8 +154,6 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             targets = [
                 {"name": "q2repro", "defined_in": root_definition, "build_by_default": True},
                 {"name": "copy_game_dll", "defined_in": root_definition, "build_by_default": True},
-                {"name": "q2reproded", "defined_in": root_definition, "build_by_default": False},
-                {"name": "game_arm64", "defined_in": root_definition, "build_by_default": False},
                 {"name": "game_arm64", "defined_in": str(source / "subprojects/rerelease-game/meson.build"),
                  "build_by_default": True},
             ]
@@ -138,9 +161,13 @@ class Q2ReproIntegrationTests(unittest.TestCase):
                 builder.validate_default_target_plan(targets, source),
                 ["q2repro", "copy_game_dll"],
             )
-            targets[2]["build_by_default"] = True
-            with self.assertRaises(SystemExit):
-                builder.validate_default_target_plan(targets, source)
+            for excluded in ("q2reproded", "game_arm64"):
+                targets.append({
+                    "name": excluded, "defined_in": root_definition, "build_by_default": False,
+                })
+                with self.assertRaises(SystemExit):
+                    builder.validate_default_target_plan(targets, source)
+                targets.pop()
 
     def test_q2repro_core_archive_is_strict_ustar(self):
         packager = load_packager()
