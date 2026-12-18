@@ -88,10 +88,17 @@ public final class GameCatalog {
         return null;
     }
 
+    /** True when at least one built-in or installed-Core catalogue entry names this engine. */
+    public static synchronized boolean hasEngine(String engineId) {
+        if (engineId == null || engineId.isEmpty()) return false;
+        for (GameDefinition game : GAMES) if (game.supportsEngine(engineId)) return true;
+        return false;
+    }
+
     /**
-     * Rebuilds the dynamic game catalogue from installed Core Host plugin manifests.
-     * Built-in entries remain authoritative; a plugin may add an engine choice and data
-     * signatures to an existing game, but cannot replace its title/identity metadata.
+     * Rebuilds dynamic game entries from installed Core metadata.
+     * Built-in entries remain authoritative; a plugin or catalogue-only legacy Core may add
+     * engine choices and data signatures, but cannot replace a built-in game's identity metadata.
      */
     public static synchronized void replaceCorePluginGames(List<GameDefinition> pluginGames) {
         Map<String, GameDefinition> merged = new LinkedHashMap<>();
