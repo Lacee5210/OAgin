@@ -26,6 +26,7 @@ SDL_ARCHIVE = ROOT / "third_party/sources/SDL2-2.32.10.tar.gz"
 YAMAGI_LICENSE = YAMAGI_SOURCE / "LICENSE"
 YAMAGI_SOURCE_SHA256 = "f1d7168b82f95f2f33c6ae935dad0b476bf9b9f54eb63947a5dbdd5e1b1732a5"
 SDL_SOURCE_SHA256 = "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165"
+SDL_LICENSE_SHA256 = "97f35b302b361680ec1e891e95d2d52097bb95abff361434916d99dc1305f127"
 NDK_VERSION = "28.2.13676358"
 
 
@@ -63,9 +64,17 @@ def extract_sdl_license(source_dir: Path, destination: Path) -> None:
     payload = license_path.read_bytes()
     if not payload or len(payload) > 1024 * 1024:
         fail("SDL 2.32.10 license is empty or unexpectedly large.")
-    text = payload.decode("utf-8", errors="replace")
-    if "zlib" not in text.lower() or "Simple DirectMedia Layer" not in text:
-        fail("SDL 2.32.10 LICENSE.txt does not contain the expected SDL zlib notice.")
+    if sha256_file(license_path) != SDL_LICENSE_SHA256:
+        fail("SDL 2.32.10 LICENSE.txt SHA-256 does not match the pinned upstream license.")
+    text = payload.decode("utf-8", errors="strict")
+    required_clauses = (
+        "Copyright (C) 1997",
+        "provided 'as-is'",
+        "Permission is granted to anyone to use this software",
+        "This notice may not be removed or altered from any source distribution.",
+    )
+    if any(clause not in text for clause in required_clauses):
+        fail("SDL 2.32.10 LICENSE.txt does not match the expected zlib license terms.")
     destination.write_bytes(payload)
 
 
