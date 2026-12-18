@@ -32,11 +32,11 @@ The dispatcher now routes `Q2ReproRuntimeAdapter` to `launchQ2ReproProfile(game.
 
 ## Automated validation
 
-The package-only workflow must run the full Python regression suite, Android JVM tests/Java compilation, assemble the APK, verify the existing 13/13 native runtime matrix and per-library hashes, and pass APK provenance and 16 KB alignment checks.
+The package-only workflow must run the full Python regression suite, Android JVM tests/Java compilation, assemble the APK, verify the existing 13/13 native runtime matrix and per-library hashes, and pass APK provenance and 16 KB alignment checks. The first run [#50389651199](https://github.com/Lacee5210/OAgin/actions/runs/50389651199) confirmed that the new Q2REPRO details-PLAY routing regression passed, but two older tests still pinned the previously released 0.5.76 / versionCode 84. Those release-version assertions are updated to 0.5.77 / versionCode 85; no production launch logic changed in this follow-up.
 
 The new regression verifies that the game-details PLAY dispatch selects `Q2ReproRuntimeAdapter` before the generic Core Host adapter and uses the existing Q2REPRO single-PAK launch method.
 
-Workflow result, APK size, SHA-256 and release URL will be recorded here only after a successful package/release run.
+Workflow result, APK size, SHA-256 and release URL will be recorded here only after a successful package/release run. The follow-up package attempt must rerun the complete suite; do not treat run #50389651199 as an APK build or release.
 
 ## Engine build isolation
 

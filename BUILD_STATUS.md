@@ -763,3 +763,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added a regression test that checks the Q2REPRO dispatch branch is present before the generic Core Host fallback and that it invokes the existing single-PAK launcher.
 - Bumped the Android app to versionName 0.5.77 / versionCode 85 because 0.5.76 is already published; do not overwrite the published APK.
 - This is Java/UI dispatch and app packaging only. Reuse the public Q2REPRO Core Release and all existing engine artifacts. Do not select any engine build; no native engine is rebuilt. Physical-device launch, GLES3, audio, input and gameplay remain to be verified after installing the new APK.
+
+
+## 2026-12-18 — Update stale release-version regression contracts for OAgin 0.5.77
+
+- Package workflow [#50389651199](https://github.com/Lacee5210/OAgin/actions/runs/50389651199) completed checkout, clean-source materialization and syntax checks. The full regression suite ran 498 tests (2 skipped); the newly added `test_quake2_enhanced_details_play_routes_to_q2repro_profile_launcher` passed.
+- Two older tests failed only because they pinned `versionName 0.5.76` and `versionCode 84`: `test_public_oagin_storage.py` and `test_quake4_integration.py`. The app version was intentionally bumped to 0.5.77 / 85 because 0.5.76 is already the stable public release.
+- Updated both test expectations to 0.5.77 / 85. No production source, Q2REPRO launch routing, engine source or native artifact changed in this correction.
+- The package workflow stopped before restoring native engine artifacts, before Gradle APK assembly and before publishing. Rerun the app-only `engine=package` workflow; no engine rebuild is required.
