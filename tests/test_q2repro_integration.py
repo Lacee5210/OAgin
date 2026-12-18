@@ -78,6 +78,15 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn('"pak1.pak"', packager)
         self.assertNotIn('"pak2.pak"', packager)
 
+    def test_enhanced_catalog_uses_one_remaster_pak_and_separate_engine_id(self):
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        yamagi_spec = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeSpec.java")
+        self.assertIn('"quake2-enhanced"', catalog)
+        self.assertIn('"q2repro"', catalog)
+        self.assertIn('rerelease/baseq2/pak0.pak', catalog)
+        self.assertIn('"pak1.pak"', yamagi_spec)
+        self.assertIn('"pak2.pak"', yamagi_spec)
+
     def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
         verifier = self.read("tools/verify_q2repro_native.py")
         self.assertIn("ELF64", verifier)
