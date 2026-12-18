@@ -24,16 +24,20 @@ def make_gzdoom_test_dex(
     game = "Lcom/msa/freedoom/Game;"
     sdl = "Lcom/oagin/gzdoom/sdl2012/SDLActivity;"
     native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
+    yamagi_activity = "Lcom/oagin/yamagi/YamagiActivity;"
+    yamagi_sdl = "Lcom/oagin/yamagi/sdl/SDLActivity;"
     activity = "Landroid/app/Activity;"
     object_class = "Ljava/lang/Object;"
-    type_descriptors = sorted({game, sdl, native, activity, object_class, game_superclass})
+    type_descriptors = sorted({
+        game, sdl, native, yamagi_activity, yamagi_sdl, activity, object_class, game_superclass
+    })
     strings = sorted(set(type_descriptors).union(extra_strings))
     string_index = {value: i for i, value in enumerate(strings)}
     type_index = {value: i for i, value in enumerate(type_descriptors)}
     string_ids_off = 0x70
     type_ids_off = string_ids_off + len(strings) * 4
     class_defs_off = type_ids_off + len(type_descriptors) * 4
-    data_off = class_defs_off + 3 * 32
+    data_off = class_defs_off + 5 * 32
 
     string_data = bytearray()
     string_offsets = []
@@ -51,7 +55,7 @@ def make_gzdoom_test_dex(
     struct.pack_into("<III", dex, 0x20, len(dex), 0x70, 0x12345678)
     struct.pack_into("<II", dex, 0x38, len(strings), string_ids_off)
     struct.pack_into("<II", dex, 0x40, len(type_descriptors), type_ids_off)
-    struct.pack_into("<II", dex, 0x60, 3, class_defs_off)
+    struct.pack_into("<II", dex, 0x60, 5, class_defs_off)
     struct.pack_into("<II", dex, 0x68, len(string_data), data_off)
 
     for i, offset in enumerate(string_offsets):
@@ -63,6 +67,8 @@ def make_gzdoom_test_dex(
         (game, game_superclass),
         (sdl, activity),
         (native, object_class),
+        (yamagi_activity, yamagi_sdl),
+        (yamagi_sdl, activity),
     ), key=lambda item: type_index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
         class_index = type_index[class_name]
@@ -442,7 +448,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 ('Xash3D', 'xash3d-runtime'), ('OpenJK', 'openjk-runtime'),
                 ('Chocolate Doom', 'chocolate-doom-runtime'), ('uHexen2', 'uhexen2-runtime'),
                 ('Serious Sam', 'serioussam-runtime'), ('QuakeSpasm', 'quakespasm-runtime'),
-                ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'), ('Yamagi Quake II', 'yamagi-runtime'),
+                ('ioquake3', 'ioquake3-runtime'), ('dhewm3', 'dhewm3-runtime'),
             ):
                 library_name = 'lib' + engine.lower().replace(' ', '_') + '.so'
                 library_data = (engine + '-native-fixture').encode()
