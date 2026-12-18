@@ -1,3 +1,12 @@
+## 2026-12-18 — Separate Outlast Windows recomp Core feasibility review
+
+- Created a dedicated branch `feature/outlast-windows-recomp-core` from the reviewed Outlast mainline candidate. The existing Linux Outlast integration and its Core artifacts are untouched.
+- Added [`docs/OUTLAST_WINDOWS_RECOMP.md`](docs/OUTLAST_WINDOWS_RECOMP.md) with the Windows target architecture, implementation plan, build gates and current status.
+- Reviewed upstream [VinTeRuS/outlast-re](https://github.com/VinTeRuS/outlast-re), pinned snapshot commit `50f5b6a8cf59f3c1d5790497462cc8063f24e163`, release `v0.2.2`. Its configuration explicitly targets **GOG 1.0a**, with expected `Binaries/Win32/OLGame.exe` SHA-256 `fc06a9d562ea41757fa7c95abae67c89fb4f56a9c970122fdef2f15758f2bb0d`. The user's stated GOG 1.0 version is not yet verified against this fingerprint.
+- **Licensing blocker:** GitHub reports no declared license for the upstream repository and the reviewed root tree has no `LICENSE` file. No upstream source was copied or vendored, and no derivative native runtime was built or published.
+- **Build boundary:** the upstream build requires the user's actual game executable. That proprietary executable and the game-specific generated recompilation output must not enter the public repository, public Actions logs/artifacts or a public generic Core Release.
+- **Status:** Windows recomp Core **NOT BUILT**; OAgin APK unchanged; Linux Outlast Core unchanged; no Windows recomp device launch is claimed. Next gates are explicit upstream reuse/redistribution terms and local SHA-256 verification of the user's GOG `OLGame.exe`.
+
 ## 2026-12-18 — Outlast Game Library / shared folder fix: OAgin 0.5.72 package verified
 
 - **Code scope:** the Outlast feature branch displays a separate installed-Core card in Game Library even when no commercial game data has been imported. It keeps runtime installation, data detection and launch readiness as separate states.
