@@ -16,7 +16,9 @@ android {
     sourceSets {
         main {
             java.srcDirs = ['src/main/java']
-            assets.srcDirs = ['src/main/assets']
+            // The runtime manifest is packaged only in the standalone Yamagi Core archive.
+            // Do not merge src/main/assets into the APK: the app reads the installed Core's manifest.
+            assets.srcDirs = []
             // Yamagi is a separately installed Core; do not embed its native libraries in the base APK.
             jniLibs.srcDirs = []
         }
