@@ -29,7 +29,7 @@ public final class YamagiActivity extends SDLActivity {
     /**
      * SDL's normal System.loadLibrary path resolves APK-bundled .so files only.
      * Yamagi's native inventory is a separately installed Core, so load each
-     * verified absolute path in the dependency order recorded by the Core installer.
+     * verified absolute path in the fixed order required by Yamagi's Android host.
      */
     @Override public void loadLibraries() {
         String suppliedDirectory = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_NATIVE_DIRECTORY);
