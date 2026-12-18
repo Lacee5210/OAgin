@@ -504,3 +504,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - To avoid copying or republishing unlicensed upstream source/binaries, no upstream code or APK native libraries were imported into OAgin. No generated game code or commercial GOG files were committed or published.
 - Added [docs/OUTLAST_WINDOWS_RECOMP_CORE.md](docs/OUTLAST_WINDOWS_RECOMP_CORE.md) describing the candidate, exact PE32 target hash, required user files, architecture, OAgin integration design and permission/build blockers.
 - The Linux Core and its existing fail-closed data validator remain unchanged. The separate Windows adapter, Activity, local/private Core import flow and device validation remain unimplemented; do not describe the Windows route as an available OAgin Core.
+
+## 2026-12-18 — User-supplied Outlast Win32 target verified
+
+- Inspected the user-uploaded `OLGame.exe` locally. Size: 26,000,896 bytes; valid MZ/PE32 executable; `Machine=0x014c` (I386 x86); optional-header magic `0x010b`; image base `0x00400000`; five sections.
+- SHA-256 is `fc06a9d562ea41757fa7c95abae67c89fb4f56a9c970122fdef2f15758f2bb0d`, an exact match for the reviewed upstream `VinTeRuS/outlast-re/re/target.sha256` GOG Win32 target. The target-binary identity gate is passed.
+- The proprietary `OLGame.exe` remains in the user's upload only. It was not committed, uploaded to GitHub, embedded in a Core archive or shared with upstream.
+- Updated [OUTLAST_WINDOWS_RECOMP_CORE.md](docs/OUTLAST_WINDOWS_RECOMP_CORE.md) with the verified PE metadata and SHA-256 result.
+- Native Outlast Windows Core build remains blocked: the upstream source has no explicit root license, the Ghidra export and generated recomp inputs remain absent from the public tree, and this execution environment has no Android SDK/NDK, Ghidra or adb. No ARM64 Core build, OAgin adapter, APK, or device gameplay test is claimed.
+- The existing Linux Outlast Core, its adapter and every other engine remain unchanged. No engine was rebuilt.
