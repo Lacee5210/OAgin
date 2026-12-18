@@ -87,12 +87,12 @@ SDL_SOURCE="$ROOT/.cache/tools/SDL3-$SDL3_VERSION"
 SDL_BUILD="$WORK/sdl3-build"
 SDL_PREFIX="$WORK/sdl3-install"
 mkdir -p "$(dirname "$SDL_ARCHIVE")"
-if [[ ! -s "$SDL_ARCHIVE" ]] || ! printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --status; then
+if [[ ! -s "$SDL_ARCHIVE" ]] || ! printf '%s  %s\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --status; then
   curl --fail --location --retry 4 \
     "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz" \
     --output "$SDL_ARCHIVE"
 fi
-printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --strict
+printf '%s  %s\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --strict
 if [[ ! -f "$SDL_SOURCE/CMakeLists.txt" ]]; then
   rm -rf "$SDL_SOURCE"
   mkdir -p "$SDL_SOURCE"
