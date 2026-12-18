@@ -117,8 +117,8 @@ public final class CoreGameDirectoryProvisioner {
         List<String> result = new ArrayList<>();
         Set<String> unique = new LinkedHashSet<>();
 
-        // Legacy and future Cores may declare the exact OAgin/Games-relative folders
-        // without opting into the generic native plugin ABI.
+        // Merge all safe directory sources. A top-level directory declaration must not
+        // short-circuit nested game-specific paths from an ABI plugin or catalogue descriptor.
         JSONArray declared = runtimeManifest.optJSONArray("gameDataDirectories");
         if (declared != null && declared.length() > 0) {
             if (declared.length() > MAX_DIRECTORY_PATHS) {
@@ -131,7 +131,6 @@ public final class CoreGameDirectoryProvisioner {
                 }
                 addDirectory(result, unique, (String) value);
             }
-            return Collections.unmodifiableList(result);
         }
 
         JSONArray packaged = runtimeManifest.optJSONArray("nativeLibrariesPackaged");
@@ -147,14 +146,33 @@ public final class CoreGameDirectoryProvisioner {
                 for (String file : game.stageFiles) addParentDirectory(result, unique, base, file);
                 for (String file : game.requiredFiles) addParentDirectory(result, unique, base, file);
             }
-            return Collections.unmodifiableList(result);
         }
 
-        for (String path : legacyDirectories(engineId)) addDirectory(result, unique, path);
+        CoreCatalogDescriptor catalog = CoreCatalogDescriptor.fromRuntimeManifest(engineId, runtimeManifest);
+        if (catalog != null) {
+            if (!catalog.explicit && !hasDeclaredGameDirectory(runtimeManifest)) {
+                // Older known engines retain their historical folder layout when their runtime
+                // manifest has no directory declaration. Unknown IDs receive the readable fallback.
+                for (String path : legacyDirectories(engineId)) addDirectory(result, unique, path);
+            }
+            // Explicit and legacy-fallback catalogue metadata both determine the user's game folder.
+            catalog.appendDirectories(result, unique);
+        }
+
+        if (result.isEmpty()) {
+            for (String path : legacyDirectories(engineId)) addDirectory(result, unique, path);
+        }
         return Collections.unmodifiableList(result);
     }
 
-    private static List<String> legacyDirectories(String engineId) {
+    private static boolean hasDeclaredGameDirectory(JSONObject manifest) {
+        JSONArray directories = manifest.optJSONArray("gameDataDirectories");
+        if (directories != null && directories.length() > 0) return true;
+        String catalogDirectory = manifest.optString("catalogLibraryDirectory", "").trim();
+        return !catalogDirectory.isEmpty();
+    }
+
+    static List<String> legacyDirectories(String engineId) {
         if ("outlast".equals(engineId) || engineId.startsWith("outlast-")) {
             return Collections.singletonList("Outlast");
         }
@@ -227,14 +245,14 @@ public final class CoreGameDirectoryProvisioner {
         return output.length() == 0 ? "Game Data" : output.toString();
     }
 
-    private static void addParentDirectory(List<String> result, Set<String> unique,
+    static void addParentDirectory(List<String> result, Set<String> unique,
                                            String base, String file) throws IOException {
         int slash = file.lastIndexOf('/');
         if (slash < 0) return;
         addDirectory(result, unique, base + "/" + file.substring(0, slash));
     }
 
-    private static void addDirectory(List<String> result, Set<String> unique, String path) throws IOException {
+    static void addDirectory(List<String> result, Set<String> unique, String path) throws IOException {
         CorePluginDescriptor.validateRelativePath(path, "game-data directory");
         if (result.size() >= MAX_DIRECTORY_PATHS) {
             throw new IOException("Core declares too many game-data folders.");

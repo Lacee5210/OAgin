@@ -1,3 +1,69 @@
+## 2026-12-18 — Preserve historical Core folders when synthesizing catalogue entries
+
+- The Python suite passed on run `50266967771`; Android JVM testing then completed 163 unit tests with one failure: `CoreGameDirectoryProvisionerTest.legacyBfgCoreReceivesItsBaseFolder`.
+- Root cause: when an old Core had no `gameDataDirectories`, the generic catalogue fallback synthesized a folder from the engine ID (`Doom3bfg`) before the existing legacy folder fallback could run. The same issue could replace OpenJK's two established game directories with one generic folder.
+- Updated the compatibility logic so catalogue-only legacy Cores with no explicit game-folder declaration first reuse the engine's established legacy directory list. Unknown engines still get the human-readable generic fallback. A manifest-provided `gameDataDirectories` or `catalogLibraryDirectory` remains authoritative and is preserved.
+- The legacy catalogue descriptor's `libraryDirectory` now uses the first established folder for known engines, so the catalogue metadata and provisioned directory agree.
+- Added JVM regression assertions for the exact BFG folder and both OpenJK game folders; the BFG test also asserts there is no extra generic folder and that the fallback catalogue uses the same path.
+- The failing JVM run was `50266967771`; the fix is in commits `75ac15b`, `1ae3583` and `d086d1b`. Python remains passing on the preceding tested commit, but Python/JVM regression must be rerun on this new source before the APK is built.
+- No native engine source or Core archive is rebuilt by this compatibility fix.
+
+## 2026-12-18 — Remove shadowed Core tests and consolidate APK updater lifecycle
+
+- Re-inspection of the Python regression source found two definitions each of `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion` and `test_folder_provisioning_merges_all_manifest_and_catalogue_paths`. Python unittest silently used only the later duplicate definition, which still contained the stale `EngineAdapter builtIn` substring slice. Removed the duplicate definitions and retained one test per behavior.
+- Replaced branch slicing with stable index checks: the catalogue registration call must appear after the legacy branch begins and before its `continue;`; the legacy slice must not create a `CorePluginEngineAdapter`.
+- Added a meta-test that detects duplicate test method names before Python can silently shadow an earlier test. Verified `tests/test_modular_engine_cores.py` now has 21 unique test methods and no duplicate names.
+- Static Java inspection found a duplicate `MainActivity.onDestroy()` introduced while integrating the APK update executor. Removed the additional method and added `appUpdateExecutor.shutdownNow()` to the existing teardown, leaving exactly one lifecycle override.
+- Guarded `PackageInstaller.SessionParams.setAppPackageName()` to Android 12+ while the app's `minSdk` remains 29.
+- Added a Python regression test for the single teardown and for shutting down all Activity executors.
+- Current Actions run `50266761919` is attached to the latest app-updater/lifecycle test commit; it had started but the self-hosted checkout step was still active at the time of this entry. No Python/JVM result or 0.5.74 APK is claimed yet.
+
+## 2026-12-18 — Remove duplicate legacy Core regression tests
+
+- The Python run `50264124876` failed in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`. The registry implementation was correct; the failing assertion was still executed from a duplicate method definition later in `tests/test_modular_engine_cores.py`, which overrode the earlier corrected method under Python unittest semantics.
+- The same patch series had also duplicated the game-directory provisioning test method. Removed both shadowing duplicate definitions and retained one authoritative test for each behavior.
+- Replaced fragile branch substring slicing with ordered source indices: the test verifies the legacy `descriptor == null` branch adds `catalog.gameDefinitions()` before its `continue;`, and that no `CorePluginEngineAdapter` is created in that legacy branch.
+- Added a meta-regression test that fails if duplicate `test_*` method names are introduced in this test module, preventing silent overriding of tests.
+- Verified by reading the updated repository file: 20 unique test methods remain in `test_modular_engine_cores.py`; no duplicate method names remain. The full Python/JVM Actions run is still required to certify the application.
+- No production Java, Core binary, APK or native engine was changed for this test-only correction.
+
+## 2026-12-18 — Correct legacy-branch boundary in the Core catalogue regression test
+
+- Python regression run `50263396197` completed 450 tests with a single failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
+- The production registry code correctly adds `catalog.gameDefinitions()` inside the `descriptor == null` legacy-Core branch. The source-contract test incorrectly truncated its extracted branch at the declaration of `EngineAdapter builtIn`, before reaching the catalogue-registration statement.
+- Updated the test to inspect the whole legacy branch through its `continue;` and closing brace, while asserting that the branch does not instantiate `CorePluginEngineAdapter`.
+- Corrected the Python source string's newline escaping and verified the committed test file contains the intended `"continue;\n                }"` delimiter.
+- The regression failure was test-only; no production catalogue or updater behavior was changed for this issue. Android/JVM tests were skipped by the fail-fast workflow until Python passes.
+
+## 2026-12-18 — Remove the remaining stale Outlast catalogue test assertion
+
+- The PR-head Python regression run `50262108523` reached the full Python suite: 450 tests ran, with one failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
+- The failing test method contained two assertions for the legacy Outlast executable path. The first correctly expected the hardened `addManifestPath(patterns, manifest, "linuxExecutableRelativePath")` helper; a second stale assertion still expected the removed `optionalString(manifest, ...)` call.
+- Removed the duplicate stale assertion. Verified the current PR merge ref `45c0d3d34104bf716ded2c76fe44373b9c3c8ba8` contains only the new helper assertion and no reference to the old call.
+- New Python regression run `50263079919` was created for the corrected source commit `a90fe90ca27b5661347247b9207c082a60691fb5`. At the time of this entry, GitHub Actions had started the job but was still in the self-hosted source-checkout step; Python/JVM results were not yet available.
+- No application or native engine source was changed to address this test-only failure. The 0.5.74 APK remains unpublished pending the Python, Android JVM/Java compile and package verification gates.
+
+## 2026-12-18 — In-app OAgin APK update support (0.5.74)
+
+- Added a public GitHub Latest Release checker that runs at launcher startup and can also be started manually from Settings.
+- The Core Store and app-update checker remain separate: the app updater looks for the stable `vMAJOR.MINOR.PATCH` release and the version-matched ARM64 APK plus its `.sha256` sidecar.
+- APK downloads are stored in private app storage and are not offered for installation until the downloaded size, SHA-256, package ID/build variant, versionName, increasing versionCode and signing certificate all match.
+- Added a user-initiated Android PackageInstaller flow. OAgin requests install-source approval through Android settings when needed, then opens the system installer confirmation; no silent or automatic install is performed.
+- Added Java unit tests for stable-release parsing and version comparison, Python source-contract tests, manifest permissions/receiver registration and `docs/APP_UPDATES.md`.
+- Application target remains versionCode 82 / versionName 0.5.74. The updater is an APK-only feature; existing ARM64 engine Cores are not rebuilt or replaced.
+- **Validation state:** the in-app updater source and tests are committed to the catalogue-fix PR. Full Python/JVM regression, package-only APK build, Release asset/signing verification and physical-device update confirmation are still required. The public Latest Release remains v0.5.73 until a new package has been built and published.
+
+## 2026-12-18 — Dynamic catalogue registration for installed and unknown Cores
+
+- Root cause: CorePluginRegistry.refresh() previously skipped every installed Core without the ABI v1 oaginCorePlugin descriptor. The Core Store therefore installed and verified a legacy native Core but added no GameDefinition; the library catalogue is APK-owned and could not infer an unknown game.
+- Added a separately validated oaginCatalog runtime-manifest descriptor. It registers names, game IDs, families, data-file signatures and game-data paths independently from native launch permission.
+- Added a backward-compatible fallback for already-installed legacy manifests. It derives the Outlast catalogue entry from engineDisplayName, linuxExecutableRelativePath and gameDataDirectories, so an existing Outlast Core can appear after this APK update without rebuilding or republishing its native libraries.
+- Unknown legacy Core IDs without explicit metadata still receive a readable catalogue entry and a human-readable OAgin/Games folder. The entry remains clearly marked catalogue-only unless the APK has a compatible adapter or the Core implements ABI v1; no legacy native code is promoted to launchable.
+- Changed game-directory provisioning to merge top-level gameDataDirectories, ABI v1 staging rules and explicit oaginCatalog paths. Existing data is preserved; safe relative-path, symlink and canonical-root checks remain in place.
+- Added JVM and Python regression coverage for legacy Outlast metadata, unknown-engine fallback, explicit catalogue metadata, additive folder provisioning and separation between catalogue visibility and launch ABI.
+- Application package target: versionCode 82 / versionName 0.5.74. This is an application/Core Store/catalogue change only; no native engine is selected for recompilation. Existing engine Releases are reused unchanged.
+- Validation and package publication are pending the dedicated Python/JVM regression run and package-only APK verification. Physical-device confirmation that an already-installed Outlast Core appears after updating OAgin remains a separate smoke-test gate.
+
 ## 2026-12-18 — Automatic game-data folders after Core installation (0.5.73)
 
 - Implemented an app-side Core game-directory provisioner. It runs only after a Core has passed the existing archive checksum, runtime-manifest, native-library and active-pointer checks.

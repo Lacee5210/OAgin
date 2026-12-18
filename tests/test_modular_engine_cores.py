@@ -9,6 +9,12 @@ class ModularEngineCoresTests(unittest.TestCase):
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8")
 
+    def test_modular_core_regression_methods_are_not_duplicated(self):
+        source = self.read("tests/test_modular_engine_cores.py")
+        names = re.findall(r"^    def (test_[A-Za-z0-9_]+)\(", source, re.MULTILINE)
+        self.assertEqual(len(names), len(set(names)),
+                         "Duplicate unittest method names silently override earlier regression tests.")
+
     def test_core_store_has_dedicated_ui_and_keeps_engine_launch_registration_fail_closed(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
@@ -24,6 +30,41 @@ class ModularEngineCoresTests(unittest.TestCase):
         # its existing Activity/JNI adapter has been migrated and verified.
         self.assertNotIn("Core installed => launch ready", main)
         self.assertIn("implementation project(':gzdoom-runtime')", self.read("app/build.gradle"))
+
+    def test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion(self):
+        registry = self.read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
+        descriptor = self.read("app/src/main/java/com/oagin/app/cores/CoreCatalogDescriptor.java")
+        plugin = self.read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("CoreCatalogDescriptor.fromInstalled(context, core)", registry)
+        self.assertIn("catalog.gameDefinitions()", registry)
+        self.assertIn("catalog.explicit || builtIn == null", registry)
+        self.assertIn("CATALOGUED_ENGINES", registry)
+        self.assertIn('MANIFEST_KEY = "oaginCatalog"', descriptor)
+        self.assertIn("legacyFallback(expectedEngineId, runtimeManifest)", descriptor)
+        self.assertIn('addManifestPath(patterns, manifest, "linuxExecutableRelativePath")', descriptor)
+        self.assertIn("readInstalledRuntimeManifest(context, installed)", plugin)
+        self.assertIn("public static synchronized boolean hasEngine(String engineId)", catalog)
+        self.assertIn("GameCatalog.hasEngine(release.engineId)", main)
+        # A legacy Core is catalogued separately; native launch registration still
+        # only happens for the explicit ABI v1 plugin descriptor.
+        legacy_start = registry.index("if (descriptor == null)")
+        catalog_registration = registry.index("pluginGames.addAll(catalog.gameDefinitions())", legacy_start)
+        legacy_continue = registry.index("continue;", catalog_registration)
+        legacy_branch = registry[legacy_start:legacy_continue]
+        self.assertIn("catalog.gameDefinitions()", legacy_branch)
+        self.assertNotIn("new CorePluginEngineAdapter", legacy_branch)
+
+    def test_folder_provisioning_merges_all_manifest_and_catalogue_paths(self):
+        provisioner = self.read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/cores/CoreCatalogDescriptor.java")
+        installer = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("CoreCatalogDescriptor.fromRuntimeManifest(engineId, runtimeManifest)", provisioner)
+        self.assertIn("catalog.appendDirectories(result, unique)", provisioner)
+        self.assertIn("CoreCatalogDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest)", installer)
+        self.assertIn("CoreGameDirectoryProvisioner.addDirectory(result, unique, game.libraryDirectory)", catalog)
+        self.assertIn("legacyDirectories(engineId)", provisioner)
 
     def test_github_release_discovery_is_pinned_to_expected_oagin_asset_names(self):
         source = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")

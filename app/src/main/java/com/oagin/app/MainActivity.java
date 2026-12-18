@@ -2,7 +2,9 @@ package com.oagin.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -85,6 +87,9 @@ import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
+import com.oagin.app.updates.AppUpdateRelease;
+import com.oagin.app.updates.AppUpdateRepository;
+import com.oagin.app.updates.AppUpdateInstallReceiver;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -170,6 +175,18 @@ public class MainActivity extends Activity {
     private boolean coreCatalogChecked;
     private String coreStoreMessage = "Connect to the configured GitHub repository to check for Core updates.";
     private final Map<String, String> coreInstallMessages = new java.util.concurrent.ConcurrentHashMap<>();
+    private final ExecutorService appUpdateExecutor = Executors.newSingleThreadExecutor();
+    private AppUpdateRelease appUpdateRelease;
+    private java.io.File downloadedAppUpdate;
+    private boolean appUpdateChecking;
+    private boolean appUpdateAvailable;
+    private boolean appUpdateDownloading;
+    private boolean appUpdateDownloadReady;
+    private boolean appUpdateAwaitingInstallPermission;
+    private boolean appUpdateInstallInProgress;
+    private int appUpdateProgressPercent;
+    private long lastAppUpdateProgressUiUpdate;
+    private String appUpdateMessage = "OAgin checks the official GitHub release for APK updates automatically.";
     private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
@@ -215,6 +232,7 @@ public class MainActivity extends Activity {
         promptForOaginSharedStorageAccess();
         loadCachedLibraryOrScan(false, false);
         requestRuntimeStatusRefresh(false);
+        checkForAppUpdates(false);
     }
 
     @Override protected void onResume() {
@@ -244,6 +262,7 @@ public class MainActivity extends Activity {
         }
         // Retry deferred Core folder provisioning when the storage permission or SAF destination changes.
         provisionInstalledCoreGameDirectories();
+        handleAppUpdatePermissionReturn();
         // Reuse the saved index. A full disk/SAF traversal is started only when
         // the source permissions or selected folders changed; external file copies
         // can be picked up with the explicit SCAN LIBRARY action.
@@ -363,11 +382,270 @@ public class MainActivity extends Activity {
     private void renderTab() {
         if (content == null) return;
         content.removeAllViews();
+        if (!"settings".equals(currentTab)
+                && (appUpdateAvailable || appUpdateDownloading || appUpdateDownloadReady)) {
+            renderAppUpdateBanner();
+        }
         if ("mods".equals(currentTab)) renderMods();
         else if ("cores".equals(currentTab)) renderCores();
         else if ("settings".equals(currentTab)) renderSettings();
         else renderLibrary();
         refreshNavColors();
+    }
+
+
+    private void renderAppUpdateBanner() {
+        LinearLayout banner = card();
+        banner.addView(text(appUpdateDownloadReady ? "OAGIN UPDATE READY"
+                : (appUpdateDownloading ? "DOWNLOADING OAGIN UPDATE" : "NEW OAGIN VERSION AVAILABLE"),
+                11, ORANGE, true));
+        String version = appUpdateRelease == null ? "" : appUpdateRelease.versionName;
+        String details = appUpdateDownloadReady
+                ? "OAgin " + version + " was downloaded and verified. Android will ask you to confirm installation."
+                : (appUpdateDownloading
+                ? "Downloading OAgin " + version + " · " + appUpdateProgressPercent + "%"
+                : "OAgin " + version + " is available. Download and verify the APK inside OAgin.");
+        banner.addView(text(details, 12, TEXT, false));
+        Button action = button(appUpdateDownloadReady
+                ? (appUpdateInstallInProgress ? "OPENING ANDROID INSTALLER…" : "INSTALL OAGIN " + version)
+                : (appUpdateDownloading ? "DOWNLOADING…" : "DOWNLOAD OAGIN " + version), true);
+        action.setEnabled(!appUpdateDownloading && !appUpdateInstallInProgress);
+        action.setOnClickListener(v -> {
+            if (appUpdateDownloadReady) installDownloadedAppUpdate();
+            else downloadOAginUpdate();
+        });
+        LinearLayout.LayoutParams actionLp = new LinearLayout.LayoutParams(-1, dp(42));
+        actionLp.topMargin = dp(8);
+        banner.addView(action, actionLp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(8);
+        content.addView(banner, 0, lp);
+    }
+
+    private void renderAppUpdateSettingsCard() {
+        LinearLayout update = card();
+        update.addView(text("OAGIN APPLICATION UPDATES", 11, ORANGE, true));
+        update.addView(text("Installed version: " + BuildConfig.VERSION_NAME
+                + " · Source: public GitHub Latest Release", 11, MUTED, false));
+        update.addView(text(appUpdateMessage, 12,
+                appUpdateAvailable || appUpdateDownloadReady ? GREEN
+                        : (appUpdateChecking || appUpdateDownloading ? ORANGE : MUTED), false));
+
+        Button check = button(appUpdateChecking ? "CHECKING OAGIN RELEASES…" : "CHECK FOR OAGIN UPDATES", false);
+        check.setEnabled(!appUpdateChecking && !appUpdateDownloading && !appUpdateInstallInProgress);
+        check.setOnClickListener(v -> checkForAppUpdates(true));
+        LinearLayout.LayoutParams checkLp = new LinearLayout.LayoutParams(-1, dp(42));
+        checkLp.topMargin = dp(8);
+        update.addView(check, checkLp);
+
+        if (appUpdateAvailable || appUpdateDownloading || appUpdateDownloadReady) {
+            String version = appUpdateRelease == null ? "" : appUpdateRelease.versionName;
+            Button action = button(appUpdateDownloadReady
+                    ? (appUpdateInstallInProgress ? "OPENING ANDROID INSTALLER…" : "INSTALL OAGIN " + version)
+                    : (appUpdateDownloading ? "DOWNLOADING " + appUpdateProgressPercent + "%" : "DOWNLOAD OAGIN " + version), true);
+            action.setEnabled(!appUpdateDownloading && !appUpdateInstallInProgress);
+            action.setOnClickListener(v -> {
+                if (appUpdateDownloadReady) installDownloadedAppUpdate();
+                else downloadOAginUpdate();
+            });
+            LinearLayout.LayoutParams actionLp = new LinearLayout.LayoutParams(-1, dp(42));
+            actionLp.topMargin = dp(7);
+            update.addView(action, actionLp);
+        }
+        update.addView(text("The APK is SHA-256 checked and must match this installed app's package ID and signing certificate. Installation is started only after you tap INSTALL; Android displays its own confirmation screen.", 10, MUTED, false));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(8);
+        content.addView(update, lp);
+    }
+
+    private void checkForAppUpdates(boolean userRequested) {
+        if (appUpdateChecking || appUpdateDownloading) return;
+        appUpdateChecking = true;
+        if (userRequested) {
+            appUpdateMessage = "Checking the official OAgin GitHub release…";
+            renderTab();
+        }
+        appUpdateExecutor.execute(() -> {
+            try {
+                AppUpdateRelease latest = AppUpdateRepository.fetchLatestRelease(
+                        AppUpdateRepository.DEFAULT_REPOSITORY);
+                String installedVersion = AppUpdateRepository.installedVersionName(getApplicationContext());
+                boolean newer = AppUpdateRepository.isNewerThanInstalled(installedVersion, latest);
+                runOnUiThread(() -> {
+                    appUpdateChecking = false;
+                    if (newer) {
+                        appUpdateRelease = latest;
+                        appUpdateAvailable = true;
+                        appUpdateDownloadReady = false;
+                        downloadedAppUpdate = null;
+                        appUpdateMessage = "OAgin " + latest.versionName + " is available (installed: "
+                                + installedVersion + ").";
+                        OAginLogger.info("APP_UPDATE_AVAILABLE",
+                                "installed=" + installedVersion + " latest=" + latest.versionName
+                                        + " tag=" + latest.tagName);
+                    } else {
+                        appUpdateRelease = null;
+                        appUpdateAvailable = false;
+                        appUpdateDownloadReady = false;
+                        downloadedAppUpdate = null;
+                        appUpdateMessage = latest == null
+                                ? "No stable OAgin APK release is currently available."
+                                : "OAgin is up to date (" + installedVersion + ").";
+                        OAginLogger.info("APP_UPDATE_CHECK_COMPLETE",
+                                "installed=" + installedVersion + " updateAvailable=false");
+                    }
+                    if (content != null) renderTab();
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    appUpdateChecking = false;
+                    appUpdateMessage = "Could not check OAgin releases: " + safeError(failure.getMessage());
+                    OAginLogger.warn("APP_UPDATE_CHECK_FAILED", safeError(failure.getMessage()));
+                    if (content != null) renderTab();
+                });
+            }
+        });
+    }
+
+    private void downloadOAginUpdate() {
+        AppUpdateRelease release = appUpdateRelease;
+        if (release == null || appUpdateDownloading || appUpdateDownloadReady) return;
+        appUpdateDownloading = true;
+        appUpdateProgressPercent = 0;
+        appUpdateMessage = "Downloading OAgin " + release.versionName + "…";
+        renderTab();
+        appUpdateExecutor.execute(() -> {
+            try {
+                java.io.File verified = AppUpdateRepository.downloadAndVerify(
+                        getApplicationContext(), release, (done, total) -> {
+                            int percent = total > 0 ? Math.min(100, (int) (done * 100L / total)) : 0;
+                            appUpdateProgressPercent = percent;
+                            long now = android.os.SystemClock.elapsedRealtime();
+                            if (now - lastAppUpdateProgressUiUpdate > 350L || percent >= 100) {
+                                lastAppUpdateProgressUiUpdate = now;
+                                appUpdateMessage = "Downloading and verifying OAgin " + release.versionName
+                                        + " · " + percent + "%";
+                                runOnUiThread(() -> {
+                                    if (!isFinishing() && content != null) renderTab();
+                                });
+                            }
+                        });
+                runOnUiThread(() -> {
+                    appUpdateDownloading = false;
+                    appUpdateAvailable = false;
+                    appUpdateDownloadReady = true;
+                    downloadedAppUpdate = verified;
+                    appUpdateMessage = "OAgin " + release.versionName
+                            + " downloaded successfully. SHA-256, package identity and signing certificate verified.";
+                    OAginLogger.info("APP_UPDATE_DOWNLOAD_VERIFIED",
+                            "version=" + release.versionName + " fileBytes=" + verified.length());
+                    renderTab();
+                    toast("OAgin update downloaded and verified. Review the Android installer to continue.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    appUpdateDownloading = false;
+                    appUpdateDownloadReady = false;
+                    appUpdateAvailable = true;
+                    appUpdateMessage = "OAgin APK download/verification failed: " + safeError(failure.getMessage());
+                    OAginLogger.error("APP_UPDATE_DOWNLOAD_FAILED", safeError(failure.getMessage()), failure);
+                    renderTab();
+                    toast("OAgin update failed verification. The installed version was not changed.");
+                });
+            }
+        });
+    }
+
+    private void installDownloadedAppUpdate() {
+        if (!appUpdateDownloadReady || downloadedAppUpdate == null
+                || !downloadedAppUpdate.isFile() || appUpdateInstallInProgress) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            appUpdateAwaitingInstallPermission = true;
+            appUpdateMessage = "Allow OAgin to request this update in Android settings, then return to OAgin.";
+            renderTab();
+            try {
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(settings);
+            } catch (Exception failure) {
+                appUpdateAwaitingInstallPermission = false;
+                appUpdateMessage = "Android could not open the install-permission screen: "
+                        + safeError(failure.getMessage());
+                renderTab();
+            }
+            return;
+        }
+
+        appUpdateInstallInProgress = true;
+        appUpdateMessage = "Preparing the verified APK for Android PackageInstaller…";
+        renderTab();
+        appUpdateExecutor.execute(() -> {
+            PackageInstaller installer = getPackageManager().getPackageInstaller();
+            int sessionId = -1;
+            try {
+                PackageInstaller.SessionParams params =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    params.setAppPackageName(getPackageName());
+                }
+                params.setSize(downloadedAppUpdate.length());
+                sessionId = installer.createSession(params);
+                PackageInstaller.Session session = installer.openSession(sessionId);
+                try {
+                    try (InputStream input = new java.io.FileInputStream(downloadedAppUpdate);
+                         OutputStream output = session.openWrite("base.apk", 0, downloadedAppUpdate.length())) {
+                        byte[] buffer = new byte[128 * 1024];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            if (count > 0) output.write(buffer, 0, count);
+                        }
+                        session.fsync(output);
+                    }
+                    Intent statusIntent = new Intent(this, AppUpdateInstallReceiver.class);
+                    statusIntent.setAction(getPackageName() + ".APP_UPDATE_INSTALL_STATUS");
+                    int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        pendingFlags |= PendingIntent.FLAG_MUTABLE;
+                    }
+                    PendingIntent callback = PendingIntent.getBroadcast(
+                            getApplicationContext(), sessionId, statusIntent, pendingFlags);
+                    session.commit(callback.getIntentSender());
+                } finally {
+                    session.close();
+                }
+                runOnUiThread(() -> {
+                    appUpdateInstallInProgress = false;
+                    appUpdateMessage = "Android PackageInstaller is ready. Confirm the OAgin update in the system installer.";
+                    OAginLogger.info("APP_UPDATE_INSTALL_REQUESTED",
+                            "version=" + (appUpdateRelease == null ? "unknown" : appUpdateRelease.versionName));
+                    renderTab();
+                });
+            } catch (Exception failure) {
+                if (sessionId >= 0) {
+                    try { installer.abandonSession(sessionId); } catch (RuntimeException ignored) { }
+                }
+                runOnUiThread(() -> {
+                    appUpdateInstallInProgress = false;
+                    appUpdateMessage = "Could not start Android's installer: " + safeError(failure.getMessage());
+                    OAginLogger.error("APP_UPDATE_INSTALL_REQUEST_FAILED",
+                            safeError(failure.getMessage()), failure);
+                    renderTab();
+                });
+            }
+        });
+    }
+
+    private void handleAppUpdatePermissionReturn() {
+        if (!appUpdateAwaitingInstallPermission) return;
+        appUpdateAwaitingInstallPermission = false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || getPackageManager().canRequestPackageInstalls()) {
+            installDownloadedAppUpdate();
+        } else {
+            appUpdateMessage = "Install permission was not granted. The verified APK is still available in OAgin.";
+            if (content != null) renderTab();
+        }
     }
 
     private void refreshNavColors() {
@@ -2728,6 +3006,8 @@ public class MainActivity extends Activity {
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     loadCachedLibraryOrScan(true, false);
                     boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
+                    boolean catalogued = CorePluginRegistry.isCatalogued(release.engineId)
+                            || GameCatalog.hasEngine(release.engineId);
                     CoreGameDirectoryProvisioner.Result folderResult = installed.gameDirectoryProvisioning;
                     String folderSuffix = folderResult == null ? "" : folderResult.summarySuffix();
                     if (folderResult == null || !folderResult.ready) {
@@ -2735,10 +3015,16 @@ public class MainActivity extends Activity {
                         provisionInstalledCoreGameDirectories();
                     }
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required.")
+                            + (pluginReady ? " · Core Host ABI v1 registered."
+                            : (catalogued ? " · game catalogue entry registered; launch support is checked separately."
+                            : " · Core installed; catalogue metadata needs attention."))
                             + folderSuffix);
                     coreStoreMessage = release.displayName() + " Core installed successfully."
-                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.")
+                            + (pluginReady
+                            ? " Engine and game entries are registered through Core Host ABI v1."
+                            : (catalogued
+                            ? " The game is visible in the library. This OAgin version still needs a compatible engine adapter to launch a legacy Core."
+                            : " OAgin created the generic game entry; verify the Core manifest if the title is not visible."))
                             + (folderResult == null ? "" : " " + folderResult.userMessage());
                     renderTab();
                     toast(release.displayName() + " Core installed.");
@@ -2758,6 +3044,7 @@ public class MainActivity extends Activity {
 
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
+        renderAppUpdateSettingsCard();
 
         LinearLayout publicStorageCard = card();
         publicStorageCard.addView(text("SHARED OAGIN STORAGE", 11, ORANGE, true));
@@ -3942,6 +4229,7 @@ public class MainActivity extends Activity {
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
+        appUpdateExecutor.shutdownNow();
         executor.shutdownNow();
         coreExecutor.shutdownNow();
         runtimeStatusExecutor.shutdownNow();

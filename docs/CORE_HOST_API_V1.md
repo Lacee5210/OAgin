@@ -177,6 +177,18 @@ Copy the resulting library to the Core archive as `libexample_oagin_plugin.so`, 
 
 The repository CI builds this example with the Android NDK for `arm64-v8a` and checks its exported `oagin_core_query_v1` symbol plus every ELF `PT_LOAD` alignment. To reproduce locally, use `core-host-sdk/examples/CMakeLists.txt` with the NDK CMake toolchain, `ANDROID_ABI=arm64-v8a` and `ANDROID_PLATFORM=android-29`, then run `scripts/verify_core_host_sdk_example.py` with the NDK `llvm-readelf` and resulting `libexample_oagin_plugin.so`.
 
+## Catalogue metadata for every installed Core
+
+A Core may also provide a top-level **oaginCatalog** object in its verified runtime manifest. This metadata is deliberately independent of **oaginCorePlugin**: it describes game titles, data-file signatures and user-visible game-data directories, but it does not grant native launch permission.
+
+The descriptor uses schema version 1 and a games array. Each game may declare an id, title, family, description, libraryDirectory, dataPatterns, requiredFiles, stageDirectories, stageFiles and modExtensions. The installer validates IDs, text limits, duplicate entries and all relative paths before activating the Core. The manifest is inside the SHA-256-verified Core archive.
+
+For already-installed legacy Cores that do not contain oaginCatalog, OAgin creates a backwards-compatible catalogue entry from the verified runtime manifest. It uses engineId, engineDisplayName, gameDataDirectories and known executable/primary-data path fields. For example, the existing Outlast manifest identifies the Outlast title, Unreal Engine 3 family, the Outlast folder and Binaries/Linux/OLGame.x86_64 data signature. An unknown engine receives a readable name and a default game-data folder.
+
+The folder provisioner merges top-level gameDataDirectories with ABI v1 staging rules and explicit oaginCatalog paths. A top-level directory list no longer suppresses per-game nested directories.
+
+**Catalogue-only is not launch-ready.** A legacy Core without oaginCorePlugin remains visible in the library but still requires an existing APK adapter to launch. OAgin does not load arbitrary native code just because a catalogue entry exists. ABI v1 Cores continue to register both game metadata and the generic launch adapter without a per-engine APK rebuild.
+
 ## Discovery and registration in OAgin
 
 1. Opening the CORES tab triggers an automatic, unauthenticated scan of public GitHub Releases.
