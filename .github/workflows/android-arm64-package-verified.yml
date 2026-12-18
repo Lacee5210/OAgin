@@ -257,7 +257,7 @@ jobs:
           test "$(git rev-parse "$GITHUB_SHA^{tree}")" != ""
           git sparse-checkout init --cone
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party core-host-sdk \
+            app tests scripts tools gradle .github docs third_party core-host-sdk licenses \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
@@ -326,7 +326,7 @@ jobs:
         run: |
           set -euo pipefail
           git sparse-checkout set --cone \
-            app tests scripts tools gradle .github docs third_party core-host-sdk \
+            app tests scripts tools gradle .github docs third_party core-host-sdk licenses \
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
