@@ -90,6 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/download_engine_release_artifact.py \
+            --prefer-actions-artifact \
             yamagi "${{ steps.source.outputs.source_run }}"
 
       - name: Re-verify the four existing ARM64 libraries
