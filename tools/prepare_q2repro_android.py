@@ -137,6 +137,21 @@ def patch_android_gles(source: pathlib.Path) -> None:
     replace_once(path, old, new, "Android OpenGL ES 3.0 context")
 
 
+def patch_android_sdl_dependency(source: pathlib.Path) -> None:
+    path = source / "meson.build"
+    old = """sdl3 = dependency('sdl3', required: get_option('sdl3'))
+"""
+    new = """if host_machine.system() == 'android'
+  # The WrapDB Meson port for SDL3 3.4.14 has no Android subsystem backend.
+  # Build upstream SDL3 with its official Android-aware CMake project instead.
+  sdl3 = dependency('sdl3', method: 'pkg-config', required: true)
+else
+  sdl3 = dependency('sdl3', required: get_option('sdl3'))
+endif
+"""
+    replace_once(path, old, new, "Android SDL3 pkg-config dependency")
+
+
 def patch_android_shared_target(source: pathlib.Path) -> None:
     path = source / "meson.build"
     old = """executable('q2repro', common_src, client_src, refresh_src,
@@ -242,6 +257,7 @@ def main() -> int:
     patch_system_entrypoint(source)
     patch_game_library_override(source)
     patch_android_gles(source)
+    patch_android_sdl_dependency(source)
     patch_android_shared_target(source)
     changed = relocate_sdl_jni_namespace(sdl_source)
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
