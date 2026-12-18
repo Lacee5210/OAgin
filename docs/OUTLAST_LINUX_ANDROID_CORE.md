@@ -78,15 +78,23 @@ The Windows PE executable in `Binaries/Win32` or `Binaries/Win64` is reported as
 
 The application package includes the Outlast Android port MIT notice and SDL2 zlib notice in `app/src/main/assets/licenses/`; the independent native Core archive also retains the corresponding notices.
 
-## Current limitations and validation gates
+## OAgin 0.5.75 application integration and validation
 
-- External mods are disabled until the Linux port's mod search paths are verified.
-- This Core is single-player; multiplayer support is not claimed.
-- **Native Core build and publication passed:** Outlast-only workflow [#188 / 50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977) built the ARM64 Lazy JIT and SDL libraries, verified the exact two-library inventory, SONAMEs, SHA-256 values and 16 KB ELF alignment, and published [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). The archive contains runtime code and license notices only.
-- **Earlier APK-side source validation passed:** PR regression run [50256613451](https://github.com/Lacee5210/OAgin/actions/runs/50256613451) completed Python, Android JVM, Java/Kotlin compilation and shell syntax checks. The clean 0.5.74-based integration branch and the additional full-tree inspector tests still require a fresh PR regression run.
-- The combined OAgin APK package workflow has not yet been run with this Outlast Activity/adapter in the current 0.5.74-based source.
-- No physical-device startup, rendering, audio, input, save/load, or gameplay test is claimed. `androidDeviceSmokeTested` remains false.
-- The APK must include the Android Activity/JNI host and adapter, the package-only workflow must pass, and a complete user-owned Linux GOG installation must be tested on the target device before Outlast can be described as playable.
+The Outlast Android host and launcher integration is included in the stable [OAgin 0.5.75 release](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.75).
+
+- App version: `versionCode 83`, `versionName 0.5.75`.
+- The APK contains the namespaced SDL2 Java/JNI host, isolated non-exported `:outlast` Activity, Core loader/adapter, game catalogue entry, game-folder provisioning, Linux data inspector and Windows/Linux compatibility feedback.
+- The APK also contains the Outlast Android port MIT notice and SDL2 zlib notice under `app/src/main/assets/licenses/`.
+- The separately downloadable native Core remains [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). Its native libraries are installed through the Core Store and are not embedded in the base APK.
+- Integration PR [#25](https://github.com/Lacee5210/OAgin/pull/25), mainline regression [50276126146](https://github.com/Lacee5210/OAgin/actions/runs/50276126146) and package-only build [50277143510](https://github.com/Lacee5210/OAgin/actions/runs/50277143510) passed. The package workflow reused existing engine artefacts; it did not rebuild any engine.
+- The package workflow ran 463 Python tests and passed Android JVM/Java compilation, the complete thirteen-engine native matrix, library SHA-256/dependency checks and 16 KB alignment verification.
+- External mods remain disabled until the Linux port's mod paths are verified. This Core is single-player; multiplayer support is not claimed.
+
+## Current device validation gate
+
+**Not yet verified on a physical Android device.** `androidDeviceSmokeTested` remains false. The automated tests and successful APK publication prove source/build/package integrity, not successful gameplay. Still required on the target device with complete user-owned Linux GOG files: first process startup, title screen, GLES rendering, audio, touchscreen/controller input, pause/resume, save/load and a sustained gameplay session.
+
+The game-data requirements remain strict: `Binaries/Linux/OLGame.x86_64` (little-endian ELF64 x86-64), non-empty `Engine/` and `OLGame/`, no symbolic links or paths escaping the selected root, at most 50,000 regular files and 8 GiB total game data. Windows-only `Binaries/Win32/OLGame.exe` / `Binaries/Win64/OLGame.exe` files are explicitly incompatible and cannot be made compatible by renaming.
 
 ## Source and notices
 
