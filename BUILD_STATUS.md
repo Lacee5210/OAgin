@@ -630,3 +630,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added regression coverage for the default-target graph, including a same-named `game_arm64` subproject target; the helper filters targets by the pinned Q2REPRO root `meson.build` provenance.
 - Latest workflow [#50369585325](https://github.com/Lacee5210/OAgin/actions/runs/50369585325) includes the complete default-graph change. It was queued behind the previous self-hosted run at the time of this log entry. Its Python/Java gates, native build, ELF verifier and USTAR package must all pass before a Core Release is considered.
 - No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. No Core Release was published, no commercial game data was packaged, and no HONOR device launch/playability is claimed.
+
+## 2026-12-18 — Exclude desktop-only targets from the Q2REPRO Android Meson graph
+
+- Inspected failed Q2REPRO-only workflow [#50369585325](https://github.com/Lacee5210/OAgin/actions/runs/50369585325). Android SDK/NDK validation, focused Python tests and Java compilation for `:q2repro-runtime` and `:app` passed. The native step completed Meson configuration but stopped before compilation because introspection still reported the top-level `q2reproded` executable as `build_by_default=True`, even after the previous attempt to set it false.
+- Replaced the weak `build_by_default=false` exclusion with explicit Meson conditions: the Q2REPRO dedicated desktop server and classic desktop `game_arm64` target are now declared only when `host_machine.system() != 'android'`.
+- Tightened `tools/build_q2repro_targets.py`: it now requires exactly the Android client and rerelease-game copy target among top-level default targets and rejects either desktop target when present. The rerelease subproject's separate `game_arm64` target remains valid and is identified by its own `defined_in` path.
+- Added regression coverage for idempotent source patching, target absence, and preservation of the rerelease subproject target. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
+- The Q2REPRO-only workflow must be rerun against this source change. No native Q2REPRO compilation, Core archive, Release, APK, or device launch is claimed from the failed run. Yamagi, Quake 4, DOOM 3 BFG and every unrelated engine remain untouched.
