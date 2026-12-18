@@ -80,7 +80,7 @@ public class OutlastActivity extends SDLActivity {
                 JSONObject item = libraries.optJSONObject(i);
                 if (item == null || !"liboutlast.so".equals(item.optString("name", ""))) continue;
                 String relative = item.optString("path", "");
-                if (relative.isEmpty() || relative.startsWith("/") || relative.indexOf('\\\\') >= 0
+                if (relative.isEmpty() || relative.startsWith("/") || relative.indexOf('\\') >= 0
                         || relative.contains("../") || relative.equals("..")) {
                     throw new IOException("Outlast Core entry-point path is invalid.");
                 }
