@@ -262,4 +262,5 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("launchYamagiProfile", launch)
         self.assertIn("baseq2", launch)
         self.assertIn("pak2.pak", launch)
+        self.assertIn("not Quake II Enhanced", catalog)
 
