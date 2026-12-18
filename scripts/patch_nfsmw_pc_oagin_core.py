@@ -14,7 +14,7 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     """Apply one exact source transformation, accepting its already-patched form."""
     old_count = source.count(old)
     new_count = source.count(new)
-    if old_count == 0 and new_count == 1:
+    if new_count == 1 and (old_count == 0 or old in new):
         return source
     if old_count != 1 or new_count:
         raise SystemExit(
@@ -48,6 +48,7 @@ def patch_runtime_sources(source_root: Path) -> bool:
 
     files_source = files.read_text(encoding="utf-8")
     original_files = files_source
+    changed = False
     files_source = replace_once(
         files_source,
         r'std::string guestWorkingDirectory="C:\\nfsmw";',
@@ -78,6 +79,7 @@ def patch_runtime_sources(source_root: Path) -> bool:
     )
     if files_source != original_files:
         atomic_write(files, files_source)
+        changed = True
 
     kernel_source = kernel.read_text(encoding="utf-8")
     kernel_source = replace_once(
@@ -91,6 +93,7 @@ def patch_runtime_sources(source_root: Path) -> bool:
     )
     if kernel_source != kernel.read_text(encoding="utf-8"):
         atomic_write(kernel, kernel_source)
+        changed = True
 
     header_source = header.read_text(encoding="utf-8")
     header_source = replace_once(
@@ -102,6 +105,7 @@ def patch_runtime_sources(source_root: Path) -> bool:
     )
     if header_source != header.read_text(encoding="utf-8"):
         atomic_write(header, header_source)
+        changed = True
 
     runtime_source = runtime.read_text(encoding="utf-8")
     runtime_source = replace_once(
@@ -132,8 +136,9 @@ void setGuestSaveDirectory(const std::string& directory){
     )
     if runtime_source != runtime.read_text(encoding="utf-8"):
         atomic_write(runtime, runtime_source)
+        changed = True
 
-    return True
+    return changed
 
 
 def patch(cmake_path: Path) -> bool:
