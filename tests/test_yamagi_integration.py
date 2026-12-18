@@ -215,6 +215,43 @@ class YamagiIntegrationTests(unittest.TestCase):
         expected = 11 if require_native else 0
         self.assertIn("Runtime matrix: {}/11".format(expected), result.stdout)
 
+    def test_device_launch_diagnostics_cover_preflight_staging_adapter_and_sdl(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeAdapter.java")
+        activity = self.read("yamagi-runtime/src/main/java/com/oagin/yamagi/YamagiActivity.java")
+        for marker in (
+            "YAMAGI_LAUNCH_PREFLIGHT_START",
+            "YAMAGI_LAUNCH_BLOCKED",
+            "YAMAGI_REQUIRED_PACKAGES_MISSING",
+            "YAMAGI_SOURCE_PACKAGES_READY",
+            "YAMAGI_LAUNCH_QUEUE_SUBMIT",
+            "YAMAGI_LAUNCH_STAGE_START",
+            "YAMAGI_LAUNCH_STAGE_COMPLETE",
+            "YAMAGI_LAUNCH_ADAPTER_CALL",
+            "YAMAGI_LAUNCH_FAILED",
+            "YAMAGI_LAUNCH_REQUEST_ACCEPTED",
+        ):
+            self.assertIn(marker, main)
+        for marker in (
+            "YAMAGI_ADAPTER_LAUNCH_BEGIN",
+            "YAMAGI_LAUNCH_PLAN_READY",
+            "YAMAGI_ACTIVITY_START_REQUEST",
+            "YAMAGI_ACTIVITY_START_RETURNED",
+            "YAMAGI_ADAPTER_LAUNCH_FAILED",
+        ):
+            self.assertIn(marker, adapter)
+        for marker in (
+            "YAMAGI_CORE_LOAD_BEGIN",
+            "YAMAGI_CORE_LOAD_COMPLETE",
+            "YAMAGI_CORE_LOAD_FAILED",
+            "YAMAGI_CORE_LINKAGE_FAILED",
+            "YAMAGI_SDL_INITIALIZATION_FAILED",
+            "YAMAGI_NATIVE_MAIN_LIBRARY_SELECTED",
+            "YAMAGI_NATIVE_MAIN_ARGUMENTS_READY",
+        ):
+            self.assertIn(marker, activity)
+        self.assertIn('Class.forName("com.oagin.app.storage.OAginLogger"', activity)
+
     def test_quake2_game_catalog_supports_yamagi_for_all_three_profiles(self):
         catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
         spec = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeSpec.java")
