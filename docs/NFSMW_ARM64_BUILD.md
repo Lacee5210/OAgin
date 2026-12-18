@@ -86,3 +86,21 @@ The following files were uploaded for inspection in the development conversation
 **Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
 
 **Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
+
+
+## OAgin Core Host v1 integration for the PC edition — 2026-12-18
+
+The PC edition now has a dedicated OAgin ABI v1 adapter on development branch feature/nfsmw-pc-core-abi-v1. This is a separate target from the upstream nfsmw_android NativeActivity launcher and from the original-Xbox nfsmw-xbox engine.
+
+- Adapter source: core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp.
+- Upstream build patch: scripts/patch_nfsmw_pc_oagin_core.py. It is idempotent and adds nfsmw_pc_oagin_plugin without replacing or relabelling the upstream NativeActivity target.
+- PC builder: scripts/build_nfsmw_pc_android_arm64.sh now patches the pinned CMake file and builds only nfsmw_pc_oagin_plugin, diagnostics and the existing PC hook targets. It copies an explicit library allow-list and cannot accidentally pick up a stale libnfsmw_android.so.
+- Runtime manifest: oagin-nfsmw-pc-runtime.json now carries the OAgin-required ARM64 ABI, native library checksum inventory, commercialGameDataBundled=false and the oaginCorePlugin descriptor. The declared plugin entrypoint is libnfsmw_pc_oagin_plugin.so.
+- APK host: CorePluginActivity displays a PC-only landscape touch-control guide. It draws controls without consuming the pointer stream; the normal ABI input callback continues to receive the gestures. The PC Core is discovered through the existing dynamic CorePluginRegistry and contributes the nfsmw-pc game entry from its verified runtime manifest.
+- Runtime data folder: OAgin/Games/Need for Speed Most Wanted/, with Speed.exe, d3dx9_26.dll and the CARS/, FRONTEND/, GLOBAL/, LANGUAGES/, MOVIES/, NIS/, SOUND/ and TRACKS/ directories.
+- Runtime validation checks a case-insensitive Speed.exe name, the supported executable size and PE signature, an x86 PE32 d3dx9_26.dll, all required game-data directories and at least one .abk bank under SOUND/. The isolated builder additionally verifies the exact supported Speed.exe SHA-256 listed above.
+- Input support includes the on-screen PC control guide, keyboard scan-code forwarding, controller sticks, D-pad, buttons and digital L2/R2 events. ABI v1 does not currently forward analog trigger axes; these are mapped as digital buttons. Controller hot-unplug detection and rumble are not provided by the current host contract.
+
+The engine remains a **private user build**. Lifted code is generated from the owner's commercial PC executable and support modules; no game-derived native library, game file or private manifest may be committed or sent to a public Actions artifact/Release. The Core Store's public Release flow is intentionally not used for this target.
+
+**Validation boundary:** source and manifest integration have been committed to the development branch, but the native ARM64 target has not been compiled, packaged or launched on a device. The previously inspected input set still lacks the correct d3dx9_26.dll and at least one SOUND/**/*.abk file in the self-hosted runner's private input directory. The supplied d3d9.dll is not a valid replacement for d3dx9_26.dll. No workflow build or gameplay success is claimed. Continue only after the missing owner-supplied inputs are available; run the isolated nfsmw-pc builder only, then verify the plugin ELF, manifest/install path, renderer, audio, controls, pause/resume and repeated launch on the target device.
