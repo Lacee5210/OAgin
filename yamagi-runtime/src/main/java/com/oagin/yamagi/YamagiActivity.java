@@ -37,8 +37,11 @@ public final class YamagiActivity extends SDLActivity {
         if (suppliedDirectory == null || suppliedDirectory.trim().isEmpty()) {
             throw new UnsatisfiedLinkError("The installed Yamagi Core native-library directory was not supplied.");
         }
-        if (order == null || order.length != 4) {
-            throw new UnsatisfiedLinkError("The installed Yamagi Core library load order is missing or incomplete.");
+        String[] expectedLoadOrder = {
+                "libYQ2S.so", "libref_gles3.so", "libgame.so", "libyquake2.so"
+        };
+        if (!Arrays.equals(order, expectedLoadOrder)) {
+            throw new UnsatisfiedLinkError("The Yamagi Core native-library order does not match the reviewed Android host contract.");
         }
 
         try {
