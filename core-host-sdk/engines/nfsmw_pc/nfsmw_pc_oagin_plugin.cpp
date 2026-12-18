@@ -184,11 +184,8 @@ GameFiles validateGameDirectory(const std::string& suppliedPath) {
         throw std::runtime_error("PC game data is incomplete: Speed.exe is missing.");
     if (fs::file_size(executable, error) != kSupportedSpeedExeBytes || error)
         throw std::runtime_error("Unsupported Speed.exe size. This Core targets the documented 2005 PC executable.");
-    std::ifstream image(executable, std::ios::binary);
-    char mz[2]{};
-    image.read(mz, sizeof(mz));
-    if (image.gcount() != sizeof(mz) || mz[0] != 'M' || mz[1] != 'Z')
-        throw std::runtime_error("Speed.exe is not a valid Windows PE image.");
+    if (!isX86Pe32(executable))
+        throw std::runtime_error("Speed.exe must be the supported x86 PE32 Windows executable.");
 
     const fs::path d3dx = findChildCaseInsensitive(root, "d3dx9_26.dll");
     if (d3dx.empty() || !fs::is_regular_file(d3dx, error) || error || !isX86Pe32(d3dx))
