@@ -7,8 +7,8 @@
 - Updated `docs/YAMAGI_QUAKE2_ANDROID_RUNTIME.md`, `docs/ENGINE_CORES.md` and this status log. Added regression coverage for Core loading and artifact-only packaging.
 - The artifact-only publication retry successfully restored native build run 48358104203 and passed the four-library verifier. Packaging exposed two incorrect assumptions in the SDL license check: `LICENSE.txt` must be read from the prepared source tree, and the zlib license text does not need to contain the word `zlib`. The packager now validates the exact upstream license SHA-256 (`97f35b302b361680ec1e891e95d2d52097bb95abff361434916d99dc1305f127`) and key license clauses. No native build was repeated.
 - The full Python regression run also exposed an indentation error in the Yamagi Core-only APK test fixture; the duplicate conditional has been removed and the fixture now adds no Yamagi `.so` file to the synthetic APK.
-- The APK regression fixture was updated to keep Yamagi source-library files available for hash checks without inserting those Core-only libraries into the synthetic APK; the corresponding test asserts this boundary.
-- The standalone Core Release workflow has been added but its publication result is not yet confirmed. Physical Android smoke testing remains outstanding (`androidDeviceSmokeTested=false`); do not treat Quake II gameplay as device-verified or fully playable yet.
+- Python/packaging regression workflow [#998](https://github.com/Lacee5210/OAgin/actions/runs/50315113754) passed: 467 tests, 2 skipped; the Android JVM tests passed, Java/Kotlin compilation succeeded, shell syntax checks passed, and the combined APK verifier confirmed the four Yamagi libraries are absent from the APK.
+- Published the standalone prerelease [Yamagi Quake II Core](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-yamagi-48358104203) on 2026-12-18. Assets: `OAgin-ARM64-yamagi-48358104203.tar.gz` (4,255,898 bytes) and its `.sha256` sidecar. Core archive SHA-256: `5c70b2be7450cabc75376605ab8767f6515aa3602601dea6ba73f1dc9c94f4d0`.
 
 ---
 
