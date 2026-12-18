@@ -37,7 +37,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("CATALOGUED_ENGINES", registry)
         self.assertIn('MANIFEST_KEY = "oaginCatalog"', descriptor)
         self.assertIn("legacyFallback(expectedEngineId, runtimeManifest)", descriptor)
-        self.assertIn('optionalString(manifest, "linuxExecutableRelativePath")', descriptor)
+        self.assertIn('addManifestPath(patterns, manifest, "linuxExecutableRelativePath")', descriptor)
         self.assertIn("readInstalledRuntimeManifest(context, installed)", plugin)
         self.assertIn("public static synchronized boolean hasEngine(String engineId)", catalog)
         self.assertIn("GameCatalog.hasEngine(release.engineId)", main)
