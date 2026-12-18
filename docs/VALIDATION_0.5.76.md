@@ -29,14 +29,13 @@ The Core archive contains the native runtime, its provenance manifest and the Ya
 - `YamagiCoreLoader` validates the active installed Core pointer, source and NDK provenance, exact library inventory, AArch64 ELF and 16 KB alignment, app-private canonical paths and SHA-256 hashes before mapping the libraries.
 - The adapter continues to support Quake II `baseq2`, The Reckoning `xatrix`, and Ground Zero `rogue` profiles. User game data remains separate from the native Core; external mods remain disabled.
 
-## Automated validation — passed
+## Automated validation
 
-- Python / packaging regression workflow [#998](https://github.com/Lacee5210/OAgin/actions/runs/50315113754): **467 tests passed, 2 skipped**.
-- Android JVM unit tests passed.
-- Java/Kotlin source compilation: **BUILD SUCCESSFUL**.
-- Shell syntax checks passed.
-- APK verifier confirmed the Yamagi Java/SDL Activity host remains in the APK and the four native libraries are Core-only.
-- The dedicated Yamagi Core package workflow passed and published both the tarball and SHA-256 sidecar.
+The Core-only loader source passed the complete earlier regression workflow [#998](https://github.com/Lacee5210/OAgin/actions/runs/50315113754): **467 tests passed, 2 skipped**; Android JVM tests passed, Java/Kotlin compilation succeeded, shell syntax checks passed, and the APK verifier confirmed that the Yamagi Activity remains in the APK while the four native libraries are Core-only. This run preceded the 0.5.76 versionCode/versionName bump.
+
+The first 0.5.76 regression run found two stale tests expecting app version 0.5.75 / versionCode 83. Both expectations have been updated to 0.5.76 / versionCode 84. The current rerun [#1001](https://github.com/Lacee5210/OAgin/actions/runs/50317418016) is in progress; the application packaging workflow [#773](https://github.com/Lacee5210/OAgin/actions/runs/50317418002) is queued. Treat the 0.5.76 APK and stable app release as unverified until these latest runs pass.
+
+The dedicated Yamagi Core package workflow [#4](https://github.com/Lacee5210/OAgin/actions/runs/50315180637) did pass and published both the tarball and SHA-256 sidecar.
 
 ## Combined APK
 
