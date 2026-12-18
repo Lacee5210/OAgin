@@ -604,7 +604,96 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - User confirmed that the device game data is Quake II Enhanced and contains only one base-game PAK. The Enhanced edition stores its content as `rerelease/baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not expected.
 - Verified the upstream Yamagi remaster-asset issue: the classic Yamagi Quake II 8.70 client cannot simply be pointed at the remaster PAK; the documented failure is a missing classic resource (`pics/conchars.pcx`) because the Enhanced release changes assets/game code. Removing the classic app-side PAK requirements alone would only move the failure into the engine.
 - Reviewed the experimental `yquake2/yquake2remaster` fork. Its own README continues to list Quake II rerelease single-player support as unfinished, so it is not selected as the first full-playability target.
-- Reviewed `Paril/q2repro` as a stronger candidate. Its README explicitly targets the KEX Quake II rerelease and full rerelease content/single-player; it uses SDL2 and its QGL function loader includes an OpenGL ES 3.0 path. Reviewed upstream master commit `d9b759715e798cdba37200998607152480231850` (2026-11-18).
-- Q2REPRO has no existing Android target in its reviewed source tree. Its SDL2 Android activity/entrypoint, Android shared-library targets, GLES3 context selection, dependency configuration, Core loader, private data paths and touch/lifecycle bridge still need a dedicated port and ARM64 build.
+- Reviewed `Paril/q2repro` as the selected candidate. Its README explicitly targets the KEX Quake II rerelease and full rerelease content/single-player; the pinned source uses SDL3 3.4.14 and its QGL function loader includes an OpenGL ES 3.0 path. Reviewed upstream master commit `d9b759715e798cdba37200998607152480231850` (2026-11-18), rerelease-game submodule `e4e233a5f38bd0a7c2c143916723386051241091` and q2proto submodule `17cdce41baa1032dee9e79cfe2f110a90f7b13e8`.
+- Q2REPRO has no upstream Android target. The separate branch now adds an Android `SDL_main` entrypoint, Android shared-library target, ES 3.0 context selection, exact rerelease game-library override, isolated ARM64 build script, native ELF/16 KB verifier, strict USTAR Core packager, pinned SDL3 Java/JNI bridge, isolated Activity/Core loader/adapter and a single-PAK staging path. The Android Java host and OAgin app compile passed in workflow #50365966641; the native Q2REPRO build is still in progress through its SDL3/ Meson configuration fixes.
 - Added `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md` and documented the compatibility boundary in `docs/ENGINE_CORES.md`. The intended architecture is a separate `q2repro` Core; preserve the already verified classic Yamagi Core and all other engines.
-- No package preflight has been weakened to claim Enhanced support, no commercial game data was modified, and no engine was rebuilt. The Q2REPRO Android build and HONOR device launch remain unimplemented/unverified. The current classic Yamagi Core must not be labelled compatible with Quake II Enhanced.
+- No package preflight has been weakened to claim Enhanced support and no commercial game data was modified. The Q2REPRO Android host and private single-PAK staging are implemented on the isolated branch; its native build and HONOR device launch remain unverified. The current classic Yamagi Core must not be labelled compatible with Quake II Enhanced.
+
+
+## 2026-12-18 — Q2REPRO Enhanced native build: SDL3 WrapDB fallback correction
+
+- Re-read \`docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md\`, \`docs/ENGINE_CORES.md\`, the Q2REPRO build script and previous native job logs before changing the Android build configuration.
+- The latest validation run before this correction, [#50365966641](https://github.com/Lacee5210/OAgin/actions/runs/50365966641), passed the SDK/NDK installation, all focused Python source/package regressions, and Gradle Java compilation for both \`:q2repro-runtime\` and \`:app\`.
+- Its isolated native step then failed inside the SDL3 3.4.14 WrapDB Meson backend with \`Subsystem not defined\` / \`Platform not yet supported\`. The Android-aware SDL3 CMake build had already been configured and installed, and Q2REPRO's preparer already changed its SDL3 dependency to the pinned \`pkg-config\` installation. The actual regression was the global Meson \`--wrap-mode=forcefallback\` setting: it forced SDL3's non-Android WrapDB subproject despite the CMake-installed Android SDL3 library being available.
+- Changed only the Q2REPRO Meson invocation to \`--wrap-mode=default\`. The upstream Q2REPRO \`meson.build\` explicitly declares fallbacks for zlib, libpng and libjpeg; those dependency-specific fallback rules remain intact. The SDL3 dependency is explicitly \`method: 'pkg-config'\` and must resolve to SDL3 3.4.14 from the Android CMake install.
+- Added a regression assertion that the dedicated Q2REPRO build keeps \`--wrap-mode=default\` and never reintroduces \`--wrap-mode=forcefallback\`.
+- The preceding source hardening also added an exact file/content comparison between the vendored Q2REPRO SDL3 Java bridge and the hash-pinned upstream SDL3 3.4.14 Java sources, plus an archive-hash stamp for the persistent SDL3 source cache. The test rejects a missing, extra or changed Java bridge file before CMake/native build begins.
+- The latest Q2REPRO-only workflow after the Meson change is [#50366894467](https://github.com/Lacee5210/OAgin/actions/runs/50366894467). It is running at the time of this update; its native output, ELF verification and Core archive must be checked before being called successful.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. No Core Release was published, no commercial game data was packaged, and no device launch/playability is claimed.
+
+## 2026-12-18 — Q2REPRO Meson default graph and Ninja target correction
+
+- The Q2REPRO-only build passed Android SDK/NDK installation, focused Python regressions, Java compilation of `:q2repro-runtime` and `:app`, SDL3 3.4.14 Android CMake configuration/install, and Q2REPRO Meson configuration. The Meson summary confirms `sdl3=yes`, `libpng=yes`, `libjpeg=yes`, `zlib=yes`, the pinned rerelease-game C++ subproject, and the `aarch64-linux-android29` compiler.
+- Workflows [#50366902469](https://github.com/Lacee5210/OAgin/actions/runs/50366902469) and [#50368747500](https://github.com/Lacee5210/OAgin/actions/runs/50368747500) got past Meson configuration but stopped before compilation: Meson converted the custom target to output basename `game_arm64.so`, which Ninja does not expose as a top-level target. This is a target-selection issue, not a C/C++ compilation error.
+- Added `patch_android_default_targets()` to `tools/prepare_q2repro_android.py`. It marks Q2REPRO's unused desktop dedicated server (`q2reproded`) and classic game DLL (`game_arm64`) `build_by_default=false`. The Android client (`q2repro`) and the rerelease copy target (`copy_game_dll`) remain the only default top-level outputs.
+- Replaced guessed target-path selection with `tools/build_q2repro_targets.py`, which queries Meson introspection, verifies the exact four top-level build-default states, and invokes Ninja's default graph. The rerelease-game DLL remains a dependency of `copy_game_dll`; it is not replaced with the classic game module.
+- Added regression coverage for the default-target graph, including a same-named `game_arm64` subproject target; the helper filters targets by the pinned Q2REPRO root `meson.build` provenance.
+- Latest workflow [#50369585325](https://github.com/Lacee5210/OAgin/actions/runs/50369585325) includes the complete default-graph change. It was queued behind the previous self-hosted run at the time of this log entry. Its Python/Java gates, native build, ELF verifier and USTAR package must all pass before a Core Release is considered.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. No Core Release was published, no commercial game data was packaged, and no HONOR device launch/playability is claimed.
+
+## 2026-12-18 — Exclude desktop-only targets from the Q2REPRO Android Meson graph
+
+- Inspected failed Q2REPRO-only workflow [#50369585325](https://github.com/Lacee5210/OAgin/actions/runs/50369585325). Android SDK/NDK validation, focused Python tests and Java compilation for `:q2repro-runtime` and `:app` passed. The native step completed Meson configuration but stopped before compilation because introspection still reported the top-level `q2reproded` executable as `build_by_default=True`, even after the previous attempt to set it false.
+- Replaced the weak `build_by_default=false` exclusion with explicit Meson conditions: the Q2REPRO dedicated desktop server and classic desktop `game_arm64` target are now declared only when `host_machine.system() != 'android'`.
+- Tightened `tools/build_q2repro_targets.py`: it now requires exactly the Android client and rerelease-game copy target among top-level default targets and rejects either desktop target when present. The rerelease subproject's separate `game_arm64` target remains valid and is identified by its own `defined_in` path.
+- Added regression coverage for idempotent source patching, target absence, and preservation of the rerelease subproject target. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
+- The Q2REPRO-only workflow must be rerun against this source change. No native Q2REPRO compilation, Core archive, Release, APK, or device launch is claimed from the failed run. Yamagi, Quake 4, DOOM 3 BFG and every unrelated engine remain untouched.
+
+
+## 2026-12-18 — Connect the Q2REPRO SDL3 input lifecycle to the touch HUD
+
+- A follow-up source audit found that `Q2ReproActivity` intentionally hides the FPS touch HUD until relative-mouse gameplay begins, but the vendored SDL3 3.4.14 `SDLActivity.setRelativeMouseEnabled()` had not been connected to OAgin's HUD lifecycle callback. Without the callback, the touch HUD could remain hidden for the entire session even if the native game started.
+- The Q2REPRO preparation step now applies the existing idempotent SDL Android patch to both the pinned SDL3 Java source and its vendored Q2REPRO copy, then verifies byte-for-byte parity. The patch also gives the SDL surface explicit match-parent layout parameters, allowing the touch HUD to overlay the render surface.
+- Added a regression covering the SDL3 relative-mouse callback, full-surface layout and source/vendor parity. The isolated Q2REPRO workflow now syntax-compiles the patch helper as well.
+- This is a source-level integration fix; it is not evidence of working gameplay until the updated Java/native build and the target-device input test pass.
+
+
+- Follow-up clean-cache audit: SDL3 source relocation now runs before the OAgin touch-HUD patch without comparing against the already-patched vendored copy. The byte-for-byte source/vendor comparison runs only after both source trees have received the same idempotent patch, so a first build from a pristine SDL3 archive is supported as well as a cached retry.
+
+
+- Test-harness correction: workflow #50371914484 stopped in the focused Python regression step because the synthetic Meson fixture encoded literal backslash-n text instead of real newlines. The fixture was corrected to write actual Meson line breaks; the production target-wrapping logic was unchanged by this test-only correction.
+
+
+## 2026-12-18 — Fix Q2REPRO Android NDK bionic DTTOIF compile failure
+
+- Inspected failed Q2REPRO-only workflow [#50372499867](https://github.com/Lacee5210/OAgin/actions/runs/50372499867). Android environment setup, all focused Python regressions, and Java compilation for `:q2repro-runtime` and `:app` passed. Meson target validation also passed. The native graph compiled more than 290 translation units before Clang failed in pinned upstream `src/unix/system.c:378` because `DTTOIF` is not declared by Android bionic.
+- Confirmed the pinned Q2REPRO code uses `DTTOIF(ent->d_type)` only when `_DIRENT_HAVE_D_TYPE` is defined. Android bionic supplies the `DT_*` constants but not glibc's helper macro.
+- Added an Android-only, `#ifndef DTTOIF` fallback mapping of all supported directory-entry types to `S_IF*` mode constants. Non-Android builds and platforms with a native `DTTOIF` are unchanged. Added an explicit prototype for exported `SDL_main` to remove the NDK's missing-prototype warning.
+- Added focused tests for the directory-entry mapping, patch idempotence and SDL_main prototype. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
+- Only Q2REPRO sources and its dedicated build were changed. No other engine was rebuilt or modified. The corrected native build and Core packaging are still unverified until the next isolated Actions run completes.
+
+
+## 2026-12-18 — Define disabled Q2REPRO MVD client flag in Android Meson config
+
+- Inspected the failed Q2REPRO-only native build [#50373489103](https://github.com/Lacee5210/OAgin/actions/runs/50373489103). The preceding Android SDK/NDK, focused Python tests and Java build gates passed. The native compile progressed through 320 successful translation units; `src/unix/system.c` also compiled, confirming the earlier bionic `DTTOIF` failure is no longer blocking.
+- Clang then stopped at pinned upstream `src/server/entities.c:781`: `USE_MVD_CLIENT` was referenced in a regular C expression but was absent from generated `config.h`. The build explicitly sets `-Dmvd-client=false`; upstream Meson only calls `config.set10('USE_MVD_CLIENT', true)` inside the enabled branch, so the disabled state is not emitted.
+- Updated the Q2REPRO Android preparation to emit `config.set10('USE_MVD_CLIENT', get_option('mvd-client'))` unconditionally before the source inclusion branch. The Android MVD client remains disabled and its source files remain excluded; the generated macro is now explicitly `0`.
+- Added a focused regression for the Meson rewrite, disabled feature configuration and idempotence. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md` and this build log.
+- The earlier #59 run [#50373481533](https://github.com/Lacee5210/OAgin/actions/runs/50373481533) was cancelled by the serialized workflow; #60 is the actual native compile failure described above. A new Q2REPRO-only workflow must verify the fix, ELF checks and USTAR packaging before Core publication.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt or modified. No Core Release or device playability claim is made.
+- Post-commit source verification caught an escaping error in the new synthetic Meson test fixture before the Python gate ran: it wrote literal backslash-n text instead of real Meson line breaks. Corrected the fixture to use Python newline escapes and preserved the production Meson patch unchanged; the correction is included in the next Q2REPRO-only run.
+
+## FINAL — Q2REPRO Quake II Enhanced ARM64 Core compiled and verified (2026-12-18)
+
+- The dedicated Q2REPRO-only GitHub Actions workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361) completed with **success** on branch `integrate/quake2-enhanced-q2repro`, commit `77720ce7a0e35c2cd148cce2c897bc1046b8f626`. Every job step passed.
+- The workflow passed the pinned SDK/NDK bootstrap, all **14** focused Python regression tests, Gradle Java compilation for `:q2repro-runtime` and `:app`, native build, ELF verifier, USTAR packager and artifact upload.
+- Ninja completed **367/367** build tasks. It linked the Q2REPRO client and pinned rerelease game module; desktop-only `q2reproded` and classic desktop game targets remained excluded.
+- Native target: `arm64-v8a`, Android API 29, NDK `28.2.13676358`, SDL3 3.4.14, GLES3. The verifier reported `passed=true`, ELF64, AArch64, ET_DYN, 16 KB PT_LOAD alignment, SONAME, DT_NEEDED and SDL_main checks.
+- Verified private library inventory: `libOQ2Cxx.so`, `libOQ2SDL3.so`, `libq2repro.so`, `libOQ2Game.so`.
+- Packaged Core: `OAgin-ARM64-q2repro-50375427361.tar.gz`; **2,791,880 bytes**; SHA-256 `01b009037a1aa9a8f1b1b652d72592e67ae6c576aa0e47143b722ca0a0a3954a`.
+- Uploaded the Core archive and its `.sha256` sidecar as Actions artifact `OAgin-ARM64-q2repro-50375427361`, ID `17261751925`, 2,773,455 bytes, 30-day retention. Artifact ZIP SHA-256: `6c61309963cdfc1de4f817f5ca5d901d7f2f8db0d11f1431b757c11ff8cc0e50`.
+- Proprietary Quake II Enhanced game data is not included. The app continues to require only the user-supplied `baseq2/pak0.pak`; classic `pak1.pak` and `pak2.pak` are not required.
+- No Yamagi, Quake 4, DOOM 3 BFG or other engine was rebuilt. The classic Yamagi Core remains unchanged.
+- **Not yet released as latest stable and not device-verified.** A separate OAgin APK/Core Store integration verification and physical-device tests (installation, process start, title screen, GLES3, audio, touch/controller input, pause/resume and save/load) remain outstanding.
+
+
+## IN PROGRESS — Publish the verified Q2REPRO Core into the public Core Store
+
+- Reuse the already successful Q2REPRO native build and Core archive from workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361); do not run the Q2REPRO native build again for publication.
+- The Core Store consumes prereleases using tag `oagin-engine-q2repro-<numeric-build>`, archive `OAgin-ARM64-q2repro-<numeric-build>.tar.gz` and matching `.sha256` sidecar.
+- Added a dedicated publisher workflow to restore the exact successful Actions artifact, validate the source run, strict USTAR inventory, source/submodule/SDL pins, manifest and library hashes, and run the ARM64/16 KB ELF verifier. It never invokes the native engine build script.
+- Added release archive regressions for checksum mismatch, missing libraries, unexpected classic PAK data, unsafe paths, symlinks and PAX extensions.
+- The Core Store card will display `Quake II Enhanced · Q2REPRO`. The public release remains a prerelease / not-latest; device launch and gameplay remain unverified.
+
+
+- Publisher workflow retry [#50378873353](https://github.com/Lacee5210/OAgin/actions/runs/50378873353) passed source-run/artifact provenance validation and all six new release-archive regressions plus the existing modular Core tests. Gradle app/host compilation then stopped because the publishing job selected the local NDK path but did not export its SDK root as `ANDROID_HOME` / `ANDROID_SDK_ROOT`. The publisher now exports both variables and the platform-tools path before Gradle; it reuses the same successful native artifact and still does not rebuild Q2REPRO.

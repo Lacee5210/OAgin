@@ -65,6 +65,8 @@ import com.oagin.app.engine.ioquake3.Ioquake3RuntimeStatus;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeStatus;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
+import com.oagin.app.engine.q2repro.Q2ReproRuntimeAdapter;
+import com.oagin.app.engine.q2repro.Q2ReproRuntimeStatus;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
@@ -226,6 +228,7 @@ public class MainActivity extends Activity {
         Ioquake3RuntimeAdapter.initialize(getApplicationContext());
         Dhewm3RuntimeAdapter.initialize(getApplicationContext());
         YamagiRuntimeAdapter.initialize(getApplicationContext());
+        Q2ReproRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
         Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
         OutlastRuntimeAdapter.initialize(getApplicationContext());
@@ -910,9 +913,13 @@ public class MainActivity extends Activity {
         EngineAdapter profileEngine = EngineRegistry.get(selectedEngineId);
         profileCard.addView(text(activeGame.title + "  ·  " + (profileEngine == null ? selectedEngineId : profileEngine.displayName())
                 + "  ·  " + (profileMods == null ? 0 : profileMods.length()) + " mod(s)", 11, MUTED, false));
-        Button addMods = button("ADD MOD FILES", true);
-        addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
-        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
+        if (!(profileEngine instanceof Q2ReproRuntimeAdapter)) {
+            Button addMods = button("ADD MOD FILES", true);
+            addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
+            LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44));
+            addLp.topMargin = dp(10);
+            profileCard.addView(addMods, addLp);
+        }
         if (profileEngine instanceof YamagiRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
@@ -928,6 +935,23 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("Yamagi Quake II runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
+        } else if (profileEngine instanceof Q2ReproRuntimeAdapter) {
+            Q2ReproRuntimeStatus q2Runtime = ((Q2ReproRuntimeAdapter) profileEngine).status();
+            if (q2Runtime.ready) {
+                Button launchGame = button("LAUNCH QUAKE II ENHANCED", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchQ2ReproProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Q2REPRO ARM64 Core " + q2Runtime.coreVersion
+                        + " is installed. The original Enhanced baseq2/pak0.pak is staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Q2REPRO runtime not ready: " + q2Runtime.summary(), 10, ORANGE, false));
+                profileCard.addView(text("Install the separate Q2REPRO Core from CORES. The Enhanced edition needs only baseq2/pak0.pak.", 10, MUTED, false));
+            }
+            profileCard.addView(text("Quake II Enhanced uses the KEX rerelease game code. Classic Yamagi and its three-PAK contract are kept separate. Android gameplay still requires a device launch test.", 10, MUTED, false));
         } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
@@ -2908,6 +2932,126 @@ public class MainActivity extends Activity {
                     toast("Yamagi Quake II launch request accepted by Android; native gameplay has not yet been confirmed.");
                 } else {
                     showLaunchFailureDialog("Yamagi Quake II", launchFailure);
+                }
+            });
+        });
+    }
+
+    private void logQ2ReproLaunchBlocked(String gameId, String reason) {
+        OAginLogger.warn("Q2REPRO_LAUNCH_BLOCKED", "gameId=" + gameId + " reason=" + reason);
+    }
+
+    private void launchQ2ReproProfile(String gameId, String profileId) {
+        OAginLogger.info("Q2REPRO_LAUNCH_PREFLIGHT_START",
+                "gameId=" + gameId + " profileId=" + (profileId == null ? "" : profileId));
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !"quake2-enhanced".equals(game.id)
+                || !game.id.equals(profile.optString("gameId"))) {
+            logQ2ReproLaunchBlocked(gameId, "selected game/profile no longer exists or does not match");
+            toast("The selected Quake II Enhanced profile is no longer available.");
+            return;
+        }
+        EngineAdapter candidate = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(candidate instanceof Q2ReproRuntimeAdapter)) {
+            logQ2ReproLaunchBlocked(gameId, "profile is not assigned to the Q2REPRO Enhanced adapter");
+            toast("This profile is not assigned to the Q2REPRO Enhanced runtime.");
+            return;
+        }
+        Q2ReproRuntimeAdapter adapter = (Q2ReproRuntimeAdapter) candidate;
+        Q2ReproRuntimeStatus runtimeStatus = adapter.status();
+        if (!runtimeStatus.ready) {
+            logQ2ReproLaunchBlocked(gameId, "runtime not ready: " + runtimeStatus.summary());
+            toast("Q2REPRO runtime is not ready: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    logQ2ReproLaunchBlocked(gameId, "external mod loading is not enabled");
+                    toast("External Quake II Enhanced mods are disabled in this Android runtime.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            logQ2ReproLaunchBlocked(gameId, "no Enhanced baseq2/pak0.pak signature is indexed");
+            toast("No Quake II Enhanced baseq2/pak0.pak was detected. Import the original game data and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry matched = findMatchedGameFile(detection);
+        if (matched == null || matched.uri == null) {
+            logQ2ReproLaunchBlocked(gameId, "detected Enhanced pak0.pak has no readable document URI");
+            toast("The detected Quake II Enhanced pak0.pak cannot be opened. Re-import the game folder.");
+            return;
+        }
+        String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
+        String normalized = sourcePath == null ? "" : sourcePath.toLowerCase(java.util.Locale.ROOT);
+        if (!normalized.equals("baseq2/pak0.pak") && !normalized.endsWith("/baseq2/pak0.pak")) {
+            logQ2ReproLaunchBlocked(gameId, "selected source is not baseq2/pak0.pak: " + sourcePath);
+            toast("Quake II Enhanced must be imported from its original baseq2/pak0.pak file.");
+            return;
+        }
+
+        OAginLogger.info("Q2REPRO_SOURCE_PAK_READY", "source=" + sourcePath
+                + " uriScheme=" + matched.uri.getScheme());
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        stageEntries.add(new StorageRepository.FileEntry(
+                matched.name, "game-incoming/baseq2/pak0.pak", matched.uri, false));
+        toast("Preparing Quake II Enhanced pak0.pak…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            String phase = "create_profile_session";
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "q2repro", game.id, profileId);
+                phase = "clear_previous_game_staging";
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "copy_enhanced_pak0";
+                OAginLogger.info("Q2REPRO_LAUNCH_STAGE_START",
+                        "gameId=" + game.id + " source=" + sourcePath + " session=" + session.getName());
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File incoming = new java.io.File(session, "game-incoming");
+                java.io.File primary = new java.io.File(incoming, "baseq2/pak0.pak");
+                if (!primary.isFile() || primary.length() <= 0L) {
+                    throw new IOException("The staged Quake II Enhanced baseq2/pak0.pak file is missing.");
+                }
+                OAginLogger.info("Q2REPRO_LAUNCH_STAGE_COMPLETE",
+                        "dataDirectory=" + incoming.getAbsolutePath() + " pak0Bytes=" + primary.length());
+                EngineLaunchRequest request = new EngineLaunchRequest("q2repro", game.id, incoming,
+                        primary, null, Collections.emptyList(), profile.optString("name", "Default"));
+                phase = "q2repro_adapter_activity_start";
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=q2repro gameId=" + game.id
+                        + " profile=" + request.profileName + " stagedFiles=1");
+            } catch (Exception error) {
+                OAginLogger.error("Q2REPRO_LAUNCH_FAILED",
+                        "gameId=" + gameId + " profileId=" + profileId + " phase=" + phase, error);
+                Log.e("OAgin.Launch", "Quake II Enhanced staging or Activity handoff failed", error);
+                failure = safeError(error.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                    } catch (IOException cleanupError) {
+                        failure += " (staging cleanup also failed)";
+                    }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                if (launchFailure == null) {
+                    OAginLogger.info("Q2REPRO_LAUNCH_REQUEST_ACCEPTED",
+                            "gameId=" + gameId + " profileId=" + profileId + " nativeStartup=unconfirmed");
+                    toast("Quake II Enhanced launch request accepted; native gameplay has not yet been confirmed.");
+                } else {
+                    showLaunchFailureDialog("Quake II Enhanced", launchFailure);
                 }
             });
         });

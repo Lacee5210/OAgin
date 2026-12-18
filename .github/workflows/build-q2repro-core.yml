@@ -1,0 +1,139 @@
+name: Build Q2REPRO Quake II Enhanced Core
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integrate/quake2-enhanced-q2repro
+    paths:
+      - ".github/workflows/build-q2repro-core.yml"
+      - "scripts/build_q2repro_android_arm64.sh"
+      - "scripts/package_q2repro_core.py"
+      - "tools/prepare_q2repro_android.py"
+      - "tools/verify_q2repro_native.py"
+      - "tools/build_q2repro_targets.py"
+      - "scripts/android_ndk_host.sh"
+      - "tests/test_q2repro_integration.py"
+      - "settings.gradle"
+      - "app/build.gradle"
+      - "q2repro-runtime/**"
+      - "app/src/main/java/com/oagin/app/MainActivity.java"
+      - "app/src/main/java/com/oagin/app/catalog/GameCatalog.java"
+      - "app/src/main/java/com/oagin/app/engine/EngineRegistry.java"
+      - "app/src/main/java/com/oagin/app/engine/q2repro/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-q2repro-core
+  cancel-in-progress: true
+
+jobs:
+  build-q2repro:
+    name: Build and verify Q2REPRO ARM64 only
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      OAGIN_BUILD_JOBS: "4"
+      ANDROID_SDK_ROOT: ${{ vars.ANDROID_SDK_ROOT || '/usr/local/lib/android/sdk' }}
+    steps:
+      - name: Checkout OAgin build and verification scripts
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          clean: false
+
+      - name: Install and validate pinned Android build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          bash --version | head -n1
+          git --version
+          java -version
+
+          SDK_ROOT="$ANDROID_SDK_ROOT"
+          if [[ ! -d "$SDK_ROOT" || ! -w "$SDK_ROOT" ]]; then
+            SDK_ROOT="$HOME/Android/Sdk"
+          fi
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            SDK_ARCHIVE="$RUNNER_TEMP/commandlinetools-linux-15859902_latest.zip"
+            curl --fail --location --retry 4 \
+              "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
+              --output "$SDK_ARCHIVE"
+            printf '%s  %s\n' \
+              "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583" \
+              "$SDK_ARCHIVE" | sha256sum --check --strict
+            python3 -m zipfile -e "$SDK_ARCHIVE" "$RUNNER_TEMP/android-cli-extract"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            cp -a "$RUNNER_TEMP/android-cli-extract/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
+            # Python's zipfile extractor does not restore executable bits from ZIP metadata.
+            chmod u+x "$SDK_ROOT/cmdline-tools/latest/bin/"*
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          [[ -x "$SDKMANAGER" ]] || {
+            echo "Android sdkmanager could not be installed or located." >&2
+            exit 2
+          }
+
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-29" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
+
+          NDK="$SDK_ROOT/ndk/28.2.13676358"
+          [[ -f "$NDK/source.properties" ]]
+          actual="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
+          [[ "$actual" == "28.2.13676358" ]] || {
+            echo "Expected Android NDK 28.2.13676358, found $actual" >&2
+            exit 2
+          }
+          {
+            echo "ANDROID_NDK_HOME=$NDK"
+            echo "ANDROID_NDK_ROOT=$NDK"
+          } >> "$GITHUB_ENV"
+          command -v patchelf
+          command -v cmake
+          command -v ninja
+          command -v pkg-config
+          command -v sha256sum
+      - name: Check shell syntax and Python regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/build_q2repro_android_arm64.sh
+          python3 -m compileall -q tools/prepare_q2repro_android.py tools/patch_sdl_android_activity.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py tests/test_q2repro_integration.py
+          python3 -m unittest discover -s tests -p 'test_q2repro_integration.py' -v
+
+      - name: Compile app and Q2REPRO Java Android host
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon :q2repro-runtime:compileDebugJavaWithJavac :app:compileDebugJavaWithJavac
+
+      - name: Build only Q2REPRO ARM64 Android client and rerelease game module
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_q2repro_android_arm64.sh
+
+      - name: Upload verified standalone Core archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-ARM64-q2repro-${{ github.run_id }}
+          path: |
+            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz
+            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

@@ -14,6 +14,7 @@ import com.oagin.app.engine.quakespasm.QuakeSpasmRuntimeAdapter;
 import com.oagin.app.engine.ioquake3.Ioquake3RuntimeAdapter;
 import com.oagin.app.engine.dhewm3.Dhewm3RuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
+import com.oagin.app.engine.q2repro.Q2ReproRuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
@@ -37,6 +38,7 @@ public final class EngineRegistry {
                 new String[]{"quake1", "quake1-hipnotic", "quake1-rogue"}, new String[]{"pak", "pk3", "cfg", "bsp"}, "GPL-2.0-or-later",
                 "https://github.com/DarkPlacesEngine/darkplaces"));
         add(map, new YamagiRuntimeAdapter());
+        add(map, new Q2ReproRuntimeAdapter());
         add(map, new Ioquake3RuntimeAdapter());
         add(map, new Dhewm3RuntimeAdapter());
         add(map, new Quake4RuntimeAdapter());

@@ -91,6 +91,8 @@ dependencies {
     implementation project(':quake4-runtime')
     // Isolated BFG ARM64 runtime, OAgin Activity/JNI host and native diagnostics.
     implementation project(':doom3bfg-runtime')
+    // Q2REPRO Android host and its version-matched SDL3 3.4.14 Java bridge.
+    implementation project(':q2repro-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
