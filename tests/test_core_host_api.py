@@ -220,6 +220,15 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertRegex(registry, r"value\.replace\('\\n', ' '\)\.replace\('\\r', ' '\)")
 
 
+    def test_core_plugin_staging_uses_actual_case_preserved_source_paths(self) -> None:
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("staged.get(spec.primaryDataFile.toLowerCase(java.util.Locale.ROOT))", main)
+        self.assertIn("staged.get(spec.baseGameDataFile.toLowerCase(java.util.Locale.ROOT))", main)
+        self.assertIn("new java.io.File(session, primaryEntry.relativePath)", main)
+        self.assertIn("new java.io.File(session, baseEntry.relativePath)", main)
+        self.assertIn("Windows source trees are case-insensitive", main)
+        self.assertNotIn("new java.io.File(gameDirectory, spec.primaryDataFile)", main)
+
     def test_private_core_archive_has_a_user_initiated_local_import_path(self) -> None:
         main = read("app/src/main/java/com/oagin/app/MainActivity.java")
         installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
