@@ -97,6 +97,8 @@ def strict_ustar_filter(info: tarfile.TarInfo) -> tarfile.TarInfo:
     info.uname = ""
     info.gname = ""
     info.mtime = 0
+    # Filesystem atime/ctime values can otherwise survive as PAX extended fields.
+    info.pax_headers = {}
     return info
 
 
