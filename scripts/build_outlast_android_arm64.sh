@@ -113,6 +113,10 @@ test ! -e "$NATIVE_DIR/libSDL2.so"
 "$OAGIN_NDK_BIN/llvm-strip" --strip-unneeded "$NATIVE_DIR/libOLSL.so"
 "$OAGIN_NDK_BIN/llvm-strip" --strip-unneeded "$NATIVE_DIR/liboutlast.so"
 
+mkdir -p "$OUTPUT_ROOT/licenses"
+cp "$ROOT/licenses/OUTLAST-ANDROID-MIT-LICENSE.txt" "$OUTPUT_ROOT/licenses/"
+cp "$ROOT/licenses/SDL2-ZLIB-LICENSE.txt" "$OUTPUT_ROOT/licenses/"
+
 python3 "$ROOT/scripts/write_outlast_runtime_manifest.py" \
   --native-dir "$NATIVE_DIR" \
   --manifest "$OUTPUT_ROOT/oagin-outlast-runtime.json" \
