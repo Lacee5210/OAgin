@@ -38,7 +38,7 @@ public final class CorePluginRegistry {
             try {
                 CorePluginDescriptor descriptor = CorePluginDescriptor.fromInstalled(context, core);
                 if (descriptor == null) {
-                    // Older Cores still contribute a game-library entry from their verified runtime
+                    // Legacy Core installations still contribute a game-library entry from their verified runtime
                     // manifest. This does not register an EngineAdapter or make native code launchable.
                     CoreCatalogDescriptor catalog = CoreCatalogDescriptor.fromInstalled(context, core);
                     EngineAdapter builtIn = EngineRegistry.getBuiltin(core.engineId);
