@@ -2,6 +2,7 @@ package com.oagin.app.cores;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -62,6 +63,9 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
         long requestedBuild = getIntent().getLongExtra(EXTRA_CORE_BUILD, -1L);
         String requestedEntrypoint = getIntent().getStringExtra(EXTRA_ENTRYPOINT);
         String launchJson = getIntent().getStringExtra(EXTRA_LAUNCH_JSON);
+        if ("nfsmw-pc".equals(engineId)) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        }
         if (engineId == null || !engineId.matches("[a-z0-9][a-z0-9-]{0,79}")
                 || requestedBuild <= 0 || requestedEntrypoint == null || launchJson == null) {
             throw new IOException("Core Host launch request is incomplete.");
