@@ -382,7 +382,8 @@ public class MainActivity extends Activity {
     private void renderTab() {
         if (content == null) return;
         content.removeAllViews();
-        if (appUpdateAvailable || appUpdateDownloading || appUpdateDownloadReady) {
+        if (!"settings".equals(currentTab)
+                && (appUpdateAvailable || appUpdateDownloading || appUpdateDownloadReady)) {
             renderAppUpdateBanner();
         }
         if ("mods".equals(currentTab)) renderMods();
