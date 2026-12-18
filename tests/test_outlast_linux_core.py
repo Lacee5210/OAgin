@@ -125,6 +125,12 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn('"androidDeviceSmokeTested": False', generator)
         self.assertIn('"commercialGameDataBundled": False', generator)
 
+    def test_app_packages_required_outlast_and_sdl_license_notices(self):
+        for name in ("OUTLAST-ANDROID-MIT-LICENSE.txt", "SDL2-ZLIB-LICENSE.txt"):
+            source = self.read("licenses/" + name)
+            packaged = self.read("app/src/main/assets/licenses/" + name)
+            self.assertEqual(source, packaged)
+
     def test_outlast_game_data_inspector_is_bounded_and_rejects_incomplete_trees(self):
         inspector = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastGameDataInspector.java")
         java_test = self.read("app/src/test/java/com/oagin/app/engine/outlast/OutlastGameDataInspectorTest.java")
