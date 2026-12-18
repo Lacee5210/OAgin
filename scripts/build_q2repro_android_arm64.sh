@@ -21,7 +21,7 @@ BUILD="$WORK/build"
 STAGE="$WORK/native-stage"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
-for tool in git python3 curl tar sha256sum patchelf; do
+for tool in git python3 curl tar sha256sum patchelf cmake ninja pkg-config; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required host tool missing: $tool"
 done
 
@@ -79,16 +79,56 @@ git -C "$SOURCE" submodule update --init --recursive
 [[ "$(git -C "$SOURCE" rev-parse HEAD:q2proto)" == "$Q2PROTO_COMMIT" ]] || fail "q2proto submodule pin mismatch."
 git -C "$SOURCE" submodule status --recursive
 
-# Meson downloads the exact SDL3 3.4.14 source archive from q2repro's pinned wrap.
-SDL_SOURCE="$SOURCE/subprojects/SDL3-$SDL3_VERSION"
-rm -rf "$SDL_SOURCE"
-( cd "$SOURCE" && "${MESON[@]}" subprojects download sdl3 )
-[[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
-# Meson validates the exact SDL3 source_hash from the pinned subprojects/sdl3.wrap.
+# SDL3 3.4.14's WrapDB Meson backend does not implement Android. Build the
+# exact upstream SDL3 source with its Android-aware CMake project and expose the
+# installed sdl3.pc to Q2REPRO's Meson dependency resolver.
+SDL_ARCHIVE="$ROOT/.cache/tools/SDL3-$SDL3_VERSION.tar.gz"
+SDL_SOURCE="$ROOT/.cache/tools/SDL3-$SDL3_VERSION"
+SDL_BUILD="$WORK/sdl3-build"
+SDL_PREFIX="$WORK/sdl3-install"
+mkdir -p "$(dirname "$SDL_ARCHIVE")"
+if [[ ! -s "$SDL_ARCHIVE" ]] || ! printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --status; then
+  curl --fail --location --retry 4 \
+    "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz" \
+    --output "$SDL_ARCHIVE"
+fi
+printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --strict
+if [[ ! -f "$SDL_SOURCE/CMakeLists.txt" ]]; then
+  rm -rf "$SDL_SOURCE"
+  mkdir -p "$SDL_SOURCE"
+  tar -xzf "$SDL_ARCHIVE" --strip-components=1 -C "$SDL_SOURCE"
+fi
 
 python3 "$ROOT/tools/prepare_q2repro_android.py" \
   --source-dir "$SOURCE" \
   --sdl-source-dir "$SDL_SOURCE"
+
+rm -rf "$SDL_BUILD" "$SDL_PREFIX"
+cmake -S "$SDL_SOURCE" -B "$SDL_BUILD" \
+  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI="$ABI" \
+  -DANDROID_PLATFORM="android-$API" \
+  -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$SDL_PREFIX" \
+  -DCMAKE_INSTALL_LIBDIR=lib \
+  -DCMAKE_INSTALL_INCLUDEDIR=include \
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+  -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+  -DSDL_INSTALL=ON -DSDL_ANDROID_JAR=OFF \
+  -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF \
+  -DSDL_OPENGL=OFF -DSDL_OPENGLES=ON -DSDL_VULKAN=OFF \
+  -DSDL_VIDEO=ON -DSDL_AUDIO=ON \
+  -DSDL_HIDAPI=OFF
+cmake --build "$SDL_BUILD" --parallel "$JOBS"
+cmake --install "$SDL_BUILD"
+[[ -s "$SDL_PREFIX/lib/pkgconfig/sdl3.pc" ]] || fail "SDL3 CMake install did not produce sdl3.pc."
+[[ -s "$SDL_PREFIX/lib/libSDL3.so" ]] || fail "SDL3 CMake install did not produce libSDL3.so."
+PKG_CONFIG="$(command -v pkg-config)"
+export PKG_CONFIG_PATH="$SDL_PREFIX/lib/pkgconfig"
+export PKG_CONFIG_LIBDIR="$SDL_PREFIX/lib/pkgconfig"
+export PKG_CONFIG="$PKG_CONFIG"
+test "$(pkg-config --modversion sdl3)" = "$SDL3_VERSION" || fail "Q2REPRO pkg-config resolver did not select SDL3 $SDL3_VERSION."
 
 # Android cross file: NDK clang targets API 29; all shared objects use 16 KB ELF segments.
 CROSS="$WORK/android-arm64.ini"
@@ -99,6 +139,7 @@ cpp = '$CXX'
 ar = '$AR'
 strip = '$STRIP'
 nm = '$NM'
+pkg-config = '$PKG_CONFIG'
 [host_machine]
 system = 'android'
 subsystem = 'android'
@@ -121,7 +162,6 @@ mkdir -p "$STAGE"
   --wrap-mode=forcefallback \
   -Ddefault_library=static \
   -Dsdl3=enabled \
-  -Dsdl3:default_library=shared \
   -Dzlib=enabled \
   -Dlibpng=enabled \
   -Dlibjpeg=enabled \
@@ -161,7 +201,7 @@ find_one() {
 }
 
 Q2REPRO_SO="$(find_one libq2repro.so "$BUILD")"
-SDL3_SO="$(find_one 'libSDL3.so*' "$BUILD")"
+SDL3_SO="$(find_one 'libSDL3.so*' "$SDL_PREFIX/lib")"
 GAME_SO="$(find_one game_arm64.so "$BUILD")"
 
 cp -f "$Q2REPRO_SO" "$STAGE/libq2repro.so"
