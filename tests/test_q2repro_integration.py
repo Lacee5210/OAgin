@@ -30,6 +30,8 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("e4e233a5f38bd0a7c2c143916723386051241091", prepare)
         self.assertIn("17cdce41baa1032dee9e79cfe2f110a90f7b13e8", prepare)
         self.assertIn("SDL_main", prepare)
+        self.assertIn("patch_android_dirent_compat", prepare)
+        self.assertIn("DTTOIF", prepare)
         self.assertIn("OAGIN_Q2REPRO_GAME_LIBRARY", prepare)
         self.assertIn("SDL_GL_CONTEXT_MAJOR_VERSION, 3", prepare)
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
@@ -57,6 +59,65 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn("--wrap-mode=forcefallback", build)
         self.assertNotIn("build_yamagi_android_arm64.sh", build)
         self.assertNotIn("build_quake4_android_arm64.sh", build)
+
+    def test_android_bionic_dirent_type_mapping_is_patched_idempotently(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_bionic_compat_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-bionic-dirent-") as temporary:
+            source = pathlib.Path(temporary)
+            system_dir = source / "src/unix"
+            system_dir.mkdir(parents=True)
+            system_file = system_dir / "system.c"
+            system_file.write_text(
+                "#include <sys/stat.h>\n"
+                "#include <dirent.h>\n"
+                "#include <errno.h>\n"
+                "int main(int argc, char **argv)\n{\n return 0;\n}\n",
+                encoding="utf-8",
+            )
+
+            prepare.patch_android_dirent_compat(source)
+            first = system_file.read_text(encoding="utf-8")
+            self.assertIn("#if defined(__ANDROID__) && !defined(DTTOIF)", first)
+            for entry_type, file_type in (
+                ("DT_REG", "S_IFREG"), ("DT_DIR", "S_IFDIR"),
+                ("DT_LNK", "S_IFLNK"), ("DT_FIFO", "S_IFIFO"),
+                ("DT_SOCK", "S_IFSOCK"), ("DT_CHR", "S_IFCHR"),
+                ("DT_BLK", "S_IFBLK"),
+            ):
+                self.assertIn(f"(type) == {entry_type} ? {file_type}", first)
+
+            prepare.patch_android_dirent_compat(source)
+            self.assertEqual(first, system_file.read_text(encoding="utf-8"))
+
+    def test_android_sdl_main_entrypoint_has_explicit_prototype(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_sdl_main_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-sdl-main-") as temporary:
+            source = pathlib.Path(temporary)
+            system_dir = source / "src/unix"
+            system_dir.mkdir(parents=True)
+            system_file = system_dir / "system.c"
+            system_file.write_text(
+                "int main(int argc, char **argv)\n{\n return 0;\n}\n",
+                encoding="utf-8",
+            )
+            prepare.patch_system_entrypoint(source)
+            first = system_file.read_text(encoding="utf-8")
+            self.assertIn("q_exported int SDL_main(int argc, char **argv);", first)
+            self.assertIn("q_exported int SDL_main(int argc, char **argv)\n", first)
+            prepare.patch_system_entrypoint(source)
+            self.assertEqual(first, system_file.read_text(encoding="utf-8"))
 
     def test_sdl3_jni_relocation_is_idempotent_for_cached_sources(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
