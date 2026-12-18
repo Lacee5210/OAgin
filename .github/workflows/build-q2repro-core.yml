@@ -11,6 +11,7 @@ on:
       - "scripts/package_q2repro_core.py"
       - "tools/prepare_q2repro_android.py"
       - "tools/verify_q2repro_native.py"
+      - "tools/build_q2repro_targets.py"
       - "scripts/android_ndk_host.sh"
       - "tests/test_q2repro_integration.py"
       - "settings.gradle"
