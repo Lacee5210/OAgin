@@ -19,6 +19,7 @@ This application update integrates the existing, separately published Outlast Li
 
 - App-owned non-exported Outlast SDL Activity runs in the isolated `:outlast` process.
 - The adapter loads the installed Core through the existing transactional Core installer/loader.
+- The APK packages the Outlast Android port MIT notice and SDL2 zlib notice under `app/src/main/assets/licenses/`; the standalone Core archive retains the same notices.
 - The game catalogue requires `Binaries/Linux/OLGame.x86_64`; Windows PE executables are not accepted.
 - The full data inspector requires ELF64 little-endian x86-64, non-empty `Engine/` and `OLGame/`, safe canonical paths, no symbolic links, at most 50,000 regular files and at most 8 GiB total data.
 - Previously staged SAF data is reused only after the same complete-tree inspection passes; otherwise OAgin re-imports from the selected source.
