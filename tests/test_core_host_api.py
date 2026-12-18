@@ -220,5 +220,25 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertRegex(registry, r"value\.replace\('\\n', ' '\)\.replace\('\\r', ' '\)")
 
 
+    def test_private_core_archive_has_a_user_initiated_local_import_path(self) -> None:
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        self.assertIn("REQ_LOCAL_CORE_ARCHIVE", main)
+        self.assertIn("Intent.ACTION_OPEN_DOCUMENT", main)
+        self.assertIn("chooseLocalCoreArchive()", main)
+        self.assertIn("EngineCoreInstaller.installLocalArchive(", main)
+        self.assertIn("CorePluginRegistry.refresh(getApplicationContext())", main)
+        self.assertIn("Local imports are intentionally separate", installer)
+        local_method = installer.split("public static InstalledCore installLocalArchive", 1)[1].split(
+            "private static void copyLocalArchive", 1
+        )[0]
+        self.assertIn("TarGzExtractor.extract", local_method)
+        self.assertIn('activateExtractedPayload(context, "local-file"', local_method)
+        self.assertNotIn("GitHubCoreRepository", local_method)
+        self.assertIn("nativeLibrariesPackaged", installer)
+        self.assertIn("nativeLibrarySha256", installer)
+
+
+
 if __name__ == "__main__":
     unittest.main()
