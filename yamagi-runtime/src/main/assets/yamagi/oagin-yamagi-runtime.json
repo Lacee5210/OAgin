@@ -26,7 +26,13 @@
   "commercialGameDataBundled": false,
   "externalModsEnabled": false,
   "androidDeviceSmokeTested": false,
-  "buildNotes": "Android source integration and GLES3 CMake configuration are prepared. No Android ARM64 native build has been run in this workspace; all four-library, AArch64 and 16 KB attestations remain false, and the app blocks launch.",
+  "buildNotes": "Yamagi native libraries and this provenance manifest are distributed in the separate yamagi Engine Core; the APK retains only the Java/SDL Activity host. Native ARM64 build and 16 KB verification are still pending.",
   "nativeLibrariesPackagedVerified": false,
-  "nativeLibrariesPackaged": []
+  "nativeLibrariesPackaged": [],
+  "engineId": "yamagi",
+  "gameDataDirectories": [
+    "Quake II/baseq2",
+    "Quake II/xatrix",
+    "Quake II/rogue"
+  ]
 }
