@@ -572,3 +572,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - No new native build was started because the exact current upstream HEAD is already the build pin and an independently published Core exists from that revision. Rebuilding would duplicate the same source revision. No other engine or the combined APK was rebuilt.
 - The Core contains the ARM64 runtime, runtime manifest and license notices only. It does not contain the commercial `OLGame.x86_64` executable or game assets. A complete user-owned Linux GOG installation remains required for play.
 - Updated [OUTLAST_LINUX_ANDROID_CORE.md](docs/OUTLAST_LINUX_ANDROID_CORE.md) with the source-pin comparison and build/release evidence. Physical-device launch/gameplay remains unverified.
+
+
+## 2026-12-18 — Yamagi Core republish source-selection fix
+
+- Inspected failed publisher workflow [#50318406608](https://github.com/Lacee5210/OAgin/actions/runs/50318406608), job `Package verified Yamagi output without recompiling`.
+- The failing step did locate the previously successful source run `48358104203` and downloaded the existing Release archive, but the archive contained `yamagi-runtime/src/main/assets/yamagi/licenses/SDL2-LICENSE.txt`; the native-artifact restore allowlist intentionally accepts only the native libraries and provenance manifest, so the step rejected this stale full Core package.
+- Root cause: the restore helper preferred the defective existing Release asset over the original Actions artifact. The native build artifact itself remains available and is not corrupt.
+- Added `--prefer-actions-artifact` to `scripts/download_engine_release_artifact.py`; the Yamagi publisher now uses it to bypass the stale Release and restore only the original successful Actions artifact. The packager regenerates the USTAR Core archive and includes license notices from the pinned, hash-verified sources.
+- Added regression coverage for forced Actions-artifact selection and a workflow assertion. Updated the Yamagi runtime and Engine Cores documentation.
+- No native engine was rebuilt; no other engine or APK was built. The amended publisher must still pass before the Release assets can be considered repaired. Device installation and Quake II launch remain unverified.
