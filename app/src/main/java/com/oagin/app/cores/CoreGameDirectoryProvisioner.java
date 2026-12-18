@@ -149,7 +149,8 @@ public final class CoreGameDirectoryProvisioner {
         }
 
         CoreCatalogDescriptor catalog = CoreCatalogDescriptor.fromRuntimeManifest(engineId, runtimeManifest);
-        if (catalog != null && catalog.explicit) {
+        if (catalog != null) {
+            // Explicit and legacy-fallback catalogue metadata both determine the user's game folder.
             catalog.appendDirectories(result, unique);
         }
 
