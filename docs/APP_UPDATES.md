@@ -2,7 +2,7 @@
 
 ## Discovery
 
-The launcher checks the public GitHub `releases/latest` endpoint when it starts. The Settings page also provides a manual **CHECK FOR OAGIN UPDATES** action. Only a published, non-draft, non-prerelease release with a stable `vMAJOR.MINOR.PATCH` tag and the expected ARM64 APK/checksum pair is considered.
+The launcher scans the public GitHub Releases list when it starts and also provides a manual **CHECK FOR OAGIN UPDATES** action in Settings. Because the same repository contains separate Engine Core Releases, OAgin filters for stable `vMAJOR.MINOR.PATCH` application tags and selects the highest semantic version; a newer motor Core release cannot hide an APK update. Draft and prerelease releases are ignored.
 
 The public asset contract is:
 
