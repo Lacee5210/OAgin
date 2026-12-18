@@ -638,3 +638,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Tightened `tools/build_q2repro_targets.py`: it now requires exactly the Android client and rerelease-game copy target among top-level default targets and rejects either desktop target when present. The rerelease subproject's separate `game_arm64` target remains valid and is identified by its own `defined_in` path.
 - Added regression coverage for idempotent source patching, target absence, and preservation of the rerelease subproject target. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
 - The Q2REPRO-only workflow must be rerun against this source change. No native Q2REPRO compilation, Core archive, Release, APK, or device launch is claimed from the failed run. Yamagi, Quake 4, DOOM 3 BFG and every unrelated engine remain untouched.
+
+
+## 2026-12-18 — Connect the Q2REPRO SDL3 input lifecycle to the touch HUD
+
+- A follow-up source audit found that `Q2ReproActivity` intentionally hides the FPS touch HUD until relative-mouse gameplay begins, but the vendored SDL3 3.4.14 `SDLActivity.setRelativeMouseEnabled()` had not been connected to OAgin's HUD lifecycle callback. Without the callback, the touch HUD could remain hidden for the entire session even if the native game started.
+- The Q2REPRO preparation step now applies the existing idempotent SDL Android patch to both the pinned SDL3 Java source and its vendored Q2REPRO copy, then verifies byte-for-byte parity. The patch also gives the SDL surface explicit match-parent layout parameters, allowing the touch HUD to overlay the render surface.
+- Added a regression covering the SDL3 relative-mouse callback, full-surface layout and source/vendor parity. The isolated Q2REPRO workflow now syntax-compiles the patch helper as well.
+- This is a source-level integration fix; it is not evidence of working gameplay until the updated Java/native build and the target-device input test pass.
