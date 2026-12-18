@@ -270,6 +270,15 @@ class ModularEngineCoresTests(unittest.TestCase):
             self.assertIn("project(':" + module + "')", app_gradle)
 
 
+
+    def test_q2repro_android_host_module_is_materialized_in_both_package_sparse_checkouts(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertEqual(2, workflow.count("q2repro-runtime"))
+        settings = self.read("settings.gradle")
+        app_gradle = self.read("app/build.gradle")
+        self.assertIn("':q2repro-runtime'", settings)
+        self.assertIn("project(':q2repro-runtime')", app_gradle)
+
     def test_q2repro_core_store_release_is_visible_and_uses_its_existing_android_adapter(self):
         release = self.read("app/src/main/java/com/oagin/app/cores/CoreRelease.java")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")

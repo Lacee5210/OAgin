@@ -61,3 +61,8 @@ The versioned OAgin 0.5.76 APK package-only workflow is running separately. It r
 - The package-only workflow reuses the existing twelve verified ARM64 engine releases. No native engine build is selected for this application update.
 - The first post-integration package attempt [#50380754283](https://github.com/Lacee5210/OAgin/actions/runs/50380754283) was cancelled by the subsequent APK packaging correction. The next package run is [#50381033443](https://github.com/Lacee5210/OAgin/actions/runs/50381033443); Python regression run [#50381033403](https://github.com/Lacee5210/OAgin/actions/runs/50381033403) is queued. Update this section with the final APK SHA-256, byte size and stable Release URL only after those checks pass.
 - Physical-device installation of the updated APK, Q2REPRO Core download/activation, game launch, GLES3, audio, touch/controller input, pause/resume and save/load have not yet been verified.
+
+
+### Q2REPRO sparse-checkout packaging correction
+
+The package workflow performs two sparse-checkout materialization passes: the initial exact-commit checkout and a later source-root materialization step. Both now include `q2repro-runtime`. The app's Gradle settings and dependency already register that module, so omitting the path would make a clean package workspace fail to resolve the project or omit the isolated SDL3 Java host. A regression test asserts that both sparse-checkout lists contain the module. This is Java/manifest source packaging only; no native Q2REPRO or other engine build is run.

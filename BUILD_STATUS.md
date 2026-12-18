@@ -722,3 +722,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The Q2REPRO app-only update triggered both the standalone Python regression workflow and the package-only APK workflow on the single self-hosted runner. The package workflow already runs the full source regression suite, Android JVM tests and Java/Kotlin compilation before assembling the APK.
 - The standalone Python workflow now skips only push events on `main`; it still runs for pull requests, manual dispatches and non-main development branches. This avoids duplicate full test/checkout jobs holding the same runner ahead of APK packaging. The required complete regression gate remains inside `.github/workflows/android-arm64-package-verified.yml`.
 - This changes workflow scheduling only; no application or engine source/binary is changed and no native build is started.
+
+
+## 2026-12-18 — Include Q2REPRO Java host in package-only sparse checkout
+
+- Audited the package workflow after the separate runtime integration was merged into main. The two sparse-checkout lists omitted `q2repro-runtime`, even though `settings.gradle` includes the module and `app/build.gradle` depends on it.
+- Added `q2repro-runtime` to both the initial exact-commit sparse checkout and the package source-materialization sparse checkout. This ensures `Q2ReproActivity`, the namespaced SDL3 Java host and `Q2ReproCoreLoader` are compiled into the APK.
+- Added a regression assertion that both checkout lists include the module and that settings/app Gradle declarations remain registered.
+- This is an APK source-materialization correction only. The standalone Q2REPRO Core Release is reused; no Q2REPRO native build or any other engine build is selected.
