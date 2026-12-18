@@ -255,6 +255,8 @@ struct CoreInstance {
     int32_t padHatY = 0;
     std::array<bool, 4> dpad{};
     bool padConnected = false;
+    bool padL2Down = false;
+    bool padR2Down = false;
     std::string error;
 
     void log(int32_t priority, const std::string& message) const {
@@ -318,6 +320,7 @@ struct CoreInstance {
         padButtons = 0;
         padHatX = padHatY = 0;
         dpad.fill(false);
+        padL2Down = padR2Down = false;
         padConnected = false;
         updatePad();
         clearGuestInput();
@@ -346,8 +349,8 @@ bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
         case AKEYCODE_BUTTON_Y: bit = 3; break;
         case AKEYCODE_BUTTON_L1: bit = 4; break;
         case AKEYCODE_BUTTON_R1: bit = 5; break;
-        case AKEYCODE_BUTTON_L2: instance.padAxes[2] = down ? 1.f : 0.f; hasButton = false; break;
-        case AKEYCODE_BUTTON_R2: instance.padAxes[5] = down ? 1.f : 0.f; hasButton = false; break;
+        case AKEYCODE_BUTTON_L2: instance.padL2Down = down; hasButton = false; break;
+        case AKEYCODE_BUTTON_R2: instance.padR2Down = down; hasButton = false; break;
         case AKEYCODE_BUTTON_SELECT: bit = 6; break;
         case AKEYCODE_BUTTON_START: bit = 7; break;
         case AKEYCODE_BUTTON_THUMBL: bit = 8; break;
@@ -363,6 +366,7 @@ bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
         if (down) instance.padButtons |= mask;
         else instance.padButtons &= ~mask;
     }
+    instance.padAxes[2] = (instance.padL2Down ? 1.f : 0.f) - (instance.padR2Down ? 1.f : 0.f);
     instance.padConnected = true;
     instance.padHatX = instance.dpad[2] ? -1 : instance.dpad[3] ? 1 : 0;
     instance.padHatY = instance.dpad[0] ? -1 : instance.dpad[1] ? 1 : 0;
