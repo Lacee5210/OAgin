@@ -76,7 +76,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
                 "import os, sys\n"
                 "arg = sys.argv[1]\n"
                 "if arg == '-h':\n"
-                " print('Class: ELF64\\\\nData: 2\\'s complement, little endian\\\\nType: DYN (Shared object file)\\\\nMachine: AArch64')\n"
+                " print('Class: ELF64\\\nData: 2\\'s complement, little endian\\\nType: DYN (Shared object file)\\\nMachine: AArch64')\n"
                 "elif arg == '-lW':\n"
                 " print('LOAD 0x0 0x0 0x0 0x1000 0x1000 R E 0x' + ('1000' if os.getenv('BADALIGN') else '4000'))\n"
                 "elif arg == '-d':\n"
@@ -144,7 +144,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         import patch_nfsmw_pc_oagin_core as patcher
         with tempfile.TemporaryDirectory() as temp:
             cmake = Path(temp) / "CMakeLists.txt"
-            cmake.write_text("cmake_minimum_required(VERSION 3.22)\\nadd_library(nfs_guest OBJECT guest.c)\\n",
+            cmake.write_text("cmake_minimum_required(VERSION 3.22)\nadd_library(nfs_guest OBJECT guest.c)\n",
                              encoding="utf-8")
             self.assertTrue(patcher.patch(cmake))
             first = cmake.read_text(encoding="utf-8")
