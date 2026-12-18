@@ -1,3 +1,20 @@
+## 2026-12-18 — Outlast Linux Core integrated against the current 0.5.74 source
+
+- Created clean integration branch `integration/outlast-linux-core-0.5.75` from the exact 0.5.74 mainline head. This avoids merging the stale, diverged Outlast draft branch and preserves the in-app APK updater and dynamic Core catalogue changes.
+- Reused the separately published native Outlast Core [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). The successful Outlast-only native run is [50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977); no other engine was rebuilt.
+- Integrated the Outlast-specific SDL2 Java host, isolated non-exported `:outlast` Activity, native Core loader, profile launch adapter, launch dispatcher, library registry, game catalogue entry and `OAgin/Games/Outlast` folder into the current application source.
+- Added an Outlast-only selection to the per-engine workflow and dispatcher (NDK 27.3.13750724). The build selector is manual; the integration branch does not alter the package-mode build marker, and the verified APK workflow continues to reuse existing native engine artefacts.
+- Added `OutlastDataCompatibility` and JVM tests for the Windows Win32/Win64 executable signatures. A Windows-only installation is now identified as incompatible; it is not mislabelled as valid Linux data and is never converted by renaming.
+- Added `OutlastGameDataInspector`: validates the Linux ELF64/x86-64 executable, non-empty Engine/ and OLGame/ trees, symlink/path escape rejection, maximum 50,000 regular files and maximum 8 GiB total game-data size. JVM tests cover complete Linux, Windows-only and partial installs.
+- Updated the Outlast Linux Core document, project README and this build log. Proprietary GOG game data remains outside the repository and public Core Release.
+- Included the Outlast Android port MIT notice and SDL2 zlib notice in `app/src/main/assets/licenses/`; added a source regression test confirming that packaged copies exactly match the repository notices.
+- **Validation state:** the source integration is committed to this clean branch. The prior Outlast source-only regression run [50256613451](https://github.com/Lacee5210/OAgin/actions/runs/50256613451) passed before the new compatibility and full-tree inspector tests were added. The new clean-branch PR regression (Python, Android JVM, Java/Kotlin compile and shell syntax) must pass next.
+- The first clean-branch PR run [50274583028](https://github.com/Lacee5210/OAgin/actions/runs/50274583028) executed 462 Python tests: 460 passed and two failed only because legacy tests still asserted app version 0.5.74 / versionCode 82. Updated those assertions to 0.5.75 / 83 in `tests/test_public_oagin_storage.py` and `tests/test_quake4_integration.py`; no Outlast-specific test failed. The Android JVM/Java compile and shell gates were skipped because the Python gate stopped first.
+- A fresh PR regression is triggered by the version-contract test corrections; its result must be checked on the latest PR head before package assembly.
+- **APK state:** no new APK has been assembled from this branch yet. The combined package job must run in package-only mode after the source checks; it must not select any engine-native build.
+- **Device state:** no target-device launch, title-screen, GLES/audio/input, pause/resume, save/load or gameplay test is claimed. `androidDeviceSmokeTested` remains false.
+- **Game-data requirement:** the user's shown Windows layout (`Binaries/Win32`, `Binaries/Win64`, `CookedPCConsole`) is not compatible with this Linux Core. It requires the complete GOG Linux layout with `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/`. The separate Windows recomp path remains blocked by upstream redistribution/licensing review and is not included in this release.
+
 ## 2026-12-18 — OAgin 0.5.74 published as the green latest stable release
 
 - PR #24 (dynamic Core catalogue registration, legacy/unknown Core game-folder provisioning and in-app APK updater) was merged to `main` at commit `470162e70f1b1b083668c738169d418461fab292`.

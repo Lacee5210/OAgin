@@ -22,6 +22,7 @@ on:
           - openjk
           - quake4
           - doom3bfg
+          - outlast
           - nfsmw-xbox
           - nfsmw-pc
   push:
@@ -75,7 +76,8 @@ jobs:
               {"id":"fteqw","ndk":"28.2.13676358","native_dir":"fteqw-runtime/src/main/jniLibs/arm64-v8a","manifest":"fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"},
               {"id":"gzdoom","ndk":"27.2.12479018","native_dir":"gzdoom-runtime/src/main/jniLibs/arm64-v8a","manifest":"gzdoom-runtime/src/main/assets/oagin-gzdoom-runtime.json"},
               {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
-              {"id":"quake4","ndk":"30.0.16248370","native_dir":"quake4-runtime/src/main/jniLibs/arm64-v8a","manifest":"quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"}
+              {"id":"quake4","ndk":"30.0.16248370","native_dir":"quake4-runtime/src/main/jniLibs/arm64-v8a","manifest":"quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"},
+              {"id":"outlast","ndk":"27.3.13750724","native_dir":"outlast-core/native-libs/arm64-v8a","manifest":"outlast-core/oagin-outlast-runtime.json"}
           ]
           private_nfsmw = [
               {"id":"nfsmw-xbox","ndk":"28.2.13676358",
@@ -371,6 +373,11 @@ jobs:
               quake4-runtime/src/main/assets/openq4-package-version.txt \
               quake4-runtime/src/main/assets/quake4 \
               quake4-runtime/src/main/java/com/oagin/quake4/sdl
+          elif [[ "$ENGINE_ID" == "outlast" ]]; then
+            test -s outlast-core/licenses/OUTLAST-ANDROID-MIT-LICENSE.txt
+            test -s outlast-core/licenses/SDL2-ZLIB-LICENSE.txt
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" outlast-core/licenses
           elif [[ "$ENGINE_ID" == "doom3bfg" ]]; then
             # Include license notices in the Android asset tree and the source provenance bundle.
             test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/LICENSE.md

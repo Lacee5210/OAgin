@@ -17,6 +17,12 @@
             android:name=".updates.AppUpdateInstallReceiver"
             android:exported="false" />
         <activity
+            android:name=".engine.outlast.OutlastActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:process=":outlast"
+            android:screenOrientation="landscape" />
+        <activity
             android:name=".cores.CorePluginActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"

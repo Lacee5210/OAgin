@@ -184,3 +184,17 @@ The provisioner is `app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvi
 ## Package-only hand-off for OAgin 0.5.73 — 2026-12-18
 
 The `.oagin-build-engine-matrix` marker is set to `engine=package` for this application/storage-only release. The package workflow must validate and reuse the twelve immutable ARM64 engine Releases already recorded in `.oagin-engine-artifact-runs.json`; it must not start a native engine build. The separate per-engine selector treats `package` as an empty engine matrix.
+
+
+## Outlast Linux ARM64 Core — 2026-12-18
+
+Outlast is a legacy Activity/JNI integration, not an ABI v1 plugin. Its ARM64 native libraries remain in the independently published Core Store package, while the app owns the namespaced SDL2 Java host, the isolated `:outlast` Activity and its launch adapter.
+
+- Native Core Release: [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977), built independently in [workflow #188](https://github.com/Lacee5210/OAgin/actions/runs/50256201977).
+- Native library inventory: `libOLSL.so` and `liboutlast.so`, arm64-v8a, with SHA-256 and 16 KB ELF validation.
+- Required user data: `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/`. A Windows `Binaries/Win32/OLGame.exe` or `Binaries/Win64/OLGame.exe` is a different executable format and is rejected.
+- The APK-side data inspector rejects incomplete trees, symbolic links and paths escaping the selected game root. The full import is capped at 50,000 regular files and 8 GiB.
+- The app-only integration reuses the already published Outlast Core and all previously verified engine artefacts. Do not select `all-pending` for this change; the application release uses `engine=package` and the existing verified-package workflow.
+- External mods and Whistleblower are not enabled. Physical-device launch, graphics, audio, input, lifecycle and gameplay remain unverified until tested on the target device.
+
+See [Outlast Linux ARM64 Core](OUTLAST_LINUX_ANDROID_CORE.md), [OAgin 0.5.75 validation](VALIDATION_0.5.75.md) and [BUILD_STATUS.md](../BUILD_STATUS.md).
