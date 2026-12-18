@@ -148,10 +148,21 @@ public final class YamagiRuntimeStatus {
     private static JSONObject readManifest(EngineCoreInstaller.InstalledCore installed) throws IOException {
         String relative = installed.metadata.optString("runtimeManifest", "");
         validateRelativePath(relative, "installed runtime manifest path");
-        File payload = new File(installed.versionDirectory, "payload").getCanonicalFile();
-        File manifestFile = new File(payload, relative).getCanonicalFile();
-        if (Files.isSymbolicLink(manifestFile.toPath())
-                || !manifestFile.getPath().startsWith(payload.getPath() + File.separator)
+        File versionRoot = installed.versionDirectory.getCanonicalFile();
+        File payloadCandidate = new File(versionRoot, "payload");
+        if (Files.isSymbolicLink(payloadCandidate.toPath())) {
+            throw new IOException("Installed Core payload cannot be a symbolic link.");
+        }
+        File payload = payloadCandidate.getCanonicalFile();
+        if (!payload.getPath().startsWith(versionRoot.getPath() + File.separator) || !payload.isDirectory()) {
+            throw new IOException("Installed Core payload directory is missing or unsafe.");
+        }
+        File manifestCandidate = new File(payload, relative);
+        if (Files.isSymbolicLink(manifestCandidate.toPath())) {
+            throw new IOException("Installed Core runtime manifest cannot be a symbolic link.");
+        }
+        File manifestFile = manifestCandidate.getCanonicalFile();
+        if (!manifestFile.getPath().startsWith(payload.getPath() + File.separator)
                 || !manifestFile.isFile() || manifestFile.length() > MAX_MANIFEST_BYTES) {
             throw new IOException("Installed Core runtime manifest is missing or unsafe.");
         }
@@ -183,7 +194,15 @@ public final class YamagiRuntimeStatus {
 
         File payload;
         try {
-            payload = new File(installed.versionDirectory, "payload").getCanonicalFile();
+            File versionRoot = installed.versionDirectory.getCanonicalFile();
+            File payloadCandidate = new File(versionRoot, "payload");
+            if (Files.isSymbolicLink(payloadCandidate.toPath())) {
+                throw new IOException("Yamagi Core payload cannot be a symbolic link.");
+            }
+            payload = payloadCandidate.getCanonicalFile();
+            if (!payload.getPath().startsWith(versionRoot.getPath() + File.separator) || !payload.isDirectory()) {
+                throw new IOException("Yamagi Core payload directory is missing or unsafe.");
+            }
         } catch (IOException failure) {
             errors.add("Yamagi Core payload path is unavailable.");
             return "";
@@ -205,9 +224,13 @@ public final class YamagiRuntimeStatus {
             }
             try {
                 validateRelativePath(relative, "native library path");
-                File library = new File(payload, relative).getCanonicalFile();
-                if (Files.isSymbolicLink(library.toPath())
-                        || !library.getPath().startsWith(payload.getPath() + File.separator)
+                File libraryCandidate = new File(payload, relative);
+                if (Files.isSymbolicLink(libraryCandidate.toPath())) {
+                    errors.add("Yamagi Core library cannot be a symbolic link: " + name);
+                    continue;
+                }
+                File library = libraryCandidate.getCanonicalFile();
+                if (!library.getPath().startsWith(payload.getPath() + File.separator)
                         || !library.isFile() || !library.canRead()) {
                     errors.add("Yamagi Core library path is missing or unsafe: " + name);
                     continue;
@@ -257,6 +280,11 @@ public final class YamagiRuntimeStatus {
         for (String part : parts) {
             if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
                 throw new IOException("Yamagi " + label + " contains an unsafe path segment.");
+            }
+            for (int i = 0; i < part.length(); i++) {
+                if (Character.isISOControl(part.charAt(i))) {
+                    throw new IOException("Yamagi " + label + " contains a control character.");
+                }
             }
         }
     }
