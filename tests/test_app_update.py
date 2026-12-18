@@ -40,8 +40,9 @@ class AppUpdateIntegrationTests(unittest.TestCase):
     def test_activity_has_one_lifecycle_teardown_and_closes_update_executor(self):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertEqual(1, activity.count("@Override protected void onDestroy()"))
-        teardown = activity.split("@Override protected void onDestroy()", 1)[1]
-        teardown = teardown.split("\\n    }", 1)[0]
+        teardown_start = activity.index("@Override protected void onDestroy()")
+        teardown_end = activity.index("super.onDestroy();", teardown_start)
+        teardown = activity[teardown_start:teardown_end]
         self.assertIn("appUpdateExecutor.shutdownNow()", teardown)
         self.assertIn("executor.shutdownNow()", teardown)
         self.assertIn("coreExecutor.shutdownNow()", teardown)
