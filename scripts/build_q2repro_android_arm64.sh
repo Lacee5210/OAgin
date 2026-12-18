@@ -84,24 +84,28 @@ git -C "$SOURCE" submodule status --recursive
 # installed sdl3.pc to Q2REPRO's Meson dependency resolver.
 SDL_ARCHIVE="$ROOT/.cache/tools/SDL3-$SDL3_VERSION.tar.gz"
 SDL_SOURCE="$ROOT/.cache/tools/SDL3-$SDL3_VERSION"
+SDL_SOURCE_STAMP="$SDL_SOURCE/.oagin-source-archive.sha256"
 SDL_BUILD="$WORK/sdl3-build"
 SDL_PREFIX="$WORK/sdl3-install"
 mkdir -p "$(dirname "$SDL_ARCHIVE")"
-if [[ ! -s "$SDL_ARCHIVE" ]] || ! printf '%s  %s\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --status; then
-  curl --fail --location --retry 4 \
-    "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz" \
+if [[ ! -s "$SDL_ARCHIVE" ]] || ! printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --status; then
+  curl --fail --location --retry 4 \\
+    "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-$SDL3_VERSION.tar.gz" \\
     --output "$SDL_ARCHIVE"
 fi
-printf '%s  %s\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --strict
-if [[ ! -f "$SDL_SOURCE/CMakeLists.txt" ]]; then
+printf '%s  %s\\n' "$SDL3_SHA256" "$SDL_ARCHIVE" | sha256sum --check --strict
+if [[ ! -f "$SDL_SOURCE/CMakeLists.txt" || ! -f "$SDL_SOURCE_STAMP" \\
+      || "$(cat "$SDL_SOURCE_STAMP" 2>/dev/null || true)" != "$SDL3_SHA256" ]]; then
   rm -rf "$SDL_SOURCE"
   mkdir -p "$SDL_SOURCE"
   tar -xzf "$SDL_ARCHIVE" --strip-components=1 -C "$SDL_SOURCE"
+  printf '%s\\n' "$SDL3_SHA256" > "$SDL_SOURCE_STAMP"
 fi
 
-python3 "$ROOT/tools/prepare_q2repro_android.py" \
-  --source-dir "$SOURCE" \
-  --sdl-source-dir "$SDL_SOURCE"
+python3 "$ROOT/tools/prepare_q2repro_android.py" \\
+  --source-dir "$SOURCE" \\
+  --sdl-source-dir "$SDL_SOURCE" \\
+  --java-destination "$ROOT/q2repro-runtime/src/main/java/com/oagin/q2repro/sdl"
 
 rm -rf "$SDL_BUILD" "$SDL_PREFIX"
 cmake -S "$SDL_SOURCE" -B "$SDL_BUILD" \
