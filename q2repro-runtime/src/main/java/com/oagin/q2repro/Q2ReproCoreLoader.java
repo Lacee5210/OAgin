@@ -184,7 +184,7 @@ public final class Q2ReproCoreLoader {
         }
         JSONArray requiredData = manifest.optJSONArray("requiredGameFiles");
         if (requiredData == null || requiredData.length() != 1
-                || !"rerelease/baseq2/pak0.pak".equals(requiredData.optString(0, ""))) {
+                || !"baseq2/pak0.pak".equals(requiredData.optString(0, ""))) {
             throw new IOException("Q2REPRO Core must declare only the Enhanced baseq2/pak0.pak game-data file.");
         }
     }
