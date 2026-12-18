@@ -513,3 +513,15 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Updated [OUTLAST_WINDOWS_RECOMP_CORE.md](docs/OUTLAST_WINDOWS_RECOMP_CORE.md) with the verified PE metadata and SHA-256 result.
 - Native Outlast Windows Core build remains blocked: the upstream source has no explicit root license, the Ghidra export and generated recomp inputs remain absent from the public tree, and this execution environment has no Android SDK/NDK, Ghidra or adb. No ARM64 Core build, OAgin adapter, APK, or device gameplay test is claimed.
 - The existing Linux Outlast Core, its adapter and every other engine remain unchanged. No engine was rebuilt.
+
+## 2026-12-18 — Executable-free open-source Outlast engine feasibility review
+
+- Reviewed the repository's Outlast Linux Core, Windows recomp assessment, Core Store release contract and Core Host ABI v1 before considering a new runtime.
+- Evaluated the user's request for a native ARM64 Outlast runtime based on an open-source engine that does not require the original `OLGame.exe`.
+- Reviewed Epic's UDK/UE3 licensing and source boundary: the public UDK did not include UE3 C++ engine source and was not a permissively open-source engine distribution.
+- Reviewed [ShyKiss/OpenOL](https://github.com/ShyKiss/OpenOL) and its [build guide](https://github.com/ShyKiss/OpenOL/blob/main/docs/BUILD.md): it is a modified Outlast client, explicitly requires the separate original Outlast source tree and a licensed game, expects a large proprietary source/dependency tree, builds Windows OLGame.exe/UnrealScript with VS2012/DirectX SDK and has no documented Android ARM64 Core target. The inspected repository has no root LICENSE/COPYING/NOTICE file.
+- Reconfirmed [VinTeRuS/outlast-re](https://github.com/VinTeRuS/outlast-re) is a static recompilation of the specific Win32 x86 OLGame.exe, not an executable-free UE3 replacement engine. Its reviewed public source snapshot also lacked the complete reproducible Ghidra/generated build inputs and an explicit root license.
+- Reconfirmed the existing Outlast Linux Android port executes the Linux x86-64 OLGame ELF; it does not provide an executable-free compatibility runtime for Windows game data.
+- Generic Godot/O3DE or unrelated id Tech-derived ARM64 builds cannot directly execute UE3 cooked packages and Outlast's UnrealScript/game-specific logic. A real port would require a substantial UE3-compatible runtime and clean-room reimplementation or appropriately licensed full source.
+- **No native Outlast Core build was started or published.** No unrelated/dummy engine was relabelled as Outlast. The Linux Outlast Core and all other engine artefacts were left unchanged.
+- Added [OUTLAST_NO_EXE_OPEN_ENGINE_FEASIBILITY.md](docs/OUTLAST_NO_EXE_OPEN_ENGINE_FEASIBILITY.md) with candidate analysis, source/licensing limitations, architecture requirements and valid next routes.
