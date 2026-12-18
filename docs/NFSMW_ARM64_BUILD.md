@@ -86,3 +86,12 @@ The following files were uploaded for inspection in the development conversation
 **Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
 
 **Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
+
+
+## PC OAgin host compatibility audit — 2026-12-18
+
+The PC upstream is a legacy Android `NativeActivity` runtime, not an OAgin Core Host ABI v1 plugin. It links NDK `native_app_glue`, enters through `ANativeActivity_onCreate`/`android_main(android_app*)`, and calls JNI methods on its own `com.nfsmw.androidevolved.GameActivity` class. OAgin's generic `CorePluginActivity` supplies only the standard Activity/SurfaceView ABI v1 contract; wrapping the NFS library in a dummy `oagin_core_query_v1` function is not sufficient.
+
+The PC integration therefore needs a separately tested NativeActivity bridge owned by the APK, a host class matching the selected JNI prefix, explicit game-root handoff into the user's private OAgin game profile, controller device discovery, and a touch overlay. Full findings and acceptance gates are in [NFSMW_PC_OAGIN_HOST_INTEGRATION.md](NFSMW_PC_OAGIN_HOST_INTEGRATION.md).
+
+**Current state:** audit/documentation only. No NFS PC native build, Core install/import route, OAgin NativeActivity bridge, or device gameplay test is claimed. Keep the existing PC runtime unavailable and keep game-derived outputs private. The required `d3dx9_26.dll` and at least one `SOUND/**/*.abk` remain missing from the previously inspected input set; `d3d9.dll` is not a substitute.
