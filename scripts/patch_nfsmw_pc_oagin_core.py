@@ -169,7 +169,7 @@ def patch(cmake_path: Path) -> bool:
         if missing:
             raise SystemExit("Existing OAgin PC Core patch is incomplete: " + ", ".join(missing))
     else:
-        source = source.rstrip() + "\\n" + PLUGIN_BLOCK
+        source = source.rstrip() + "\n" + PLUGIN_BLOCK
         changed = True
 
     dxvk_count = source.count(DXVK_LAYOUT_MARKER)
@@ -188,7 +188,7 @@ def patch(cmake_path: Path) -> bool:
         if missing:
             raise SystemExit("Existing DXVK 16 KB layout patch is incomplete: " + ", ".join(missing))
     else:
-        source = source.rstrip() + "\\n" + DXVK_LAYOUT_BLOCK
+        source = source.rstrip() + "\n" + DXVK_LAYOUT_BLOCK
         changed = True
 
     if changed:
