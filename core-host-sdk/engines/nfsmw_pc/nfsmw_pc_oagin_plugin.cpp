@@ -275,8 +275,10 @@ struct CoreInstance {
     }
 
     void updatePad() {
+        const int32_t hatX = padKeyDown[14] ? -1 : padKeyDown[15] ? 1 : padHatX;
+        const int32_t hatY = padKeyDown[12] ? -1 : padKeyDown[13] ? 1 : padHatY;
         setGuestPadConnected(padConnected);
-        setGuestPad(padAxes.data(), padButtons, padHatX, padHatY);
+        setGuestPad(padAxes.data(), padButtons, hatX, hatY);
     }
 
     void setPadEmulatedKey(uint32_t scan, bool down) {
@@ -378,16 +380,11 @@ void refreshGamepad(CoreInstance& instance, bool driving) {
     const bool directInputAcquired = guestGamepadInUse();
     static constexpr unsigned kButtonOrder[] = {0, 1, 2, 3, 4, 5, 9, 8, 10, 11};
     instance.padButtons = 0;
-    for (unsigned bit = 0; bit < std::size(kButtonOrder); ++bit) {
+    for (unsigned bit = 0; bit < 10; ++bit) {
         if (instance.padKeyDown[kButtonOrder[bit]]) instance.padButtons |= 1u << bit;
     }
     instance.padAxes[2] = (instance.padKeyDown[6] ? 1.f : 0.f)
             - (instance.padKeyDown[7] ? 1.f : 0.f);
-    instance.padHatX = instance.padKeyDown[14] ? -1
-            : instance.padKeyDown[15] ? 1 : instance.padHatX;
-    instance.padHatY = instance.padKeyDown[12] ? -1
-            : instance.padKeyDown[13] ? 1 : instance.padHatY;
-
     if (directInputAcquired) {
         for (uint32_t scan = 0; scan < instance.padEmulatedSent.size(); ++scan) {
             if (instance.padEmulatedSent[scan]) instance.setPadEmulatedKey(scan, false);
@@ -405,12 +402,12 @@ void refreshGamepad(CoreInstance& instance, bool driving) {
     auto past = [&](float value, uint32_t scan) {
         return value > (instance.padEmulatedSent[scan] ? 0.25f : 0.4f);
     };
-    const bool left = instance.padKeyDown[14] || instance.padHatX < -0.5f
-            || past(-leftX, 0xcb);
-    const bool right = instance.padKeyDown[15] || instance.padHatX > 0.5f
-            || past(leftX, 0xcd);
-    const bool up = instance.padKeyDown[12] || instance.padHatY < -0.5f;
-    const bool down = instance.padKeyDown[13] || instance.padHatY > 0.5f;
+    const int32_t hatX = instance.padHatX;
+    const int32_t hatY = instance.padHatY;
+    const bool left = instance.padKeyDown[14] || hatX < 0 || past(-leftX, 0xcb);
+    const bool right = instance.padKeyDown[15] || hatX > 0 || past(leftX, 0xcd);
+    const bool up = instance.padKeyDown[12] || hatY < 0;
+    const bool down = instance.padKeyDown[13] || hatY > 0;
     desired[0xcb] = left;
     desired[0xcd] = right;
     if (driving) {
