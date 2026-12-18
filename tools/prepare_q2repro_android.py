@@ -215,9 +215,9 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
             original = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        updated = original.replace("org_libsdl_app", "com_oagin_quake4_sdl")
-        updated = updated.replace("org/libsdl/app", "com/oagin/quake4/sdl")
-        updated = updated.replace("org.libsdl.app", "com.oagin.quake4.sdl")
+        updated = original.replace("org_libsdl_app", "com_oagin_q2repro_sdl")
+        updated = updated.replace("org/libsdl/app", "com/oagin/q2repro/sdl")
+        updated = updated.replace("org.libsdl.app", "com.oagin.q2repro.sdl")
         if updated != original:
             path.write_text(updated, encoding="utf-8")
             changed += 1
@@ -261,7 +261,7 @@ def main() -> int:
     patch_android_shared_target(source)
     changed = relocate_sdl_jni_namespace(sdl_source)
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
-    print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.quake4.sdl.")
+    print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.q2repro.sdl.")
     return 0
 
 
