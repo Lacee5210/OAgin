@@ -36,7 +36,7 @@ public final class Q2ReproCoreLoader {
     private static final Set<String> REQUIRED_LIBRARIES = new LinkedHashSet<>(Arrays.asList(
             "libOQ2SDL3.so", "libOQ2Cxx.so", "libq2repro.so", "libOQ2Game.so"));
     private static final String[] LOAD_ORDER = {
-            "libOQ2Cxx.so", "libOQ2SDL3.so", "libOQ2Game.so", "libq2repro.so"
+            "libOQ2Cxx.so", "libOQ2SDL3.so", "libq2repro.so", "libOQ2Game.so"
     };
     private static LoadedCore loadedCore;
 
