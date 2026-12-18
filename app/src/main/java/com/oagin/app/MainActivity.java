@@ -2752,20 +2752,29 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void logYamagiLaunchBlocked(String gameId, String reason) {
+        OAginLogger.warn("YAMAGI_LAUNCH_BLOCKED", "gameId=" + gameId + " reason=" + reason);
+    }
+
     private void launchYamagiProfile(String gameId, String profileId) {
+        OAginLogger.info("YAMAGI_LAUNCH_PREFLIGHT_START",
+                "gameId=" + gameId + " profileId=" + (profileId == null ? "" : profileId));
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
         if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            logYamagiLaunchBlocked(gameId, "selected game/profile no longer exists or does not match");
             toast("The selected Quake II profile is no longer available.");
             return;
         }
         EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
         if (!(adapter instanceof YamagiRuntimeAdapter)) {
+            logYamagiLaunchBlocked(gameId, "profile is not assigned to the Yamagi adapter");
             toast("This profile is not assigned to Yamagi Quake II.");
             return;
         }
         YamagiRuntimeStatus runtimeStatus = ((YamagiRuntimeAdapter) adapter).status();
         if (!runtimeStatus.ready) {
+            logYamagiLaunchBlocked(gameId, "runtime not ready: " + runtimeStatus.summary());
             toast("Yamagi Quake II runtime is not ready: " + runtimeStatus.summary());
             return;
         }
@@ -2774,6 +2783,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < profileMods.length(); i++) {
                 JSONObject mod = profileMods.optJSONObject(i);
                 if (mod != null && mod.optBoolean("enabled", true)) {
+                    logYamagiLaunchBlocked(gameId, "enabled external mod is not supported");
                     toast("External Yamagi mods are not supported by this runtime profile. Disable them before launch.");
                     return;
                 }
@@ -2782,17 +2792,21 @@ public class MainActivity extends Activity {
         String selectedDirectory = com.oagin.app.engine.yamagi.YamagiRuntimeSpec.selectedDirectory(gameId);
         GameDetectionResult detection = detectionResults.get(game.id);
         if (selectedDirectory == null || detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            logYamagiLaunchBlocked(gameId, "no matching Quake II PAK signature is currently indexed");
             toast("No Quake II PAK signature was detected. Import the complete game folder and scan again.");
             return;
         }
         StorageRepository.FileEntry matched = findMatchedGameFile(detection);
         if (matched == null || matched.uri == null) {
+            logYamagiLaunchBlocked(gameId, "detected primary PAK has no readable document URI");
             toast("The detected Quake II PAK cannot be opened. Re-import the game folder.");
             return;
         }
         String sourcePath = normalizeGamePath(matched.relativePath, matched.name);
         String sourcePrefix = prefixBeforeDirectory(sourcePath, selectedDirectory);
         if (sourcePrefix == null) {
+            logYamagiLaunchBlocked(gameId, "primary PAK is not directly inside " + selectedDirectory
+                    + "; sourcePath=" + sourcePath);
             toast("The detected PAK is not directly inside its expected Quake II game directory.");
             return;
         }
@@ -2810,42 +2824,73 @@ public class MainActivity extends Activity {
             String suffix = relative.substring(sourcePrefix.length()).toLowerCase(java.util.Locale.ROOT);
             if (!allowed.contains(suffix)) continue;
             if (found.put(suffix, entry) != null) {
+                logYamagiLaunchBlocked(gameId, "duplicate or case-colliding package: " + suffix);
                 toast("Duplicate or case-colliding Quake II package detected: " + suffix);
                 return;
             }
         }
+        List<String> missingPackages = new ArrayList<>();
         for (String required : allowed) {
-            if (!found.containsKey(required)) {
-                toast("The selected Quake II installation is missing " + required + ".");
-                return;
-            }
+            if (!found.containsKey(required)) missingPackages.add(required);
         }
+        if (!missingPackages.isEmpty()) {
+            OAginLogger.warn("YAMAGI_REQUIRED_PACKAGES_MISSING",
+                    "gameId=" + gameId
+                            + " sourcePrefix=" + sourcePrefix
+                            + " missing=" + String.join(",", missingPackages)
+                            + " scannedFiles=" + scannedFiles.size()
+                            + " detectedSignatures=" + detection.matchedFiles.size());
+            toast("Quake II data is incomplete. Missing: " + String.join(", ", missingPackages)
+                    + ". Import the complete baseq2 folder and scan again.");
+            return;
+        }
+
+        OAginLogger.info("YAMAGI_SOURCE_PACKAGES_READY",
+                "gameId=" + gameId + " sourcePrefix=" + sourcePrefix
+                        + " packageCount=" + found.size() + " scannedFiles=" + scannedFiles.size());
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
         for (String path : allowed) {
             StorageRepository.FileEntry entry = found.get(path);
             stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
         }
+        OAginLogger.info("YAMAGI_LAUNCH_QUEUE_SUBMIT",
+                "gameId=" + gameId + " profileId=" + profileId + " stagedFiles=" + stageEntries.size());
         toast("Preparing Quake II PAK archives for Yamagi…");
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
+            String phase = "create_profile_session";
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "yamagi", game.id, profileId);
+                phase = "clear_previous_game_staging";
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "copy_game_packages";
+                OAginLogger.info("YAMAGI_LAUNCH_STAGE_START",
+                        "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
+                                + " session=" + session.getName());
                 com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                OAginLogger.info("YAMAGI_LAUNCH_STAGE_COMPLETE",
+                        "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
+                                + " dataDirectory=" + new java.io.File(session, "game-incoming").getAbsolutePath());
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, selectedDirectory + "/pak0.pak");
                 java.io.File basePak0 = new java.io.File(incoming, "baseq2/pak0.pak");
                 EngineLaunchRequest request = new EngineLaunchRequest("yamagi", game.id, incoming, primary,
                         "quake2".equals(game.id) ? null : basePak0, Collections.emptyList(),
                         profile.optString("name", "Default"));
+                phase = "yamagi_adapter_activity_start";
+                OAginLogger.info("YAMAGI_LAUNCH_ADAPTER_CALL",
+                        "gameId=" + request.gameId + " profile=" + request.profileName);
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
-                        + " gameId=" + request.gameId + " profile=" + request.profileName);
+                        + " gameId=" + request.gameId + " profile=" + request.profileName
+                        + " stagedFiles=" + stageEntries.size());
             } catch (Exception e) {
+                OAginLogger.error("YAMAGI_LAUNCH_FAILED",
+                        "gameId=" + gameId + " profileId=" + profileId + " phase=" + phase, e);
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
@@ -2856,10 +2901,14 @@ public class MainActivity extends Activity {
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 if (launchFailure == null) {
+                    OAginLogger.info("YAMAGI_LAUNCH_REQUEST_ACCEPTED",
+                            "gameId=" + gameId + " profileId=" + profileId
+                                    + " nativeStartup=unconfirmed");
                     Log.i("OAgin.Launch", "Yamagi Quake II Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("Yamagi Quake II launch request accepted by Android; native gameplay has not yet been confirmed.");
+                } else {
+                    showLaunchFailureDialog("Yamagi Quake II", launchFailure);
                 }
-                else showLaunchFailureDialog("Yamagi Quake II", launchFailure);
             });
         });
     }
