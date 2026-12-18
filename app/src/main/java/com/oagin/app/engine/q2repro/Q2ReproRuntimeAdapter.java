@@ -60,8 +60,7 @@ public final class Q2ReproRuntimeAdapter implements EngineAdapter {
             if (session == null || !"game-incoming".equals(incoming.getName())) {
                 throw new IOException("Q2REPRO requires a private game-incoming staging directory.");
             }
-            File data = new File(incoming, "rerelease").getCanonicalFile();
-            requireInside(incoming, data, "rerelease data");
+            File data = incoming;
             File base = new File(data, "baseq2").getCanonicalFile();
             requireInside(data, base, "baseq2 directory");
             File pak0 = new File(base, "pak0.pak").getCanonicalFile();
