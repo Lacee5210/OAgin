@@ -248,15 +248,15 @@ struct CoreInstance {
     std::unordered_map<int32_t, uint32_t> physicalKeys;
     std::array<uint16_t, 256> touchKeyCounts{};
     std::array<uint16_t, 256> physicalKeyCounts{};
+    std::array<uint16_t, 256> padKeyCounts{};
     std::array<bool, 256> sentKeys{};
+    std::array<bool, 256> padEmulatedSent{};
     std::array<float, 6> padAxes{};
     uint32_t padButtons = 0;
     int32_t padHatX = 0;
     int32_t padHatY = 0;
-    std::array<bool, 4> dpad{};
+    std::array<bool, 16> padKeyDown{};
     bool padConnected = false;
-    bool padL2Down = false;
-    bool padR2Down = false;
     std::string error;
 
     void log(int32_t priority, const std::string& message) const {
@@ -266,7 +266,8 @@ struct CoreInstance {
 
     void updateKey(uint32_t scan) {
         if (scan >= sentKeys.size()) return;
-        const bool down = touchKeyCounts[scan] != 0 || physicalKeyCounts[scan] != 0;
+        const bool down = touchKeyCounts[scan] != 0 || physicalKeyCounts[scan] != 0
+                || padKeyCounts[scan] != 0;
         if (sentKeys[scan] != down) {
             sentKeys[scan] = down;
             setGuestKey(scan, down);
@@ -276,6 +277,14 @@ struct CoreInstance {
     void updatePad() {
         setGuestPadConnected(padConnected);
         setGuestPad(padAxes.data(), padButtons, padHatX, padHatY);
+    }
+
+    void setPadEmulatedKey(uint32_t scan, bool down) {
+        if (scan >= padEmulatedSent.size() || padEmulatedSent[scan] == down) return;
+        padEmulatedSent[scan] = down;
+        if (down) ++padKeyCounts[scan];
+        else if (padKeyCounts[scan]) --padKeyCounts[scan];
+        updateKey(scan);
     }
 
     void setTouchKey(int32_t pointerId, uint32_t scan) {
@@ -319,8 +328,12 @@ struct CoreInstance {
         padAxes.fill(0.f);
         padButtons = 0;
         padHatX = padHatY = 0;
-        dpad.fill(false);
-        padL2Down = padR2Down = false;
+        for (uint32_t scan = 0; scan < padEmulatedSent.size(); ++scan) {
+            if (padEmulatedSent[scan]) setPadEmulatedKey(scan, false);
+        }
+        padEmulatedSent.fill(false);
+        padKeyCounts.fill(0);
+        padKeyDown.fill(false);
         padConnected = false;
         updatePad();
         clearGuestInput();
@@ -339,38 +352,97 @@ bool isGamepadSource(int32_t source) {
             || (source & kSourceJoystick) == kSourceJoystick;
 }
 
-bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
-    unsigned bit = 0;
-    bool hasButton = true;
+int padButtonIndex(int32_t keyCode) {
     switch (keyCode) {
-        case AKEYCODE_BUTTON_A: bit = 0; break;
-        case AKEYCODE_BUTTON_B: bit = 1; break;
-        case AKEYCODE_BUTTON_X: bit = 2; break;
-        case AKEYCODE_BUTTON_Y: bit = 3; break;
-        case AKEYCODE_BUTTON_L1: bit = 4; break;
-        case AKEYCODE_BUTTON_R1: bit = 5; break;
-        case AKEYCODE_BUTTON_L2: instance.padL2Down = down; hasButton = false; break;
-        case AKEYCODE_BUTTON_R2: instance.padR2Down = down; hasButton = false; break;
-        case AKEYCODE_BUTTON_SELECT: bit = 6; break;
-        case AKEYCODE_BUTTON_START: bit = 7; break;
-        case AKEYCODE_BUTTON_THUMBL: bit = 8; break;
-        case AKEYCODE_BUTTON_THUMBR: bit = 9; break;
-        case AKEYCODE_DPAD_UP: instance.dpad[0] = down; hasButton = false; break;
-        case AKEYCODE_DPAD_DOWN: instance.dpad[1] = down; hasButton = false; break;
-        case AKEYCODE_DPAD_LEFT: instance.dpad[2] = down; hasButton = false; break;
-        case AKEYCODE_DPAD_RIGHT: instance.dpad[3] = down; hasButton = false; break;
-        default: return false;
+        case AKEYCODE_BUTTON_A: case AKEYCODE_BUTTON_1: case AKEYCODE_DPAD_CENTER: return 0;
+        case AKEYCODE_BUTTON_B: case AKEYCODE_BUTTON_2: return 1;
+        case AKEYCODE_BUTTON_X: case AKEYCODE_BUTTON_3: return 2;
+        case AKEYCODE_BUTTON_Y: case AKEYCODE_BUTTON_4: return 3;
+        case AKEYCODE_BUTTON_L1: case AKEYCODE_BUTTON_5: return 4;
+        case AKEYCODE_BUTTON_R1: case AKEYCODE_BUTTON_6: return 5;
+        case AKEYCODE_BUTTON_L2: case AKEYCODE_BUTTON_7: return 6;
+        case AKEYCODE_BUTTON_R2: case AKEYCODE_BUTTON_8: return 7;
+        case AKEYCODE_BUTTON_START: case AKEYCODE_BUTTON_10: case AKEYCODE_MENU: return 8;
+        case AKEYCODE_BUTTON_SELECT: case AKEYCODE_BUTTON_9: case AKEYCODE_BACK: return 9;
+        case AKEYCODE_BUTTON_THUMBL: case AKEYCODE_BUTTON_11: return 10;
+        case AKEYCODE_BUTTON_THUMBR: case AKEYCODE_BUTTON_12: return 11;
+        case AKEYCODE_DPAD_UP: return 12;
+        case AKEYCODE_DPAD_DOWN: return 13;
+        case AKEYCODE_DPAD_LEFT: return 14;
+        case AKEYCODE_DPAD_RIGHT: return 15;
+        default: return -1;
     }
-    if (hasButton) {
-        const uint32_t mask = 1u << bit;
-        if (down) instance.padButtons |= mask;
-        else instance.padButtons &= ~mask;
+}
+
+void refreshGamepad(CoreInstance& instance, bool driving) {
+    const bool directInputAcquired = guestGamepadInUse();
+    static constexpr unsigned kButtonOrder[] = {0, 1, 2, 3, 4, 5, 9, 8, 10, 11};
+    instance.padButtons = 0;
+    for (unsigned bit = 0; bit < std::size(kButtonOrder); ++bit) {
+        if (instance.padKeyDown[kButtonOrder[bit]]) instance.padButtons |= 1u << bit;
     }
-    instance.padAxes[2] = (instance.padL2Down ? 1.f : 0.f) - (instance.padR2Down ? 1.f : 0.f);
-    instance.padConnected = true;
-    instance.padHatX = instance.dpad[2] ? -1 : instance.dpad[3] ? 1 : 0;
-    instance.padHatY = instance.dpad[0] ? -1 : instance.dpad[1] ? 1 : 0;
+    instance.padAxes[2] = (instance.padKeyDown[6] ? 1.f : 0.f)
+            - (instance.padKeyDown[7] ? 1.f : 0.f);
+    instance.padHatX = instance.padKeyDown[14] ? -1
+            : instance.padKeyDown[15] ? 1 : instance.padHatX;
+    instance.padHatY = instance.padKeyDown[12] ? -1
+            : instance.padKeyDown[13] ? 1 : instance.padHatY;
+
+    if (directInputAcquired) {
+        for (uint32_t scan = 0; scan < instance.padEmulatedSent.size(); ++scan) {
+            if (instance.padEmulatedSent[scan]) instance.setPadEmulatedKey(scan, false);
+        }
+        instance.padConnected = true;
+        instance.updatePad();
+        return;
+    }
+
+    instance.padConnected = false;
     instance.updatePad();
+    std::array<bool, 256> desired{};
+    const float leftX = instance.padAxes[0];
+    const float leftY = instance.padAxes[1];
+    auto past = [&](float value, uint32_t scan) {
+        return value > (instance.padEmulatedSent[scan] ? 0.25f : 0.4f);
+    };
+    const bool left = instance.padKeyDown[14] || instance.padHatX < -0.5f
+            || past(-leftX, 0xcb);
+    const bool right = instance.padKeyDown[15] || instance.padHatX > 0.5f
+            || past(leftX, 0xcd);
+    const bool up = instance.padKeyDown[12] || instance.padHatY < -0.5f;
+    const bool down = instance.padKeyDown[13] || instance.padHatY > 0.5f;
+    desired[0xcb] = left;
+    desired[0xcd] = right;
+    if (driving) {
+        desired[0xc8] = up || instance.padKeyDown[7];
+        desired[0xd0] = down || instance.padKeyDown[6];
+        desired[0x39] = instance.padKeyDown[0];
+        desired[0x1c] = instance.padKeyDown[0];
+        desired[0x38] = instance.padKeyDown[1];
+        desired[0x9d] = instance.padKeyDown[2];
+        desired[0x30] = instance.padKeyDown[3];
+        desired[0x2e] = instance.padKeyDown[11];
+        desired[0x2a] = instance.padKeyDown[5];
+        desired[0x1d] = instance.padKeyDown[4];
+        desired[0x01] = instance.padKeyDown[8] || instance.padKeyDown[9];
+    } else {
+        desired[0xc8] = up || past(-leftY, 0xc8);
+        desired[0xd0] = down || past(leftY, 0xd0);
+        desired[0x1c] = instance.padKeyDown[0] || instance.padKeyDown[8];
+        desired[0x01] = instance.padKeyDown[1] || instance.padKeyDown[9];
+        desired[0x39] = instance.padKeyDown[2];
+        desired[0x2a] = instance.padKeyDown[3];
+    }
+    for (uint32_t scan = 0; scan < desired.size(); ++scan) {
+        instance.setPadEmulatedKey(scan, desired[scan]);
+    }
+}
+
+bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
+    const int button = padButtonIndex(keyCode);
+    if (button < 0) return false;
+    instance.padKeyDown[static_cast<size_t>(button)] = down;
+    refreshGamepad(instance, guestDrivingControls());
     return true;
 }
 
@@ -500,15 +572,15 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
     if (event->type == OAGIN_CORE_INPUT_MOTION) {
         if (!isGamepadSource(event->source)) return 0;
         std::lock_guard<std::mutex> lock(instance.inputMutex);
-        // ABI v1 forwards X/Y and Z/RZ (left/right sticks). Trigger axes are
-        // not part of the v1 input struct, so digital L2/R2 continue through keys.
-        instance.padAxes = {event->axis_x, event->axis_y,
-                (instance.padL2Down ? 1.f : 0.f) - (instance.padR2Down ? 1.f : 0.f),
-                event->axis_z, event->axis_rz, 0.f};
+        // ABI v1 forwards the left stick in X/Y and the right stick in Z/RZ.
+        // L2/R2 stay digital until a later ABI carries analog trigger axes.
+        instance.padAxes[0] = event->axis_x;
+        instance.padAxes[1] = event->axis_y;
+        instance.padAxes[3] = event->axis_z;
+        instance.padAxes[4] = event->axis_rz;
         instance.padHatX = event->hat_x < -0.5f ? -1 : event->hat_x > 0.5f ? 1 : 0;
         instance.padHatY = event->hat_y < -0.5f ? -1 : event->hat_y > 0.5f ? 1 : 0;
-        instance.padConnected = true;
-        instance.updatePad();
+        refreshGamepad(instance, guestDrivingControls());
         return 1;
     }
     return 0;
