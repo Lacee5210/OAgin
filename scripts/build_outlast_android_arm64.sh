@@ -99,6 +99,8 @@ cmake -S "$CACHE_ROOT/android/native" -B "$BUILD_ROOT" -G Ninja \
   -DANDROID_STL=c++_static \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_MAKE_PROGRAM="$(command -v ninja)" \
+  -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
+  -DCMAKE_MODULE_LINKER_FLAGS="-Wl,-z,max-page-size=16384" \
   -DOL_JIT_LIB="$CACHE_ROOT/jit/target/aarch64-linux-android/release/liboljit.a"
 cmake --build "$BUILD_ROOT" --target main SDL2 --parallel "$JOBS"
 
