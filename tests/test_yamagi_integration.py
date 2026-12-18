@@ -114,6 +114,8 @@ class YamagiIntegrationTests(unittest.TestCase):
         status = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeStatus.java")
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         self.assertIn("jniLibs.srcDirs = []", module)
+        self.assertIn("assets.srcDirs = []", module)
+        self.assertIn("src/main/assets/yamagi/oagin-yamagi-runtime.json", self.read("scripts/package_yamagi_core.py"))
         self.assertIn("YamagiCoreLoader.load(getApplicationContext())", activity)
         self.assertIn("engineCore.engineLibrary.getAbsolutePath()", activity)
         self.assertIn("engineCore.nativeLibraryDirectory.getAbsolutePath()", activity)
