@@ -144,6 +144,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn('--sdl-source-dir "$RUNNER_TEMP/yamagi-sdl2-license-source"', workflow)
         self.assertIn("commercialGameDataBundled", packager)
         self.assertIn("download_engine_release_artifact.py", workflow)
+        self.assertIn("--prefer-actions-artifact", workflow)
         self.assertIn("source_build_run", workflow)
         self.assertIn("oagin-engine-yamagi-", workflow)
         self.assertIn("make_latest: false", workflow)
