@@ -208,6 +208,7 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
     native_extensions = {".c", ".h", ".cc", ".cpp", ".cxx", ".m", ".mm"}
     changed = 0
     references = 0
+    already_relocated = 0
     for path in sorted(sdl_source.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in native_extensions:
             continue
@@ -222,8 +223,11 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
             path.write_text(updated, encoding="utf-8")
             changed += 1
         references += original.count("org_libsdl_app") + original.count("org/libsdl/app") + original.count("org.libsdl.app")
-    if changed == 0 or references == 0:
-        fail("SDL3 JNI namespace relocation found no upstream JNI references; refusing an unverified package")
+        already_relocated += (original.count("com_oagin_q2repro_sdl")
+                              + original.count("com/oagin/q2repro/sdl")
+                              + original.count("com.oagin.q2repro.sdl"))
+    if references == 0 and already_relocated == 0:
+        fail("SDL3 Android JNI bindings contain neither the upstream nor Q2REPRO namespace.")
     for path in sdl_source.rglob("*"):
         if path.is_file() and path.suffix.lower() in native_extensions:
             try:
@@ -232,6 +236,13 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
                 continue
             if "org_libsdl_app" in value or "org/libsdl/app" in value or "org.libsdl.app" in value:
                 fail(f"stale SDL JNI package reference remains in {path}")
+    java_files = sorted(java_root.rglob("*.java"))
+    if not java_files:
+        fail("SDL3 Android Java sources are missing.")
+    for java_file in java_files:
+        java_text = java_file.read_text(encoding="utf-8")
+        if "org.libsdl.app" in java_text or "com.oagin.q2repro.sdl" not in java_text:
+            fail(f"SDL3 Java package relocation is incomplete: {java_file}")
     return changed
 
 
