@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Build only the Q2REPRO client and its rerelease game-copy target.
-
-Meson custom targets may write into build_subdir (here: baseq2/). Introspect the
-actual output paths rather than asking Meson to infer a Ninja target from the
-output basename.
-"""
+"""Build the exact default Android Q2REPRO outputs, excluding desktop variants."""
 from __future__ import annotations
 
 import argparse
@@ -28,44 +23,48 @@ def run(argv: list[str]) -> str:
     return result.stdout
 
 
-def select_target_output(
-    targets: list[dict], build_dir: pathlib.Path, target_name: str, expected_file: str
-) -> str:
-    matches = [target for target in targets if target.get("name") == target_name]
-    if len(matches) != 1:
-        fail(f"Meson introspection expected exactly one target {target_name!r}, found {len(matches)}")
-    filenames = matches[0].get("filename")
-    if not isinstance(filenames, list) or len(filenames) != 1 or not isinstance(filenames[0], str):
-        fail(f"Meson target {target_name!r} does not expose one unambiguous output file")
-
-    build_root = build_dir.resolve()
-    output = pathlib.Path(filenames[0])
-    if not output.is_absolute():
-        output = build_root / output
-    output = output.resolve()
-    if output.name != expected_file:
-        fail(f"Meson target {target_name!r} produced {output.name!r}, expected {expected_file!r}")
-    try:
-        relative = output.relative_to(build_root)
-    except ValueError:
-        fail(f"Meson target {target_name!r} escapes the isolated Q2REPRO build directory")
-    if not relative.parts:
-        fail(f"Meson target {target_name!r} resolved to the build directory itself")
-    return relative.as_posix()
+def validate_default_target_plan(
+    targets: list[dict], source_dir: pathlib.Path
+) -> list[str]:
+    source_root = source_dir.resolve()
+    expected = {
+        "q2repro": True,
+        "copy_game_dll": True,
+        "q2reproded": False,
+        "game_arm64": False,
+    }
+    root_targets = [
+        target for target in targets
+        if isinstance(target.get("defined_in"), str)
+        and pathlib.Path(target["defined_in"]).resolve() == (source_root / "meson.build").resolve()
+    ]
+    for name, expected_default in expected.items():
+        matches = [target for target in root_targets if target.get("name") == name]
+        if len(matches) != 1:
+            fail(f"Meson introspection expected exactly one top-level target {name!r}, found {len(matches)}")
+        actual_default = matches[0].get("build_by_default")
+        if not isinstance(actual_default, bool) or actual_default is not expected_default:
+            fail(
+                f"Meson target {name!r} has build_by_default={actual_default!r}; "
+                f"expected {expected_default!r}"
+            )
+    return [name for name, enabled in expected.items() if enabled]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--meson", type=pathlib.Path, required=True,
                         help="Path to the pinned upstream meson.py entry point")
+    parser.add_argument("--source-dir", type=pathlib.Path, required=True)
     parser.add_argument("--build-dir", type=pathlib.Path, required=True)
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
 
     meson = args.meson.resolve()
+    source = args.source_dir.resolve()
     build = args.build_dir.resolve()
-    if not meson.is_file() or not (build / "build.ninja").is_file():
-        fail("pinned Meson entry point or configured Ninja build directory is missing")
+    if not meson.is_file() or not (source / "meson.build").is_file() or not (build / "build.ninja").is_file():
+        fail("pinned Meson entry point, Q2REPRO source or configured Ninja build is missing")
     if args.jobs < 1 or args.jobs > 64:
         fail("parallel job count must be between 1 and 64")
 
@@ -77,22 +76,21 @@ def main() -> int:
     if not isinstance(targets, list):
         fail("Meson introspection did not return a target list")
 
-    selected = [
-        select_target_output(targets, build, "q2repro", "libq2repro.so"),
-        select_target_output(targets, build, "copy_game_dll", "game_arm64.so"),
-    ]
-    if len(set(selected)) != len(selected):
-        fail("Q2REPRO client and rerelease game targets resolve to the same output")
+    selected = validate_default_target_plan(targets, source)
+    print("Validated Q2REPRO default target plan:")
+    for target in selected:
+        print(f"  build: {target}")
+    print("  excluded: q2reproded, game_arm64 (classic desktop game module)")
 
     ninja = shutil.which("ninja")
     if not ninja:
-        fail("Ninja is required to build the introspected Q2REPRO targets")
+        fail("Ninja is required to build the isolated Q2REPRO targets")
 
-    print("Selected isolated Q2REPRO Ninja targets:")
-    for target in selected:
-        print(f"  {target}")
+    # Meson/Ninja's default graph now contains only q2repro and copy_game_dll
+    # at the top level. Their dependencies (SDL-independent fallback libraries
+    # and the rerelease-game C++ subproject) are built automatically.
     subprocess.run(
-        [ninja, "-C", str(build), "-j", str(args.jobs), *selected],
+        [ninja, "-C", str(build), "-j", str(args.jobs)],
         check=True,
     )
     return 0
