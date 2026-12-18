@@ -4363,8 +4363,12 @@ public class MainActivity extends Activity {
         String path = detectedGames.get(game.id);
         GameDetectionResult detection = detectionResults.get(game.id);
         boolean dataLaunchable = detection != null && detection.isDetected() && !detection.matchedFiles.isEmpty();
+        boolean windowsOutlastDetected = "outlast".equals(game.id) && hasWindowsOutlastExecutable();
         String dataStatus = found ? "Signature found (" + path + ")" :
-                (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
+                (windowsOutlastDetected
+                        ? "Windows game files detected; incompatible with the Linux ARM64 Core"
+                        : (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS
+                        ? "Ambiguous filename match" : "Not detected"));
         boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
         boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
@@ -4382,6 +4386,9 @@ public class MainActivity extends Activity {
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
                 + (engineSupportsGame ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
+                + (windowsOutlastDetected
+                        ? "\nPlatform mismatch: this installation contains the Windows OLGame.exe. Import the GOG Linux edition with Binaries/Linux/OLGame.x86_64; renaming OLGame.exe is not a conversion."
+                        : "")
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nA detected signature and a verified native package do not prove successful gameplay on this device. The native engine must start and validate the complete game data.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
