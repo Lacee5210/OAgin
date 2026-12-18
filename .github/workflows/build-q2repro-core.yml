@@ -13,6 +13,13 @@ on:
       - "tools/verify_q2repro_native.py"
       - "scripts/android_ndk_host.sh"
       - "tests/test_q2repro_integration.py"
+      - "settings.gradle"
+      - "app/build.gradle"
+      - "q2repro-runtime/**"
+      - "app/src/main/java/com/oagin/app/MainActivity.java"
+      - "app/src/main/java/com/oagin/app/catalog/GameCatalog.java"
+      - "app/src/main/java/com/oagin/app/engine/EngineRegistry.java"
+      - "app/src/main/java/com/oagin/app/engine/q2repro/**"
 
 permissions:
   contents: read
@@ -82,7 +89,7 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
-            "platforms;android-29" "ndk;28.2.13676358"
+            "platforms;android-29" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
 
           NDK="$SDK_ROOT/ndk/28.2.13676358"
           [[ -f "$NDK/source.properties" ]]
@@ -96,6 +103,9 @@ jobs:
             echo "ANDROID_NDK_ROOT=$NDK"
           } >> "$GITHUB_ENV"
           command -v patchelf
+          command -v cmake
+          command -v ninja
+          command -v pkg-config
           command -v sha256sum
       - name: Check shell syntax and Python regression tests
         shell: bash
@@ -104,6 +114,12 @@ jobs:
           bash -n scripts/build_q2repro_android_arm64.sh
           python3 -m compileall -q tools/prepare_q2repro_android.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py tests/test_q2repro_integration.py
           python3 -m unittest discover -s tests -p 'test_q2repro_integration.py' -v
+
+      - name: Compile app and Q2REPRO Java Android host
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon :q2repro-runtime:compileDebugJavaWithJavac :app:compileDebugJavaWithJavac
 
       - name: Build only Q2REPRO ARM64 Android client and rerelease game module
         shell: bash
