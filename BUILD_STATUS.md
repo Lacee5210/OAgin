@@ -1,9 +1,21 @@
-## 2026-12-18 — Outlast-only retry #188 queued
+## 2026-12-18 — Outlast Linux ARM64 Core built and released; APK integration validation
 
-- Trigger commit: `6f80041678fde815a2a3ac74b05805916d42a946`; workflow run [#188 / 50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977).
-- The run was created for the Outlast-only selector. At the latest check its status was `pending`, the Jobs API returned no jobs, and no build artifacts existed. Therefore the regressions, SDL checkout, Rust JIT compile and native CMake build for this retry have not yet been observed.
-- Source review confirmed the Outlast Activity contains no stale `org.libsdl.app`, `ch.plum.outlast`, `Launcher` or application-resource references. It loads the private, hash-verified Core libraries before launching the Linux game entry point.
-- The separate SDL source pin, exact 2.32.10 checks, upstream license copy and manifest provenance are now in the branch. Native output and device startup remain unverified.
+- Outlast-only ARM64 workflow [#188 / 50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977) completed successfully from source commit `6f80041678fde815a2a3ac74b05805916d42a946`. The selector built only Outlast; the other engine builders and combined APK job were not run.
+- The build produced the separately namespaced ARM64 libraries `libOLSL.so` and `liboutlast.so`. The manifest generator checked ELF64/AArch64 identity, SONAMEs, SHA-256 values and 16 KB `PT_LOAD` alignment.
+- Published immutable native Core Release: [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977). Archive: `OAgin-ARM64-outlast-50256201977.tar.gz` (3,413,504 bytes) plus SHA-256 sidecar. It contains runtime code and license notices only; no GOG game files.
+- PR-head regression run [50256613451](https://github.com/Lacee5210/OAgin/actions/runs/50256613451) passed the complete Python suite, Android JVM unit tests, Java/Kotlin source compilation and shell syntax checks for the Outlast Activity/adapter integration.
+- The 0.5.74 `main` APK still does not contain the Outlast Activity/JNI host or built-in adapter. The current work remains isolated in PR #23 until the application-side changes are merged and a package-only APK is built.
+- The Core manifest keeps `androidDeviceSmokeTested=false`. No physical-device startup, rendering, audio, input, save/load or gameplay test is claimed.
+- The Linux Core accepts only the Linux GOG installation containing `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/`. A Windows-only `Binaries/Win32/OLGame.exe` / `Binaries/Win64/OLGame.exe` installation is not compatible. The application now reports this mismatch explicitly rather than treating the Windows executable as Linux data.
+- The Windows recomp Core remains a separate development track and is not included in this native release.
+
+## 2026-12-18 — Outlast Linux/Windows game-data mismatch feedback
+
+- Added a pure-Java Windows executable path recognizer for the Win32 and Win64 Outlast retail executable paths. It is diagnostic only and never satisfies the Linux runtime's primary data signature.
+- Updated the Outlast launch flow to identify a Windows-only installation and explain that the Linux ARM64 Core requires the Linux x86-64 ELF executable. Renaming a Windows PE file is not accepted.
+- Added Android JVM tests for Win32, Win64 and Linux marker discrimination, plus Python source-contract coverage.
+- This change affects only APK-side Java/UI diagnostics and tests; it does not rebuild or replace the already published Outlast native Core or any other engine.
+- The follow-up PR regression run must pass before packaging. The combined APK and physical-device gameplay tests remain pending.
 
 ## 2026-12-18 — Outlast native dependency and Java host corrections
 
