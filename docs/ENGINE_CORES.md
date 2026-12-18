@@ -165,3 +165,15 @@ This is a package-only migration of redistributable Quake 4 content. It reuses t
 The 0.5.69 launcher uses the original public `Lacee5210/OAgin` repository as the fixed Core Store source. Core discovery and download are unauthenticated: the UI no longer shows a token input or repository override, and the HTTP client never emits an Authorization header. The installer continues to validate the SHA-256 sidecar, manifest, native inventory, ARM64 ELF headers and 16 KB alignment.
 
 The 0.5.69 release workflow is a package-only handoff. The build marker selects `engine=package`, which bypasses all isolated native engine compilation and assembles the APK from the last successful per-engine Release assets. A failed package verification therefore does not require successful engine builds to be repeated. The package workflow publishes the stable `v0.5.69` release only after APK and native inventory verification succeed.
+
+
+## Outlast legacy SDL Core — Core Store migration
+
+Outlast's first independently built ARM64 native package is available as [`oagin-engine-outlast-50148407137`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50148407137). It contains `libSDL2.so`, `libmain.so`, the runtime provenance manifest and the pinned MIT/zlib notices. The native build was isolated to Outlast in workflow #182; no other motor was rebuilt.
+
+The APK-side Outlast host is a deliberate one-time legacy adapter: SDLActivity JNI and the Outlast `SDL_main` entrypoint are not the generic `oagin_core_query_v1` contract. The APK includes the relocated SDL Java host, launch Activity, game-data validator and Core-aware adapter, plus the SDL zlib license notice required by the bundled Java sources. It excludes Outlast `.so` files and the Core provenance asset. The host resolves the installed Core in private storage and calls `System.load()` on the verified dependency-ordered library paths before SDL JNI setup.
+
+This meets the native Core update goal: later Outlast `.so`/runtime Core updates use the existing public Core Store and do not require rebuilding the APK or another engine. It does not claim that Outlast is an ABI v1 plug-in or that the current build has passed device gameplay testing. The process-scoped pointer-tagging review remains a blocking launch gate.
+
+
+The next launcher package is planned as OAgin 0.5.72 (versionCode 80). It reuses the already verified twelve native engine artifacts; Outlast stays in its independent Core Release. No native engine build is part of this package-only update. The two Outlast security reviews described above remain mandatory launch gates.

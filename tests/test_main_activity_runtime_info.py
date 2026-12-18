@@ -27,6 +27,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
             "YamagiRuntimeAdapter",
             "Quake4RuntimeAdapter",
             "Doom3BfgRuntimeAdapter",
+            "OutlastRuntimeAdapter",
         ):
             with self.subTest(adapter=adapter):
                 self.assertIn(f"instanceof {adapter}", helper)
@@ -122,17 +123,45 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
     def test_game_details_offer_play_only_when_the_engine_supports_the_game_and_runtime_is_ready(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);', source)
-        self.assertIn('if (engineSupportsGame && runtimeAvailable && dataLaunchable)', source)
+        self.assertIn('boolean campaignLaunchVerified = !"outlast-whistleblower".equals(game.id);', source)
+        self.assertIn('if (engineSupportsGame && campaignLaunchVerified && runtimeAvailable && dataLaunchable)', source)
         self.assertIn('dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game))', source)
         self.assertIn('if (!engine.supportsGame(game.id))', source)
         self.assertIn("RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);", source)
-        self.assertIn("boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;", source)
+        self.assertIn("boolean runtimeAvailable = engineSupportsGame && campaignLaunchVerified", source)
+
+    def test_library_surfaces_installed_outlast_core_without_faking_game_data(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        library_start = source.index("private void renderLibrary()")
+        mods_start = source.index("private void renderMods()")
+        library = source[library_start:mods_start]
+        self.assertIn("renderInstalledOutlastCoreCard();", library)
+        helper_start = source.index("private void renderInstalledOutlastCoreCard()")
+        helper_end = source.index("\n    private void renderMods()", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn('EngineCoreInstaller.readInstalled(this, "outlast")', helper)
+        self.assertIn('"OUTLAST ENGINE CORE · INSTALLED"', helper)
+        self.assertIn("installed.buildNumber", helper)
+        self.assertIn("detectedGames.containsKey", helper)
+        self.assertIn('boolean dataFound = detection != null && detectedGames.containsKey(game.id)', helper)
+        self.assertIn('&& detection.isDetected() && !detection.matchedFiles.isEmpty();', helper)
+        self.assertIn('"GAME DATA NOT IMPORTED · copy the Linux x86-64 installation', helper)
+        self.assertIn('"GAME DATA SIGNATURE FOUND · full Linux installation is checked again before staging.', helper)
+        self.assertIn("cachedRuntimeStatus(engine)", helper)
+        self.assertIn('showGameDetails(game)', helper)
 
     def test_library_never_labels_an_unsupported_game_mode_as_runtime_available(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn('!engineSupportsGame', source)
         self.assertIn('this game mode has no integrated Android launch target', source)
         self.assertIn('first device launch test not yet confirmed', source)
+
+
+    def test_outlast_game_details_dispatch_base_campaign_and_block_whistleblower(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn('else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);', source)
+        self.assertIn('if ("outlast-whistleblower".equals(game.id))', source)
+        self.assertIn('Whistleblower campaign activation is not verified; launch remains blocked', source)
 
     def test_launch_failures_include_engine_details_and_success_toast_is_not_overclaimed(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")

@@ -1,3 +1,33 @@
+## 2026-12-18 — Outlast Game Library / shared folder fix: OAgin 0.5.72 package verified
+
+- **Code scope:** the Outlast feature branch displays a separate installed-Core card in Game Library even when no commercial game data has been imported. It keeps runtime installation, data detection and launch readiness as separate states.
+- **Shared folder:** after a successful Outlast Core installation, the app creates/repairs `/storage/emulated/0/OAgin/Games/Outlast/` and its `Engine/`, `OLGame/`, `Binaries/Linux/` and optional `OLGame/CookedLinuxDLC/` folders when Android all-files access is granted. Without that user-granted permission, the app reports the exact requirement and retains the SAF `IMPORT GAME FOLDER` fallback.
+- **Package-only build PASS:** workflow [#50170199065](https://github.com/Lacee5210/OAgin/actions/runs/50170199065) completed successfully from commit `671fff69d011fc8717329b1ba38fbe80ef95c4dd`. It restored the existing independently verified ARM64 artifacts, compiled the Android/Outlast Java host, passed the 13-runtime native inventory/hash and 16 KB checks, built and verified the OAgin 0.5.72 APK, and published a prerelease candidate. No engine-native compiler was invoked; the published Outlast Core from workflow #182 was not rebuilt.
+- **Regression PASS:** workflow [#50170229587](https://github.com/Lacee5210/OAgin/actions/runs/50170229587) passed on the latest feature-branch documentation commit `d629d647fd354912a838e995197e7a5c4f25da11`. The only commit after the APK build changed this BUILD_STATUS.md file; the APK source is therefore identical to the package-verified code.
+- **Candidate APK:** [OAgin 0.5.72 Outlast mainline candidate](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-outlast-mainline-50170199065), APK SHA-256 `33ba92f461277b856cbfe8bd85dffbe72e8bc0ea17a71a44adfa982e1d05706a`. This is a non-latest prerelease candidate, not the stable `v0.5.71` APK and does not change GitHub Latest.
+- **Release boundary:** PR #22 remains a draft and is not merged into `main`. Physical-device Outlast launch/gameplay remains unverified and fail-closed pending the pointer-tagging and guest ELF-loader security reviews. A verified APK package is not evidence that Outlast can already be launched or played.
+
+## 2026-12-17 — PR #22 Outlast Game Library regression correction and package-only APK validation
+
+- **CI diagnosis:** Actions run [#866](https://github.com/Lacee5210/OAgin/actions/runs/50167911190) ran 471 Python regression tests; 470 passed and one newly added Outlast Game Library assertion failed. The implementation correctly displays `GAME DATA NOT IMPORTED` as the prefix of a longer actionable sentence, while the test incorrectly required that label to be the entire quoted Java string.
+- **Test correction:** the assertion now checks the actual displayed missing-data prefix and the positive data-signature message, and explicitly guards the independent `dataFound` conditions (`detection.isDetected()` plus non-empty matched files). This keeps the important distinction between an installed Core and imported game data.
+- **Package-only workflow:** PR #22 is enabled for a dedicated package-only push path. It must restore and verify the existing twelve immutable engine artifacts, compile the Android app/Outlast Java host and assemble OAgin 0.5.72 without selecting or invoking any engine-native compiler. The Outlast ARM64 Core from workflow #182 remains an independently published artifact and is not rebuilt by this APK job.
+- **Sparse-checkout correction:** review of the package workflow found that the self-hosted sparse checkout omitted the `outlast-runtime/` Gradle module. Added it to both sparse-checkout root lists so the isolated package workspace contains the Outlast Java/JNI host and its source tests before Gradle and the regression suite run.
+- **Distribution boundary:** the branch package is published only as a uniquely tagged GitHub prerelease candidate; it does not update the stable `v0.5.71` release or GitHub Latest. Physical-device Outlast launch remains blocked pending the pointer-tagging and guest ELF-loader security reviews and subsequent gameplay validation.
+- **Verification state at this entry:** the corrected assertion has been committed; the new test/package workflow result and APK checksum are pending and must be recorded only after the Actions run completes.
+
+## 2026-12-17 — Outlast ARM64 Engine Core #182 and Core Store migration
+
+- **Native build PASS:** [isolated workflow #182](https://github.com/Lacee5210/OAgin/actions/runs/50148407137), source commit `2b7a68a8683c965abed3e11d0ff58598a08d5922`. The workflow selected only `outlast`; no other engine compiler was run.
+- **Verified outputs:** `libSDL2.so` and `libmain.so`, ARM64 `arm64-v8a`, NDK `27.3.13750724`. The native verifier passed the two-library inventory, AArch64 identity, JNI namespace, offline HLE network policy, dependency closure and 16 KB ELF/RELRO checks.
+- **Published public Core:** [`oagin-engine-outlast-50148407137`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50148407137). Archive: `OAgin-ARM64-outlast-50148407137.tar.gz`, with SHA-256 sidecar. No GitHub token is required by the app's public Core Store.
+- **Core Store integration:** the APK retains the one-time SDLActivity/JNI host, touch controls and the private game-data inspector. The Outlast module excludes native `jniLibs` and the engine provenance asset; only the SDL zlib license notice is bundled with the Java host. The native libraries and provenance manifest are installed separately under `files/oagin/engine-cores/outlast/<build>/payload`.
+- **Legacy-host boundary:** Outlast's upstream native entrypoint is SDL `SDL_main`, not `oagin_core_query_v1`. The SDL Activity/JNI host is a one-time APK dependency; subsequent Outlast native Core releases can update without recompiling the APK or another motor.
+- **Launch remains fail-closed:** the upstream pointer-tagging compatibility requirement still needs a process-scoped security review. The guest ELF loader's fixed-address mappings, segment bounds and W^X transitions also require an independent security audit. OAgin does not set the upstream app-wide `android:allowNativeHeapPointerTagging=false` attribute.
+- **Device testing pending:** no Outlast gameplay, GLES 3.2 rendering, Wwise audio, touch/controller, pause/resume, save/load, stability or Whistleblower campaign activation is claimed.
+- **Planned APK host package:** `versionCode 80`, `versionName 0.5.72`; package-only build must use the existing twelve verified engine artifacts and must not invoke any engine compiler.
+- **Java compile correction:** the first Android JVM check found missing `Set`/`HashSet` imports in the Outlast staging path; the imports are added for the next CI run. Whistleblower remains blocked until complete DLC and in-game activation tests pass.
+
 ## 2026-12-17 — OAgin 0.5.71 Stable Final Release published (Latest) — Core Host API v1
 
 - User requirement: the OAgin APK must have one persistent connection layer so that future engines are discovered from the public Core repository, downloaded and launched without rebuilding the APK for every new motor.
@@ -337,3 +367,26 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Combined package: the earlier 0.5.51 snapshot restored #120 and #125 artefacts and passed the 13-runtime ARM64 package verification. It predates the latest BFG Activity/JNI source changes; see the current validation gate above.
 
 
+
+
+## Outlast shared game-data folder — 2026-12-17
+
+- Added `Games/Outlast/` to the public shared-storage layout, with `Engine/`, `OLGame/`, `Binaries/Linux/` and optional `OLGame/CookedLinuxDLC/` directories.
+- The Outlast Core Store success callback now repairs/creates the shared folder immediately if Android all-files access is granted and logs the exact destination. Without that permission it reports that Android Settings access or the existing SAF import flow is required; it does not attempt to bypass Android storage controls.
+- The Game Library, Settings, shared-storage README and runtime guide now show the exact destination and Linux x86-64 folder layout.
+- Updated shared-storage regression tests for the Outlast tree, Core-install hook and OAgin 0.5.72 APK source version.
+- No native engine was rebuilt and no Core archive was modified.
+
+
+## Outlast Game Library visibility — 2026-12-17
+
+- Game Library renders a separate Outlast Engine Core card when the active Core installation is present, including build number and release tag.
+- The card clearly distinguishes installed runtime from user-imported game data and does not fabricate a data match, mark the game ready, or bypass the existing runtime/security launch gate.
+- The card links to the existing Outlast game-details view and uses the cached runtime-status inspection rather than hashing native libraries on the UI thread.
+- Added regression coverage for Core visibility with missing game data.
+- No native engine was rebuilt; this is an APK Java/UI-only change.
+
+
+### Regression expectation update — 2026-12-17
+
+The full Python regression run for the shared-folder and installed-Core visibility changes completed 470 tests; all Outlast and shared-storage tests passed. One pre-existing Quake 4 release test still asserted the former OAgin versionCode 79 / versionName 0.5.71. Updated that expectation to the current source versionCode 80 / versionName 0.5.72. No Quake 4 or Outlast native library was rebuilt by this test-only correction.

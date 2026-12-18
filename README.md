@@ -10,7 +10,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Touchscreen controls:** use on-screen controls alongside compatible device input.
 - **Native Android runtimes:** use ARM64 engine integrations with Android lifecycle handling, including pause and resume.
 - **Runtime-aware launching:** OAgin checks whether the selected engine and its required files are available before offering a game launch.
-- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
+- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed. Installed Outlast Core packages are shown separately in Game Library even before the user imports the corresponding Linux game data.
 
 ## Integrated engine families
 
@@ -29,6 +29,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **RBDoom3BFG** — DOOM 3 BFG Edition (separate BFG `.resources` data format).
 - **Yamagi Quake II** — Quake II and its supported mission packs.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
+- **Outlast** — Linux x86-64 compatibility runtime with a separately downloadable ARM64 Core; launch remains gated pending native heap pointer-tagging and guest ELF loader security reviews, followed by device validation. Whistleblower has an additional campaign-activation gate.
 
 DOOM 3 BFG uses a separately downloadable ARM64 Engine Core from the CORES tab. The base APK contains only its isolated Activity/JNI host and touch-control integration; the BFG engine libraries and native provenance manifest are not bundled in the APK. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. Physical-device gameplay validation is tracked separately from Core packaging.
 
@@ -47,12 +48,13 @@ On Android 11 and later, after the user grants OAgin the system **All files acce
 ```text
 /storage/emulated/0/OAgin/
 ├── Games/       # game-specific folders and user-provided game data
+│   └── Outlast/ # complete Linux x86-64 install: Engine/, OLGame/, Binaries/Linux/
 ├── Logs/
 │   └── oagin.log
 └── README.txt   # folder layout and import guidance
 ```
 
-OAgin pre-creates game folders for the catalogued Doom, Heretic, Hexen, Half-Life, Quake, DOOM 3, Jedi Knight, Serious Sam and OpenArena families. The `Games` folder is scanned automatically. Its metadata index is built in the background and reused from a compressed app-private cache on later starts; use **SCAN LIBRARY** after adding or removing files externally. Existing SAF game-folder and file pickers remain available when permission is declined or on Android 10. The shared directory is only the user-visible source library: before native launch, OAgin continues to stage the required files into the existing app-private per-profile directory.
+OAgin pre-creates game folders for the catalogued Doom, Heretic, Hexen, Half-Life, Quake, DOOM 3, Jedi Knight, Serious Sam, OpenArena and Outlast families. After a successful Outlast Core installation, it creates `Games/Outlast/` immediately when shared-storage access is granted. Copy the contents of the complete Linux x86-64 installation there, keeping `Engine/`, `OLGame/` and `Binaries/Linux/OLGame.x86_64` directly beneath the folder; do not add another nested `Outlast/` directory. The optional Whistleblower DLC belongs under `OLGame/CookedLinuxDLC/`. The `Games` folder is scanned automatically. Its metadata index is built in the background and reused from a compressed app-private cache on later starts; use **SCAN LIBRARY** after adding or removing files externally. Existing SAF game-folder and file pickers remain available when permission is declined or on Android 10. The shared directory is only the user-visible source library: before native launch, OAgin continues to stage the required files into the existing app-private per-profile directory.
 
 The file log records app start/exit, shared-storage permission and setup, game-library scans, file staging, launch requests, Java-side launch failures and uncaught Java exceptions. If shared access has not been granted, the app writes to an app-private fallback and migrates that log after access is granted. Native process crashes/signals are not guaranteed to appear in this Java-side file log; use Android logcat for native crash diagnostics.
 

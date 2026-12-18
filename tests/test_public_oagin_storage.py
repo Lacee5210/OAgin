@@ -21,7 +21,10 @@ class PublicOaginStorageTests(unittest.TestCase):
                         'LOGS_NAME = "Logs"', 'LOG_FILE_NAME = "oagin.log"',
                         'ensureStructure(File sharedStorageRoot)', 'createReadmeIfMissing',
                         'Files.isSymbolicLink', '"Jedi Knight II/GameData/base"',
-                        '"Jedi Academy/GameData/base"', '"Quake II/rogue"'):
+                        '"Jedi Academy/GameData/base"', '"Quake II/rogue"',
+                        'OUTLAST_DIRECTORY_NAME = "Outlast"', '"Outlast/Engine"', '"Outlast/OLGame"',
+                        '"Outlast/Binaries/Linux"', '"Outlast/OLGame/CookedLinuxDLC"',
+                        'Games/Outlast/', 'OLGame/CookedLinuxDLC/'):
             with self.subTest(required=required):
                 self.assertIn(required, source)
 
@@ -48,6 +51,19 @@ class PublicOaginStorageTests(unittest.TestCase):
         self.assertIn('Automatic game library: /storage/emulated/0/OAgin/Games', source)
         self.assertIn('no game files detected yet; copy your legally obtained files here.', source)
         self.assertIn('additional SAF scan warning:', source)
+        self.assertIn('Outlast Linux install: Games/Outlast/', source)
+        self.assertIn('Outlast data folder: OAgin/Games/Outlast/', source)
+
+    def test_outlast_core_install_creates_game_folder_when_shared_access_is_granted(self) -> None:
+        source = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("ensureOutlastGameDataFolderAfterInstall(release.engineId)", source)
+        helper = source.split("private String ensureOutlastGameDataFolderAfterInstall", 1)[1].split("private void renderSettings", 1)[0]
+        self.assertIn('"outlast".equals(engineId)', helper)
+        self.assertIn("OAginPublicStorage.hasAccess(this)", helper)
+        self.assertIn("OAginPublicStorage.ensureCreated(this)", helper)
+        self.assertIn("OAginStorageLayout.OUTLAST_DIRECTORY_NAME", helper)
+        self.assertIn("OUTLAST_GAME_DATA_FOLDER_READY", helper)
+        self.assertIn("OUTLAST_GAME_DATA_FOLDER_PERMISSION_REQUIRED", helper)
 
     def test_shared_directory_scanner_returns_guarded_file_uris(self) -> None:
         source = self.read("app/src/main/java/com/oagin/app/storage/StorageRepository.java")
@@ -77,7 +93,7 @@ class PublicOaginStorageTests(unittest.TestCase):
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
         self.assertGreaterEqual(int(code.group(1)), 75)
-        self.assertEqual("0.5.71", name.group(1))
+        self.assertEqual("0.5.72", name.group(1))
 
 
 if __name__ == "__main__":

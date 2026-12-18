@@ -1,0 +1,25 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'com.oagin.outlast.runtime'
+    compileSdk 36
+    defaultConfig {
+        minSdk 29
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java']
+            // Outlast libmain.so/libSDL2.so and provenance are independently installed Cores.
+            // Bundle the SDL zlib license for the SDLActivity Java sources only.
+            // The upstream runtime manifest and all native libraries stay Core-only.
+            assets.srcDirs = ['src/main/assets/licenses']
+            jniLibs.srcDirs = []
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies { implementation project(':oagin-touchcontrols') }

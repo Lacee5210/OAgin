@@ -56,6 +56,12 @@ public final class GameCatalog {
                 "DOOM 3 BFG Edition retail data; BFG .resources containers and the complete base directory are required. Original DOOM 3 .pk4 data is not compatible.",
                 arr("base/_common.resources"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "quake4", "Quake 4 retail 1.4.2 data; q4base/pak001.pk4 through pak022.pk4 are required", arr("q4base/pak001.pk4"), Collections.emptyList()));
+        games.add(game("outlast", "Outlast", "Outlast / Unreal Engine 3 compatibility runtime", "outlast",
+                "Complete Linux x86-64 Outlast installation required: Engine/, OLGame/ and Binaries/Linux/OLGame.x86_64. Windows OLGame.exe is not supported.",
+                arr("Binaries/Linux/OLGame.x86_64"), Collections.emptyList()));
+        games.add(game("outlast-whistleblower", "Outlast: Whistleblower", "Outlast expansion",
+                "outlast", "Requires the complete Outlast base installation and complete Linux CookedLinuxDLC tree; campaign activation is not yet verified on device.",
+                arr("OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
                 "Jedi Outcast retail data is detected, but the current OAgin Android OpenJK runtime does not contain a Jedi Outcast multiplayer client. Catalogue-only until a dedicated JK2 multiplayer client and its native modules are integrated.",

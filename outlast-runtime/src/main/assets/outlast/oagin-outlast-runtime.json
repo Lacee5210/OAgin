@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "engine": "outlast",
+  "displayName": "Outlast / Outlast: Whistleblower",
+  "runtimeState": "source-prepared",
+  "upstreamRepository": "https://github.com/zwaetschge/outlast-android",
+  "upstreamCommit": "92f2795cac9b265b83dd58441b2623380ec7436d",
+  "upstreamVersion": "0.1.3",
+  "upstreamLicenseFile": "LICENSE",
+  "upstreamLicenseText": "MIT",
+  "upstreamLicenseBlobSha": "f6149354edf503b7c70aae9e6b1c6a174029ef41",
+  "upstreamLicenseApiSpdx": "NOASSERTION",
+  "licenseReviewRequired": false,
+  "licenseApprovedForVendoring": true,
+  "licenseReviewReason": "Pinned upstream LICENSE explicitly grants MIT rights to repository code. The final Mewgenics paragraph clarifies that Mewgenics code/data are excluded, not that the Outlast runtime code is excluded. Preserve MIT notice; audit Cargo/SDL dependencies separately.",
+  "sourceTreeImported": false,
+  "upstreamSdlSource": {
+    "version": "2.32.10",
+    "expectedPath": "third_party/SDL2-2.32.10-src",
+    "trackedInPinnedCommit": false,
+    "archiveUrl": "https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10",
+    "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+    "archiveSizeBytes": 7630262,
+    "extractionDirectory": "third_party/SDL2-2.32.10-src",
+    "sourceReleaseVerified": true
+  },
+  "inputExecutable": {
+    "path": "Binaries/Linux/OLGame.x86_64",
+    "format": "ELF64 little-endian EM_X86_64",
+    "gameEngine": "Unreal Engine 3",
+    "requiredDirectories": [
+      "Engine/",
+      "OLGame/"
+    ]
+  },
+  "architecture": {
+    "guest": "x86_64-linux-gnu",
+    "host": "arm64-v8a",
+    "execution": "Cranelift ARM64 lazy JIT",
+    "alternativeAot": "self-build from the user's own Linux OLGame.x86_64; must not be embedded in public OAgin APK"
+  },
+  "android": {
+    "minSdk": 29,
+    "compileSdkUpstream": 35,
+    "targetSdkUpstream": 35,
+    "compileSdkOagin": 36,
+    "ndkVersionRequired": "27.3.13750724",
+    "javaVersion": 17,
+    "abi": "arm64-v8a",
+    "androidNativeHeapPointerTagging": false,
+    "separateGameProcess": true,
+    "renderer": "OpenGL ES 3.2 bridge from desktop OpenGL 3.2",
+    "upstreamActivity": "ch.plum.outlast.OutlastActivity",
+    "upstreamSdlPackage": "org.libsdl.app",
+    "oaginSdlPackage": "com.oagin.outlast.sdl",
+    "oaginGamePackage": "com.oagin.outlast"
+  },
+  "nativeLibrariesExpected": [
+    "libmain.so",
+    "libSDL2.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "nativeBuildCompleted": false,
+  "nativeBuildAbi": "",
+  "nativeBuildNdkVersion": "",
+  "native16kAligned": false,
+  "androidHostIntegrated": true,
+  "gameDataInspectorIntegrated": true,
+  "touchControlsIntegrated": true,
+  "androidDeviceSmokeTested": false,
+  "commercialGameDataBundled": false,
+  "networkingSupported": false,
+  "multiplayerSupported": false,
+  "supportedGames": [
+    "outlast",
+    "outlast-whistleblower"
+  ],
+  "gameDataProfiles": {
+    "outlast": {
+      "requiredMarkers": [
+        "Binaries/Linux/OLGame.x86_64",
+        "Engine/",
+        "OLGame/"
+      ],
+      "completeInstallRequired": true
+    },
+    "outlast-whistleblower": {
+      "baseProfileRequired": "outlast",
+      "dlcDepot": 238325,
+      "dlcPath": "OLGame/CookedLinuxDLC/",
+      "detectionMarker": "OLGame/CookedLinuxDLC/GlobalPersistentCookerData.upk",
+      "completeDlcTreeRequired": true,
+      "launchActivationVerified": false
+    }
+  },
+  "userGameDataBundled": false,
+  "upstreamNativeHeapPointerTaggingDisabled": true,
+  "nativeHeapPointerTaggingSecurityReviewRequired": true,
+  "upstreamLibcBridgeSocketPassthrough": true,
+  "oaginNetworkPolicyCompiledOut": false,
+  "offlineRuntimeSecurityReviewRequired": true,
+  "upstreamAndroidAllowNativeHeapPointerTagging": false,
+  "oaginAndroidAllowNativeHeapPointerTagging": "not-set; retain Android default unless separately reviewed",
+  "guestElfLoaderSecurityReviewRequired": true,
+  "guestElfLoaderSecurityReviewReason": "Guest ELF loading uses fixed-address mappings; segment bounds, address collisions, W^X transitions and guest memory permissions have not been independently reviewed."
+}

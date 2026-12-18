@@ -49,6 +49,7 @@ def main() -> int:
     parser.add_argument("--java-root", type=Path, required=True, help="Java/Kotlin root to rewrite and relocate")
     parser.add_argument("--native-root", type=Path, required=True, help="JNI native source root to rewrite")
     parser.add_argument("--extra-java-root", type=Path, action="append", default=[], help="Additional Java/Kotlin root to rewrite")
+    parser.add_argument("--extra-native-root", type=Path, action="append", default=[], help="Additional native source root to rewrite and verify")
     parser.add_argument("--from-package", required=True)
     parser.add_argument("--to-package", required=True)
     args = parser.parse_args()
@@ -57,14 +58,15 @@ def main() -> int:
         parser.error("--from-package must be a qualified Java package")
     if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+", args.to_package):
         parser.error("--to-package must be a qualified Java package")
-    roots = [args.java_root, *args.extra_java_root, args.native_root]
+    extra_native_roots = args.extra_native_root
+    roots = [args.java_root, *args.extra_java_root, *extra_native_roots, args.native_root]
     missing = [str(root) for root in roots if not root.is_dir()]
     if missing:
         raise SystemExit("Required source root(s) missing: " + ", ".join(missing))
 
     changed = 0
     java_roots = [args.java_root, *args.extra_java_root]
-    source_roots = [*java_roots, args.native_root]
+    source_roots = [*java_roots, *extra_native_roots, args.native_root]
     for root in source_roots:
         for path in sorted(root.rglob("*")):
             if not path.is_file() or path.suffix.lower() not in SOURCE_EXTENSIONS:

@@ -273,3 +273,14 @@ The first phase is intentionally fail-closed. It adds discovery, secure download
 The migration must proceed one engine at a time, starting with a known-good device baseline such as GZDoom. DOOM 3 BFG, Quake 4, OpenJK and every other runtime retain their current APK path until their own Core adapters pass. This prevents a single failed Core update from breaking the other engines.
 
 For a new engine to be added without an OAgin APK update, it must implement a stable, versioned OAgin Core Host ABI already supported by the installed app. Engines requiring a new Java Activity, Android manifest declaration, permission or unsupported host ABI still need an app update until that generic host layer is complete. See [docs/ENGINE_CORES.md](docs/ENGINE_CORES.md).
+
+
+## Outlast / Outlast: Whistleblower — Core Store integration
+
+The Outlast ARM64 native bundle was built independently in workflow #182 and published as the immutable public Release [`oagin-engine-outlast-50148407137`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50148407137). The native bundle contains only the pinned clean-room JIT compatibility runtime libraries `libmain.so` and `libSDL2.so`; it does not contain the commercial Outlast executable or assets.
+
+OAgin retains a small one-time legacy host: the relocated SDL Java Activity, OAgin's touch-control overlay, private game-data validator and launch adapter. The Outlast Gradle module excludes native libraries and the engine provenance manifest from the APK, bundling only the SDL zlib license notice required by the relocated SDL Java sources. At launch, the isolated `:outlast` process loads the active Core's hash-verified native files from app-private storage, with SDL2 loaded before libmain. The existing Core installer provides versioned installation, SHA-256 verification, AArch64/16 KB validation and rollback semantics.
+
+This is a Core-only native update path but **not** a Core Host ABI v1 plugin: the upstream entrypoint is SDL `SDL_main` and depends on the legacy SDLActivity JNI contract. The Activity host is a one-time APK component; subsequent Outlast native Core revisions do not need another APK build.
+
+The current launch status remains fail-closed pending both a safe process-scoped review of the upstream JIT's native heap pointer-tagging requirement and the guest ELF loader address-space/W^X security audit. Do not disable pointer tagging for the whole OAgin application. Physical-device rendering/audio/input/lifecycle testing and Whistleblower campaign activation remain pending. See [OUTLAST_ANDROID_RUNTIME.md](docs/OUTLAST_ANDROID_RUNTIME.md).

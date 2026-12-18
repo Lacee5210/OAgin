@@ -66,6 +66,9 @@ import com.oagin.app.engine.yamagi.YamagiRuntimeAdapter;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
+import com.oagin.app.engine.outlast.OutlastGameDataInspector;
+import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
+import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
@@ -84,12 +87,15 @@ import com.oagin.app.cores.EngineCoreLoader;
 import com.oagin.app.cores.GitHubCoreRepository;
 import com.oagin.app.storage.OAginLogger;
 import com.oagin.app.storage.OAginPublicStorage;
+import com.oagin.app.storage.OAginStorageLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -169,6 +175,7 @@ public class MainActivity extends Activity {
     private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
+    private boolean outlastLaunchInProgress;
     private StorageRepository storage;
     private ModRepository mods;
     private boolean sharedStorageReady;
@@ -202,6 +209,7 @@ public class MainActivity extends Activity {
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
         Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
+        OutlastRuntimeAdapter.initialize(getApplicationContext());
         // Installed Core Host ABI v1 plugins register without adding Java/Gradle modules to this APK.
         CorePluginRegistry.refresh(getApplicationContext());
         storage = new StorageRepository(this);
@@ -414,6 +422,7 @@ public class MainActivity extends Activity {
         if (sharedGamesAccess) {
             StringBuilder details = new StringBuilder(
                     "Automatic game library: /storage/emulated/0/OAgin/Games");
+            details.append(" · Outlast Linux install: Games/Outlast/ (copy Engine/, OLGame/ and Binaries/Linux/ directly here)");
             if (sharedGamesScanFailed) {
                 details.append(" · could not scan this folder: ")
                         .append(libraryScanError);
@@ -435,6 +444,7 @@ public class MainActivity extends Activity {
             folderDetails = manualFileCount > 0
                     ? "No folder selected · " + manualFileCount + " manually selected file(s) retained."
                     : "Choose a game folder, or enable automatic OAgin/Games scanning in Settings.";
+            folderDetails += " Outlast data folder: OAgin/Games/Outlast/ (or choose the Linux installation with IMPORT GAME FOLDER).";
         } else if (libraryScanError != null) {
             folderDetails = "Could not read the selected folder: " + libraryScanError
                     + ". Re-select the game folder to restore Android access.";
@@ -468,6 +478,7 @@ public class MainActivity extends Activity {
         statusLp.topMargin = dp(12);
         content.addView(status, statusLp);
 
+        renderInstalledOutlastCoreCard();
         addSectionLabel("SUPPORTED GAMES & DATA PACKS");
         for (GameDefinition game : GameCatalog.all()) {
             GameDetectionResult detection = detectionResults.get(game.id);
@@ -520,6 +531,48 @@ public class MainActivity extends Activity {
             lp.topMargin = dp(10);
             content.addView(hint, lp);
         }
+    }
+
+    /** Surface an installed legacy Core even before its commercial game data is imported. */
+    private void renderInstalledOutlastCoreCard() {
+        EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, "outlast");
+        if (installed == null) return;
+
+        GameDefinition game = GameCatalog.byId("outlast");
+        if (game == null) return;
+        GameDetectionResult detection = detectionResults.get(game.id);
+        boolean dataFound = detection != null && detectedGames.containsKey(game.id)
+                && detection.isDetected() && !detection.matchedFiles.isEmpty();
+        EngineAdapter engine = EngineRegistry.get("outlast");
+        RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(engine);
+
+        LinearLayout item = card();
+        item.addView(text("OUTLAST ENGINE CORE · INSTALLED", 12, ORANGE, true));
+        item.addView(text("ARM64 Core build #" + installed.buildNumber + " · " + installed.releaseTag,
+                11, MUTED, false));
+        String dataSummary = dataFound
+                ? "GAME DATA SIGNATURE FOUND · full Linux installation is checked again before staging."
+                : "GAME DATA NOT IMPORTED · copy the Linux x86-64 installation into OAgin/Games/Outlast/ or use IMPORT GAME FOLDER.";
+        item.addView(text(dataSummary, 11, dataFound ? GREEN : ORANGE, false));
+        String runtimeSummary = runtimeStatus == null
+                ? "Checking installed Core and Android runtime status in the background…"
+                : (runtimeStatus.ready
+                ? "Core package verified · first device gameplay test remains pending."
+                : "Core installed, but launch is currently blocked: " + runtimeStatus.summary);
+        TextView runtime = text(runtimeSummary, 11,
+                runtimeStatus != null && runtimeStatus.ready ? ORANGE : MUTED, false);
+        LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
+        runtimeLp.topMargin = dp(6);
+        item.addView(runtime, runtimeLp);
+
+        Button details = button("VIEW OUTLAST GAME ENTRY", true);
+        details.setOnClickListener(v -> showGameDetails(game));
+        LinearLayout.LayoutParams detailsLp = new LinearLayout.LayoutParams(-1, dp(42));
+        detailsLp.topMargin = dp(9);
+        item.addView(details, detailsLp);
+        LinearLayout.LayoutParams itemLp = new LinearLayout.LayoutParams(-1, -2);
+        itemLp.topMargin = dp(8);
+        content.addView(item, itemLp);
     }
 
     private void renderMods() {
@@ -672,6 +725,25 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("Quake 4 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof OutlastRuntimeAdapter) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if ("outlast-whistleblower".equals(activeGame.id)) {
+                profileCard.addView(text("WHISTLEBLOWER IS DETECTED SEPARATELY BUT REMAINS BLOCKED. The complete CookedLinuxDLC tree and an on-device campaign activation test are still required.", 10, ORANGE, false));
+            } else if (runtimeStatus == null) {
+                profileCard.addView(text("Outlast Core readiness is being checked in the background.", 10, ORANGE, false));
+            } else if (!runtimeStatus.ready) {
+                profileCard.addView(text("Outlast runtime not ready: " + runtimeStatus.summary, 10, ORANGE, false));
+            } else {
+                Button launchGame = button("LAUNCH OUTLAST", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchOutlastProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Outlast Core verified. User-owned Linux Engine/ and OLGame/ files are staged privately; guest networking and multiplayer are disabled.", 10, GREEN, false));
+            }
+            profileCard.addView(text("Windows OLGame.exe is not supported. Whistleblower remains disabled until its full DLC tree and campaign activation are verified.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
@@ -965,6 +1037,150 @@ public class MainActivity extends Activity {
                 .setMessage(message.toString()).setPositiveButton("CLOSE", null).show();
     }
 
+
+    private void launchOutlastProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Outlast profile is no longer available.");
+            return;
+        }
+        if ("outlast-whistleblower".equals(game.id)) {
+            toast("Whistleblower campaign activation is not verified. The DLC remains blocked.");
+            return;
+        }
+        if (!"outlast".equals(game.id)) {
+            toast("Only the Outlast base campaign is currently eligible for this runtime.");
+            return;
+        }
+
+        EngineAdapter candidate = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(candidate instanceof OutlastRuntimeAdapter)) {
+            toast("This profile is not assigned to the OAgin Outlast runtime.");
+            return;
+        }
+        OutlastRuntimeAdapter adapter = (OutlastRuntimeAdapter) candidate;
+        OutlastRuntimeStatus runtimeStatus = adapter.status();
+        if (!runtimeStatus.ready) {
+            toast("Outlast runtime is blocked: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("Outlast external mods are disabled until the guest VFS and mod-loading contract are verified.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.size() != 1) {
+            toast("Exactly one Outlast Linux installation must be detected. Import one complete game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry marker = findMatchedGameFile(detection);
+        if (marker == null || marker.uri == null) {
+            toast("The detected OLGame.x86_64 file cannot be opened. Re-import the complete Linux game folder.");
+            return;
+        }
+
+        final String prefix;
+        try {
+            String markerPath = marker.relativePath == null || marker.relativePath.isEmpty()
+                    ? marker.name : marker.relativePath;
+            prefix = OutlastGameDataInspector.installationPrefixForMarker(markerPath);
+        } catch (IOException failure) {
+            toast("Outlast installation path is invalid: " + safeError(failure.getMessage()));
+            return;
+        }
+
+        List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        Set<String> stagedPaths = new HashSet<>();
+        boolean executableIncluded = false;
+        int sourceFiles = 0;
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory) continue;
+            String sourcePath = entry.relativePath == null || entry.relativePath.isEmpty()
+                    ? entry.name : entry.relativePath;
+            final String relative;
+            try {
+                relative = OutlastGameDataInspector.relativePathInsideInstall(sourcePath, prefix);
+            } catch (IOException unsafePath) {
+                toast("Unsafe path in the selected Outlast installation: " + safeError(unsafePath.getMessage()));
+                return;
+            }
+            if (relative == null) continue;
+            if (entry.uri == null) {
+                toast("An Outlast installation file cannot be opened: " + entry.name);
+                return;
+            }
+            String target = "game/" + relative;
+            String key = target.toLowerCase(java.util.Locale.ROOT);
+            if (!stagedPaths.add(key)) {
+                toast("Duplicate or case-colliding file in Outlast installation: " + relative);
+                return;
+            }
+            stageEntries.add(new StorageRepository.FileEntry(entry.name, target, entry.uri, false));
+            sourceFiles++;
+            if (relative.equalsIgnoreCase(OutlastGameDataInspector.EXECUTABLE)) executableIncluded = true;
+            if (sourceFiles > 50000) {
+                toast("Outlast installation exceeds OAgin's 50,000-file staging limit.");
+                return;
+            }
+        }
+        if (!executableIncluded) {
+            toast("The selected folder does not contain Binaries/Linux/OLGame.x86_64.");
+            return;
+        }
+        if (outlastLaunchInProgress) {
+            toast("Outlast is already being prepared. Wait for the current staging operation to finish.");
+            return;
+        }
+        outlastLaunchInProgress = true;
+        toast("Preparing the complete Linux Outlast installation for ARM64…");
+        executor.execute(() -> {
+            java.io.File session = null;
+            String failure = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "outlast", game.id, profileId);
+                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                java.io.File gameRoot = new java.io.File(session, "game");
+                OutlastGameDataInspector.Result checked = OutlastGameDataInspector.validateBase(gameRoot);
+                EngineLaunchRequest request = new EngineLaunchRequest("outlast", game.id, gameRoot,
+                        checked.executable, Collections.emptyList(), profile.optString("name", "Default"));
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=outlast gameId=" + game.id
+                        + " profile=" + request.profileName + " stagedFiles=" + checked.files
+                        + " stagedBytes=" + checked.bytes);
+            } catch (Exception error) {
+                Log.e("OAgin.Launch", "Outlast staging or Android Activity hand-off failed.", error);
+                failure = safeError(error.getMessage());
+                if (session != null) {
+                    try {
+                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
+                    } catch (IOException cleanupError) {
+                        failure += " (staging cleanup also failed)";
+                    }
+                }
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                outlastLaunchInProgress = false;
+                if (launchFailure == null) {
+                    toast("Outlast launch request handed to Android. Rendering and gameplay still require device verification.");
+                } else {
+                    toast("Outlast launch failed: " + launchFailure);
+                }
+            });
+        });
+    }
 
     private void launchGzdoomProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
@@ -2668,14 +2884,17 @@ public class MainActivity extends Activity {
                     OAginLogger.info("ENGINE_CORE_INSTALL_COMPLETE",
                             "engineId=" + release.engineId + " buildNumber=" + installed.buildNumber
                                     + " archiveSha256=" + installed.archiveSha256);
+                    String gameDataFolderStatus = ensureOutlastGameDataFolderAfterInstall(release.engineId);
                     CorePluginRegistry.refresh(getApplicationContext());
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     loadCachedLibraryOrScan(true, false);
                     boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required."));
+                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required.")
+                            + gameDataFolderStatus);
                     coreStoreMessage = release.displayName() + " Core installed successfully."
-                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.");
+                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.")
+                            + gameDataFolderStatus;
                     renderTab();
                     toast(release.displayName() + " Core installed.");
                 });
@@ -2692,6 +2911,32 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Create the user-visible Outlast data folder as soon as its separate Core is installed. */
+    private String ensureOutlastGameDataFolderAfterInstall(String engineId) {
+        if (!"outlast".equals(engineId)) return "";
+        if (!OAginPublicStorage.hasAccess(this)) {
+            String message = " · Android all-files access is required to create OAgin/Games/Outlast; IMPORT GAME FOLDER remains available.";
+            OAginLogger.warn("OUTLAST_GAME_DATA_FOLDER_PERMISSION_REQUIRED", message);
+            return message;
+        }
+        try {
+            java.io.File sharedRoot = OAginPublicStorage.ensureCreated(this);
+            java.io.File gamesRoot = new java.io.File(sharedRoot, OAginStorageLayout.GAMES_NAME).getCanonicalFile();
+            java.io.File outlastFolder = new java.io.File(gamesRoot,
+                    OAginStorageLayout.OUTLAST_DIRECTORY_NAME).getCanonicalFile();
+            String gamesPrefix = gamesRoot.getPath() + java.io.File.separator;
+            if (!outlastFolder.getPath().startsWith(gamesPrefix) || !outlastFolder.isDirectory()) {
+                throw new IOException("The Outlast game folder was not created inside OAgin/Games.");
+            }
+            String path = outlastFolder.getAbsolutePath();
+            OAginLogger.info("OUTLAST_GAME_DATA_FOLDER_READY", "path=" + path);
+            return " · game files folder created: " + path;
+        } catch (IOException | SecurityException failure) {
+            OAginLogger.error("OUTLAST_GAME_DATA_FOLDER_FAILED", safeError(failure.getMessage()), failure);
+            return " · Outlast game folder setup failed: " + safeError(failure.getMessage());
+        }
+    }
+
     private void renderSettings() {
         addTitle("Settings", "OAgin runtime, storage and compatibility information.");
 
@@ -2705,6 +2950,8 @@ public class MainActivity extends Activity {
                     12, publicStorageGranted ? GREEN : ORANGE, true));
             publicStorageCard.addView(text("Game folder: "
                     + OAginPublicStorage.rootDirectory(this).getAbsolutePath() + "/Games", 11, MUTED, false));
+            publicStorageCard.addView(text("Outlast Linux installation: "
+                    + OAginPublicStorage.rootDirectory(this).getAbsolutePath() + "/Games/Outlast/", 11, MUTED, false));
             publicStorageCard.addView(text("Diagnostic log: "
                     + OAginPublicStorage.rootDirectory(this).getAbsolutePath()
                     + "/Logs/oagin.log", 11, MUTED, false));
@@ -2837,6 +3084,16 @@ public class MainActivity extends Activity {
                     openjkStatus.ready && openjkStatus.androidSdlHostVerified ? GREEN : ORANGE, true));
             for (String blocker : openjkStatus.blockers) runtime.addView(text("• " + blocker, 10, RED, false));
             for (String warning : openjkStatus.warnings) runtime.addView(text("• " + warning, 10, ORANGE, false));
+        }
+        EngineAdapter outlast = EngineRegistry.get("outlast");
+        if (outlast instanceof OutlastRuntimeAdapter) {
+            RuntimeUiStatus outlastStatus = cachedRuntimeStatus(outlast);
+            boolean outlastReady = outlastStatus != null && outlastStatus.ready;
+            runtime.addView(text("Outlast / Whistleblower · " + (outlastReady ? "PACKAGE VERIFIED / DEVICE TEST PENDING" : "SOURCE INTEGRATED / BLOCKED"),
+                    13, outlastReady ? ORANGE : RED, true));
+            runtime.addView(text(outlastStatus == null ? "Readiness check is running in the background." : outlastStatus.summary,
+                    10, outlastReady ? ORANGE : RED, false));
+            runtime.addView(text("Base campaign only. Whistleblower remains catalogue-only until complete DLC and campaign activation are verified.", 10, MUTED, false));
         }
         runtime.addView(text("Other engine families remain catalogued but are not runtime-enabled in this release.", 11, MUTED, false));
         for (EngineAdapter adapter : EngineRegistry.all().values()) {
@@ -3401,6 +3658,10 @@ public class MainActivity extends Activity {
             Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
+        if (engine instanceof OutlastRuntimeAdapter) {
+            OutlastRuntimeStatus s = ((OutlastRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
         if (engine instanceof CorePluginEngineAdapter) {
             CorePluginEngineAdapter plugin = (CorePluginEngineAdapter) engine;
             return new RuntimeUiStatus(plugin.isReady(), plugin.statusSummary());
@@ -3781,6 +4042,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
+        else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);
         else if (engine instanceof CorePluginEngineAdapter) launchCorePluginProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
     }
@@ -3803,28 +4065,33 @@ public class MainActivity extends Activity {
         String dataStatus = found ? "Signature found (" + path + ")" :
                 (detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS ? "Ambiguous filename match" : "Not detected");
         boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+        // Whistleblower shares the base native runtime but stays non-launchable until the actual DLC campaign is verified.
+        boolean campaignLaunchVerified = !"outlast-whistleblower".equals(game.id);
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
-        boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
-        String runtimeLabel = !engineSupportsGame
+        boolean runtimeAvailable = engineSupportsGame && campaignLaunchVerified
+                && runtimeUiStatus != null && runtimeUiStatus.ready;
+        String runtimeLabel = !campaignLaunchVerified
+                ? "Whistleblower campaign activation is not verified; launch remains blocked"
+                : (!engineSupportsGame
                 ? "Catalogue entry only; this game mode has no integrated Android launch target"
                 : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
                 : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
                 ? "Catalogued only; Android runtime is not integrated"
-                : "Runtime not ready; " + runtimeUiStatus.summary))));
+                : "Runtime not ready; " + runtimeUiStatus.summary)))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         final EngineAdapter diagnosticEngine = engine;
         String message = game.description + "\n\nData: " + dataStatus
                 + "\nEngine: " + engineName + "\nRuntime: " + runtimeLabel
                 + "\nRuntime details: " + runtimeStatusMessage(engine)
-                + (engineSupportsGame ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
+                + (engineSupportsGame && campaignLaunchVerified ? "" : "\nLaunch status: NOT AVAILABLE in this Android runtime.")
                 + "\n\n" + (detection == null ? "No scan result." : detection.note)
                 + "\n\nA detected signature and a verified native package do not prove successful gameplay on this device. The native engine must start and validate the complete game data.";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle(game.title).setMessage(message);
-        if (engineSupportsGame && runtimeAvailable && dataLaunchable) {
+        if (engineSupportsGame && campaignLaunchVerified && runtimeAvailable && dataLaunchable) {
             dialog.setPositiveButton("PLAY", (d, w) -> launchGameFromDetails(game));
-        } else if (!engineSupportsGame) {
+        } else if (!engineSupportsGame || !campaignLaunchVerified) {
             dialog.setPositiveButton("NOT AVAILABLE", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
         } else {
             dialog.setPositiveButton("RUNTIME INFO", (d, w) -> showRuntimeDiagnostics(diagnosticEngine));
