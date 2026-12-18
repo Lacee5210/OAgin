@@ -1,3 +1,13 @@
+## 2026-12-18 — Remove shadowed Core tests and consolidate APK updater lifecycle
+
+- Re-inspection of the Python regression source found two definitions each of `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion` and `test_folder_provisioning_merges_all_manifest_and_catalogue_paths`. Python unittest silently used only the later duplicate definition, which still contained the stale `EngineAdapter builtIn` substring slice. Removed the duplicate definitions and retained one test per behavior.
+- Replaced branch slicing with stable index checks: the catalogue registration call must appear after the legacy branch begins and before its `continue;`; the legacy slice must not create a `CorePluginEngineAdapter`.
+- Added a meta-test that detects duplicate test method names before Python can silently shadow an earlier test. Verified `tests/test_modular_engine_cores.py` now has 21 unique test methods and no duplicate names.
+- Static Java inspection found a duplicate `MainActivity.onDestroy()` introduced while integrating the APK update executor. Removed the additional method and added `appUpdateExecutor.shutdownNow()` to the existing teardown, leaving exactly one lifecycle override.
+- Guarded `PackageInstaller.SessionParams.setAppPackageName()` to Android 12+ while the app's `minSdk` remains 29.
+- Added a Python regression test for the single teardown and for shutting down all Activity executors.
+- Current Actions run `50266761919` is attached to the latest app-updater/lifecycle test commit; it had started but the self-hosted checkout step was still active at the time of this entry. No Python/JVM result or 0.5.74 APK is claimed yet.
+
 ## 2026-12-18 — Remove duplicate legacy Core regression tests
 
 - The Python run `50264124876` failed in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`. The registry implementation was correct; the failing assertion was still executed from a duplicate method definition later in `tests/test_modular_engine_cores.py`, which overrode the earlier corrected method under Python unittest semantics.
