@@ -55,6 +55,7 @@ target_include_directories(nfsmw_pc_oagin_plugin SYSTEM PRIVATE
     "${DXVK_SOURCE}/include/native/directx"
 )
 target_include_directories(nfsmw_pc_oagin_plugin PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
     "${OAGIN_CORE_SDK_INCLUDE}"
     "${PCRECOMP}/runtime/recomp32"
     "${PCRECOMP}/runtime/win32hle"
