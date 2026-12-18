@@ -224,6 +224,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
             second = {name: (root / name).read_text(encoding="utf-8") for name in first}
             self.assertEqual(first, second)
             self.assertIn("std::string hostSaveRoot;", first["guest_files.inc"])
+            self.assertIn("guest.front()=='/'", first["guest_files.inc"])
             self.assertIn('top == "appdata" || top == "documents"', first["guest_files.inc"])
             self.assertIn("const std::filesystem::path baseRoot", first["guest_files.inc"])
             self.assertIn("weakly_canonical(baseRoot)", first["guest_files.inc"])
