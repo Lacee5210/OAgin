@@ -106,6 +106,9 @@ class CoreHostApiV1Tests(unittest.TestCase):
     def test_main_activity_discovers_plugins_after_install_and_uses_generic_launch_route(self) -> None:
         main = read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("CorePluginRegistry.refresh(getApplicationContext())", main)
+        self.assertIn("EngineCoreInstaller.listInstalledCores(this)", main)
+        self.assertIn('"local-file".equals(installedCore.metadata.optString("repository", ""))', main)
+        self.assertIn("INSTALLED PRIVATE CORES", main)
         self.assertIn("CorePluginEngineAdapter", main)
         self.assertIn("launchCorePluginProfile(game.id, profileId)", main)
         self.assertIn("prefixBeforeRequiredPath", main)
