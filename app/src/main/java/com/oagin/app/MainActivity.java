@@ -2728,6 +2728,8 @@ public class MainActivity extends Activity {
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     loadCachedLibraryOrScan(true, false);
                     boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
+                    boolean catalogued = CorePluginRegistry.isCatalogued(release.engineId)
+                            || GameCatalog.hasEngine(release.engineId);
                     CoreGameDirectoryProvisioner.Result folderResult = installed.gameDirectoryProvisioning;
                     String folderSuffix = folderResult == null ? "" : folderResult.summarySuffix();
                     if (folderResult == null || !folderResult.ready) {
@@ -2735,10 +2737,16 @@ public class MainActivity extends Activity {
                         provisionInstalledCoreGameDirectories();
                     }
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required.")
+                            + (pluginReady ? " · Core Host ABI v1 registered."
+                            : (catalogued ? " · game catalogue entry registered; launch support is checked separately."
+                            : " · Core installed; catalogue metadata needs attention."))
                             + folderSuffix);
                     coreStoreMessage = release.displayName() + " Core installed successfully."
-                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.")
+                            + (pluginReady
+                            ? " Engine and game entries are registered through Core Host ABI v1."
+                            : (catalogued
+                            ? " The game is visible in the library. This OAgin version still needs a compatible engine adapter to launch a legacy Core."
+                            : " OAgin created the generic game entry; verify the Core manifest if the title is not visible."))
                             + (folderResult == null ? "" : " " + folderResult.userMessage());
                     renderTab();
                     toast(release.displayName() + " Core installed.");
