@@ -697,3 +697,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 
 - Publisher workflow retry [#50378873353](https://github.com/Lacee5210/OAgin/actions/runs/50378873353) passed source-run/artifact provenance validation and all six new release-archive regressions plus the existing modular Core tests. Gradle app/host compilation then stopped because the publishing job selected the local NDK path but did not export its SDK root as `ANDROID_HOME` / `ANDROID_SDK_ROOT`. The publisher now exports both variables and the platform-tools path before Gradle; it reuses the same successful native artifact and still does not rebuild Q2REPRO.
+
+
+## 2026-12-18 — Keep Yamagi provenance manifest out of the APK
+
+- The previous package-only attempt [#50328198418](https://github.com/Lacee5210/OAgin/actions/runs/50328198418) successfully restored the twelve existing ARM64 engine artifacts, passed the full native matrix verification, assembled the APK and then failed the APK content verifier because `assets/yamagi/oagin-yamagi-runtime.json` had been merged into the app.
+- Root cause: `yamagi-runtime/build.gradle` pointed the Android library asset source set at `src/main/assets`. That directory contains the source copy of the Core provenance manifest, which is consumed by the standalone Yamagi Core packager; the installed app reads the verified manifest from the installed Core's `payload` directory instead.
+- Set `assets.srcDirs = []` in the Yamagi Android library while retaining the source manifest in the repository for the independent Core package workflow. The Java Activity and loader remain in the APK; Yamagi native libraries and provenance data remain Core-only.
+- Added a regression assertion for the empty APK asset source set and the retained Core packager manifest path. The Q2REPRO app host integration is unchanged. No native engine was rebuilt.
