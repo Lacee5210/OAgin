@@ -78,6 +78,12 @@ The packager used Python `tarfile.PAX_FORMAT`. Filesystem timestamps can cause t
 
 The packager now emits POSIX USTAR only, clears filesystem PAX metadata, restricts entries to regular files and directories, and reopens the finished archive to verify that every member is traversal-free and has no PAX headers or unsupported types. A regression test creates a representative Core archive and checks the same constraints. The already verified ARM64 native libraries are reused; this packaging fix does not invoke the Yamagi native build.
 
+## Publisher artifact-source correction — 2026-12-18
+
+The first republish attempt reached the restore step but selected the already published Release archive before consulting the original Actions artifact. That archive is the defective package being replaced; the restore helper then stopped at its SDL2 license-notice path because Release-archive extraction is intentionally limited to the native libraries and provenance manifest. This was not a missing or failed native build.
+
+The restore helper now supports an explicit `--prefer-actions-artifact` mode. The Yamagi publisher uses that mode to download only the `OAgin-ARM64-yamagi` Actions artifact from the previously successful native run `48358104203`, extract its four native libraries and provenance manifest, and re-verify them. The package step then rebuilds the standalone USTAR Core archive and adds the hash-verified Yamagi/SDL license notices from the pinned source trees. It does not read the defective Release archive and does not compile any engine. A regression test verifies that forced Actions mode skips Release asset lookup entirely.
+
 ## Standalone Engine Core distribution
 
 The Yamagi native runtime is distributed separately from the base APK, using the existing OAgin Core Store contract:
