@@ -36,50 +36,65 @@ jobs:
           fetch-depth: 0
           clean: false
 
-      - name: Validate and resolve pinned Android build environment
+      - name: Install and validate pinned Android build environment
         shell: bash
         run: |
           set -euo pipefail
           python3 --version
           bash --version | head -n1
           git --version
-          test -d "$ANDROID_SDK_ROOT"
+          java -version
 
-          NDK_VERSION="28.2.13676358"
-          NDK=""
-          for candidate in "${ANDROID_NDK_HOME:-}" "${ANDROID_NDK_ROOT:-}" "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"; do
-            [[ -n "$candidate" && -f "$candidate/source.properties" ]] || continue
-            actual="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/source.properties" | head -n1)"
-            if [[ "$actual" == "$NDK_VERSION" ]]; then NDK="$candidate"; break; fi
-          done
-
-          if [[ -z "$NDK" ]]; then
-            SDKMANAGER="$(command -v sdkmanager || true)"
-            if [[ -z "$SDKMANAGER" ]]; then
-              SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
-            fi
-            [[ -n "$SDKMANAGER" && -x "$SDKMANAGER" ]] || {
-              echo "No Android NDK $NDK_VERSION found and sdkmanager is unavailable." >&2
-              exit 2
-            }
-            "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install "ndk;$NDK_VERSION"
-            NDK="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+          SDK_ROOT="$ANDROID_SDK_ROOT"
+          if [[ ! -d "$SDK_ROOT" || ! -w "$SDK_ROOT" ]]; then
+            SDK_ROOT="$HOME/Android/Sdk"
           fi
+          mkdir -p "$SDK_ROOT/cmdline-tools"
 
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            SDK_ARCHIVE="$RUNNER_TEMP/commandlinetools-linux-15859902_latest.zip"
+            curl --fail --location --retry 4 \
+              "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip" \
+              --output "$SDK_ARCHIVE"
+            printf '%s  %s\n' \
+              "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583" \
+              "$SDK_ARCHIVE" | sha256sum --check --strict
+            python3 -m zipfile -e "$SDK_ARCHIVE" "$RUNNER_TEMP/android-cli-extract"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            cp -a "$RUNNER_TEMP/android-cli-extract/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          [[ -x "$SDKMANAGER" ]] || {
+            echo "Android sdkmanager could not be installed or located." >&2
+            exit 2
+          }
+
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            "platforms;android-29" "ndk;28.2.13676358"
+
+          NDK="$SDK_ROOT/ndk/28.2.13676358"
+          [[ -f "$NDK/source.properties" ]]
           actual="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
-          [[ "$actual" == "$NDK_VERSION" ]] || {
-            echo "Expected Android NDK $NDK_VERSION, found $actual at $NDK" >&2
+          [[ "$actual" == "28.2.13676358" ]] || {
+            echo "Expected Android NDK 28.2.13676358, found $actual" >&2
             exit 2
           }
           {
             echo "ANDROID_NDK_HOME=$NDK"
             echo "ANDROID_NDK_ROOT=$NDK"
           } >> "$GITHUB_ENV"
-          echo "Using pinned Android NDK $NDK_VERSION at $NDK"
-
           command -v patchelf
           command -v sha256sum
-
       - name: Check shell syntax and Python regression tests
         shell: bash
         run: |
