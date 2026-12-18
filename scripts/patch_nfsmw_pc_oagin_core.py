@@ -150,10 +150,12 @@ void setGuestSaveDirectory(const std::string& directory){
 
 def patch(cmake_path: Path) -> bool:
     source = cmake_path.read_text(encoding="utf-8")
-    count = source.count(MARKER)
-    if count > 1:
+    plugin_count = source.count(MARKER)
+    if plugin_count > 1:
         raise SystemExit("CMakeLists.txt contains duplicate OAgin PC Core patch markers.")
-    if count == 1:
+
+    changed = False
+    if plugin_count == 1:
         required = (
             "add_library(nfsmw_pc_oagin_plugin SHARED",
             "OAGIN_CORE_PLUGIN_SOURCE",
@@ -161,13 +163,41 @@ def patch(cmake_path: Path) -> bool:
             "vulkan_driver.cpp",
             "NFS_CUSTOM_DRIVERS",
             "adrenotools",
+            "-Wl,-z,max-page-size=16384",
+            "-Wl,-z,common-page-size=16384",
         )
         missing = [item for item in required if item not in source]
         if missing:
             raise SystemExit("Existing OAgin PC Core patch is incomplete: " + ", ".join(missing))
-        return False
+    else:
+        source = source.rstrip() + "\\n" + PLUGIN_BLOCK
+        changed = True
 
-    block = r'''
+    dxvk_count = source.count(DXVK_LAYOUT_MARKER)
+    if dxvk_count > 1:
+        raise SystemExit("CMakeLists.txt contains duplicate DXVK 16 KB layout patch markers.")
+    if dxvk_count == 1:
+        required_dxvk = (
+            "if(TARGET dxvk_android)",
+            "target_link_options(dxvk_android PRIVATE",
+            "-Wl,-z,max-page-size=16384",
+            "-Wl,-z,common-page-size=16384",
+        )
+        marker_position = source.index(DXVK_LAYOUT_MARKER)
+        dxvk_block = source[marker_position:]
+        missing = [item for item in required_dxvk if item not in dxvk_block]
+        if missing:
+            raise SystemExit("Existing DXVK 16 KB layout patch is incomplete: " + ", ".join(missing))
+    else:
+        source = source.rstrip() + "\\n" + DXVK_LAYOUT_BLOCK
+        changed = True
+
+    if changed:
+        atomic_write(cmake_path, source)
+    return changed
+
+
+PLUGIN_BLOCK = r'''
     
 # OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN
 # Keep the upstream NativeActivity launcher target intact for upstream builds.
@@ -223,6 +253,7 @@ target_link_libraries(nfsmw_pc_oagin_plugin PRIVATE
 target_link_options(nfsmw_pc_oagin_plugin PRIVATE
     "-Wl,--exclude-libs,libadrenotools.a:liblinkernsbypass.a"
     "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
 )
 if(NFS_CUSTOM_DRIVERS)
     target_link_libraries(nfsmw_pc_oagin_plugin PRIVATE adrenotools)
@@ -237,9 +268,22 @@ if(NFS_GUEST_LTO)
     )
 endif()
 '''
-    updated = source.rstrip() + "\n" + block
-    atomic_write(cmake_path, updated)
-    return True
+
+DXVK_LAYOUT_MARKER = "# OAGIN_NFSMW_DXVK_16K_LAYOUT"
+DXVK_LAYOUT_BLOCK = r'''
+ 
+# OAGIN_NFSMW_DXVK_16K_LAYOUT
+# DXVK is a separate shared Core dependency, so it must independently meet
+# Android's 16 KB PT_LOAD alignment requirement too.
+if(TARGET dxvk_android)
+    target_link_options(dxvk_android PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,common-page-size=16384"
+    )
+else()
+    message(FATAL_ERROR "The pinned DXVK Android target was not created; refusing an incomplete NFS PC Core.")
+endif()
+'''
 
 
 def main() -> None:
