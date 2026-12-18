@@ -153,6 +153,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('if ("nfsmw-pc".equals(engineId))', activity)
         self.assertIn('button(canvas, width * 0.965f', overlay)
         self.assertIn("setClickable(false)", overlay)
+        self.assertIn("instance.paused = window == nullptr", plugin)
+        self.assertIn("if (!window) {", plugin)
 
     def test_pc_cmake_patch_is_idempotent(self):
         sys.path.insert(0, str(SCRIPTS))
