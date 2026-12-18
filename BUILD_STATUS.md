@@ -546,3 +546,17 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - No new native build was started because the exact current upstream HEAD is already the build pin and an independently published Core exists from that revision. Rebuilding would duplicate the same source revision. No other engine or the combined APK was rebuilt.
 - The Core contains the ARM64 runtime, runtime manifest and license notices only. It does not contain the commercial `OLGame.x86_64` executable or game assets. A complete user-owned Linux GOG installation remains required for play.
 - Updated [OUTLAST_LINUX_ANDROID_CORE.md](docs/OUTLAST_LINUX_ANDROID_CORE.md) with the source-pin comparison and build/release evidence. Physical-device launch/gameplay remains unverified.
+
+
+## 2026-12-18 — NFS Most Wanted PC NativeActivity host audit
+
+- Continued only the **PC 2005** target (`nfsmw-pc`); the original Xbox build was not selected or rebuilt.
+- Re-read the NFS ARM64 build instructions, OAgin Core Host ABI v1, Core Store release contract, existing Core loader, engine adapter registry, game catalogue, and Android manifest/build configuration before changing the integration plan.
+- Audited upstream `codepdbh/nfsmwpc-recompiled` at pinned commit `df00a1abce60b791db8209984b44007905cd6d2a`. Its Android implementation is an NDK NativeActivity using `native_app_glue`, `android_main(android_app*)`, its own Java JNI class and a NativeActivity library entry point. OAgin's generic Core Host ABI v1 Activity does not provide that contract.
+- Identified the required OAgin-specific work: APK-owned NativeActivity loader/bridge, matching and isolated JNI host, a canonical game-data-root handoff into the private profile directory, hardware-controller device discovery, touch driving controls, and Activity/surface lifecycle handling. A fake ABI v1 descriptor would not make this engine launchable.
+- Identified the upstream hard-coded game root `/storage/emulated/0/nfsmw` and the complete native preflight directories. The adapter must point at `EngineLaunchRequest.gameDirectory`; it must not rely on that shared external path.
+- Confirmed the upstream C++ input handler accepts controller events only for device IDs supplied by its Java host. Native key handling alone is not sufficient for OAgin's controller/touch requirements.
+- The pinned upstream repository metadata has no detected license declaration. Generated recompilation code is derived from the commercial PC executable; it remains private and must not be added to public Core Store Releases, public Actions artifacts, or the OAgin source repository.
+- Added [docs/NFSMW_PC_OAGIN_HOST_INTEGRATION.md](docs/NFSMW_PC_OAGIN_HOST_INTEGRATION.md) with the host-contract audit, chosen adapter boundary, data/security rules and acceptance gates; expanded [docs/NFSMW_ARM64_BUILD.md](docs/NFSMW_ARM64_BUILD.md) accordingly.
+- **No NFS PC native build, Core package installation/import path, NativeActivity bridge, APK, or device gameplay is claimed.** The previously inspected input set still lacks the separate x86 PE32 `d3dx9_26.dll` and at least one `SOUND/**/*.abk`; the supplied `d3d9.dll` is not a valid replacement.
+- All existing engines, the Xbox NFS target, their native outputs/caches and published Core packages remain unchanged. The follow-up is isolated on branch `integration/nfsmw-pc-nativeactivity-host`.
