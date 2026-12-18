@@ -79,7 +79,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
     def test_q2repro_core_manifest_never_bundles_game_data(self):
         packager = self.read("scripts/package_q2repro_core.py")
         self.assertIn('"commercialGameDataBundled": False', packager)
-        self.assertIn('"requiredGameFiles": ["rerelease/baseq2/pak0.pak"]', packager)
+        self.assertIn('"requiredGameFiles": ["baseq2/pak0.pak"]', packager)
         self.assertNotIn('"pak1.pak"', packager)
         self.assertNotIn('"pak2.pak"', packager)
 
