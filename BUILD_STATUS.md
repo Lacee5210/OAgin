@@ -652,3 +652,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 
 - Test-harness correction: workflow #50371914484 stopped in the focused Python regression step because the synthetic Meson fixture encoded literal backslash-n text instead of real newlines. The fixture was corrected to write actual Meson line breaks; the production target-wrapping logic was unchanged by this test-only correction.
+
+
+## 2026-12-18 — Fix Q2REPRO Android NDK bionic DTTOIF compile failure
+
+- Inspected failed Q2REPRO-only workflow [#50372499867](https://github.com/Lacee5210/OAgin/actions/runs/50372499867). Android environment setup, all focused Python regressions, and Java compilation for `:q2repro-runtime` and `:app` passed. Meson target validation also passed. The native graph compiled more than 290 translation units before Clang failed in pinned upstream `src/unix/system.c:378` because `DTTOIF` is not declared by Android bionic.
+- Confirmed the pinned Q2REPRO code uses `DTTOIF(ent->d_type)` only when `_DIRENT_HAVE_D_TYPE` is defined. Android bionic supplies the `DT_*` constants but not glibc's helper macro.
+- Added an Android-only, `#ifndef DTTOIF` fallback mapping of all supported directory-entry types to `S_IF*` mode constants. Non-Android builds and platforms with a native `DTTOIF` are unchanged. Added an explicit prototype for exported `SDL_main` to remove the NDK's missing-prototype warning.
+- Added focused tests for the directory-entry mapping, patch idempotence and SDL_main prototype. Updated `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`.
+- Only Q2REPRO sources and its dedicated build were changed. No other engine was rebuilt or modified. The corrected native build and Core packaging are still unverified until the next isolated Actions run completes.
