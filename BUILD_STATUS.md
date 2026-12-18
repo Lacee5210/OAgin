@@ -1,3 +1,13 @@
+## IN PROGRESS — OAgin 0.5.76 app update for Yamagi Core
+
+- Bumped the application to `versionCode 84` / `versionName 0.5.76` so the APK can contain the new Yamagi Core-only loader; the previously published stable APK remains 0.5.75 until this package is fully verified and released.
+- Added `RELEASE_NOTES_0.5.76.md` and `docs/VALIDATION_0.5.76.md`; updated `ENGINE_INTEGRATION.md` so it no longer lists Yamagi as an unintegrated candidate.
+- The first version-bump regression exposed two tests with hard-coded 0.5.75 / versionCode 83 expectations. Updated `tests/test_public_oagin_storage.py` and `tests/test_quake4_integration.py` for 0.5.76 / versionCode 84.
+- Current regression rerun [#1001](https://github.com/Lacee5210/OAgin/actions/runs/50317418016) is in progress on the self-hosted runner. The app-only verified packaging workflow [#773](https://github.com/Lacee5210/OAgin/actions/runs/50317418002) is queued behind it. These workflows restore prior verified engine artifacts; they do not compile native engines.
+- Do not use the 0.5.76 APK or call it released until the latest regression, combined APK assembly, 13-engine provenance/16 KB APK verification and GitHub Release checks all succeed. The Core's physical-device smoke test remains outstanding.
+
+---
+
 ## IN PROGRESS — Yamagi Quake II standalone Core migration
 
 - Reused the successful isolated Yamagi ARM64 native build from GitHub Actions run [48358104203](https://github.com/Lacee5210/OAgin/actions/runs/48358104203); its four libraries had already passed the ELF64/AArch64, SONAME, exported-symbol, dependency-allowlist and 16 KB PT_LOAD checks. No new Yamagi native compile or build of another engine was started for this migration.
