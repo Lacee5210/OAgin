@@ -47,6 +47,19 @@ This branch adds the Core Store and native package lifecycle foundation:
 
 **Current boundary:** the generic Core Store installs and verifies native packages. The GZDoom Activity host bridge selects an installed GZDoom Core inside the dedicated `:GzdoomGame` process and verifies its provenance, native-library hashes, ELF64/AArch64 identity and 16 KB PT_LOAD alignment before loading; its APK-bundled fallback remains available when no Core is installed. The Quake 4 host requires an installed Quake 4 Core for its redistributable `baseoq4` overlay; those support assets are read directly from the Core payload and excluded from the base APK. Quake 4's seven native libraries and SDL3 Java host remain in the APK because its renderer/SP/MP modules still resolve from Android `nativeLibraryDir`. **DOOM 3 BFG is migrated to a Core-only native payload:** its Java Activity/JNI host, touch controls and launch adapter remain in the APK, but `libRBDoom3BFG.so` and `libq3eloader.so` plus the BFG provenance manifest are excluded from the APK and installed as a separately versioned DOOM 3 BFG Core. The isolated `:doom3bfg` process validates and loads that Core from app-private storage before initializing Q3E JNI. GZDoom native libraries/support assets and Quake 4 native libraries still remain in the APK; other engine adapters have not yet been migrated. The BFG code path is source- and package-verifiable, but device-confirmed launch/gameplay still requires physical-device smoke tests.
 
+
+## Yamagi Quake II — native Core separation
+
+Yamagi 8.70 uses the legacy-host compatibility path rather than the generic ABI v1 plugin. The APK retains the namespaced SDL2 Java host, the OAgin-owned `:yamagi` Activity, touch controls and the built-in profile/data adapter. Its four native libraries (`libYQ2S.so`, `libyquake2.so`, `libref_gles3.so`, `libgame.so`) and `oagin-yamagi-runtime.json` provenance manifest are supplied only by the separately versioned `yamagi` Core Release.
+
+The Yamagi Gradle module excludes both its `assets` and `jniLibs` source sets from the base APK. The per-engine build still writes those files to its isolated output directory so the `engine=yamagi` Release job can package them without rebuilding or changing any other engine. The APK verifier rejects the four Core-only libraries and the provenance asset if either is accidentally added to the app package, while also checking that the Java Activity / SDL host hierarchy remains present.
+
+Before launch, the built-in adapter reads the active installed Core, verifies the runtime manifest and every native file's canonical path, AArch64 ELF type and SHA-256, then sends the verified directory and installer-generated dependency order to the isolated Activity. That Activity loads the absolute paths using `System.load`; the engine receives the same folder as `-oagin-libdir` so its GLES3 renderer and game module are resolved from the Core payload. The isolated `:yamagi` process exits after Activity teardown so a later Core version can be loaded in a fresh process.
+
+The top-level manifest declares `Quake II/baseq2`, `Quake II/xatrix` and `Quake II/rogue` as game-data folders. Commercial PAK files remain user-supplied and are never part of the Core archive. Existing save/config paths remain profile-private and separate from the temporary game staging directory.
+
+**Migration boundary:** the native Yamagi Core can be updated independently after this APK-side adapter is installed. Updates to the Java SDL host, touch controls or launch adapter still require an APK update. The native build, Core Release publication, installation and physical Android smoke test are separate gates; no playable state is claimed until all have passed.
+
 ## Release contract
 
 Every distributable Core Release uses:
