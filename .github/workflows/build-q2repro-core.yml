@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
           clean: false
 
-      - name: Validate Android build environment
+      - name: Validate and resolve pinned Android build environment
         shell: bash
         run: |
           set -euo pipefail
@@ -44,8 +44,39 @@ jobs:
           bash --version | head -n1
           git --version
           test -d "$ANDROID_SDK_ROOT"
-          test -f "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
-          grep -F 'Pkg.Revision = 28.2.13676358' "$ANDROID_SDK_ROOT/ndk/28.2.13676358/source.properties"
+
+          NDK_VERSION="28.2.13676358"
+          NDK=""
+          for candidate in "${ANDROID_NDK_HOME:-}" "${ANDROID_NDK_ROOT:-}" "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"; do
+            [[ -n "$candidate" && -f "$candidate/source.properties" ]] || continue
+            actual="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$candidate/source.properties" | head -n1)"
+            if [[ "$actual" == "$NDK_VERSION" ]]; then NDK="$candidate"; break; fi
+          done
+
+          if [[ -z "$NDK" ]]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [[ -z "$SDKMANAGER" ]]; then
+              SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+            fi
+            [[ -n "$SDKMANAGER" && -x "$SDKMANAGER" ]] || {
+              echo "No Android NDK $NDK_VERSION found and sdkmanager is unavailable." >&2
+              exit 2
+            }
+            "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install "ndk;$NDK_VERSION"
+            NDK="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+          fi
+
+          actual="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
+          [[ "$actual" == "$NDK_VERSION" ]] || {
+            echo "Expected Android NDK $NDK_VERSION, found $actual at $NDK" >&2
+            exit 2
+          }
+          {
+            echo "ANDROID_NDK_HOME=$NDK"
+            echo "ANDROID_NDK_ROOT=$NDK"
+          } >> "$GITHUB_ENV"
+          echo "Using pinned Android NDK $NDK_VERSION at $NDK"
+
           command -v patchelf
           command -v sha256sum
 
