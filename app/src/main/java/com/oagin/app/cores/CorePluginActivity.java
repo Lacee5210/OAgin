@@ -102,6 +102,12 @@ public final class CorePluginActivity extends Activity implements SurfaceHolder.
         FrameLayout root = new FrameLayout(this);
         root.addView(surfaceView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if ("nfsmw-pc".equals(engineId)) {
+            NfsmwPcTouchOverlayView controls = new NfsmwPcTouchOverlayView(this);
+            controls.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            root.addView(controls, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
         setContentView(root);
         surfaceView.requestFocus();
         OAginLogger.info("CORE_PLUGIN_HOST_STARTED", "engineId=" + engineId
