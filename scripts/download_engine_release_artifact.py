@@ -233,7 +233,7 @@ def extract_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
             if native_dir.startswith("yamagi-runtime/") and name in {
                 "yamagi-runtime/src/main/assets/yamagi/licenses/YAMAGI-LICENSE",
                 "yamagi-runtime/src/main/assets/yamagi/licenses/SDL2-LICENSE.txt",
-            }:
+            } and member.isfile():
                 continue
 
             if not allowed_file(name, native_dir, manifest):
