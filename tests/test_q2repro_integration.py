@@ -34,8 +34,9 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("SDL_GL_CONTEXT_MAJOR_VERSION, 3", prepare)
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
         self.assertIn("com_oagin_q2repro_sdl", prepare)
-        self.assertIn("compile -C", build)
-        self.assertIn("q2repro copy_game_dll", build)
+        self.assertIn("build_q2repro_targets.py", build)
+        self.assertNotIn("compile -C", build)
+        self.assertNotIn("q2repro copy_game_dll", build)
         self.assertIn("28.2.13676358", build)
         self.assertIn("max-page-size=16384", build)
         self.assertIn("cmake -S \"$SDL_SOURCE\"", build)
@@ -110,6 +111,32 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             )
             with self.assertRaises(SystemExit):
                 prepare.verify_java_bridge_sources(upstream, vendored)
+
+    def test_meson_target_resolution_keeps_game_copy_subdirectory(self):
+        helper_path = ROOT / "tools/build_q2repro_targets.py"
+        spec = importlib.util.spec_from_file_location("q2repro_target_builder_fixture", helper_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Meson target helper.")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-meson-targets-") as temporary:
+            build = pathlib.Path(temporary)
+            targets = [
+                {"name": "q2repro", "filename": [str(build / "libq2repro.so")]},
+                {"name": "copy_game_dll", "filename": [str(build / "baseq2/game_arm64.so")]},
+                {"name": "q2reproded", "filename": [str(build / "q2reproded")]},
+            ]
+            self.assertEqual(
+                builder.select_target_output(targets, build, "q2repro", "libq2repro.so"),
+                "libq2repro.so",
+            )
+            self.assertEqual(
+                builder.select_target_output(targets, build, "copy_game_dll", "game_arm64.so"),
+                "baseq2/game_arm64.so",
+            )
+            with self.assertRaises(SystemExit):
+                builder.select_target_output(targets, build, "copy_game_dll", "game_wrong.so")
 
     def test_q2repro_core_archive_is_strict_ustar(self):
         packager = load_packager()
