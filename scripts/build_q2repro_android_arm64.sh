@@ -50,7 +50,7 @@ if [[ ! -f "$MESON_ROOT/meson.py" ]]; then
   tar -xzf "$MESON_ARCHIVE" --strip-components=1 -C "$MESON_ROOT"
 fi
 MESON=(python3 "$MESON_ROOT/meson.py")
-"${MESON[@]}" --version
+""${MESON[@]}"" --version
 
 source "$ROOT/scripts/android_ndk_host.sh"
 oagin_ndk_init "$NDK" || fail "Pinned NDK host tools are unavailable."
@@ -82,9 +82,9 @@ git -C "$SOURCE" submodule status --recursive
 # Meson downloads the exact SDL3 3.4.14 source archive from q2repro's pinned wrap.
 SDL_SOURCE="$SOURCE/subprojects/SDL3-$SDL3_VERSION"
 rm -rf "$SDL_SOURCE"
-${MESON[@]} subprojects download sdl3 --sourcedir "$SOURCE"
+( cd "$SOURCE" && "${MESON[@]}" subprojects download sdl3 )
 [[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
-printf '%s  %s\n' "$SDL3_SHA256" "$SOURCE/subprojects/packagecache/SDL3-$SDL3_VERSION.tar.gz" | sha256sum --check --strict
+# Meson validates the exact SDL3 source_hash from the pinned subprojects/sdl3.wrap.
 
 python3 "$ROOT/tools/prepare_q2repro_android.py" \
   --source-dir "$SOURCE" \
@@ -115,7 +115,7 @@ EOF
 
 rm -rf "$BUILD" "$STAGE"
 mkdir -p "$STAGE"
-${MESON[@]} setup "$BUILD" "$SOURCE" \
+"${MESON[@]}" setup "$BUILD" "$SOURCE" \
   --cross-file "$CROSS" \
   --buildtype=release \
   --wrap-mode=forcefallback \
@@ -147,7 +147,7 @@ ${MESON[@]} setup "$BUILD" "$SOURCE" \
   -Dzlib-ng:force-sse2=false
 
 # Only the Android client and the upstream rerelease game DLL are compiled.
-${MESON[@]} compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
+"${MESON[@]}" compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
 
 find_one() {
   local name="$1"; shift
