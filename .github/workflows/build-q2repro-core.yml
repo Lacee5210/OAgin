@@ -63,6 +63,8 @@ jobs:
             python3 -m zipfile -e "$SDK_ARCHIVE" "$RUNNER_TEMP/android-cli-extract"
             mkdir -p "$SDK_ROOT/cmdline-tools/latest"
             cp -a "$RUNNER_TEMP/android-cli-extract/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
+            # Python's zipfile extractor does not restore executable bits from ZIP metadata.
+            chmod u+x "$SDK_ROOT/cmdline-tools/latest/bin/"*
             SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           fi
           [[ -x "$SDKMANAGER" ]] || {
