@@ -1,3 +1,10 @@
+## 2026-12-18 — Outlast-only retry #188 queued
+
+- Trigger commit: `6f80041678fde815a2a3ac74b05805916d42a946`; workflow run [#188 / 50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977).
+- The run was created for the Outlast-only selector. At the latest check its status was `pending`, the Jobs API returned no jobs, and no build artifacts existed. Therefore the regressions, SDL checkout, Rust JIT compile and native CMake build for this retry have not yet been observed.
+- Source review confirmed the Outlast Activity contains no stale `org.libsdl.app`, `ch.plum.outlast`, `Launcher` or application-resource references. It loads the private, hash-verified Core libraries before launching the Linux game entry point.
+- The separate SDL source pin, exact 2.32.10 checks, upstream license copy and manifest provenance are now in the branch. Native output and device startup remain unverified.
+
 ## 2026-12-18 — Outlast native dependency and Java host corrections
 
 - Outlast-only workflow run `50255047406` reached the selected native-builder step after source audit and NDK setup, then exited before Cargo/CMake compilation. The pinned Outlast upstream tree does not vendor the SDL2 source directory required by its CMake project.
