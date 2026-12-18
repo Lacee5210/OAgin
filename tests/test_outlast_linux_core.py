@@ -119,5 +119,20 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn('"commercialGameDataBundled": False', generator)
 
 
+    def test_windows_only_install_is_diagnosed_without_becoming_linux_launch_data(self):
+        compatibility = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastDataCompatibility.java")
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        java_test = self.read("app/src/test/java/com/oagin/app/engine/outlast/OutlastDataCompatibilityTest.java")
+        self.assertIn("binaries/win32/olgame.exe", compatibility)
+        self.assertIn("binaries/win64/olgame.exe", compatibility)
+        self.assertIn("hasWindowsOutlastExecutable()", main)
+        self.assertIn("Windows OLGame.exe cannot be loaded", main)
+        self.assertIn('arr("Binaries/Linux/OLGame.x86_64")', catalog)
+        self.assertIn("Windows-only Binaries/Win32/OLGame.exe", catalog)
+        self.assertIn("recognizesWindows32ExecutableAsDiagnosticOnly", java_test)
+        self.assertIn("doesNotMistakeLinuxExecutableForWindows", java_test)
+
+
 if __name__ == "__main__":
     unittest.main()
