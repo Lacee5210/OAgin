@@ -40,6 +40,12 @@ DOOM3BFG_CORE_ONLY_LIBRARIES = {
     "libRBDoom3BFG.so",
     "libq3eloader.so",
 }
+YAMAGI_CORE_ONLY_LIBRARIES = {
+    "libYQ2S.so",
+    "libyquake2.so",
+    "libref_gles3.so",
+    "libgame.so",
+}
 
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -332,7 +338,7 @@ def main() -> int:
             # BFG's checked native files are the separately downloadable Core payload.
             # Verify their provenance in the build workspace, but never add them to
             # the base APK's expected native-library inventory.
-            if engine != "DOOM 3 BFG (native bundle only)":
+            if engine not in ("DOOM 3 BFG (native bundle only)", "Yamagi Quake II"):
                 previous = expected_files.get(name)
                 if previous and previous != source_digest:
                     fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
@@ -429,6 +435,16 @@ def main() -> int:
                 "DOOM 3 BFG native binaries and provenance assets must be supplied by the Engine Core, not the APK: "
                 + ", ".join(forbidden_bfg_payload[:20])
             )
+        forbidden_yamagi_native = sorted(
+            "lib/arm64-v8a/" + library
+            for library in YAMAGI_CORE_ONLY_LIBRARIES
+            if "lib/arm64-v8a/" + library in names
+        )
+        if forbidden_yamagi_native:
+            fail(
+                "Yamagi Quake II native binaries must be supplied by the independently installed Core, not the APK: "
+                + ", ".join(forbidden_yamagi_native)
+            )
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
@@ -478,6 +494,7 @@ def main() -> int:
     print(f"PASS: combined OAgin APK includes {len(expected_files)} declared ARM64 native libraries.")
     print("PASS: Quake 4 redistributable overlay assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: DOOM 3 BFG engine libraries and provenance assets are excluded from the APK and supplied by its installed Core.")
+    print("PASS: Yamagi Quake II's four native libraries are excluded from the APK and supplied by its installed Core.")
     print("PASS: native library names and attested checksums match the runtime manifests.")
     print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
     return 0
