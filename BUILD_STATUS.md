@@ -694,3 +694,6 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added a dedicated publisher workflow to restore the exact successful Actions artifact, validate the source run, strict USTAR inventory, source/submodule/SDL pins, manifest and library hashes, and run the ARM64/16 KB ELF verifier. It never invokes the native engine build script.
 - Added release archive regressions for checksum mismatch, missing libraries, unexpected classic PAK data, unsafe paths, symlinks and PAX extensions.
 - The Core Store card will display `Quake II Enhanced · Q2REPRO`. The public release remains a prerelease / not-latest; device launch and gameplay remain unverified.
+
+
+- Publisher workflow retry [#50378873353](https://github.com/Lacee5210/OAgin/actions/runs/50378873353) passed source-run/artifact provenance validation and all six new release-archive regressions plus the existing modular Core tests. Gradle app/host compilation then stopped because the publishing job selected the local NDK path but did not export its SDK root as `ANDROID_HOME` / `ANDROID_SDK_ROOT`. The publisher now exports both variables and the platform-tools path before Gradle; it reuses the same successful native artifact and still does not rebuild Q2REPRO.
