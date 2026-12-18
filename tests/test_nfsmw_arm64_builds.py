@@ -95,6 +95,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         import verify_nfsmw_arm64_bundle as verifier
         self.assertIn("libSDL3.so", verifier.REQUIRED["xbox"])
         self.assertIn("libnfsmw_pc_oagin_plugin.so", verifier.REQUIRED["pc"])
+        self.assertIn("libdxvk_android.so", verifier.REQUIRED["pc"])
         self.assertNotIn("libnfsmw_android.so", verifier.REQUIRED["pc"])
         self.assertNotIn("libmain.so", verifier.REQUIRED["pc"])
         self.assertIn('"privateInputDigestsAndPins": inputs', self.read("scripts/verify_nfsmw_arm64_bundle.py"))
@@ -107,6 +108,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("OAGIN_CORE_SDK_INCLUDE", pc)
         self.assertIn("OAGIN_CORE_PLUGIN_SOURCE", pc)
         self.assertIn("libnfsmw_pc_oagin_plugin.so", pc)
+        self.assertIn("libdxvk_android.so", pc)
         self.assertIn("oagin-nfsmw-pc-runtime.json", pc)
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn('"manifest":"oagin-private-engine-cache/nfsmw-pc/oagin-nfsmw-pc-runtime.json"', workflow)
