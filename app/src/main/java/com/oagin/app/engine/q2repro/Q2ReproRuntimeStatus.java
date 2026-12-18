@@ -17,6 +17,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -87,6 +89,12 @@ public final class Q2ReproRuntimeStatus {
         if (libraries == null || libraries.length() != LIBRARIES.size()) {
             throw new IOException("Installed Q2REPRO native inventory is incomplete.");
         }
+        File manifest = resolveInside(payload, metadata.optString("runtimeManifest", ""));
+        JSONObject runtime = readJson(manifest);
+        JSONObject manifestHashes = runtime.optJSONObject("nativeLibrarySha256");
+        if (manifestHashes == null || manifestHashes.length() != LIBRARIES.size()) {
+            throw new IOException("Q2REPRO runtime manifest has an incomplete hash inventory.");
+        }
         Set<String> seen = new LinkedHashSet<>();
         for (int i = 0; i < libraries.length(); i++) {
             JSONObject item = libraries.optJSONObject(i);
@@ -101,11 +109,14 @@ public final class Q2ReproRuntimeStatus {
             if (!library.isFile() || Files.isSymbolicLink(library.toPath()) || library.length() <= 0L) {
                 throw new IOException("Installed Q2REPRO library is missing or unsafe: " + name);
             }
+            String installedHash = item.optString("sha256", "").toLowerCase(Locale.ROOT);
+            String manifestHash = manifestHashes.optString(name, "").toLowerCase(Locale.ROOT);
+            if (!installedHash.equals(manifestHash) || !installedHash.equals(sha256(library))) {
+                throw new IOException("Installed Q2REPRO library SHA-256 mismatch: " + name);
+            }
         }
         if (!seen.equals(LIBRARIES)) throw new IOException("Installed Q2REPRO library inventory is incomplete.");
 
-        File manifest = resolveInside(payload, metadata.optString("runtimeManifest", ""));
-        JSONObject runtime = readJson(manifest);
         if (!"q2repro".equals(runtime.optString("engineId", ""))
                 || !"d9b759715e798cdba37200998607152480231850".equals(runtime.optString("sourceCommit", ""))
                 || !"e4e233a5f38bd0a7c2c143916723386051241091".equals(runtime.optString("rereleaseGameCommit", ""))
@@ -178,6 +189,22 @@ public final class Q2ReproRuntimeStatus {
     public String summary() {
         return ready ? "Q2REPRO Enhanced Core " + coreVersion + " installed and verified"
                 : "Q2REPRO runtime not ready: " + (blockers.isEmpty() ? "verification incomplete" : blockers.get(0));
+    }
+
+    private static String sha256(File file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (FileInputStream input = new FileInputStream(file)) {
+                byte[] buffer = new byte[128 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) if (count > 0) digest.update(buffer, 0, count);
+            }
+            StringBuilder output = new StringBuilder(64);
+            for (byte value : digest.digest()) output.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+            return output.toString();
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IOException("SHA-256 is unavailable on this Android runtime.", error);
+        }
     }
 
     private static String safe(String value) {
