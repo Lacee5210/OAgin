@@ -72,7 +72,7 @@ target_compile_definitions(nfsmw_pc_oagin_plugin PRIVATE
 )
 target_compile_features(nfsmw_pc_oagin_plugin PRIVATE cxx_std_17)
 target_compile_options(nfsmw_pc_oagin_plugin PRIVATE
-    -O2 -fno-strict-aliasing -ffp-contract=off -Wall -Wextra
+    -O2 -fno-strict-aliasing -ffp-contract=off -fvisibility=hidden -Wall -Wextra
     -Wno-missing-field-initializers
 )
 target_link_libraries(nfsmw_pc_oagin_plugin PRIVATE
