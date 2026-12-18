@@ -20,6 +20,7 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("UPSTREAM_COMMIT=\"92f2795cac9b265b83dd58441b2623380ec7436d\"", builder)
         self.assertIn("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", builder)
         self.assertIn("CARGO_BUILD_JOBS", builder)
+        self.assertIn('CMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"', builder)
         self.assertNotIn("build_doom3bfg_android_arm64.sh", builder)
         self.assertNotIn("build_quake4_android_arm64.sh", builder)
 
