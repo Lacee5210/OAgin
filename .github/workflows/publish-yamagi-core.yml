@@ -107,6 +107,7 @@ jobs:
             --build-number "${{ steps.source.outputs.source_run }}" \
             --source-build-run "${{ steps.source.outputs.source_run }}" \
             --output-dir "$RUNNER_TEMP/yamagi-core-release" \
+            --sdl-source-dir "$RUNNER_TEMP/yamagi-sdl2-license-source" \
             --llvm-nm "$OAGIN_LLVM_NM"
 
       - name: Publish standalone Yamagi ARM64 Core Release
