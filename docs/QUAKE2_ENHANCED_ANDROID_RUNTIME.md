@@ -115,3 +115,8 @@ The Q2REPRO Android adapter and isolated SDL3 Activity are registered in the Q2R
 The standalone publisher reuses the already successful native build artifact from workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361); it does not rebuild Q2REPRO or any other engine. Before creating the Core Release it validates the strict USTAR contents, source/submodule/SDL pins, manifest contract, four library hashes, no-commercial-data declaration, and native ARM64/16 KB ELF properties. The release remains a prerelease and is not promoted to GitHub Latest. OAgin's Core Store still sees it as a numeric Core build.
 
 After installation, OAgin should report Q2REPRO ready only when the installed Core's archive/library hashes and manifest pass app-side checks and the Q2REPRO SDL Activity is present. The game launch path stages only the user's original `baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not requested. Physical-device launch, title screen, GLES3, audio, input, save/load and lifecycle checks remain outstanding.
+
+
+### Core Store publisher environment correction
+
+The artifact-only publication job must export the same Android SDK root used to find the pinned NDK as both `ANDROID_HOME` and `ANDROID_SDK_ROOT` before invoking Gradle. This is a Java host/app compile dependency only; it does not rebuild the Q2REPRO native engine.
