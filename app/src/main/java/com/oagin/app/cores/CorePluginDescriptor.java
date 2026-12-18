@@ -66,19 +66,27 @@ public final class CorePluginDescriptor {
 
     public static CorePluginDescriptor fromInstalled(Context context,
                                                       EngineCoreInstaller.InstalledCore installed) throws IOException {
+        JSONObject runtime = readInstalledRuntimeManifest(context, installed);
+        if (runtime == null) return null;
+        JSONArray libraries = runtime.optJSONArray("nativeLibrariesPackaged");
+        return fromRuntimeManifest(installed.engineId, runtime, libraries);
+    }
+
+    /** Reads only the runtime manifest inside an already verified active Core payload. */
+    static JSONObject readInstalledRuntimeManifest(Context context,
+                                                    EngineCoreInstaller.InstalledCore installed) throws IOException {
         if (context == null || installed == null) return null;
         String relative = installed.metadata.optString("runtimeManifest", "");
         validateRelativePath(relative, "runtime manifest path");
         File payload = new File(installed.versionDirectory, "payload").getCanonicalFile();
         File manifestFile = new File(payload, relative).getCanonicalFile();
-        if (!manifestFile.getPath().startsWith(payload.getPath() + File.separator)
+        if (java.nio.file.Files.isSymbolicLink(manifestFile.toPath())
+                || !manifestFile.getPath().startsWith(payload.getPath() + File.separator)
                 || !manifestFile.isFile() || manifestFile.length() > 2L * 1024L * 1024L) {
             throw new IOException("Installed Core runtime manifest path is missing or unsafe.");
         }
         try {
-            JSONObject runtime = new JSONObject(readUtf8(manifestFile));
-            JSONArray libraries = runtime.optJSONArray("nativeLibrariesPackaged");
-            return fromRuntimeManifest(installed.engineId, runtime, libraries);
+            return new JSONObject(readUtf8(manifestFile));
         } catch (JSONException failure) {
             throw new IOException("Installed Core runtime manifest is not valid JSON.", failure);
         }
