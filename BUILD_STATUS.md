@@ -1,3 +1,11 @@
+## 2026-12-18 — Outlast missing SDL2 source dependency identified and pinned
+
+- Isolated build run `50255047406` passed source checkout, LFS materialization, host setup, Python regression tests, selected NDK installation and the Outlast source audit. The build stopped before Rust/CMake because the pinned `zwaetschge/outlast-android` repository references `third_party/SDL2-2.32.10-src` but does not include that directory in its tracked source.
+- Added the official SDL2 source as a separate pinned dependency from `libsdl-org/SDL` commit `5d249570393f7a37e037abf22cd6012a4cc56a71` (SDL 2.32.10). The builder now clones and verifies that exact commit and CMake version, uses the source tree for JNI namespace relocation and native SDL compilation, and copies the original SDL `LICENSE.txt` into the Core bundle.
+- Added SDL repository/version/commit/license provenance to the generated runtime manifest and source-contract regression checks. Corrected SDL cache-root initialization before the next build dispatch.
+- The previous run did not begin Rust or native CMake compilation; no Outlast ARM64 library or Core Release is available yet. Run 186's Python test gate passed; the follow-up with the separately pinned SDL source is pending.
+- No APK build or device gameplay test is claimed. The Core remains on `feature/outlast-linux-core` / draft PR #23; `main` and existing engine Releases are unchanged.
+
 ## 2026-12-18 — Outlast shell syntax fix and isolated build retry
 
 - Outlast-only workflow run `50254579805` selected exactly one job, `Build outlast (ARM64)`. The full Python regression suite completed with **450 tests passed (2 skipped)**.
