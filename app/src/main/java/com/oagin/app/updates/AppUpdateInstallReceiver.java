@@ -10,6 +10,7 @@ import com.oagin.app.storage.OAginLogger;
 /** Handles Android PackageInstaller's confirmation and completion callbacks for an app update. */
 public final class AppUpdateInstallReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
+        OAginLogger.initialize(context);
         if (intent == null) return;
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS,
                 PackageInstaller.STATUS_FAILURE);
