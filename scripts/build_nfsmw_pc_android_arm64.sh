@@ -74,6 +74,7 @@ clone_pin() {
   [[ "$(git -C "$dir" rev-parse HEAD)" == "$commit" ]] || fail "Source pin mismatch for $dir."
 }
 clone_pin https://github.com/codepdbh/nfsmwpc-recompiled.git "$PC_SOURCE" "$PC_COMMIT"
+python3 "$ROOT/scripts/verify_nfsmw_pc_upstream_contract.py" --source "$PC_SOURCE"
 clone_pin https://github.com/codepdbh/nfsu2-recompiled.git "$NFSU2" "$NFSU2_COMMIT"
 git -C "$NFSU2" submodule update --init --recursive
 
