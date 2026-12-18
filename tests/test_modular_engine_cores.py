@@ -270,5 +270,34 @@ class ModularEngineCoresTests(unittest.TestCase):
             self.assertIn("project(':" + module + "')", app_gradle)
 
 
+    def test_q2repro_core_store_release_is_visible_and_uses_its_existing_android_adapter(self):
+        release = self.read("app/src/main/java/com/oagin/app/cores/CoreRelease.java")
+        registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
+        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
+        status = self.read("app/src/main/java/com/oagin/app/engine/q2repro/Q2ReproRuntimeStatus.java")
+        self.assertIn('return "Quake II Enhanced · Q2REPRO";', release)
+        self.assertIn('new Q2ReproRuntimeAdapter()', registry)
+        self.assertIn('"quake2-enhanced"', catalog)
+        self.assertIn('"baseq2/pak0.pak"', catalog)
+        self.assertIn("EngineCoreInstaller.readInstalled", status)
+        self.assertIn("com.oagin.q2repro.Q2ReproActivity", status)
+
+    def test_q2repro_core_store_publisher_reuses_verified_artifact_without_native_rebuild(self):
+        workflow = self.read(".github/workflows/publish-q2repro-core.yml")
+        self.assertIn("actions/download-artifact@v4", workflow)
+        self.assertIn("OAgin-ARM64-q2repro-", workflow)
+        self.assertIn("verify_q2repro_core_release.py", workflow)
+        self.assertIn("oagin-engine-q2repro-", workflow)
+        self.assertIn("prerelease: true", workflow)
+        self.assertIn("make_latest: false", workflow)
+        self.assertNotIn("scripts/build_q2repro_android_arm64.sh", workflow)
+        self.assertNotIn("clang", workflow.lower())
+
+    def test_q2repro_core_store_accepts_public_prerelease_records(self):
+        repository = self.read("app/src/main/java/com/oagin/app/cores/GitHubCoreRepository.java")
+        self.assertIn('release.optBoolean("draft", false)', repository)
+        self.assertNotIn('release.optBoolean("prerelease", false)', repository)
+        self.assertIn("buildNumber > old.buildNumber", repository)
+
 if __name__ == "__main__":
     unittest.main()
