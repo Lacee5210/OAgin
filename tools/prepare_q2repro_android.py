@@ -374,7 +374,7 @@ def main() -> int:
     patch_android_sdl_dependency(source)
     patch_android_shared_target(source)
     patch_android_default_targets(source)
-    changed = relocate_sdl_jni_namespace(sdl_source, args.java_destination)
+    changed = relocate_sdl_jni_namespace(sdl_source)
     java_root = sdl_source / "android-project/app/src/main/java/org/libsdl/app"
     patch_android_sdl_touch_hud(java_root, args.java_destination.resolve())
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
