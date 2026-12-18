@@ -34,6 +34,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("SDL_GL_CONTEXT_MAJOR_VERSION, 3", prepare)
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
         self.assertIn("com_oagin_q2repro_sdl", prepare)
+        self.assertIn("patch_android_sdl_touch_hud", prepare)
         self.assertIn("build_q2repro_targets.py", build)
         self.assertIn("if host_machine.system() != 'android'", prepare)
         self.assertIn("q2reproded", prepare)
@@ -85,6 +86,46 @@ class Q2ReproIntegrationTests(unittest.TestCase):
 
             # A self-hosted runner reuses the already prepared source tree on retry.
             self.assertEqual(0, prepare.relocate_sdl_jni_namespace(source))
+
+    def test_sdl3_touch_hud_patcher_updates_pinned_and_vendored_bridge(self):
+        patch_path = ROOT / "tools/patch_sdl_android_activity.py"
+        spec = importlib.util.spec_from_file_location("q2repro_sdl_touch_patcher_fixture", patch_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load the SDL Android touch-HUD patcher.")
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        prepare_spec = importlib.util.spec_from_file_location("q2repro_prepare_bridge_fixture", prepare_path)
+        if prepare_spec is None or prepare_spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(prepare_spec)
+        prepare_spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-touch-hud-") as temporary:
+            root = pathlib.Path(temporary)
+            upstream = root / "android-project/app/src/main/java/com/oagin/q2repro/sdl"
+            vendored = root / "q2repro-runtime/src/main/java/com/oagin/q2repro/sdl"
+            upstream.mkdir(parents=True)
+            vendored.mkdir(parents=True)
+            original = (
+                "package com.oagin.q2repro.sdl;\\n"
+                "class SDLActivity {\\n"
+                "  void attach() { mLayout.addView(mSurface); }\\n"
+                "  static boolean setRelativeMouseEnabled(boolean enabled) {\\n"
+                "    return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\\n"
+                "  }\\n"
+                "}\\n"
+            )
+            for directory in (upstream, vendored):
+                (directory / "SDLActivity.java").write_text(original, encoding="utf-8")
+
+            patcher.patch(upstream / "SDLActivity.java")
+            patcher.patch(vendored / "SDLActivity.java")
+            prepare.verify_java_bridge_sources(upstream, vendored)
+            patched = (vendored / "SDLActivity.java").read_text(encoding="utf-8")
+            self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", patched)
+            self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", patched)
 
     def test_vendored_sdl3_java_bridge_must_match_pinned_source(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
