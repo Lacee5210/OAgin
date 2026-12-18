@@ -121,6 +121,9 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("verifyArm64And16k", loader)
         self.assertIn("YAMAGI_CORE_ONLY_LIBRARIES", verifier)
         self.assertIn("forbidden_yamagi_native", verifier)
+        matrix_fixture = self.read("tests/test_arm64_runtime_matrix.py")
+        self.assertIn("if engine != 'Yamagi Quake II':", matrix_fixture)
+        self.assertIn("Yamagi is a Core-only native payload", matrix_fixture)
 
     def test_yamagi_core_packager_reuses_native_artifact_without_compiling(self):
         packager = self.read("scripts/package_yamagi_core.py")
