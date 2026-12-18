@@ -117,3 +117,19 @@ The existing Core architecture remains unchanged: the independently published Co
 - Android port: https://github.com/zwaetschge/outlast-android, MIT, pinned commit above. The MIT notice is preserved in the Core archive.
 - SDL2 2.32.10: official source libsdl-org/SDL at commit 5d249570393f7a37e037abf22cd6012a4cc56a71, zlib license. The exact upstream LICENSE.txt is copied into the Core archive.
 - Original Outlast game code and content remain proprietary and are supplied only by the user through the GOG Linux installation.
+
+## Confirmed OAgin Core build from the user-provided source
+
+On 2026-12-18, the supplied repository URL was matched against the source pin and the completed native build:
+
+- User-provided source: https://github.com/zwaetschge/outlast-android
+- Current upstream `main` HEAD and the OAgin build pin both resolve to `92f2795cac9b265b83dd58441b2623380ec7436d` (upstream v0.1.3).
+- OAgin's isolated per-engine workflow run: [50256201977](https://github.com/Lacee5210/OAgin/actions/runs/50256201977), source branch `feature/outlast-linux-core`, OAgin source commit `6f80041678fde815a2a3ac74b05805916d42a946`.
+- The Outlast-only native build job [155008717491](https://github.com/Lacee5210/OAgin/actions/runs/50256201977/job/155008717491) completed successfully. Its log shows the exact upstream checkout at `92f2795...`, links `liboutlast.so`, renames/namespaces SDL as `libOLSL.so`, verifies its unique SONAME and `DT_NEEDED` references, and generates the runtime manifest with exact SHA-256 and 16 KB ELF checks.
+- The independent release-publication job [155010400230](https://github.com/Lacee5210/OAgin/actions/runs/50256201977/job/155010400230) verified the 3,413,504-byte archive and SHA-256 sidecar, then uploaded both assets successfully.
+- Published OAgin Core: [oagin-engine-outlast-50256201977](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-outlast-50256201977).
+- Archive: `OAgin-ARM64-outlast-50256201977.tar.gz`; checksum sidecar has the same filename plus `.sha256`.
+
+This confirms the Core was already built from the exact source URL and pinned revision supplied by the user. No rebuild was necessary because upstream HEAD has not moved beyond that pin. The native Core contains the ARM64 runtime (including `liboutlast.so` and namespaced SDL `libOLSL.so`), its runtime manifest and license notices; it does not contain `OLGame.x86_64`, game assets or any commercial game data.
+
+**Build boundary:** the native Core build is successful and separately published. Physical-device launch/gameplay is still an independent gate. A complete user-owned Linux GOG installation remains required at runtime; the Windows GOG files do not satisfy the Linux executable requirement.
