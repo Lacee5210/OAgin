@@ -1,5 +1,14 @@
 # DOOM 3 BFG Edition Android runtime — OAgin integration design
 
+## 2026-12-18 — JNI load fix released; user confirms DOOM 3 BFG works
+
+The isolated BFG-only ARM64 build [#183 / 50234604313](https://github.com/Lacee5210/OAgin/actions/runs/50234604313) completed successfully. Its source verifier explicitly passed `SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6`; the native linker completed all 1101 build steps and the final verifier accepted all three ARM64 libraries, their dependency closure, defined dynamic exports and 16 KB PT_LOAD alignment. The immutable Core was published as [oagin-engine-doom3bfg-50234604313](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50234604313), archive SHA-256 `470df603fb5fc2ec02947f12337270d6a2158204613248bb39bb989fa2ba0def`.
+
+The user subsequently confirmed that DOOM 3 BFG Edition now starts and works on the target device. This is a user-reported physical-device result; CI independently verifies the native build and Core packaging, but does not emulate gameplay. The previous Core `50082097988` remains the known defective JNI build and should not be installed.
+
+The repository's combined-package artifact pin now selects BFG run `50234604313`; Quake 4 remains pinned to `49219816681` and all other engines retain their existing immutable run IDs. This was an isolated BFG native rebuild; the APK package job was deliberately skipped and no other engine was recompiled.
+
+
 ## 2026-12-18 — SDL JNI_OnLoad rejection fixed in the BFG source pipeline
 
 The latest HONOR CRT-NX1 / Android 15 device log proves the current Core fails before the engine starts: all 394 user game-data files (8,107,693,409 bytes) are staged, the BFG Activity is created, then Android rejects `libRBDoom3BFG.so` with `Bad JNI version returned from JNI_OnLoad ...: 0`. Repeated Play attempts are poisoned by Android's prior failed native-load record; they do not represent separate engine failures.
