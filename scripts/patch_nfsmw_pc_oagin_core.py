@@ -14,7 +14,7 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
     """Apply one exact source transformation, accepting its already-patched form."""
     old_count = source.count(old)
     new_count = source.count(new)
-    if new_count == 1 and (old_count == 0 or old in new):
+    if new_count == 1 and (old_count == 0 or (old in new and old_count == 1)):
         return source
     if old_count != 1 or new_count:
         raise SystemExit(
@@ -54,6 +54,13 @@ def patch_runtime_sources(source_root: Path) -> bool:
         r'std::string guestWorkingDirectory="C:\\nfsmw";',
         r'std::string guestWorkingDirectory="C:\\nfsmw";' + "\nstd::string hostSaveRoot;",
         "guest_files.inc working directory globals",
+    )
+    files_source = replace_once(
+        files_source,
+        '    auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves nfsmw: "+guest);',
+        '    if(!guest.empty()&&guest.front()==\'/\')guest.erase(0,1);\\n'
+        '    auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves nfsmw: "+guest);',
+        "guest_files.inc relative path normalization",
     )
     files_source = replace_once(
         files_source,
