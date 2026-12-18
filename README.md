@@ -29,6 +29,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **dhewm3** — DOOM 3 and Resurrection of Evil.
 - **RBDoom3BFG** — DOOM 3 BFG Edition (separate BFG `.resources` data format).
 - **Yamagi Quake II** — Quake II and its supported mission packs.
+- **Quake II Enhanced / Q2REPRO** — KEX rerelease runtime distributed as a separate Engine Core; requires only the user-provided `baseq2/pak0.pak`.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
 - **Outlast (Linux port)** — the separately downloadable ARM64 Lazy JIT Core runs the user's Linux x86-64 GOG installation. Windows-only `OLGame.exe` files are not compatible with this Core.
 
