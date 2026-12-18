@@ -33,10 +33,24 @@ ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.
 [[ "$ACTUAL_NDK" == "$NDK_VERSION" ]] || fail "Expected NDK $NDK_VERSION, found $ACTUAL_NDK."
 [[ -f "$SDK/platforms/android-$API/android.jar" ]] || fail "Android SDK Platform $API is not installed."
 
-# Q2REPRO's reviewed source requires Meson 1.10.0 or newer.
-python3 -m pip install --user --disable-pip-version-check "meson>=1.10.0,<2"
-export PATH="$HOME/.local/bin:$PATH"
-python3 -m mesonbuild.mesonmain --version
+# Q2REPRO's reviewed source requires Meson 1.10.0 or newer. Use the
+# upstream source archive directly so this build does not depend on host pip.
+MESON_VERSION="1.10.0"
+MESON_SHA256="8071860c1f46a75ea34801490fd1c445c9d75147a65508cd3a10366a7006cc1c"
+MESON_ROOT="$ROOT/.cache/tools/meson-$MESON_VERSION"
+MESON_ARCHIVE="$ROOT/.cache/tools/meson-$MESON_VERSION.tar.gz"
+if [[ ! -f "$MESON_ROOT/meson.py" ]]; then
+  mkdir -p "$(dirname "$MESON_ROOT")"
+  curl --fail --location --retry 4 \
+    "https://github.com/mesonbuild/meson/releases/download/$MESON_VERSION/meson-$MESON_VERSION.tar.gz" \
+    --output "$MESON_ARCHIVE"
+  printf '%s  %s\n' "$MESON_SHA256" "$MESON_ARCHIVE" | sha256sum --check --strict
+  rm -rf "$MESON_ROOT"
+  mkdir -p "$MESON_ROOT"
+  tar -xzf "$MESON_ARCHIVE" --strip-components=1 -C "$MESON_ROOT"
+fi
+MESON=(python3 "$MESON_ROOT/meson.py")
+"${MESON[@]}" --version
 
 source "$ROOT/scripts/android_ndk_host.sh"
 oagin_ndk_init "$NDK" || fail "Pinned NDK host tools are unavailable."
@@ -68,7 +82,7 @@ git -C "$SOURCE" submodule status --recursive
 # Meson downloads the exact SDL3 3.4.14 source archive from q2repro's pinned wrap.
 SDL_SOURCE="$SOURCE/subprojects/SDL3-$SDL3_VERSION"
 rm -rf "$SDL_SOURCE"
-python3 -m mesonbuild.mesonmain subprojects download sdl3 --sourcedir "$SOURCE"
+${MESON[@]} subprojects download sdl3 --sourcedir "$SOURCE"
 [[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
 printf '%s  %s\n' "$SDL3_SHA256" "$SOURCE/subprojects/packagecache/SDL3-$SDL3_VERSION.tar.gz" | sha256sum --check --strict
 
@@ -101,7 +115,7 @@ EOF
 
 rm -rf "$BUILD" "$STAGE"
 mkdir -p "$STAGE"
-python3 -m mesonbuild.mesonmain setup "$BUILD" "$SOURCE" \
+${MESON[@]} setup "$BUILD" "$SOURCE" \
   --cross-file "$CROSS" \
   --buildtype=release \
   --wrap-mode=forcefallback \
@@ -133,7 +147,7 @@ python3 -m mesonbuild.mesonmain setup "$BUILD" "$SOURCE" \
   -Dzlib-ng:force-sse2=false
 
 # Only the Android client and the upstream rerelease game DLL are compiled.
-python3 -m mesonbuild.mesonmain compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
+${MESON[@]} compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
 
 find_one() {
   local name="$1"; shift
