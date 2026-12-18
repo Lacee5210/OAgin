@@ -150,6 +150,11 @@ public final class CoreGameDirectoryProvisioner {
 
         CoreCatalogDescriptor catalog = CoreCatalogDescriptor.fromRuntimeManifest(engineId, runtimeManifest);
         if (catalog != null) {
+            if (!catalog.explicit && !hasDeclaredGameDirectory(runtimeManifest)) {
+                // Older known engines retain their historical folder layout when their runtime
+                // manifest has no directory declaration. Unknown IDs receive the readable fallback.
+                for (String path : legacyDirectories(engineId)) addDirectory(result, unique, path);
+            }
             // Explicit and legacy-fallback catalogue metadata both determine the user's game folder.
             catalog.appendDirectories(result, unique);
         }
@@ -160,7 +165,14 @@ public final class CoreGameDirectoryProvisioner {
         return Collections.unmodifiableList(result);
     }
 
-    private static List<String> legacyDirectories(String engineId) {
+    private static boolean hasDeclaredGameDirectory(JSONObject manifest) {
+        JSONArray directories = manifest.optJSONArray("gameDataDirectories");
+        if (directories != null && directories.length() > 0) return true;
+        String catalogDirectory = manifest.optString("catalogLibraryDirectory", "").trim();
+        return !catalogDirectory.isEmpty();
+    }
+
+    static List<String> legacyDirectories(String engineId) {
         if ("outlast".equals(engineId) || engineId.startsWith("outlast-")) {
             return Collections.singletonList("Outlast");
         }
