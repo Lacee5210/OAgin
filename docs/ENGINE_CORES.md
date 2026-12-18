@@ -178,3 +178,7 @@ After a Core archive has passed the existing SHA-256, runtime-manifest, AArch64 
 - The app provisions already-installed Cores on startup as well as newly downloaded/updated packages. This makes the folder addition effective for existing installations after installing the updated APK.
 
 The provisioner is `app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java`. Its JVM tests cover Outlast/BFG defaults, plugin-declared paths, idempotency, preservation of existing files, traversal rejection and symlink rejection. The package workflow runs this test alongside the Core Host descriptor tests. No native engine build is selected by this change.
+
+## Package-only hand-off for OAgin 0.5.73 — 2026-12-18
+
+The `.oagin-build-engine-matrix` marker is set to `engine=package` for this application/storage-only release. The package workflow must validate and reuse the twelve immutable ARM64 engine Releases already recorded in `.oagin-engine-artifact-runs.json`; it must not start a native engine build. The separate per-engine selector treats `package` as an empty engine matrix.
