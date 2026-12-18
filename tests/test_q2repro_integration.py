@@ -39,6 +39,8 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("28.2.13676358", build)
         self.assertIn("max-page-size=16384", build)
         self.assertIn("cmake -S \"$SDL_SOURCE\"", build)
+        self.assertIn("--java-destination", build)
+        self.assertIn(".oagin-source-archive.sha256", build)
         self.assertIn("SDL_ANDROID_JAR=OFF", build)
         self.assertIn("pkg-config --modversion sdl3", build)
         self.assertNotIn('subprojects download sdl3', build)
@@ -76,6 +78,36 @@ class Q2ReproIntegrationTests(unittest.TestCase):
 
             # A self-hosted runner reuses the already prepared source tree on retry.
             self.assertEqual(0, prepare.relocate_sdl_jni_namespace(source))
+
+    def test_vendored_sdl3_java_bridge_must_match_pinned_source(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_prepare_bridge_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-sdl-java-") as temporary:
+            root = pathlib.Path(temporary)
+            upstream = root / "android-project/app/src/main/java/org/libsdl/app"
+            vendored = root / "q2repro-runtime/src/main/java/com/oagin/q2repro/sdl"
+            upstream.mkdir(parents=True)
+            vendored.mkdir(parents=True)
+            (upstream / "SDLActivity.java").write_text(
+                "package com.oagin.q2repro.sdl;\\nclass SDLActivity {}\\n", encoding="utf-8"
+            )
+            (upstream / "SDL.java").write_text(
+                "package com.oagin.q2repro.sdl;\\nclass SDL {}\\n", encoding="utf-8"
+            )
+            for source in upstream.glob("*.java"):
+                (vendored / source.name).write_bytes(source.read_bytes())
+
+            prepare.verify_java_bridge_sources(upstream, vendored)
+            (vendored / "SDL.java").write_text(
+                "package com.oagin.q2repro.sdl;\\nclass SDL { int drift; }\\n", encoding="utf-8"
+            )
+            with self.assertRaises(SystemExit):
+                prepare.verify_java_bridge_sources(upstream, vendored)
 
     def test_q2repro_core_archive_is_strict_ustar(self):
         packager = load_packager()
