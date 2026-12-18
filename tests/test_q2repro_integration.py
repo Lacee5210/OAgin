@@ -35,6 +35,8 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
         self.assertIn("com_oagin_q2repro_sdl", prepare)
         self.assertIn("patch_android_sdl_touch_hud", prepare)
+        self.assertIn("relocate_sdl_jni_namespace(sdl_source)", prepare)
+        self.assertNotIn("relocate_sdl_jni_namespace(sdl_source, args.java_destination)", prepare)
         self.assertIn("build_q2repro_targets.py", build)
         self.assertIn("if host_machine.system() != 'android'", prepare)
         self.assertIn("q2reproded", prepare)
