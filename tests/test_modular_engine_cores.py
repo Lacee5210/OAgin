@@ -11,7 +11,7 @@ class ModularEngineCoresTests(unittest.TestCase):
 
     def test_modular_core_regression_methods_are_not_duplicated(self):
         source = self.read("tests/test_modular_engine_cores.py")
-        names = re.findall(r"^    def (test_[A-Za-z0-9_]+)\\(", source, re.MULTILINE)
+        names = re.findall(r"^    def (test_[A-Za-z0-9_]+)\(", source, re.MULTILINE)
         self.assertEqual(len(names), len(set(names)),
                          "Duplicate unittest method names silently override earlier regression tests.")
 
