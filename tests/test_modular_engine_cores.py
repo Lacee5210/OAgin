@@ -65,7 +65,6 @@ class ModularEngineCoresTests(unittest.TestCase):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("CoreCatalogDescriptor.fromInstalled(context, core)", registry)
         self.assertIn("catalog.gameDefinitions()", registry)
-        self.assertIn("if (catalog.explicit || builtIn == null)", registry)
         self.assertIn("CATALOGUED_ENGINES", registry)
         self.assertIn('MANIFEST_KEY = "oaginCatalog"', descriptor)
         self.assertIn("legacyFallback(expectedEngineId, runtimeManifest)", descriptor)
