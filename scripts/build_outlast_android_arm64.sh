@@ -51,11 +51,12 @@ test -s "$ROOT/tools/namespace_sdl_elf.py"
 export RUSTUP_HOME="${RUNNER_TEMP:-/tmp}/oagin-outlast-rustup"
 export CARGO_HOME="${RUNNER_TEMP:-/tmp}/oagin-outlast-cargo"
 export PATH="$CARGO_HOME/bin:$PATH"
-if ! command -v rustup >/dev/null 2>&1; then
+if [[ ! -x "$CARGO_HOME/bin/rustup" || ! -x "$CARGO_HOME/bin/cargo" ]]; then
   mkdir -p "$CARGO_HOME" "$RUSTUP_HOME"
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --no-modify-path
 fi
-command -v rustup >/dev/null 2>&1 || fail "Could not install an isolated Rust toolchain."
+[[ -x "$CARGO_HOME/bin/rustup" && -x "$CARGO_HOME/bin/cargo" ]] || fail "Could not install the isolated Rust toolchain."
+export PATH="$CARGO_HOME/bin:$PATH"
 rustup target add aarch64-linux-android
 export CARGO_NET_GIT_FETCH_WITH_CLI=true
 
