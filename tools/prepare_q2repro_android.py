@@ -201,7 +201,33 @@ endif
     replace_once(path, old_profile, new_profile, "Android default GLES3 profile")
 
 
-def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
+def verify_java_bridge_sources(java_root: pathlib.Path, java_destination: pathlib.Path) -> None:
+    if not java_destination.is_dir():
+        fail(f"vendored Q2REPRO SDL3 Java bridge is missing: {java_destination}")
+    source_files = {
+        path.relative_to(java_root).as_posix(): path.read_bytes()
+        for path in java_root.rglob("*.java") if path.is_file()
+    }
+    destination_files = {
+        path.relative_to(java_destination).as_posix(): path.read_bytes()
+        for path in java_destination.rglob("*.java") if path.is_file()
+    }
+    missing = sorted(set(source_files) - set(destination_files))
+    extra = sorted(set(destination_files) - set(source_files))
+    changed = sorted(
+        name for name in set(source_files) & set(destination_files)
+        if source_files[name] != destination_files[name]
+    )
+    if missing or extra or changed:
+        fail(
+            "vendored SDL3 Java bridge does not match the pinned 3.4.14 source "
+            f"(missing={missing[:8]}, extra={extra[:8]}, changed={changed[:8]})"
+        )
+
+
+def relocate_sdl_jni_namespace(
+    sdl_source: pathlib.Path, java_destination: pathlib.Path | None = None
+) -> int:
     java_root = sdl_source / "android-project/app/src/main/java/org/libsdl/app"
     if not java_root.is_dir() or not (java_root / "SDLActivity.java").is_file():
         fail(f"pinned SDL3 {SDL3_VERSION} Android Java source tree is missing")
@@ -252,6 +278,8 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
     activity = java_root / "SDLActivity.java"
     if "package com.oagin.q2repro.sdl;" not in activity.read_text(encoding="utf-8"):
         fail("SDL3 Android Activity package was not relocated to the Q2REPRO namespace.")
+    if java_destination is not None:
+        verify_java_bridge_sources(java_root, java_destination.resolve())
     return changed + java_changed
 
 
@@ -259,6 +287,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-dir", type=pathlib.Path, required=True)
     parser.add_argument("--sdl-source-dir", type=pathlib.Path, required=True)
+    parser.add_argument("--java-destination", type=pathlib.Path, required=True)
     args = parser.parse_args()
     source = args.source_dir.resolve()
     sdl_source = args.sdl_source_dir.resolve()
@@ -279,7 +308,7 @@ def main() -> int:
     patch_android_gles(source)
     patch_android_sdl_dependency(source)
     patch_android_shared_target(source)
-    changed = relocate_sdl_jni_namespace(sdl_source)
+    changed = relocate_sdl_jni_namespace(sdl_source, args.java_destination)
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
     print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.q2repro.sdl.")
     return 0
