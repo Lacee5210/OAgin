@@ -646,3 +646,6 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The Q2REPRO preparation step now applies the existing idempotent SDL Android patch to both the pinned SDL3 Java source and its vendored Q2REPRO copy, then verifies byte-for-byte parity. The patch also gives the SDL surface explicit match-parent layout parameters, allowing the touch HUD to overlay the render surface.
 - Added a regression covering the SDL3 relative-mouse callback, full-surface layout and source/vendor parity. The isolated Q2REPRO workflow now syntax-compiles the patch helper as well.
 - This is a source-level integration fix; it is not evidence of working gameplay until the updated Java/native build and the target-device input test pass.
+
+
+- Follow-up clean-cache audit: SDL3 source relocation now runs before the OAgin touch-HUD patch without comparing against the already-patched vendored copy. The byte-for-byte source/vendor comparison runs only after both source trees have received the same idempotent patch, so a first build from a pristine SDL3 archive is supported as well as a cached retry.
