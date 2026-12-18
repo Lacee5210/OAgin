@@ -478,7 +478,6 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                 # Yamagi is a Core-only native payload: retain its verified source
                 # fixture for the manifest hash check, but never place its .so in the APK.
                 if engine != 'Yamagi Quake II':
-                    if engine != 'Yamagi Quake II':
                     apk_entries['lib/arm64-v8a/' + library_name] = library_data
                 apk_entries['assets/' + asset_name] = b'altered-asset' if tamper_asset and engine == 'FTEQW' else asset_data
             # The verifier checks the actual Game -> relocated SDLActivity
