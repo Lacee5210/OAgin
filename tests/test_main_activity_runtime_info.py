@@ -25,6 +25,7 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
             "Ioquake3RuntimeAdapter",
             "Dhewm3RuntimeAdapter",
             "YamagiRuntimeAdapter",
+            "Q2ReproRuntimeAdapter",
             "Quake4RuntimeAdapter",
             "Doom3BfgRuntimeAdapter",
         ):

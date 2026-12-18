@@ -730,3 +730,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added `q2repro-runtime` to both the initial exact-commit sparse checkout and the package source-materialization sparse checkout. This ensures `Q2ReproActivity`, the namespaced SDL3 Java host and `Q2ReproCoreLoader` are compiled into the APK.
 - Added a regression assertion that both checkout lists include the module and that settings/app Gradle declarations remain registered.
 - This is an APK source-materialization correction only. The standalone Q2REPRO Core Release is reused; no Q2REPRO native build or any other engine build is selected.
+
+
+## 2026-12-18 — Fix Q2REPRO runtime status caching and update stale Yamagi assertion
+
+- Investigated package workflow [#50382613615](https://github.com/Lacee5210/OAgin/actions/runs/50382613615) for commit f27bb4b. Both sparse-checkout passes completed and the logs confirmed q2repro-runtime was materialized. All 14 Q2REPRO integration tests and all six Q2REPRO Core archive tests passed.
+- The clean-source regression suite executed 497 tests (2 skipped) and found two unrelated UI regressions: renderMods() queried Q2ReproRuntimeAdapter.status() synchronously instead of using the background RuntimeUiStatus cache, and the Yamagi legacy test asserted an obsolete wording fragment that no longer matched the explicit classic-vs-Enhanced compatibility description.
+- Added Q2ReproRuntimeAdapter to inspectRuntimeUiStatus(), switched the Enhanced profile UI to cachedRuntimeStatus(profileEngine), and made the launch action appear only after background readiness verification succeeds. The existing separate Q2REPRO Core and single baseq2/pak0.pak contract are unchanged.
+- Updated the Yamagi compatibility regression to assert the actual explicit catalog wording and separately verify the quake2-enhanced / q2repro catalog registration. This is a test-contract correction; the classic Yamagi profile and three-PAK requirements are unchanged.
+- No native engine source or binary was rebuilt. The APK-only workflow must rerun the complete regression gate, assemble the combined APK, and pass the Core-only asset / 16 KB APK verification before version 0.5.76 is published.

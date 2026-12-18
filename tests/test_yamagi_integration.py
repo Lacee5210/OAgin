@@ -264,5 +264,7 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertIn("launchYamagiProfile", launch)
         self.assertIn("baseq2", launch)
         self.assertIn("pak2.pak", launch)
-        self.assertIn("not Quake II Enhanced", catalog)
+        self.assertIn("is not supported by the classic Yamagi Core.", catalog)
+        self.assertIn('game("quake2-enhanced", "Quake II Enhanced"', catalog)
+        self.assertIn('"q2repro"', catalog)
 

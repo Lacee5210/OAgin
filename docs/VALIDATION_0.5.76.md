@@ -66,3 +66,8 @@ The versioned OAgin 0.5.76 APK package-only workflow is running separately. It r
 ### Q2REPRO sparse-checkout packaging correction
 
 The package workflow performs two sparse-checkout materialization passes: the initial exact-commit checkout and a later source-root materialization step. Both now include `q2repro-runtime`. The app's Gradle settings and dependency already register that module, so omitting the path would make a clean package workspace fail to resolve the project or omit the isolated SDL3 Java host. A regression test asserts that both sparse-checkout lists contain the module. This is Java/manifest source packaging only; no native Q2REPRO or other engine build is run.
+
+
+### UI regression correction after package run #792
+
+Package workflow [#50382613615](https://github.com/Lacee5210/OAgin/actions/runs/50382613615) did materialize q2repro-runtime in both sparse checkouts. The source regression stage then found two test failures: a synchronous Q2REPRO status scan in the Mods UI and a stale Yamagi assertion string. Q2REPRO now uses the same background readiness cache as the other engines; its launch button is shown only when the cached Core readiness check is successful. The Yamagi test now validates the current classic-vs-Enhanced catalogue contract. No native engine is rebuilt.

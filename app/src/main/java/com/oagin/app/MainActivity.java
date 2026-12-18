@@ -936,8 +936,13 @@ public class MainActivity extends Activity {
             }
             profileCard.addView(text("Quake II, The Reckoning and Ground Zero are supported. External mods and multiplayer are disabled in this Android profile.", 10, MUTED, false));
         } else if (profileEngine instanceof Q2ReproRuntimeAdapter) {
-            Q2ReproRuntimeStatus q2Runtime = ((Q2ReproRuntimeAdapter) profileEngine).status();
-            if (q2Runtime.ready) {
+            RuntimeUiStatus q2Runtime = cachedRuntimeStatus(profileEngine);
+            if (q2Runtime == null || !q2Runtime.ready) {
+                profileCard.addView(text("Q2REPRO runtime not ready: "
+                        + (q2Runtime == null ? "Checking runtime in the background." : q2Runtime.summary),
+                        10, ORANGE, false));
+                profileCard.addView(text("Install the separate Q2REPRO Core from CORES. The Enhanced edition needs only baseq2/pak0.pak.", 10, MUTED, false));
+            } else {
                 Button launchGame = button("LAUNCH QUAKE II ENHANCED", true);
                 String launchProfileId = selectedProfileId;
                 String launchGameId = activeGame.id;
@@ -945,11 +950,8 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
                 launchLp.topMargin = dp(8);
                 profileCard.addView(launchGame, launchLp);
-                profileCard.addView(text("Q2REPRO ARM64 Core " + q2Runtime.coreVersion
-                        + " is installed. The original Enhanced baseq2/pak0.pak is staged privately.", 10, GREEN, false));
-            } else {
-                profileCard.addView(text("Q2REPRO runtime not ready: " + q2Runtime.summary(), 10, ORANGE, false));
-                profileCard.addView(text("Install the separate Q2REPRO Core from CORES. The Enhanced edition needs only baseq2/pak0.pak.", 10, MUTED, false));
+                profileCard.addView(text(q2Runtime.summary
+                        + ". The original Enhanced baseq2/pak0.pak is staged privately.", 10, GREEN, false));
             }
             profileCard.addView(text("Quake II Enhanced uses the KEX rerelease game code. Classic Yamagi and its three-PAK contract are kept separate. Android gameplay still requires a device launch test.", 10, MUTED, false));
         } else if (profileEngine instanceof Ioquake3RuntimeAdapter) {
@@ -4142,6 +4144,10 @@ public class MainActivity extends Activity {
         }
         if (engine instanceof YamagiRuntimeAdapter) {
             YamagiRuntimeStatus s = ((YamagiRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
+        if (engine instanceof Q2ReproRuntimeAdapter) {
+            Q2ReproRuntimeStatus s = ((Q2ReproRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
         if (engine instanceof Quake4RuntimeAdapter) {
