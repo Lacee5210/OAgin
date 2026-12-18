@@ -27,5 +27,8 @@ public final class CoreRelease {
     }
 
     public String version() { return Long.toString(buildNumber); }
-    public String displayName() { return engineId.toUpperCase(java.util.Locale.ROOT); }
+    public String displayName() {
+        if ("q2repro".equals(engineId)) return "Quake II Enhanced · Q2REPRO";
+        return engineId.toUpperCase(java.util.Locale.ROOT);
+    }
 }
