@@ -597,3 +597,14 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Updated scripts/download_engine_release_artifact.py to ignore only the two exact, traversal-validated Yamagi license notice paths during native restore. All other unexpected files remain rejected. Added positive and negative regression tests for these two entries.
 - Updated docs/YAMAGI_QUAKE2_ANDROID_RUNTIME.md and docs/ENGINE_CORES.md with the actual replacement archive SHA-256/size, package restore behavior and current device-validation boundary.
 - No native engine was rebuilt; no other engine was rebuilt. The follow-up Python regression and package-only APK runs must pass before publishing/using the diagnostic APK. Quake II Android startup, rendering, audio, input and gameplay remain unverified.
+
+
+## 2026-12-18 — Quake II Enhanced single-PAK diagnosis and Android engine selection
+
+- User confirmed that the device game data is Quake II Enhanced and contains only one base-game PAK. The Enhanced edition stores its content as `rerelease/baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not expected.
+- Verified the upstream Yamagi remaster-asset issue: the classic Yamagi Quake II 8.70 client cannot simply be pointed at the remaster PAK; the documented failure is a missing classic resource (`pics/conchars.pcx`) because the Enhanced release changes assets/game code. Removing the classic app-side PAK requirements alone would only move the failure into the engine.
+- Reviewed the experimental `yquake2/yquake2remaster` fork. Its own README continues to list Quake II rerelease single-player support as unfinished, so it is not selected as the first full-playability target.
+- Reviewed `Paril/q2repro` as a stronger candidate. Its README explicitly targets the KEX Quake II rerelease and full rerelease content/single-player; it uses SDL2 and its QGL function loader includes an OpenGL ES 3.0 path. Reviewed upstream master commit `d9b759715e798cdba37200998607152480231850` (2026-11-18).
+- Q2REPRO has no existing Android target in its reviewed source tree. Its SDL2 Android activity/entrypoint, Android shared-library targets, GLES3 context selection, dependency configuration, Core loader, private data paths and touch/lifecycle bridge still need a dedicated port and ARM64 build.
+- Added `docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md` and documented the compatibility boundary in `docs/ENGINE_CORES.md`. The intended architecture is a separate `q2repro` Core; preserve the already verified classic Yamagi Core and all other engines.
+- No package preflight has been weakened to claim Enhanced support, no commercial game data was modified, and no engine was rebuilt. The Q2REPRO Android build and HONOR device launch remain unimplemented/unverified. The current classic Yamagi Core must not be labelled compatible with Quake II Enhanced.
