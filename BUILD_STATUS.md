@@ -1,3 +1,11 @@
+## 2026-12-18 — Remove the remaining stale Outlast catalogue test assertion
+
+- The PR-head Python regression run `50262108523` reached the full Python suite: 450 tests ran, with one failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
+- The failing test method contained two assertions for the legacy Outlast executable path. The first correctly expected the hardened `addManifestPath(patterns, manifest, "linuxExecutableRelativePath")` helper; a second stale assertion still expected the removed `optionalString(manifest, ...)` call.
+- Removed the duplicate stale assertion. Verified the current PR merge ref `45c0d3d34104bf716ded2c76fe44373b9c3c8ba8` contains only the new helper assertion and no reference to the old call.
+- New Python regression run `50263079919` was created for the corrected source commit `a90fe90ca27b5661347247b9207c082a60691fb5`. At the time of this entry, GitHub Actions had started the job but was still in the self-hosted source-checkout step; Python/JVM results were not yet available.
+- No application or native engine source was changed to address this test-only failure. The 0.5.74 APK remains unpublished pending the Python, Android JVM/Java compile and package verification gates.
+
 ## 2026-12-18 — In-app OAgin APK update support (0.5.74)
 
 - Added a public GitHub Latest Release checker that runs at launcher startup and can also be started manually from Settings.
