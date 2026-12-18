@@ -1,3 +1,10 @@
+## 2026-12-18 — Outlast shell syntax fix and isolated build retry
+
+- Outlast-only workflow run `50254579805` selected exactly one job, `Build outlast (ARM64)`. The full Python regression suite completed with **450 tests passed (2 skipped)**.
+- The first run stopped at the repository-wide `bash -n` check because an apostrophe in the generated CMake `printf` comment terminated its single-quoted string. This was corrected in commit `ca0e081df49e769fe5facfc2f4faecce3b1ae4a2`; no engine source or build dependencies were changed by this correction.
+- A second `engine=outlast` run was triggered by commit `de7d8a07b741a883e0fc7ad3a8561a563ef06b5d` (workflow run `50255047406`). The selector completed successfully and the single Outlast ARM64 job is queued/running on the self-hosted Linux runner.
+- The Android NDK compile, Core archive publication, APK compilation and physical-device smoke test remain pending; no native Core Release is claimed yet.
+
 ## 2026-12-18 — Outlast Linux ARM64 Core integration started (dedicated branch)
 
 - Created branch `feature/outlast-linux-core`; all Outlast changes are isolated from the working `main` branch and existing engine Releases.
