@@ -28,7 +28,7 @@ public final class OAginStorageLayout {
             "Quake/id1", "Quake/hipnotic", "Quake/rogue",
             "Quake II/baseq2", "Quake II/xatrix", "Quake II/rogue",
             "Quake III Arena/baseq3", "Quake III Arena/missionpack",
-            "DOOM 3/base", "DOOM 3/d3xp", "Quake 4/q4base",
+            "DOOM 3/base", "DOOM 3/d3xp", "Quake 4/q4base", "Outlast",
             "Jedi Knight II/GameData/base", "Jedi Academy/GameData/base",
             "OpenArena/baseoa"
     ));
@@ -67,6 +67,7 @@ public final class OAginStorageLayout {
             "  Games/DOOM 3/base/                  pak000.pk4 through pak008.pk4\n" +
             "  Games/DOOM 3/d3xp/                  Resurrection of Evil data\n" +
             "  Games/Quake 4/q4base/               Quake 4 data\n" +
+            "  Games/Outlast/                     GOG Linux installation (Binaries/Linux/OLGame.x86_64, Engine/, OLGame/)\\n" +
             "  Games/Jedi Knight II/GameData/base/ Jedi Outcast assets*.pk3\n" +
             "  Games/Jedi Academy/GameData/base/  Jedi Academy assets*.pk3\n" +
             "  Games/OpenArena/baseoa/            OpenArena data\n\n" +
