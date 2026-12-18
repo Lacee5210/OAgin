@@ -44,6 +44,7 @@ add_library(nfsmw_pc_oagin_plugin SHARED
     "${OAGIN_CORE_PLUGIN_SOURCE}"
     guest_runtime.cpp
     d3d9_bridge.cpp
+    vulkan_driver.cpp
     "${NFS_ROOT}/src/runtime/overrides.c"
     "${NFS_ROOT}/src/runtime/widescreen.c"
     "${NFS_ROOT}/src/runtime/abk_code.c"
@@ -78,7 +79,15 @@ target_compile_options(nfsmw_pc_oagin_plugin PRIVATE
 target_link_libraries(nfsmw_pc_oagin_plugin PRIVATE
     dxvk_android android log vulkan aaudio dl
 )
-target_link_options(nfsmw_pc_oagin_plugin PRIVATE "-Wl,-z,max-page-size=16384")
+target_link_options(nfsmw_pc_oagin_plugin PRIVATE
+    "-Wl,--exclude-libs,libadrenotools.a:liblinkernsbypass.a"
+    "-Wl,-z,max-page-size=16384"
+)
+if(NFS_CUSTOM_DRIVERS)
+    target_link_libraries(nfsmw_pc_oagin_plugin PRIVATE adrenotools)
+    target_compile_definitions(nfsmw_pc_oagin_plugin PRIVATE NFS_CUSTOM_DRIVERS)
+    add_dependencies(nfsmw_pc_oagin_plugin main_hook file_redirect_hook gsl_alloc_hook hook_impl)
+endif()
 if(NFS_GUEST_LTO)
     target_link_options(nfsmw_pc_oagin_plugin PRIVATE
         -flto=thin
