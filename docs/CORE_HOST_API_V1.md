@@ -81,6 +81,7 @@ The generic adapter creates a bounded JSON document and passes it to `create()`.
 - `saveDirectory`: persistent app-private profile save directory.
 - `cacheDirectory`: app-private cache directory.
 - `enabledMods`: ordered array of absolute paths to staged, user-provided add-ons.
+- Optional engine-specific fields may be added without changing the ABI version. The NFS Most Wanted PC plugin requires `networkIdentity`: a 16-character lowercase hexadecimal random identifier generated and persisted by OAgin for this app installation. It is not derived from Android ID, a hardware MAC address or another device identifier.
 
 SAF document URIs, repository credentials and external-storage paths are never passed into native code. OAgin first copies selected files into its own app-private staging directory and validates the manifest's required paths.
 
