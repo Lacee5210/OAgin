@@ -57,7 +57,7 @@ public final class GameCatalog {
                 arr("base/_common.resources"), Collections.emptyList()));
         games.add(game("quake4", "Quake 4", "id Tech 4", "quake4", "Quake 4 retail 1.4.2 data; q4base/pak001.pk4 through pak022.pk4 are required", arr("q4base/pak001.pk4"), Collections.emptyList()));
         games.add(game("outlast", "Outlast", "Unreal Engine 3", "outlast",
-                "Requires the GOG Linux installation with Binaries/Linux/OLGame.x86_64, Engine/ and OLGame/. Windows OLGame.exe is not supported by this Linux runtime.",
+                "Requires the GOG Linux installation with Binaries/Linux/OLGame.x86_64, Engine/ and OLGame/. A Windows-only Binaries/Win32/OLGame.exe or Binaries/Win64/OLGame.exe is not compatible with this Linux runtime.",
                 arr("Binaries/Linux/OLGame.x86_64"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
