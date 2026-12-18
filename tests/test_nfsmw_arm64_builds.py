@@ -129,7 +129,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('"stageDirectories": [', verifier)
         self.assertIn('"Speed.exe"', verifier)
         self.assertIn('"d3dx9_26.dll"', verifier)
-        self.assertIn('"server.dll"', verifier)
+        self.assertIn('"server.cfg"', verifier)
+        self.assertIn('"requiredFiles": ["Speed.exe", "d3dx9_26.dll"]', verifier)
 
     def test_pc_core_input_and_touch_contract_is_separate_from_xbox(self):
         plugin = self.read("core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp")
@@ -138,7 +139,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('constexpr char kEngineId[] = "nfsmw-pc"', plugin)
         self.assertIn('findChildCaseInsensitive(root, "Speed.exe")', plugin)
         self.assertIn('findChildCaseInsensitive(root, "d3dx9_26.dll")', plugin)
-        self.assertIn('findChildCaseInsensitive(root, "server.dll")', plugin)
+        self.assertNotIn('findChildCaseInsensitive(root, "server.dll")', plugin)
         self.assertIn('lowerAscii(it->path().extension().string()) == ".abk"', plugin)
         self.assertIn("instance.padAxes = {event->axis_x, event->axis_y, 0.f, event->axis_z, event->axis_rz, 0.f}", plugin)
         self.assertIn("instance.padAxes[2] = down ? 1.f : 0.f", plugin)
