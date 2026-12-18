@@ -76,7 +76,7 @@ The Yamagi native runtime is distributed separately from the base APK, using the
 - Release tag: `oagin-engine-yamagi-<build-number>`.
 - Archive: `OAgin-ARM64-yamagi-<build-number>.tar.gz` plus its SHA-256 sidecar.
 - Install location: `files/oagin/engine-cores/yamagi/<build-number>/payload/`.
-- The archive contains only the four verified ARM64 libraries, the runtime manifest and the GPL-2.0 / SDL2 license notices. It never contains Quake II game data.
+- The archive contains only the four verified ARM64 libraries, the runtime manifest and the GPL-2.0 / SDL2 license notices. The SDL notice is copied from the top-level `LICENSE.txt` in the same hash-verified, prepared SDL source tree used for the integration. It never contains Quake II game data.
 - `YamagiCoreLoader` validates the active pointer, source and NDK provenance, exact library inventory, AArch64 ELF identity, 16 KB PT_LOAD alignment and SHA-256 values before mapping each library in the isolated `:yamagi` process.
 - The SDL Activity loads the Core by absolute file path. The engine's renderer and game-module search path points to that same installed Core directory.
 - `YamagiRuntimeStatus` reports the adapter ready only when a compatible Core is installed and all payload checks pass. The APK verifier rejects the four Yamagi native library names if any are embedded in `lib/arm64-v8a/`.
