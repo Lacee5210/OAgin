@@ -77,3 +77,8 @@ The focused Python tests cover the source pins, Android hooks, CMake-built SDL3 
 - Only after those tests pass may the Q2REPRO Core be marked playable or published as the latest stable Core.
 
 Until then, the classic Yamagi Core must not be represented as compatible with Quake II Enhanced, and Q2REPRO must remain an unverified development integration.
+
+
+## Android NDK compile fix — bionic directory entry mode mapping
+
+The first full ARM64 Q2REPRO build reached native compilation and compiled 290+ translation units before Clang stopped in `src/unix/system.c`: Android bionic exposes `DT_*` directory-entry constants but does not provide glibc's `DTTOIF()` macro. The Android preparation now supplies a guarded `DTTOIF` compatibility mapping from `DT_REG`, `DT_DIR`, `DT_LNK`, `DT_FIFO`, `DT_SOCK`, `DT_CHR` and `DT_BLK` to their `S_IF*` mode values. The compatibility is compiled only for Android and only when the platform does not already define `DTTOIF`; other host platforms keep their native definition. The exported `SDL_main` entry point also now has an explicit prototype to remove the `-Wmissing-prototypes` warning. A focused regression checks the mapping and patch idempotence. The failed compile is documented in `BUILD_STATUS.md`; the Q2REPRO-only workflow must be rerun before claiming native build success.
