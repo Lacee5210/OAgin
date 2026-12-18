@@ -1,3 +1,10 @@
+## 2026-12-18 — DOOM 3 BFG Core JNI_OnLoad failure isolated; fix committed
+
+- The latest HONOR CRT-NX1 / Android 15 log shows complete 394-file game-data staging and BFG Activity creation, then `System.load(libRBDoom3BFG.so)` fails with `Bad JNI version returned from JNI_OnLoad ...: 0`. The existing Core release `50082097988` is defective.
+- Root cause was confirmed in the pinned upstream SDL2 `SDL_android.c`: its `JNI_OnLoad(JavaVM *, void *)` returned 0. SDL2 is statically linked into the BFG engine library, so Android executes that callback when the Core is loaded.
+- Updated the BFG-only source preparation to replace the invalid return with `JNI_VERSION_1_6`; strengthened the BFG source verifier and added a regression check. This does not alter other engine source trees.
+- **Next gate:** run only the `doom3bfg` ARM64 build on NDK `28.2.13676358`, publish a new immutable BFG Core, then retest installation/loading and gameplay on the physical device. No other engine build is selected. `androidDeviceSmokeTested=false` until menu/render/audio/input are verified.
+
 ## 2026-12-17 — OAgin 0.5.71 Stable Final Release published (Latest) — Core Host API v1
 
 - User requirement: the OAgin APK must have one persistent connection layer so that future engines are discovered from the public Core repository, downloaded and launched without rebuilding the APK for every new motor.
