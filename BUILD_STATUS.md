@@ -525,3 +525,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Generic Godot/O3DE or unrelated id Tech-derived ARM64 builds cannot directly execute UE3 cooked packages and Outlast's UnrealScript/game-specific logic. A real port would require a substantial UE3-compatible runtime and clean-room reimplementation or appropriately licensed full source.
 - **No native Outlast Core build was started or published.** No unrelated/dummy engine was relabelled as Outlast. The Linux Outlast Core and all other engine artefacts were left unchanged.
 - Added [OUTLAST_NO_EXE_OPEN_ENGINE_FEASIBILITY.md](docs/OUTLAST_NO_EXE_OPEN_ENGINE_FEASIBILITY.md) with candidate analysis, source/licensing limitations, architecture requirements and valid next routes.
+
+## 2026-12-18 — GitHub search for the Outlast Linux game executable
+
+- Searched GitHub code and repository metadata for `OLGame.x86_64`, `Binaries/Linux/OLGame.x86_64`, Outlast Linux/GOG, Linux ports and known Android-port forks.
+- The directly relevant [zwaetschge/outlast-android](https://github.com/zwaetschge/outlast-android) source explicitly states that its repository and prebuilt Lazy-JIT APK contain zero copyrighted game files/binaries/assets and require the user's own Linux Outlast installation. Its inspected GitHub Releases contain Android APKs and SHA256 files only, not the Linux game executable or a Linux GOG installer.
+- Checked related Android-port forks/mirrors and their visible repository trees/Releases; no `OLGame.x86_64` payload was found. Exact filename/path code searches returned source references and Mesa application-profile entries, not the game executable.
+- **No provenance-verified Linux Outlast game binary was found on GitHub in this review.** No binary was downloaded, imported, or added to the OAgin Core.
+- Updated [OUTLAST_LINUX_ANDROID_CORE.md](docs/OUTLAST_LINUX_ANDROID_CORE.md) with the search scope and findings.
+- The existing ARM64 Outlast runtime Core remains unchanged and continues to require the user's own legitimate GOG Linux `Binaries/Linux/OLGame.x86_64`, `Engine/` and `OLGame/` data. No engine was rebuilt.
