@@ -101,14 +101,14 @@ strip = '$STRIP'
 nm = '$NM'
 [host_machine]
 system = 'android'
+subsystem = 'android'
+kernel = 'linux'
 cpu_family = 'aarch64'
 cpu = 'armv8-a'
 endian = 'little'
 [properties]
 needs_exe_wrapper = true
 [built-in options]
-c_args = ['-D__ANDROID_API__=$API']
-cpp_args = ['-D__ANDROID_API__=$API']
 c_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384']
 cpp_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384']
 EOF
