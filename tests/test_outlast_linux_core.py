@@ -95,7 +95,7 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("Existing Outlast staging tree is incomplete; re-importing", main)
         self.assertIn('"Binaries/Linux/OLGame.x86_64"', catalog)
         self.assertIn("OutlastGameDataInspector.validateBase(requestedRoot)", plan)
-        self.assertIn('relative.split("/")', plan)
+        self.assertIn('relative.split("/")', inspector)
         self.assertIn('EXECUTABLE = "Binaries/Linux/OLGame.x86_64"', inspector)
         self.assertIn("verifyLinuxX86_64Executable(executable)", inspector)
         self.assertIn("machine != 62", inspector)
