@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public final class CoreGameDirectoryProvisionerTest {
@@ -29,7 +30,18 @@ public final class CoreGameDirectoryProvisionerTest {
     @Test
     public void legacyBfgCoreReceivesItsBaseFolder() throws Exception {
         List<String> paths = CoreGameDirectoryProvisioner.directoryPathsFor("doom3bfg", new JSONObject());
+        assertEquals(1, paths.size());
         assertEquals("DOOM 3 BFG Edition/base", paths.get(0));
+        CoreCatalogDescriptor catalog = CoreCatalogDescriptor.fromRuntimeManifest("doom3bfg", new JSONObject());
+        assertEquals("DOOM 3 BFG Edition/base", catalog.games.get(0).libraryDirectory);
+    }
+
+    @Test
+    public void legacyOpenJkKeepsBothHistoricalGameDirectoriesWithoutManifestHints() throws Exception {
+        List<String> paths = CoreGameDirectoryProvisioner.directoryPathsFor("openjk", new JSONObject());
+        assertTrue(paths.contains("Jedi Knight II/GameData/base"));
+        assertTrue(paths.contains("Jedi Academy/GameData/base"));
+        assertFalse(paths.contains("Openjk"));
     }
 
     @Test
