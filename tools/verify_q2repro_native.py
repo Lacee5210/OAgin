@@ -66,7 +66,7 @@ def verify_one(path: pathlib.Path, readelf: str) -> dict:
     unexpected = sorted(set(needed) - allowed)
     if unexpected:
         raise SystemExit(f"ERROR: {path.name} has unexpected DT_NEEDED libraries: {unexpected}")
-    if "libc++_shared.so" in needed or "libSDL3.so" in needed:
+    if "libc++_shared.so" in needed or any(value.startswith("libSDL3.so") for value in needed):
         raise SystemExit(f"ERROR: {path.name} retains a non-private SDL/C++ SONAME dependency.")
     return {"soname": soname_match.group(1), "needed": needed, "loadAlignments": loads, "size": path.stat().st_size}
 
