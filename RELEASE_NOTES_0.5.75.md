@@ -8,6 +8,7 @@
 - Add bounded validation of the complete user-owned Linux installation before launch: ELF64 x86-64 executable, non-empty `Engine/` and `OLGame/` trees, safe paths, no symbolic links, at most 50,000 files and 8 GiB total.
 - Identify Windows-only `Binaries/Win32/OLGame.exe` and `Binaries/Win64/OLGame.exe` data as incompatible with the Linux Core. Renaming a Windows executable does not convert it to Linux ELF.
 - Add Android JVM and Python regression coverage for platform discrimination, incomplete game-data trees and the isolated Core build path.
+- Include the required Outlast MIT and SDL2 zlib notices in the APK assets.
 
 ## Compatibility and validation
 
