@@ -118,7 +118,7 @@ public final class Q2ReproRuntimeStatus {
         }
         JSONArray required = runtime.optJSONArray("requiredGameFiles");
         if (required == null || required.length() != 1
-                || !"rerelease/baseq2/pak0.pak".equals(required.optString(0, ""))) {
+                || !"baseq2/pak0.pak".equals(required.optString(0, ""))) {
             throw new IOException("Q2REPRO Core does not declare the Enhanced single-PAK contract.");
         }
     }
