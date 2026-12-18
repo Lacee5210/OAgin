@@ -8,17 +8,35 @@ import com.oagin.touchcontrols.OaginTouchControlsView;
 import com.oagin.yamagi.sdl.SDLActivity;
 
 import java.io.File;
+import java.io.IOException;
 
 /** Isolated SDL host for the Yamagi Quake II GLES3 runtime. */
 public final class YamagiActivity extends SDLActivity {
     private OaginTouchControlsView touchControls;
+    private YamagiCoreLoader.LoadedCore engineCore;
+
+    /**
+     * SDLActivity calls this before nativeGetVersion()/SDL_main. Load the
+     * independently installed Core by absolute path instead of APK jniLibs.
+     */
+    @Override public void loadLibraries() {
+        try {
+            engineCore = YamagiCoreLoader.load(getApplicationContext());
+        } catch (IOException error) {
+            throw new IllegalStateException("Yamagi Engine Core could not be loaded: "
+                    + error.getMessage(), error);
+        }
+    }
 
     @Override protected String[] getLibraries() {
         return new String[] {"YQ2S", "ref_gles3", "game", "yquake2"};
     }
 
     @Override protected String getMainSharedObject() {
-        return new File(getApplicationInfo().nativeLibraryDir, "libyquake2.so").getAbsolutePath();
+        if (engineCore == null || engineCore.engineLibrary == null) {
+            throw new IllegalStateException("Yamagi Engine Core was not loaded before SDL_main.");
+        }
+        return engineCore.engineLibrary.getAbsolutePath();
     }
 
     @Override protected String[] getArguments() {
@@ -26,7 +44,8 @@ public final class YamagiActivity extends SDLActivity {
         String[] supplied = getIntent().getStringArrayExtra("com.oagin.yamagi.extra.ARGUMENTS");
         String dataPath = getIntent().getStringExtra("com.oagin.yamagi.extra.DATA_DIRECTORY");
         String userPath = getIntent().getStringExtra("com.oagin.yamagi.extra.USER_DIRECTORY");
-        if (supplied == null || supplied.length > 20 || !isPrivateDirectory(dataPath) || !isPrivateDirectory(userPath)) return new String[0];
+        if (engineCore == null || supplied == null || supplied.length > 20
+                || !isPrivateDirectory(dataPath) || !isPrivateDirectory(userPath)) return new String[0];
         String[] result = new String[supplied.length + 4];
         for (int i = 0; i < supplied.length; i++) {
             String arg = supplied[i];
@@ -34,7 +53,7 @@ public final class YamagiActivity extends SDLActivity {
             result[i] = arg;
         }
         result[supplied.length] = "-oagin-libdir";
-        result[supplied.length + 1] = getApplicationInfo().nativeLibraryDir;
+        result[supplied.length + 1] = engineCore.nativeLibraryDirectory.getAbsolutePath();
         result[supplied.length + 2] = "-oagin-homedir";
         result[supplied.length + 3] = userPath;
         return result;
