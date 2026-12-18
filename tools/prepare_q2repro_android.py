@@ -239,11 +239,20 @@ def relocate_sdl_jni_namespace(sdl_source: pathlib.Path) -> int:
     java_files = sorted(java_root.rglob("*.java"))
     if not java_files:
         fail("SDL3 Android Java sources are missing.")
+    java_changed = 0
     for java_file in java_files:
         java_text = java_file.read_text(encoding="utf-8")
-        if "org.libsdl.app" in java_text or "com.oagin.q2repro.sdl" not in java_text:
+        updated = java_text.replace("org.libsdl.app", "com.oagin.q2repro.sdl")
+        updated = updated.replace("org/libsdl/app", "com/oagin/q2repro/sdl")
+        if updated != java_text:
+            java_file.write_text(updated, encoding="utf-8")
+            java_changed += 1
+        if "org.libsdl.app" in updated or "com.oagin.q2repro.sdl" not in updated:
             fail(f"SDL3 Java package relocation is incomplete: {java_file}")
-    return changed
+    activity = java_root / "SDLActivity.java"
+    if "package com.oagin.q2repro.sdl;" not in activity.read_text(encoding="utf-8"):
+        fail("SDL3 Android Activity package was not relocated to the Q2REPRO namespace.")
+    return changed + java_changed
 
 
 def main() -> int:
