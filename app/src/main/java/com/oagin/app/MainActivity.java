@@ -68,6 +68,8 @@ import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
+import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
+import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeStatus;
 import com.oagin.quake4.Quake4RuntimeSpec;
 import com.oagin.app.engine.xash3d.Xash3dRuntimeStatus;
@@ -173,6 +175,7 @@ public class MainActivity extends Activity {
     private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
+    private boolean outlastLaunchInProgress;
     private StorageRepository storage;
     private ModRepository mods;
     private boolean sharedStorageReady;
@@ -206,6 +209,7 @@ public class MainActivity extends Activity {
         YamagiRuntimeAdapter.initialize(getApplicationContext());
         Quake4RuntimeAdapter.initialize(getApplicationContext());
         Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
+        OutlastRuntimeAdapter.initialize(getApplicationContext());
         // Installed Core Host ABI v1 plugins register without adding Java/Gradle modules to this APK.
         CorePluginRegistry.refresh(getApplicationContext());
         storage = new StorageRepository(this);
@@ -679,6 +683,21 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("Quake 4 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof OutlastRuntimeAdapter) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH GAME", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchOutlastProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("Outlast Linux ARM64 Lazy JIT Core is installed. The original Linux x86-64 GOG game runs from its local folder.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("Outlast runtime not ready: " + (runtimeStatus == null ? "Checking Core status in the background. Open CORES to install it." : runtimeStatus.summary), 10, ORANGE, false));
+            }
+            profileCard.addView(text("Requires Binaries/Linux/OLGame.x86_64, Engine/ and OLGame/. Windows OLGame.exe is not supported. Game files stay on this device and are never included in the Core download.", 10, MUTED, false));
         } else if (profileEngine instanceof Doom3BfgRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
@@ -3464,6 +3483,10 @@ public class MainActivity extends Activity {
             Quake4RuntimeStatus s = ((Quake4RuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
+        if (engine instanceof OutlastRuntimeAdapter) {
+            OutlastRuntimeStatus s = ((OutlastRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
         if (engine instanceof Doom3BfgRuntimeAdapter) {
             Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
@@ -3847,6 +3870,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof Dhewm3RuntimeAdapter) launchDhewm3Profile(game.id, profileId);
         else if (engine instanceof YamagiRuntimeAdapter) launchYamagiProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
+        else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
         else if (engine instanceof CorePluginEngineAdapter) launchCorePluginProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
