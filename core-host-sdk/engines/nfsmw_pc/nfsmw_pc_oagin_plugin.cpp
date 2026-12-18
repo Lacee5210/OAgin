@@ -332,8 +332,10 @@ struct CoreInstance {
 
 bool isGamepadSource(int32_t source) {
     constexpr int32_t kSourceGamepad = 0x00000401;
+    constexpr int32_t kSourceDpad = 0x00000201;
     constexpr int32_t kSourceJoystick = 0x01000010;
     return (source & kSourceGamepad) == kSourceGamepad
+            || (source & kSourceDpad) == kSourceDpad
             || (source & kSourceJoystick) == kSourceJoystick;
 }
 
@@ -347,6 +349,8 @@ bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
         case AKEYCODE_BUTTON_Y: bit = 3; break;
         case AKEYCODE_BUTTON_L1: bit = 4; break;
         case AKEYCODE_BUTTON_R1: bit = 5; break;
+        case AKEYCODE_BUTTON_L2: instance.padAxes[4] = down ? 1.f : 0.f; hasButton = false; break;
+        case AKEYCODE_BUTTON_R2: instance.padAxes[5] = down ? 1.f : 0.f; hasButton = false; break;
         case AKEYCODE_BUTTON_SELECT: bit = 6; break;
         case AKEYCODE_BUTTON_START: bit = 7; break;
         case AKEYCODE_BUTTON_THUMBL: bit = 8; break;
