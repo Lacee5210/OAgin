@@ -1,3 +1,14 @@
+## 2026-12-18 — OAgin 0.5.74 published as the green latest stable release
+
+- PR #24 (dynamic Core catalogue registration, legacy/unknown Core game-folder provisioning and in-app APK updater) was merged to `main` at commit `470162e70f1b1b083668c738169d418461fab292`.
+- Post-merge main-branch Python regression workflow `50269168625` completed successfully, including the complete Python suite, Android JVM unit tests, Java/Kotlin source compilation and shell syntax checks.
+- Verified package workflow `50269168787` completed successfully. It validated twelve previously successful isolated engine build runs, restored their ARM64 artifacts, verified the complete thirteen-engine native matrix and SHA-256 inventories, assembled the combined APK, compiled/verified the Core Host SDK example and passed APK provenance and 16 KB alignment verification.
+- Package mode was selected (`engine=package`). Existing engine-Core artifacts were restored; no native engine rebuild was started.
+- Published stable GitHub Release `v0.5.74` as non-draft, non-prerelease and **latest** on 2026-12-18 at 09:57:22 UTC.
+- Release assets: `OAgin-v0.5.74-Android-ARM64-debug.apk` (216,340,729 bytes; GitHub SHA-256 `2cc5e7451936a9e823b7a221546e77a8a2d3a564ca9906391e46d3cd3d84bb03`) and the matching `.sha256` sidecar. Both assets report `uploaded`.
+- Verified that GitHub's `releases/latest` endpoint now resolves to `v0.5.74`.
+- App package version: versionCode 82 / versionName 0.5.74. This is an application-only update; existing verified Engine Core packages were not rebuilt.
+
 ## 2026-12-18 — Preserve historical Core folders when synthesizing catalogue entries
 
 - The Python suite passed on run `50266967771`; Android JVM testing then completed 163 unit tests with one failure: `CoreGameDirectoryProvisionerTest.legacyBfgCoreReceivesItsBaseFolder`.
