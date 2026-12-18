@@ -142,12 +142,9 @@ public final class Q2ReproRuntimeStatus {
     }
 
     private static JSONObject readJson(File file) throws IOException {
-        if (!file.isFile() || Files.isSymbolicLink(file.toPath()) || file.length() <= 2L * 1024L * 1024L) {
-            // Runtime manifests are small; the lower bound is checked separately below.
-            if (!file.isFile() || Files.isSymbolicLink(file.toPath()) || file.length() <= 0L
-                    || file.length() > 2L * 1024L * 1024L) {
-                throw new IOException("Q2REPRO runtime manifest is missing, unsafe or too large.");
-            }
+        if (!file.isFile() || Files.isSymbolicLink(file.toPath()) || file.length() <= 0L
+                || file.length() > 2L * 1024L * 1024L) {
+            throw new IOException("Q2REPRO runtime manifest is missing, unsafe or too large.");
         }
         try (FileInputStream input = new FileInputStream(file)) {
             byte[] data = new byte[(int) file.length()];
