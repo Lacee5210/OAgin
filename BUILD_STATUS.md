@@ -1,3 +1,11 @@
+## 2026-12-18 — Correct legacy-branch boundary in the Core catalogue regression test
+
+- Python regression run `50263396197` completed 450 tests with a single failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
+- The production registry code correctly adds `catalog.gameDefinitions()` inside the `descriptor == null` legacy-Core branch. The source-contract test incorrectly truncated its extracted branch at the declaration of `EngineAdapter builtIn`, before reaching the catalogue-registration statement.
+- Updated the test to inspect the whole legacy branch through its `continue;` and closing brace, while asserting that the branch does not instantiate `CorePluginEngineAdapter`.
+- Corrected the Python source string's newline escaping and verified the committed test file contains the intended `"continue;\n                }"` delimiter.
+- The regression failure was test-only; no production catalogue or updater behavior was changed for this issue. Android/JVM tests were skipped by the fail-fast workflow until Python passes.
+
 ## 2026-12-18 — Remove the remaining stale Outlast catalogue test assertion
 
 - The PR-head Python regression run `50262108523` reached the full Python suite: 450 tests ran, with one failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
