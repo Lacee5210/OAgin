@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Build exactly the pinned Q2REPRO Android ARM64 runtime. No other engine is touched.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UPSTREAM="https://github.com/Paril/q2repro.git"
+UPSTREAM_COMMIT="d9b759715e798cdba37200998607152480231850"
+RERELEASE_GAME_COMMIT="e4e233a5f38bd0a7c2c143916723386051241091"
+Q2PROTO_COMMIT="17cdce41baa1032dee9e79cfe2f110a90f7b13e8"
+SDL3_VERSION="3.4.14"
+SDL3_SHA256="30d4aa2b3037718142b32dffd4e72f917ebb6cc5227150e7bb9c45efb2153aeb"
+NDK_VERSION="28.2.13676358"
+API="29"
+ABI="arm64-v8a"
+JOBS="${OAGIN_BUILD_JOBS:-4}"
+RUN_KEY="${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
+CACHE="$ROOT/.cache/q2repro-$UPSTREAM_COMMIT"
+WORK="$ROOT/.build/q2repro-android-arm64-$RUN_KEY"
+SOURCE="$CACHE"
+BUILD="$WORK/build"
+STAGE="$WORK/native-stage"
+
+fail() { echo "ERROR: $*" >&2; exit 2; }
+for tool in git python3 curl tar sha256sum patchelf; do
+  command -v "$tool" >/dev/null 2>&1 || fail "Required host tool missing: $tool"
+done
+
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+[[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT or ANDROID_HOME must point to an Android SDK."
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$SDK/ndk/$NDK_VERSION}}"
+[[ -f "$NDK/source.properties" ]] || fail "Pinned Android NDK $NDK_VERSION is missing."
+ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
+[[ "$ACTUAL_NDK" == "$NDK_VERSION" ]] || fail "Expected NDK $NDK_VERSION, found $ACTUAL_NDK."
+[[ -f "$SDK/platforms/android-$API/android.jar" ]] || fail "Android SDK Platform $API is not installed."
+
+# Q2REPRO's reviewed source requires Meson 1.10.0 or newer.
+python3 -m pip install --user --disable-pip-version-check "meson>=1.10.0,<2"
+export PATH="$HOME/.local/bin:$PATH"
+python3 -m mesonbuild.mesonmain --version
+
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || fail "Pinned NDK host tools are unavailable."
+BIN="$OAGIN_NDK_BIN"
+CC="$BIN/aarch64-linux-android${API}-clang$OAGIN_NDK_EXE_SUFFIX"
+CXX="$BIN/aarch64-linux-android${API}-clang++$OAGIN_NDK_EXE_SUFFIX"
+AR="$BIN/llvm-ar$OAGIN_NDK_EXE_SUFFIX"
+STRIP="$BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
+NM="$BIN/llvm-nm$OAGIN_NDK_EXE_SUFFIX"
+READELF="$BIN/llvm-readelf$OAGIN_NDK_EXE_SUFFIX"
+CXX_RUNTIME="$OAGIN_NDK_CXX_RUNTIME"
+for path in "$CC" "$CXX" "$AR" "$STRIP" "$NM" "$READELF" "$CXX_RUNTIME"; do
+  [[ -e "$path" ]] || fail "Required NDK tool/runtime is missing: $path"
+done
+
+mkdir -p "$(dirname "$CACHE")" "$WORK" "$STAGE"
+if [[ ! -d "$SOURCE/.git" ]]; then
+  git clone --filter=blob:none --recurse-submodules "$UPSTREAM" "$SOURCE"
+fi
+git -C "$SOURCE" fetch origin "$UPSTREAM_COMMIT"
+git -C "$SOURCE" checkout --force --detach "$UPSTREAM_COMMIT"
+git -C "$SOURCE" submodule sync --recursive
+git -C "$SOURCE" submodule update --init --recursive
+[[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Q2REPRO commit pin mismatch."
+[[ "$(git -C "$SOURCE" rev-parse HEAD:subprojects/rerelease-game)" == "$RERELEASE_GAME_COMMIT" ]] || fail "Rerelease game submodule pin mismatch."
+[[ "$(git -C "$SOURCE" rev-parse HEAD:q2proto)" == "$Q2PROTO_COMMIT" ]] || fail "q2proto submodule pin mismatch."
+git -C "$SOURCE" submodule status --recursive
+
+# Meson downloads the exact SDL3 3.4.14 source archive from q2repro's pinned wrap.
+python3 -m mesonbuild.mesonmain subprojects download sdl3 --sourcedir "$SOURCE"
+SDL_SOURCE="$SOURCE/subprojects/SDL3-$SDL3_VERSION"
+[[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
+printf '%s  %s\n' "$SDL3_SHA256" "$SOURCE/subprojects/packagecache/SDL3-$SDL3_VERSION.tar.gz" | sha256sum --check --strict
+
+python3 "$ROOT/tools/prepare_q2repro_android.py" \
+  --source-dir "$SOURCE" \
+  --sdl-source-dir "$SDL_SOURCE"
+
+# Android cross file: NDK clang targets API 29; all shared objects use 16 KB ELF segments.
+CROSS="$WORK/android-arm64.ini"
+cat > "$CROSS" <<EOF
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = '$AR'
+strip = '$STRIP'
+nm = '$NM'
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'armv8-a'
+endian = 'little'
+[properties]
+needs_exe_wrapper = true
+[built-in options]
+c_args = ['-D__ANDROID_API__=$API']
+cpp_args = ['-D__ANDROID_API__=$API']
+c_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384']
+cpp_link_args = ['-Wl,-z,max-page-size=16384', '-Wl,-z,common-page-size=16384']
+EOF
+
+rm -rf "$BUILD" "$STAGE"
+mkdir -p "$STAGE"
+python3 -m mesonbuild.mesonmain setup "$BUILD" "$SOURCE" \
+  --cross-file "$CROSS" \
+  --buildtype=release \
+  --wrap-mode=forcefallback \
+  -Ddefault_library=static \
+  -Dsdl3=enabled \
+  -Dsdl3:default_library=shared \
+  -Dzlib=enabled \
+  -Dlibpng=enabled \
+  -Dlibjpeg=enabled \
+  -Dlibcurl=disabled \
+  -Davcodec=disabled \
+  -Dopenal=disabled \
+  -Dsoftware-sound=enabled \
+  -Dopengl-es1=true \
+  -Dx11=disabled \
+  -Dwayland=disabled \
+  -Dsystem-console=false \
+  -Dsystem-wide=false \
+  -Dclient-ui=true \
+  -Dclient-gtv=false \
+  -Danticheat-server=false \
+  -Dmvd-client=false \
+  -Dmvd-server=false \
+  -Dmd3=true \
+  -Dmd5=true \
+  -Dsave-games=true \
+  -Dtests=false \
+  -Ddebug=false \
+  -Dzlib:force-sse2=false \
+  -Dwrap_mode=forcefallback
+
+# Only the Android client and the upstream rerelease game DLL are compiled.
+python3 -m mesonbuild.mesonmain compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
+
+find_one() {
+  local name="$1"; shift
+  local candidate=""
+  for root in "$@"; do
+    candidate="$(find "$root" -type f -name "$name" -print -quit 2>/dev/null || true)"
+    [[ -n "$candidate" ]] && break
+  done
+  [[ -n "$candidate" ]] || fail "Build did not produce required output: $name"
+  printf '%s\n' "$candidate"
+}
+
+Q2REPRO_SO="$(find_one libq2repro.so "$BUILD")"
+SDL3_SO="$(find_one 'libSDL3.so*' "$BUILD")"
+GAME_SO="$(find_one game_arm64.so "$BUILD")"
+
+cp -f "$Q2REPRO_SO" "$STAGE/libq2repro.so"
+cp -f "$SDL3_SO" "$STAGE/libOQ2SDL3.so"
+cp -f "$GAME_SO" "$STAGE/libOQ2Game.so"
+cp -f "$CXX_RUNTIME" "$STAGE/libOQ2Cxx.so"
+
+# Give the Core its own SDL/C++ SONAMEs. The app's other engines can keep their
+# independently pinned runtimes without a process-wide SONAME collision.
+patchelf --set-soname libOQ2SDL3.so "$STAGE/libOQ2SDL3.so"
+patchelf --set-soname libOQ2Cxx.so "$STAGE/libOQ2Cxx.so"
+patchelf --set-soname libq2repro.so "$STAGE/libq2repro.so"
+patchelf --set-soname libOQ2Game.so "$STAGE/libOQ2Game.so"
+for so in "$STAGE"/*.so; do
+  if patchelf --print-needed "$so" | grep -Fxq 'libSDL3.so'; then
+    patchelf --replace-needed libSDL3.so libOQ2SDL3.so "$so"
+  fi
+  if patchelf --print-needed "$so" | grep -Fxq 'libc++_shared.so'; then
+    patchelf --replace-needed libc++_shared.so libOQ2Cxx.so "$so"
+  fi
+  "$STRIP" --strip-unneeded "$so"
+done
+
+python3 "$ROOT/tools/verify_q2repro_native.py" \
+  --library-dir "$STAGE" \
+  --readelf "$READELF" \
+  --nm "$NM" \
+  --report "$WORK/native-verification.json"
+
+echo "PASS: Q2REPRO Android ARM64 native build completed in isolation."
+echo "Source: $UPSTREAM_COMMIT"
+echo "SDL3: $SDL3_VERSION ($SDL3_SHA256)"
+echo "NDK: $NDK_VERSION / API $API / $ABI"
+echo "Verified native output: $STAGE"
