@@ -51,23 +51,21 @@ def read_manifest(path: Path) -> dict:
     return value
 
 
-def extract_sdl_license(destination: Path) -> None:
+def extract_sdl_license(source_dir: Path, destination: Path) -> None:
     if not SDL_ARCHIVE.is_file() or sha256_file(SDL_ARCHIVE) != SDL_SOURCE_SHA256:
         fail("Pinned SDL 2.32.10 source archive is missing or has a SHA-256 mismatch.")
-    with tarfile.open(SDL_ARCHIVE, "r:gz") as archive:
-        members = [member for member in archive.getmembers()
-                   if PurePosixPath(member.name).name == "LICENSE.txt" and member.isfile()]
-        if len(members) != 1:
-            fail("Pinned SDL 2.32.10 archive must contain exactly one LICENSE.txt.")
-        source = archive.extractfile(members[0])
-        if source is None:
-            fail("Could not read the pinned SDL 2.32.10 license.")
-        payload = source.read(1024 * 1024 + 1)
+    source_root = source_dir.resolve()
+    license_path = source_root / "LICENSE.txt"
+    if not license_path.is_file() or license_path.is_symlink():
+        fail("Pinned SDL 2.32.10 source tree has no regular top-level LICENSE.txt.")
+    if not (source_root / "CMakeLists.txt").is_file() or not (source_root / "include/SDL.h").is_file():
+        fail("SDL license source directory is not the prepared 2.32.10 source tree.")
+    payload = license_path.read_bytes()
     if not payload or len(payload) > 1024 * 1024:
         fail("SDL 2.32.10 license is empty or unexpectedly large.")
     text = payload.decode("utf-8", errors="replace")
-    if "zlib" not in text.lower():
-        fail("SDL 2.32.10 license does not contain the expected zlib notice.")
+    if "zlib" not in text.lower() or "Simple DirectMedia Layer" not in text:
+        fail("SDL 2.32.10 LICENSE.txt does not contain the expected SDL zlib notice.")
     destination.write_bytes(payload)
 
 
@@ -126,6 +124,8 @@ def main() -> int:
     parser.add_argument("--source-build-run", type=int, required=True,
                         help="GitHub Actions run ID that produced the already verified native libraries")
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--sdl-source-dir", type=Path, required=True,
+                        help="prepared, hash-verified SDL 2.32.10 source tree")
     parser.add_argument("--llvm-nm", default="llvm-nm")
     args = parser.parse_args()
     if args.build_number <= 0 or args.source_build_run <= 0:
@@ -167,7 +167,7 @@ def main() -> int:
     license_dir = ROOT / LICENSE_RELATIVE
     license_dir.mkdir(parents=True, exist_ok=True)
     (license_dir / "YAMAGI-LICENSE").write_text(yamagi_license, encoding="utf-8")
-    extract_sdl_license(license_dir / "SDL2-LICENSE.txt")
+    extract_sdl_license(args.sdl_source_dir, license_dir / "SDL2-LICENSE.txt")
 
     archive_name = f"OAgin-ARM64-yamagi-{args.build_number}.tar.gz"
     archive_path = args.output_dir / archive_name
