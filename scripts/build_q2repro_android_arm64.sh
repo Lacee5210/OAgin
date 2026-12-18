@@ -241,6 +241,7 @@ OUTPUT="$WORK/core-release"
 python3 "$ROOT/scripts/package_q2repro_core.py" \
   --native-dir "$STAGE" \
   --upstream-dir "$SOURCE" \
+  --sdl-source-dir "$SDL_SOURCE" \
   --build-number "$BUILD_NUMBER" \
   --output-dir "$OUTPUT"
 
