@@ -225,6 +225,30 @@ def verify_java_bridge_sources(java_root: pathlib.Path, java_destination: pathli
         )
 
 
+def patch_android_sdl_touch_hud(
+    java_root: pathlib.Path, java_destination: pathlib.Path
+) -> None:
+    """Patch both SDL3 bridge copies to synchronize the FPS HUD with mouse mode."""
+    patch_script = pathlib.Path(__file__).with_name("patch_sdl_android_activity.py").resolve()
+    if not patch_script.is_file():
+        fail(f"OAgin SDL touch-HUD patcher is missing: {patch_script}")
+    activities = (
+        java_root.resolve() / "SDLActivity.java",
+        java_destination.resolve() / "SDLActivity.java",
+    )
+    for activity in activities:
+        result = subprocess.run(
+            [sys.executable, str(patch_script), "--activity", str(activity)],
+            check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        if result.returncode:
+            fail(
+                f"SDL3 touch-HUD integration failed for {activity}: "
+                f"{result.stdout.strip()} {result.stderr.strip()}"
+            )
+    verify_java_bridge_sources(java_root.resolve(), java_destination.resolve())
+
+
 def _exclude_meson_target_for_android(
     path: pathlib.Path, marker: str, label: str
 ) -> None:
@@ -351,7 +375,10 @@ def main() -> int:
     patch_android_shared_target(source)
     patch_android_default_targets(source)
     changed = relocate_sdl_jni_namespace(sdl_source, args.java_destination)
+    java_root = sdl_source / "android-project/app/src/main/java/org/libsdl/app"
+    patch_android_sdl_touch_hud(java_root, args.java_destination.resolve())
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
+    print("PASS: SDL3 relative-mouse lifecycle is connected to OAgin's menu/gameplay touch HUD.")
     print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.q2repro.sdl.")
     return 0
 
