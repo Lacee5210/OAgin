@@ -67,7 +67,7 @@ public final class Q2ReproRuntimeAdapter implements EngineAdapter {
             requireInside(base, pak0, "Enhanced pak0.pak");
             if (!base.isDirectory() || !pak0.isFile() || Files.isSymbolicLink(pak0.toPath())
                     || pak0.length() <= 0L) {
-                throw new IOException("Quake II Enhanced requires the original rerelease/baseq2/pak0.pak file.");
+                throw new IOException("Quake II Enhanced requires the original baseq2/pak0.pak file.");
             }
             File suppliedPrimary = request.primaryDataFile == null ? null : request.primaryDataFile.getCanonicalFile();
             if (suppliedPrimary == null || !pak0.equals(suppliedPrimary)) {
