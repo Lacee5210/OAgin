@@ -261,6 +261,15 @@ public final class YamagiRuntimeStatus {
             }
         }
         if (!expectedNames.isEmpty()) errors.add("Yamagi Core is missing native libraries: " + expectedNames);
+        if (loadOrder.size() == YamagiRuntimeSpec.REQUIRED_NATIVE_LIBRARIES.size()
+                && loadOrder.containsAll(YamagiRuntimeSpec.REQUIRED_NATIVE_LIBRARIES)) {
+            // Preserve the order used by the upstream Android host. Generic ELF dependency
+            // ordering is insufficient for the renderer/game plugin lookup contract.
+            loadOrder.clear();
+            loadOrder.addAll(YamagiRuntimeSpec.REQUIRED_NATIVE_LOAD_ORDER);
+        } else {
+            loadOrder.clear();
+        }
         return commonDirectory == null ? "" : commonDirectory.getAbsolutePath();
     }
 
