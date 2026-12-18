@@ -267,6 +267,28 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: DOOM 3 BFG Activity/JNI/SDL host classes are present in the OAgin namespace; no stale Q3E DEX classes detected.")
 
 
+def verify_yamagi_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    activity = "Lcom/oagin/yamagi/YamagiActivity;"
+    sdl_activity = "Lcom/oagin/yamagi/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking Yamagi: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking Yamagi: {descriptor}")
+            all_classes[descriptor] = superclass
+    if activity not in all_classes or sdl_activity not in all_classes:
+        fail("APK is missing the Yamagi Activity or its namespaced SDL2 Java host.")
+    if all_classes[activity] != sdl_activity:
+        fail("YamagiActivity does not directly extend the isolated Yamagi SDLActivity.")
+    if all_classes[sdl_activity] != "Landroid/app/Activity;":
+        fail("Yamagi SDLActivity does not directly extend android.app.Activity.")
+    print("PASS: Yamagi Java/SDL Activity host remains in the APK while native engine libraries are Core-only.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
@@ -440,16 +462,21 @@ def main() -> int:
             for library in YAMAGI_CORE_ONLY_LIBRARIES
             if "lib/arm64-v8a/" + library in names
         )
-        if forbidden_yamagi_native:
+        forbidden_yamagi_payload = sorted(
+            name for name in names
+            if name in forbidden_yamagi_native or name.startswith("assets/yamagi/")
+        )
+        if forbidden_yamagi_payload:
             fail(
-                "Yamagi Quake II native binaries must be supplied by the independently installed Core, not the APK: "
-                + ", ".join(forbidden_yamagi_native)
+                "Yamagi native libraries and provenance manifest must be supplied by the Engine Core, not the APK: "
+                + ", ".join(forbidden_yamagi_payload[:20])
             )
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
+        verify_yamagi_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
         if args.require_doom3bfg or "DOOM 3 BFG (native bundle only)" in manifests:
