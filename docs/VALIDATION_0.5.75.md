@@ -26,13 +26,13 @@ This application update integrates the existing, separately published Outlast Li
 
 ## Automated validation
 
-The following checks are pending until the clean integration pull request completes:
+The clean mainline-based integration is tracked in [PR #25](https://github.com/Lacee5210/OAgin/pull/25).
 
-- Full Python regression suite, including Outlast Core source-contract and platform-mismatch tests.
-- Android JVM unit tests for Windows/Linux marker discrimination and full/partial game-data layouts.
-- Android Java/Kotlin source compilation.
-- Shell syntax checks for the isolated build scripts.
-- Package-only ARM64 APK workflow using the twelve previously verified engine artifacts.
+- First PR regression run [50274583028](https://github.com/Lacee5210/OAgin/actions/runs/50274583028) executed 462 Python tests: 460 passed and two failed because earlier tests hard-coded the previous app release version (0.5.74 / versionCode 82). The application was intentionally bumped to 0.5.75 / versionCode 83, so these stale version assertions were updated in `tests/test_public_oagin_storage.py` and `tests/test_quake4_integration.py`.
+- No Outlast-specific source-contract or platform-mismatch test failed in that run.
+- Android JVM unit tests, Java/Kotlin source compilation and shell syntax checks were skipped by CI because the Python regression gate stopped on the two legacy version assertions.
+- A fresh regression run is required against the updated PR head before package assembly.
+- The package-only ARM64 APK workflow must then reuse the twelve previously verified engine artifacts. It must not compile any native engine.
 
 The native Outlast workflow #188 and the earlier Outlast source validation run #50256613451 passed, but the latter predates the clean 0.5.74-based integration and the new bounded game-data tests.
 
