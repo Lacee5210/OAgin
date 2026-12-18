@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotently add the OAgin Core Host ABI v1 target to the pinned PC port."""
+"""Idempotently adapt the pinned PC runtime to OAgin Core Host ABI v1."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,132 @@ import tempfile
 from pathlib import Path
 
 MARKER = "# OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN"
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    """Apply one exact source transformation, accepting its already-patched form."""
+    old_count = source.count(old)
+    new_count = source.count(new)
+    if old_count == 0 and new_count == 1:
+        return source
+    if old_count != 1 or new_count:
+        raise SystemExit(
+            "Pinned PC source contract changed at " + label
+            + "; expected one unpatched occurrence (found " + str(old_count)
+            + ") and no patched occurrence (found " + str(new_count) + ")."
+        )
+    return source.replace(old, new, 1)
+
+
+def atomic_write(path: Path, content: str) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as output:
+            output.write(content)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def patch_runtime_sources(source_root: Path) -> bool:
+    """Keep PC user saves and registry outside the per-launch game staging folder."""
+    files = source_root / "guest_files.inc"
+    kernel = source_root / "guest_kernel.inc"
+    header = source_root / "guest_runtime.h"
+    runtime = source_root / "guest_runtime.cpp"
+    for path in (files, kernel, header, runtime):
+        if not path.is_file():
+            raise SystemExit("Pinned PC runtime source is missing: " + str(path))
+
+    files_source = files.read_text(encoding="utf-8")
+    original_files = files_source
+    files_source = replace_once(
+        files_source,
+        r'std::string guestWorkingDirectory="C:\\nfsmw";',
+        r'std::string guestWorkingDirectory="C:\\nfsmw";' + "\nstd::string hostSaveRoot;",
+        "guest_files.inc working directory globals",
+    )
+    files_source = replace_once(
+        files_source,
+        "    auto result=std::filesystem::path(hostGameRoot);",
+        """    bool persistentProfilePath = false;
+    if (!relative.empty()) {
+        const auto first = relative.begin();
+        const std::string top = lower(first->string());
+        persistentProfilePath = top == "appdata" || top == "documents";
+    }
+    if (persistentProfilePath && hostSaveRoot.empty())
+        throw GuestStop("Persistent Windows profile storage is not configured by OAgin.");
+    const std::filesystem::path baseRoot = persistentProfilePath
+        ? std::filesystem::path(hostSaveRoot) : std::filesystem::path(hostGameRoot);
+    auto result=baseRoot;""",
+        "guest_files.inc persistent profile path selection",
+    )
+    files_source = replace_once(
+        files_source,
+        "    auto root=std::filesystem::weakly_canonical(hostGameRoot);auto resolved=std::filesystem::weakly_canonical(result);",
+        "    auto root=std::filesystem::weakly_canonical(baseRoot);auto resolved=std::filesystem::weakly_canonical(result);",
+        "guest_files.inc profile path containment",
+    )
+    if files_source != original_files:
+        atomic_write(files, files_source)
+
+    kernel_source = kernel.read_text(encoding="utf-8")
+    kernel_source = replace_once(
+        kernel_source,
+        'std::string registryFile(){return hostGameRoot+"/android_registry.dat";}',
+        """std::string registryFile(){
+    if(hostSaveRoot.empty())throw GuestStop("Persistent Windows registry storage is not configured by OAgin.");
+    return (std::filesystem::path(hostSaveRoot)/"android_registry.dat").string();
+}""",
+        "guest_kernel.inc registry persistence path",
+    )
+    if kernel_source != kernel.read_text(encoding="utf-8"):
+        atomic_write(kernel, kernel_source)
+
+    header_source = header.read_text(encoding="utf-8")
+    header_source = replace_once(
+        header_source,
+        "void setGuestNetworkIdentity(uint64_t identity);",
+        "void setGuestNetworkIdentity(uint64_t identity);\n"
+        "void setGuestSaveDirectory(const std::string& directory);",
+        "guest_runtime.h save-directory API",
+    )
+    if header_source != header.read_text(encoding="utf-8"):
+        atomic_write(header, header_source)
+
+    runtime_source = runtime.read_text(encoding="utf-8")
+    runtime_source = replace_once(
+        runtime_source,
+        """void setGuestNetworkIdentity(uint64_t identity){
+    std::lock_guard<MachineMutex> lock(machine);if(memory)return;
+    for(unsigned i=0;i<6;++i)guestNetworkMac[i]=uint8_t(identity>>(8*i));
+    guestNetworkMac[0]=(guestNetworkMac[0]&0xfcu)|2u; // locally administered, unicast
+}""",
+        """void setGuestNetworkIdentity(uint64_t identity){
+    std::lock_guard<MachineMutex> lock(machine);if(memory)return;
+    for(unsigned i=0;i<6;++i)guestNetworkMac[i]=uint8_t(identity>>(8*i));
+    guestNetworkMac[0]=(guestNetworkMac[0]&0xfcu)|2u; // locally administered, unicast
+}
+void setGuestSaveDirectory(const std::string& directory){
+    std::lock_guard<MachineMutex> lock(machine);
+    if(memory)throw std::runtime_error("Cannot change the persistent save directory after guest startup.");
+    if(directory.empty())throw std::runtime_error("OAgin persistent save directory is empty.");
+    std::error_code error;
+    const auto canonical=std::filesystem::canonical(directory,error);
+    if(error||!std::filesystem::is_directory(canonical,error)||error)
+        throw std::runtime_error("OAgin persistent save directory is unavailable.");
+    if(::access(canonical.c_str(),W_OK)!=0)
+        throw std::runtime_error("OAgin persistent save directory is not writable.");
+    hostSaveRoot=canonical.string();
+}""",
+        "guest_runtime.cpp save-directory setter",
+    )
+    if runtime_source != runtime.read_text(encoding="utf-8"):
+        atomic_write(runtime, runtime_source)
+
+    return True
 
 
 def patch(cmake_path: Path) -> bool:
@@ -30,7 +156,7 @@ def patch(cmake_path: Path) -> bool:
         return False
 
     block = r'''
-
+    
 # OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN
 # Keep the upstream NativeActivity launcher target intact for upstream builds.
 # OAgin instead loads this separate shared object through CorePluginActivity.
@@ -100,15 +226,7 @@ if(NFS_GUEST_LTO)
 endif()
 '''
     updated = source.rstrip() + "\n" + block
-    cmake_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=cmake_path.name + ".", dir=str(cmake_path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as output:
-            output.write(updated)
-        os.replace(temporary, cmake_path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    atomic_write(cmake_path, updated)
     return True
 
 
@@ -119,7 +237,9 @@ def main() -> None:
     if not args.cmake.is_file():
         raise SystemExit("PC port CMakeLists.txt does not exist: " + str(args.cmake))
     changed = patch(args.cmake)
+    runtime_changed = patch_runtime_sources(args.cmake.parent)
     print("PASS: OAgin PC Core Host target " + ("added." if changed else "already present (idempotent)."))
+    print("PASS: persistent game saves and registry " + ("patched." if runtime_changed else "already patched."))
 
 
 if __name__ == "__main__":
