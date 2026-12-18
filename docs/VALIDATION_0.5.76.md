@@ -50,3 +50,14 @@ The versioned OAgin 0.5.76 APK package-only workflow is running separately. It r
 - versionCode: 84
 - versionName: 0.5.76
 - App update only; no native engine rebuild.
+
+
+## Quake II Enhanced / Q2REPRO APK integration — 2026-12-18
+
+- Integrated the dedicated Q2REPRO Android runtime into stable application source commit b0bf3b5f1ddc66839c29a45d8d9749228cd99fdd, with the APK-only Yamagi asset-boundary correction following in commit 0f4475461f23416f3597ff129c368ee6cc318070.
+- App version remains 0.5.76 / versionCode 84, matching the next application release after stable v0.5.75.
+- The APK contains the Q2REPRO SDL3 3.4.14 Java bridge, isolated :q2repro Activity/process, native Core loader, OAgin launch adapter, readiness checks and the quake2-enhanced game profile. The four native Q2REPRO libraries remain in the standalone Engine Core Release, not in the base APK.
+- Public Core Release: [oagin-engine-q2repro-50375427361](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-50375427361). The app's Core Store can discover this prerelease from the public Releases API without a GitHub token. The Core requires only the user's original baseq2/pak0.pak.
+- The package-only workflow reuses the existing twelve verified ARM64 engine releases. No native engine build is selected for this application update.
+- The first post-integration package attempt [#50380754283](https://github.com/Lacee5210/OAgin/actions/runs/50380754283) was cancelled by the subsequent APK packaging correction. The next package run is [#50381033443](https://github.com/Lacee5210/OAgin/actions/runs/50381033443); Python regression run [#50381033403](https://github.com/Lacee5210/OAgin/actions/runs/50381033403) is queued. Update this section with the final APK SHA-256, byte size and stable Release URL only after those checks pass.
+- Physical-device installation of the updated APK, Q2REPRO Core download/activation, game launch, GLES3, audio, touch/controller input, pause/resume and save/load have not yet been verified.
