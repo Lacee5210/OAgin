@@ -300,6 +300,25 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
             for name in license_names:
                 self.assertFalse((root / name).exists())
 
+    def test_extract_yamagi_release_does_not_ignore_link_typed_license_notice(self) -> None:
+        import io
+        import tarfile
+        import tempfile
+
+        native_dir = ENGINES["yamagi"][0]
+        manifest_name = ENGINES["yamagi"][1]
+        notice_name = "yamagi-runtime/src/main/assets/yamagi/licenses/SDL2-LICENSE.txt"
+        archive_bytes = io.BytesIO()
+        with tarfile.open(fileobj=archive_bytes, mode="w:gz") as archive:
+            link = tarfile.TarInfo(notice_name)
+            link.type = tarfile.LNKTYPE
+            link.linkname = "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json"
+            archive.addfile(link)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(SystemExit):
+                extract_tar(archive_bytes.getvalue(), pathlib.Path(temporary), native_dir, manifest_name)
+
     def test_extract_yamagi_release_still_rejects_unexpected_license_or_asset_files(self) -> None:
         import io
         import tarfile
