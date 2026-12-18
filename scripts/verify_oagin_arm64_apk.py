@@ -453,7 +453,7 @@ def main() -> int:
         forbidden_yamagi_payload = sorted(
             name for name in names
             if name in forbidden_yamagi_native
-            or name == "assets/yamagi/oagin-yamagi-runtime.json"
+            or name.startswith("assets/yamagi/")
         )
         if forbidden_yamagi_payload:
             fail(
