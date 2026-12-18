@@ -502,7 +502,9 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
         std::lock_guard<std::mutex> lock(instance.inputMutex);
         // ABI v1 forwards X/Y and Z/RZ (left/right sticks). Trigger axes are
         // not part of the v1 input struct, so digital L2/R2 continue through keys.
-        instance.padAxes = {event->axis_x, event->axis_y, 0.f, event->axis_z, event->axis_rz, 0.f};
+        instance.padAxes = {event->axis_x, event->axis_y,
+                (instance.padL2Down ? 1.f : 0.f) - (instance.padR2Down ? 1.f : 0.f),
+                event->axis_z, event->axis_rz, 0.f};
         instance.padHatX = event->hat_x < -0.5f ? -1 : event->hat_x > 0.5f ? 1 : 0;
         instance.padHatY = event->hat_y < -0.5f ? -1 : event->hat_y > 0.5f ? 1 : 0;
         instance.padConnected = true;
