@@ -143,6 +143,8 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("binaries/win32/olgame.exe", compatibility)
         self.assertIn("binaries/win64/olgame.exe", compatibility)
         self.assertIn("hasWindowsOutlastExecutable()", main)
+        self.assertIn("Windows game files detected; incompatible with the Linux ARM64 Core", main)
+        self.assertIn("this installation contains the Windows OLGame.exe", main)
         self.assertIn("Windows OLGame.exe cannot be loaded", main)
         self.assertIn('arr("Binaries/Linux/OLGame.x86_64")', catalog)
         self.assertIn("Windows-only Binaries/Win32/OLGame.exe", catalog)
