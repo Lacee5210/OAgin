@@ -99,7 +99,11 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("AArch64", verifier)
         self.assertIn("0x4000", verifier)
         self.assertIn("SDL_main", verifier)
+        self.assertIn("GetGameAPI", verifier)
         self.assertIn("libOQ2SDL3.so", verifier)
+        loader = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproCoreLoader.java")
+        self.assertIn('"libOQ2Cxx.so", "libOQ2SDL3.so", "libq2repro.so", "libOQ2Game.so"', loader)
+        self.assertNotIn('libraryEntries.optJSONObject(0)', loader)
         self.assertIn("libOQ2Cxx.so", verifier)
 
 
