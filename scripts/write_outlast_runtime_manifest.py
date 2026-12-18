@@ -89,6 +89,7 @@ def main() -> None:
         "nativeBuildAbi": "arm64-v8a",
         "nativeBuildNdkVersion": args.ndk_version,
         "native16kAligned": True,
+        "nativeSonameInventoryVerified": True,
         "nativeBuildCompleted": True,
         "commercialGameDataBundled": False,
         "executionMode": "clean-room-cranelift-lazy-jit",
