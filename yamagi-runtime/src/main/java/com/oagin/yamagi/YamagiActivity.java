@@ -157,7 +157,7 @@ public final class YamagiActivity extends SDLActivity {
 
     private static String safeLogMessage(String message) {
         if (message == null || message.trim().isEmpty()) return "unknown";
-        String clean = message.replace('\\n', ' ').replace('\\r', ' ').replace('\\t', ' ').trim();
+        String clean = message.replace('\n', ' ').replace('\r', ' ').replace('\t', ' ').trim();
         return clean.length() > 220 ? clean.substring(0, 220) : clean;
     }
 
