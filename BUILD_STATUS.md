@@ -593,3 +593,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Documented the private archive path produced by the isolated NFS PC builder and the Android import sequence in `docs/NFSMW_ARM64_BUILD.md` and the generic local-install boundary in `docs/CORE_HOST_API_V1.md`.
 - Added a regression test for the user-initiated local import picker, installer handoff and separation from GitHub Release APIs.
 - **Validation pending:** the self-hosted regression runner still has a previous workflow job stuck in `in_progress`, which is blocking later queued workflow runs. The latest source changes are not marked CI-verified. No private native build or Android gameplay has been completed.
+
+
+## 2026-12-18 — DXVK 16 KB ELF alignment correction
+
+- Rechecked the pinned DXVK Android CMake source. Because `DXVK_ANDROID_STATIC` defaults to OFF, the PC Core contains a separate `libdxvk_android.so`; the previous OAgin CMake patch gave 16 KB link settings to the plugin but not this shared dependency.
+- Extended `scripts/patch_nfsmw_pc_oagin_core.py` with a separate `OAGIN_NFSMW_DXVK_16K_LAYOUT` CMake block. It requires the `dxvk_android` target to exist and applies both `-Wl,-z,max-page-size=16384` and `-Wl,-z,common-page-size=16384`. The plugin target also uses both options on newly patched source trees.
+- The patcher now migrates an already-patched self-hosted CMake cache that has the older ABI v1 plugin block but lacks DXVK alignment settings; it does not regenerate guest code or rebuild any other engine.
+- Extended the NFS ARM64 regression test to verify real newline insertion (not a literal backslash-n), the distinct DXVK marker, both linker flags and migration/idempotence of an older CMake cache.
+- **Validation pending:** the self-hosted GitHub Actions runner remains stuck on an earlier workflow in `in_progress`; no green CI result is claimed for this patch. The private NFS PC native build remains blocked by the missing owner-supplied x86 `d3dx9_26.dll` and at least one `SOUND/**/*.abk` bank. No native compilation or device gameplay is claimed.
