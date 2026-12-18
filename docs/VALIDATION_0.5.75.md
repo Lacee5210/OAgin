@@ -25,17 +25,23 @@ This application update integrates the existing, separately published Outlast Li
 - Previously staged SAF data is reused only after the same complete-tree inspection passes; otherwise OAgin re-imports from the selected source.
 - Windows Win32/Win64 Outlast installations are identified as a platform mismatch in the game details and launch flow.
 
-## Automated validation
+## Automated validation — passed
 
-The clean mainline-based integration is tracked in [PR #25](https://github.com/Lacee5210/OAgin/pull/25).
+- Integration PR [#25](https://github.com/Lacee5210/OAgin/pull/25) was merged to `main`; its final regression workflow [50275600823](https://github.com/Lacee5210/OAgin/actions/runs/50275600823) completed successfully.
+- Post-merge mainline regression [50276126146](https://github.com/Lacee5210/OAgin/actions/runs/50276126146) completed successfully: full Python suite, Android JVM tests, Java/Kotlin source compilation and shell syntax checks.
+- The package workflow [50277143510](https://github.com/Lacee5210/OAgin/actions/runs/50277143510) completed successfully on main commit `eeb18699d0501f50d56cf75fe9061483eb527248`.
+- The package workflow's clean-source suite ran **463 Python tests** successfully, including Outlast platform discrimination, full game-data tree validation, Core Activity isolation, license-asset equality and independent per-engine selection tests.
+- All twelve prior engine artefacts were restored and reused; the complete thirteen-engine native matrix passed. Native library SHA-256 inventories, SONAME/dependency checks, AArch64 ELF64 identity and 16 KB `PT_LOAD`/APK ZIP alignment all passed.
+- Core Host SDK ABI v1 example compiled and passed its verifier. The combined ARM64 APK assembled successfully.
+- Package mode was used. No native engine was rebuilt for this application integration; the Outlast native Core is still supplied by its independent Core Store release.
 
-- First PR regression run [50274583028](https://github.com/Lacee5210/OAgin/actions/runs/50274583028) executed 462 Python tests: 460 passed and two failed because earlier tests hard-coded the previous app release version (0.5.74 / versionCode 82). The application was intentionally bumped to 0.5.75 / versionCode 83, so these stale version assertions were updated in `tests/test_public_oagin_storage.py` and `tests/test_quake4_integration.py`.
-- No Outlast-specific source-contract or platform-mismatch test failed in that run.
-- Android JVM unit tests, Java/Kotlin source compilation and shell syntax checks were skipped by CI because the Python regression gate stopped on the two legacy version assertions.
-- A fresh regression run is required against the updated PR head before package assembly.
-- The package-only ARM64 APK workflow must then reuse the twelve previously verified engine artifacts. It must not compile any native engine.
+## Stable APK release — published
 
-The native Outlast workflow #188 and the earlier Outlast source validation run #50256613451 passed, but the latter predates the clean 0.5.74-based integration and the new bounded game-data tests.
+- GitHub Release: [OAgin 0.5.75](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.75), published 2026-12-18 10:49:18 UTC, non-draft and non-prerelease; verified as the repository's latest stable release.
+- Asset: `OAgin-v0.5.75-Android-ARM64-debug.apk`, 216,480,233 bytes.
+- SHA-256: `bf877367b115d74349fad136dee446ce34f0250e6f041dedcdafbdab0e58effe`.
+- Sidecar: `OAgin-v0.5.75-Android-ARM64-debug.apk.sha256` (104 bytes); both assets are reported as uploaded by GitHub.
+- Version: `versionCode 83`, `versionName 0.5.75`.
 
 ## Physical-device validation
 
