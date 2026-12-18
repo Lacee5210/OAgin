@@ -41,7 +41,7 @@ class AppUpdateIntegrationTests(unittest.TestCase):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         receiver = self.read("app/src/main/java/com/oagin/app/updates/AppUpdateInstallReceiver.java")
         self.assertIn("private void installDownloadedAppUpdate()", activity)
-        self.assertIn("button.setOnClickListener", activity)
+        self.assertIn("action.setOnClickListener", activity)
         self.assertIn("installer.createSession(params)", activity)
         self.assertIn("session.commit(callback.getIntentSender())", activity)
         self.assertIn("Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES", activity)
