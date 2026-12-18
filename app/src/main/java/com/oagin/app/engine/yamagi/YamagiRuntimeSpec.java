@@ -30,6 +30,9 @@ public final class YamagiRuntimeSpec {
             "quake2", "quake2-xatrix", "quake2-rogue"));
     public static final List<String> REQUIRED_NATIVE_LIBRARIES = Collections.unmodifiableList(Arrays.asList(
             SDL_SONAME, ENGINE_SONAME, RENDERER_SONAME, GAME_SONAME));
+    /** Matches the upstream Android Activity's required SDL -> renderer -> game -> engine load order. */
+    public static final List<String> REQUIRED_NATIVE_LOAD_ORDER = Collections.unmodifiableList(Arrays.asList(
+            SDL_SONAME, RENDERER_SONAME, GAME_SONAME, ENGINE_SONAME));
     public static final List<String> REQUIRED_BASE_PACKAGES = Collections.unmodifiableList(Arrays.asList(
             "pak0.pak", "pak1.pak", "pak2.pak"));
 
