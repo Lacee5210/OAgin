@@ -190,8 +190,11 @@ mkdir -p "$STAGE"
   -Ddebug=false \
   -Dzlib-ng:force-sse2=false
 
-# Only the Android client and the upstream rerelease game DLL are compiled.
-"${MESON[@]}" compile -C "$BUILD" q2repro copy_game_dll -j "$JOBS"
+# Resolve the exact Meson output paths (the game-copy custom target is under baseq2/).
+python3 "$ROOT/tools/build_q2repro_targets.py" \
+  --meson "$MESON_ROOT/meson.py" \
+  --build-dir "$BUILD" \
+  --jobs "$JOBS"
 
 find_one() {
   local name="$1"; shift
