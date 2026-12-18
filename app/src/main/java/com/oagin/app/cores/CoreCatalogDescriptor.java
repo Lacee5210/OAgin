@@ -146,7 +146,10 @@ public final class CoreCatalogDescriptor {
                 libraryDirectory = (String) first;
             }
         }
-        if (libraryDirectory.isEmpty()) libraryDirectory = humanize(engineId);
+        if (libraryDirectory.isEmpty()) {
+            List<String> legacyDirectories = CoreGameDirectoryProvisioner.legacyDirectories(engineId);
+            libraryDirectory = legacyDirectories.isEmpty() ? humanize(engineId) : legacyDirectories.get(0);
+        }
         CorePluginDescriptor.validateRelativePath(libraryDirectory, "catalogLibraryDirectory");
 
         List<String> patterns = readPathArray(manifest, "catalogDataPatterns");
