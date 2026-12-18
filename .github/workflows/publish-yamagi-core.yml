@@ -34,10 +34,11 @@ jobs:
           fetch-depth: 0
           clean: false
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Validate runner Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
 
       - name: Resolve Android NDK inspection tools
         id: ndk
