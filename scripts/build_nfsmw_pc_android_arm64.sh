@@ -186,7 +186,7 @@ cmake --build "$BUILD" --parallel "$JOBS" \
 
 rm -rf "$LIBS"
 mkdir -p "$LIBS"
-for name in libnfsmw_pc_oagin_plugin.so libnfsmw_diagnostics.so \\
+for name in libnfsmw_pc_oagin_plugin.so libnfsmw_diagnostics.so \
             libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so libhook_impl.so; do
   library="$(find "$BUILD" -type f -name "$name" -print -quit)"
   [[ -n "$library" && -s "$library" ]] || fail "Expected PC Core native library was not produced: $name"
@@ -206,6 +206,8 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "pcrecomp.base.commit=$PCRECOMP_BASE" \
   --input "nfsu2.source.commit=$NFSU2_COMMIT" \
   --input "dxvk.source.commit=$DXVK_COMMIT" \
+  --input "oagin-plugin-source.sha256=$(sha256sum "$ROOT/core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp" | awk '{print $1}')" \
+  --input "oagin-cmake-patch.sha256=$(sha256sum "$ROOT/scripts/patch_nfsmw_pc_oagin_core.py" | awk '{print $1}')" \
   --readelf "$READELF"
 
 echo "PASS: PC NFS Most Wanted ARM64 native libraries built separately."
