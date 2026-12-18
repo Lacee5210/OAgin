@@ -514,16 +514,30 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
 void startGuest(CoreInstance& instance) {
     if (instance.guestStarted || instance.executable.empty()) return;
     instance.guestStarted = true;
-    instance.guestThread = std::thread([&instance] {
-        const std::string executable = instance.executable.string();
-        const std::string status = connectGuestRuntime(executable.c_str());
-        instance.log(ANDROID_LOG_INFO, "Guest runtime ended: " + status);
-        if (status.find("Arranque guest detenido:") == 0
-                || status.find("HLE pendiente:") != std::string::npos) {
-            std::lock_guard<std::mutex> lock(instance.errorMutex);
-            instance.error = status;
-        }
-    });
+    try {
+        instance.guestThread = std::thread([&instance] {
+            try {
+                const std::string executable = instance.executable.string();
+                const std::string status = connectGuestRuntime(executable.c_str());
+                instance.log(ANDROID_LOG_INFO, "Guest runtime ended: " + status);
+                if (status.find("Arranque guest detenido:") == 0
+                        || status.find("HLE pendiente:") != std::string::npos) {
+                    std::lock_guard<std::mutex> lock(instance.errorMutex);
+                    instance.error = status;
+                }
+            } catch (const std::exception& failure) {
+                std::lock_guard<std::mutex> lock(instance.errorMutex);
+                instance.error = std::string("Guest runtime exception: ") + failure.what();
+            } catch (...) {
+                std::lock_guard<std::mutex> lock(instance.errorMutex);
+                instance.error = "Unknown guest runtime exception.";
+            }
+        });
+    } catch (const std::exception& failure) {
+        instance.guestStarted = false;
+        std::lock_guard<std::mutex> lock(instance.errorMutex);
+        instance.error = std::string("Could not start guest runtime thread: ") + failure.what();
+    }
 }
 
 void updateWindow(CoreInstance& instance, ANativeWindow* window, int32_t width, int32_t height) {
