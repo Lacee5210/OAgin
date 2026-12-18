@@ -1,0 +1,133 @@
+name: Publish existing Yamagi Quake II Core
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_build_run:
+        description: Existing successful Yamagi ARM64 native build run ID
+        required: true
+        default: "48358104203"
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - ".oagin-publish-yamagi-core"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: oagin-publish-yamagi-core
+  cancel-in-progress: false
+
+jobs:
+  package-and-publish:
+    name: Package verified Yamagi output without recompiling
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout pinned Yamagi source and license inputs
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+          clean: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve Android NDK inspection tools
+        id: ndk
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          [[ -d "$SDK_ROOT" ]] || SDK_ROOT="/usr/local/lib/android/sdk"
+          NDK="$SDK_ROOT/ndk/28.2.13676358"
+          LLVM_NM="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          if [[ ! -x "$LLVM_NM" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+            test -x "$SDKMANAGER"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "ndk;28.2.13676358"
+          fi
+          test -x "$LLVM_NM"
+          echo "OAGIN_LLVM_NM=$LLVM_NM" >> "$GITHUB_ENV"
+
+      - name: Prepare pinned Yamagi and SDL source trees for license extraction only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/prepare_yamagi_android.py \
+            --sdl-extract-dir "$RUNNER_TEMP/yamagi-sdl2-license-source"
+
+      - name: Resolve the already successful native build run
+        id: source
+        shell: bash
+        env:
+          REQUESTED_SOURCE_RUN: ${{ github.event.inputs.source_build_run || '' }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED_SOURCE_RUN" ]]; then
+            SOURCE_RUN="$REQUESTED_SOURCE_RUN"
+          else
+            SOURCE_RUN="$(tr -d '[:space:]' < .oagin-publish-yamagi-core)"
+          fi
+          [[ "$SOURCE_RUN" =~ ^[0-9]{5,20}$ ]] || {
+            echo "Invalid Yamagi source build run ID: $SOURCE_RUN" >&2
+            exit 2
+          }
+          echo "source_run=$SOURCE_RUN" >> "$GITHUB_OUTPUT"
+          echo "Reusing verified Yamagi native build run $SOURCE_RUN; compilation is intentionally skipped."
+
+      - name: Restore only the Yamagi ARM64 artifact from its successful run
+        env:
+          GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/download_engine_release_artifact.py \
+            yamagi "${{ steps.source.outputs.source_run }}"
+
+      - name: Re-verify the four existing ARM64 libraries
+        run: |
+          set -euo pipefail
+          python3 tools/verify_yamagi_native.py \
+            --library-dir yamagi-runtime/src/main/jniLibs/arm64-v8a \
+            --nm "$OAGIN_LLVM_NM" \
+            --report "$RUNNER_TEMP/yamagi-native-verification.json"
+
+      - name: Create immutable Core archive and checksum
+        run: |
+          set -euo pipefail
+          python3 scripts/package_yamagi_core.py \
+            --build-number "${{ steps.source.outputs.source_run }}" \
+            --source-build-run "${{ steps.source.outputs.source_run }}" \
+            --output-dir "$RUNNER_TEMP/yamagi-core-release" \
+            --llvm-nm "$OAGIN_LLVM_NM"
+
+      - name: Publish standalone Yamagi ARM64 Core Release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-yamagi-${{ steps.source.outputs.source_run }}
+          name: OAgin native engine yamagi (build ${{ steps.source.outputs.source_run }})
+          body: |
+            Independently installable Yamagi Quake II Android ARM64 Engine Core.
+
+            Upstream: Yamagi Quake II 8.70 with SDL 2.32.10 and GLES3.
+            Native source build: GitHub Actions run ${{ steps.source.outputs.source_run }} (already successful; reused without recompilation).
+            ABI: arm64-v8a; Android API: 29; NDK: 28.2.13676358.
+            Native payload: SDL2 alias, Yamagi engine, GLES3 renderer and game module.
+            Includes Yamagi GPL-2.0 and SDL2 license notices.
+            Commercial game data is not included; import legally obtained Quake II data through OAgin.
+            Physical Android gameplay testing has not yet been attested.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ runner.temp }}/yamagi-core-release/OAgin-ARM64-yamagi-${{ steps.source.outputs.source_run }}.tar.gz
+            ${{ runner.temp }}/yamagi-core-release/OAgin-ARM64-yamagi-${{ steps.source.outputs.source_run }}.tar.gz.sha256
