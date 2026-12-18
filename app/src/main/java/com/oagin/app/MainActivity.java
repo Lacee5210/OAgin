@@ -78,6 +78,7 @@ import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
 import com.oagin.app.storage.GameLibraryCache;
 import com.oagin.app.cores.CoreRelease;
+import com.oagin.app.cores.CoreGameDirectoryProvisioner;
 import com.oagin.app.cores.CorePluginDescriptor;
 import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.cores.EngineCoreLoader;
@@ -146,6 +147,9 @@ public class MainActivity extends Activity {
     private boolean libraryCacheLoaded;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService coreExecutor = Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean coreDirectoryProvisioningInProgress =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private volatile String lastCoreDirectoryAccessFingerprint = "";
     private final ExecutorService runtimeStatusExecutor = Executors.newSingleThreadExecutor();
     private final Map<String, RuntimeUiStatus> engineRuntimeStatusCache = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean runtimeStatusScanInProgress;
@@ -206,6 +210,7 @@ public class MainActivity extends Activity {
         CorePluginRegistry.refresh(getApplicationContext());
         storage = new StorageRepository(this);
         mods = new ModRepository(this);
+        provisionInstalledCoreGameDirectories();
         buildShell();
         promptForOaginSharedStorageAccess();
         loadCachedLibraryOrScan(false, false);
@@ -237,6 +242,8 @@ public class MainActivity extends Activity {
                 OAginLogger.error("SHARED_STORAGE_SETUP_FAILED", failure.getMessage(), failure);
             }
         }
+        // Retry deferred Core folder provisioning when the storage permission or SAF destination changes.
+        provisionInstalledCoreGameDirectories();
         // Reuse the saved index. A full disk/SAF traversal is started only when
         // the source permissions or selected folders changed; external file copies
         // can be picked up with the explicit SCAN LIBRARY action.
@@ -2646,6 +2653,55 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String currentCoreDirectoryAccessFingerprint() {
+        if (OAginPublicStorage.hasAccess(this)) {
+            return "shared:" + OAginPublicStorage.rootDirectory(this).getAbsolutePath();
+        }
+        Uri tree = storage == null ? null : storage.getTree();
+        if (tree == null) return "";
+        try {
+            for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
+                if (tree.equals(permission.getUri()) && permission.isWritePermission()) {
+                    return "saf:" + tree;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A provider that cannot expose persisted grants is not assumed writable.
+        }
+        return "";
+    }
+
+    private void provisionInstalledCoreGameDirectories() {
+        String accessFingerprint = currentCoreDirectoryAccessFingerprint();
+        if (accessFingerprint.isEmpty()) {
+            lastCoreDirectoryAccessFingerprint = "";
+            return;
+        }
+        if (accessFingerprint.equals(lastCoreDirectoryAccessFingerprint)
+                || !coreDirectoryProvisioningInProgress.compareAndSet(false, true)) return;
+        coreExecutor.execute(() -> {
+            boolean rescanLibrary = false;
+            boolean allReady = true;
+            try {
+                for (EngineCoreInstaller.InstalledCore core
+                        : EngineCoreInstaller.listInstalledCores(getApplicationContext())) {
+                    CoreGameDirectoryProvisioner.Result result =
+                            CoreGameDirectoryProvisioner.provision(getApplicationContext(), core);
+                    if (!result.ready) allReady = false;
+                    if (result.ready && result.createdDirectoryCount > 0) rescanLibrary = true;
+                }
+                if (allReady) lastCoreDirectoryAccessFingerprint = accessFingerprint;
+            } finally {
+                coreDirectoryProvisioningInProgress.set(false);
+            }
+            if (rescanLibrary) {
+                runOnUiThread(() -> {
+                    if (!isFinishing()) loadCachedLibraryOrScan(true, false);
+                });
+            }
+        });
+    }
+
     private void installCoreRelease(CoreRelease release) {
         if (release == null) return;
         String repository = GitHubCoreRepository.DEFAULT_REPOSITORY;
@@ -2672,10 +2728,18 @@ public class MainActivity extends Activity {
                     invalidateRuntimeStatusAfterCoreInstall(release.engineId);
                     loadCachedLibraryOrScan(true, false);
                     boolean pluginReady = CorePluginRegistry.isRegistered(release.engineId);
+                    CoreGameDirectoryProvisioner.Result folderResult = installed.gameDirectoryProvisioning;
+                    String folderSuffix = folderResult == null ? "" : folderResult.summarySuffix();
+                    if (folderResult == null || !folderResult.ready) {
+                        lastCoreDirectoryAccessFingerprint = "";
+                        provisionInstalledCoreGameDirectories();
+                    }
                     coreInstallMessages.put(release.engineId, "Installed and SHA-256 verified · build #" + installed.buildNumber
-                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required."));
+                            + (pluginReady ? " · Core Host ABI v1 registered." : " · legacy Core; existing adapter required.")
+                            + folderSuffix);
                     coreStoreMessage = release.displayName() + " Core installed successfully."
-                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.");
+                            + (pluginReady ? " Engine and game entries are now registered." : " This legacy Core has no dynamic plugin manifest.")
+                            + (folderResult == null ? "" : " " + folderResult.userMessage());
                     renderTab();
                     toast(release.displayName() + " Core installed.");
                 });
@@ -2961,6 +3025,8 @@ public class MainActivity extends Activity {
                 return;
             }
             storage.saveTree(uri);
+            lastCoreDirectoryAccessFingerprint = "";
+            provisionInstalledCoreGameDirectories();
             refreshLibrary(true);
         } else if (requestCode == REQ_DATA_FILES) {
             List<Uri> uris = collectUris(data);
@@ -3096,9 +3162,10 @@ public class MainActivity extends Activity {
     }
 
     private boolean persistReadPermission(Uri uri, int resultFlags) {
-        if (uri == null || (resultFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) return false;
+        int grantedFlags = resultFlags & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (uri == null || (grantedFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) return false;
         try {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContentResolver().takePersistableUriPermission(uri, grantedFlags);
             return true;
         } catch (SecurityException | IllegalArgumentException e) {
             return false;

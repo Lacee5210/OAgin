@@ -57,7 +57,8 @@ public final class EngineCoreInstaller {
         InstalledCore already = readInstalled(context, release.engineId);
         if (already != null && already.buildNumber == release.buildNumber
                 && already.archiveSha256.length() == 64) {
-            return already;
+            return already.withGameDirectoryProvisioning(
+                    CoreGameDirectoryProvisioner.provision(context, already));
         }
 
         File staging = new File(engineRoot, ".installing-" + release.buildNumber);
@@ -152,6 +153,9 @@ public final class EngineCoreInstaller {
             cleanupOldVersions(engineRoot, release.version());
             InstalledCore installed = readInstalled(context, release.engineId);
             if (installed == null) throw new IOException("Installed Core could not be reopened after activation.");
+            CoreGameDirectoryProvisioner.Result directories =
+                    CoreGameDirectoryProvisioner.provision(context, installed);
+            installed = installed.withGameDirectoryProvisioning(directories);
             if (listener != null) listener.onProgress("Core installed and verified", 1, 1);
             return installed;
         } catch (Exception failure) {
@@ -205,7 +209,7 @@ public final class EngineCoreInstaller {
             if (libs == null || libs.length() == 0) return null;
             return new InstalledCore(engineId, version, json.optLong("buildNumber", 0),
                     json.optString("releaseTag", ""), json.optString("archiveSha256", ""),
-                    versionDir, json);
+                    versionDir, json, null);
         } catch (Exception ignored) {
             return null;
         }
@@ -219,9 +223,11 @@ public final class EngineCoreInstaller {
         public final String archiveSha256;
         public final File versionDirectory;
         public final JSONObject metadata;
+        public final CoreGameDirectoryProvisioner.Result gameDirectoryProvisioning;
 
         InstalledCore(String engineId, String version, long buildNumber, String releaseTag,
-                      String archiveSha256, File versionDirectory, JSONObject metadata) {
+                      String archiveSha256, File versionDirectory, JSONObject metadata,
+                      CoreGameDirectoryProvisioner.Result gameDirectoryProvisioning) {
             this.engineId = engineId;
             this.version = version;
             this.buildNumber = buildNumber;
@@ -229,6 +235,12 @@ public final class EngineCoreInstaller {
             this.archiveSha256 = archiveSha256;
             this.versionDirectory = versionDirectory;
             this.metadata = metadata;
+            this.gameDirectoryProvisioning = gameDirectoryProvisioning;
+        }
+
+        InstalledCore withGameDirectoryProvisioning(CoreGameDirectoryProvisioner.Result result) {
+            return new InstalledCore(engineId, version, buildNumber, releaseTag, archiveSha256,
+                    versionDirectory, metadata, result);
         }
     }
 

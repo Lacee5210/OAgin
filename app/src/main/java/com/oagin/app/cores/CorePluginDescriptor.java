@@ -186,6 +186,21 @@ public final class CorePluginDescriptor {
         }
     }
 
+    private static String defaultLibraryDirectory(String title, String gameId) {
+        String source = title == null ? "" : title.trim();
+        StringBuilder safe = new StringBuilder();
+        for (int i = 0; i < source.length(); i++) {
+            char value = source.charAt(i);
+            if (Character.isISOControl(value) || value == '/' || value == '\\' || value == ':') {
+                safe.append('-');
+            } else {
+                safe.append(value);
+            }
+        }
+        String result = safe.toString().trim();
+        return result.isEmpty() ? gameId : result;
+    }
+
     private static List<String> readPathArray(JSONObject json, String key, boolean required) throws IOException {
         JSONArray array = json.optJSONArray(key);
         if (array == null) {
@@ -239,13 +254,15 @@ public final class CorePluginDescriptor {
         public final List<String> requiredFiles;
         public final List<String> stageDirectories;
         public final List<String> stageFiles;
+        public final String libraryDirectory;
         public final String primaryDataFile;
         public final String baseGameDataFile;
         public final List<String> modExtensions;
 
         private GameSpec(String engineId, String id, String title, String family, String description,
                          List<String> requiredFiles, List<String> stageDirectories, List<String> stageFiles,
-                         String primaryDataFile, String baseGameDataFile, List<String> modExtensions) {
+                         String libraryDirectory, String primaryDataFile, String baseGameDataFile,
+                         List<String> modExtensions) {
             this.engineId = engineId;
             this.id = id;
             this.title = title;
@@ -254,6 +271,7 @@ public final class CorePluginDescriptor {
             this.requiredFiles = Collections.unmodifiableList(new ArrayList<>(requiredFiles));
             this.stageDirectories = Collections.unmodifiableList(new ArrayList<>(stageDirectories));
             this.stageFiles = Collections.unmodifiableList(new ArrayList<>(stageFiles));
+            this.libraryDirectory = libraryDirectory;
             this.primaryDataFile = primaryDataFile;
             this.baseGameDataFile = baseGameDataFile;
             this.modExtensions = Collections.unmodifiableList(new ArrayList<>(modExtensions));
@@ -270,6 +288,9 @@ public final class CorePluginDescriptor {
             List<String> directories = readPathArray(json, "stageDirectories", false);
             List<String> files = readPathArray(json, "stageFiles", false);
             if (directories.isEmpty() && files.isEmpty()) throw new IOException("Core plugin game has no staged data paths.");
+            String libraryDirectory = json.optString("libraryDirectory", "").trim();
+            if (libraryDirectory.isEmpty()) libraryDirectory = defaultLibraryDirectory(title, id);
+            validateRelativePath(libraryDirectory, "libraryDirectory");
             for (String item : required) {
                 if (!isStaged(item, directories, files)) {
                     throw new IOException("Required game data is not covered by the Core plugin staging rules: " + item);
@@ -297,7 +318,7 @@ public final class CorePluginDescriptor {
                 }
             }
             return new GameSpec(engineId, id, title, family, description, required,
-                    directories, files, primary, base, mods);
+                    directories, files, libraryDirectory, primary, base, mods);
         }
 
         public GameDefinition toGameDefinition() {

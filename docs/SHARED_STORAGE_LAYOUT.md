@@ -108,3 +108,19 @@ This is an application-side Java diagnostic log. It cannot guarantee capture of 
 The feature touches only the application Java layer, Android manifest, tests and documentation. It does not rebuild or replace any of the eleven native engine artifacts. All engines continue to receive app-private filesystem paths via their current adapters.
 
 See [Game library asynchronous indexing and persistent cache](GAME_LIBRARY_INDEX_CACHE.md) for the cache format, source invalidation and scan lifecycle.
+
+## Folders added by Engine Core downloads
+
+The initial folder tree above covers the built-in game catalogue. After a Core is successfully installed, OAgin also creates its game-specific folder(s) from the verified Core manifest. Examples include:
+
+```text
+OAgin/Games/
+├── Outlast/
+├── DOOM 3 BFG Edition/
+│   └── base/
+└── Need for Speed Most Wanted/
+```
+
+These are folder-only placeholders: the Core download never includes or extracts commercial game files. Copy the complete game-data layout you legally own into the created folder. ABI v1 Cores can provide an exact `libraryDirectory` and staging subfolders; legacy Cores use their manifest declaration or OAgin's known engine folder mapping.
+
+On Android 11+, public-root creation requires the existing user-approved all-files access. Where that permission is not available, OAgin can create the same relative folder paths in a previously selected SAF tree with a persisted write grant. Without either writable destination, the Core remains installed and the folder status is shown as pending; OAgin retries when access becomes available.

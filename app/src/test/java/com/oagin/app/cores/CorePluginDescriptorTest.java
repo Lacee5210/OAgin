@@ -56,6 +56,7 @@ public final class CorePluginDescriptorTest {
         assertEquals(ENTRYPOINT, descriptor.entrypointLibrary);
         assertEquals(1, descriptor.games.size());
         assertEquals("example-game", descriptor.game("example-game").id);
+        assertEquals("Example Game", descriptor.game("example-game").libraryDirectory);
         assertEquals("pk3", descriptor.game("example-game").modExtensions.get(0));
     }
 
@@ -83,6 +84,13 @@ public final class CorePluginDescriptorTest {
     @Test(expected = IOException.class)
     public void rejectsPathTraversalInRequiredGameData() throws Exception {
         parse(plugin(game("../outside/pak0.pak", "base")));
+    }
+
+    @Test(expected = IOException.class)
+    public void rejectsUnsafeLibraryDirectory() throws Exception {
+        JSONObject value = game("base/pak0.pak", "base");
+        value.put("libraryDirectory", "../outside");
+        parse(plugin(value));
     }
 
     @Test(expected = IOException.class)

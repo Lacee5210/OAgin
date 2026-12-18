@@ -114,6 +114,28 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn('showRuntimeDiagnostics(diagnosticEngine)', main)
         self.assertNotIn('showRuntimeDiagnostics(engine));', main)
 
+    def test_installed_core_creates_safe_user_game_directories(self) -> None:
+        installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        provisioner = read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
+        descriptor = read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
+        main = read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("CoreGameDirectoryProvisioner.provision(context, installed)", installer)
+        self.assertIn("CoreGameDirectoryProvisioner.provision(context, already)", installer)
+        self.assertIn("gameDirectoryProvisioning", installer)
+        self.assertIn('runtimeManifest.optJSONArray("gameDataDirectories")', provisioner)
+        self.assertIn('"outlast"', provisioner)
+        self.assertIn('"DOOM 3 BFG Edition/base"', provisioner)
+        self.assertIn("DocumentsContract.createDocument", provisioner)
+        self.assertIn("OAginPublicStorage.ensureCreated(context)", provisioner)
+        self.assertIn("Files.isSymbolicLink", provisioner)
+        self.assertIn("libraryDirectory", descriptor)
+        self.assertIn("provisionInstalledCoreGameDirectories()", main)
+        self.assertIn("folderResult.summarySuffix()", main)
+        self.assertIn("getContentResolver().takePersistableUriPermission(uri, grantedFlags)", main)
+        workflow = read(".github/workflows/android-arm64-package-verified.yml")
+        self.assertIn("--tests com.oagin.app.cores.CoreGameDirectoryProvisionerTest", workflow)
+
+
     def test_core_installer_imports_nio_files_for_symlink_validation(self) -> None:
         installer = read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
         self.assertIn("import java.nio.file.Files;", installer)

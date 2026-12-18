@@ -605,6 +605,7 @@ jobs:
             --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
             --tests com.oagin.app.catalog.GameCatalogTest \
             --tests com.oagin.app.cores.CorePluginDescriptorTest \
+            --tests com.oagin.app.cores.CoreGameDirectoryProvisionerTest \
             :app:assembleDebug
 
       - name: Compile and verify Core Host SDK ABI v1 example

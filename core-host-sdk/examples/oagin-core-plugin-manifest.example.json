@@ -33,6 +33,7 @@
         "title": "Example Game",
         "family": "Example Engine",
         "description": "Original game data is required; no commercial data is bundled.",
+        "libraryDirectory": "Example Game",
         "requiredFiles": [
           "base/pak0.pak"
         ],

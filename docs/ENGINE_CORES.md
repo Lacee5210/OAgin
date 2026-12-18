@@ -165,3 +165,16 @@ This is a package-only migration of redistributable Quake 4 content. It reuses t
 The 0.5.69 launcher uses the original public `Lacee5210/OAgin` repository as the fixed Core Store source. Core discovery and download are unauthenticated: the UI no longer shows a token input or repository override, and the HTTP client never emits an Authorization header. The installer continues to validate the SHA-256 sidecar, manifest, native inventory, ARM64 ELF headers and 16 KB alignment.
 
 The 0.5.69 release workflow is a package-only handoff. The build marker selects `engine=package`, which bypasses all isolated native engine compilation and assembles the APK from the last successful per-engine Release assets. A failed package verification therefore does not require successful engine builds to be repeated. The package workflow publishes the stable `v0.5.69` release only after APK and native inventory verification succeed.
+
+## Automatic game-data folders after Core download — 2026-12-18
+
+After a Core archive has passed the existing SHA-256, runtime-manifest, AArch64 ELF and dependency checks and its active-version pointer has been committed, OAgin creates the corresponding user-facing game-data folders. This is an application/storage operation; it does not compile, download or modify any engine binaries.
+
+- ABI v1 Cores may set `libraryDirectory` on each game descriptor. OAgin creates `OAgin/Games/<libraryDirectory>/`, then the declared `stageDirectories` and parent directories required by `stageFiles` and `requiredFiles`.
+- Legacy Cores may declare a top-level `gameDataDirectories` string array in their runtime manifest. The paths are relative to `OAgin/Games` and are validated before use.
+- Existing legacy packages without either declaration use OAgin's engine-ID layout map (including `Outlast`, `DOOM 3 BFG Edition/base` and `Quake 4/q4base`); unknown IDs receive a readable engine-name folder.
+- Creation is idempotent. Existing game files are never replaced or removed. Absolute paths, traversal, symbolic links, non-directory collisions and paths escaping the selected root are rejected.
+- Android 11+ uses the existing user-granted all-files access for `/storage/emulated/0/OAgin/Games`. If that permission is unavailable, OAgin uses a previously selected writable SAF tree. If neither is available, Core activation still succeeds, the Core tab reports that folder setup is pending, and OAgin retries after storage access is granted or the app resumes.
+- The app provisions already-installed Cores on startup as well as newly downloaded/updated packages. This makes the folder addition effective for existing installations after installing the updated APK.
+
+The provisioner is `app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java`. Its JVM tests cover Outlast/BFG defaults, plugin-declared paths, idempotency, preservation of existing files, traversal rejection and symlink rejection. The package workflow runs this test alongside the Core Host descriptor tests. No native engine build is selected by this change.

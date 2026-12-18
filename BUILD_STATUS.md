@@ -1,3 +1,13 @@
+## 2026-12-18 — Automatic game-data folders after Core installation (0.5.73)
+
+- Implemented an app-side Core game-directory provisioner. It runs only after a Core has passed the existing archive checksum, runtime-manifest, native-library and active-pointer checks.
+- ABI v1 manifests can set per-game `libraryDirectory`; the provisioner creates that directory plus the declared staging directories and parents of staged/required files. Legacy manifests can declare top-level `gameDataDirectories`; existing packages use engine-ID mappings, including Outlast and DOOM 3 BFG Edition.
+- Added safe, idempotent shared-storage creation and a persisted writable SAF fallback. The provisioner rejects path traversal, symbolic links, non-directory collisions and canonical-path escapes. Existing game data is never deleted or overwritten.
+- Already-installed Cores are also provisioned on launcher startup, and permission-denied setups are retried after returning from Android storage settings. The Core Store reports the resulting folder path or a clear pending status.
+- Added JVM tests for legacy mappings, manifest overrides, ABI v1 staging folders, idempotency, preservation of existing files, traversal rejection and symlink rejection. Added Python source-contract coverage and included the new JVM suite in the verified APK workflow.
+- APK version target: versionCode 81 / versionName 0.5.73. This package-only application/storage change reuses the already verified engine artefacts; no native engine is selected for recompilation.
+- **Validation state:** awaiting the repository regression and Android package workflows. Do not mark the build or stable release successful until both gates complete.
+
 ## 2026-12-18 — DOOM 3 BFG Edition working on device; fixed Core published
 
 - User confirms DOOM 3 BFG Edition now starts and works on the target device after the SDL JNI load correction.

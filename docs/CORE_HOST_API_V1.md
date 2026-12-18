@@ -105,6 +105,7 @@ Required structure:
         "title": "Example Game",
         "family": "Example Engine",
         "description": "Original game data is required.",
+        "libraryDirectory": "Example Game",
         "requiredFiles": ["base/pak0.pak"],
         "stageDirectories": ["base"],
         "stageFiles": [],
@@ -119,6 +120,8 @@ Required structure:
 
 The complete sample, including the surrounding Core native-library inventory, is in [oagin-core-plugin-manifest.example.json](../core-host-sdk/examples/oagin-core-plugin-manifest.example.json).
 
+A legacy Core that does not implement ABI v1 may declare a top-level `gameDataDirectories` array in its runtime manifest. Each entry is a safe path relative to `OAgin/Games`. When this array is absent, OAgin uses known engine-to-folder mappings and finally a readable folder derived from the engine ID.
+
 Rules:
 
 - `schemaVersion` must be 1. `hostApi.minimum` and `hostApi.maximum` must include ABI v1.
@@ -126,6 +129,7 @@ Rules:
 - `games` must contain 1–64 unique game IDs.
 - Every game must declare at least one safe relative `requiredFiles` path and one or more `stageDirectories` or `stageFiles` entries.
 - Every required, primary and base-game data path must be covered by the staging allow-list.
+- `libraryDirectory` is an optional path relative to `OAgin/Games`; when omitted, OAgin derives a safe folder name from the game title. OAgin creates this folder and every declared `stageDirectories` entry after successful Core activation.
 - Paths are relative, forward-slash-only and reject absolute paths, empty segments, `.`, `..`, drive prefixes and control characters.
 - Mod extensions are short alphanumeric suffixes; only extensions declared for that game are accepted.
 - The APK never accepts manifest paths as arbitrary filesystem targets. It stages only listed directories/files beneath the game-data root.
