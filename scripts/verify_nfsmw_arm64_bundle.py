@@ -121,12 +121,12 @@ def main():
                 "family": "Need for Speed",
                 "description": "Requires the matching 2005 PC game data. Original Xbox game files are not compatible.",
                 "libraryDirectory": "Need for Speed Most Wanted",
-                "requiredFiles": ["Speed.exe", "server.dll", "d3dx9_26.dll"],
+                "requiredFiles": ["Speed.exe", "d3dx9_26.dll"],
                 "stageDirectories": [
                     "CARS", "FRONTEND", "GLOBAL", "LANGUAGES",
                     "MOVIES", "NIS", "SOUND", "TRACKS"
                 ],
-                "stageFiles": ["Speed.exe", "server.dll", "d3dx9_26.dll"],
+                "stageFiles": ["Speed.exe", "d3dx9_26.dll", "server.dll", "server.cfg"],
                 "primaryDataFile": "Speed.exe",
                 "baseGameDataFile": "",
                 "modExtensions": []
