@@ -225,6 +225,17 @@ def extract_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
                 fail(f"Symlink is not allowed in release archive: {member.name}")
             relative = safe_relative(member.name)
             name = relative.as_posix()
+
+            # Yamagi Core Releases intentionally include their GPL/zlib license
+            # notices. They are source-distribution metadata, not build outputs;
+            # keep the pinned checkout copies as the APK's license source-of-truth.
+            # Ignore only these two exact, traversal-validated archive members.
+            if native_dir.startswith("yamagi-runtime/") and name in {
+                "yamagi-runtime/src/main/assets/yamagi/licenses/YAMAGI-LICENSE",
+                "yamagi-runtime/src/main/assets/yamagi/licenses/SDL2-LICENSE.txt",
+            }:
+                continue
+
             if not allowed_file(name, native_dir, manifest):
                 fail(f"Unexpected file in release archive: {member.name}")
 
