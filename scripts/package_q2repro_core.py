@@ -88,6 +88,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--native-dir", type=pathlib.Path, required=True)
     parser.add_argument("--upstream-dir", type=pathlib.Path, required=True)
+    parser.add_argument("--sdl-source-dir", type=pathlib.Path, required=True)
     parser.add_argument("--build-number", required=True)
     parser.add_argument("--output-dir", type=pathlib.Path, required=True)
     args = parser.parse_args()
@@ -96,14 +97,17 @@ def main() -> int:
         fail("Core build number must be a numeric GitHub Actions run ID.")
     native = args.native_dir.resolve()
     upstream = args.upstream_dir.resolve()
+    sdl_source = args.sdl_source_dir.resolve()
     output = args.output_dir.resolve()
-    if not native.is_dir() or not upstream.is_dir():
-        fail("native output or pinned upstream source directory is missing.")
+    if not native.is_dir() or not upstream.is_dir() or not sdl_source.is_dir():
+        fail("native output or pinned upstream/SDL3 source directory is missing.")
     actual = {path.name for path in native.glob("*.so") if path.is_file() and not path.is_symlink()}
     if actual != set(LIBRARIES):
         fail(f"unexpected native inventory; expected {sorted(LIBRARIES)}, found {sorted(actual)}")
     if not (upstream / "LICENSE").is_file() or not (upstream / "README.md").is_file():
         fail("pinned Q2REPRO license or README is missing.")
+    if not (sdl_source / "LICENSE.txt").is_file():
+        fail("pinned SDL3 LICENSE.txt is missing.")
     if not (upstream / "subprojects/rerelease-game").is_dir():
         fail("pinned rerelease-game submodule is missing.")
 
@@ -143,7 +147,7 @@ def main() -> int:
             "sourceCmakePatched": False,
             "androidGles3RendererConfigured": True,
             "renderer": "GLES3",
-            "nativeBuildMethod": "Meson + Android NDK",
+            "nativeBuildMethod": "SDL3 CMake + Q2REPRO Meson + Android NDK",
             "nativeBuildAbi": "arm64-v8a",
             "nativeBuildNdkVersion": NDK_VERSION,
             "androidApi": 29,
@@ -162,14 +166,15 @@ def main() -> int:
             "androidDeviceSmokeTested": False,
             "buildNotes": (
                 "Independent Android ARM64 build from the pinned Q2REPRO/rerelease-game/q2proto "
-                "sources with SDL3 3.4.14, GLES3 and 16 KB PT_LOAD alignment. The Android Java "
-                "bridge is reused from OAgin's SDL3 3.4.18 Quake 4 host inside a separate process. "
+                "sources with SDL3 3.4.14 built using upstream Android CMake, GLES3 and 16 KB PT_LOAD "
+                "alignment. The SDL3 Android JNI namespace is isolated for the dedicated Java host. "
                 "The Core does not include commercial game data. Device launch and gameplay remain unverified."
             ),
         }
         manifest_path = assets / "oagin-q2repro-runtime.json"
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         (licenses / "Q2REPRO-LICENSE").write_bytes((upstream / "LICENSE").read_bytes())
+        (licenses / "SDL3-LICENSE.txt").write_bytes((sdl_source / "LICENSE.txt").read_bytes())
         game_license = upstream / "subprojects/rerelease-game/LICENSE"
         if game_license.is_file():
             (licenses / "RERELEASE-GAME-LICENSE").write_bytes(game_license.read_bytes())
