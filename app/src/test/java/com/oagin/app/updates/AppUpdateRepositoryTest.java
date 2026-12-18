@@ -63,6 +63,20 @@ public final class AppUpdateRepositoryTest {
     }
 
     @Test
+    public void selectsNewestStableAppReleaseAndIgnoresNewerEngineCoreReleases() throws Exception {
+        JSONArray releases = new JSONArray()
+                .put(release("v0.5.73", false, false))
+                .put(release("oagin-engine-gzdoom-99", false, false))
+                .put(release("v0.5.74", false, false))
+                .put(release("v0.5.72", false, false));
+
+        AppUpdateRelease selected = AppUpdateRepository.selectLatestAppRelease(
+                "Lacee5210/OAgin", releases);
+
+        assertNotNull(selected);
+        assertEquals("0.5.74", selected.versionName);
+    }
+    @Test
     public void onlyOffersVersionsNewerThanInstalledBuild() throws Exception {
         AppUpdateRelease update = AppUpdateRepository.parseLatestRelease(
                 "Lacee5210/OAgin", release("v0.5.74", false, false));
