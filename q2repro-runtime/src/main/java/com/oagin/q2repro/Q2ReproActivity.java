@@ -66,7 +66,7 @@ public final class Q2ReproActivity extends SDLActivity {
             File pak0 = new File(base, "pak0.pak").getCanonicalFile();
             if (!pak0.isFile() || Files.isSymbolicLink(pak0.toPath()) || pak0.length() <= 0L
                     || !pak0.getPath().startsWith(base.getPath() + File.separator)) {
-                throw new IOException("Quake II Enhanced requires the original rerelease/baseq2/pak0.pak file.");
+                throw new IOException("Quake II Enhanced requires the original baseq2/pak0.pak file.");
             }
 
             requireDirectory(new File(user, "baseq2"));
