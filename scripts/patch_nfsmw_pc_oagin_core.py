@@ -164,7 +164,6 @@ def patch(cmake_path: Path) -> bool:
             "NFS_CUSTOM_DRIVERS",
             "adrenotools",
             "-Wl,-z,max-page-size=16384",
-            "-Wl,-z,common-page-size=16384",
         )
         missing = [item for item in required if item not in source]
         if missing:
