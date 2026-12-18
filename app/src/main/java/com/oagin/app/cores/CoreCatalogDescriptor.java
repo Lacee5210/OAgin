@@ -58,6 +58,10 @@ public final class CoreCatalogDescriptor {
 
         Object value = runtimeManifest.opt(MANIFEST_KEY);
         if (value == null || value == JSONObject.NULL) {
+            // ABI v1 already declares its game metadata and staging layout in oaginCorePlugin.
+            // Do not synthesize a second fallback folder from its engine display name.
+            Object plugin = runtimeManifest.opt(CorePluginDescriptor.MANIFEST_KEY);
+            if (plugin instanceof JSONObject) return null;
             return legacyFallback(expectedEngineId, runtimeManifest);
         }
         if (!(value instanceof JSONObject)) {
