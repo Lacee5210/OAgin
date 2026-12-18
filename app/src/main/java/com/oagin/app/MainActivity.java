@@ -4278,9 +4278,17 @@ public class MainActivity extends Activity {
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File gameDirectory = new java.io.File(session, "game");
-                java.io.File primary = new java.io.File(gameDirectory, spec.primaryDataFile);
-                java.io.File base = spec.baseGameDataFile.isEmpty()
-                        ? null : new java.io.File(gameDirectory, spec.baseGameDataFile);
+                StorageRepository.FileEntry primaryEntry =
+                        staged.get(spec.primaryDataFile.toLowerCase(java.util.Locale.ROOT));
+                StorageRepository.FileEntry baseEntry = spec.baseGameDataFile.isEmpty()
+                        ? null : staged.get(spec.baseGameDataFile.toLowerCase(java.util.Locale.ROOT));
+                if (primaryEntry == null || ( !spec.baseGameDataFile.isEmpty() && baseEntry == null)) {
+                    throw new IOException("Staged Core plugin primary/base game data file is missing from its manifest allow-list.");
+                }
+                // Use the actual staged relative path, not manifest capitalization. Windows
+                // source trees are case-insensitive; Android's app-private filesystem is not.
+                java.io.File primary = new java.io.File(session, primaryEntry.relativePath);
+                java.io.File base = baseEntry == null ? null : new java.io.File(session, baseEntry.relativePath);
                 if (!primary.isFile() || !primary.canRead()
                         || (base != null && (!base.isFile() || !base.canRead()))) {
                     throw new IOException("Staged Core plugin primary/base game data file is missing.");
