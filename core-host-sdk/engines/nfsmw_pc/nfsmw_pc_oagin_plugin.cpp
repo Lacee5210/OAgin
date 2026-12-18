@@ -349,7 +349,7 @@ bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
         case AKEYCODE_BUTTON_Y: bit = 3; break;
         case AKEYCODE_BUTTON_L1: bit = 4; break;
         case AKEYCODE_BUTTON_R1: bit = 5; break;
-        case AKEYCODE_BUTTON_L2: instance.padAxes[4] = down ? 1.f : 0.f; hasButton = false; break;
+        case AKEYCODE_BUTTON_L2: instance.padAxes[2] = down ? 1.f : 0.f; hasButton = false; break;
         case AKEYCODE_BUTTON_R2: instance.padAxes[5] = down ? 1.f : 0.f; hasButton = false; break;
         case AKEYCODE_BUTTON_SELECT: bit = 6; break;
         case AKEYCODE_BUTTON_START: bit = 7; break;
@@ -501,7 +501,7 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
         std::lock_guard<std::mutex> lock(instance.inputMutex);
         // ABI v1 forwards X/Y and Z/RZ (left/right sticks). Trigger axes are
         // not part of the v1 input struct, so digital L2/R2 continue through keys.
-        instance.padAxes = {event->axis_x, event->axis_y, event->axis_z, event->axis_rz, 0.f, 0.f};
+        instance.padAxes = {event->axis_x, event->axis_y, 0.f, event->axis_z, event->axis_rz, 0.f};
         instance.padHatX = event->hat_x < -0.5f ? -1 : event->hat_x > 0.5f ? 1 : 0;
         instance.padHatY = event->hat_y < -0.5f ? -1 : event->hat_y > 0.5f ? 1 : 0;
         instance.padConnected = true;
