@@ -175,6 +175,15 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertNotIn('ANDROID_ID', adapter)
         self.assertNotIn('getHardwareAddress', adapter)
 
+    def test_core_host_preserves_plugin_create_error_details(self):
+        bridge = self.read("app/src/main/cpp/oagin_core_host_jni.cpp")
+        api = self.read("core-host-sdk/include/oagin/core_plugin_api_v1.h")
+        self.assertIn("ABI v1 explicitly permits NULL here", bridge)
+        self.assertIn("if (plugin->api->last_error)", bridge)
+        self.assertIn("last_error)(void* instance)", api)
+        self.assertIn("instance == NULL for a diagnostic", api)
+        self.assertNotIn("if (instance->opaque && plugin->api->last_error)", bridge)
+
     def test_pc_cmake_patch_is_idempotent(self):
         sys.path.insert(0, str(SCRIPTS))
         import patch_nfsmw_pc_oagin_core as patcher
