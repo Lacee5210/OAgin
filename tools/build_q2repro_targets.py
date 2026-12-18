@@ -27,17 +27,12 @@ def validate_default_target_plan(
     targets: list[dict], source_dir: pathlib.Path
 ) -> list[str]:
     source_root = source_dir.resolve()
-    expected = {
-        "q2repro": True,
-        "copy_game_dll": True,
-        "q2reproded": False,
-        "game_arm64": False,
-    }
     root_targets = [
         target for target in targets
         if isinstance(target.get("defined_in"), str)
         and pathlib.Path(target["defined_in"]).resolve() == (source_root / "meson.build").resolve()
     ]
+    expected = {"q2repro": True, "copy_game_dll": True}
     for name, expected_default in expected.items():
         matches = [target for target in root_targets if target.get("name") == name]
         if len(matches) != 1:
@@ -48,7 +43,14 @@ def validate_default_target_plan(
                 f"Meson target {name!r} has build_by_default={actual_default!r}; "
                 f"expected {expected_default!r}"
             )
-    return [name for name, enabled in expected.items() if enabled]
+
+    # Desktop-only targets must not exist in Android's root target graph.
+    # Meson introspection still reported q2reproded as enabled despite the
+    # earlier build_by_default=false patch, so enforce declaration absence.
+    for name in ("q2reproded", "game_arm64"):
+        if any(target.get("name") == name for target in root_targets):
+            fail(f"Desktop-only Meson target {name!r} must be absent from the Android build graph")
+    return list(expected)
 
 
 def main() -> int:
