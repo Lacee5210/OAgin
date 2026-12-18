@@ -27,7 +27,7 @@ class AppUpdateIntegrationTests(unittest.TestCase):
 
     def test_apk_is_downloaded_checked_and_bound_to_installed_package(self):
         repository = self.read("app/src/main/java/com/oagin/app/updates/AppUpdateRepository.java")
-        self.assertIn('"/releases/latest"', repository)
+        self.assertIn('"/releases?per_page=100&page="', repository)
         self.assertIn("OAgin-v", repository)
         self.assertIn(".sha256", repository)
         self.assertIn("GitHubCoreRepository.downloadAsset", repository)
