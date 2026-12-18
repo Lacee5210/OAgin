@@ -34,7 +34,7 @@ public final class AppUpdateRepository {
     private static final Pattern TAG = Pattern.compile("^v(\\d+)\\.(\\d+)\\.(\\d+)$");
     private static final Pattern VERSION = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+][A-Za-z0-9.-]+)?$");
     private static final Pattern SHA256 = Pattern.compile("(?i)([0-9a-f]{64})");
-    private static final long MAX_METADATA_BYTES = 2L * 1024L * 1024L;
+    private static final long MAX_METADATA_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_APK_BYTES = 1024L * 1024L * 1024L;
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 60000;
@@ -47,14 +47,45 @@ public final class AppUpdateRepository {
 
     public static AppUpdateRelease fetchLatestRelease(String repository) throws IOException {
         String repo = GitHubCoreRepository.validateRepository(repository);
-        URL url = new URL("https://api.github.com/repos/" + repo + "/releases/latest");
-        byte[] response = readResponse(url, "application/vnd.github+json", MAX_METADATA_BYTES);
-        try {
-            return parseLatestRelease(repo,
-                    new JSONObject(new String(response, StandardCharsets.UTF_8)));
-        } catch (JSONException failure) {
-            throw new IOException("GitHub returned invalid OAgin release metadata.", failure);
+        AppUpdateRelease latest = null;
+        // The repository publishes Engine Core Releases and APK Releases together.
+        // GitHub's /releases/latest may therefore point at a motor package; scan release
+        // pages and select the greatest stable vMAJOR.MINOR.PATCH application release.
+        for (int page = 1; page <= 5; page++) {
+            URL url = new URL("https://api.github.com/repos/" + repo
+                    + "/releases?per_page=100&page=" + page);
+            byte[] response = readResponse(url, "application/vnd.github+json", MAX_METADATA_BYTES);
+            JSONArray releases;
+            try {
+                releases = new JSONArray(new String(response, StandardCharsets.UTF_8));
+            } catch (JSONException failure) {
+                throw new IOException("GitHub returned invalid OAgin release metadata.", failure);
+            }
+            if (releases.length() == 0) break;
+            AppUpdateRelease pageLatest = selectLatestAppRelease(repo, releases);
+            if (pageLatest != null && (latest == null
+                    || compareVersions(pageLatest.versionName, latest.versionName) > 0)) {
+                latest = pageLatest;
+            }
+            if (releases.length() < 100) break;
         }
+        return latest;
+    }
+
+    static AppUpdateRelease selectLatestAppRelease(String repository, JSONArray releases) throws IOException {
+        String repo = GitHubCoreRepository.validateRepository(repository);
+        if (releases == null) return null;
+        AppUpdateRelease latest = null;
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject item = releases.optJSONObject(i);
+            if (item == null) continue;
+            AppUpdateRelease parsed = parseLatestRelease(repo, item);
+            if (parsed != null && (latest == null
+                    || compareVersions(parsed.versionName, latest.versionName) > 0)) {
+                latest = parsed;
+            }
+        }
+        return latest;
     }
 
     static AppUpdateRelease parseLatestRelease(String repository, JSONObject release) throws IOException {
@@ -102,13 +133,17 @@ public final class AppUpdateRepository {
     public static boolean isNewerThanInstalled(String installedVersionName,
                                                AppUpdateRelease release) {
         if (release == null || installedVersionName == null) return false;
-        int[] installed = parseVersion(installedVersionName);
-        int[] available = parseVersion(release.versionName);
-        if (installed == null || available == null) return false;
+        return compareVersions(release.versionName, installedVersionName) > 0;
+    }
+
+    private static int compareVersions(String left, String right) {
+        int[] a = parseVersion(left);
+        int[] b = parseVersion(right);
+        if (a == null || b == null) return 0;
         for (int i = 0; i < 3; i++) {
-            if (available[i] != installed[i]) return available[i] > installed[i];
+            if (a[i] != b[i]) return Integer.compare(a[i], b[i]);
         }
-        return false;
+        return 0;
     }
 
     public static String installedVersionName(Context context) throws IOException {
