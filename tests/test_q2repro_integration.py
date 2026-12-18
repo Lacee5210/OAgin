@@ -88,6 +88,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         yamagi_spec = self.read("app/src/main/java/com/oagin/app/engine/yamagi/YamagiRuntimeSpec.java")
         self.assertIn('"quake2-enhanced"', catalog)
         self.assertIn('"q2repro"', catalog)
+        self.assertIn('baseq2/pak0.pak', catalog)
         self.assertIn('rerelease/baseq2/pak0.pak', catalog)
         self.assertIn('"pak1.pak"', yamagi_spec)
         self.assertIn('"pak2.pak"', yamagi_spec)
