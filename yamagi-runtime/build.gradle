@@ -17,7 +17,8 @@ android {
         main {
             java.srcDirs = ['src/main/java']
             assets.srcDirs = ['src/main/assets']
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            // Yamagi is a separately installed Core; do not embed its native libraries in the base APK.
+            jniLibs.srcDirs = []
         }
     }
 
