@@ -44,6 +44,8 @@ The files must be supplied by the owner from a legally acquired copy. The build 
 | DXVK native | c8dc91fabd00cac11d697ccf07426e798393cd40 |
 | libadrenotools git submodule | 8fae8ce254dfc1344527e05301e43f37dea2df80 |
 
+The pinned PC recompilation commit is exactly upstream release tag `v0.1.19` (`df00a1abce60b791db8209984b44007905cd6d2a`). On 2026-12-18 it also matched the upstream `main` HEAD, so the build pin is current and reproducible; do not silently advance it between builds.
+
 The PC build applies the 14 pcrecomp patches shipped by the pinned NFSU2 infrastructure repository. It prepares the pinned DXVK native source and generates/validates its Vulkan 1.1 built-in shaders. The Xbox build uses the pinned XBE SDK and SDL 3.4.16.
 
 ## Build and verification
