@@ -1,3 +1,14 @@
+## 2026-12-18 — Outlast Linux ARM64 Core integration started (dedicated branch)
+
+- Created branch `feature/outlast-linux-core`; all Outlast changes are isolated from the working `main` branch and existing engine Releases.
+- Pinned the open-source Android port `zwaetschge/outlast-android` at commit `92f2795cac9b265b83dd58441b2623380ec7436d`. The app-side SDL Java/JNI namespace is separated as `com.oagin.outlast.sdl`; the engine entry library is renamed `liboutlast.so`, and the SDL SONAME is isolated as `libOLSL.so`.
+- Added an Outlast-only ARM64 builder and per-engine workflow choice using NDK `27.3.13750724`. It compiles the Cranelift Lazy JIT and SDL/native host, generates SHA-256 and 16 KB ELF attestations, and packages the two namespaced native libraries plus MIT/zlib notices. It does not retrieve or package any GOG game data.
+- Registered the Outlast catalog entry, runtime adapter, isolated non-exported `:outlast` Activity, profile launch path, Linux ELF64/x86-64 executable check, and `OAgin/Games/Outlast` folder. SAF imports stage the Linux game tree into the selected profile's private persistent storage; Windows `OLGame.exe` is rejected.
+- Added `docs/OUTLAST_LINUX_ANDROID_CORE.md` and `tests/test_outlast_linux_core.py`.
+- **Build state:** source integration and per-engine build workflow are committed to this feature branch. The native Outlast build and Android app compilation have not yet been run; no Outlast Core Release or APK is claimed.
+- **Device state:** no launch, rendering, audio, input, save/load, or gameplay test has been performed. The runtime manifest deliberately keeps `androidDeviceSmokeTested=false`.
+- **Next gate:** run only the `outlast` entry in the per-engine ARM64 workflow, resolve any native build/ELF issues, then compile the OAgin APK and perform the GOG Linux installation smoke test on the target device. No other engine build is required.
+
 ## 2026-12-18 — Automatic game-data folders after Core installation (0.5.73)
 
 - Implemented an app-side Core game-directory provisioner. It runs only after a Core has passed the existing archive checksum, runtime-manifest, native-library and active-pointer checks.
