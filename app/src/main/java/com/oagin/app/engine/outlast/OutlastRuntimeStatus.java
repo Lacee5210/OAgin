@@ -100,7 +100,7 @@ public final class OutlastRuntimeStatus {
                     || !hash.matches("(?i)[0-9a-f]{64}")) {
                 throw new IllegalStateException("Unexpected or duplicate Core library: " + name);
             }
-            if (relative.isEmpty() || relative.startsWith("/") || relative.indexOf('\\\\') >= 0
+            if (relative.isEmpty() || relative.startsWith("/") || relative.indexOf('\\') >= 0
                     || relative.contains("../") || relative.equals("..")) {
                 throw new IllegalStateException("Unsafe Core library path: " + name);
             }
