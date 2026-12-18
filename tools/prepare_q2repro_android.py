@@ -225,6 +225,62 @@ def verify_java_bridge_sources(java_root: pathlib.Path, java_destination: pathli
         )
 
 
+def patch_android_default_targets(source: pathlib.Path) -> None:
+    path = source / "meson.build"
+
+    dedicated_old = """executable('q2reproded', common_src, server_src,
+  dependencies:          common_deps + server_deps,
+  include_directories:   ['inc', 'q2proto/inc'],
+  gnu_symbol_visibility: 'hidden',
+  win_subsystem:         'console,6.0',
+  link_args:             exe_link_args,
+  c_args:                ['-DUSE_SERVER=1', engine_args],
+  install:               true,
+  install_dir:           bindir,
+)
+"""
+    dedicated_new = """executable('q2reproded', common_src, server_src,
+  dependencies:          common_deps + server_deps,
+  include_directories:   ['inc', 'q2proto/inc'],
+  gnu_symbol_visibility: 'hidden',
+  win_subsystem:         'console,6.0',
+  link_args:             exe_link_args,
+  c_args:                ['-DUSE_SERVER=1', engine_args],
+  build_by_default:      false,
+  install:               true,
+  install_dir:           bindir,
+)
+"""
+    replace_once(path, dedicated_old, dedicated_new, "Android dedicated-server exclusion")
+
+    game_old = """shared_library('game' + cpu, game_src,
+  name_prefix:           '',
+  dependencies:          game_deps,
+  include_directories:   ['inc', '.'],
+  gnu_symbol_visibility: 'hidden',
+  link_args:             dll_link_args,
+  build_subdir:          get_option('base-game'),
+  install:               true,
+  install_dir:           libdir / get_option('base-game'),
+  override_options:      get_option('game-build-options'),
+)
+"""
+    game_new = """shared_library('game' + cpu, game_src,
+  name_prefix:           '',
+  dependencies:          game_deps,
+  include_directories:   ['inc', '.'],
+  gnu_symbol_visibility: 'hidden',
+  link_args:             dll_link_args,
+  build_subdir:          get_option('base-game'),
+  build_by_default:      false,
+  install:               true,
+  install_dir:           libdir / get_option('base-game'),
+  override_options:      get_option('game-build-options'),
+)
+"""
+    replace_once(path, game_old, game_new, "Android classic game-module exclusion")
+
+
 def relocate_sdl_jni_namespace(
     sdl_source: pathlib.Path, java_destination: pathlib.Path | None = None
 ) -> int:
@@ -308,6 +364,7 @@ def main() -> int:
     patch_android_gles(source)
     patch_android_sdl_dependency(source)
     patch_android_shared_target(source)
+    patch_android_default_targets(source)
     changed = relocate_sdl_jni_namespace(sdl_source, args.java_destination)
     print(f"PASS: Q2REPRO {actual_commit} pinned; game module, SDL_main and GLES3 Android hooks prepared.")
     print(f"PASS: relocated {changed} SDL3 native JNI source files to com.oagin.q2repro.sdl.")
