@@ -1,3 +1,2 @@
 engine=outlast
-reason=retry-outlast-after-sdl-cache-and-java-host-fixes
-revision=4
+# Retry after adding the separately pinned SDL 2.32.10 source dependency
