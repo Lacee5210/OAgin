@@ -23,6 +23,8 @@ public final class YamagiRuntimeSpec {
     public static final String EXTRA_ARGUMENTS = "com.oagin.yamagi.extra.ARGUMENTS";
     public static final String EXTRA_DATA_DIRECTORY = "com.oagin.yamagi.extra.DATA_DIRECTORY";
     public static final String EXTRA_USER_DIRECTORY = "com.oagin.yamagi.extra.USER_DIRECTORY";
+    public static final String EXTRA_NATIVE_LIBRARY_DIRECTORY = "com.oagin.yamagi.extra.NATIVE_LIBRARY_DIRECTORY";
+    public static final String EXTRA_NATIVE_LIBRARY_ORDER = "com.oagin.yamagi.extra.NATIVE_LIBRARY_ORDER";
 
     public static final List<String> SUPPORTED_GAMES = Collections.unmodifiableList(Arrays.asList(
             "quake2", "quake2-xatrix", "quake2-rogue"));
