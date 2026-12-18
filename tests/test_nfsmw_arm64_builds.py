@@ -282,6 +282,11 @@ class NfsmwBuildContractTests(unittest.TestCase):
             second = cmake.read_text(encoding="utf-8")
             self.assertEqual(first, second)
             self.assertEqual(second.count("OAGIN_CORE_HOST_ABI_V1_PC_PLUGIN"), 1)
+            self.assertEqual(second.count("OAGIN_NFSMW_DXVK_16K_LAYOUT"), 1)
+            self.assertIn("if(TARGET dxvk_android)", second)
+            self.assertIn("target_link_options(dxvk_android PRIVATE", second)
+            self.assertIn('" -Wl,-z,max-page-size=16384"', second)
+            self.assertIn('" -Wl,-z,common-page-size=16384"', second)
             self.assertIn('${OAGIN_CORE_PLUGIN_SOURCE}', second)
             self.assertIn('$<TARGET_OBJECTS:nfs_guest>', second)
 
