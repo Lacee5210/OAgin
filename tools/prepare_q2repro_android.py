@@ -81,7 +81,7 @@ def patch_game_library_override(source: pathlib.Path) -> None:
 {
     void *gamelib = NULL;
 
-    // for debugging or mods
+    // for debugging or `proxy' mods
 """
     new = """void *GameDll_Load(void)
 {
@@ -95,7 +95,7 @@ def patch_game_library_override(source: pathlib.Path) -> None:
     const char *oagin_game_library = getenv("OAGIN_Q2REPRO_GAME_LIBRARY");
     if (oagin_game_library && *oagin_game_library) {
         if (oagin_game_library[0] != '/') {
-            Com_EPrintf("OAgin game library path must be absolute\\\\n");
+            Com_EPrintf("OAgin game library path must be absolute\\n");
             return NULL;
         }
         return LoadGameLibraryFrom(oagin_game_library);
