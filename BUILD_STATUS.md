@@ -1,3 +1,14 @@
+## 2026-12-18 — Dynamic catalogue registration for installed and unknown Cores
+
+- Root cause: CorePluginRegistry.refresh() previously skipped every installed Core without the ABI v1 oaginCorePlugin descriptor. The Core Store therefore installed and verified a legacy native Core but added no GameDefinition; the library catalogue is APK-owned and could not infer an unknown game.
+- Added a separately validated oaginCatalog runtime-manifest descriptor. It registers names, game IDs, families, data-file signatures and game-data paths independently from native launch permission.
+- Added a backward-compatible fallback for already-installed legacy manifests. It derives the Outlast catalogue entry from engineDisplayName, linuxExecutableRelativePath and gameDataDirectories, so an existing Outlast Core can appear after this APK update without rebuilding or republishing its native libraries.
+- Unknown legacy Core IDs without explicit metadata still receive a readable catalogue entry and a human-readable OAgin/Games folder. The entry remains clearly marked catalogue-only unless the APK has a compatible adapter or the Core implements ABI v1; no legacy native code is promoted to launchable.
+- Changed game-directory provisioning to merge top-level gameDataDirectories, ABI v1 staging rules and explicit oaginCatalog paths. Existing data is preserved; safe relative-path, symlink and canonical-root checks remain in place.
+- Added JVM and Python regression coverage for legacy Outlast metadata, unknown-engine fallback, explicit catalogue metadata, additive folder provisioning and separation between catalogue visibility and launch ABI.
+- Application package target: versionCode 82 / versionName 0.5.74. This is an application/Core Store/catalogue change only; no native engine is selected for recompilation. Existing engine Releases are reused unchanged.
+- Validation and package publication are pending the dedicated Python/JVM regression run and package-only APK verification. Physical-device confirmation that an already-installed Outlast Core appears after updating OAgin remains a separate smoke-test gate.
+
 ## 2026-12-18 — Automatic game-data folders after Core installation (0.5.73)
 
 - Implemented an app-side Core game-directory provisioner. It runs only after a Core has passed the existing archive checksum, runtime-manifest, native-library and active-pointer checks.
