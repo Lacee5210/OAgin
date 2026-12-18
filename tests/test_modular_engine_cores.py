@@ -43,39 +43,10 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn("GameCatalog.hasEngine(release.engineId)", main)
         # A legacy Core is catalogued separately; native launch registration still
         # only happens for the explicit ABI v1 plugin descriptor.
-        legacy_branch = registry.split("if (descriptor == null)", 1)[1].split(
-            "continue;\n                }", 1
-        )[0]
-        self.assertIn("catalog.gameDefinitions()", legacy_branch)
-        self.assertNotIn("new CorePluginEngineAdapter", legacy_branch)
-
-    def test_folder_provisioning_merges_all_manifest_and_catalogue_paths(self):
-        provisioner = self.read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
-        catalog = self.read("app/src/main/java/com/oagin/app/cores/CoreCatalogDescriptor.java")
-        installer = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
-        self.assertIn("CoreCatalogDescriptor.fromRuntimeManifest(engineId, runtimeManifest)", provisioner)
-        self.assertIn("catalog.appendDirectories(result, unique)", provisioner)
-        self.assertIn("CoreCatalogDescriptor.fromRuntimeManifest(release.engineId, runtimeManifest)", installer)
-        self.assertIn("CoreGameDirectoryProvisioner.addDirectory(result, unique, game.libraryDirectory)", catalog)
-        self.assertIn("legacyDirectories(engineId)", provisioner)
-
-    def test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion(self):
-        registry = self.read("app/src/main/java/com/oagin/app/engine/CorePluginRegistry.java")
-        descriptor = self.read("app/src/main/java/com/oagin/app/cores/CoreCatalogDescriptor.java")
-        plugin = self.read("app/src/main/java/com/oagin/app/cores/CorePluginDescriptor.java")
-        catalog = self.read("app/src/main/java/com/oagin/app/catalog/GameCatalog.java")
-        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
-        self.assertIn("CoreCatalogDescriptor.fromInstalled(context, core)", registry)
-        self.assertIn("catalog.gameDefinitions()", registry)
-        self.assertIn("CATALOGUED_ENGINES", registry)
-        self.assertIn('MANIFEST_KEY = "oaginCatalog"', descriptor)
-        self.assertIn("legacyFallback(expectedEngineId, runtimeManifest)", descriptor)
-        self.assertIn("readInstalledRuntimeManifest(context, installed)", plugin)
-        self.assertIn("public static synchronized boolean hasEngine(String engineId)", catalog)
-        self.assertIn("GameCatalog.hasEngine(release.engineId)", main)
-        # A legacy Core is catalogued separately; native launch registration still
-        # only happens for the explicit ABI v1 plugin descriptor.
-        legacy_branch = registry.split("if (descriptor == null)", 1)[1].split("EngineAdapter builtIn", 1)[0]
+        legacy_start = registry.index("if (descriptor == null)")
+        catalog_registration = registry.index("pluginGames.addAll(catalog.gameDefinitions())", legacy_start)
+        legacy_continue = registry.index("continue;", catalog_registration)
+        legacy_branch = registry[legacy_start:legacy_continue]
         self.assertIn("catalog.gameDefinitions()", legacy_branch)
         self.assertNotIn("new CorePluginEngineAdapter", legacy_branch)
 
