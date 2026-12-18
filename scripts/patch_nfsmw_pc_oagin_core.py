@@ -58,7 +58,7 @@ def patch_runtime_sources(source_root: Path) -> bool:
     files_source = replace_once(
         files_source,
         '    auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves nfsmw: "+guest);',
-        '    if(!guest.empty()&&guest.front()==\'/\')guest.erase(0,1);\\n'
+        '    if(!guest.empty()&&guest.front()==\'/\')guest.erase(0,1);\n'
         '    auto relative=std::filesystem::path(guest).lexically_normal();for(const auto& part:relative)if(part=="..")throw GuestStop("Guest path leaves nfsmw: "+guest);',
         "guest_files.inc relative path normalization",
     )
