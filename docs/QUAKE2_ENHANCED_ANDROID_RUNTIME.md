@@ -106,3 +106,12 @@ The dedicated Q2REPRO workflow [#50375427361](https://github.com/Lacee5210/OAgin
 
 This is a successful native build and package verification, **not** evidence of successful gameplay on the target Android device. The Core is not yet a latest stable Core release; device installation, first launch, rendering, audio and input smoke tests remain mandatory.
 
+
+
+## Core Store release integration
+
+The Q2REPRO Android adapter and isolated SDL3 Activity are registered in the Q2REPRO-enabled OAgin source branch. The application's existing CORES screen reads public GitHub Releases from `Lacee5210/OAgin`, accepts the numeric `oagin-engine-q2repro-<build>` tag, and downloads the exactly named archive plus SHA-256 sidecar without a GitHub token.
+
+The standalone publisher reuses the already successful native build artifact from workflow [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361); it does not rebuild Q2REPRO or any other engine. Before creating the Core Release it validates the strict USTAR contents, source/submodule/SDL pins, manifest contract, four library hashes, no-commercial-data declaration, and native ARM64/16 KB ELF properties. The release remains a prerelease and is not promoted to GitHub Latest. OAgin's Core Store still sees it as a numeric Core build.
+
+After installation, OAgin should report Q2REPRO ready only when the installed Core's archive/library hashes and manifest pass app-side checks and the Q2REPRO SDL Activity is present. The game launch path stages only the user's original `baseq2/pak0.pak`; classic `pak1.pak` / `pak2.pak` are not requested. Physical-device launch, title screen, GLES3, audio, input, save/load and lifecycle checks remain outstanding.
