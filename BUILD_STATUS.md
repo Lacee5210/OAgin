@@ -715,3 +715,10 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The package-only workflow restores twelve previously verified engine artifacts, checks the combined ARM64 matrix and assembles the APK; it does not rebuild any engine. The first run [#50380754283](https://github.com/Lacee5210/OAgin/actions/runs/50380754283) was cancelled after the manifest asset issue was found.
 - The Yamagi APK verifier exposed an existing packaging bug: the Android library asset source set had copied the standalone Core's source manifest into the APK. The manifest is consumed from the installed Core's private payload directory, so yamagi-runtime/build.gradle now sets assets.srcDirs = []; the source manifest remains available to the independent Core packager. A Python regression test guards this contract.
 - Current verification runs: APK package-only workflow [#50381033443](https://github.com/Lacee5210/OAgin/actions/runs/50381033443); Python regression suite [#50381033403](https://github.com/Lacee5210/OAgin/actions/runs/50381033403). Both must finish successfully before the new APK is considered releasable. Physical-device launch/gameplay remains a separate requirement.
+
+
+## 2026-12-18 — Avoid duplicate main-branch regression runner occupancy
+
+- The Q2REPRO app-only update triggered both the standalone Python regression workflow and the package-only APK workflow on the single self-hosted runner. The package workflow already runs the full source regression suite, Android JVM tests and Java/Kotlin compilation before assembling the APK.
+- The standalone Python workflow now skips only push events on `main`; it still runs for pull requests, manual dispatches and non-main development branches. This avoids duplicate full test/checkout jobs holding the same runner ahead of APK packaging. The required complete regression gate remains inside `.github/workflows/android-arm64-package-verified.yml`.
+- This changes workflow scheduling only; no application or engine source/binary is changed and no native build is started.
