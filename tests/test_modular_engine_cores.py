@@ -9,6 +9,12 @@ class ModularEngineCoresTests(unittest.TestCase):
     def read(self, relative):
         return (ROOT / relative).read_text(encoding="utf-8")
 
+    def test_modular_core_regression_methods_are_not_duplicated(self):
+        source = self.read("tests/test_modular_engine_cores.py")
+        names = re.findall(r"^    def (test_[A-Za-z0-9_]+)\\(", source, re.MULTILINE)
+        self.assertEqual(len(names), len(set(names)),
+                         "Duplicate unittest method names silently override earlier regression tests.")
+
     def test_core_store_has_dedicated_ui_and_keeps_engine_launch_registration_fail_closed(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
