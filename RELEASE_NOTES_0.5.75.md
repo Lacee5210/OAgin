@@ -19,6 +19,10 @@
 
 ## Distribution
 
+- Stable GitHub Release `v0.5.75` published on 2026-12-18 at 10:49:18 UTC and verified as the repository's `latest` release.
+- APK size: 216,480,233 bytes.
+- APK SHA-256: `bf877367b115d74349fad136dee446ce34f0250e6f041dedcdafbdab0e58effe`.
+
 - versionCode: 83
 - versionName: 0.5.75
 - Application-only update. Previously verified ARM64 Engine Core Releases are reused unchanged; no engine-native rebuild is required.
