@@ -93,6 +93,9 @@ def main() -> int:
         report[name] = verify_one(path, args.readelf)
 
     symbols = run([args.nm, "-D", "--defined-only", str(directory / "libq2repro.so")])
+    game_symbols = run([args.nm, "-D", "--defined-only", str(directory / "libOQ2Game.so")])
+    if not re.search(r"\bGetGameAPI$", game_symbols, re.MULTILINE):
+        raise SystemExit("ERROR: rerelease game module does not export GetGameAPI.")
     if not re.search(r"\bSDL_main$", symbols, re.MULTILINE):
         raise SystemExit("ERROR: libq2repro.so does not export the SDL_main entry point.")
     if "libOQ2SDL3.so" not in report["libq2repro.so"]["needed"]:
