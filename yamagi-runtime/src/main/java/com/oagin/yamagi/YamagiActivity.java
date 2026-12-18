@@ -8,21 +8,77 @@ import com.oagin.touchcontrols.OaginTouchControlsView;
 import com.oagin.yamagi.sdl.SDLActivity;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Isolated SDL host for the Yamagi Quake II GLES3 runtime. */
+/** Isolated SDL host that loads the verified Yamagi native libraries from the installed Engine Core. */
 public final class YamagiActivity extends SDLActivity {
+    private static final String EXTRA_NATIVE_DIRECTORY = "com.oagin.yamagi.extra.NATIVE_LIBRARY_DIRECTORY";
+    private static final String EXTRA_NATIVE_ORDER = "com.oagin.yamagi.extra.NATIVE_LIBRARY_ORDER";
+
     private OaginTouchControlsView touchControls;
+    private String coreNativeLibraryDirectory;
 
     @Override protected String[] getLibraries() {
         return new String[] {"YQ2S", "ref_gles3", "game", "yquake2"};
     }
 
+    /**
+     * SDL's normal System.loadLibrary path resolves APK-bundled .so files only.
+     * Yamagi's native inventory is a separately installed Core, so load each
+     * verified absolute path in the dependency order recorded by the Core installer.
+     */
+    @Override public void loadLibraries() {
+        String suppliedDirectory = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_NATIVE_DIRECTORY);
+        String[] order = getIntent() == null ? null : getIntent().getStringArrayExtra(EXTRA_NATIVE_ORDER);
+        if (suppliedDirectory == null || suppliedDirectory.trim().isEmpty()) {
+            throw new UnsatisfiedLinkError("The installed Yamagi Core native-library directory was not supplied.");
+        }
+        if (order == null || order.length != 4) {
+            throw new UnsatisfiedLinkError("The installed Yamagi Core library load order is missing or incomplete.");
+        }
+
+        try {
+            File engineRoot = new File(getFilesDir(), "oagin/engine-cores/yamagi").getCanonicalFile();
+            File directory = new File(suppliedDirectory).getCanonicalFile();
+            if (!directory.isDirectory()
+                    || !directory.getPath().startsWith(engineRoot.getPath() + File.separator)) {
+                throw new IOException("Yamagi Core library directory is outside the private installed Core root.");
+            }
+
+            Set<String> expected = new HashSet<>(Arrays.asList(
+                    "libYQ2S.so", "libyquake2.so", "libref_gles3.so", "libgame.so"));
+            for (String name : order) {
+                if (name == null || !expected.remove(name)) {
+                    throw new IOException("Yamagi Core load order contains an unknown or duplicate library.");
+                }
+                File library = new File(directory, name).getCanonicalFile();
+                if (Files.isSymbolicLink(library.toPath())
+                        || !directory.equals(library.getParentFile())
+                        || !library.isFile() || !library.canRead()) {
+                    throw new IOException("Yamagi Core library is missing or outside its verified directory: " + name);
+                }
+                System.load(library.getAbsolutePath());
+            }
+            if (!expected.isEmpty()) throw new IOException("Yamagi Core load order omits required libraries.");
+            coreNativeLibraryDirectory = directory.getAbsolutePath();
+        } catch (IOException | SecurityException failure) {
+            throw new UnsatisfiedLinkError("Could not load the installed Yamagi Core: " + failure.getMessage());
+        }
+    }
+
     @Override protected String getMainSharedObject() {
-        return new File(getApplicationInfo().nativeLibraryDir, "libyquake2.so").getAbsolutePath();
+        if (coreNativeLibraryDirectory == null) {
+            throw new IllegalStateException("Yamagi Core libraries must be loaded before starting SDL_main.");
+        }
+        return new File(coreNativeLibraryDirectory, "libyquake2.so").getAbsolutePath();
     }
 
     @Override protected String[] getArguments() {
-        if (getIntent() == null) return new String[0];
+        if (getIntent() == null || coreNativeLibraryDirectory == null) return new String[0];
         String[] supplied = getIntent().getStringArrayExtra("com.oagin.yamagi.extra.ARGUMENTS");
         String dataPath = getIntent().getStringExtra("com.oagin.yamagi.extra.DATA_DIRECTORY");
         String userPath = getIntent().getStringExtra("com.oagin.yamagi.extra.USER_DIRECTORY");
@@ -34,7 +90,7 @@ public final class YamagiActivity extends SDLActivity {
             result[i] = arg;
         }
         result[supplied.length] = "-oagin-libdir";
-        result[supplied.length + 1] = getApplicationInfo().nativeLibraryDir;
+        result[supplied.length + 1] = coreNativeLibraryDirectory;
         result[supplied.length + 2] = "-oagin-homedir";
         result[supplied.length + 3] = userPath;
         return result;
@@ -63,6 +119,9 @@ public final class YamagiActivity extends SDLActivity {
         if (touchControls != null) touchControls.releaseAll();
         touchControls = null;
         super.onDestroy();
+        // This Activity owns the isolated :yamagi process. Exit after the final SDL
+        // teardown so a later Core update can load its new SONAMEs in a fresh process.
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     private void attachTouchControls() {
