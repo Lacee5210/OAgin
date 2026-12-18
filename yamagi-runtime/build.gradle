@@ -16,8 +16,8 @@ android {
     sourceSets {
         main {
             java.srcDirs = ['src/main/java']
-            assets.srcDirs = ['src/main/assets']
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            assets.srcDirs = []
+            jniLibs.srcDirs = []
         }
     }
 
