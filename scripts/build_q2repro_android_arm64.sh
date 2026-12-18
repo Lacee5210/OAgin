@@ -163,7 +163,7 @@ mkdir -p "$STAGE"
 "${MESON[@]}" setup "$BUILD" "$SOURCE" \
   --cross-file "$CROSS" \
   --buildtype=release \
-  --wrap-mode=forcefallback \
+  --wrap-mode=default \
   -Ddefault_library=static \
   -Dsdl3=enabled \
   -Dzlib=enabled \
