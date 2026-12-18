@@ -1,3 +1,12 @@
+## 2026-12-18 — Remove duplicate legacy Core regression tests
+
+- The Python run `50264124876` failed in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`. The registry implementation was correct; the failing assertion was still executed from a duplicate method definition later in `tests/test_modular_engine_cores.py`, which overrode the earlier corrected method under Python unittest semantics.
+- The same patch series had also duplicated the game-directory provisioning test method. Removed both shadowing duplicate definitions and retained one authoritative test for each behavior.
+- Replaced fragile branch substring slicing with ordered source indices: the test verifies the legacy `descriptor == null` branch adds `catalog.gameDefinitions()` before its `continue;`, and that no `CorePluginEngineAdapter` is created in that legacy branch.
+- Added a meta-regression test that fails if duplicate `test_*` method names are introduced in this test module, preventing silent overriding of tests.
+- Verified by reading the updated repository file: 20 unique test methods remain in `test_modular_engine_cores.py`; no duplicate method names remain. The full Python/JVM Actions run is still required to certify the application.
+- No production Java, Core binary, APK or native engine was changed for this test-only correction.
+
 ## 2026-12-18 — Correct legacy-branch boundary in the Core catalogue regression test
 
 - Python regression run `50263396197` completed 450 tests with a single failure in `test_installed_legacy_and_unknown_cores_are_catalogued_without_launch_promotion`.
