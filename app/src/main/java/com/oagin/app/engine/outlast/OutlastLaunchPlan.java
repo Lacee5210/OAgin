@@ -39,16 +39,8 @@ final class OutlastLaunchPlan {
         if (Files.isSymbolicLink(request.gameDirectory.toPath()) || !requestedRoot.isDirectory()) {
             throw new IOException("The selected Outlast game folder is missing or unsafe.");
         }
-        File executable = resolveInside(requestedRoot, "Binaries/Linux/OLGame.x86_64");
-        File engine = resolveInside(requestedRoot, "Engine");
-        File game = resolveInside(requestedRoot, "OLGame");
-        if (!engine.isDirectory() || !game.isDirectory()) {
-            throw new IOException("The installation must contain both Engine/ and OLGame/ directories.");
-        }
-        if (!executable.isFile() || executable.length() < 64L) {
-            throw new IOException("Missing Binaries/Linux/OLGame.x86_64. The Windows OLGame.exe cannot be used by this Linux runtime.");
-        }
-        verifyLinuxX86_64Elf(executable);
+        OutlastGameDataInspector.Result inspection = OutlastGameDataInspector.validateBase(requestedRoot);
+        File executable = inspection.executable;
 
         File privateRoot = new File(context.getFilesDir(), "oagin").getCanonicalFile();
         File userDirectory = new File(privateRoot, "outlast-user").getCanonicalFile();
