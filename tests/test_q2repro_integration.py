@@ -121,6 +121,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn('"q2repro"', catalog)
         self.assertIn('baseq2/pak0.pak', catalog)
         self.assertIn('rerelease/baseq2/pak0.pak', catalog)
+        self.assertIn('arr("baseq2/pak1.pak")', catalog)
         adapter = self.read("app/src/main/java/com/oagin/app/engine/q2repro/Q2ReproRuntimeAdapter.java")
         activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
         self.assertIn("File data = incoming;", adapter)
