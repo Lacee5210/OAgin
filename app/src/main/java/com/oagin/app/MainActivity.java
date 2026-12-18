@@ -2184,9 +2184,16 @@ public class MainActivity extends Activity {
                     session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                             this, "outlast", game.id, profileId);
                     java.io.File incoming = new java.io.File(session, "game-incoming");
-                    boolean reusable = new java.io.File(incoming, "Binaries/Linux/OLGame.x86_64").isFile()
-                            && new java.io.File(incoming, "Engine").isDirectory()
-                            && new java.io.File(incoming, "OLGame").isDirectory();
+                    boolean reusable = false;
+                    if (incoming.isDirectory()) {
+                        try {
+                            OutlastGameDataInspector.validateBase(incoming);
+                            reusable = true;
+                        } catch (IOException incompleteImport) {
+                            Log.i("OAgin.Launch", "Existing Outlast staging tree is incomplete; re-importing the selected Linux source: "
+                                    + safeError(incompleteImport.getMessage()));
+                        }
+                    }
                     if (!reusable) {
                         stagingAttempted = true;
                         com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
