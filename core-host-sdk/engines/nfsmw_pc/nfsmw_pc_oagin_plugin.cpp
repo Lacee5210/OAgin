@@ -224,6 +224,26 @@ GameFiles validateGameDirectory(const std::string& suppliedPath) {
     return {root, executable, d3dx};
 }
 
+bool isWithinOrEqual(const fs::path& child, const fs::path& parent) {
+    const fs::path relative = child.lexically_relative(parent);
+    if (relative.empty() || relative == ".") return true;
+    const auto first = relative.begin();
+    return first == relative.end() || *first != "..";
+}
+
+fs::path validatePersistentSaveDirectory(const std::string& suppliedPath, const fs::path& gameRoot) {
+    if (suppliedPath.empty()) throw std::runtime_error("OAgin persistent save directory is missing.");
+    std::error_code error;
+    const fs::path saveRoot = fs::canonical(fs::path(suppliedPath), error);
+    if (error || !fs::is_directory(saveRoot, error) || error)
+        throw std::runtime_error("OAgin persistent save directory does not exist or is not accessible.");
+    if (isWithinOrEqual(saveRoot, gameRoot) || isWithinOrEqual(gameRoot, saveRoot))
+        throw std::runtime_error("OAgin persistent save directory must be separate from replaceable game-data staging.");
+    if (access(saveRoot.c_str(), W_OK) != 0)
+        throw std::runtime_error("OAgin persistent save directory is not writable.");
+    return saveRoot;
+}
+
 void writeAdapterCache(const fs::path& cacheDirectory) {
     if (cacheDirectory.empty()) return;
     std::error_code error;
@@ -249,6 +269,7 @@ struct CoreInstance {
     OAginCoreHostServicesV1 host{};
     fs::path gameRoot;
     fs::path executable;
+    fs::path saveRoot;
     std::mutex stateMutex;
     std::mutex inputMutex;
     std::mutex errorMutex;
@@ -665,10 +686,14 @@ int32_t createPlugin(const OAginCoreHostServicesV1* host, const char* launchJson
             throw std::runtime_error("Launch request is not for the Need for Speed: Most Wanted PC game.");
         }
         const GameFiles files = validateGameDirectory(jsonStringField(launchJson, "gameDirectory"));
+        const fs::path saveRoot = validatePersistentSaveDirectory(
+                jsonStringField(launchJson, "saveDirectory"), files.root);
         auto instance = std::make_unique<CoreInstance>();
         instance->host = *host;
         instance->gameRoot = files.root;
         instance->executable = files.executable;
+        instance->saveRoot = saveRoot;
+        setGuestSaveDirectory(instance->saveRoot.string());
         setGuestNetworkIdentity(parseNetworkIdentity(jsonStringField(launchJson, "networkIdentity")));
         const std::string cache = jsonStringField(launchJson, "cacheDirectory");
         writeAdapterCache(fs::path(cache));
