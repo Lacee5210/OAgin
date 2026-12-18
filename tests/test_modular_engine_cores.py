@@ -44,7 +44,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         # A legacy Core is catalogued separately; native launch registration still
         # only happens for the explicit ABI v1 plugin descriptor.
         legacy_branch = registry.split("if (descriptor == null)", 1)[1].split(
-            "continue;\\n                }", 1
+            "continue;\n                }", 1
         )[0]
         self.assertIn("catalog.gameDefinitions()", legacy_branch)
         self.assertNotIn("new CorePluginEngineAdapter", legacy_branch)
