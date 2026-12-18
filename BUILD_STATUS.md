@@ -571,3 +571,5 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 
 - **Network identity correction:** traced upstream `GameActivity.onCreate()` and confirmed it persists a random installation-specific identity before initializing the guest runtime. The OAgin adapter did not previously call `setGuestNetworkIdentity`. Added an app-private, backup-disabled SharedPreferences value (random UUID bits encoded as 16 lowercase hex characters), passed it in the Core launch JSON, validated it natively and applied it before the guest starts. Added a regression contract and documented that no Android/device identifier or hardware MAC is read.
+
+- **DXVK dependency correction:** the pinned `nfsu2-recompiled/ports/dxvk_android/CMakeLists.txt` declares `DXVK_ANDROID_STATIC=OFF` by default, so the PC Core links a separate `libdxvk_android.so`. Added that library to the isolated PC builder's explicit copy allow-list and the bundle verifier's required inventory. Added regression assertions and documented why it must be packaged; this prevents a Core from containing an entrypoint whose runtime dependency is missing.
