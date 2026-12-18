@@ -26,7 +26,7 @@ DXVK_PREPARED="$NFSU2/build/dxvk-source"
 WORK="$CACHE/work"
 BUILD="$CACHE/cmake-build-arm64"
 LIBS="$CACHE/native-libs/arm64-v8a"
-MANIFEST="$CACHE/oagin-nfsmw-pc-arm64.json"
+MANIFEST="$CACHE/oagin-nfsmw-pc-runtime.json"
 VENV="$CACHE/venv"
 PATCH_MARKER="$PCRECOMP/.oagin-pcrecomp-patches-0001-0014"
 
@@ -169,21 +169,29 @@ else
   echo "Reusing verified local PC code-generation cache; input checksums and compiler base match."
 fi
 
+python3 "$ROOT/scripts/patch_nfsmw_pc_oagin_core.py" \
+  --cmake "$PC_SOURCE/android/app/src/main/cpp/CMakeLists.txt"
+
 mkdir -p "$BUILD"
 cmake -S "$PC_SOURCE/android/app/src/main/cpp" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_shared \
   -DANDROID_NDK="$NDK" -DNFSU2_ROOT="$NFSU2" -DDXVK_SOURCE="$DXVK_PREPARED" \
+  -DOAGIN_CORE_SDK_INCLUDE="$ROOT/core-host-sdk/include" \
+  -DOAGIN_CORE_PLUGIN_SOURCE="$ROOT/core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp" \
   -DNFS_GUEST_LTO=ON
 cmake --build "$BUILD" --parallel "$JOBS" \
-  --target nfsmw_android nfsmw_diagnostics main_hook file_redirect_hook gsl_alloc_hook hook_impl
+  --target nfsmw_pc_oagin_plugin nfsmw_diagnostics main_hook file_redirect_hook gsl_alloc_hook hook_impl
 
 rm -rf "$LIBS"
 mkdir -p "$LIBS"
-while IFS= read -r -d '' library; do
-  cp "$library" "$LIBS/$(basename "$library")"
-done < <(find "$BUILD" -type f -name '*.so' -print0)
+for name in libnfsmw_pc_oagin_plugin.so libnfsmw_diagnostics.so \\
+            libmain_hook.so libfile_redirect_hook.so libgsl_alloc_hook.so libhook_impl.so; do
+  library="$(find "$BUILD" -type f -name "$name" -print -quit)"
+  [[ -n "$library" && -s "$library" ]] || fail "Expected PC Core native library was not produced: $name"
+  cp "$library" "$LIBS/$name"
+done
 CXX_RUNTIME="$OAGIN_NDK_CXX_RUNTIME"
 [[ -s "$CXX_RUNTIME" ]] || fail "NDK libc++_shared runtime is missing: $CXX_RUNTIME"
 cp "$CXX_RUNTIME" "$LIBS/libc++_shared.so"
