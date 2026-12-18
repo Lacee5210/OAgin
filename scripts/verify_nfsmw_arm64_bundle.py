@@ -62,6 +62,7 @@ def main():
     p.add_argument("--manifest", type=Path, required=True)
     p.add_argument("--ndk-version", required=True)
     p.add_argument("--source-commit", required=True)
+    p.add_argument("--build-number", type=int)
     p.add_argument("--input", action="append", default=[])
     p.add_argument("--readelf", required=True)
     a = p.parse_args()
@@ -108,6 +109,9 @@ def main():
         "verifiedAtUtc": datetime.now(timezone.utc).isoformat(),
     }
     if a.engine == "pc":
+        if a.build_number is None or a.build_number <= 0:
+            raise SystemExit("PC Core requires a positive --build-number for local installation.")
+        manifest["buildNumber"] = a.build_number
         manifest["oaginCorePlugin"] = {
             "schemaVersion": 1,
             "displayName": "Need for Speed: Most Wanted (PC)",
