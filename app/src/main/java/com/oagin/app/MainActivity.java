@@ -913,9 +913,13 @@ public class MainActivity extends Activity {
         EngineAdapter profileEngine = EngineRegistry.get(selectedEngineId);
         profileCard.addView(text(activeGame.title + "  ·  " + (profileEngine == null ? selectedEngineId : profileEngine.displayName())
                 + "  ·  " + (profileMods == null ? 0 : profileMods.length()) + " mod(s)", 11, MUTED, false));
-        Button addMods = button("ADD MOD FILES", true);
-        addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
-        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44)); addLp.topMargin = dp(10); profileCard.addView(addMods, addLp);
+        if (!(profileEngine instanceof Q2ReproRuntimeAdapter)) {
+            Button addMods = button("ADD MOD FILES", true);
+            addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
+            LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44));
+            addLp.topMargin = dp(10);
+            profileCard.addView(addMods, addLp);
+        }
         if (profileEngine instanceof YamagiRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus == null || !runtimeStatus.ready) {
