@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import tarfile
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -150,12 +151,15 @@ class YamagiIntegrationTests(unittest.TestCase):
         self.assertNotIn("cmake --build", workflow)
 
     def test_yamagi_core_archive_uses_strict_android_compatible_ustar(self):
+        packager_source = self.read("scripts/package_yamagi_core.py")
+        self.assertIn("tarfile.USTAR_FORMAT", packager_source)
+        self.assertIn("info.pax_headers = {}", packager_source)
         packager_path = ROOT / "scripts/package_yamagi_core.py"
         spec = importlib.util.spec_from_file_location("yamagi_core_packager_fixture", packager_path)
         self.assertIsNotNone(spec)
         packager = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(packager)
-        with __import__("tempfile").TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)
             native = root / "arm64-v8a"
             native.mkdir()
