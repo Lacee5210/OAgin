@@ -239,6 +239,7 @@ struct CoreInstance {
     fs::path executable;
     std::mutex stateMutex;
     std::mutex inputMutex;
+    std::mutex errorMutex;
     ANativeWindow* window = nullptr; // Borrowed from Core Host until surface_destroyed().
     int32_t surfaceWidth = 0;
     int32_t surfaceHeight = 0;
@@ -251,6 +252,12 @@ struct CoreInstance {
     std::array<uint16_t, 256> touchKeyCounts{};
     std::array<uint16_t, 256> physicalKeyCounts{};
     std::array<bool, 256> sentKeys{};
+    std::array<float, 6> padAxes{};
+    uint32_t padButtons = 0;
+    int32_t padHatX = 0;
+    int32_t padHatY = 0;
+    std::array<bool, 4> dpad{};
+    bool padConnected = false;
     std::string error;
 
     void log(int32_t priority, const std::string& message) const {
@@ -265,6 +272,11 @@ struct CoreInstance {
             sentKeys[scan] = down;
             setGuestKey(scan, down);
         }
+    }
+
+    void updatePad() {
+        setGuestPadConnected(padConnected);
+        setGuestPad(padAxes.data(), padButtons, padHatX, padHatY);
     }
 
     void setTouchKey(int32_t pointerId, uint32_t scan) {
@@ -305,9 +317,12 @@ struct CoreInstance {
             }
         }
         physicalKeys.clear();
-        setGuestPadConnected(false);
-        const float neutralAxes[6] = {};
-        setGuestPad(neutralAxes, 0, 0, 0);
+        padAxes.fill(0.f);
+        padButtons = 0;
+        padHatX = padHatY = 0;
+        dpad.fill(false);
+        padConnected = false;
+        updatePad();
         clearGuestInput();
         sentKeys.fill(false);
         touchKeyCounts.fill(0);
@@ -315,7 +330,46 @@ struct CoreInstance {
     }
 };
 
-uint32_t mapAndroidKey(int32_t keyCode, bool driving) {
+bool isGamepadSource(int32_t source) {
+    constexpr int32_t kSourceGamepad = 0x00000401;
+    constexpr int32_t kSourceJoystick = 0x01000010;
+    return (source & kSourceGamepad) == kSourceGamepad
+            || (source & kSourceJoystick) == kSourceJoystick;
+}
+
+bool updateGamepadKey(CoreInstance& instance, int32_t keyCode, bool down) {
+    unsigned bit = 0;
+    bool hasButton = true;
+    switch (keyCode) {
+        case AKEYCODE_BUTTON_A: bit = 0; break;
+        case AKEYCODE_BUTTON_B: bit = 1; break;
+        case AKEYCODE_BUTTON_X: bit = 2; break;
+        case AKEYCODE_BUTTON_Y: bit = 3; break;
+        case AKEYCODE_BUTTON_L1: bit = 4; break;
+        case AKEYCODE_BUTTON_R1: bit = 5; break;
+        case AKEYCODE_BUTTON_SELECT: bit = 6; break;
+        case AKEYCODE_BUTTON_START: bit = 7; break;
+        case AKEYCODE_BUTTON_THUMBL: bit = 8; break;
+        case AKEYCODE_BUTTON_THUMBR: bit = 9; break;
+        case AKEYCODE_DPAD_UP: instance.dpad[0] = down; hasButton = false; break;
+        case AKEYCODE_DPAD_DOWN: instance.dpad[1] = down; hasButton = false; break;
+        case AKEYCODE_DPAD_LEFT: instance.dpad[2] = down; hasButton = false; break;
+        case AKEYCODE_DPAD_RIGHT: instance.dpad[3] = down; hasButton = false; break;
+        default: return false;
+    }
+    if (hasButton) {
+        const uint32_t mask = 1u << bit;
+        if (down) instance.padButtons |= mask;
+        else instance.padButtons &= ~mask;
+    }
+    instance.padConnected = true;
+    instance.padHatX = instance.dpad[2] ? -1 : instance.dpad[3] ? 1 : 0;
+    instance.padHatY = instance.dpad[0] ? -1 : instance.dpad[1] ? 1 : 0;
+    instance.updatePad();
+    return true;
+}
+
+uint32_t mapAndroidKey(int32_t keyCode) {
     switch (keyCode) {
         case AKEYCODE_DPAD_UP: return 0xc8;
         case AKEYCODE_DPAD_DOWN: return 0xd0;
@@ -331,38 +385,31 @@ uint32_t mapAndroidKey(int32_t keyCode, bool driving) {
         case AKEYCODE_R: return 0x13;
         case AKEYCODE_M: return 0x32;
         case AKEYCODE_C: return 0x2e;
-        case AKEYCODE_BUTTON_A: return driving ? 0x39 : 0x1c;
-        case AKEYCODE_BUTTON_B: return driving ? 0x38 : 0x01;
-        case AKEYCODE_BUTTON_X: return driving ? 0x9d : 0x39;
-        case AKEYCODE_BUTTON_Y: return driving ? 0x30 : 0x2a;
-        case AKEYCODE_BUTTON_L1: return 0x1d;
-        case AKEYCODE_BUTTON_R1: return 0x2a;
-        case AKEYCODE_BUTTON_START: return driving ? 0x01 : 0x1c;
-        case AKEYCODE_BUTTON_SELECT: return 0x01;
-        case AKEYCODE_BUTTON_THUMBR: return 0x2e;
         default: return kNoScanCode;
     }
 }
 
 uint32_t touchScanCode(float x, float y) {
-    // Coordinates use the same normalized landscape layout as the upstream PC Android port.
+    // Match the upstream landscape layout: upper-row menu tools, mid-left gear
+    // and camera, lower-left steering, and right-side pedals.
     if (y < 0.14f) {
         if (x < 0.075f) return 0x01; // Pause / Escape.
         if (x < 0.145f) return 0x13; // Reset / R.
         if (x < 0.215f) return 0x32; // World map / M.
         if (x < 0.285f) return 0x0f; // Messages / Tab.
     }
-    if (y > 0.70f) {
+    if (y >= 0.84f) {
         if (x < 0.135f) return 0xcb; // Steer left.
-        if (x < 0.265f) return 0xcd; // Steer right.
-        if (x < 0.36f && y > 0.84f) return 0x39; // Handbrake.
-        if (x > 0.86f) return 0xc8; // Accelerator.
-        if (x > 0.72f && x <= 0.86f) return 0xd0; // Brake / reverse.
-        if (x > 0.57f && x <= 0.72f && y > 0.84f) return 0x38; // Nitrous.
-        if (x > 0.57f && x <= 0.72f) return 0x9d; // Speedbreaker.
-        if (x < 0.07f && y < 0.82f) return 0x2a; // Shift up.
-        if (x < 0.15f && y < 0.82f) return 0x1d; // Shift down.
-        if (x < 0.23f && y < 0.82f) return 0x2e; // Camera.
+        if (x >= 0.145f && x < 0.265f) return 0xcd; // Steer right.
+        if (x >= 0.265f && x < 0.36f) return 0x39; // Handbrake.
+        if (x > 0.93f) return 0xc8; // Accelerator.
+        if (x > 0.85f && x <= 0.93f) return 0xd0; // Brake / reverse.
+        if (x > 0.72f && x <= 0.85f) return 0x38; // Nitrous.
+    } else if (y >= 0.70f) {
+        if (x < 0.11f) return 0x2a; // Shift up.
+        if (x >= 0.11f && x < 0.18f) return 0x1d; // Shift down.
+        if (x >= 0.18f && x < 0.26f) return 0x2e; // Camera.
+        if (x > 0.72f) return 0x9d; // Speedbreaker.
     }
     return kNoScanCode;
 }
@@ -423,10 +470,13 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
         const bool up = event->action == 1;
         if (!down && !up) return 1;
         std::lock_guard<std::mutex> lock(instance.inputMutex);
+        if (isGamepadSource(event->source)) {
+            return updateGamepadKey(instance, event->key_code, down) ? 1 : 0;
+        }
         auto previous = instance.physicalKeys.find(event->key_code);
         if (down) {
             if (previous == instance.physicalKeys.end()) {
-                const uint32_t scan = mapAndroidKey(event->key_code, guestDrivingControls());
+                const uint32_t scan = mapAndroidKey(event->key_code);
                 if (scan == kNoScanCode) return 0;
                 instance.physicalKeys.emplace(event->key_code, scan);
                 ++instance.physicalKeyCounts[scan];
@@ -443,22 +493,15 @@ int32_t handleInput(void* opaque, const OAginCoreInputEventV1* event) {
         return 1;
     }
     if (event->type == OAGIN_CORE_INPUT_MOTION) {
-        constexpr int32_t kSourceGamepad = 0x00000401;
-        constexpr int32_t kSourceJoystick = 0x01000010;
-        const bool isPad = (event->source & kSourceGamepad) == kSourceGamepad
-                || (event->source & kSourceJoystick) == kSourceJoystick;
-        if (!isPad) return 0;
-        float axes[6] = {event->axis_x, event->axis_y, 0.f, event->axis_z, event->axis_rz, 0.f};
-        uint32_t buttons = 0;
-        if (event->buttons & 0x01) buttons |= 1u << 0; // Primary / A.
-        if (event->buttons & 0x02) buttons |= 1u << 1; // Secondary / B.
-        if (event->buttons & 0x04) buttons |= 1u << 2; // Tertiary / X.
-        if (event->buttons & 0x08) buttons |= 1u << 3; // Back / Y on common Android pads.
-        if (event->buttons & 0x10) buttons |= 1u << 4; // Forward / left shoulder.
-        setGuestPadConnected(true);
-        setGuestPad(axes, buttons,
-                    event->hat_x < -0.5f ? -1 : event->hat_x > 0.5f ? 1 : 0,
-                    event->hat_y < -0.5f ? -1 : event->hat_y > 0.5f ? 1 : 0);
+        if (!isGamepadSource(event->source)) return 0;
+        std::lock_guard<std::mutex> lock(instance.inputMutex);
+        // ABI v1 forwards X/Y and Z/RZ (left/right sticks). Trigger axes are
+        // not part of the v1 input struct, so digital L2/R2 continue through keys.
+        instance.padAxes = {event->axis_x, event->axis_y, event->axis_z, event->axis_rz, 0.f, 0.f};
+        instance.padHatX = event->hat_x < -0.5f ? -1 : event->hat_x > 0.5f ? 1 : 0;
+        instance.padHatY = event->hat_y < -0.5f ? -1 : event->hat_y > 0.5f ? 1 : 0;
+        instance.padConnected = true;
+        instance.updatePad();
         return 1;
     }
     return 0;
@@ -473,7 +516,7 @@ void startGuest(CoreInstance& instance) {
         instance.log(ANDROID_LOG_INFO, "Guest runtime ended: " + status);
         if (status.find("Arranque guest detenido:") == 0
                 || status.find("HLE pendiente:") != std::string::npos) {
-            std::lock_guard<std::mutex> lock(instance.stateMutex);
+            std::lock_guard<std::mutex> lock(instance.errorMutex);
             instance.error = status;
         }
     });
@@ -637,9 +680,15 @@ void destroyPlugin(void* opaque) {
 }
 
 const char* lastError(void* opaque) {
-    if (!opaque) return g_create_error.c_str();
+    thread_local std::string result;
+    if (!opaque) {
+        result = g_create_error;
+        return result.c_str();
+    }
     const auto& instance = *static_cast<const CoreInstance*>(opaque);
-    return instance.error.c_str();
+    std::lock_guard<std::mutex> lock(instance.errorMutex);
+    result = instance.error;
+    return result.c_str();
 }
 
 const OAginCorePluginApiV1 kPluginApi = {
