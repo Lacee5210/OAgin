@@ -193,6 +193,7 @@ mkdir -p "$STAGE"
 # Resolve the exact Meson output paths (the game-copy custom target is under baseq2/).
 python3 "$ROOT/tools/build_q2repro_targets.py" \
   --meson "$MESON_ROOT/meson.py" \
+  --source-dir "$SOURCE" \
   --build-dir "$BUILD" \
   --jobs "$JOBS"
 
