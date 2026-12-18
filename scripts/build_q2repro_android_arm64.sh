@@ -50,7 +50,7 @@ if [[ ! -f "$MESON_ROOT/meson.py" ]]; then
   tar -xzf "$MESON_ARCHIVE" --strip-components=1 -C "$MESON_ROOT"
 fi
 MESON=(python3 "$MESON_ROOT/meson.py")
-""${MESON[@]}"" --version
+"${MESON[@]}" --version
 
 source "$ROOT/scripts/android_ndk_host.sh"
 oagin_ndk_init "$NDK" || fail "Pinned NDK host tools are unavailable."
@@ -176,9 +176,13 @@ patchelf --set-soname libOQ2Cxx.so "$STAGE/libOQ2Cxx.so"
 patchelf --set-soname libq2repro.so "$STAGE/libq2repro.so"
 patchelf --set-soname libOQ2Game.so "$STAGE/libOQ2Game.so"
 for so in "$STAGE"/*.so; do
-  if patchelf --print-needed "$so" | grep -Fxq 'libSDL3.so'; then
-    patchelf --replace-needed libSDL3.so libOQ2SDL3.so "$so"
-  fi
+  while IFS= read -r needed; do
+    case "$needed" in
+      libSDL3.so|libSDL3.so.*)
+        patchelf --replace-needed "$needed" libOQ2SDL3.so "$so"
+        ;;
+    esac
+  done < <(patchelf --print-needed "$so")
   if patchelf --print-needed "$so" | grep -Fxq 'libc++_shared.so'; then
     patchelf --replace-needed libc++_shared.so libOQ2Cxx.so "$so"
   fi
