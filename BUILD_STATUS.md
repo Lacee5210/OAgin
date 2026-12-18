@@ -6,7 +6,11 @@
 - Already-installed Cores are also provisioned on launcher startup, and permission-denied setups are retried after returning from Android storage settings. The Core Store reports the resulting folder path or a clear pending status.
 - Added JVM tests for legacy mappings, manifest overrides, ABI v1 staging folders, idempotency, preservation of existing files, traversal rejection and symlink rejection. Added Python source-contract coverage and included the new JVM suite in the verified APK workflow.
 - APK version target: versionCode 81 / versionName 0.5.73. This package-only application/storage change reuses the already verified engine artefacts; no native engine is selected for recompilation.
-- **Validation state:** awaiting the repository regression and Android package workflows. Do not mark the build or stable release successful until both gates complete.
+- Python regression workflow [#880 / 50246214403](https://github.com/Lacee5210/OAgin/actions/runs/50246214403) passed **443 tests (2 skipped)**; Android app JVM unit tests/source compilation and shell syntax checks also passed.
+- Package workflow [#754 / 50246214390](https://github.com/Lacee5210/OAgin/actions/runs/50246214390) completed successfully. It restored all twelve independently verified ARM64 engine Releases, verified the full thirteen-engine native matrix, checked every native SHA-256 inventory, assembled the APK, compiled the Core Host SDK ARM64 example and passed APK/manifest/16 KB alignment verification.
+- Published stable Latest release: [OAgin 0.5.73](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.73). APK: `OAgin-v0.5.73-Android-ARM64-debug.apk` (216,297,001 bytes); versionCode 81; SHA-256 `f399e32e52072bac74ff871bd1c9567e997efbf525577b89e9702ff388951fc2`.
+- No engine-native build ran for this application/storage-only change. The twelve existing engine Release artefacts were reused; Outlast, BFG, Quake 4 and compatible ABI v1 Cores receive their game-data directories after activation or on launcher startup.
+- **Device validation:** automated tests and APK verification passed. The new automatic folder creation still requires confirmation on a physical Android device; no on-device test is claimed.
 
 ## 2026-12-18 — DOOM 3 BFG Edition working on device; fixed Core published
 
