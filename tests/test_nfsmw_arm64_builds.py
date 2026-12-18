@@ -161,6 +161,20 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("instance.paused = window == nullptr", plugin)
         self.assertIn("if (!window) {", plugin)
 
+    def test_pc_network_identity_is_random_persistent_and_forwarded_to_guest(self):
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/CorePluginEngineAdapter.java")
+        plugin = self.read("core-host-sdk/engines/nfsmw_pc/nfsmw_pc_oagin_plugin.cpp")
+        self.assertIn('getSharedPreferences(preferenceName, Context.MODE_PRIVATE)', adapter)
+        self.assertIn('final String preferenceName = "nfsmw_pc_network_identity_v1"', adapter)
+        self.assertIn('UUID.randomUUID()', adapter)
+        self.assertIn('launch.put("networkIdentity", nfsmwPcNetworkIdentity())', adapter)
+        self.assertIn('parseNetworkIdentity(jsonStringField(launchJson, "networkIdentity"))', plugin)
+        self.assertIn('setGuestNetworkIdentity(', plugin)
+        self.assertIn('value.size() != 16', plugin)
+        self.assertIn('result == 0', plugin)
+        self.assertNotIn('ANDROID_ID', adapter)
+        self.assertNotIn('getHardwareAddress', adapter)
+
     def test_pc_cmake_patch_is_idempotent(self):
         sys.path.insert(0, str(SCRIPTS))
         import patch_nfsmw_pc_oagin_core as patcher
