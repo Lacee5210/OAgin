@@ -87,7 +87,7 @@ fi
 
 # Give CMake a unique engine entry library name; SDL is separately namespaced below.
 if ! grep -q 'set_target_properties(main PROPERTIES OUTPUT_NAME outlast)' "$CACHE_ROOT/android/native/CMakeLists.txt"; then
-  printf '\n# OAgin: unique entry-point SONAME; never collide with another engine's libmain.so.\nset_target_properties(main PROPERTIES OUTPUT_NAME outlast)\n' >> "$CACHE_ROOT/android/native/CMakeLists.txt"
+  printf '\n# OAgin: unique entry-point SONAME; avoid collisions with other libmain.so files.\nset_target_properties(main PROPERTIES OUTPUT_NAME outlast)\n' >> "$CACHE_ROOT/android/native/CMakeLists.txt"
 fi
 
 rm -rf "$BUILD_ROOT"
