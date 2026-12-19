@@ -15,7 +15,7 @@ import json, pathlib, sys
 p = pathlib.Path(sys.argv[1])
 try:
     data = json.loads(p.read_text())
-    data.update(nativeBuildCompleted=False, nativeBuildAbi="", nativeBuildMethod="", native16kAligned=False, nativeLibrariesPackaged=[], androidApi29Verified=False)
+    data.update(nativeBuildCompleted=False, nativeBuildAbi="", nativeBuildMethod="", native16kAligned=False, nativeLibrariesPackaged=[], nativeLibrarySha256={}, androidApi29Verified=False)
     p.write_text(json.dumps(data, indent=2) + "\n")
 except Exception:
     pass
@@ -113,6 +113,7 @@ data.update(
     nativeBuildMethod='oagin-cmake-ndk-r27',
     native16kAligned=True,
     nativeLibrariesPackaged=['libftedroid.so'],
+    nativeLibrarySha256={'libftedroid.so': hashlib.sha256(library_path.read_bytes()).hexdigest()},
 )
 manifest_path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
 print('FTEQW provenance updated after native ELF and source-asset verification.')
