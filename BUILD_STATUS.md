@@ -890,3 +890,12 @@ The next JVM test run compiled the app successfully and completed 173 unit tests
 - Added `scripts/attest_quake4_package_java.py` to record the checked-out APK bridge hash and source commit in package-workspace-only fields. The original Core `sdlJavaSourceSha256` remains unchanged and is still required by the matrix verifier.
 - Updated the Quake 4 matrix verifier, package restore workflow, Python regression tests and both runtime/build validation documents. The fix is limited to Java-source/package provenance; no engine builder or native Core artifact is modified.
 - The `engine=package` marker and all twelve independently verified artifact run IDs remain unchanged. The package workflow must be rerun before an APK, checksum or physical-device result is claimed.
+
+
+## 2026-12-20 — Quake 4 Core rejected by Android TAR installer
+
+- Device screenshot from OAgin 0.5.83 showed a completed Quake 4 Core download followed by `Core archive contains an unsupported TAR entry type.`
+- Root cause in the Quake 4 release workflow: its tar command relied on GNU tar's default format. The Android installer deliberately accepts only regular-file and directory headers; its strict USTAR rule must remain fail-closed.
+- Added `scripts/repack_quake4_core_ustar.py` and a repair-only workflow. It verifies the existing release `oagin-engine-quake4-49219816681` and its SHA-256 sidecar, extracts only Quake 4-owned payload paths, validates seven native-library hashes, all support-asset hashes and the SDL3 Java-source hash, then writes and raw-header-verifies a strict POSIX USTAR archive.
+- The repair publishes a higher numeric Quake 4 Core build ID from the same existing native payload. No NDK/native engine build is invoked. Future Quake 4 engine releases explicitly use `tar --format=ustar`, reject symlinks and validate the raw headers before publication.
+- Device installation of the corrected Core remains pending; do not mark the Core issue resolved until OAgin 0.5.83 downloads, extracts, verifies and activates the new build on the target phone.
