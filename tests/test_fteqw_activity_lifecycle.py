@@ -80,6 +80,40 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(marker, activity + bridge)
 
+    def test_fteqw_hud_never_calls_jni_before_native_startup(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        sink = activity.split("private OaginTouchControlsView createTouchControls()", 1)[1].split(
+            "private static int unicodeForKeyCode", 1
+        )[0]
+        self.assertIn("touchControls.setGameplayMode(false);", activity)
+        self.assertIn("System.loadLibrary(\"ftedroid\");", activity)
+        self.assertIn("if (!nativeStarted || nativeShutdown) return;", sink)
+        self.assertIn("if (!nativeStarted || nativeShutdown) return false;", activity.split(
+            "private boolean motionEvent(MotionEvent event)", 1
+        )[1])
+        self.assertIn("if (!nativeStarted || nativeShutdown) return super.dispatchKeyEvent(event);", activity)
+        self.assertLess(
+            sink.index("if (!nativeStarted || nativeShutdown) return;"),
+            sink.index("boolean gameplay = wantrelative();"),
+        )
+        self.assertLess(
+            sink.index("if (!nativeStarted || nativeShutdown) return;"),
+            sink.index("axis(0, 0, x);"),
+        )
+
+    def test_legacy_quake_profile_upgrades_only_when_enhanced_data_is_detected(self):
+        main = (ROOT / "app/src/main/java/com/oagin/app/MainActivity.java").read_text(encoding="utf-8")
+        method = main.split("private void launchFteqwProfile", 1)[1].split(
+            "private void launchOpenJkProfile", 1
+        )[0]
+        self.assertIn('if ("quake1".equals(gameId))', method)
+        self.assertIn('detectionResults.get("quake1-enhanced")', method)
+        self.assertIn('launchGameId = "quake1-enhanced";', method)
+        self.assertIn("FTEQW_PROFILE_AUTO_UPGRADED", method)
+        self.assertIn("FteqwLaunchPlan.forGame(launchGameId)", method)
+        self.assertIn('new EngineLaunchRequest("fteqw", launchGameId', method)
+        self.assertIn('plan.additionalRootFiles', method)
+
     def test_fteqw_and_serious_sam_run_outside_host_process(self):
         for module, activity, process in (
             ("fteqw-runtime", "com.fteqw.FTENativeActivity", ":fteqw"),
