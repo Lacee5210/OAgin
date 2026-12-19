@@ -172,6 +172,21 @@ PY
 python3 "$ROOT/tools/harden_fteqw_activity.py" "$JAVA_TARGET"
 
 cp "$SOURCE_DIR/engine/droid/fte.cfg" "$ASSET_ROOT/fte.cfg"
+
+# OAgin Android orientation policy: preserve the landscape game/EGL coordinate system
+# even when the retained upstream archive is imported again. The asset manifest is
+# generated below, after this deterministic app-owned override has been applied.
+python3 - "$ASSET_ROOT/fte.cfg" <<'PY'
+from pathlib import Path
+import re, sys
+
+path = Path(sys.argv[1])
+lines = path.read_bytes().splitlines(keepends=True)
+lines = [line for line in lines if not re.match(rb"^\\s*sys_orientation(?:\\s|$)", line)]
+prefix = b'sys_orientation "landscape" // OAgin Android game and EGL surface stay landscape\\n'
+path.write_bytes(prefix + b"".join(lines))
+PY
+
 cp "$SOURCE_DIR/engine/droid/configs/touch.cfg" "$ASSET_ROOT/configs/touch.cfg"
 rm -f "$ASSET_ROOT/res/drawable"/touch_*.tga
 for image in touch_attack.tga touch_jump.tga touch_moveback.tga touch_moveforward.tga \
