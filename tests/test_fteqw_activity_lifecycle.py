@@ -112,8 +112,8 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
             'cp "$SOURCE_DIR/engine/droid/configs/touch.cfg"', 1
         )[0]
         self.assertIn('sys_orientation "landscape"', policy)
-        self.assertIn(String.raw`rb"^\s*sys_orientation`, policy)
-        self.assertIn(String.raw`EGL surface stay landscape\n'`, policy)
+        self.assertIn(r'rb"^\s*sys_orientation', policy)
+        self.assertIn(r"EGL surface stay landscape\n'", policy)
         self.assertIn("path.write_bytes(prefix + b\"\".join(lines))", policy)
         self.assertLess(importer.index("# OAgin Android orientation policy"), importer.index("ARCHIVE_SHA256="))
 
