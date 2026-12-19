@@ -37,6 +37,9 @@ def prepare(source: Path) -> None:
     bfg_neo_cmake = source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt"
     sdl_cmake = source / "Q3E/src/main/jni/deplibs/SDL2/CMakeLists.txt"
     sdl_android_source = source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c"
+    q3e_bridge = source / "Q3E/src/main/jni/q3e/q3e.c"
+    q3e_misc_c = source / "Q3E/src/main/jni/q3e/q3emisc.c"
+    q3e_misc_h = source / "Q3E/src/main/jni/q3e/q3emisc.h"
     openal_cmake = source / "doom3/neo/externlibs/openal-soft/CMakeLists.txt"
     oboe_cmake = source / "Q3E/src/main/jni/deplibs/oboe/CMakeLists.txt"
     required = [
@@ -47,6 +50,9 @@ def prepare(source: Path) -> None:
         source / "Q3E/src/main/jni/q3e/CMakeLists.txt",
         sdl_cmake,
         sdl_android_source,
+        q3e_bridge,
+        q3e_misc_c,
+        q3e_misc_h,
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
         source / "Q3E/src/main/jni/common/bt/CMakeLists.txt",
         openal_cmake,
@@ -161,6 +167,261 @@ endif()''',
     return JNI_VERSION_1_6;
 }""",
         "SDL JNI_OnLoad version contract",
+    )
+
+    # The 0.5.80 device log ends inside Q3EJNI.init before upstream redirects
+    # stdout/stderr. Redirect to the already-created private BFG base directory
+    # before signal setup, dlopen/dlsym and SDL initialization so an early abort
+    # cannot erase the only useful startup trace.
+    patch_once(
+        q3e_misc_h,
+        "void Q3E_RedirectOutput(void);",
+        "void Q3E_RedirectOutput(void);\nint Q3E_RedirectOutputAt(const char *directory);",
+        "absolute-path native output declaration",
+    )
+    patch_once(
+        q3e_misc_c,
+        """void Q3E_RedirectOutput(void)
+{
+	LOGI("Q3E open redirect output");
+	f_stdout = freopen("stdout.txt","w",stdout);
+	setvbuf(stdout, NULL, _IONBF, 0);
+	f_stderr = freopen("stderr.txt","w",stderr);
+	setvbuf(stderr, NULL, _IONBF, 0);
+}""",
+        """void Q3E_RedirectOutput(void)
+{
+	Q3E_RedirectOutputAt(".");
+}
+
+int Q3E_RedirectOutputAt(const char *directory)
+{
+	char stdoutPath[4096];
+	char stderrPath[4096];
+	int stdoutLength;
+	int stderrLength;
+
+	if (!directory || !*directory)
+		return -1;
+	stdoutLength = snprintf(stdoutPath, sizeof(stdoutPath), "%s/%s", directory, "stdout.txt");
+	stderrLength = snprintf(stderrPath, sizeof(stderrPath), "%s/%s", directory, "stderr.txt");
+	if (stdoutLength <= 0 || stdoutLength >= (int)sizeof(stdoutPath)
+			|| stderrLength <= 0 || stderrLength >= (int)sizeof(stderrPath))
+		return -1;
+
+	LOGI("Q3E open redirect output at %s", directory);
+	f_stdout = freopen(stdoutPath, "w", stdout);
+	if (f_stdout)
+		setvbuf(stdout, NULL, _IONBF, 0);
+	f_stderr = freopen(stderrPath, "w", stderr);
+	if (f_stderr)
+		setvbuf(stderr, NULL, _IONBF, 0);
+	LOGI("Q3E output redirect result: stdout=%d stderr=%d",
+			f_stdout != NULL, f_stderr != NULL);
+	return (f_stdout && f_stderr) ? 0 : -1;
+}""",
+        "absolute-path native output implementation",
+    )
+
+    # Q3E's loader used dlsym() without checking its result before calling it.
+    # Make the dynamic API boundary fail closed and print a useful error rather
+    # than dereferencing a null/invalid GetIDTechAPI pointer.
+    patch_once(
+        q3e_bridge,
+        """	void (*GetIDTechAPI)(void *);
+
+	GetIDTechAPI = dlsym(libdl, "GetIDTechAPI");
+	Q3E_Interface_t d3interface;
+	GetIDTechAPI(&d3interface);
+
+	Q3E_PrintInterface(&d3interface);""",
+        """	void (*GetIDTechAPI)(void *);
+	const char *symbolError;
+
+	dlerror();
+	GetIDTechAPI = (void (*)(void *))dlsym(libdl, "GetIDTechAPI");
+	symbolError = dlerror();
+	if (symbolError || !GetIDTechAPI)
+	{
+		LOGE("OAGIN_BFG_GETIDTECHAPI_MISSING: %s",
+				symbolError ? symbolError : "dlsym returned NULL");
+		fprintf(stderr, "OAGIN_BFG_GETIDTECHAPI_MISSING: %s\\n",
+				symbolError ? symbolError : "dlsym returned NULL");
+		fflush(stderr);
+		dlclose(libdl);
+		libdl = NULL;
+		return 2;
+	}
+
+	Q3E_Interface_t d3interface;
+	memset(&d3interface, 0, sizeof(d3interface));
+	LOGI("OAGIN_BFG_GETIDTECHAPI_BEGIN");
+	fprintf(stdout, "OAGIN_BFG_GETIDTECHAPI_BEGIN\\n");
+	fflush(stdout);
+	GetIDTechAPI(&d3interface);
+	LOGI("OAGIN_BFG_GETIDTECHAPI_COMPLETE");
+	fprintf(stdout, "OAGIN_BFG_GETIDTECHAPI_COMPLETE\\n");
+	fflush(stdout);
+
+	if (!d3interface.main || !d3interface.setCallbacks
+			|| !d3interface.setInitialContext || !d3interface.pause
+			|| !d3interface.resume || !d3interface.exit
+			|| !d3interface.setGLContext || !d3interface.requestThreadQuit
+			|| !d3interface.keyEvent || !d3interface.analogEvent
+			|| !d3interface.motionEvent || !d3interface.mouseEvent)
+	{
+		LOGE("OAGIN_BFG_INTERFACE_INVALID: one or more required callbacks are NULL");
+		fprintf(stderr, "OAGIN_BFG_INTERFACE_INVALID: required callback is NULL\\n");
+		fflush(stderr);
+		dlclose(libdl);
+		libdl = NULL;
+		return 3;
+	}
+
+	Q3E_PrintInterface(&d3interface);""",
+        "checked GetIDTechAPI dynamic interface",
+    )
+
+    # Prepare the data path and create stdout/stderr before code that can abort
+    # inside signal setup, dlopen, the engine interface callback or SDL startup.
+    patch_once(
+        q3e_bridge,
+        """    char **argv;
+    int argc;
+	jboolean iscopy;
+
+    Q3E_InitEnvKey();
+
+	if(signalsHandler == SIGNAL_HANDLER_BT) // using backtrace
+	{
+		setup_backtrace();
+	}
+
+	const char *engineLibPath = (*env)->GetStringUTFChars(env, LibPath, &iscopy);""",
+        """    char **argv;
+    int argc;
+	jboolean iscopy;
+    char *game_type = NULL;
+    const char *dir = (*env)->GetStringUTFChars(env, GameDir, &iscopy);
+    if (!dir)
+        return JNI_FALSE;
+    game_data_dir = strdup(dir);
+    (*env)->ReleaseStringUTFChars(env, GameDir, dir);
+    if (!game_data_dir)
+        return JNI_FALSE;
+
+    if (gameSubDir)
+    {
+        const char *gameSubDirStr = (*env)->GetStringUTFChars(env, gameSubDir, &iscopy);
+        if (!gameSubDirStr)
+            return JNI_FALSE;
+        game_type = strdup(gameSubDirStr);
+        (*env)->ReleaseStringUTFChars(env, gameSubDir, gameSubDirStr);
+        if (!game_type)
+            return JNI_FALSE;
+        const int Len = strlen(game_data_dir) + 1 + strlen(game_type);
+        char *game_path = malloc(Len + 1);
+        if (!game_path)
+            return JNI_FALSE;
+        snprintf(game_path, Len + 1, "%s/%s", game_data_dir, game_type);
+        free(game_data_dir);
+        game_data_dir = game_path;
+    }
+
+    if (redirectOutputToFile)
+    {
+        int redirectResult = Q3E_RedirectOutputAt(game_data_dir);
+        LOGI("OAGIN_BFG_INIT_PHASE=EARLY_OUTPUT_REDIRECT result=%d directory=%s",
+                redirectResult, game_data_dir);
+        fprintf(stdout, "OAGIN_BFG_INIT_PHASE=EARLY_OUTPUT_REDIRECT result=%d directory=%s\\n",
+                redirectResult, game_data_dir);
+        fflush(stdout);
+        if (redirectResult != 0)
+            LOGE("OAGIN_BFG_EARLY_OUTPUT_REDIRECT_FAILED directory=%s", game_data_dir);
+    }
+
+    LOGI("OAGIN_BFG_INIT_PHASE=ENV_INIT_BEGIN");
+    Q3E_InitEnvKey();
+    LOGI("OAGIN_BFG_INIT_PHASE=ENV_INIT_COMPLETE");
+    if (signalsHandler == SIGNAL_HANDLER_BT) // using backtrace
+    {
+        LOGI("OAGIN_BFG_INIT_PHASE=BACKTRACE_SETUP_BEGIN");
+        fprintf(stdout, "OAGIN_BFG_INIT_PHASE=BACKTRACE_SETUP_BEGIN\\n");
+        fflush(stdout);
+        setup_backtrace();
+        LOGI("OAGIN_BFG_INIT_PHASE=BACKTRACE_SETUP_COMPLETE");
+        fprintf(stdout, "OAGIN_BFG_INIT_PHASE=BACKTRACE_SETUP_COMPLETE\\n");
+        fflush(stdout);
+    }
+
+    const char *engineLibPath = (*env)->GetStringUTFChars(env, LibPath, &iscopy);
+    if (!engineLibPath)
+        return JNI_FALSE;
+    LOGI("OAGIN_BFG_INIT_PHASE=ENGINE_LOADLIB_BEGIN");""",
+        "early BFG native startup logging and data path",
+    )
+
+    patch_once(
+        q3e_bridge,
+        """	int res = loadLib(engineLibPath);
+	if(res != 0)
+	{
+		(*env)->ReleaseStringUTFChars(env, LibPath, engineLibPath);
+		return JNI_FALSE; // init fail
+	}
+
+    INIT_SDL();
+	EXEC_SDL(Q3E_SDL_SetAudioDriver, sdlAudioDriver);
+
+	const char *dir = (*env)->GetStringUTFChars(env, GameDir, &iscopy);
+    game_data_dir = strdup(dir);
+	(*env)->ReleaseStringUTFChars(env, GameDir, dir);
+
+    char *game_type = NULL;
+	if(gameSubDir)
+	{
+        const char *gameSubDirStr = (*env)->GetStringUTFChars(env, gameSubDir, &iscopy);
+        game_type = strdup(gameSubDirStr);
+        (*env)->ReleaseStringUTFChars(env, gameSubDir, gameSubDirStr);
+		const int Len = strlen(game_data_dir) + 1 + strlen(game_type);
+		char *game_path = malloc(Len + 1);
+		sprintf(game_path, "%s/%s", game_data_dir, game_type);
+		game_path[Len] = '\\0';
+		free(game_data_dir);
+		game_data_dir = game_path;
+	}
+	chdir(game_data_dir);
+
+	if(redirectOutputToFile)
+		Q3E_RedirectOutput();""",
+        """	int res = loadLib(engineLibPath);
+	if(res != 0)
+	{
+		LOGE("OAGIN_BFG_INIT_PHASE=ENGINE_LOADLIB_FAILED result=%d", res);
+		(*env)->ReleaseStringUTFChars(env, LibPath, engineLibPath);
+		return JNI_FALSE; // init fail
+	}
+	LOGI("OAGIN_BFG_INIT_PHASE=ENGINE_LOADLIB_COMPLETE");
+	fprintf(stdout, "OAGIN_BFG_INIT_PHASE=ENGINE_LOADLIB_COMPLETE\\n");
+	fflush(stdout);
+
+    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_BEGIN");
+    INIT_SDL();
+    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_COMPLETE");
+	EXEC_SDL(Q3E_SDL_SetAudioDriver, sdlAudioDriver);
+
+	if (chdir(game_data_dir) != 0)
+	{
+		LOGE("OAGIN_BFG_CHDIR_FAILED directory=%s errno=%d", game_data_dir, errno);
+		fprintf(stderr, "OAGIN_BFG_CHDIR_FAILED directory=%s errno=%d\\n", game_data_dir, errno);
+		fflush(stderr);
+		(*env)->ReleaseStringUTFChars(env, LibPath, engineLibPath);
+		return JNI_FALSE;
+	}
+	LOGI("OAGIN_BFG_INIT_PHASE=GAME_DIRECTORY_READY");
+	fprintf(stdout, "OAGIN_BFG_INIT_PHASE=GAME_DIRECTORY_READY\\n");
+	fflush(stdout);""",
+        "single early BFG data path and native startup phases",
     )
 
     # OpenAL Soft's pinned CMakeLists only creates the Android `openal`
