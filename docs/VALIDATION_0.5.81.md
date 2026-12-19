@@ -35,5 +35,14 @@ Source inspection against the pinned Q3E commit `413a7b318078286ce5c4f2c4c192349
 - Build only the `doom3bfg` ARM64 Core with NDK `28.2.13676358`; reuse FTEQW #49090407738 and every other verified engine artifact.
 - Keep BFG device validation false until the new Core reaches the title/menu and confirms renderer, audio and input on the target device.
 
+## BFG native Core build result
+
+- Isolated BFG-only workflow [#50504228365](https://github.com/Lacee5210/OAgin/actions/runs/50504228365) passed all 510 project regression tests (2 skipped) before native compilation.
+- Pinned Q3E source commit preparation and the BFG verifier passed, including the earliest native stdout/stderr redirect and checked `GetIDTechAPI` / callback interface.
+- Native build completed 1101/1101 steps. All three ARM64 libraries passed ELF64/AArch64, dependency closure, defined dynamic export and 16 KB PT_LOAD alignment checks.
+- Published BFG-only Core [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365). Archive SHA-256: `3427f5e320ecdd8bcdf4dde4a07f8099dd6059381d3516c6259beb6bcf51fda2`.
+- Only BFG was rebuilt. Existing FTEQW #49090407738 and all other native artifacts are unchanged.
+- The combined APK is not yet verified. Package-only run [#50505351291](https://github.com/Lacee5210/OAgin/actions/runs/50505351291) is waiting at `select-artifacts`; no Gradle/APK/13-engine/16 KB result is claimed.
+
 ## Build and release validation
 Version: `0.5.81`, versionCode `89`. The app package must pass Python/JVM regression, Java compilation, the complete 13-engine SHA-256/ELF inventory and APK 16 KB alignment. A separate BFG-only native build must pass the source verifier and Core package checks before the Core is installed on-device. APK/CI success is not a device gameplay confirmation.
