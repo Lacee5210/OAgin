@@ -422,6 +422,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oagin-source-metadata"
           cp ioquake3-runtime/src/main/assets/ioquake3/oagin-ioquake3-runtime.json \
             "$RUNNER_TEMP/oagin-source-metadata/oagin-ioquake3-runtime.json"
+          # Preserve current app-owned FTEQW support-asset hashes before the later
+          # immutable Core restore replaces the entire runtime manifest.
+          cp fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
+          test -s "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
       - name: Restore the previously verified Xash3D runtime through GitHub REST API
@@ -520,6 +524,21 @@ jobs:
             doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so; do
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
+
+      - name: Restore current FTEQW support-asset metadata over native Core attestation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_MANIFEST="$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
+          NATIVE_MANIFEST="fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"
+          test -s "$SOURCE_MANIFEST"
+          test -s "$NATIVE_MANIFEST"
+          # Keep the immutable Core's native ELF/checksum/16 KB attestation,
+          # while restoring current app-owned asset hashes and importer metadata.
+          python3 scripts/merge_fteqw_runtime_provenance.py \
+            --source-manifest "$SOURCE_MANIFEST" \
+            --native-manifest "$NATIVE_MANIFEST" \
+            --assets-root fteqw-runtime/src/main/assets
 
       - name: Restore checked-out OpenArena support metadata after native artifact extraction
         shell: bash
