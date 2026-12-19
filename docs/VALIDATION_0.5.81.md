@@ -51,5 +51,5 @@ Version: `0.5.81`, versionCode `89`. The app package must pass Python/JVM regres
 
 The first combined package run `50505356607` passed artifact selection, source checks, Python/JVM regression, Java compilation, APK assembly and the Core Host SDK example. The final APK verifier stopped at the FTEQW support-asset check because `fte/fte.cfg` contained the new OAgin landscape directive while `engineAssetSha256["fte/fte.cfg"]` still contained the previous digest.
 
-The exact checked-in config digest is now recorded as `b9f661605e0c16b2311b5e153a93786ac230871f70509f518d1a0cb9d677ccad`. The FTEQW importer also reapplies the landscape directive before generating its asset hashes, and regression coverage verifies both the digest and import order. This fix changes no native engine artifact. A new package-only run must still pass the full APK/native provenance and 16 KB alignment gates before a release is published.
+The exact checked-in config digest is now recorded as `1b07863b269a542402a399eb54b760d9b13b38da929f4dd3e496de2079147bf0`. The FTEQW importer also reapplies the landscape directive before generating its asset hashes, and regression coverage verifies both the digest and import order. This fix changes no native engine artifact. A new package-only run must still pass the full APK/native provenance and 16 KB alignment gates before a release is published.
 
