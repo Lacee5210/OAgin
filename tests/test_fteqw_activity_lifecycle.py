@@ -106,7 +106,7 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
         actual_hash = hashlib.sha256(config_path.read_bytes()).hexdigest()
-        self.assertEqual(actual_hash, manifest["engineAssetSha256"]["fte/fte.cfg"])
+        self.assertEqual(actual_hash, manifest["engineAssetSha256"]["fte/fte.cfg"])\n        self.assertEqual(len(actual_hash), 64, "FTEQW asset SHA-256 must be a full lowercase hex digest")
 
         policy = importer.split("# OAgin Android orientation policy", 1)[1].split(
             'cp "$SOURCE_DIR/engine/droid/configs/touch.cfg"', 1
