@@ -1,3 +1,4 @@
+# Release verification: 0.5.78 is packaged from the existing verified engine artifacts; no engine rebuild.
 from __future__ import annotations
 
 import importlib.util
