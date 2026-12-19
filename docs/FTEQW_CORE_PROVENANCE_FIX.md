@@ -25,10 +25,10 @@ It did **not** write `nativeLibrarySha256`. The isolated build therefore produce
 - Failed verification clears both the packaged-library list and its hash map.
 - `scripts/repair_fteqw_core_manifest.py` restores the original successful FTEQW Core build, independently rechecks ELF64/AArch64, 16 KB alignment, allowed dependencies, the pinned source archive and all support assets, and writes the missing digest.
 - The repair packager emits a strict USTAR archive containing only the FTEQW native library and runtime manifest. It verifies the final member list and rejects PAX metadata and unsafe paths.
-- `.github/workflows/repair-fteqw-core.yml` replaces the assets under the existing tag `oagin-engine-fteqw-49090407738`. It restores build #49090407738 and does not invoke CMake, the NDK compiler or any engine build script.
+- `.github/workflows/repair-fteqw-core.yml` restores build #49090407738 and publishes the corrected Core under a new immutable tag `oagin-engine-fteqw-<repair-workflow-run-id>`. Its manifest records `nativeArtifactSourceRunId=49090407738`; the Core Store sees the corrected package as the newest numeric build. A new tag avoids trying to mutate the existing Release, which failed with GitHub's `Resource not accessible by integration` response. The workflow never invokes CMake, the NDK compiler or any engine build script.
 - Regression checks are in `tests/test_fteqw_core_provenance.py`.
 
 ## Validation boundary
 
-The source changes and no-rebuild repair workflow are committed. Updating this fix record on main triggers the repair workflow with the existing build #49090407738; the workflow must complete successfully before the Core package can be considered repaired. After the corrected archive is published, install FTEQW again from the CORES tab. A successful installation confirms the metadata gate; it does not by itself prove Quake 1 or Quake Enhanced starts or plays correctly.
+The source changes and no-rebuild repair workflow are committed. Updating this fix record on main triggers the repair workflow with the existing build #49090407738. It runs the dedicated Python regression tests, then restores and revalidates the old Core before publishing a new immutable Core Release. The workflow must complete successfully and the new Release assets must be checked before the package can be considered repaired. After the corrected archive is published, install FTEQW again from the CORES tab. A successful installation confirms the metadata gate; it does not by itself prove Quake 1 or Quake Enhanced starts or plays correctly.
 
