@@ -123,7 +123,43 @@ public final class BfgDiagnostics {
         return clean.length() > 2800 ? clean.substring(0, 2800) : clean;
     }
 
-    /** Tails the exact files created by Q3E_RedirectOutput() after JNI init. */
+    /**
+     * Remove only the two known Q3E output files from this exact private BFG base directory.
+     * This prevents a failed earlier launch from being mistaken for output from the new PID.
+     */
+    public static void prepareNativeOutputFiles(Context context, File baseDirectory) throws IOException {
+        if (context == null || baseDirectory == null) throw new IOException("BFG native output directory is missing.");
+        File base = baseDirectory.getCanonicalFile();
+        File filesRoot = new File(context.getFilesDir(), "oagin/runtime-staging").getCanonicalFile();
+        File cacheRoot = new File(context.getCacheDir(), "oagin/runtime-staging").getCanonicalFile();
+        if (!base.toPath().startsWith(filesRoot.toPath())
+                && !base.toPath().startsWith(cacheRoot.toPath())) {
+            throw new IOException("BFG native output directory is outside private runtime staging.");
+        }
+        if (!base.isDirectory() || Files.isSymbolicLink(base.toPath())) {
+            throw new IOException("BFG native output directory is missing or unsafe.");
+        }
+        for (String name : new String[]{"stdout.txt", "stderr.txt"}) {
+            File raw = new File(base, name);
+            if (Files.isSymbolicLink(raw.toPath())) {
+                throw new IOException("Refusing a symbolic-link BFG native output file: " + name);
+            }
+            File output = raw.getCanonicalFile();
+            if (!base.equals(output.getParentFile())) {
+                throw new IOException("BFG native output file escaped its base directory: " + name);
+            }
+            boolean existed = output.exists();
+            long previousBytes = existed && output.isFile() ? output.length() : -1L;
+            if (existed && (!output.isFile() || !output.delete())) {
+                throw new IOException("Could not clear previous BFG native output file: " + name);
+            }
+            info(context, "BFG_NATIVE_OUTPUT_TARGET_READY",
+                    "file=" + name + " path=" + output.getAbsolutePath()
+                            + " previousExists=" + existed + " previousBytes=" + previousBytes);
+        }
+    }
+
+    /** Tails native output as soon as the Q3E initializer creates its redirection files. */
     public static final class NativeOutputMonitor {
         private final Context context;
         private final File baseDirectory;
