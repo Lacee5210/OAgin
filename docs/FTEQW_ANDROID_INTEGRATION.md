@@ -92,6 +92,14 @@ The same uploaded log shows that the user's saved profile still selected `gameId
 
 Regression coverage checks both the pre-JNI HUD reset guard and conditional profile upgrade. A physical-device retest with OAgin 0.5.80 is still required; do not mark Quake Enhanced playable until native startup and rendering pass.
 
+## 0.5.81 — enforce landscape game surface and trace viewport geometry
+
+The 2026-12-19 device screenshot shows the game canvas rotated 90 degrees inside the landscape Android display. The uploaded log confirms FTEQW reaches `started=true` / `OAGIN_FTEQW_NATIVE_READY` and reports a 2388 × 1080 Surface; the failure is no longer the pre-JNI native-axis crash seen in an earlier 0.5.80 attempt.
+
+The upstream FTE Android CVar `sys_orientation` can request portrait/reverse-portrait through `FTENativeActivity.updateOrientation()`. Older archived config values can therefore override the expected game orientation. OAgin 0.5.81 fixes the app to Android `SCREEN_ORIENTATION_LANDSCAPE` in the Activity manifest and in the native orientation callback, and sets `sys_orientation "landscape"` in the packaged `fte.cfg`. The Activity logs the requested native orientation and enforced orientation; surface-change records include actual frame size, display rotation and Android configuration orientation.
+
+The imported data in the supplied launch log is still the classic `Quake/` tree: `gameId=quake1`, 11 staged files and no root-level `QuakeEX.kpf`. This is not sufficient proof that the KEX Enhanced rerelease data was selected. Quake Enhanced must be re-imported with the complete original rerelease tree, including `rerelease/id1/pak0.pak` and its matching basedir-level `QuakeEX.kpf`. The prior FTEQW ARM64 build #49090407738 is reused; no native FTEQW rebuild is selected for the orientation correction.
+
 ## Android 10 smoke test gate
 
 The module minSdk is 29, but this does not prove Android 10 runtime compatibility. The adapter stays launch-blocked on API 29 until a real API-29 device/emulator test confirms:
