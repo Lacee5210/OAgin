@@ -39,6 +39,35 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn("return 0;", verifier)
         self.assertIn("re.DOTALL", verifier)
 
+    def test_q3e_redirects_bfg_output_before_native_initialization_can_abort(self):
+        prepare = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        self.assertIn("Q3E_RedirectOutputAt(const char *directory)", prepare)
+        self.assertIn("freopen(stdoutPath, \"w\", stdout)", prepare)
+        self.assertIn("freopen(stderrPath, \"w\", stderr)", prepare)
+        self.assertIn("OAGIN_BFG_INIT_PHASE=EARLY_OUTPUT_REDIRECT", prepare)
+        self.assertIn("OAGIN_BFG_INIT_PHASE=BACKTRACE_SETUP_BEGIN", prepare)
+        self.assertIn("Q3E_RedirectOutputAt(game_data_dir)", prepare)
+        self.assertIn("Q3E_RedirectOutputAt(const char *directory);", verifier)
+        self.assertIn("early_redirect < env_init < backtrace_init < load_library", verifier)
+        self.assertIn("stdout/stderr are redirected before backtrace setup and engine dlopen", verifier)
+
+    def test_q3e_checks_getidtechapi_and_engine_interface_before_calling_them(self):
+        prepare = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        for marker in (
+            "symbolError = dlerror();",
+            "if (symbolError || !GetIDTechAPI)",
+            "OAGIN_BFG_GETIDTECHAPI_BEGIN",
+            "OAGIN_BFG_GETIDTECHAPI_COMPLETE",
+            "OAGIN_BFG_INTERFACE_INVALID",
+            "dlclose(libdl)",
+        ):
+            self.assertIn(marker, prepare)
+        self.assertIn("if (symbolError || !GetIDTechAPI)", verifier)
+        self.assertIn("!d3interface.setInitialContext", verifier)
+        self.assertIn("!d3interface.requestThreadQuit", verifier)
+
     def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
         prep = self.read("scripts/prepare_doom3bfg_source.py")
         source_verifier = self.read("scripts/verify_doom3bfg_source.py")
