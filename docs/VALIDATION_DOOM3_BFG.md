@@ -40,6 +40,20 @@ OAgin 0.5.80:
 
 The immutable BFG Core `50234604313` remains unchanged. This is an APK/Java diagnostics correction only. Do not start a BFG-native rebuild until the new output/tombstone identifies a reproducible engine-side defect. BFG remains unverified on this latest attempt; the next device log must confirm renderer/title menu and gameplay before any working status is recorded.
 
+## 2026-12-19 — 0.5.81 moves native output before Q3E loader/backtrace setup
+
+The 0.5.80 device log confirms BFG Core #50234604313 loads, callback registration and `Q3EJNI.PreInit()` complete, the full `base/_common.resources` is readable and the Activity receives a valid 2388 × 1080 Surface. The native process exits with SIGABRT/status 6 during `Q3EJNI.init()`. No `stdout.txt` / `stderr.txt` files were created.
+
+Inspection of pinned Q3E source commit `413a7b318078286ce5c4f2c4c1923491586999c1` shows native output redirection previously occurred after `loadLib()` and `INIT_SDL()`. `loadLib()` first calls `dlopen()`, resolves `GetIDTechAPI` using `dlsym()`, and invokes the returned pointer without a null/error guard. That makes the old collector blind to an abort in the loader/backtrace boundary, and a missing API export could become an unlabelled null-pointer call.
+
+OAgin 0.5.81 source preparation:
+- adds an absolute-path Q3E output redirect that creates `stdout.txt` and `stderr.txt` inside the already validated private BFG `base/` before environment setup or backtrace registration;
+- emits native phase markers before/after environment setup, backtrace initialization, engine `dlopen/dlsym`, `GetIDTechAPI`, callback-table validation and SDL setup;
+- checks `dlerror()`, the `GetIDTechAPI` pointer and all required Q3E callback pointers before invoking them, returning a controlled initialization failure if the interface is incomplete;
+- adds source-verifier checks and regression coverage for output timing and dynamic API validation.
+
+Only `doom3bfg` should be rebuilt with NDK `28.2.13676358`. The existing FTEQW #49090407738 and all other native artifacts are reused. The new Core still requires a device retest. Keep BFG device validation false until it reaches the menu/renderer and verifies audio/input.
+
 ## Scope and current state
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
