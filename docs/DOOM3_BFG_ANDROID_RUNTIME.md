@@ -28,6 +28,16 @@ The OAgin 0.5.80 app-side diagnostic correction now removes stale output files b
 
 No BFG native source or Core was rebuilt. Reuse build #50234604313. Only select a BFG-only native rebuild after the new device output/backtrace identifies a native source defect.
 
+## 2026-12-19 — 0.5.81 Q3E early-abort capture and loader guard
+
+The latest device log from OAgin 0.5.80 shows that the BFG Core #50234604313, Activity, Q3E callback registration, PreInit, game-data validator and Surface all succeed. The process then exits with SIGABRT/status 6 during `Q3EJNI.init()`, before native `stdout.txt` or `stderr.txt` exist.
+
+The pinned Q3E JNI implementation was inspected: it called `loadLib()` and `INIT_SDL()` before `Q3E_RedirectOutput()`. Therefore, the previous Java monitor started early but the files it watched were not created until after the most failure-prone loader stages. The loader also used `dlsym("GetIDTechAPI")` without checking `dlerror()` or the returned function pointer before calling it.
+
+The OAgin 0.5.81 BFG source preparation adds `Q3E_RedirectOutputAt(game_data_dir)` before `Q3E_InitEnvKey()`, signal/backtrace setup and engine loading. It records each startup boundary to the early files and Android logcat. `loadLib()` now validates the `GetIDTechAPI` function pointer and all required API callbacks before calling or storing them. A missing interface is reported as a controlled initialization failure, not an unchecked function-pointer call.
+
+The existing BFG Core is immutable; only the BFG ARM64 native build is selected for this source change. No FTEQW or other engine is rebuilt. This is a startup diagnostic/loader-safety correction, not yet a claim that the game renders. Device verification remains pending.
+
 ## Status
 
 ## OAgin 0.5.70 — Core activation cache and corrected BFG shader payload
