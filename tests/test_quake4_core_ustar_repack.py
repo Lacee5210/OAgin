@@ -52,6 +52,48 @@ class Quake4CoreUstarTests(unittest.TestCase):
             self.assertFalse(target.is_symlink())
             self.assertEqual(target.read_bytes(), b"fixture")
 
+    def test_identical_duplicate_hardlink_is_ignored_only_when_target_hash_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.tar.gz"
+            regular = "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"
+            target = "quake4-runtime/src/main/assets/quake4/canonical-manifest.json"
+            payload = b"same manifest bytes"
+            with tarfile.open(source, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+                first = tarfile.TarInfo(target)
+                first.size = len(payload)
+                tar.addfile(first, io.BytesIO(payload))
+                second = tarfile.TarInfo(regular)
+                second.size = len(payload)
+                tar.addfile(second, io.BytesIO(payload))
+                duplicate = tarfile.TarInfo(regular)
+                duplicate.type = tarfile.LNKTYPE
+                duplicate.linkname = target
+                tar.addfile(duplicate)
+            payload_root = root / "payload"
+            repacker.extract_source(source, payload_root)
+            self.assertEqual((payload_root / regular).read_bytes(), payload)
+
+    def test_different_duplicate_hardlink_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.tar.gz"
+            regular = "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"
+            target = "quake4-runtime/src/main/assets/quake4/canonical-manifest.json"
+            with tarfile.open(source, "w:gz", format=tarfile.GNU_FORMAT) as tar:
+                first = tarfile.TarInfo(target)
+                first.size = 3
+                tar.addfile(first, io.BytesIO(b"one"))
+                second = tarfile.TarInfo(regular)
+                second.size = 3
+                tar.addfile(second, io.BytesIO(b"two"))
+                duplicate = tarfile.TarInfo(regular)
+                duplicate.type = tarfile.LNKTYPE
+                duplicate.linkname = target
+                tar.addfile(duplicate)
+            with self.assertRaisesRegex(ValueError, "non-identical"):
+                repacker.extract_source(source, root / "payload")
+
     def test_path_traversal_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
