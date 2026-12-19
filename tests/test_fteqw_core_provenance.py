@@ -17,7 +17,7 @@ class FteqwCoreProvenanceTests(unittest.TestCase):
         script = (ROOT / "scripts/repair_fteqw_core_manifest.py").read_text(encoding="utf-8")
         self.assertIn('metadata["nativeLibrarySha256"] = {"libftedroid.so": sha256(library)}', script)
         self.assertIn("verify_elf(library, readelf)", script)
-        self.assertIn("metadata.get(\"engineAssetSha256\")", script)
+        self.assertIn("asset_hashes = metadata.get(\"engineAssetSha256\")", script)
         self.assertIn("tarfile.USTAR_FORMAT", script)
         self.assertIn("member.pax_headers", script)
         self.assertIn("No native engine compilation was performed.", script)
