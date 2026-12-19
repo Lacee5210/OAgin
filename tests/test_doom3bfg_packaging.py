@@ -52,7 +52,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
         self.assertEqual(runs["quake4"], 49219816681)
-        self.assertEqual(runs["doom3bfg"], 50234604313)  # JNI_OnLoad-fixed, user-confirmed working BFG Core from isolated build #50234604313.
+        self.assertEqual(runs["doom3bfg"], 50504228365)  # Early Q3E output capture and guarded GetIDTechAPI from isolated BFG build #50504228365.
         self.assertIn('"quake4": "quake4"', workflow)
         self.assertIn('"doom3bfg": "doom3bfg"', workflow)
         self.assertIn('"quake4": (', downloader)
