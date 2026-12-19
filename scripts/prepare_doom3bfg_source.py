@@ -540,6 +540,9 @@ int Q3E_RedirectOutputAt(const char *directory)
             "sdlJavaPackage": "com.oagin.doom3bfg.runtime.sdl",
             "sourceJniPatches": [
                 "SDL2 JNI_OnLoad returns JNI_VERSION_1_6; the upstream return 0 is rejected by Android System.load",
+                "Q3E stdout/stderr redirect to the private BFG base directory before Q3E_InitEnvKey, backtrace setup, dlopen and SDL initialization",
+                "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
+                "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
             ],
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
