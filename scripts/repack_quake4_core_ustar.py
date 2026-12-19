@@ -93,13 +93,26 @@ def extract_source(archive: Path, root: Path) -> int:
                 files.add(name)
                 total += item.size
             elif item.issym() or item.islnk():
+                resolved_link = link_target(name, item.linkname, item.islnk())
                 if name in files or name in dirs or path.exists():
+                    source = root.joinpath(*PurePosixPath(resolved_link).parts)
+                    # GNU tar can emit an additional hardlink record for a path
+                    # already present as a regular file. Ignore it only if the
+                    # verified internal target has exactly the same bytes.
+                    if (
+                        name in files
+                        and path.is_file()
+                        and not path.is_symlink()
+                        and source.is_file()
+                        and not source.is_symlink()
+                        and digest(path) == digest(source)
+                    ):
+                        continue
                     fail(
-                        f"duplicate link path: {name}; type={item.type!r}; "
-                        f"linkname={item.linkname!r}; already_file={name in files}; "
-                        f"already_dir={name in dirs}; path_exists={path.exists()}"
+                        f"duplicate link path with non-identical or unsafe target: {name}; "
+                        f"type={item.type!r}; linkname={item.linkname!r}"
                     )
-                links.append((name, link_target(name, item.linkname, item.islnk()), item.mode & 0o777))
+                links.append((name, resolved_link, item.mode & 0o777))
             else:
                 fail(f"unsupported source TAR entry type {item.type!r}: {item.name}")
     # Android rejects links. Only internal links to regular files are materialized.
