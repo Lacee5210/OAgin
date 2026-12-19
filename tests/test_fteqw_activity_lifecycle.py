@@ -80,6 +80,23 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(marker, activity + bridge)
 
+    def test_fteqw_orientation_is_locked_to_landscape_and_surface_geometry_is_logged(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        manifest = (ROOT / "fteqw-runtime/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        config = (ROOT / "fteqw-runtime/src/main/assets/fte/fte.cfg").read_text(encoding="utf-8")
+        self.assertIn('android:screenOrientation="landscape"', manifest)
+        self.assertIn('sys_orientation   "landscape"', config)
+        orientation = activity.split("private void forceLandscapeOrientation", 1)[1].split(
+            "private void handleJoystickAxis", 1
+        )[0]
+        self.assertIn("SCREEN_ORIENTATION_LANDSCAPE", orientation)
+        self.assertIn('FTEQW_ORIENTATION_ENFORCED', orientation)
+        self.assertIn('source=" + source', orientation)
+        self.assertIn('forceLandscapeOrientation(requested, "native-sys_orientation")', orientation)
+        self.assertIn("displayRotation=", activity)
+        self.assertIn("configOrientation=", activity)
+        self.assertIn("frame=", activity)
+
     def test_fteqw_hud_never_calls_jni_before_native_startup(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
         sink = activity.split("private OaginTouchControlsView createTouchControls()", 1)[1].split(
