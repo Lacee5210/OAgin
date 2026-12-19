@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, release/oagin-0.5.71]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/core-plugin-host-api-v1, feature/launch-data-cache-loading-ui, release/oagin-0.5.71]
     # The default-branch allowlist also includes this dedicated one-time stable release branch.
     paths:
       - '.oagin-engine-artifact-runs.json'
@@ -426,6 +426,11 @@ jobs:
           # immutable Core restore replaces the entire runtime manifest.
           cp fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
           test -s "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
+          # The verified Quake 4 Core archive also carries its historical SDL Java
+          # bridge source. Keep the current app-side callback hooks from this checkout.
+          cp -a quake4-runtime/src/main/java/com/oagin/quake4/sdl \
+            "$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java"
+          test -s "$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java/SDLActivity.java"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
       - name: Restore the previously verified Xash3D runtime through GitHub REST API
@@ -577,6 +582,22 @@ jobs:
           manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
+          # The Quake 4 Core tarball can contain an older source copy of SDLActivity.
+          # Restore the current repository copy after artefact extraction, before javac.
+          Q4_SDL_SOURCE="$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java"
+          Q4_SDL_TARGET="quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+          test -s "$Q4_SDL_SOURCE/SDLActivity.java"
+          rm -rf "$Q4_SDL_TARGET"
+          mkdir -p "$(dirname "$Q4_SDL_TARGET")"
+          cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"
+          grep -q "onSdlContentReady" "$Q4_SDL_TARGET/SDLActivity.java"
+          grep -q "onNativeActivityTitleChanged" "$Q4_SDL_TARGET/SDLActivity.java"
+          # Keep the immutable Core source hash intact; attest the newer APK-owned bridge separately.
+          python3 scripts/attest_quake4_package_java.py \
+            --manifest quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json \
+            --java-root "$Q4_SDL_TARGET" \
+            --source-commit "$GITHUB_SHA"
+          echo "PASS: restored and separately attested current Quake 4 SDL Java callback host after Core extraction."
 
       - name: Unify libc++ and verify full thirteen-engine matrix
         shell: bash
@@ -723,6 +744,21 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "oagin-apk-rc-modular-cores-${GITHUB_RUN_ID}" \
             --name "OAgin 0.5.67 Modular Core Store + Library cache candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
+      # Publish this app-only candidate as a prerelease after full APK verification.
+      # It must never replace the stable latest release before physical-device testing.
+      - name: Publish OAgin 0.5.83 startup-cache candidate
+        if: github.ref == 'refs/heads/feature/launch-data-cache-loading-ui' && steps.release_asset.outputs.version_name == '0.5.83'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.83-startup-cache-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.83 startup cache + loading UI candidate (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
 

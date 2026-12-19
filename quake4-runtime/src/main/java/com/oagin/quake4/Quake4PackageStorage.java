@@ -1,12 +1,18 @@
 package com.oagin.quake4;
 
+import android.util.Log;
+
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,6 +37,8 @@ final class Quake4PackageStorage {
     private static final int MAX_MANIFEST_BYTES = 1024 * 1024;
     private static final int MAX_METADATA_BYTES = 2 * 1024 * 1024;
     private static final int MAX_FILES = 4096;
+    private static final int VERIFICATION_CACHE_SCHEMA = 1;
+    private static final int MAX_VERIFICATION_CACHE_BYTES = 2 * 1024 * 1024;
 
     private static final class Entry {
         final String hash;
@@ -197,7 +205,7 @@ final class Quake4PackageStorage {
      * redistributable overlay file. Returns the assets root expected by OPENQ4_CONTENT_ROOT.
      * No files are copied: the engine reads directly from the installed Core payload.
      */
-    static synchronized File verifyInstalledCoreContent(File filesDir) throws IOException {
+    static synchronized File verifyInstalledCoreContent(File filesDir, File cacheDirectory) throws IOException {
         if (filesDir == null || !filesDir.isDirectory()) {
             throw new IOException("OAgin private files directory is unavailable.");
         }
@@ -266,16 +274,155 @@ final class Quake4PackageStorage {
         List<Entry> entries = parse(manifestBytes);
         File base = resolveInside(assetsRoot, "baseoq4", false);
         if (!base.isDirectory()) throw new IOException("Quake 4 Core baseoq4 overlay directory is missing.");
+
+        File verificationCache = null;
+        try {
+            verificationCache = verificationCacheFile(cacheDirectory, version);
+        } catch (IOException cacheUnavailable) {
+            Log.w("OAgin-Quake4", "Overlay verification cache is unavailable; verifying Core assets directly.", cacheUnavailable);
+        }
+        boolean overlayVerified = verificationCache != null && isOverlayVerificationCached(
+                verificationCache, version, buildNumber,
+                installed.optString("archiveSha256", ""), manifestHash, entries, base);
+        if (overlayVerified) {
+            Log.i("OAgin-Quake4", "QUAKE4_OVERLAY_VALIDATION_CACHE_HIT build=" + version
+                    + " files=" + entries.size());
+        } else {
+            Log.i("OAgin-Quake4", "QUAKE4_OVERLAY_VALIDATION_CACHE_MISS build=" + version
+                    + " files=" + entries.size());
+        }
+
         for (Entry entry : entries) {
             String expectedAssetHash = assetHashes.optString("baseoq4/" + entry.name, "");
             if (!entry.hash.equalsIgnoreCase(expectedAssetHash)) {
                 throw new IOException("Quake 4 Core package manifest differs from runtime provenance: " + entry.name);
             }
             File asset = resolveInside(base, entry.name, false);
-            if (!matches(asset, entry)) {
+            if (!overlayVerified && !matches(asset, entry)) {
                 throw new IOException("Quake 4 Core overlay asset is missing or failed SHA-256 verification: " + entry.name);
             }
         }
+        if (!overlayVerified && verificationCache != null) {
+            try {
+                writeOverlayVerificationCache(verificationCache, version, buildNumber,
+                        installed.optString("archiveSha256", ""), manifestHash, entries, base);
+            } catch (IOException cacheFailure) {
+                Log.w("OAgin-Quake4", "QUAKE4_OVERLAY_VALIDATION_CACHE_WRITE_FAILED", cacheFailure);
+            }
+        }
         return assetsRoot;
+    }
+
+    private static File verificationCacheFile(File cacheDirectory, String version) throws IOException {
+        if (cacheDirectory == null || !cacheDirectory.isDirectory()) {
+            throw new IOException("Quake 4 private cache directory is unavailable.");
+        }
+        File cacheRoot = checkNoLink(cacheDirectory);
+        File oagin = ensureCacheDirectory(cacheRoot, "oagin");
+        File verification = ensureCacheDirectory(oagin, "quake4-overlay-verification");
+        return resolveInside(verification, version + ".json", false);
+    }
+
+    private static File ensureCacheDirectory(File parent, String name) throws IOException {
+        File candidate = new File(parent, name).getAbsoluteFile();
+        File canonicalParent = checkNoLink(parent);
+        File canonical = candidate.getCanonicalFile();
+        if (!canonical.getPath().startsWith(canonicalParent.getPath() + File.separator)
+                || !candidate.equals(canonical)) {
+            throw new IOException("Quake 4 verification cache directory contains an unsafe path.");
+        }
+        if (!canonical.isDirectory() && !canonical.mkdirs() && !canonical.isDirectory()) {
+            throw new IOException("Could not create Quake 4 overlay verification cache directory.");
+        }
+        return checkNoLink(canonical);
+    }
+
+    private static boolean isOverlayVerificationCached(File cacheFile, String version,
+                                                         long buildNumber, String archiveSha256,
+                                                         String manifestSha256, List<Entry> entries,
+                                                         File base) throws IOException {
+        if (!cacheFile.isFile()) return false;
+        JSONObject cached;
+        try {
+            cached = readJson(cacheFile, MAX_VERIFICATION_CACHE_BYTES, "Quake 4 overlay verification cache");
+        } catch (IOException malformedCache) {
+            return false;
+        }
+        if (cached.optInt("schemaVersion", -1) != VERIFICATION_CACHE_SCHEMA
+                || !ENGINE_ID.equals(cached.optString("engineId", ""))
+                || !version.equals(cached.optString("version", ""))
+                || cached.optLong("buildNumber", -1L) != buildNumber
+                || !archiveSha256.equalsIgnoreCase(cached.optString("archiveSha256", ""))
+                || !manifestSha256.equalsIgnoreCase(cached.optString("packageManifestSha256", ""))) {
+            return false;
+        }
+        JSONArray inventory = cached.optJSONArray("files");
+        if (inventory == null || inventory.length() != entries.size()) return false;
+        for (int i = 0; i < entries.size(); i++) {
+            Entry expected = entries.get(i);
+            JSONObject item = inventory.optJSONObject(i);
+            if (item == null || !expected.name.equals(item.optString("path", ""))
+                    || !expected.hash.equals(item.optString("sha256", ""))
+                    || expected.size != item.optLong("size", -1L)) return false;
+            File asset = resolveInside(base, expected.name, false);
+            if (!asset.isFile() || asset.length() != expected.size
+                    || asset.lastModified() <= 0L
+                    || asset.lastModified() != item.optLong("lastModified", -1L)) return false;
+        }
+        return true;
+    }
+
+    private static void writeOverlayVerificationCache(File cacheFile, String version,
+                                                       long buildNumber, String archiveSha256,
+                                                       String manifestSha256, List<Entry> entries,
+                                                       File base) throws IOException {
+        JSONObject cached = new JSONObject();
+        JSONArray inventory = new JSONArray();
+        try {
+            cached.put("schemaVersion", VERIFICATION_CACHE_SCHEMA);
+            cached.put("engineId", ENGINE_ID);
+            cached.put("version", version);
+            cached.put("buildNumber", buildNumber);
+            cached.put("archiveSha256", archiveSha256);
+            cached.put("packageManifestSha256", manifestSha256);
+            cached.put("verifiedAt", System.currentTimeMillis());
+            for (Entry entry : entries) {
+                File asset = resolveInside(base, entry.name, false);
+                if (!asset.isFile() || asset.length() != entry.size || asset.lastModified() <= 0L) {
+                    throw new IOException("Quake 4 overlay changed while its verification cache was being written: " + entry.name);
+                }
+                JSONObject item = new JSONObject();
+                item.put("path", entry.name);
+                item.put("sha256", entry.hash);
+                item.put("size", entry.size);
+                item.put("lastModified", asset.lastModified());
+                inventory.put(item);
+            }
+            cached.put("files", inventory);
+        } catch (JSONException failure) {
+            throw new IOException("Could not create the Quake 4 overlay verification cache.", failure);
+        }
+
+        File parent = cacheFile.getParentFile();
+        File temporary = new File(parent, cacheFile.getName() + ".tmp-" + android.os.SystemClock.elapsedRealtime());
+        try {
+            try (FileOutputStream output = new FileOutputStream(temporary)) {
+                output.write(cached.toString().getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                output.getFD().sync();
+            }
+            Files.move(temporary.toPath(), cacheFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+            try {
+                Files.move(temporary.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException failure) {
+                throw new IOException("Could not activate the Quake 4 overlay verification cache.", failure);
+            }
+        } finally {
+            if (temporary.exists() && !temporary.delete()) {
+                Log.w("OAgin-Quake4", "Could not remove temporary overlay verification metadata.");
+            }
+        }
     }
 }

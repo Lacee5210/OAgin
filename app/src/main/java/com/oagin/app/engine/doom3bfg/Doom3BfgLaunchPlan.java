@@ -1,6 +1,8 @@
 package com.oagin.app.engine.doom3bfg;
 
 import com.oagin.app.engine.EngineLaunchRequest;
+import com.oagin.app.storage.PersistentGameDataCache;
+import com.oagin.app.storage.OAginLogger;
 
 import java.io.File;
 import java.io.IOException;
@@ -48,7 +50,21 @@ public final class Doom3BfgLaunchPlan {
         File base = new File(data, "base").getCanonicalFile();
         ensureInside(data, base, "BFG base directory");
         if (!base.isDirectory()) throw new IOException("BFG base directory is missing.");
-        int containers = Doom3BfgResourceInspector.validateBase(base);
+        String[] generatedNativeOutput = {"base/stdout.txt", "base/stderr.txt"};
+        if (!PersistentGameDataCache.isValidationCached(data, "bfg-resource-container", 1,
+                generatedNativeOutput)) {
+            int containers = Doom3BfgResourceInspector.validateBase(base);
+            try {
+                PersistentGameDataCache.markValidationCached(data, "bfg-resource-container", 1,
+                        generatedNativeOutput);
+            } catch (IOException cacheError) {
+                OAginLogger.warn("BFG_RESOURCE_VALIDATION_CACHE_WRITE_FAILED",
+                        "The resource container was validated; its result will be checked again next launch.");
+            }
+        } else {
+            OAginLogger.info("BFG_RESOURCE_VALIDATION_CACHE_HIT",
+                    "profile=" + session.getName() + " validation=bfg-resource-container");
+        }
         File primary = new File(base, "_common.resources").getCanonicalFile();
         if (!primary.isFile() || !primary.canRead()) throw new IOException("BFG _common.resources is missing or unreadable.");
 

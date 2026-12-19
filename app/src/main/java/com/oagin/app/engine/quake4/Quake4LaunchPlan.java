@@ -1,6 +1,8 @@
 package com.oagin.app.engine.quake4;
 
 import com.oagin.app.engine.EngineLaunchRequest;
+import com.oagin.app.storage.PersistentGameDataCache;
+import com.oagin.app.storage.OAginLogger;
 import com.oagin.quake4.Quake4RuntimeSpec;
 
 import java.io.File;
@@ -79,14 +81,27 @@ public final class Quake4LaunchPlan {
             }
         }
 
+        boolean pk4ValidationCached = PersistentGameDataCache.isValidationCached(
+                data, "quake4-pk4-central-directories", 1);
         List<File> packages = new ArrayList<>();
         for (Map.Entry<String, File> item : allArchives.entrySet()) {
             File archive = item.getValue();
             if (!archive.isFile() || !archive.canRead() || archive.length() < 64 || archive.length() > 4L * 1024 * 1024 * 1024) {
                 throw new IOException("Quake 4 PK4 archive is missing, unreadable or invalid in size: " + archive.getName());
             }
-            validatePk4(archive);
+            if (!pk4ValidationCached) validatePk4(archive);
             packages.add(archive);
+        }
+        if (!pk4ValidationCached) {
+            try {
+                PersistentGameDataCache.markValidationCached(data, "quake4-pk4-central-directories", 1);
+            } catch (IOException cacheError) {
+                OAginLogger.warn("QUAKE4_PK4_VALIDATION_CACHE_WRITE_FAILED",
+                        "The PK4 files were validated; their ZIP directories will be checked again next launch.");
+            }
+        } else {
+            OAginLogger.info("QUAKE4_PK4_VALIDATION_CACHE_HIT",
+                    "profile=" + session.getName() + " archives=" + packages.size());
         }
         File primary = new File(base, "pak001.pk4").getCanonicalFile();
         File supplied = request.primaryDataFile == null ? null : request.primaryDataFile.getCanonicalFile();

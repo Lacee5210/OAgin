@@ -484,6 +484,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         setContentView(mLayout);
+        onSdlContentReady();
 
         setWindowStyle(false);
 
@@ -1104,9 +1105,18 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
      * This method is called by SDL using JNI.
      */
     public static boolean setActivityTitle(String title) {
-        // Called from SDLMain() thread and can't directly affect the view
-        return mSingleton.sendCommand(COMMAND_CHANGE_TITLE, title);
+        // Called from SDLMain() thread and can't directly affect the view.
+        SDLActivity activity = mSingleton;
+        if (activity == null) return false;
+        activity.onNativeActivityTitleChanged(title);
+        return activity.sendCommand(COMMAND_CHANGE_TITLE, title);
     }
+
+    /** Engine-specific hosts can use the first native window-title callback as an initialization milestone. */
+    protected void onNativeActivityTitleChanged(String title) { }
+
+    /** Called after SDL has attached its content view and before the activity resumes the native thread. */
+    protected void onSdlContentReady() { }
 
     /**
      * This method is called by SDL using JNI.

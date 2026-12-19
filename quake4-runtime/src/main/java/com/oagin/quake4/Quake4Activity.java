@@ -1,8 +1,18 @@
 package com.oagin.quake4;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.graphics.Color;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.util.Log;
 
 import com.oagin.quake4.sdl.SDLActivity;
 
@@ -11,6 +21,95 @@ import java.io.IOException;
 
 /** OAgin's isolated SDL3 host; native Quake 4 input also supplies the first-party touch HUD. */
 public final class Quake4Activity extends SDLActivity {
+    private volatile FrameLayout startupOverlay;
+    private TextView startupStageText;
+    private volatile boolean nativeTitleReceived;
+    private long startupOverlayShownAt;
+    private final Handler startupUi = new Handler(Looper.getMainLooper());
+
+    @Override protected void onSdlContentReady() {
+        super.onSdlContentReady();
+        showStartupOverlay();
+        if (nativeTitleReceived) hideStartupOverlay("native-title-before-overlay");
+    }
+
+    @Override protected void onNativeActivityTitleChanged(String title) {
+        super.onNativeActivityTitleChanged(title);
+        if (title == null || title.trim().isEmpty()) return;
+        nativeTitleReceived = true;
+        Log.i("OAgin-Quake4", "SDL_NATIVE_WINDOW_TITLE_READY title=" + title);
+        hideStartupOverlay("native-window-title");
+    }
+
+    private void showStartupOverlay() {
+        if (mLayout == null || startupOverlay != null) return;
+        startupOverlay = new FrameLayout(this);
+        startupOverlay.setBackgroundColor(Color.rgb(16, 19, 24));
+        startupOverlay.setClickable(true);
+        startupOverlay.setFocusable(true);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        int padding = dp(28);
+        content.setPadding(padding, padding, padding, padding);
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(255, 136, 0)));
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        spinnerParams.bottomMargin = dp(26);
+        content.addView(spinner, spinnerParams);
+
+        TextView heading = new TextView(this);
+        heading.setText("QUAKE 4");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(20f);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER);
+        content.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        startupStageText = new TextView(this);
+        startupStageText.setText("Starting the SDL3 engine…");
+        startupStageText.setTextColor(Color.rgb(177, 186, 198));
+        startupStageText.setTextSize(14f);
+        startupStageText.setGravity(Gravity.CENTER);
+        startupStageText.setPadding(0, dp(12), 0, 0);
+        content.addView(startupStageText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        startupOverlay.addView(content, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        mLayout.addView(startupOverlay, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        startupOverlayShownAt = android.os.SystemClock.elapsedRealtime();
+        Log.i("OAgin-Quake4", "QUAKE4_STARTUP_OVERLAY_SHOWN");
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void hideStartupOverlay(String reason) {
+        if (startupOverlay == null) return;
+        startupUi.post(() -> {
+            FrameLayout overlay = startupOverlay;
+            if (overlay == null) return;
+            long elapsed = startupOverlayShownAt == 0L ? -1L
+                    : Math.max(0L, android.os.SystemClock.elapsedRealtime() - startupOverlayShownAt);
+            if (overlay.getParent() instanceof ViewGroup) ((ViewGroup) overlay.getParent()).removeView(overlay);
+            startupOverlay = null;
+            startupStageText = null;
+            Log.i("OAgin-Quake4", "QUAKE4_STARTUP_OVERLAY_DISMISSED reason=" + reason + " elapsedMs=" + elapsed);
+        });
+    }
+
+    @Override protected void onDestroy() {
+        hideStartupOverlay("activity-destroyed");
+        super.onDestroy();
+    }
+
     @Override protected String[] getLibraries() {
         // Keep the NDK r30 C++ ABI private to the :quake4 process.
         return new String[]{"OQ4Cxx", "SDL3", "quake4"};
@@ -38,7 +137,7 @@ public final class Quake4Activity extends SDLActivity {
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
             // The redistributable overlay is read from the installed Quake 4 Core; no APK asset copy remains.
-            File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+            File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir(), getCacheDir());
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
             setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir);
             setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());

@@ -364,8 +364,23 @@ jobs:
           compgen -G "$NATIVE_DIR/*.so" >/dev/null
           test -s "$ENGINE_MANIFEST"
           if [[ "$ENGINE_ID" == "quake4" ]]; then
-            # Keep the redistributable overlay, attribution, manifest and relocated SDL3 Java host with this one-engine artifact.
-            tar --sort=name --owner=0 --group=0 --numeric-owner \
+            # Android's Core extractor accepts regular files/directories in POSIX USTAR only.
+            # Reject symlinks before packaging and never rely on GNU tar's default format.
+            Q4_INPUTS=(
+              "$NATIVE_DIR"
+              quake4-runtime/src/main/assets/baseoq4
+              quake4-runtime/src/main/assets/openq4-package-manifest.txt
+              quake4-runtime/src/main/assets/openq4-package-version.txt
+              quake4-runtime/src/main/assets/quake4
+              quake4-runtime/src/main/java/com/oagin/quake4/sdl
+            )
+            for input in "${Q4_INPUTS[@]}"; do
+              if find "$input" -type l -print -quit | grep -q .; then
+                echo "Quake 4 Core input contains a symlink: $input" >&2
+                exit 2
+              fi
+            done
+            tar --format=ustar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" \
               "$NATIVE_DIR" \
               quake4-runtime/src/main/assets/baseoq4 \
@@ -438,6 +453,8 @@ jobs:
           import hashlib
           from pathlib import Path
           import os
+          import subprocess
+          import sys
           import tarfile
 
           root = Path(os.environ["RUNNER_WORKSPACE"]) / "oagin-native-release-assets" / os.environ["RUN_ID"]
@@ -469,6 +486,13 @@ jobs:
                   path = Path(member.name)
                   if path.is_absolute() or ".." in path.parts:
                       raise SystemExit(f"Unsafe path inside native engine archive: {member.name}")
+                  if os.environ["ENGINE_ID"] == "quake4" and (member.pax_headers or not (member.isfile() or member.isdir())):
+                      raise SystemExit(f"Quake 4 Core archive is not strict USTAR: {member.name}")
+          if os.environ["ENGINE_ID"] == "quake4":
+              subprocess.run(
+                  [sys.executable, "scripts/repack_quake4_core_ustar.py", "--verify-ustar", str(archive)],
+                  check=True,
+              )
           print(f"PASS: {name} and SHA-256 verified ({archive.stat().st_size} bytes).")
           PY
 

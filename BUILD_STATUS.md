@@ -848,3 +848,54 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The same log confirms DOOM 3 BFG Core #50529736283 installed successfully at 20:51:20. Two launches at 20:53:19 and 20:55:39 were rejected with the explicit message that the new Core must be activated after restarting OAgin. Both attempts still pointed to cached Core #50504228365 and do not test the new build.
 - Updated .oagin-engine-artifact-runs.json to doom3bfg=50529736283. The build marker selects engine=package, so the next CI run restores the already-built Core archives and packages the app without rebuilding FTEQW, BFG or other motors.
 - OAgin app package version is 0.5.82 / versionCode 90. Device confirmation remains pending until this APK is installed, OAgin is fully stopped/restarted after Core installation, Quake renders upright, and BFG reaches its title/menu.
+
+## OAgin 0.5.83 — avoid repeating large installed-Core integrity hashes — 2026-12-19
+
+A second pass through the cold-start path found that Quake 4 also re-hashed its complete installed baseoq4 Core overlay on every launch, even though Core installation had already validated the archive. The first successful verification now stores a private metadata inventory in Android's app cache, keyed by Core build, installed archive SHA-256 and package-manifest SHA-256. Later launches still validate the active pointer, provenance and package manifest, then re-check every declared asset's canonical path, symlink status, size and modification time. The full asset SHA-256 is skipped only while this inventory remains identical. Any mismatch or missing/evicted cache triggers the full SHA-256 pass and refreshes the cache after success.
+
+The Quake 4 seven-library APK inventory and BFG three-library installed-Core inventory now use NativeArtifactHashCache during the launcher-side readiness check. The isolated BFG Core loader also keeps its own cache metadata under the same app-private cache area, because the BFG native libraries must be validated and loaded in the separate :doom3bfg process. The first check still hashes each binary and compares it with its provenance SHA-256. Later checks skip the full file read only when canonical path, size, modification time and expected SHA-256 all match. ELF identity checks and Core/provenance checks remain in place.
+
+These integrity records are optimizations, not authoritative installation metadata. Android may evict the cache at any time; an evicted, malformed or outdated entry simply causes full verification again. A new APK/Core version, changed file size/time, changed provenance hash or changed overlay manifest invalidates the corresponding cache. Cache-directory errors do not bypass verification: OAgin falls back to the full SHA-256 check and can still launch after a successful check.
+
+This is still app-side launch optimization. It does not keep native renderer threads or graphics contexts running between sessions. The native cold start remains covered by the per-engine splash screens and must be measured on the target device.
+
+## 2026-12-19 — OAgin 0.5.83 Java compilation correction
+
+The first PR validation run completed the full Python regression suite successfully. The Android Java compilation then identified a checked JSONException from JSONObject.toString(int) in the persistent cache manifest writer. Both cache-manifest serialization sites now use JSONObject.toString(), which does not declare that checked exception. A source regression assertion prevents the checked-exception variant from being reintroduced.
+
+The failed compile was app-side Java only. No engine builder was invoked; the package-only matrix remains selected. The corrected PR revision is being revalidated by a fresh Python/JVM/Gradle/package run. No APK or device test is claimed from the failed attempt.
+
+## 2026-12-19 — FTEQW Quake Enhanced manifest unit-test expectation
+
+The next JVM test run compiled the app successfully and completed 173 unit tests with one failure in FteqwLaunchPlanTest. The Quake Enhanced test incorrectly searched for the two literal characters backslash+n, while the manifest builder correctly writes a newline character. The assertion now matches the newline contract already used by the base Quake test. This is a test-only correction: no FTEQW production source, Core artifact or native engine builder is changed.
+
+## 2026-12-19 — OAgin 0.5.83 startup-cache PR validation
+
+- Commit f288bc6dd472c1dc2f1b485ccee684381d274ccd, PR #29, passed the full Python regression workflow #50542611864. The same run passed Android app JVM unit tests (173 tests), Java/Kotlin compilation and shell syntax checks.
+- Package-only workflow #50542607813 validated its artifact manifest and completed source checkout, source syntax checks, clean-source Python regression, Android SDK/NDK setup, Xash3D payload restore and OpenJK/GZDoom host-source preparation.
+- The package workflow is currently in its step restoring twelve previously built engine artifacts. The build marker remains engine=package; no native engine compilation has been selected.
+- Do not claim an APK or checksum until the package workflow completes. Quake 4/BFG renderer, audio, input, launch-time and pause/resume validation still require the target device.
+
+## 2026-12-19 — Quake 4 SDL host source preserved during package-only restore
+
+- Package workflow #50542607813 successfully restored all twelve prebuilt ARM64 engine artefacts, unified the common C++ runtime, verified the full thirteen-engine native matrix and attested all native hashes.
+- The APK Gradle step then failed because the Quake 4 Core archive's historical SDLActivity.java overwrote the current checked-out Java bridge, removing the new startup callback methods.
+- The package workflow now snapshots the checked-out Quake 4 SDL Java source before the Core restores and reinstates it after artifact extraction, before native-matrix verification and Gradle compilation. A regression test requires this save/restore order and both callback hooks.
+- This is an app-source/package orchestration correction only. The build marker remains engine=package; no engine builder or native Core replacement is selected. Package CI must be rerun before claiming an APK.
+
+
+## 2026-12-20 — Quake 4 package Java-source provenance correction
+
+- The package workflow #50544701042 restored all twelve previously built engine artefacts, unified the common libc++ runtime and passed the DOOM 3 BFG native verification. Its thirteen-engine matrix reported 12/13 only because the current OAgin SDL3 Java bridge had new app lifecycle callbacks while the restored Quake 4 Core manifest still carried the historical Core Java-source SHA-256.
+- Added `scripts/attest_quake4_package_java.py` to record the checked-out APK bridge hash and source commit in package-workspace-only fields. The original Core `sdlJavaSourceSha256` remains unchanged and is still required by the matrix verifier.
+- Updated the Quake 4 matrix verifier, package restore workflow, Python regression tests and both runtime/build validation documents. The fix is limited to Java-source/package provenance; no engine builder or native Core artifact is modified.
+- The `engine=package` marker and all twelve independently verified artifact run IDs remain unchanged. The package workflow must be rerun before an APK, checksum or physical-device result is claimed.
+
+
+## 2026-12-20 — Quake 4 Core rejected by Android TAR installer
+
+- Device screenshot from OAgin 0.5.83 showed a completed Quake 4 Core download followed by `Core archive contains an unsupported TAR entry type.`
+- Root cause in the Quake 4 release workflow: its tar command relied on GNU tar's default format. The Android installer deliberately accepts only regular-file and directory headers; its strict USTAR rule must remain fail-closed.
+- Added `scripts/repack_quake4_core_ustar.py` and a repair-only workflow. It verifies the existing release `oagin-engine-quake4-49219816681` and its SHA-256 sidecar, extracts only Quake 4-owned payload paths, validates seven native-library hashes, all support-asset hashes and the SDL3 Java-source hash, then writes and raw-header-verifies a strict POSIX USTAR archive.
+- The repair publishes a higher numeric Quake 4 Core build ID from the same existing native payload. No NDK/native engine build is invoked. Future Quake 4 engine releases explicitly use `tar --format=ustar`, reject symlinks and validate the raw headers before publication.
+- Device installation of the corrected Core remains pending; do not mark the Core issue resolved until OAgin 0.5.83 downloads, extracts, verifies and activates the new build on the target phone.

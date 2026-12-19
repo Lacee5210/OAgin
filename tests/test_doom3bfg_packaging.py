@@ -181,17 +181,15 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             "private void launchDhewm3Profile", 1
         )[0]
         self.assertIn("private boolean doom3BfgLaunchInProgress;", main)
-        self.assertIn("if (doom3BfgLaunchInProgress)", method)
-        self.assertIn("BFG_DUPLICATE_LAUNCH_IGNORED", method)
+        self.assertIn("if (gameLaunchInProgress || doom3BfgLaunchInProgress || quake4LaunchInProgress)", method)
         self.assertIn("doom3BfgLaunchInProgress = true;", method)
-        self.assertIn("doom3BfgLaunchInProgress = false;", method)
+        self.assertIn("gameLaunchInProgress = true;", method)
+        self.assertIn("gameLaunchInProgress = false;", method)
+        self.assertIn("PersistentGameDataCache.stageOrReuse(", method)
+        self.assertNotIn("clearStagingSubdirectory", method)
         self.assertLess(
-            method.index("if (doom3BfgLaunchInProgress)"),
+            method.index("doom3BfgLaunchInProgress = true;"),
             method.index("executor.execute(() ->"),
-        )
-        self.assertIn(
-            'clearStagingSubdirectory(this, session, "game-incoming")',
-            method,
         )
 
     def test_bfg_resource_table_keys_follow_pinned_virtual_filesystem_semantics(self):
@@ -232,6 +230,28 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn('("androidLaunchHostIntegrated", "touchControlsIntegrated",', verifier)
         self.assertIn('manifest.get("commercialGameDataBundled") is not False', verifier)
 
+
+    def test_bfg_launch_uses_a_profile_cache_and_waits_for_the_first_native_game_state(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        activity = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java"
+        )
+        callback = self.read(
+            "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java"
+        )
+        self.assertIn('PersistentGameDataCache.stageOrReuse(', main)
+        self.assertIn('"base/stdout.txt", "base/stderr.txt"', main)
+        self.assertIn("GAME_DATA_CACHE_HIT", self.read(
+            "app/src/main/java/com/oagin/app/storage/PersistentGameDataCache.java"
+        ))
+        self.assertIn("BFG_RESOURCE_VALIDATION_CACHE_HIT", self.read(
+            "app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgLaunchPlan.java"
+        ))
+        self.assertLess(activity.index("createStartupOverlay()"), activity.index("Doom3BfgCoreLoader.load(this)"))
+        self.assertIn("startupOverlay.bringToFront()", activity)
+        self.assertIn("nativeGameStateObserved", activity)
+        self.assertIn("activity.onNativeGameStateChanged(value)", callback)
+        self.assertIn("BFG_STARTUP_OVERLAY_DISMISSED", activity)
 
     def test_bfg_native_signal_handler_is_enabled_and_backtrace_arguments_are_labelled(self):
         activity = self.read(

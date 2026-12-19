@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 
 import com.oagin.app.cores.EngineCoreInstaller;
+import com.oagin.app.storage.NativeArtifactHashCache;
 import com.oagin.app.engine.gzdoom.NativeElfInspector;
 import com.oagin.quake4.Quake4RuntimeSpec;
 
@@ -260,7 +261,7 @@ public final class Quake4RuntimeStatus {
             }
             try {
                 if (!NativeElfInspector.isAarch64Elf(file)) errors.add("Quake 4 library is not ELF64/AArch64: " + name);
-                else if (!expected.equalsIgnoreCase(sha256(file))) errors.add("Quake 4 library SHA-256 mismatch: " + name);
+                else NativeArtifactHashCache.verify(context, "quake4", file, expected);
             } catch (IOException failure) {
                 errors.add("Could not verify extracted Quake 4 native library: " + name);
             }

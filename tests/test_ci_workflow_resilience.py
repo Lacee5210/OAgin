@@ -35,6 +35,39 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('git checkout --force --detach "$GITHUB_SHA"', checkout)
         self.assertIn("git clean -ffdx", checkout)
 
+    def test_android_package_restores_checked_out_quake4_sdl_java_after_core_archives(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        save = workflow.split(
+            "name: Save current ioquake3 OpenArena support-pack provenance", 1
+        )[1].split("\n      - name:", 1)[0]
+        restore = workflow.split(
+            "name: Restore checked-out OpenArena support metadata after native artifact extraction", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("quake4-runtime/src/main/java/com/oagin/quake4/sdl", save)
+        self.assertIn('cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"', restore)
+        self.assertIn("onSdlContentReady", restore)
+        self.assertIn("onNativeActivityTitleChanged", restore)
+        self.assertIn("scripts/attest_quake4_package_java.py", restore)
+        self.assertIn('--source-commit "$GITHUB_SHA"', restore)
+        self.assertLess(
+            restore.index('cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"'),
+            restore.index("scripts/attest_quake4_package_java.py"),
+        )
+        self.assertLess(
+            workflow.index("name: Restore twelve independently built ARM64 engine artifacts"),
+            workflow.index("name: Restore checked-out OpenArena support metadata after native artifact extraction"),
+        )
+
+    def test_startup_cache_branch_publishes_only_a_non_latest_prerelease(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        candidate = workflow.split(
+            "name: Publish OAgin 0.5.83 startup-cache candidate", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("feature/launch-data-cache-loading-ui", candidate)
+        self.assertIn("steps.release_asset.outputs.version_name == '0.5.83'", candidate)
+        self.assertIn("--prerelease --no-make-latest", candidate)
+        self.assertNotIn("--make-latest", candidate)
+
     def test_android_packaging_sdk_resolver_checks_configured_and_system_roots(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         sdk_step = workflow.split(
