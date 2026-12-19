@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: oagin-repair-fteqw-core
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   repair-core:
