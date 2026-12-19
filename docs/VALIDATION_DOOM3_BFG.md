@@ -25,6 +25,21 @@ The pinned upstream source at commit `413a7b318078286ce5c4f2c4c1923491586999c1` 
 **Build/validation boundary:** only the DOOM 3 BFG ARM64 native Core is to be rebuilt using NDK `28.2.13676358`. The successful Quake 4, GZDoom and all other per-engine artifacts remain immutable and are not rebuilt. The old Core `50082097988` is known defective. A new successful CI build must publish a new Core release; then the new Core must be installed from CORES and tested on the physical HONOR device. This source diagnosis and CI build are not yet proof that gameplay works. Keep `androidDeviceSmokeTested=false`.
 
 
+## 2026-12-19 — repeated BFG SIGABRT; 0.5.80 improves early native-output capture
+
+The latest HONOR CRT-NX1 / Android 15 log shows a BFG attempt using the previously successful Core build `50234604313`. The Activity loads that Core, registers 37 Q3E callbacks, completes pre-init, validates the full staged `base/_common.resources` file and receives a valid render Surface. It then calls `Q3EJNI.init()`. Android's historical process record reports `reason=SIGNALED`, `reasonCode=2`, `status=6` for `:doom3bfg`, i.e. SIGABRT. The old exit reporter could not find a recent `stdout.txt` or `stderr.txt`, so the aborting native function remains unknown.
+
+The final BFG attempt in the supplied log ends immediately after the 394-file staging operation; there is no `ENGINE_ACTIVITY_HANDOFF` for that final attempt. This does not prove a second native abort and is why 0.5.80 adds Java-side breadcrumbs before and after each staging/adapter/runtime/Activity phase.
+
+OAgin 0.5.80:
+- clears only the two known output files in the exact private BFG base directory before a launch;
+- starts the native stdout/stderr monitor before `Q3EJNI.init()`, so early initialization output is observable;
+- logs output-file target readiness and native redirect readiness;
+- adds main-process adapter/staging phase events;
+- logs each safe private BFG base candidate, file sizes and modification times after a process exit, then captures fresh output or emits explicit missing/stale diagnostics.
+
+The immutable BFG Core `50234604313` remains unchanged. This is an APK/Java diagnostics correction only. Do not start a BFG-native rebuild until the new output/tombstone identifies a reproducible engine-side defect. BFG remains unverified on this latest attempt; the next device log must confirm renderer/title menu and gameplay before any working status is recorded.
+
 ## Scope and current state
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
