@@ -1,14 +1,13 @@
 ## IN PROGRESS — FTEQW Core Store manifest repair (no engine rebuild)
 
-- The 2026-12-19 target-device log reports `ENGINE_CORE_INSTALL_FAILED engineId=fteqw` twice with `Core manifest has no verified native-library inventory.`. The failure occurs before Core activation and is separate from Quake Enhanced game-data staging.
-- Root cause: `scripts/verify_fteqw_runtime.sh` wrote `nativeLibrariesPackaged=["libftedroid.so"]` but omitted `nativeLibrarySha256`. The Android installer correctly rejects a missing per-library hash inventory.
-- Fixed the normal FTEQW verifier to record the exact library SHA-256 and clear stale hashes on any verification failure.
-- Added a no-rebuild repair packager that restores the existing verified FTEQW Release, re-checks ELF64/AArch64, 16 KB PT_LOAD alignment, dependencies, source archive and support-asset hashes, and emits a strict USTAR archive.
-- First repair workflow [#50480948271](https://github.com/Lacee5210/OAgin/actions/runs/50480948271): restore and all re-verification/package steps passed; the Release update step failed with GitHub `Resource not accessible by integration`. No engine build ran.
-- Changed publication strategy to a **new immutable numeric Core tag**, so Core Store selects the corrected higher build without mutating the old Release. New manifest records `nativeArtifactSourceRunId=49090407738`; package filename/tag use the repair workflow's own run ID. The workflow now runs dedicated regression tests before packaging.
-- The corrected Core publisher is run [#50481472964](https://github.com/Lacee5210/OAgin/actions/runs/50481472964), queued behind the APK package job. The preceding stale workflow was cancelled before it could publish.
-- The separate OAgin 0.5.79 package job [#50481281438](https://github.com/Lacee5210/OAgin/actions/runs/50481281438) is building the APK while restoring the existing engines; it does not compile FTEQW or another native engine.
-- Do not mark the Core fixed until the new Release assets and checksum are visible and device installation succeeds. Quake 1 / Quake Enhanced launch still needs a separate device retest after successful Core installation.
+- The 2026-12-19 device log reports the original FTEQW Core manifest inventory rejection. Root cause was the missing `nativeLibrarySha256` map; the installer correctly required a hash for every packaged library.
+- Fixed `scripts/verify_fteqw_runtime.sh` to record the exact `libftedroid.so` SHA-256 and clear stale hashes after a failed verification.
+- Added a no-rebuild repair packager that restores the prior verified FTEQW native artifact, re-checks ELF64/AArch64, 16 KB PT_LOAD alignment, dependencies, source archive and support-asset hashes, and emits strict USTAR.
+- Successful repair workflow [#50481472964](https://github.com/Lacee5210/OAgin/actions/runs/50481472964) published the corrected Core as [oagin-engine-fteqw-50481472964](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50481472964). The archive SHA-256 is `f8f538cf32aa4d436c34e14eb5a17c5e0d3eb58eeacb0ca721ee58fc72110b13`. Original native build #49090407738 was reused byte-for-byte; no FTEQW or other engine was recompiled.
+- New target-device log confirms `ENGINE_CORE_INSTALL_COMPLETE engineId=fteqw buildNumber=50481472964`. The user then retried Quake 1, but only `ENGINE_ACTIVITY_HANDOFF` appears in the main-process file log. This is not proof of native initialization or rendering. Device was still running `0.5.78-debug`.
+- Added `FteqwDiagnostics` in the isolated FTEQW module. It reflectively forwards Activity/native startup phases, library load result, JNI startup result, surface lifecycle and Java/Linkage errors into the main OAgin file log while retaining the `FTEDroid` Logcat fallback. Added regression coverage and documented the diagnostic boundary.
+- Package-only workflow [#50483616949](https://github.com/Lacee5210/OAgin/actions/runs/50483616949) was triggered for OAgin 0.5.79. It restores existing engine artifacts; no native engine build is selected. Full regression, Gradle/APK verification and release state must be checked before providing the APK.
+- Device launch remains pending. After the 0.5.79 APK is installed, retry Quake 1 once and supply the resulting `OAgin/Logs/oagin.log`; it should now include explicit `FTEQW_*` diagnostics.
 
 
 ---
