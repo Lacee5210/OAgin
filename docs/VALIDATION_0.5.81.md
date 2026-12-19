@@ -46,3 +46,10 @@ Source inspection against the pinned Q3E commit `413a7b318078286ce5c4f2c4c192349
 
 ## Build and release validation
 Version: `0.5.81`, versionCode `89`. The app package must pass Python/JVM regression, Java compilation, the complete 13-engine SHA-256/ELF inventory and APK 16 KB alignment. A separate BFG-only native build must pass the source verifier and Core package checks before the Core is installed on-device. APK/CI success is not a device gameplay confirmation.
+
+## Package verification finding — FTEQW support-asset digest
+
+The first combined package run `50505356607` passed artifact selection, source checks, Python/JVM regression, Java compilation, APK assembly and the Core Host SDK example. The final APK verifier stopped at the FTEQW support-asset check because `fte/fte.cfg` contained the new OAgin landscape directive while `engineAssetSha256["fte/fte.cfg"]` still contained the previous digest.
+
+The exact checked-in config digest is now recorded as `b9f661605e0c16b2311b5e153a93786ac230871f70509f518d1a0cb9d677ccad`. The FTEQW importer also reapplies the landscape directive before generating its asset hashes, and regression coverage verifies both the digest and import order. This fix changes no native engine artifact. A new package-only run must still pass the full APK/native provenance and 16 KB alignment gates before a release is published.
+
