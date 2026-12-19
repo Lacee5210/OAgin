@@ -64,7 +64,8 @@ jobs:
           set -euo pipefail
           READELF="$(command -v llvm-readelf || command -v readelf)"
           python3 scripts/repair_fteqw_core_manifest.py \
-            --build-number "$BUILD_RUN_ID" \
+            --build-number "$GITHUB_RUN_ID" \
+            --source-build-run-id "$BUILD_RUN_ID" \
             --readelf "$READELF" \
             --output-dir dist/fteqw-core
 
