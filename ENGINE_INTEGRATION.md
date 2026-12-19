@@ -11,7 +11,7 @@
 
 - The Quake screenshot/log confirms FTEQW starts on a 2388 × 1080 landscape Surface but renders its menu/game canvas rotated 90 degrees. OAgin 0.5.81 locks the Activity and native orientation callback to landscape, sets the packaged `sys_orientation` CVar to landscape and logs display/surface geometry. The already verified FTEQW native build #49090407738 is reused.
 - The same log shows the BFG Core/Activity/data checks succeed, but `Q3EJNI.init()` exits with SIGABRT/status 6 before the upstream loader redirects stdout/stderr. OAgin's pinned BFG source preparation now redirects output into the private `base/` directory before Q3E environment/backtrace/engine loading, adds phase markers, and validates `GetIDTechAPI` plus the required callback table.
-- Only the DOOM 3 BFG ARM64 Core is to be rebuilt for the Q3E native-source change. All other engine artifacts, including FTEQW, remain unchanged. BFG and Quake Enhanced still require fresh physical-device retests; CI does not certify gameplay.
+- Isolated BFG-only workflow [#50504228365](https://github.com/Lacee5210/OAgin/actions/runs/50504228365) successfully rebuilt and published Core [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365), with early Q3E stdout/stderr redirection and guarded `GetIDTechAPI` resolution. Only BFG was rebuilt; all other engine artifacts, including FTEQW #49090407738, remain unchanged. The new APK still requires package verification, and BFG/Quake Enhanced both require fresh physical-device retests; CI does not certify gameplay.
 
 ## Current device-tested engine status — 2026-12-19
 
