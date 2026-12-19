@@ -94,7 +94,11 @@ def extract_source(archive: Path, root: Path) -> int:
                 total += item.size
             elif item.issym() or item.islnk():
                 if name in files or name in dirs or path.exists():
-                    fail(f"duplicate link path: {name}")
+                    fail(
+                        f"duplicate link path: {name}; type={item.type!r}; "
+                        f"linkname={item.linkname!r}; already_file={name in files}; "
+                        f"already_dir={name in dirs}; path_exists={path.exists()}"
+                    )
                 links.append((name, link_target(name, item.linkname, item.islnk()), item.mode & 0o777))
             else:
                 fail(f"unsupported source TAR entry type {item.type!r}: {item.name}")
