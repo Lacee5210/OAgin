@@ -864,3 +864,7 @@ This is still app-side launch optimization. It does not keep native renderer thr
 The first PR validation run completed the full Python regression suite successfully. The Android Java compilation then identified a checked JSONException from JSONObject.toString(int) in the persistent cache manifest writer. Both cache-manifest serialization sites now use JSONObject.toString(), which does not declare that checked exception. A source regression assertion prevents the checked-exception variant from being reintroduced.
 
 The failed compile was app-side Java only. No engine builder was invoked; the package-only matrix remains selected. The corrected PR revision is being revalidated by a fresh Python/JVM/Gradle/package run. No APK or device test is claimed from the failed attempt.
+
+## 2026-12-19 — FTEQW Quake Enhanced manifest unit-test expectation
+
+The next JVM test run compiled the app successfully and completed 173 unit tests with one failure in FteqwLaunchPlanTest. The Quake Enhanced test incorrectly searched for the two literal characters backslash+n, while the manifest builder correctly writes a newline character. The assertion now matches the newline contract already used by the base Quake test. This is a test-only correction: no FTEQW production source, Core artifact or native engine builder is changed.
