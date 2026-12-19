@@ -8,3 +8,7 @@
 - App version: 0.5.83, versionCode 91.
 - Physical-device verification of repeat-launch timings, splash dismissal, rendering, audio, input and pause/resume remains pending.
 - Cache the large Quake 4 Core overlay verification and the Q4/BFG native-library hash checks by immutable Core/build identity plus file metadata. First-run and changed-file paths still perform full SHA-256 verification; an evicted cache causes a safe full recheck.
+
+## Validation status (2026-12-19)
+
+The complete Python regression suite, all 173 Android app JVM unit tests, Java/Kotlin compilation and shell syntax checks passed on PR #29. Combined ARM64 APK packaging is still pending while the workflow restores the existing verified engine artefacts. This candidate has not yet been confirmed on a physical Android device.

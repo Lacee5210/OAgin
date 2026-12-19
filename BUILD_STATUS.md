@@ -868,3 +868,10 @@ The failed compile was app-side Java only. No engine builder was invoked; the pa
 ## 2026-12-19 — FTEQW Quake Enhanced manifest unit-test expectation
 
 The next JVM test run compiled the app successfully and completed 173 unit tests with one failure in FteqwLaunchPlanTest. The Quake Enhanced test incorrectly searched for the two literal characters backslash+n, while the manifest builder correctly writes a newline character. The assertion now matches the newline contract already used by the base Quake test. This is a test-only correction: no FTEQW production source, Core artifact or native engine builder is changed.
+
+## 2026-12-19 — OAgin 0.5.83 startup-cache PR validation
+
+- Commit f288bc6dd472c1dc2f1b485ccee684381d274ccd, PR #29, passed the full Python regression workflow #50542611864. The same run passed Android app JVM unit tests (173 tests), Java/Kotlin compilation and shell syntax checks.
+- Package-only workflow #50542607813 validated its artifact manifest and completed source checkout, source syntax checks, clean-source Python regression, Android SDK/NDK setup, Xash3D payload restore and OpenJK/GZDoom host-source preparation.
+- The package workflow is currently in its step restoring twelve previously built engine artifacts. The build marker remains engine=package; no native engine compilation has been selected.
+- Do not claim an APK or checksum until the package workflow completes. Quake 4/BFG renderer, audio, input, launch-time and pause/resume validation still require the target device.

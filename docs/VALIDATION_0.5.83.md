@@ -23,7 +23,7 @@ This version changes the app-side staging, launch-plan validation and Java Activ
 
 The new Python source-contract tests are in tests/test_game_data_startup_cache.py; Quake 4 and BFG-specific launch/splash contracts are added to their existing integration test modules. The complete package workflow must still pass the full Python regression suite, Android Java/Gradle compilation, native Core manifest/hash/ELF matrix, APK verification and 16 KB alignment checks.
 
-CI result: pending. No successful workflow run or APK has been confirmed at the time this note is authored.
+Python/JVM validation: passed on commit f288bc6dd472c1dc2f1b485ccee684381d274ccd (workflow #50542611864). The complete Python regression suite, Android app JVM unit tests (173 tests), Java/Kotlin compilation and shell syntax checks all passed. Combined APK package: pending in package workflow #50542607813; at the last status check, artifact restoration was still in progress. No final APK checksum or physical-device result is claimed yet.
 
 ## Physical-device acceptance — pending
 
