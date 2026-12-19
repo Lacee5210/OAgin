@@ -11,11 +11,182 @@ import re
 from pathlib import Path
 
 
-FIELDS = '''\n\tprivate boolean nativeStarted;\n\tprivate boolean nativeShutdown;\n\tprivate boolean activityResumed;\n\tprivate boolean surfaceReady;\n\tprivate android.view.SurfaceHolder currentSurfaceHolder;\n'''
+FIELDS = '''
+	private boolean nativeStarted;
+	private boolean nativeShutdown;
+	private boolean activityResumed;
+	private boolean surfaceReady;
+	private boolean nativeStartupAttempted;
+	private boolean landscapeWaitLogged;
+	private android.view.SurfaceHolder currentSurfaceHolder;
+	private int currentSurfaceWidth;
+	private int currentSurfaceHeight;
+	private String pendingRuntimeDirectory;
+	private String pendingNativeLibraryDirectory;
+	private android.content.Intent pendingLaunchIntent;
+''';
 
-CREATE = '''\t@Override\n\tprotected void onCreate(android.os.Bundle savedInstanceState)\n\t{\n\t\tsuper.onCreate(savedInstanceState);\n\t\tgetWindow().takeSurface(this);\n\t\tgetWindow().setFormat(android.graphics.PixelFormat.RGB_565);\n\t\tgetWindow().setSoftInputMode(\n\t\t\t\tWindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED\n\t\t\t\t| WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);\n\t\tmNativeContentView = new NativeContentView(this);\n\t\tmNativeContentView.mActivity = this;\n\t\tsetContentView(mNativeContentView);\n\t\tmNativeContentView.requestFocus();\n\t\tmNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);\n\n\t\ttry\n\t\t{\n\t\t\tSystem.loadLibrary("ftedroid");\n\t\t\tandroid.content.Intent launchIntent = getIntent();\n\t\t\tString runtimeDirectory = launchIntent == null ? null\n\t\t\t\t\t: launchIntent.getStringExtra("oagin.fteqw.runtime_directory");\n\t\t\tif (runtimeDirectory == null || runtimeDirectory.trim().isEmpty())\n\t\t\t\tthrow new IllegalStateException("OAgin did not provide a private FTEQW runtime directory.");\n\t\t\tjava.io.File runtimeRoot = new java.io.File(runtimeDirectory).getCanonicalFile();\n\t\t\tjava.io.File privateRoot = getFilesDir().getCanonicalFile();\n\t\t\tString privatePrefix = privateRoot.getPath() + java.io.File.separator;\n\t\t\tif (!runtimeRoot.getPath().startsWith(privatePrefix) || !runtimeRoot.isDirectory())\n\t\t\t\tthrow new SecurityException("FTEQW runtime data must be inside OAgin private storage.");\n\t\t\tif (!startup(runtimeRoot.getAbsolutePath(), getNativeLibraryDirectory()))\n\t\t\t\tthrow new IllegalStateException("FTEQW native engine initialization failed.");\n\t\t\tnativeStarted = true;\n\t\t\thandleIntent(launchIntent);\n\t\t}\n\t\tcatch (UnsatisfiedLinkError | java.io.IOException | RuntimeException failure)\n\t\t{\n\t\t\tandroid.util.Log.e("FTEDroid", "Could not start the FTEQW Android runtime", failure);\n\t\t\tandroid.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();\n\t\t\tfinish();\n\t\t}\n\t}\n\n\tprivate void attachSurfaceIfReady(android.view.SurfaceHolder holder)\n\t{\n\t\tif (!nativeStarted || !activityResumed || holder == null) return;\n\t\tandroid.view.Surface surface = holder.getSurface();\n\t\tif (surface == null || !surface.isValid()) return;\n\t\tsurfacechange(surfaceReady, true, holder, surface);\n\t\tsurfaceReady = true;\n\t}\n\n\tprivate void detachSurface()\n\t{\n\t\tif (nativeStarted && surfaceReady)\n\t\t{\n\t\t\tsurfacechange(true, false, null, null);\n\t\t\tsurfaceReady = false;\n\t\t}\n\t}\n\n\t@Override\n\tprotected void onResume()\n\t{\n\t\tsuper.onResume();\n\t\tactivityResumed = true;\n\t\tattachSurfaceIfReady(currentSurfaceHolder);\n\t}\n\n\t@Override\n\tprotected void onPause()\n\t{\n\t\tactivityResumed = false;\n\t\tdetachSurface();\n\t\tsuper.onPause();\n\t}\n\n\t@Override\n\tprotected void onDestroy()\n\t{\n\t\tactivityResumed = false;\n\t\tdetachSurface();\n\t\tif (nativeStarted && !nativeShutdown)\n\t\t{\n\t\t\tnativeShutdown = true;\n\t\t\t// Native shutdown joins the engine thread; keep that wait off Android's UI thread.\n\t\t\tThread shutdownThread = new Thread(() -> {\n\t\t\t\ttry { shutdown(); }\n\t\t\t\tcatch (RuntimeException | LinkageError error) {\n\t\t\t\t\tandroid.util.Log.e("FTEDroid", "FTEQW native shutdown failed", error);\n\t\t\t\t}\n\t\t\t}, "FTEQW-native-shutdown");\n\t\t\tshutdownThread.start();\n\t\t}\n\t\tsuper.onDestroy();\n\t}\n'''
+CREATE = '''	@Override
+	protected void onCreate(android.os.Bundle savedInstanceState)
+	{
+		super.onCreate(savedInstanceState);
+		getWindow().takeSurface(this);
+		getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
+		getWindow().setSoftInputMode(
+				WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+				| WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		mNativeContentView = new NativeContentView(this);
+		mNativeContentView.mActivity = this;
+		setContentView(mNativeContentView);
+		mNativeContentView.requestFocus();
+		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
 
-SURFACE = '''\tpublic void surfaceRedrawNeeded(android.view.SurfaceHolder holder)\n\t{\n\t}\n\tpublic void surfaceCreated(android.view.SurfaceHolder holder)\n\t{\n\t\tcurrentSurfaceHolder = holder;\n\t}\n\tpublic void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height)\n\t{\n\t\tcurrentSurfaceHolder = holder;\n\t\tattachSurfaceIfReady(holder);\n\t}\n\tpublic void surfaceDestroyed(android.view.SurfaceHolder holder)\n\t{\n\t\tif (currentSurfaceHolder == holder) currentSurfaceHolder = null;\n\t\tdetachSurface();\n\t}\n'''
+		pendingLaunchIntent = getIntent();
+		String runtimeDirectory = pendingLaunchIntent == null ? null
+				: pendingLaunchIntent.getStringExtra("oagin.fteqw.runtime_directory");
+		pendingNativeLibraryDirectory = getNativeLibraryDirectory();
+		try
+		{
+			if (runtimeDirectory == null || runtimeDirectory.trim().isEmpty())
+				throw new IllegalStateException("OAgin did not provide a private FTEQW runtime directory.");
+			java.io.File runtimeRoot = new java.io.File(runtimeDirectory).getCanonicalFile();
+			java.io.File privateRoot = getFilesDir().getCanonicalFile();
+			String privatePrefix = privateRoot.getPath() + java.io.File.separator;
+			if (!runtimeRoot.getPath().startsWith(privatePrefix) || !runtimeRoot.isDirectory())
+				throw new SecurityException("FTEQW runtime data must remain inside OAgin private storage.");
+			pendingRuntimeDirectory = runtimeRoot.getAbsolutePath();
+			android.util.Log.i("FTEDroid", "FTEQW_NATIVE_START_DEFERRED: waiting for stable landscape Surface");
+		}
+		catch (java.io.IOException | RuntimeException failure)
+		{
+			android.util.Log.e("FTEDroid", "Could not prepare the FTEQW Android runtime", failure);
+			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+			finish();
+		}
+	}
+
+	private void maybeStartNativeOnLandscapeSurface(android.view.SurfaceHolder holder, int width, int height, String source)
+	{
+		if (nativeStarted && !nativeShutdown)
+		{
+			attachSurfaceIfReady(holder);
+			return;
+		}
+		if (nativeShutdown || nativeStartupAttempted || !activityResumed || isFinishing()) return;
+		android.view.Surface surface = holder == null ? null : holder.getSurface();
+		if (surface == null || !surface.isValid()) return;
+		int orientation = getResources().getConfiguration().orientation;
+		if (width <= height || orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+		{
+			if (!landscapeWaitLogged)
+			{
+				landscapeWaitLogged = true;
+				android.util.Log.i("FTEDroid", "FTEQW_WAITING_FOR_LANDSCAPE_SURFACE source=" + source
+						+ " width=" + width + " height=" + height + " orientation=" + orientation);
+			}
+			return;
+		}
+		nativeStartupAttempted = true;
+		try
+		{
+			if (pendingNativeLibraryDirectory == null || pendingNativeLibraryDirectory.trim().isEmpty())
+				throw new IllegalStateException("FTEQW native library directory is unavailable.");
+			java.io.File nativeLibrary = new java.io.File(
+					pendingNativeLibraryDirectory, System.mapLibraryName("ftedroid"));
+			if (!nativeLibrary.isFile() || nativeLibrary.length() <= 0)
+				throw new IllegalStateException("FTEQW native library is missing from the installed APK.");
+			android.util.Log.i("FTEDroid", "FTEQW_LANDSCAPE_SURFACE_READY source=" + source
+					+ " width=" + width + " height=" + height + " orientation=" + orientation);
+			System.loadLibrary("ftedroid");
+			if (!startup(pendingRuntimeDirectory, pendingNativeLibraryDirectory))
+				throw new IllegalStateException("FTEQW native engine initialization failed.");
+			nativeStarted = true;
+			handleIntent(pendingLaunchIntent);
+			attachSurfaceIfReady(holder);
+		}
+		catch (java.io.IOException | RuntimeException | LinkageError failure)
+		{
+			android.util.Log.e("FTEDroid", "Could not start the FTEQW Android runtime", failure);
+			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+			finish();
+		}
+	}
+
+	private void attachSurfaceIfReady(android.view.SurfaceHolder holder)
+	{
+		if (!nativeStarted || !activityResumed || holder == null) return;
+		android.view.Surface surface = holder.getSurface();
+		if (surface == null || !surface.isValid()) return;
+		surfacechange(surfaceReady, true, holder, surface);
+		surfaceReady = true;
+	}
+
+	private void detachSurface()
+	{
+		if (nativeStarted && surfaceReady)
+		{
+			surfacechange(true, false, null, null);
+			surfaceReady = false;
+		}
+	}
+
+	@Override
+	protected void onResume()
+	{
+		super.onResume();
+		activityResumed = true;
+		maybeStartNativeOnLandscapeSurface(currentSurfaceHolder, currentSurfaceWidth, currentSurfaceHeight, "activity-resume");
+	}
+
+	@Override
+	protected void onPause()
+	{
+		activityResumed = false;
+		detachSurface();
+		super.onPause();
+	}
+
+	@Override
+	protected void onDestroy()
+	{
+		activityResumed = false;
+		detachSurface();
+		if (nativeStarted && !nativeShutdown)
+		{
+			nativeShutdown = true;
+			// Native shutdown joins the engine thread; keep that wait off Android's UI thread.
+			Thread shutdownThread = new Thread(() -> {
+				try { shutdown(); }
+				catch (RuntimeException | LinkageError error) {
+					android.util.Log.e("FTEDroid", "FTEQW native shutdown failed", error);
+				}
+			}, "FTEQW-native-shutdown");
+			shutdownThread.start();
+		}
+		super.onDestroy();
+	}
+''';
+
+SURFACE = '''	public void surfaceRedrawNeeded(android.view.SurfaceHolder holder)
+	{
+	}
+	public void surfaceCreated(android.view.SurfaceHolder holder)
+	{
+		currentSurfaceHolder = holder;
+	}
+	public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height)
+	{
+		currentSurfaceHolder = holder;
+		currentSurfaceWidth = width;
+		currentSurfaceHeight = height;
+		maybeStartNativeOnLandscapeSurface(holder, width, height, "surface-changed");
+	}
+	public void surfaceDestroyed(android.view.SurfaceHolder holder)
+	{
+		if (currentSurfaceHolder == holder) currentSurfaceHolder = null;
+		detachSurface();
+	}
+''';
 
 SHOW_QUIT = '''\t// Called by native code on errors / normal engine exit. Never terminate the OAgin process.\n\tpublic void showMessageAndQuit(String errormessage)\n\t{\n\t\tfinal String message = errormessage == null ? "" : errormessage.trim();\n\t\trunOnUiThread(() -> {\n\t\t\tif (isFinishing()) return;\n\t\t\tif (message.isEmpty())\n\t\t\t{\n\t\t\t\tfinish();\n\t\t\t\treturn;\n\t\t\t}\n\t\t\tnew android.app.AlertDialog.Builder(this)\n\t\t\t\t\t.setTitle("FTEQW error")\n\t\t\t\t\t.setMessage(message)\n\t\t\t\t\t.setCancelable(false)\n\t\t\t\t\t.setPositiveButton(android.R.string.ok, (dialog, which) -> finish())\n\t\t\t\t\t.show();\n\t\t});\n\t}\n'''
 

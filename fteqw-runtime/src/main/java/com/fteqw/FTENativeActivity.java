@@ -31,6 +31,14 @@ public class FTENativeActivity extends android.app.Activity implements android.v
 	private boolean activityResumed;
 	private boolean surfaceReady;
 	private android.view.SurfaceHolder currentSurfaceHolder;
+	private String pendingGameId = "";
+	private String pendingRuntimeDirectory;
+	private String pendingNativeLibraryDirectory;
+	private android.content.Intent pendingLaunchIntent;
+	private int currentSurfaceWidth;
+	private int currentSurfaceHeight;
+	private boolean nativeStartupAttempted;
+	private boolean landscapeWaitLogged;
 
 //	private static native void oncreate(String bindir, String basedir, byte[] savedstate);
 static class NativeContentView extends android.view.View
@@ -72,6 +80,8 @@ static class NativeContentView extends android.view.View
 	public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height)
 	{
 		currentSurfaceHolder = holder;
+		currentSurfaceWidth = width;
+		currentSurfaceHeight = height;
 		android.graphics.Rect frame = holder.getSurfaceFrame();
 		int rotation = getWindowManager().getDefaultDisplay().getRotation();
 		int configOrientation = getResources().getConfiguration().orientation;
@@ -81,7 +91,7 @@ static class NativeContentView extends android.view.View
 				+ " configOrientation=" + configOrientation
 				+ " requestedOrientation=" + getRequestedOrientation()
 				+ " nativeStarted=" + nativeStarted + " resumed=" + activityResumed);
-		attachSurfaceIfReady(holder);
+		maybeStartNativeOnLandscapeSurface(holder, width, height, "surface-changed");
 	}
 	public void surfaceDestroyed(android.view.SurfaceHolder holder)
 	{
@@ -134,24 +144,21 @@ static class NativeContentView extends android.view.View
 		mNativeContentView.requestFocus();
 		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
 
-		android.content.Intent launchIntent = getIntent();
-		String gameId = launchIntent == null ? "" : launchIntent.getStringExtra("oagin.fteqw.game_id");
-		if (gameId == null) gameId = "";
-		String runtimeDirectory = launchIntent == null ? null
-				: launchIntent.getStringExtra("oagin.fteqw.runtime_directory");
-		String nativeLibraryDirectory = getNativeLibraryDirectory();
-		java.io.File nativeLibrary = nativeLibraryDirectory == null ? null
-				: new java.io.File(nativeLibraryDirectory, System.mapLibraryName("ftedroid"));
-		FteqwDiagnostics.info(this, "OAGIN_FTEQW_ACTIVITY_START", "gameId=" + gameId
+		pendingLaunchIntent = getIntent();
+		pendingGameId = pendingLaunchIntent == null ? "" : pendingLaunchIntent.getStringExtra("oagin.fteqw.game_id");
+		if (pendingGameId == null) pendingGameId = "";
+		String runtimeDirectory = pendingLaunchIntent == null ? null
+				: pendingLaunchIntent.getStringExtra("oagin.fteqw.runtime_directory");
+		pendingNativeLibraryDirectory = getNativeLibraryDirectory();
+		java.io.File nativeLibrary = pendingNativeLibraryDirectory == null ? null
+				: new java.io.File(pendingNativeLibraryDirectory, System.mapLibraryName("ftedroid"));
+		FteqwDiagnostics.info(this, "OAGIN_FTEQW_ACTIVITY_START", "gameId=" + pendingGameId
 				+ " runtimeDirectoryPresent=" + (runtimeDirectory != null)
-				+ " nativeLibraryDirectory=" + nativeLibraryDirectory
+				+ " nativeLibraryDirectory=" + pendingNativeLibraryDirectory
 				+ " nativeLibraryExists=" + (nativeLibrary != null && nativeLibrary.isFile())
 				+ " nativeLibraryBytes=" + (nativeLibrary != null && nativeLibrary.isFile() ? nativeLibrary.length() : -1));
 		try
 		{
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOAD_BEGIN", "gameId=" + gameId + " library=ftedroid");
-			System.loadLibrary("ftedroid");
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOADED", "gameId=" + gameId);
 			if (runtimeDirectory == null || runtimeDirectory.trim().isEmpty())
 				throw new IllegalStateException("OAgin did not provide a private FTEQW runtime directory.");
 			java.io.File runtimeRoot = new java.io.File(runtimeDirectory).getCanonicalFile();
@@ -159,20 +166,85 @@ static class NativeContentView extends android.view.View
 			String privatePrefix = privateRoot.getPath() + java.io.File.separator;
 			if (!runtimeRoot.getPath().startsWith(privatePrefix) || !runtimeRoot.isDirectory())
 				throw new SecurityException("FTEQW runtime data must be inside OAgin private storage.");
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_BEGIN", "gameId=" + gameId
-					+ " dataRoot=" + runtimeRoot.getAbsolutePath()
-					+ " libraryDirectory=" + nativeLibraryDirectory);
-			boolean started = startup(runtimeRoot.getAbsolutePath(), nativeLibraryDirectory);
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_RESULT", "gameId=" + gameId + " started=" + started);
+			pendingRuntimeDirectory = runtimeRoot.getAbsolutePath();
+			FteqwDiagnostics.info(this, "FTEQW_NATIVE_START_DEFERRED",
+					"gameId=" + pendingGameId + " reason=waiting-for-stable-landscape-surface");
+			FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_CREATE_COMPLETE",
+					"gameId=" + pendingGameId + " nativeStarted=false nativeStartDeferred=true");
+		}
+		catch (java.io.IOException | RuntimeException failure)
+		{
+			FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED", "gameId=" + pendingGameId, failure);
+			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+			finish();
+		}
+	}
+
+	private void maybeStartNativeOnLandscapeSurface(android.view.SurfaceHolder holder,
+			int width, int height, String source)
+	{
+		if (nativeStarted && !nativeShutdown)
+		{
+			attachSurfaceIfReady(holder);
+			return;
+		}
+		if (nativeShutdown || nativeStartupAttempted || !activityResumed || isFinishing()) return;
+		android.view.Surface surface = holder == null ? null : holder.getSurface();
+		if (surface == null || !surface.isValid()) return;
+
+		int configOrientation = getResources().getConfiguration().orientation;
+		if (width <= height
+				|| configOrientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+		{
+			if (!landscapeWaitLogged)
+			{
+				landscapeWaitLogged = true;
+				FteqwDiagnostics.info(this, "FTEQW_WAITING_FOR_LANDSCAPE_SURFACE",
+						"source=" + source + " width=" + width + " height=" + height
+						+ " configOrientation=" + configOrientation
+						+ " requestedOrientation=" + getRequestedOrientation());
+			}
+			return;
+		}
+
+		nativeStartupAttempted = true;
+		landscapeWaitLogged = false;
+		try
+		{
+			if (pendingNativeLibraryDirectory == null || pendingNativeLibraryDirectory.trim().isEmpty())
+				throw new IllegalStateException("FTEQW native library directory is unavailable.");
+			java.io.File nativeLibrary = new java.io.File(
+					pendingNativeLibraryDirectory, System.mapLibraryName("ftedroid"));
+			if (!nativeLibrary.isFile() || nativeLibrary.length() <= 0)
+				throw new IllegalStateException("FTEQW native library is missing from the installed APK.");
+
+			FteqwDiagnostics.info(this, "FTEQW_LANDSCAPE_SURFACE_READY",
+					"source=" + source + " width=" + width + " height=" + height
+					+ " configOrientation=" + configOrientation
+					+ " displayRotation=" + getWindowManager().getDefaultDisplay().getRotation());
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOAD_BEGIN",
+					"gameId=" + pendingGameId + " library=ftedroid after-landscape-surface");
+			System.loadLibrary("ftedroid");
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOADED", "gameId=" + pendingGameId);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_BEGIN",
+					"gameId=" + pendingGameId + " dataRoot=" + pendingRuntimeDirectory
+					+ " libraryDirectory=" + pendingNativeLibraryDirectory
+					+ " surface=" + width + "x" + height);
+			boolean started = startup(pendingRuntimeDirectory, pendingNativeLibraryDirectory);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_RESULT",
+					"gameId=" + pendingGameId + " started=" + started);
 			if (!started) throw new IllegalStateException("FTEQW native engine initialization failed.");
 			nativeStarted = true;
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_READY", "gameId=" + gameId);
-			handleIntent(launchIntent);
-			FteqwDiagnostics.info(this, "OAGIN_FTEQW_ACTIVITY_CREATE_COMPLETE", "gameId=" + gameId + " nativeStarted=" + nativeStarted);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_READY",
+					"gameId=" + pendingGameId + " initialSurface=" + width + "x" + height);
+			handleIntent(pendingLaunchIntent);
+			attachSurfaceIfReady(holder);
+			FteqwDiagnostics.info(this, "FTEQW_NATIVE_SURFACE_ATTACHED",
+					"gameId=" + pendingGameId + " width=" + width + " height=" + height);
 		}
 		catch (java.io.IOException | RuntimeException | LinkageError failure)
 		{
-			FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED", "gameId=" + gameId, failure);
+			FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED", "gameId=" + pendingGameId, failure);
 			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
 			finish();
 		}
@@ -186,6 +258,7 @@ static class NativeContentView extends android.view.View
 		surfacechange(surfaceReady, true, holder, surface);
 		surfaceReady = true;
 	}
+
 
 	private void detachSurface()
 	{
@@ -201,8 +274,9 @@ static class NativeContentView extends android.view.View
 	{
 		super.onResume();
 		activityResumed = true;
-		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_RESUMED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady);
-		attachSurfaceIfReady(currentSurfaceHolder);
+		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_RESUMED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady
+				+ " surface=" + currentSurfaceWidth + "x" + currentSurfaceHeight);
+		maybeStartNativeOnLandscapeSurface(currentSurfaceHolder, currentSurfaceWidth, currentSurfaceHeight, "activity-resume");
 		if (nativeStarted && !nativeShutdown) {
 			touchModeHandler.removeCallbacks(touchModeSync);
 			touchModeSync.run();

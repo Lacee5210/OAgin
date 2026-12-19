@@ -35,6 +35,13 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("surfacechange(true, false, null, null)", text)
         self.assertIn("runtimeRoot.getPath().startsWith(privatePrefix)", text)
         self.assertLess(text.index("super.onCreate(savedInstanceState);"), text.index("getWindow().takeSurface(this);"))
+        on_create = text.split("protected void onCreate", 1)[1].split("private void maybeStartNativeOnLandscapeSurface", 1)[0]
+        self.assertNotIn('System.loadLibrary("ftedroid")', on_create)
+        self.assertNotIn("startup(pendingRuntimeDirectory", on_create)
+        self.assertIn("width <= height", text)
+        self.assertIn("Configuration.ORIENTATION_LANDSCAPE", text)
+        self.assertIn("FTEQW_NATIVE_START_DEFERRED", text)
+        self.assertIn("FTEQW_LANDSCAPE_SURFACE_READY", text)
 
     def test_checked_in_fteqw_activity_is_hardened(self):
         text = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
@@ -61,6 +68,36 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
             "OAGIN_FTEQW_NATIVE_READY",
         ):
             self.assertIn(marker, activity)
+
+    def test_fteqw_native_start_waits_for_the_final_landscape_surface(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        on_create = activity.split("protected void onCreate", 1)[1].split(
+            "private void maybeStartNativeOnLandscapeSurface", 1
+        )[0]
+        surface_changed = activity.split("public void surfaceChanged", 1)[1].split(
+            "public void surfaceDestroyed", 1
+        )[0]
+        resume = activity.split("protected void onResume", 1)[1].split(
+            "protected void onPause", 1
+        )[0]
+        helper = activity.split("private void maybeStartNativeOnLandscapeSurface", 1)[1].split(
+            "private void attachSurfaceIfReady", 1
+        )[0]
+
+        self.assertNotIn('System.loadLibrary("ftedroid")', on_create)
+        self.assertNotIn("startup(pendingRuntimeDirectory", on_create)
+        self.assertIn("FTEQW_NATIVE_START_DEFERRED", on_create)
+        self.assertIn('maybeStartNativeOnLandscapeSurface(holder, width, height, "surface-changed")', surface_changed)
+        self.assertIn('maybeStartNativeOnLandscapeSurface(currentSurfaceHolder, currentSurfaceWidth, currentSurfaceHeight, "activity-resume")', resume)
+        self.assertIn("width <= height", helper)
+        self.assertIn("Configuration.ORIENTATION_LANDSCAPE", helper)
+        self.assertIn("nativeStartupAttempted = true", helper)
+        self.assertIn('System.loadLibrary("ftedroid")', helper)
+        self.assertIn("startup(pendingRuntimeDirectory, pendingNativeLibraryDirectory)", helper)
+        self.assertLess(helper.index("Configuration.ORIENTATION_LANDSCAPE"), helper.index('System.loadLibrary("ftedroid")'))
+        self.assertLess(helper.index('System.loadLibrary("ftedroid")'), helper.index("startup(pendingRuntimeDirectory"))
+        self.assertIn("FTEQW_LANDSCAPE_SURFACE_READY", helper)
+        self.assertIn("initialSurface=", activity)
 
     def test_fteqw_isolated_activity_writes_native_startup_diagnostics_to_oagin_log(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
