@@ -366,3 +366,8 @@ After a BFG-only build succeeds on this combined branch, update .oagin-engine-ar
 10. No multiplayer, online service or external-mod support is enabled until separately implemented and tested.
 
 Until all mandatory CI and device gates pass, OAgin must not display BFG as launch-ready.
+
+
+## 2026-12-19 — Core #50529736283 activation note
+
+Isolated BFG-only workflow #50529736283 completed successfully and published oagin-engine-doom3bfg-50529736283. The supplied device log confirms the Core archive installed at 20:51:20. Two later launches before restarting the OAgin main process were correctly rejected because a newer Core was installed while the current process had already loaded Core #50504228365. These launches do not validate the current Core. Fully stop/restart OAgin after the Core update before the next BFG launch. No second native BFG build is selected.

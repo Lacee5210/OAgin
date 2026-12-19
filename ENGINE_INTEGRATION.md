@@ -312,3 +312,12 @@ For a new engine to be added without an OAgin APK update, it must implement a st
 ## 2026-12-19 — exact upstream BFG mouse callback contract
 
 - Corrected the documentation and regression to match the pinned BFG Android glue: it explicitly assigns a NULL mouse callback, while the two Q3E JNI send/queue entry points guard callback use. The verifier now checks those guards and the event-queue dispatch path rather than relying on a text-occurrence count.
+
+
+## OAgin 0.5.82 — FTEQW landscape Surface gate and current BFG Core
+
+- The 2026-12-19 device log confirms FTEQW startup occurred while Android still reported a portrait Surface (1080x1755, orientation 1), before the final 2388x1080 landscape Surface (orientation 2). The app requests landscape, but request time and actual Surface rotation are asynchronous.
+- OAgin 0.5.82 delays FTEQW native library loading and startup until surfaceChanged()/onResume() sees a valid width-greater-than-height Surface and ORIENTATION_LANDSCAPE. The actual landscape Surface is then attached to FTEQW.
+- No FTEQW native engine rebuild: verified Core #49090407738 is reused.
+- DOOM 3 BFG Core #50529736283 has been built and installed, but the latest device log's two BFG launch attempts occurred before restarting OAgin's main process. The Core loader correctly rejected activation of the newer native library inside a process that had already loaded #50504228365. These attempts do not test the current Core.
+- The app-only package pins BFG Core #50529736283 and reuses every other verified ARM64 engine artifact. Device testing remains required; CI is not gameplay certification.

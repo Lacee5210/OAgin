@@ -838,3 +838,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Rechecked the exact pinned upstream commit 413a7b318078286ce5c4f2c4c1923491586999c1. The BFG-specific Android interface in doom3/neo/sys/android/sys_android.cpp directly sets ptr->mouseEvent = NULL; it does not depend on Q3E_MOUSEEVENT_CALLBACK.
 - Q3E JNI sendMouseEvent and PushMouseEvent wrappers both test if(onMouseEvent) before using the pointer. The native event queue stores the pointer and dispatches queued mouse events; no mouse event is queued through the JNI wrapper when the callback is NULL. The source verifier now checks these exact source contracts rather than an incorrect occurrence count.
 - This remains an isolated DOOM 3 BFG fix. Quake's app-side renderer-angle correction and the existing FTEQW Core are unchanged. Other native engines are not rebuilt.
+
+
+## 2026-12-19 — OAgin 0.5.82: defer FTEQW until final landscape Surface; update BFG Core pin
+
+- New device log/screenshot from HONOR CRT-NX1 shows FTEQW requests Android SCREEN_ORIENTATION_LANDSCAPE, but native startup runs before the rotation has completed. The first Surface is 1080x1755 with configuration orientation 1, followed by 1080x2388, and finally 2388x1080 with configuration orientation 2. The screenshot confirms that the game canvas remains rotated.
+- Root cause for the remaining Quake orientation failure: FTEQW native/EGL startup happens in Activity.onCreate before a stable landscape Surface exists. OAgin 0.5.82 now validates the private data path in onCreate, but delays System.loadLibrary("ftedroid") and native startup until a valid Surface has width greater than height and Android configuration orientation is landscape. It attaches that same verified Surface after startup. The upstream hardener and regression tests carry the same rule.
+- This is a Java Activity initialization-order correction. Reuse FTEQW Core #49090407738 unchanged; no FTEQW native engine rebuild is selected.
+- The same log confirms DOOM 3 BFG Core #50529736283 installed successfully at 20:51:20. Two launches at 20:53:19 and 20:55:39 were rejected with the explicit message that the new Core must be activated after restarting OAgin. Both attempts still pointed to cached Core #50504228365 and do not test the new build.
+- Updated .oagin-engine-artifact-runs.json to doom3bfg=50529736283. The build marker selects engine=package, so the next CI run restores the already-built Core archives and packages the app without rebuilding FTEQW, BFG or other motors.
+- OAgin app package version is 0.5.82 / versionCode 90. Device confirmation remains pending until this APK is installed, OAgin is fully stopped/restarted after Core installation, Quake renders upright, and BFG reaches its title/menu.

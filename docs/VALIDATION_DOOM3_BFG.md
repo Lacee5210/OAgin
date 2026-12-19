@@ -331,3 +331,11 @@ The previous #125 run was executed from the BFG source branch, before the combin
 ## Release rule
 
 The BFG catalogue entry must remain fail-closed until the native artifact, Java/JNI host, complete game-data contract, APK and target-device gates all pass. Original DOOM 3 / RoE continues to use :dhewm3-runtime; neither it nor Quake 4 is rebuilt as part of BFG-only work.
+
+
+## 2026-12-19 — latest Core #50529736283 installed; process activation pending
+
+- Isolated BFG-only workflow #50529736283 succeeded and published the immutable ARM64 Core oagin-engine-doom3bfg-50529736283.
+- The new device log records ENGINE_CORE_INSTALL_COMPLETE for build 50529736283 at 20:51:20. The next launches at 20:53:19 and 20:55:39 were rejected by Doom3BfgCoreLoader with: A newer DOOM 3 BFG Core is installed. Restart OAgin to activate it.
+- These attempts still referenced the cached older Core #50504228365 because OAgin's main process had not been restarted after installation. They are not a device test of Core #50529736283. The app-only artifact manifest now points doom3bfg to run #50529736283.
+- No further BFG native build is needed for the 0.5.82 package. Restart OAgin after installing the app/Core, then retest title/menu, renderer, audio, input and pause/resume.

@@ -137,3 +137,12 @@ This command records an explicit confirmation. It does not run the test and must
 ## Historical OAgin 0.5.4 source-only delivery status
 
 The Java adapter, FTEQW Android module, source archive, upstream license, engine support assets, import/build scripts, launch planner, profile data installer and verification gates are present. The current source package intentionally has no `libftedroid.so`; the native build and Android/Gradle packaging could not be run in the available workspace. The provenance manifest correctly retains `nativeBuildCompleted=false`, `native16kAligned=false` and `androidApi29Verified=false`. No APK or successful gameplay/device test is claimed. The engine is integrated at the source/adapter layer but is not yet launchable from this delivered source archive.
+
+
+## 0.5.82 — wait for the real landscape Surface before native/EGL startup
+
+The 2026-12-19 HONOR CRT-NX1 log shows that the Activity asks Android for landscape, but Activity creation and display rotation do not complete synchronously. FTEQW native startup() previously ran in onCreate() before the first Surface callback: the callbacks then reported 1080x1755 / configuration 1, 1080x2388 / configuration 1, and finally 2388x1080 / configuration 2. The screenshot still showed the game canvas rotated.
+
+The Activity now validates its private runtime path during onCreate() but does not load libftedroid.so or call native startup() there. Both surfaceChanged() and onResume() route through maybeStartNativeOnLandscapeSurface(). Native startup requires a valid Surface, width greater than height, and Configuration.ORIENTATION_LANDSCAPE. Once those conditions are met, the Activity loads FTEQW, starts the engine and attaches that same landscape Surface. Later surface/lifecycle changes retain the existing pause/detach/re-attach behavior. This prevents a transient portrait EGL setup.
+
+The upstream Activity hardener generates the same deferred-start contract, so a later import cannot restore eager initialization. The existing per-launch gl_screenangle 0 override and sys_orientation landscape config remain in place as separate safeguards. Verified Core #49090407738 is reused; no FTEQW native rebuild is required.
