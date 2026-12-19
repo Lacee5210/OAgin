@@ -9,7 +9,8 @@
 - Published immutable updated Core: [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365). Archive SHA-256: `3427f5e320ecdd8bcdf4dde4a07f8099dd6059381d3516c6259beb6bcf51fda2`. Core is prerelease/standalone; physical-device retest is still pending.
 - Updated `.oagin-engine-artifact-runs.json` to `doom3bfg=50504228365`; all other engine pins, including FTEQW #49090407738, are unchanged. Matrix restored to `engine=package`, revision `48`, so the next combined APK job restores all 13 already built engine packages without native recompilation.
 - App version is `0.5.81` / versionCode `89`. Release notes and validation: `RELEASE_NOTES_0.5.81.md`, `docs/VALIDATION_0.5.81.md`.
-- The package-only workflow must pass clean Python/JVM regression, Java compilation, the complete 13-engine SHA-256/ELF inventory, FTEQW APK verification and APK 16 KB alignment before the 0.5.81 APK can be distributed. Device retests for Quake Enhanced and BFG remain required; CI build success does not prove gameplay.
+- Package-only workflow [#50505351291](https://github.com/Lacee5210/OAgin/actions/runs/50505351291) is currently waiting at the `select-artifacts` job; it has not started Gradle/APK assembly. A later queued package attempt [#50505356607](https://github.com/Lacee5210/OAgin/actions/runs/50505356607) uses the updated docs. The current published stable APK remains 0.5.80 until a 0.5.81 APK passes clean Python/JVM regression, Java compilation, the complete 13-engine SHA-256/ELF inventory, FTEQW APK verification and APK 16 KB alignment.
+- Device retests for Quake Enhanced and BFG remain required; CI build success does not prove gameplay.
 
 
 ---
