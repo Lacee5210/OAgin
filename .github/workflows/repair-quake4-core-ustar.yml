@@ -1,0 +1,83 @@
+name: Repair Quake 4 Core TAR format without rebuilding the engine
+
+on:
+  push:
+    branches: [feature/launch-data-cache-loading-ui]
+    paths:
+      - '.github/workflows/repair-quake4-core-ustar.yml'
+      - '.github/workflows/android-arm64-per-engine.yml'
+      - 'scripts/repack_quake4_core_ustar.py'
+      - 'tests/test_quake4_core_ustar_repack.py'
+      - 'docs/ENGINE_CORES.md'
+      - 'docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md'
+      - 'BUILD_STATUS.md'
+  workflow_dispatch:
+    inputs:
+      source_build:
+        description: "Existing verified Quake 4 Core build to repack (no NDK compilation)"
+        required: true
+        default: "49219816681"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oagin-quake4-core-ustar-repair
+  cancel-in-progress: false
+
+jobs:
+  repack-and-publish:
+    name: Repack existing Quake 4 Core as strict USTAR
+    if: github.ref == 'refs/heads/feature/launch-data-cache-loading-ui'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      SOURCE_BUILD: ${{ inputs.source_build || '49219816681' }}
+    steps:
+      - name: Checkout the app-owned repackager
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          fetch-depth: 1
+
+      - name: Validate source and repack without invoking any engine builder
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          test "$SOURCE_BUILD" = "49219816681" || {
+            echo "This repair workflow is pinned to the previously verified Quake 4 Core build 49219816681." >&2
+            exit 2
+          }
+          mkdir -p "$RUNNER_TEMP/quake4-core-ustar-release"
+          python3 scripts/repack_quake4_core_ustar.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --source-build "$SOURCE_BUILD" \
+            --new-build "$GITHUB_RUN_ID" \
+            --output-dir "$RUNNER_TEMP/quake4-core-ustar-release"
+          test -s "$RUNNER_TEMP/quake4-core-ustar-release/OAgin-ARM64-quake4-${GITHUB_RUN_ID}.tar.gz"
+          test -s "$RUNNER_TEMP/quake4-core-ustar-release/OAgin-ARM64-quake4-${GITHUB_RUN_ID}.tar.gz.sha256"
+          python3 scripts/repack_quake4_core_ustar.py \
+            --verify-ustar "$RUNNER_TEMP/quake4-core-ustar-release/OAgin-ARM64-quake4-${GITHUB_RUN_ID}.tar.gz"
+
+      - name: Publish corrected Quake 4 Core without changing the stable APK
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-quake4-${{ github.run_id }}
+          name: OAgin native engine quake4 (USTAR repack ${{ github.run_id }})
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: false
+          fail_on_unmatched_files: true
+          body: |
+            Strict USTAR repack of the previously verified Quake 4 Core native build 49219816681.
+            The seven ARM64 native libraries, openQ4 support overlay, runtime manifest, licences and SDL3 Java host are preserved and re-verified.
+            The archive contains only POSIX USTAR regular-file and directory records accepted by the OAgin Android Core installer.
+            No Quake 4 or other native engine was rebuilt. The native provenance manifest and library SHA-256 values remain unchanged.
+          files: |
+            ${{ runner.temp }}/quake4-core-ustar-release/OAgin-ARM64-quake4-${{ github.run_id }}.tar.gz
+            ${{ runner.temp }}/quake4-core-ustar-release/OAgin-ARM64-quake4-${{ github.run_id }}.tar.gz.sha256
