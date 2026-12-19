@@ -74,6 +74,14 @@ The native build script removes stale output and clears old success markers befo
 
 Any verifier failure, including a Python parsing or provenance failure, clears native build, ABI, 16 KB and native inventory markers. APK ZIP alignment is then checked independently with `zipalign -c -P 16 4`.
 
+## Isolated Activity diagnostics
+
+The FTEQW Activity runs in the separate `:fteqw` Android process, so its Java/JNI startup failures are not written by the main process automatically. `FteqwDiagnostics` bridges Activity events into the app-owned `OAginLogger` through reflection; the runtime module remains independent of the app module at compile time. The bridge always keeps a Logcat fallback under `FTEDroid`.
+
+The Activity records process creation, launch Intent/game ID, the extracted APK native-library path and presence, `System.loadLibrary` start/completion, native `startup()` begin/result, native-ready state, surface create/change/destroy and pause/resume/destroy lifecycle. Startup exceptions, JNI linkage errors and native error callbacks are appended to `OAgin/Logs/oagin.log` (or its app-private fallback). This lets the next supplied OAgin log identify whether launch stops before the Activity, at library loading, during native initialization, or after surface creation. Native fatal signals can still require Android Logcat because a killed process cannot flush a Java-side file log.
+
+The target-device log uploaded on 2026-12-19 shows Core build `50481472964` installed successfully, followed by FTEQW Activity hand-offs. The installed app reports `0.5.78-debug`; it predates the `0.5.79` Quake Enhanced profile and the new FTEQW file-log bridge. The 0.5.79 package workflow is therefore required before the new diagnostics can be used on-device. No native engine rebuild is required.
+
 ## Android 10 smoke test gate
 
 The module minSdk is 29, but this does not prove Android 10 runtime compatibility. The adapter stays launch-blocked on API 29 until a real API-29 device/emulator test confirms:
