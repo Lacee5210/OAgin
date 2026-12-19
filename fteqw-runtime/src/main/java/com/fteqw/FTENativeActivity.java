@@ -72,7 +72,15 @@ static class NativeContentView extends android.view.View
 	public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height)
 	{
 		currentSurfaceHolder = holder;
-		FteqwDiagnostics.info(this, "FTEQW_SURFACE_CHANGED", "width=" + width + " height=" + height + " format=" + format + " nativeStarted=" + nativeStarted + " resumed=" + activityResumed);
+		android.graphics.Rect frame = holder.getSurfaceFrame();
+		int rotation = getWindowManager().getDefaultDisplay().getRotation();
+		int configOrientation = getResources().getConfiguration().orientation;
+		FteqwDiagnostics.info(this, "FTEQW_SURFACE_CHANGED", "width=" + width + " height=" + height
+				+ " frame=" + (frame == null ? "unknown" : frame.width() + "x" + frame.height())
+				+ " format=" + format + " displayRotation=" + rotation
+				+ " configOrientation=" + configOrientation
+				+ " requestedOrientation=" + getRequestedOrientation()
+				+ " nativeStarted=" + nativeStarted + " resumed=" + activityResumed);
 		attachSurfaceIfReady(holder);
 	}
 	public void surfaceDestroyed(android.view.SurfaceHolder holder)
@@ -106,6 +114,7 @@ static class NativeContentView extends android.view.View
 	protected void onCreate(android.os.Bundle savedInstanceState)
 	{
 		super.onCreate(savedInstanceState);
+		forceLandscapeOrientation("activity-create", "manifest");
 		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_CREATE_BEGIN", "pid=" + android.os.Process.myPid() + " taskId=" + getTaskId());
 		getWindow().takeSurface(this);
 		getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
@@ -311,47 +320,29 @@ static class NativeContentView extends android.view.View
 
 
 	//called by C code to set orientation.
+	private void forceLandscapeOrientation(String requested, String source)
+	{
+		final int enforced = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+		int rotation = getWindowManager().getDefaultDisplay().getRotation();
+		int current = getRequestedOrientation();
+		FteqwDiagnostics.info(this, "FTEQW_ORIENTATION_ENFORCED",
+				"source=" + source + " nativeRequested=" + requested
+						+ " previousRequestedOrientation=" + current
+						+ " enforcedOrientation=" + enforced
+						+ " displayRotation=" + rotation
+						+ " configOrientation=" + getResources().getConfiguration().orientation);
+		if (current != enforced) setRequestedOrientation(enforced);
+	}
+
+	// Quake's Android video/input coordinate system is landscape-only in OAgin.
+	// Older archived FTE configs may contain sys_orientation=portrait; allowing
+	// that CVar to rotate only the Activity can leave the EGL/game viewport sideways.
 	public void updateOrientation(String orientation)
 	{
-		final String ors = orientation;
-		runOnUiThread(new Runnable()
-		{
-			public void run()
-			{
-				int ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR;
-				if (ors.equalsIgnoreCase("unspecified"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
-				else if (ors.equalsIgnoreCase("landscape"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
-				else if (ors.equalsIgnoreCase("portrait"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
-				else if (ors.equalsIgnoreCase("user"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER;
-				else if (ors.equalsIgnoreCase("behind"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND;
-				else if (ors.equalsIgnoreCase("sensor"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR;
-				else if (ors.equalsIgnoreCase("nosensor"))
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_NOSENSOR;
-				//the following are api level 9+
-				else if (ors.equalsIgnoreCase("sensorlandscape"))
-					ori = 6;//android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
-				else if (ors.equalsIgnoreCase("sensorportrait"))
-					ori = 7;//android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
-				else if (ors.equalsIgnoreCase("reverselandscape"))
-					ori = 8;//android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE;
-				else if (ors.equalsIgnoreCase("reverseportrait"))
-					ori = 9;//android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;
-				else if (ors.equalsIgnoreCase("fullsensor"))
-					ori = 10;//android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
-				//and the default, because specifying it again is always useless.
-				else
-					ori = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR;
-				android.util.Log.i("FTEDroid", "Orientation changed to " + ori + " (" + ors + ").");
-				setRequestedOrientation(ori);
-			}
-		});
-	};
+		final String requested = orientation == null ? "unknown" : orientation.trim();
+		runOnUiThread(() -> forceLandscapeOrientation(requested, "native-sys_orientation"));
+	}
+
 
 
 	//keyboard stuff, called from C.
