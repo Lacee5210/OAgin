@@ -111,7 +111,7 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn('launchGameId = "quake1-enhanced";', method)
         self.assertIn("FTEQW_PROFILE_AUTO_UPGRADED", method)
         self.assertIn("FteqwLaunchPlan.forGame(launchGameId)", method)
-        self.assertIn('new EngineLaunchRequest("fteqw", launchGameId', method)
+        self.assertIn('new EngineLaunchRequest("fteqw", selectedLaunchGameId', method)
         self.assertIn('plan.additionalRootFiles', method)
 
     def test_fteqw_and_serious_sam_run_outside_host_process(self):
