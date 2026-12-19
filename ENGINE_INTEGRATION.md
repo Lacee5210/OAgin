@@ -299,7 +299,7 @@ For a new engine to be added without an OAgin APK update, it must implement a st
 ## 2026-12-19 — follow-up: renderer angle and BFG callback validation
 
 - Quake: FTEQW's upstream gl_screenangle controls the renderer framebuffer orientation independently of Android Activity orientation. Add -set gl_screenangle 0 to the freshly generated FTE manifest so previously retained FTE configuration cannot leave the renderer at a 90-degree angle. The already verified FTEQW Core remains #49090407738 and is not rebuilt.
-- DOOM 3 BFG: the pinned Q3E Android source defines Q3E_MOUSEEVENT_CALLBACK as NULL when Q3E_USING_MOUSEEVENT is disabled. The Q3E JNI bridge does not invoke its onMouseEvent pointer; it only stores the value from the interface table. OAgin's callback guard now treats that one entry as optional and continues requiring the other engine callbacks. Availability is written to native stdout and Android logcat for the next device diagnostic.
+- DOOM 3 BFG: the pinned BFG Android sys_android.cpp explicitly assigns ptr->mouseEvent = NULL. The Q3E JNI bridge does not invoke its onMouseEvent pointer; it only stores the value from the interface table. OAgin's callback guard now treats that one entry as optional and continues requiring the other engine callbacks. Availability is written to native stdout and Android logcat for the next device diagnostic.
 - The BFG-only build selector is set to doom3bfg; Quake, FTEQW, Doom 3 and every other Core are excluded. Both fixes are covered by source-contract regression tests. Physical-device verification remains pending.
 
 
@@ -307,3 +307,8 @@ For a new engine to be added without an OAgin APK update, it must implement a st
 
 - Narrowed the new mouseEvent regression test to check only the mandatory callback marker tuple, while asserting separately that the verifier rejects accidental reintroduction of mouseEvent into that tuple.
 - No native engine source or binary changes; the next workflow remains a single BFG-only build.
+
+
+## 2026-12-19 — exact upstream BFG mouse callback contract
+
+- Corrected the documentation and regression to match the pinned BFG Android glue: it explicitly assigns a NULL mouse callback, while the two Q3E JNI send/queue entry points guard callback use. The verifier now checks those guards and the event-queue dispatch path rather than relying on a text-occurrence count.

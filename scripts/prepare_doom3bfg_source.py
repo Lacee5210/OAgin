@@ -548,7 +548,7 @@ int Q3E_RedirectOutputAt(const char *directory)
                 "SDL2 JNI_OnLoad returns JNI_VERSION_1_6; the upstream return 0 is rejected by Android System.load",
                 "Q3E stdout/stderr redirect to the private BFG base directory before Q3E_InitEnvKey, backtrace setup, dlopen and SDL initialization",
                 "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
-                "Treat Q3E mouseEvent as optional because the pinned Android source maps it to NULL unless Q3E_USING_MOUSEEVENT is enabled; log availability without rejecting the interface",
+                "Treat Q3E mouseEvent as optional because the pinned BFG Android interface explicitly sets it to NULL and the Q3E JNI mouse-event entry points guard use; log availability without rejecting the interface",
                 "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
             ],
             "sourceCmakePatches": [

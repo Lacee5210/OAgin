@@ -821,7 +821,7 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 - The latest screenshot still shows the FTEQW scene and menu rotated inside a landscape Android surface. Upstream FTEQW defines gl_screenangle as a renderer-level framebuffer rotation; it is separate from sys_orientation and Android Activity orientation. OAgin's generated FTE manifest now passes -set gl_screenangle 0 on every launch, while retaining the existing landscape lock.
 - This is an app-side manifest correction. Reuse FTEQW native Core #49090407738 unchanged; no FTEQW rebuild is selected.
-- The 20:15 device log for DOOM 3 BFG reaches GetIDTechAPI and then rejects the interface. In the pinned Q3E Android source, Q3E_MOUSEEVENT_CALLBACK deliberately expands to NULL unless Q3E_USING_MOUSEEVENT is enabled. The native JNI bridge only assigns onMouseEvent and does not call it. The previous OAgin guard incorrectly treated mouseEvent as mandatory.
+- The 20:15 device log for DOOM 3 BFG reaches GetIDTechAPI and then rejects the interface. In the pinned Q3E Android source, the pinned BFG Android implementation explicitly assigns ptr->mouseEvent = NULL. The native JNI bridge only assigns onMouseEvent and does not call it. The previous OAgin guard incorrectly treated mouseEvent as mandatory.
 - Source preparation now accepts a missing optional mouse callback, logs its availability, and continues validating every mandatory callback. The source verifier checks the pinned upstream macro, interface assignment and absence of JNI call sites. BFG alone is selected for the next native Core build; no other engine artifact is rebuilt.
 - The provided device log does not include a new Quake launch after the 0.5.81 orientation patch, so the gl_screenangle correction still requires a physical-device retest. CI source/build success will not be recorded as gameplay verification.
 
@@ -831,3 +831,10 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The BFG-only regression checks that mouseEvent is absent from the required callback list while the verifier contains an explicit fail-if-required guard. The first test assertion accidentally rejected the verifier's negative-check statement itself. Narrow the test to inspect only the required marker tuple and separately require the negative-check statement.
 - This is a Python regression-test correction only; no native BFG or other engine source/binary changes.
 - The DOOM 3 BFG-only workflow is queued again with the corrected test. No APK package job is selected.
+
+
+## 2026-12-19 — BFG optional mouse callback source contract refined
+
+- Rechecked the exact pinned upstream commit 413a7b318078286ce5c4f2c4c1923491586999c1. The BFG-specific Android interface in doom3/neo/sys/android/sys_android.cpp directly sets ptr->mouseEvent = NULL; it does not depend on Q3E_MOUSEEVENT_CALLBACK.
+- Q3E JNI sendMouseEvent and PushMouseEvent wrappers both test if(onMouseEvent) before using the pointer. The native event queue stores the pointer and dispatches queued mouse events; no mouse event is queued through the JNI wrapper when the callback is NULL. The source verifier now checks these exact source contracts rather than an incorrect occurrence count.
+- This remains an isolated DOOM 3 BFG fix. Quake's app-side renderer-angle correction and the existing FTEQW Core are unchanged. Other native engines are not rebuilt.
