@@ -1,25 +1,15 @@
-## IN PROGRESS — FTEQW Core Store manifest repair (no engine rebuild)
+## IN PROGRESS — OAgin 0.5.80 FTEQW launch crash and DOOM 3 BFG diagnostics
 
-- The 2026-12-19 device log reports the original FTEQW Core manifest inventory rejection. Root cause was the missing `nativeLibrarySha256` map; the installer correctly required a hash for every packaged library.
-- Fixed `scripts/verify_fteqw_runtime.sh` to record the exact `libftedroid.so` SHA-256 and clear stale hashes after a failed verification.
-- Added a no-rebuild repair packager that restores the prior verified FTEQW native artifact, re-checks ELF64/AArch64, 16 KB PT_LOAD alignment, dependencies, source archive and support-asset hashes, and emits strict USTAR.
-- Successful repair workflow [#50481472964](https://github.com/Lacee5210/OAgin/actions/runs/50481472964) published the corrected Core as [oagin-engine-fteqw-50481472964](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50481472964). The archive SHA-256 is `f8f538cf32aa4d436c34e14eb5a17c5e0d3eb58eeacb0ca721ee58fc72110b13`. Original native build #49090407738 was reused byte-for-byte; no FTEQW or other engine was recompiled.
-- New target-device log confirms `ENGINE_CORE_INSTALL_COMPLETE engineId=fteqw buildNumber=50481472964`. The user then retried Quake 1, but only `ENGINE_ACTIVITY_HANDOFF` appears in the main-process file log. This is not proof of native initialization or rendering. Device was still running `0.5.78-debug`.
-- Added `FteqwDiagnostics` in the isolated FTEQW module. It reflectively forwards Activity/native startup phases, library load result, JNI startup result, surface lifecycle and Java/Linkage errors into the main OAgin file log while retaining the `FTEDroid` Logcat fallback. Added regression coverage and documented the diagnostic boundary.
-- Package-only workflow [#50483616949](https://github.com/Lacee5210/OAgin/actions/runs/50483616949) was triggered for OAgin 0.5.79. It restores existing engine artifacts; no native engine build is selected. Full regression, Gradle/APK verification and release state must be checked before providing the APK.
-- Device launch remains pending. After the 0.5.79 APK is installed, retry Quake 1 once and supply the resulting `OAgin/Logs/oagin.log`; it should now include explicit `FTEQW_*` diagnostics.
-
-
----
-
-## IN PROGRESS — OAgin 0.5.79 Quake Enhanced / FTEQW launch-data correction
-
-- The target-device log dated 2026-12-19 shows the previous Quake 1 launch routed to generic `gameId=quake1` / `engineId=fteqw`, staging 11 files (263,378,540 bytes), then handing off to the FTEQW Activity. The OAgin file log has no native FTEQW startup result.
-- Source review found that Quake Enhanced's KEX layout uses `rerelease/id1/pak0.pak` and the basedir-level `QuakeEX.kpf`. The old Quake 1 profile did not separate rerelease data, and the FTEQW remapper discarded root-level files because it only accepted paths with a game-directory segment. See `docs/FTEQW_ANDROID_INTEGRATION.md` and `docs/VALIDATION_0.5.79.md`.
-- Added a distinct `quake1-enhanced` catalogue profile, basedir-file allowlisting and validation for `QuakeEX.kpf`, FTEQW installer support for safe root-level KPF copying/refresh, and native Activity Logcat diagnostics.
-- Added Java/JUnit and Python regression coverage for classic-versus-enhanced detection, the KPF requirement and FTEQW startup diagnostics.
-- Bumped the app to `versionName 0.5.79` / `versionCode 87`. The already verified FTEQW ARM64 native build [#49090407738](https://github.com/Lacee5210/OAgin/actions/runs/49090407738) and all other engine artifacts must be reused. Keep `.oagin-build-engine-matrix` at `engine=package`; do not launch the isolated `fteqw` or `all-pending` engine build.
-- Package-only regressions, FTEQW APK verification and full 13-engine/16 KB APK verification remain pending. A target-device retest is required; do not mark Quake Enhanced playable until it succeeds.
+- User device log is from OAgin 0.5.79-debug / versionCode 87 on HONOR CRT-NX1, Android 15/API 35.
+- Confirmed FTEQW crash root cause: `FTENativeActivity.onCreate()` calls `touchControls.setGameplayMode(false)` before `System.loadLibrary("ftedroid")`. The control view invokes `releaseAll() -> InputSink.movement(0,0) -> native axis()`, producing `UnsatisfiedLinkError: No implementation found for void com.fteqw.FTENativeActivity.axis(int,int,float)`. This explains the isolated FTEQW Activity crash and return to the launcher.
+- Fixed in `FTENativeActivity`: guard touch movement/key/mouse and Activity key/pointer events until `nativeStarted && !nativeShutdown`. The already verified FTEQW ARM64 library from #49090407738 is reused unchanged.
+- The same log shows the attempted Enhanced title was still launched through stored `gameId=quake1`, with `sourceRoot=Quake/` and no basedir file. Added conditional auto-upgrade of legacy `quake1` profiles only when current scan results actually detect the KEX rerelease marker/matching `QuakeEX.kpf`. The Enhanced launch still fails closed if the basedir KPF is missing.
+- Added regression coverage for pre-JNI HUD reset and conditional legacy-profile upgrade.
+- DOOM 3 BFG Core #50234604313 loads and Java preflight, callback registration, Q3E pre-init, game data and Surface stages succeed. The earlier attempt then exits `:doom3bfg` with `reason=SIGNALED`, `status=6` (SIGABRT) after `Q3EJNI.init()` begins. The old collector did not find `stdout.txt` / `stderr.txt`, so the native aborting component is not established. The final BFG attempt in this log shows staging completion but no Activity hand-off; this is a separate unresolved Java launch boundary.
+- Added BFG main-process stage/adapter/Activity breadcrumbs, safe per-launch clearing of only `stdout.txt` and `stderr.txt`, native output monitoring before `Q3EJNI.init()`, and post-exit candidate/mtime/size diagnostics. These changes do not assert that BFG gameplay is fixed.
+- App bumped to `0.5.80` / versionCode `88`. New release and validation notes: `RELEASE_NOTES_0.5.80.md`, `docs/VALIDATION_0.5.80.md`.
+- **Native engine isolation:** keep `.oagin-build-engine-matrix` at `engine=package`. Reuse FTEQW #49090407738, BFG #50234604313 and all other verified native artifacts. Do not select or run FTEQW, BFG or all-pending native builds unless a later diagnostic justifies a specific isolated engine rebuild.
+- The package-only workflow must pass clean Python/JVM regression, Java compilation, 13-engine SHA-256/ELF matrix, FTEQW APK verification and 16 KB APK alignment before the 0.5.80 APK can be distributed. Device retests for both Quake Enhanced and BFG remain required.
 
 ---
 
