@@ -23,7 +23,7 @@
     "fte/res/drawable/touch_turnright.tga"
   ],
   "engineAssetSha256": {
-    "fte/fte.cfg": "b9f661605e0c16b2311b5e153a93786ac230871f70509f518d1a0cb9d677ccad",
+    "fte/fte.cfg": "1b07863b269a542402a399eb54b760d9b13b38da929f4dd3e496de2079147bf0",
     "fte/configs/touch.cfg": "f8e18e9bbb2cd6f2473401dae5651012bc9fa003a77ad5f5fb812ab1c11f2637",
     "fte/res/drawable/touch_attack.tga": "cb7f8e0fe1cebc64dd0da42caccef65e3d2508018d37f2d9eae65d1364391f7e",
     "fte/res/drawable/touch_jump.tga": "8baf2f089c970eac6b2c5e63eceefe5463b7628522037dbeae46ca159f4b77d5",
