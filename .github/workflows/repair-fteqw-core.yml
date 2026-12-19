@@ -1,0 +1,76 @@
+name: Repair and republish verified FTEQW Core
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Existing successful FTEQW native build run to reuse
+        required: true
+        type: string
+        default: "49090407738"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: oagin-repair-fteqw-core
+  cancel-in-progress: false
+
+jobs:
+  repair-core:
+    name: Repair FTEQW Core manifest without rebuilding the engine
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source and retained FTEQW inputs
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Validate existing native build identifier
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]{6,20}$ ]]
+          echo "Reusing FTEQW native build #$BUILD_RUN_ID; no native compiler will run."
+
+      - name: Restore existing verified FTEQW Core payload
+        env:
+          GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/download_engine_release_artifact.py fteqw "$BUILD_RUN_ID"
+
+      - name: Re-verify native ELF and create corrected Core archive
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          READELF="$(command -v llvm-readelf || command -v readelf)"
+          python3 scripts/repair_fteqw_core_manifest.py \
+            --build-number "$BUILD_RUN_ID" \
+            --readelf "$READELF" \
+            --output-dir dist/fteqw-core
+
+      - name: Replace the defective Core assets under the same immutable build tag
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-fteqw-${{ inputs.build_run_id }}
+          name: OAgin native engine fteqw (run ${{ inputs.build_run_id }})
+          body: |
+            Corrected FTEQW Core package for the already successful native build #${{ inputs.build_run_id }}.
+            The previous package omitted the nativeLibrarySha256 map. This replacement re-verifies the existing ARM64 ELF, 16 KB PT_LOAD alignment, source/support-asset provenance and writes the missing SHA-256 inventory.
+            No native engine was rebuilt. The engine binary is byte-for-byte reused from the original verified build.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/fteqw-core/OAgin-ARM64-fteqw-${{ inputs.build_run_id }}.tar.gz
+            dist/fteqw-core/OAgin-ARM64-fteqw-${{ inputs.build_run_id }}.tar.gz.sha256
