@@ -60,6 +60,26 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(marker, activity)
 
+    def test_fteqw_isolated_activity_writes_native_startup_diagnostics_to_oagin_log(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        bridge = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FteqwDiagnostics.java").read_text(encoding="utf-8")
+        self.assertIn('Class.forName("com.oagin.app.storage.OAginLogger"', bridge)
+        self.assertIn('logger.getMethod("initialize", Context.class)', bridge)
+        self.assertIn('FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED"', activity)
+        for marker in (
+            "FTEQW_ACTIVITY_CREATE_BEGIN",
+            "OAGIN_FTEQW_ACTIVITY_START",
+            "OAGIN_FTEQW_LIBRARY_LOAD_BEGIN",
+            "OAGIN_FTEQW_LIBRARY_LOADED",
+            "OAGIN_FTEQW_NATIVE_START_BEGIN",
+            "OAGIN_FTEQW_NATIVE_START_RESULT",
+            "OAGIN_FTEQW_NATIVE_READY",
+            "FTEQW_SURFACE_CHANGED",
+            "FTEQW_ACTIVITY_PAUSED",
+            "FTEQW_ACTIVITY_DESTROYED",
+        ):
+            self.assertIn(marker, activity + bridge)
+
     def test_fteqw_and_serious_sam_run_outside_host_process(self):
         for module, activity, process in (
             ("fteqw-runtime", "com.fteqw.FTENativeActivity", ":fteqw"),
