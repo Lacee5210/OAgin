@@ -1,6 +1,10 @@
 name: Repair and republish verified FTEQW Core
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/FTEQW_CORE_PROVENANCE_FIX.md'
   workflow_dispatch:
     inputs:
       build_run_id:
