@@ -90,7 +90,7 @@ def main() -> int:
         raise SystemExit("ERROR: early BFG output redirection does not open both native streams.")
 
     init_body = q3e_jni.split(
-        "JNIEXPORT jboolean JNICALL Java_com_n0n3m4_q3e_Q3EJNI_init", 1
+        "JNIEXPORT jboolean JNICALL Java_com_oagin_doom3bfg_runtime_Q3EJNI_init", 1
     )[1]
     early_redirect = init_body.find("Q3E_RedirectOutputAt(game_data_dir)")
     env_init = init_body.find("Q3E_InitEnvKey()")
