@@ -42,22 +42,22 @@ def verify_elf(path: Path, readelf: str) -> None:
         return subprocess.check_output([readelf, *args, str(path)], text=True, stderr=subprocess.STDOUT)
 
     header = run("-h")
-    if not re.search(r"^\\s*Class:\\s+ELF64\\s*$", header, re.M):
+    if not re.search(r"^\s*Class:\s+ELF64\s*$", header, re.M):
         raise SystemExit("FTEQW Core library is not ELF64.")
-    if not re.search(r"^\\s*Data:\\s+2's complement, little endian\\s*$", header, re.M):
+    if not re.search(r"^\s*Data:\s+2's complement, little endian\s*$", header, re.M):
         raise SystemExit("FTEQW Core library is not little-endian.")
-    if not re.search(r"^\\s*Machine:\\s+AArch64\\s*$", header, re.M):
+    if not re.search(r"^\s*Machine:\s+AArch64\s*$", header, re.M):
         raise SystemExit("FTEQW Core library is not AArch64.")
     loads = []
     for line in run("-lW").splitlines():
-        if re.match(r"\\s*LOAD\\s", line):
-            match = re.search(r"\\s(0x[0-9a-fA-F]+)\\s*$", line)
+        if re.match(r"\s*LOAD\s", line):
+            match = re.search(r"\s(0x[0-9a-fA-F]+)\s*$", line)
             if not match:
                 raise SystemExit(f"Cannot parse FTEQW PT_LOAD alignment: {line}")
             loads.append(int(match.group(1), 16))
     if not loads or any(value < 0x4000 or value % 0x4000 for value in loads):
         raise SystemExit("FTEQW Core library does not pass 16 KB PT_LOAD alignment.")
-    needed = set(re.findall(r"Shared library: \\[([^]]+)\\]", run("-d")))
+    needed = set(re.findall(r"Shared library: \[([^]]+)\]", run("-d")))
     unknown = sorted(needed - ALLOWED_NEEDED)
     if unknown:
         raise SystemExit("FTEQW Core has unapproved native dependencies: " + ", ".join(unknown))
