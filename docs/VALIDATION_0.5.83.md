@@ -52,3 +52,11 @@ The failed compile was app-side Java only. No engine builder was invoked; the pa
 ## 2026-12-19 — FTEQW Quake Enhanced manifest unit-test expectation
 
 The next JVM test run compiled the app successfully and completed 173 unit tests with one failure in FteqwLaunchPlanTest. The Quake Enhanced test incorrectly searched for the two literal characters backslash+n, while the manifest builder correctly writes a newline character. The assertion now matches the newline contract already used by the base Quake test. This is a test-only correction: no FTEQW production source, Core artifact or native engine builder is changed.
+
+## 2026-12-19 — Quake 4 SDL Java source overwritten during Core restore
+
+The first package-only workflow restored the twelve native Core artefacts and passed the thirteen-engine ELF/SHA-256 matrix, but Gradle stopped at :quake4-runtime:compileDebugJavaWithJavac. The Quake 4 Core archive contains a historical copy of SDLActivity.java; the package restore tool copied it over the current checked-out SDL bridge, removing the two app-side callbacks used by the Quake 4 startup overlay.
+
+The package workflow now saves the checked-out quake4-runtime/src/main/java/com/oagin/quake4/sdl directory before Core restoration and copies it back after all engine archives are restored. It then verifies that SDLActivity.java contains onSdlContentReady and onNativeActivityTitleChanged before the thirteen-engine matrix and Gradle packaging continue. This changes only package orchestration and regression tests; no Quake 4 native engine/Core is rebuilt or modified.
+
+The failed package run was #50542607813. The full Python regression and JVM/Java compilation workflow previously passed; package build/verification must be rerun after this correction. No APK or device test is claimed from the failed run.

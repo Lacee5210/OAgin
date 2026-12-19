@@ -875,3 +875,10 @@ The next JVM test run compiled the app successfully and completed 173 unit tests
 - Package-only workflow #50542607813 validated its artifact manifest and completed source checkout, source syntax checks, clean-source Python regression, Android SDK/NDK setup, Xash3D payload restore and OpenJK/GZDoom host-source preparation.
 - The package workflow is currently in its step restoring twelve previously built engine artifacts. The build marker remains engine=package; no native engine compilation has been selected.
 - Do not claim an APK or checksum until the package workflow completes. Quake 4/BFG renderer, audio, input, launch-time and pause/resume validation still require the target device.
+
+## 2026-12-19 — Quake 4 SDL host source preserved during package-only restore
+
+- Package workflow #50542607813 successfully restored all twelve prebuilt ARM64 engine artefacts, unified the common C++ runtime, verified the full thirteen-engine native matrix and attested all native hashes.
+- The APK Gradle step then failed because the Quake 4 Core archive's historical SDLActivity.java overwrote the current checked-out Java bridge, removing the new startup callback methods.
+- The package workflow now snapshots the checked-out Quake 4 SDL Java source before the Core restores and reinstates it after artifact extraction, before native-matrix verification and Gradle compilation. A regression test requires this save/restore order and both callback hooks.
+- This is an app-source/package orchestration correction only. The build marker remains engine=package; no engine builder or native Core replacement is selected. Package CI must be rerun before claiming an APK.

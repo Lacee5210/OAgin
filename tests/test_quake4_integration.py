@@ -212,6 +212,24 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("onSdlContentReady();", sdl)
         self.assertIn("QUAKE4_STARTUP_OVERLAY_DISMISSED", host)
 
+    def test_package_restore_preserves_current_quake4_sdl_callback_source(self):
+        workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        save = workflow.split("name: Save current ioquake3 OpenArena support-pack provenance", 1)[1].split(
+            "\n      - name:", 1
+        )[0]
+        restore = workflow.split("name: Restore checked-out OpenArena support metadata after native artifact extraction", 1)[1].split(
+            "\n      - name:", 1
+        )[0]
+        self.assertIn("quake4-runtime/src/main/java/com/oagin/quake4/sdl", save)
+        self.assertIn('Q4_SDL_SOURCE="$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java"', restore)
+        self.assertIn('cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"', restore)
+        self.assertIn('grep -q "onSdlContentReady"', restore)
+        self.assertIn('grep -q "onNativeActivityTitleChanged"', restore)
+        self.assertLess(
+            workflow.index("name: Restore twelve independently built ARM64 engine artifacts"),
+            workflow.index("name: Restore checked-out OpenArena support metadata after native artifact extraction"),
+        )
+
     def test_quake4_core_overlay_hashing_is_cached_after_first_full_verification(self):
         storage = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4PackageStorage.java")
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")

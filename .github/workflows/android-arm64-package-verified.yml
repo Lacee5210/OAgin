@@ -426,6 +426,11 @@ jobs:
           # immutable Core restore replaces the entire runtime manifest.
           cp fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
           test -s "$RUNNER_TEMP/oagin-source-metadata/oagin-fteqw-runtime.json"
+          # The verified Quake 4 Core archive also carries its historical SDL Java
+          # bridge source. Keep the current app-side callback hooks from this checkout.
+          cp -a quake4-runtime/src/main/java/com/oagin/quake4/sdl \
+            "$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java"
+          test -s "$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java/SDLActivity.java"
           test -s ioquake3-runtime/src/main/assets/ioquake3/pak7-android.pk3
 
       - name: Restore the previously verified Xash3D runtime through GitHub REST API
@@ -577,6 +582,17 @@ jobs:
           manifest_path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
+          # The Quake 4 Core tarball can contain an older source copy of SDLActivity.
+          # Restore the current repository copy after artefact extraction, before javac.
+          Q4_SDL_SOURCE="$RUNNER_TEMP/oagin-source-metadata/quake4-sdl-java"
+          Q4_SDL_TARGET="quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+          test -s "$Q4_SDL_SOURCE/SDLActivity.java"
+          rm -rf "$Q4_SDL_TARGET"
+          mkdir -p "$(dirname "$Q4_SDL_TARGET")"
+          cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"
+          grep -q "onSdlContentReady" "$Q4_SDL_TARGET/SDLActivity.java"
+          grep -q "onNativeActivityTitleChanged" "$Q4_SDL_TARGET/SDLActivity.java"
+          echo "PASS: restored current Quake 4 SDL Java callback host after Core extraction."
 
       - name: Unify libc++ and verify full thirteen-engine matrix
         shell: bash

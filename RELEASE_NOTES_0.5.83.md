@@ -12,3 +12,7 @@
 ## Validation status (2026-12-19)
 
 The complete Python regression suite, all 173 Android app JVM unit tests, Java/Kotlin compilation and shell syntax checks passed on PR #29. Combined ARM64 APK packaging is still pending while the workflow restores the existing verified engine artefacts. This candidate has not yet been confirmed on a physical Android device.
+
+## Package validation correction (2026-12-19)
+
+The first package workflow restored the verified Core artefacts and native hash matrix, but Gradle compilation caught that the Quake 4 Core archive overwrote the current SDL Java bridge with an older source copy. The package workflow now restores the checked-out SDL Java host after extracting Core artefacts and verifies both loading-screen callbacks. A fresh package run is required; no APK from the failed attempt is distributed.
