@@ -85,7 +85,7 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         manifest = (ROOT / "fteqw-runtime/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
         config = (ROOT / "fteqw-runtime/src/main/assets/fte/fte.cfg").read_text(encoding="utf-8")
         self.assertIn('android:screenOrientation="landscape"', manifest)
-        self.assertIn('sys_orientation   "landscape"', config)
+        self.assertIn('sys_orientation "landscape"', config)
         orientation = activity.split("private void forceLandscapeOrientation", 1)[1].split(
             "private void handleJoystickAxis", 1
         )[0]
