@@ -100,6 +100,14 @@ The upstream FTE Android CVar `sys_orientation` can request portrait/reverse-por
 
 The imported data in the supplied launch log is still the classic `Quake/` tree: `gameId=quake1`, 11 staged files and no root-level `QuakeEX.kpf`. This is not sufficient proof that the KEX Enhanced rerelease data was selected. Quake Enhanced must be re-imported with the complete original rerelease tree, including `rerelease/id1/pak0.pak` and its matching basedir-level `QuakeEX.kpf`. The prior FTEQW ARM64 build #49090407738 is reused; no native FTEQW rebuild is selected for the orientation correction.
 
+### 0.5.81 follow-up — keep the landscape config and its provenance in sync
+
+The package verifier caught that the OAgin-owned `sys_orientation "landscape"` line changed `fte/fte.cfg` without refreshing `engineAssetSha256` in `oagin-fteqw-runtime.json`. The app APK assembled successfully, but the FTEQW APK provenance gate correctly rejected the stale digest.
+
+The importer now reapplies the OAgin landscape directive immediately after copying the retained upstream `fte.cfg`, before it computes the ten support-asset hashes and writes the runtime manifest. This keeps future source re-imports from silently restoring an upstream portrait setting. A regression test compares the checked-in config's actual SHA-256 with the manifest and checks that the importer applies the override before manifest generation.
+
+The native FTEQW artifact remains build `49090407738`; this is an app/config provenance correction and does not compile FTEQW or any other engine.
+
 ## Android 10 smoke test gate
 
 The module minSdk is 29, but this does not prove Android 10 runtime compatibility. The adapter stays launch-blocked on API 29 until a real API-29 device/emulator test confirms:
