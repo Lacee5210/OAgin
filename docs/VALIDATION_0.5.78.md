@@ -36,13 +36,16 @@ A Q2REPRO integration test now asserts that `+pushmenu main` is present and orde
 
 The Core archive `OAgin-ARM64-q2repro-50375427361.tar.gz` and its verified four-library ARM64/16 KB payload are reused. The Yamagi Core and every other engine artifact remain untouched. This change must use the app-only package path (`engine=package`) and must not start any native engine build.
 
-## Device validation still required
+## Device validation result — launch passed, extended tests remain
 
-After installing OAgin 0.5.78, confirm that:
+**PASS — successful Quake II Enhanced launch on the target Android device was confirmed by the user on 2026-12-19.** This supersedes the earlier log/screenshot state where Q2REPRO remained at the console prompt. The device report did not separately identify the exact installed APK build; OAgin 0.5.78 was the published Latest release at the time this documentation was updated.
 
-1. Q2REPRO opens its built-in main menu instead of remaining at the console.
-2. The single-player screen and first level can be entered using the user's Enhanced installation.
-3. GLES3 rendering, audio, touch controls and any physical controller input behave correctly.
-4. Pause/resume, Activity recreation and save/load work without losing the profile paths.
+The engine is now classified as **device launch-tested**. The following broader checks are not yet independently recorded as passed:
 
-Do not mark Quake II Enhanced as device-verified or playable until these checks pass.
+1. Entering a single-player level and progressing through gameplay.
+2. GLES3 rendering quality and stability across gameplay scenes.
+3. Audio playback and touch-control behavior.
+4. Physical controller mapping, including the trigger/button names previously warned about in `default.cfg`.
+5. Pause/resume, Activity recreation, save/load and long-session stability.
+
+Do not interpret the successful launch report as a complete certification of every game mode or subsystem.

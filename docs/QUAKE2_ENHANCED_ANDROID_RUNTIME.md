@@ -141,3 +141,21 @@ The `default.cfg` warnings for unrecognized controller names are separate input-
 This is an Android host/application-only correction. It reuses Q2REPRO Core build `50375427361`; no Q2REPRO native library, Yamagi Core, or other engine is rebuilt. The new APK is version 0.5.78 / versionCode 86. Main-menu visibility, starting a single-player game, rendering, sound, touch input and lifecycle behavior still require confirmation on the target device.
 
 Upstream references: [Q2REPRO UI implementation](https://github.com/Paril/q2repro/blob/rerelease-game/src/client/ui/ui.c) and [Q2REPRO built-in menu script](https://github.com/Paril/q2repro/blob/rerelease-game/src/client/ui/q2pro.menu).
+
+## Device test — successful Quake II Enhanced launch confirmed (2026-12-19)
+
+**Result: PASS — launch tested on the target Android device (user-confirmed).**
+
+The user confirmed that Quake II Enhanced now starts successfully through OAgin and the Q2REPRO runtime. This supersedes the earlier console-only startup observation and the prior "device launch outstanding" status. The report was provided on 2026-12-19 after the application-side startup-menu correction and the OAgin 0.5.78 package publication.
+
+Test scope recorded:
+
+- Game/runtime: Quake II Enhanced / KEX rerelease, engine ID `q2repro`.
+- Android host: OAgin dedicated Q2REPRO SDL3 Activity and separately installed Q2REPRO Core.
+- Game data contract: the user's original `baseq2/pak0.pak` only; no classic `pak1.pak` / `pak2.pak` requirement.
+- Observed result: successful game launch on the Android device, as directly reported by the user.
+- Evidence provenance: user-confirmed device result; no automated device instrumentation or independent video capture was supplied for this test entry.
+
+**Validation boundary:** this entry certifies successful launch/startup only. It does not claim that every campaign level, GLES rendering quality, audio, touch/gamepad mapping, pause/resume, Activity recreation, save/load or long-session stability has been individually tested. Track those as follow-up tests rather than blocking the launch-tested status.
+
+The Q2REPRO Core's native build and four-library ARM64/16 KB verification remain the previously recorded build [#50375427361](https://github.com/Lacee5210/OAgin/actions/runs/50375427361); this device test required no native engine rebuild.
