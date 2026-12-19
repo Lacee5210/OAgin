@@ -1,6 +1,7 @@
 package com.oagin.doom3bfg;
 
 import android.content.Context;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -8,8 +9,11 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,6 +41,7 @@ public final class Doom3BfgCoreLoader {
     ));
     private static final Map<String, String> LOADED_LIBRARY_HASHES = new HashMap<>();
     private static String loadedVersion;
+    private static final int MAX_HASH_CACHE_BYTES = 512 * 1024;
 
     private Doom3BfgCoreLoader() { }
 
@@ -104,7 +109,7 @@ public final class Doom3BfgCoreLoader {
             if (!library.isFile() || library.length() <= 0L) {
                 throw new IOException("DOOM 3 BFG Core library is missing: " + name);
             }
-            String actualHash = sha256(library);
+            String actualHash = verifyCachedLibraryHash(context, library, expectedHash);
             if (!expectedHash.equals(actualHash)) {
                 throw new IOException("DOOM 3 BFG Core library checksum mismatch: " + name);
             }
@@ -142,6 +147,127 @@ public final class Doom3BfgCoreLoader {
         }
 
         return new LoadedCore(version, engine, new File(nativeDirectory));
+    }
+
+    private static String verifyCachedLibraryHash(Context context, File library,
+                                                  String expectedHash) throws IOException {
+        File canonical = library.getCanonicalFile();
+        if (!library.getAbsoluteFile().equals(canonical) || !canonical.isFile()
+                || canonical.length() <= 0L) {
+            throw new IOException("DOOM 3 BFG Core library has an unsafe path or invalid size: " + library.getName());
+        }
+        long size = canonical.length();
+        long modified = canonical.lastModified();
+        File cacheFile = null;
+        JSONObject root = new JSONObject();
+        try {
+            cacheFile = hashCacheFile(context);
+            root = readHashCache(cacheFile);
+        } catch (IOException cacheUnavailable) {
+            Log.w("OAgin-BFG", "BFG Core hash cache is unavailable; verifying the native library directly.", cacheUnavailable);
+        }
+        JSONObject entries = root.optJSONObject("files");
+        JSONObject previous = entries == null ? null : entries.optJSONObject(canonical.getAbsolutePath());
+        if (modified > 0L && previous != null
+                && size == previous.optLong("size", -1L)
+                && modified == previous.optLong("lastModified", -1L)
+                && expectedHash.equalsIgnoreCase(previous.optString("sha256", ""))) {
+            Log.i("OAgin-BFG", "BFG_CORE_HASH_CACHE_HIT library=" + canonical.getName());
+            return expectedHash;
+        }
+
+        String actualHash = sha256(canonical);
+        if (!expectedHash.equalsIgnoreCase(actualHash)) {
+            throw new IOException("DOOM 3 BFG Core library checksum mismatch: " + canonical.getName());
+        }
+        Log.i("OAgin-BFG", "BFG_CORE_HASH_CACHE_MISS library=" + canonical.getName());
+        if (modified <= 0L || cacheFile == null) return actualHash;
+        try {
+            if (entries == null) entries = new JSONObject();
+            JSONObject value = new JSONObject();
+            value.put("size", size);
+            value.put("lastModified", modified);
+            value.put("sha256", expectedHash.toLowerCase(Locale.ROOT));
+            entries.put(canonical.getAbsolutePath(), value);
+            root.put("schemaVersion", 1);
+            root.put("engineId", ENGINE_ID);
+            root.put("files", entries);
+            writeHashCache(cacheFile, root);
+        } catch (org.json.JSONException | IOException cacheFailure) {
+            // The library hash has already been checked. Failure to persist the optimization
+            // must not prevent a verified Core from starting.
+            Log.w("OAgin-BFG", "Could not persist BFG Core hash verification cache.", cacheFailure);
+        }
+        return actualHash;
+    }
+
+    private static File hashCacheFile(Context context) throws IOException {
+        if (context == null || context.getCacheDir() == null) {
+            throw new IOException("DOOM 3 BFG private cache directory is unavailable.");
+        }
+        File cacheRoot = context.getCacheDir().getCanonicalFile();
+        if (!context.getCacheDir().getAbsoluteFile().equals(cacheRoot)) {
+            throw new IOException("DOOM 3 BFG cache directory contains a symbolic link.");
+        }
+        File appDirectory = ensureCacheDirectory(cacheRoot, "oagin");
+        File verificationDirectory = ensureCacheDirectory(appDirectory, "native-artifact-verification");
+        File result = new File(verificationDirectory, "doom3bfg-coreloader.json");
+        if (!result.getAbsoluteFile().equals(result.getCanonicalFile())) {
+            throw new IOException("DOOM 3 BFG hash-cache file contains a symbolic link.");
+        }
+        return result;
+    }
+
+    private static File ensureCacheDirectory(File parent, String name) throws IOException {
+        File absolute = new File(parent, name).getAbsoluteFile();
+        File canonical = absolute.getCanonicalFile();
+        if (!absolute.equals(canonical)
+                || !canonical.getPath().startsWith(parent.getCanonicalPath() + File.separator)) {
+            throw new IOException("DOOM 3 BFG hash-cache path is unsafe.");
+        }
+        if (!canonical.isDirectory() && !canonical.mkdirs() && !canonical.isDirectory()) {
+            throw new IOException("Could not create DOOM 3 BFG hash-cache directory.");
+        }
+        if (Files.isSymbolicLink(canonical.toPath())) {
+            throw new IOException("DOOM 3 BFG hash-cache directory is a symbolic link.");
+        }
+        return canonical;
+    }
+
+    private static JSONObject readHashCache(File file) {
+        if (!file.isFile() || file.length() <= 0L || file.length() > MAX_HASH_CACHE_BYTES
+                || Files.isSymbolicLink(file.toPath())) return new JSONObject();
+        try {
+            JSONObject value = readJson(file, MAX_HASH_CACHE_BYTES);
+            if (value.optInt("schemaVersion", -1) != 1
+                    || !ENGINE_ID.equals(value.optString("engineId", ""))
+                    || value.optJSONObject("files") == null) return new JSONObject();
+            return value;
+        } catch (IOException failure) {
+            return new JSONObject();
+        }
+    }
+
+    private static void writeHashCache(File target, JSONObject content) throws IOException {
+        File temporary = new File(target.getParentFile(),
+                target.getName() + ".tmp-" + android.os.SystemClock.elapsedRealtime());
+        try {
+            try (FileOutputStream output = new FileOutputStream(temporary)) {
+                output.write(content.toString().getBytes(StandardCharsets.UTF_8));
+                output.flush();
+                output.getFD().sync();
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            if (temporary.exists() && !temporary.delete()) {
+                Log.w("OAgin-BFG", "Could not remove temporary BFG hash-cache metadata.");
+            }
+        }
     }
 
     private static void validateManifest(JSONObject manifest) throws IOException {

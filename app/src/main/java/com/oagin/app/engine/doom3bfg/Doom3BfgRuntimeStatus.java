@@ -9,6 +9,7 @@ import android.os.Build;
 
 import com.oagin.app.cores.EngineCoreInstaller;
 import com.oagin.app.engine.gzdoom.NativeElfInspector;
+import com.oagin.app.storage.NativeArtifactHashCache;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -147,9 +148,7 @@ public final class Doom3BfgRuntimeStatus {
                     || !NativeElfInspector.isAarch64Elf(library)) {
                 throw new IOException("Core library is missing or is not ELF64/AArch64: " + name);
             }
-            if (!expectedHash.equalsIgnoreCase(sha256(library))) {
-                throw new IOException("Core library SHA-256 mismatch: " + name);
-            }
+            NativeArtifactHashCache.verify(context, "doom3bfg", library, expectedHash);
 
             File parent = library.getParentFile().getCanonicalFile();
             if (nativeDirectory == null) nativeDirectory = parent;

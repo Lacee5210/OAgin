@@ -18,8 +18,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 90", app)
-        self.assertIn("versionName '0.5.82'", app)
+        self.assertIn("versionCode 91", app)
+        self.assertIn("versionName '0.5.83'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -56,7 +56,7 @@ class Quake4IntegrationTests(unittest.TestCase):
 
         self.assertIn("assets.srcDirs = []", runtime_gradle)
         self.assertIn("jniLibs.srcDirs = ['src/main/jniLibs']", runtime_gradle)
-        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
+        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir(), getCacheDir())", host)
         self.assertNotIn("Quake4PackageStorage.extract(getAssets()", host)
         self.assertIn('"oagin/engine-cores/" + ENGINE_ID', storage)
         self.assertIn("openq4-package-manifest.txt", storage)
@@ -188,6 +188,49 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("verify_quake4_dex_hierarchy(dex_blobs)", apk)
         self.assertIn("--require-quake4", apk)
         self.assertIn('"quake4-runtime": "30.0.16248370"', audit)
+
+    def test_quake4_launch_reuses_profile_data_cache_and_zip_validation(self):
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        plan = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4LaunchPlan.java")
+        cache = self.read("app/src/main/java/com/oagin/app/storage/PersistentGameDataCache.java")
+        self.assertIn('PersistentGameDataCache.stageOrReuse(', main)
+        self.assertIn('PersistentGameDataCache.isValidationCached(', plan)
+        self.assertIn('if (!pk4ValidationCached) validatePk4(archive)', plan)
+        self.assertIn('PersistentGameDataCache.markValidationCached(', plan)
+        self.assertIn('GAME_DATA_CACHE_HIT', cache)
+        self.assertIn('QUAKE4_PK4_VALIDATION_CACHE_HIT', plan)
+
+    def test_quake4_loading_overlay_waits_for_sdl_native_title_callback(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        sdl = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLActivity.java")
+        self.assertIn("onSdlContentReady()", host)
+        self.assertIn("showStartupOverlay()", host)
+        self.assertIn("onNativeActivityTitleChanged(String title)", host)
+        self.assertIn("nativeTitleReceived = true", host)
+        self.assertIn("hideStartupOverlay(\"native-window-title\")", host)
+        self.assertIn("activity.onNativeActivityTitleChanged(title)", sdl)
+        self.assertIn("onSdlContentReady();", sdl)
+        self.assertIn("QUAKE4_STARTUP_OVERLAY_DISMISSED", host)
+
+    def test_quake4_core_overlay_hashing_is_cached_after_first_full_verification(self):
+        storage = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4PackageStorage.java")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn("verifyInstalledCoreContent(File filesDir, File cacheDirectory)", storage)
+        self.assertIn("QUAKE4_OVERLAY_VALIDATION_CACHE_HIT", storage)
+        self.assertIn("isOverlayVerificationCached(", storage)
+        self.assertIn('asset.lastModified() != item.optLong("lastModified", -1L)', storage)
+        self.assertIn("!overlayVerified && !matches(asset, entry)", storage)
+        self.assertIn("writeOverlayVerificationCache(", storage)
+        self.assertIn("verifyInstalledCoreContent(getFilesDir(), getCacheDir())", host)
+
+    def test_quake4_native_runtime_hashes_use_a_persistent_metadata_cache(self):
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        cache = self.read("app/src/main/java/com/oagin/app/storage/NativeArtifactHashCache.java")
+        self.assertIn('NativeArtifactHashCache.verify(context, "quake4", file, expected)', status)
+        self.assertIn("NATIVE_ARTIFACT_HASH_CACHE_HIT", cache)
+        self.assertIn("NATIVE_ARTIFACT_HASH_CACHE_MISS", cache)
+        self.assertIn('modified == previous.optLong("lastModified", -1L)', cache)
+        self.assertIn("sha256(canonical)", cache)
 
     def test_runtime_manifest_does_not_claim_a_physical_device_smoke_test(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")

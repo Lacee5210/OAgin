@@ -1,0 +1,44 @@
+# OAgin 0.5.83 validation — startup cache and loading screens
+
+Date: 2026-12-19
+
+## Scope
+
+This version changes the app-side staging, launch-plan validation and Java Activity UI for Quake 4 and DOOM 3 BFG. It does not change pinned upstream native source or rebuild any ARM64 engine.
+
+## Source contracts added
+
+- Per-profile game-data manifests are keyed by engine, source URI, normalized relative path, source size and source modification time.
+- Unknown/unsupported SAF metadata disables reuse for that source instead of risking a stale cache.
+- Cache refresh is staged in a temporary directory, committed by directory renames and rolled back on failure. The active cache is not deleted before a new copy is complete.
+- Reuse checks the private file inventory, size/mtime, canonical path containment and symlink rejection.
+- Only BFG's generated base/stdout.txt and base/stderr.txt are allowed as files added after initial staging.
+- Quake 4 PK4 central-directory validation and BFG _common.resources validation are versioned and reusable only while the private inventory remains current.
+- Quake 4 and BFG launch methods share a single preparation guard and present progress until Activity handoff.
+- The BFG overlay is created before Core loading and is removed only after the first native Q3E game-state callback or a startup failure.
+- The Quake 4 overlay is attached after SDL's content view is ready and is removed after the first native window-title callback.
+- engine=package remains selected. The package workflow must restore the twelve pinned Core artefacts; it must not invoke Quake 4, BFG or other native build scripts.
+
+## Automated validation
+
+The new Python source-contract tests are in tests/test_game_data_startup_cache.py; Quake 4 and BFG-specific launch/splash contracts are added to their existing integration test modules. The complete package workflow must still pass the full Python regression suite, Android Java/Gradle compilation, native Core manifest/hash/ELF matrix, APK verification and 16 KB alignment checks.
+
+CI result: pending. No successful workflow run or APK has been confirmed at the time this note is authored.
+
+## Physical-device acceptance — pending
+
+1. Launch Quake 4 once from a selected profile; record first-copy time and confirm the progress screen reports the current file.
+2. Exit Quake 4 and launch the same profile again. Confirm the log reports GAME_DATA_CACHE_HIT and QUAKE4_PK4_VALIDATION_CACHE_HIT, with no full retail-data recopy or complete PK4 revalidation.
+3. Launch DOOM 3 BFG once; record first-copy and _common.resources validation time.
+4. Launch the same BFG profile again. Confirm GAME_DATA_CACHE_HIT and BFG_RESOURCE_VALIDATION_CACHE_HIT, and confirm the full-screen overlay remains visible until native game-state initialization.
+5. Change/replace one source file and repeat. Confirm the cache is invalidated and refreshed transactionally.
+6. Deny a SAF provider's modification-time metadata or test a provider that omits it. Confirm the app safely restages rather than claiming a cache hit.
+7. Verify renderer output, title/menu, audio, touch/controller input, pause/resume and process-exit diagnostics for both engines.
+
+CI success is not a substitute for these physical-device checks. No target-device startup-time reduction is claimed until these tests are performed and measured.
+
+## Additional integrity-cache contracts
+
+- Quake 4 overlay first use hashes all manifest-declared files and writes a Core-version/archive/manifest-bound verification record under the app cache directory. Later uses compare each canonical path, size and modification time before skipping the large file hashes.
+- Quake 4 and BFG launcher-side native-library readiness checks use the shared NativeArtifactHashCache. The BFG isolated Core loader has a separate cache record for its own process.
+- Cache loss, corruption, file metadata changes or Core/provenance changes must cause full SHA-256 verification. Cache storage errors must not allow an unverified library or overlay to load; the code falls back to the full check.

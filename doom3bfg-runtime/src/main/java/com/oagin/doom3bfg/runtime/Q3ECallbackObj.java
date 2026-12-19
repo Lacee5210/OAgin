@@ -125,6 +125,7 @@ public final class Q3ECallbackObj {
                             + " gameplayMode=" + ((value & 2) != 0));
         }
         OaginTouchControlsView.setGameplayModeForActiveView((value & 2) != 0);
+        activity.onNativeGameStateChanged(value);
     }
 
     public int PullEvent(int ignoredType) {

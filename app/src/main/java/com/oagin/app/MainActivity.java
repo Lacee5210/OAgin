@@ -84,6 +84,8 @@ import com.oagin.app.mods.ModRepository;
 import com.oagin.app.mods.ModFileInspector;
 import com.oagin.app.mods.LaunchReadinessAnalyzer;
 import com.oagin.app.storage.StorageRepository;
+import com.oagin.app.storage.FileStager;
+import com.oagin.app.storage.PersistentGameDataCache;
 import com.oagin.app.storage.GameLibraryCache;
 import com.oagin.app.cores.CoreRelease;
 import com.oagin.app.cores.CoreGameDirectoryProvisioner;
@@ -196,7 +198,11 @@ public class MainActivity extends Activity {
     private volatile long lastCoreProgressUiUpdate;
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
+    private boolean quake4LaunchInProgress;
+    private boolean gameLaunchInProgress;
     private boolean outlastLaunchInProgress;
+    private android.app.ProgressDialog gameLaunchProgressDialog;
+    private volatile long lastGameLaunchProgressUiUpdate;
     private StorageRepository storage;
     private ModRepository mods;
     private boolean sharedStorageReady;
@@ -2299,6 +2305,10 @@ public class MainActivity extends Activity {
     }
 
     private void launchDoom3BfgProfile(String gameId, String profileId) {
+        if (gameLaunchInProgress || doom3BfgLaunchInProgress || quake4LaunchInProgress) {
+            toast("Another engine is already being prepared. Wait for the current launch to finish.");
+            return;
+        }
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
         if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
@@ -2389,22 +2399,30 @@ public class MainActivity extends Activity {
             toast("DOOM 3 BFG is already being prepared. Wait for the current launch to finish.");
             return;
         }
-        // This profile reuses a single persistent game-incoming directory. Do not let a
-        // repeated Play tap queue a second clear/copy operation while the first Activity
-        // is opening and validating the files it has just staged.
+        // Keep a single writer per persistent profile. The cache helper swaps complete directories
+        // only after it has copied and verified a full source snapshot.
         doom3BfgLaunchInProgress = true;
-        toast("Preparing the complete DOOM 3 BFG base/ directory for ARM64…");
+        gameLaunchInProgress = true;
+        lastGameLaunchProgressUiUpdate = 0L;
+        showGameLaunchProgress("DOOM 3 BFG", "Checking the cached BFG game data…");
         executor.execute(() -> {
-            java.io.File session = null;
             String failure = null;
             try {
-                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                java.io.File session = FileStager.getOrCreatePersistentSessionDirectory(
                         this, "doom3bfg", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
-                java.io.File incoming = new java.io.File(session, "game-incoming");
+                PersistentGameDataCache.Result staged = PersistentGameDataCache.stageOrReuse(
+                        this, session, "doom3bfg", stageEntries,
+                        FileStager.DEFAULT_MAX_FILE_BYTES, FileStager.DEFAULT_MAX_TOTAL_BYTES,
+                        (relativePath, bytesCopied, totalBytesCopied) -> {
+                            java.io.File current = new java.io.File(relativePath);
+                            updateGameLaunchProgress("Caching BFG data: " + current.getName()
+                                    + " (" + (totalBytesCopied / (1024L * 1024L)) + " MB copied)");
+                        },
+                        "base/stdout.txt", "base/stderr.txt");
+                updateGameLaunchProgress(staged.reused
+                        ? "Reusing the verified BFG cache…"
+                        : "BFG game data cached. Preparing engine…");
+                java.io.File incoming = staged.dataDirectory;
                 java.io.File primary = new java.io.File(incoming, "base/_common.resources");
                 if (!primary.isFile() || !primary.canRead()) {
                     throw new IOException("Staged BFG base/_common.resources is missing or unreadable.");
@@ -2412,27 +2430,27 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("doom3bfg", game.id, incoming,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 OAginLogger.info("BFG_ADAPTER_HANDOFF_BEGIN", "gameId=" + game.id
-                        + " profileId=" + profileId + " primaryBytes=" + primary.length());
+                        + " profileId=" + profileId + " primaryBytes=" + primary.length()
+                        + " gameDataCacheHit=" + staged.reused
+                        + " gameDataCacheable=" + staged.cacheable);
+                updateGameLaunchProgress("Starting the isolated DOOM 3 BFG engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName
-                        + " stagedFiles=" + stageEntries.size());
+                        + " stagedFiles=" + stageEntries.size()
+                        + " gameDataCacheHit=" + staged.reused
+                        + " gameDataCacheable=" + staged.cacheable);
             } catch (Exception e) {
                 OAginLogger.error("BFG_LAUNCH_EXECUTOR_FAILED", "gameId=" + gameId
                         + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "BFG game-data staging or Android Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
                 doom3BfgLaunchInProgress = false;
+                gameLaunchInProgress = false;
+                dismissGameLaunchProgress();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "DOOM 3 BFG Android Activity request returned; native startup is unconfirmed.");
                     toast("DOOM 3 BFG launch request accepted; native startup is being checked.");
@@ -2675,7 +2693,47 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void showGameLaunchProgress(String title, String message) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (gameLaunchProgressDialog == null) {
+                gameLaunchProgressDialog = new android.app.ProgressDialog(this);
+                gameLaunchProgressDialog.setIndeterminate(true);
+                gameLaunchProgressDialog.setCancelable(false);
+                gameLaunchProgressDialog.setCanceledOnTouchOutside(false);
+            }
+            gameLaunchProgressDialog.setTitle(title);
+            gameLaunchProgressDialog.setMessage(message);
+            if (!gameLaunchProgressDialog.isShowing()) gameLaunchProgressDialog.show();
+        });
+    }
+
+    private void updateGameLaunchProgress(String message) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastGameLaunchProgressUiUpdate < 350L) return;
+        lastGameLaunchProgressUiUpdate = now;
+        runOnUiThread(() -> {
+            if (gameLaunchProgressDialog != null && gameLaunchProgressDialog.isShowing()
+                    && message != null && !message.isEmpty()) {
+                gameLaunchProgressDialog.setMessage(message);
+            }
+        });
+    }
+
+    private void dismissGameLaunchProgress() {
+        runOnUiThread(() -> {
+            if (gameLaunchProgressDialog != null) {
+                if (gameLaunchProgressDialog.isShowing()) gameLaunchProgressDialog.dismiss();
+                gameLaunchProgressDialog = null;
+            }
+        });
+    }
+
     private void launchQuake4Profile(String gameId, String profileId, boolean multiplayer) {
+        if (gameLaunchInProgress || quake4LaunchInProgress || doom3BfgLaunchInProgress) {
+            toast("Quake 4 is already being prepared. Wait for the current launch to finish.");
+            return;
+        }
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
         if (game == null || profile == null || !"quake4".equals(game.id)
@@ -2734,7 +2792,7 @@ public class MainActivity extends Activity {
             String packageName = suffix.substring("q4base/".length());
             // Only stage direct q4base media archives: pak001..pak022 are mandatory,
             // pak023..pak025/q4cmp/zpak files are optional; discovered localization zpak files are retained.
-            // obsolete game000/game100/game200/game300 and gamex*.pk4 game-code archives.
+            // Obsolete game000/game100/game200/game300 and gamex*.pk4 game-code archives are excluded.
             if (packageName.contains("/") || packageName.contains("\\")
                     || !packageName.endsWith(".pk4") || ".".equals(packageName) || "..".equals(packageName)
                     || Quake4RuntimeSpec.isIgnoredRetailGameCode(packageName)) {
@@ -2778,35 +2836,46 @@ public class MainActivity extends Activity {
                     "game-incoming/q4base/" + fileName, entry.uri, false));
         }
 
-        toast(multiplayer ? "Preparing Quake 4 multiplayer data…" : "Preparing Quake 4 single-player data…");
+        quake4LaunchInProgress = true;
+        gameLaunchInProgress = true;
+        lastGameLaunchProgressUiUpdate = 0L;
+        showGameLaunchProgress("Quake 4", "Checking the cached Quake 4 game data…");
         executor.execute(() -> {
-            java.io.File session = null;
             String failure = null;
             try {
-                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                java.io.File session = FileStager.getOrCreatePersistentSessionDirectory(
                         this, "quake4", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
-                java.io.File incoming = new java.io.File(session, "game-incoming");
+                PersistentGameDataCache.Result staged = PersistentGameDataCache.stageOrReuse(
+                        this, session, "quake4", stageEntries,
+                        FileStager.DEFAULT_MAX_FILE_BYTES, FileStager.DEFAULT_MAX_TOTAL_BYTES,
+                        (relativePath, bytesCopied, totalBytesCopied) -> {
+                            java.io.File current = new java.io.File(relativePath);
+                            updateGameLaunchProgress("Caching Quake 4 data: " + current.getName()
+                                    + " (" + (totalBytesCopied / (1024L * 1024L)) + " MB copied)");
+                        });
+                updateGameLaunchProgress(staged.reused
+                        ? "Reusing the verified Quake 4 cache…"
+                        : "Quake 4 game data cached. Preparing engine…");
+                java.io.File incoming = staged.dataDirectory;
                 java.io.File primary = new java.io.File(incoming, "q4base/pak001.pk4");
                 EngineLaunchRequest request = new EngineLaunchRequest("quake4", game.id, incoming,
                         primary, null, Collections.emptyList(), profile.optString("name", "Default"));
+                updateGameLaunchProgress("Starting the Quake 4 engine…");
                 adapter.launch(request, multiplayer);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=quake4 gameId=" + game.id
                         + " mode=" + (multiplayer ? "multiplayer" : "singleplayer")
-                        + " profile=" + request.profileName + " stagedArchives=" + stageEntries.size());
+                        + " profile=" + request.profileName + " stagedArchives=" + stageEntries.size()
+                        + " gameDataCacheHit=" + staged.reused
+                        + " gameDataCacheable=" + staged.cacheable);
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Quake 4 game-data staging or Android Activity hand-off failed", e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                quake4LaunchInProgress = false;
+                gameLaunchInProgress = false;
+                dismissGameLaunchProgress();
                 if (launchFailure == null) {
                     OAginLogger.info("QUAKE4_ACTIVITY_HANDOFF", "mode="
                             + (multiplayer ? "multiplayer" : "singleplayer") + " nativeStartup=unconfirmed");
@@ -4691,6 +4760,7 @@ public class MainActivity extends Activity {
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
+        dismissGameLaunchProgress();
         appUpdateExecutor.shutdownNow();
         executor.shutdownNow();
         coreExecutor.shutdownNow();

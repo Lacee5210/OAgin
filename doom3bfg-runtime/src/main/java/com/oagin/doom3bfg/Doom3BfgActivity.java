@@ -8,12 +8,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.Gravity;
+import android.graphics.Typeface;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import com.oagin.doom3bfg.runtime.keycode.KeyCodesD3BFG;
 import com.oagin.doom3bfg.runtime.Q3E;
@@ -34,6 +39,9 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     private static final int SIGNAL_HANDLER_BACKTRACE = 2;
 
     private FrameLayout layout;
+    private FrameLayout startupOverlay;
+    private TextView startupStageText;
+    private long startupOverlayStartedAt;
     private Q3EView renderView;
     private OaginTouchControlsView touchControls;
     private EditText inputAnchor;
@@ -44,6 +52,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     private Surface latestSurface;
     private boolean nativeInitialized;
     private boolean nativeThreadStarted;
+    private volatile boolean nativeGameStateObserved;
     private boolean destroyed;
     private boolean activityResumed;
     private long nativeThreadHandle;
@@ -82,6 +91,15 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
         Q3E.activity = this;
+        // Put a real launch surface on screen before checking the Core or starting JNI.
+        layout = new FrameLayout(this);
+        layout.setBackgroundColor(Color.BLACK);
+        startupOverlay = createStartupOverlay();
+        layout.addView(startupOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        startupOverlayStartedAt = SystemClock.elapsedRealtime();
+        setMainLayout(layout);
+        updateStartupStage("Verifying the installed Engine Core…");
         try {
             // Load the installed Core in this isolated process before Q3EJNI is initialized.
             engineCore = Doom3BfgCoreLoader.load(this);
@@ -94,17 +112,16 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             return;
         }
         BfgDiagnostics.info(this, "BFG_Q3E_ACTIVITY_BOUND", "activity=" + getClass().getName());
-        layout = new FrameLayout(this);
-        layout.setBackgroundColor(Color.BLACK);
+        updateStartupStage("Preparing the graphics surface…");
         renderView = new Q3EView(this);
         renderView.setZOrderMediaOverlay(false);
         renderView.getHolder().addCallback(this);
-        layout.addView(renderView, new FrameLayout.LayoutParams(
+        layout.addView(renderView, 0, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         touchControls = new OaginTouchControlsView(this, touchConfig(), new EngineInputSink());
         touchControls.setGameplayMode(false);
-        layout.addView(touchControls, new FrameLayout.LayoutParams(
+        layout.addView(touchControls, 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         inputAnchor = new EditText(this);
@@ -114,7 +131,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         inputAnchor.setFocusableInTouchMode(true);
         FrameLayout.LayoutParams inputParams = new FrameLayout.LayoutParams(1, 1);
         layout.addView(inputAnchor, inputParams);
-        setMainLayout(layout);
+        startupOverlay.bringToFront();
 
         Q3E.gameView = renderView;
         callbacks = new Q3ECallbackObj(this);
@@ -125,6 +142,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                     "callbackMethods=" + callbacks.getClass().getDeclaredMethods().length);
             Q3EJNI.PreInit(0, 0, 0);
             BfgDiagnostics.info(this, "BFG_NATIVE_PREINIT_COMPLETE", "eventQueue=0 gameThread=0 stackSize=0");
+            updateStartupStage("Checking the staged game resources…");
         } catch (Throwable error) {
             BfgDiagnostics.error(this, "BFG_JNI_INITIALIZATION_FAILED", "stage=callback-registration", error);
             fail("The DOOM 3 BFG JNI loader could not initialize: " + error.getClass().getSimpleName());
@@ -148,6 +166,83 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
         BfgDiagnostics.info(this, "BFG_GAME_DATA_READY", "gameRoot=" + gameRoot.getAbsolutePath()
                 + " base=" + base.getAbsolutePath() + " primaryBytes=" + common.length()
                 + " userRoot=" + userRoot.getAbsolutePath());
+        updateStartupStage("Waiting for the graphics engine…");
+    }
+
+    private FrameLayout createStartupOverlay() {
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.rgb(16, 19, 24));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.setPadding(dp(28), dp(28), dp(28), dp(28));
+
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(255, 136, 0)));
+        LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+        spinnerParams.bottomMargin = dp(26);
+        content.addView(spinner, spinnerParams);
+
+        TextView heading = new TextView(this);
+        heading.setText("DOOM 3 BFG EDITION");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(19f);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER);
+        content.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        startupStageText = new TextView(this);
+        startupStageText.setText("Preparing the engine…");
+        startupStageText.setTextColor(Color.rgb(177, 186, 198));
+        startupStageText.setTextSize(14f);
+        startupStageText.setGravity(Gravity.CENTER);
+        startupStageText.setPadding(0, dp(12), 0, 0);
+        content.addView(startupStageText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        FrameLayout.LayoutParams contentParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        overlay.addView(content, contentParams);
+        return overlay;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void updateStartupStage(String stage) {
+        if (startupStageText == null || stage == null) return;
+        runOnUiThread(() -> {
+            if (startupStageText != null && startupOverlay != null) startupStageText.setText(stage);
+        });
+    }
+
+    private void hideStartupOverlay(String reason) {
+        runOnUiThread(() -> {
+            if (startupOverlay == null) return;
+            long elapsed = startupOverlayStartedAt == 0L ? -1L
+                    : Math.max(0L, SystemClock.elapsedRealtime() - startupOverlayStartedAt);
+            BfgDiagnostics.info(this, "BFG_STARTUP_OVERLAY_DISMISSED",
+                    "reason=" + reason + " elapsedMs=" + elapsed);
+            if (startupOverlay.getParent() instanceof FrameLayout) {
+                ((FrameLayout) startupOverlay.getParent()).removeView(startupOverlay);
+            }
+            startupOverlay = null;
+            startupStageText = null;
+        });
+    }
+
+    /** Called by the Q3E JNI callback when the native game publishes its first state. */
+    public void onNativeGameStateChanged(int state) {
+        if (nativeGameStateObserved) return;
+        nativeGameStateObserved = true;
+        BfgDiagnostics.info(this, "BFG_FIRST_NATIVE_GAME_STATE", "state=" + state);
+        hideStartupOverlay("native-game-state");
     }
 
     private OaginTouchControlsView.Config touchConfig() {
@@ -196,6 +291,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
                 + " valid=" + (latestSurface != null && latestSurface.isValid())
                 + " nativeInitialized=" + nativeInitialized + " destroyed=" + destroyed);
         if (width <= 0 || height <= 0 || !latestSurface.isValid() || destroyed) return;
+        updateStartupStage("Starting the renderer…");
         if (!nativeInitialized) startNativeEngine(width, height);
         else {
             try {
@@ -265,6 +361,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             nativeThreadHandle = nativeThread;
             nativeThreadStartedAt = SystemClock.elapsedRealtime();
             BfgDiagnostics.info(this, "BFG_NATIVE_THREAD_STARTED", "nativeThread=" + nativeThread);
+            updateStartupStage("Loading game resources…");
             diagnosticsHandler.removeCallbacks(nativeActivityHeartbeat);
             diagnosticsHandler.postDelayed(nativeActivityHeartbeat, 10_000L);
         } catch (Throwable error) {
@@ -293,6 +390,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
 
     private void fail(String message) {
         BfgDiagnostics.error(this, "BFG_ACTIVITY_FAILED", message, null);
+        hideStartupOverlay("startup-failed");
         android.util.Log.e("OAgin-BFG", message);
         runOnUiThread(() -> {
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
@@ -336,6 +434,7 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
     @Override protected void onDestroy() {
         destroyed = true;
         diagnosticsHandler.removeCallbacks(nativeActivityHeartbeat);
+        hideStartupOverlay("activity-destroyed");
         if (nativeThreadStarted) {
             try { Q3EJNI.NotifyExit(); } catch (Throwable ignored) { }
             try { Q3EJNI.StopThread(); } catch (Throwable ignored) { }
