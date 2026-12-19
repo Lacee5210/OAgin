@@ -121,12 +121,17 @@ static class NativeContentView extends android.view.View
 		mNativeContentView.requestFocus();
 		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
 
+		android.content.Intent launchIntent = getIntent();
+		String gameId = launchIntent == null ? "" : launchIntent.getStringExtra("oagin.fteqw.game_id");
+		if (gameId == null) gameId = "";
+		String runtimeDirectory = launchIntent == null ? null
+				: launchIntent.getStringExtra("oagin.fteqw.runtime_directory");
+		android.util.Log.i("FTEDroid", "OAGIN_FTEQW_ACTIVITY_START gameId=" + gameId
+				+ " runtimeDirectoryPresent=" + (runtimeDirectory != null));
 		try
 		{
 			System.loadLibrary("ftedroid");
-			android.content.Intent launchIntent = getIntent();
-			String runtimeDirectory = launchIntent == null ? null
-					: launchIntent.getStringExtra("oagin.fteqw.runtime_directory");
+			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_LIBRARY_LOADED gameId=" + gameId);
 			if (runtimeDirectory == null || runtimeDirectory.trim().isEmpty())
 				throw new IllegalStateException("OAgin did not provide a private FTEQW runtime directory.");
 			java.io.File runtimeRoot = new java.io.File(runtimeDirectory).getCanonicalFile();
@@ -134,14 +139,18 @@ static class NativeContentView extends android.view.View
 			String privatePrefix = privateRoot.getPath() + java.io.File.separator;
 			if (!runtimeRoot.getPath().startsWith(privatePrefix) || !runtimeRoot.isDirectory())
 				throw new SecurityException("FTEQW runtime data must be inside OAgin private storage.");
-			if (!startup(runtimeRoot.getAbsolutePath(), getNativeLibraryDirectory()))
-				throw new IllegalStateException("FTEQW native engine initialization failed.");
+			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_START_BEGIN gameId=" + gameId
+					+ " dataRoot=" + runtimeRoot.getAbsolutePath());
+			boolean started = startup(runtimeRoot.getAbsolutePath(), getNativeLibraryDirectory());
+			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_START_RESULT gameId=" + gameId + " started=" + started);
+			if (!started) throw new IllegalStateException("FTEQW native engine initialization failed.");
 			nativeStarted = true;
+			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_READY gameId=" + gameId);
 			handleIntent(launchIntent);
 		}
 		catch (UnsatisfiedLinkError | java.io.IOException | RuntimeException failure)
 		{
-			android.util.Log.e("FTEDroid", "Could not start the FTEQW Android runtime", failure);
+			android.util.Log.e("FTEDroid", "Could not start the FTEQW Android runtime gameId=" + gameId, failure);
 			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
 			finish();
 		}
@@ -252,6 +261,7 @@ static class NativeContentView extends android.view.View
 	public void showMessageAndQuit(String errormessage)
 	{
 		final String message = errormessage == null ? "" : errormessage.trim();
+		android.util.Log.e("FTEDroid", "OAGIN_FTEQW_NATIVE_MESSAGE " + message);
 		runOnUiThread(() -> {
 			if (isFinishing()) return;
 			if (message.isEmpty())

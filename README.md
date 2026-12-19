@@ -20,7 +20,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **OpenJK** — Star Wars: Jedi Knight II: Jedi Outcast and Jedi Academy.
 - **Xash3D FWGS** — GoldSrc games, including Half-Life.
 - **GZDoom / UZDoom** — Doom-family games and compatible titles.
-- **FTEQW** — Quake-family games.
+- **FTEQW** — Quake I/II/III and Hexen II. Quake Enhanced (KEX rerelease) has a separate `quake1-enhanced` profile that stages the original `rerelease/QuakeEX.kpf` basedir support file alongside `id1/pak0.pak`; device retest is pending.
 - **Chocolate Doom** — Doom, Heretic, Hexen and Strife.
 - **uHexen2 / Hammer of Thyrion** — Hexen II and Portal of Praevus.
 - **Serious Sam** — Serious Sam Classic: The Second Encounter.

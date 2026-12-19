@@ -149,13 +149,20 @@ public final class FteqwRuntimeInstaller {
         for (File source : files) {
             String relative = relativePath(incoming, source);
             String first = relative.contains("/") ? relative.substring(0, relative.indexOf('/')) : relative;
-            if (!containsDirectory(plan, first)) {
-                throw new IOException("Staged game data contains an unexpected directory: " + first);
+            boolean allowedRootFile = !relative.contains("/") && plan.additionalRootFiles.contains(relative);
+            if (!allowedRootFile && !containsDirectory(plan, first)) {
+                throw new IOException("Staged game data contains an unexpected directory or basedir file: " + first);
             }
             File destination = new File(runtimeRoot, relative).getCanonicalFile();
             if (!isInside(destination, runtimeRoot)) throw new IOException("Staged game data path escapes the FTEQW data directory.");
             if (!destination.exists() || isGamePackage(destination)) {
                 copyFileAtomically(source, destination, 8L * 1024L * 1024L * 1024L);
+            }
+        }
+        for (String rootFileName : plan.additionalRootFiles) {
+            File rootFile = new File(runtimeRoot, rootFileName).getCanonicalFile();
+            if (!isInside(rootFile, runtimeRoot) || !rootFile.isFile() || rootFile.length() <= 0) {
+                throw new IOException("Required FTEQW basedir support file was not installed: " + rootFileName);
             }
         }
         File primary = new File(runtimeRoot, plan.primaryPackageRelativePath).getCanonicalFile();
@@ -291,7 +298,7 @@ public final class FteqwRuntimeInstaller {
 
     private static boolean isGamePackage(File file) {
         String name = file.getName().toLowerCase(Locale.ROOT);
-        return name.endsWith(".pak") || name.endsWith(".pk3");
+        return name.endsWith(".pak") || name.endsWith(".pk3") || name.endsWith(".kpf");
     }
 
     private static byte[] sha256(File file) throws IOException {

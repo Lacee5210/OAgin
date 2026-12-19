@@ -42,6 +42,9 @@ public final class GameCatalog {
         games.add(game("strife", "Strife", "Doom / id Tech 1", arr("gzdoom", "chocolate-doom"), "Strife data", arr("strife1.wad", "strife.wad"), DOOM_MODS));
         games.add(game("chex", "Chex Quest", "Doom / id Tech 1", arr("gzdoom"), "Chex Quest data", arr("chex.wad", "chexquest.wad", "chex3.wad"), DOOM_MODS));
         games.add(game("hacx", "Hacx", "Doom / id Tech 1", arr("gzdoom"), "Hacx standalone IWAD", arr("hacx.wad"), DOOM_MODS));
+        games.add(game("quake1-enhanced", "Quake Enhanced", "Quake · KEX rerelease", "fteqw",
+                "Quake Enhanced / KEX rerelease data. Import the complete rerelease directory (not only id1/), including id1/pak0.pak and QuakeEX.kpf.",
+                arr("id1/pak0.pak"), QUAKE1_MODS));
         games.add(game("quake1", "Quake", "Quake", arr("fteqw", "quakespasm", "darkplaces"), "Quake id1 game data", arr("id1/pak0.pak"), QUAKE1_MODS));
         games.add(game("quake1-hipnotic", "Quake: Scourge of Armagon", "Quake I mission pack", arr("fteqw", "quakespasm", "darkplaces"), "Hipnotic mission pack data", arr("hipnotic/pak0.pak"), QUAKE1_MODS));
         games.add(game("quake1-rogue", "Quake: Dissolution of Eternity", "Quake I mission pack", arr("fteqw", "quakespasm", "darkplaces"), "Rogue mission pack data", arr("rogue/pak0.pak"), QUAKE1_MODS));
@@ -153,8 +156,25 @@ public final class GameCatalog {
             }
             List<String> matches = new ArrayList<>();
             boolean ambiguous = false;
+            if ("quake1-enhanced".equals(game.id)) {
+                for (StorageRepository.FileEntry file : files) {
+                    if (file == null || file.directory) continue;
+                    if (isQuakeEnhancedPak(files, file.relativePath, file.name)) {
+                        String found = file.relativePath == null || file.relativePath.isEmpty() ? file.name : file.relativePath;
+                        if (!matches.contains(found)) matches.add(found);
+                    }
+                }
+                GameDetectionResult.Status status = matches.isEmpty()
+                        ? GameDetectionResult.Status.NOT_DETECTED : GameDetectionResult.Status.DETECTED;
+                String note = status == GameDetectionResult.Status.DETECTED
+                        ? "Quake Enhanced rerelease data found with its matching QuakeEX.kpf or rerelease folder."
+                        : "Quake Enhanced requires rerelease/id1/pak0.pak and its matching QuakeEX.kpf installation.";
+                results.add(new GameDetectionResult(game, status, matches, note));
+                continue;
+            }
             for (StorageRepository.FileEntry file : files) {
                 if (file == null || file.directory) continue;
+                if ("quake1".equals(game.id) && isQuakeEnhancedPak(files, file.relativePath, file.name)) continue;
                 String path = file.relativePath == null ? "" : file.relativePath.toLowerCase(Locale.ROOT).replace('\\', '/');
                 if ("quake1-rogue".equals(game.id) || "quake2-rogue".equals(game.id)) {
                     if (game.matches(file.relativePath, file.name)) {
@@ -189,6 +209,35 @@ public final class GameCatalog {
 
     private static boolean isJediGame(String gameId) {
         return "jko".equals(gameId) || "jko-mp".equals(gameId) || "jka".equals(gameId) || "jka-mp".equals(gameId);
+    }
+
+    /**
+     * Quake Enhanced is installed as a KEX rerelease tree (usually rerelease/id1),
+     * not as a classic loose id1 install. Keep it out of the classic Quake profile.
+     */
+    private static boolean isQuakeEnhancedPak(List<StorageRepository.FileEntry> files,
+                                               String relativePath, String fileName) {
+        String path = relativePath == null || relativePath.isEmpty() ? fileName : relativePath;
+        if (path == null) return false;
+        String normalized = path.toLowerCase(Locale.ROOT).replace('\\', '/');
+        if (!normalized.equals("id1/pak0.pak") && !normalized.endsWith("/id1/pak0.pak")) return false;
+
+        String[] parts = normalized.split("/");
+        for (String part : parts) if ("rerelease".equals(part)) return true;
+
+        int id1Index = normalized.lastIndexOf("id1/pak0.pak");
+        if (id1Index < 0) return false;
+        String prefix = normalized.substring(0, id1Index);
+        String expectedKpf = (prefix + "quakeex.kpf").toLowerCase(Locale.ROOT);
+        if (files == null) return false;
+        for (StorageRepository.FileEntry candidate : files) {
+            if (candidate == null || candidate.directory) continue;
+            String candidatePath = candidate.relativePath == null || candidate.relativePath.isEmpty()
+                    ? candidate.name : candidate.relativePath;
+            if (candidatePath != null
+                    && candidatePath.replace('\\', '/').toLowerCase(Locale.ROOT).equals(expectedKpf)) return true;
+        }
+        return false;
     }
 
     private static boolean hasPathSegmentContext(String path, String... candidates) {

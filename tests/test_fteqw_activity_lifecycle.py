@@ -41,6 +41,25 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("protected void onPause()", text)
         self.assertIn("protected void onDestroy()", text)
 
+    def test_fteqw_enhanced_kpf_is_allowlisted_and_native_startup_is_logged(self):
+        main = (ROOT / "app/src/main/java/com/oagin/app/MainActivity.java").read_text(encoding="utf-8")
+        installer = (ROOT / "app/src/main/java/com/oagin/app/engine/fteqw/FteqwRuntimeInstaller.java").read_text(encoding="utf-8")
+        plan = (ROOT / "app/src/main/java/com/oagin/app/engine/fteqw/FteqwLaunchPlan.java").read_text(encoding="utf-8")
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        self.assertIn("remapFteqwGamePath(suffix, plan.dataDirectories, plan.additionalRootFiles)", main)
+        self.assertIn('allowed.equalsIgnoreCase(suffix)', main)
+        self.assertIn('plan.additionalRootFiles.contains(relative)', installer)
+        self.assertIn('name.endsWith(".kpf")', installer)
+        self.assertIn('Collections.singletonList("QuakeEX.kpf")', plan)
+        for marker in (
+            "OAGIN_FTEQW_ACTIVITY_START",
+            "OAGIN_FTEQW_LIBRARY_LOADED",
+            "OAGIN_FTEQW_NATIVE_START_BEGIN",
+            "OAGIN_FTEQW_NATIVE_START_RESULT",
+            "OAGIN_FTEQW_NATIVE_READY",
+        ):
+            self.assertIn(marker, activity)
+
     def test_fteqw_and_serious_sam_run_outside_host_process(self):
         for module, activity, process in (
             ("fteqw-runtime", "com.fteqw.FTENativeActivity", ":fteqw"),

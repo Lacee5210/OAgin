@@ -10,6 +10,7 @@ public final class FteqwRuntimeSpec {
     public static final String GAME_ACTIVITY = "com.fteqw.FTENativeActivity";
     public static final String NATIVE_LIBRARY = "ftedroid";
     public static final String EXTRA_RUNTIME_DIRECTORY = "oagin.fteqw.runtime_directory";
+    public static final String EXTRA_GAME_ID = "oagin.fteqw.game_id";
     public static final int MIN_ANDROID_API = 29;
     public static final int REQUIRED_GLES_VERSION = 0x00020000;
     public static final String RUNTIME_ASSET_ROOT = "fte/";
@@ -29,7 +30,7 @@ public final class FteqwRuntimeSpec {
             "fte/res/drawable/touch_turnright.tga"));
 
     public static final List<String> SUPPORTED_GAMES = Collections.unmodifiableList(Arrays.asList(
-            "quake1", "quake1-hipnotic", "quake1-rogue", "quake2", "quake2-xatrix",
+            "quake1", "quake1-enhanced", "quake1-hipnotic", "quake1-rogue", "quake2", "quake2-xatrix",
             "quake2-rogue", "quake3", "hexen2"));
 
     /** FTEQW loads package archives from the selected game directory. Config/data/map loose files are not mods. */

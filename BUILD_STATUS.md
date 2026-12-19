@@ -1,3 +1,14 @@
+## IN PROGRESS — OAgin 0.5.79 Quake Enhanced / FTEQW launch-data correction
+
+- The target-device log dated 2026-12-19 shows the previous Quake 1 launch routed to generic `gameId=quake1` / `engineId=fteqw`, staging 11 files (263,378,540 bytes), then handing off to the FTEQW Activity. The OAgin file log has no native FTEQW startup result.
+- Source review found that Quake Enhanced's KEX layout uses `rerelease/id1/pak0.pak` and the basedir-level `QuakeEX.kpf`. The old Quake 1 profile did not separate rerelease data, and the FTEQW remapper discarded root-level files because it only accepted paths with a game-directory segment. See `docs/FTEQW_ANDROID_INTEGRATION.md` and `docs/VALIDATION_0.5.79.md`.
+- Added a distinct `quake1-enhanced` catalogue profile, basedir-file allowlisting and validation for `QuakeEX.kpf`, FTEQW installer support for safe root-level KPF copying/refresh, and native Activity Logcat diagnostics.
+- Added Java/JUnit and Python regression coverage for classic-versus-enhanced detection, the KPF requirement and FTEQW startup diagnostics.
+- Bumped the app to `versionName 0.5.79` / `versionCode 87`. The already verified FTEQW ARM64 native build [#49090407738](https://github.com/Lacee5210/OAgin/actions/runs/49090407738) and all other engine artifacts must be reused. Keep `.oagin-build-engine-matrix` at `engine=package`; do not launch the isolated `fteqw` or `all-pending` engine build.
+- Package-only regressions, FTEQW APK verification and full 13-engine/16 KB APK verification remain pending. A target-device retest is required; do not mark Quake Enhanced playable until it succeeds.
+
+---
+
 ## PUBLISHED — OAgin 0.5.78 stable Latest release
 
 - OAgin `v0.5.78` is published as the non-draft stable GitHub Latest release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.78

@@ -24,7 +24,7 @@ Each engine is registered by a stable ID and exposes its supported game IDs and 
 |---|---|---|
 | `gzdoom` | UZDoom/GZDoom Android SDL runtime | Adapter, Android library modules, asset installer, IWAD/mod planner and import/build scripts implemented; upstream native sources/libraries not included yet |
 | `zandronum` | Zandronum Android ARM64 | Metadata registered; runtime not integrated |
-| `fteqw` | Quake 1–3 / Hexen II FTEDroid runtime | Concrete adapter, Android module, game-data installer, PAK/PK3 validation and native build/verifier scripts integrated; ARM64 `.so` and device gates still pending |
+| `fteqw` | Quake I / Quake Enhanced / Quake II / Quake III / Hexen II | Previously verified ARM64 `libftedroid.so` build #49090407738; OAgin 0.5.79 adds a separate Quake Enhanced KEX profile and explicit `QuakeEX.kpf` basedir staging. Target-device Quake Enhanced retest is pending. |
 | `xash3d` | Half-Life / Opposing Force / Blue Shift | Concrete fail-closed adapter, dedicated Android module, private data staging and PAK launch planner implemented; upstream Android runtime still not imported |
 | `chocolate-doom` | DOOM / Heretic / Hexen / Strife | Source-only metadata; Android application/SDL glue and ARM64 runtime not implemented |
 | `uhexen2` | Hexen II | Source-only metadata; Android application/native runtime not implemented |

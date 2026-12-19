@@ -21,10 +21,13 @@ public final class FteqwLaunchPlan {
     public final List<String> dataDirectories;
     public final String primaryPackageRelativePath;
     public final boolean requiresBaseGame;
+    /** Explicit allowlist of KEX rerelease support files located at the basedir root. */
+    public final List<String> additionalRootFiles;
 
     private FteqwLaunchPlan(String gameId, String manifestGame, String displayName,
                             String primaryGameDirectory, List<String> baseGameDirectories,
-                            String primaryPackageRelativePath, boolean requiresBaseGame) {
+                            String primaryPackageRelativePath, boolean requiresBaseGame,
+                            List<String> additionalRootFiles) {
         this.gameId = gameId;
         this.manifestGame = manifestGame;
         this.displayName = displayName;
@@ -35,9 +38,13 @@ public final class FteqwLaunchPlan {
         this.dataDirectories = Collections.unmodifiableList(realDirectories);
         this.primaryPackageRelativePath = primaryPackageRelativePath;
         this.requiresBaseGame = requiresBaseGame;
+        this.additionalRootFiles = Collections.unmodifiableList(new java.util.ArrayList<>(additionalRootFiles));
     }
 
     public static FteqwLaunchPlan forGame(String gameId) throws IOException {
+        if ("quake1-enhanced".equals(gameId)) return create(gameId, "quake", "Quake Enhanced", "id1",
+                Arrays.asList("id1", "qw", "*fte"), "id1/pak0.pak", false,
+                Collections.singletonList("QuakeEX.kpf"));
         if ("quake1".equals(gameId)) return create(gameId, "quake", "Quake", "id1",
                 Arrays.asList("id1", "qw", "*fte"), "id1/pak0.pak", false);
         if ("quake1-hipnotic".equals(gameId)) return create(gameId, "hipnotic", "Quake: Scourge of Armagon", "hipnotic",
@@ -60,11 +67,25 @@ public final class FteqwLaunchPlan {
     private static FteqwLaunchPlan create(String gameId, String manifestGame, String displayName,
                                            String primaryDirectory, List<String> baseDirectories,
                                            String packagePath, boolean requiresBaseGame) throws IOException {
+        return create(gameId, manifestGame, displayName, primaryDirectory, baseDirectories,
+                packagePath, requiresBaseGame, Collections.emptyList());
+    }
+
+    private static FteqwLaunchPlan create(String gameId, String manifestGame, String displayName,
+                                           String primaryDirectory, List<String> baseDirectories,
+                                           String packagePath, boolean requiresBaseGame,
+                                           List<String> additionalRootFiles) throws IOException {
+        for (String file : additionalRootFiles) {
+            if (file == null || file.isEmpty() || file.contains("/") || file.contains("\\")
+                    || ".".equals(file) || "..".equals(file) || file.indexOf(':') >= 0) {
+                throw new IOException("Unsafe FTEQW basedir support-file mapping.");
+            }
+        }
         for (String directory : baseDirectories) {
             if (!isSafeGameDirectory(directory)) throw new IOException("Unsafe FTEQW game directory mapping.");
         }
         return new FteqwLaunchPlan(gameId, manifestGame, displayName, primaryDirectory,
-                baseDirectories, packagePath, requiresBaseGame);
+                baseDirectories, packagePath, requiresBaseGame, additionalRootFiles);
     }
 
     public static FteqwLaunchPlan validateRequest(EngineLaunchRequest request) throws IOException {
@@ -90,6 +111,14 @@ public final class FteqwLaunchPlan {
             throw new IOException("The selected primary package path does not match the detected game signature.");
         }
         validatePackage(primary);
+
+        for (String rootFileName : plan.additionalRootFiles) {
+            File rootFile = new File(incomingRoot, rootFileName).getCanonicalFile();
+            if (!isInside(rootFile, incomingRoot) || !rootFile.isFile() || rootFile.length() <= 0) {
+                throw new IOException("Quake Enhanced requires the rerelease basedir support file: " + rootFileName);
+            }
+            if (rootFileName.toLowerCase(Locale.ROOT).endsWith(".kpf")) validatePk3(rootFile);
+        }
 
         if (plan.requiresBaseGame) {
             String baseDirectory = plan.baseGameDirectories.get(0);

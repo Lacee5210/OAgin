@@ -27,6 +27,40 @@ public class FteqwLaunchPlanTest {
         assertEquals("data1/pak0.pak", FteqwLaunchPlan.forGame("hexen2").primaryPackageRelativePath);
     }
 
+    @Test public void mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf() throws Exception {
+        FteqwLaunchPlan plan = FteqwLaunchPlan.forGame("quake1-enhanced");
+        assertEquals("quake", plan.manifestGame);
+        assertEquals("id1/pak0.pak", plan.primaryPackageRelativePath);
+        assertEquals(Collections.singletonList("QuakeEX.kpf"), plan.additionalRootFiles);
+        assertTrue(plan.toManifest().contains("game quake\\n"));
+
+        File session = Files.createTempDirectory("fteqw-quake-enhanced").toFile();
+        File incoming = new File(session, "game-incoming");
+        File id1 = new File(incoming, "id1");
+        assertTrue(id1.mkdirs());
+        File primary = new File(id1, "pak0.pak");
+        createPakAt(primary);
+        File kpf = new File(incoming, "QuakeEX.kpf");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(kpf.toPath()))) {
+            out.putNextEntry(new ZipEntry("localization/en.loc"));
+            out.write(new byte[]{1, 2, 3});
+            out.closeEntry();
+        }
+
+        EngineLaunchRequest request = new EngineLaunchRequest("fteqw", "quake1-enhanced", session,
+                primary, null, Collections.emptyList(), "Quake Enhanced");
+        FteqwLaunchPlan.validateRequest(request);
+
+        assertTrue(kpf.delete());
+        try {
+            FteqwLaunchPlan.validateRequest(request);
+            fail("Quake Enhanced was accepted without its required QuakeEX.kpf basedir file.");
+        } catch (Exception expected) {
+            assertTrue(expected.getMessage().contains("QuakeEX.kpf"));
+        }
+        deleteTree(session);
+    }
+
     @Test public void missionPackManifestIncludesOriginalBaseGame() throws Exception {
         String q1 = FteqwLaunchPlan.forGame("quake1-hipnotic").toManifest();
         assertTrue(q1.contains("game hipnotic\n"));

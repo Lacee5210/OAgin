@@ -223,6 +223,22 @@ public class GameCatalogTest {
         assertFalse(EngineRegistry.get("uhexen2").isRuntimeBundled());
     }
 
+    @Test public void distinguishesQuakeEnhancedRereleaseFromClassicQuake() {
+        List<StorageRepository.FileEntry> enhancedFiles = Arrays.asList(
+                new StorageRepository.FileEntry("pak0.pak", "Games/Quake/rerelease/id1/pak0.pak", null, false),
+                new StorageRepository.FileEntry("QuakeEX.kpf", "Games/Quake/rerelease/QuakeEX.kpf", null, false));
+        List<GameDetectionResult> enhanced = GameCatalog.detectDetailed(enhancedFiles);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(enhanced, "quake1-enhanced").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(enhanced, "quake1").status);
+        assertTrue(GameCatalog.byId("quake1-enhanced").supportsEngine("fteqw"));
+
+        List<StorageRepository.FileEntry> classicFiles = Arrays.asList(
+                new StorageRepository.FileEntry("pak0.pak", "Games/Quake/id1/pak0.pak", null, false));
+        List<GameDetectionResult> classic = GameCatalog.detectDetailed(classicFiles);
+        assertEquals(GameDetectionResult.Status.DETECTED, result(classic, "quake1").status);
+        assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(classic, "quake1-enhanced").status);
+    }
+
     private static GameDetectionResult result(List<GameDetectionResult> results, String id) {
         for (GameDetectionResult result : results) if (result.game.id.equals(id)) return result;
         throw new AssertionError("Missing game result: " + id);

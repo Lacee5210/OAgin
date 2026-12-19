@@ -41,6 +41,7 @@ public final class FteqwRuntimeAdapter implements EngineAdapter {
             Intent intent = new Intent();
             intent.setClassName(context, FteqwRuntimeSpec.GAME_ACTIVITY);
             intent.putExtra(FteqwRuntimeSpec.EXTRA_RUNTIME_DIRECTORY, runtimeDirectory.getAbsolutePath());
+            intent.putExtra(FteqwRuntimeSpec.EXTRA_GAME_ID, request.gameId);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (IOException | ActivityNotFoundException | SecurityException e) {

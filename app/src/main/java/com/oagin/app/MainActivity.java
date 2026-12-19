@@ -1750,7 +1750,7 @@ public class MainActivity extends Activity {
             String relative = normalizeGamePath(entry.relativePath, entry.name);
             if (relative == null || !relative.startsWith(sourcePrefix)) continue;
             String suffix = relative.substring(sourcePrefix.length());
-            String targetRelative = remapFteqwGamePath(suffix, plan.dataDirectories);
+            String targetRelative = remapFteqwGamePath(suffix, plan.dataDirectories, plan.additionalRootFiles);
             if (targetRelative == null) continue;
             String staged = "game-incoming/" + targetRelative;
             if (stagedRelativePaths.add(staged)) {
@@ -1761,6 +1761,17 @@ public class MainActivity extends Activity {
             toast("The primary game package could not be included in the private FTEQW staging set.");
             return;
         }
+        for (String rootFile : plan.additionalRootFiles) {
+            if (!stagedRelativePaths.contains("game-incoming/" + rootFile)) {
+                toast("The selected game is missing a required FTEQW basedir file: " + rootFile);
+                return;
+            }
+        }
+        OAginLogger.info("FTEQW_LAUNCH_PREFLIGHT", "gameId=" + game.id
+                + " primary=" + primaryRelative
+                + " sourceRoot=" + sourcePrefix
+                + " stagedFiles=" + stageEntries.size()
+                + " basedirFiles=" + plan.additionalRootFiles);
 
         JSONArray profileMods = profile.optJSONArray("mods");
         List<String> stagedModPaths = new ArrayList<>();
@@ -3184,8 +3195,14 @@ public class MainActivity extends Activity {
         return prefix.toString();
     }
 
-    private static String remapFteqwGamePath(String suffix, List<String> allowedDirectories) {
+    private static String remapFteqwGamePath(String suffix, List<String> allowedDirectories,
+                                               List<String> allowedRootFiles) {
         if (suffix == null || suffix.isEmpty()) return null;
+        if (allowedRootFiles != null) {
+            for (String allowed : allowedRootFiles) {
+                if (allowed != null && allowed.equalsIgnoreCase(suffix)) return allowed;
+            }
+        }
         String[] parts = suffix.split("/", -1);
         if (parts.length < 2) return null;
         for (String part : parts) {

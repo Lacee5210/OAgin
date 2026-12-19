@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**OAgin release:** 0.5.4  
+**Current OAgin update:** 0.5.79 (Quake Enhanced / FTEQW data staging)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -18,7 +18,8 @@ There are two local changes in the copied Activity. The startup path reads `oagi
 
 | OAgin game ID | FTE manifest game | Game data folders | Primary package | Base game required |
 |---|---|---|---|---|
-| `quake1` | `q1` | `id1` | `id1/pak0.pak` | No |
+| `quake1` | `quake` | `id1` | `id1/pak0.pak` | No |
+| `quake1-enhanced` | `quake` | `rerelease/id1` plus basedir `QuakeEX.kpf` | `id1/pak0.pak` | No |
 | `quake1-hipnotic` | `hipnotic` | `id1`, `qw`, `hipnotic` | `hipnotic/pak0.pak` | `id1/pak0.pak` |
 | `quake1-rogue` | `rogue` | `id1`, `qw`, `rogue` | `rogue/pak0.pak` | `id1/pak0.pak` |
 | `quake2` | `quake2` | `baseq2` | `baseq2/pak0.pak` | No |
@@ -29,10 +30,20 @@ There are two local changes in the copied Activity. The startup path reads `oagi
 
 This matrix is the implemented OAgin mapping, not a claim that every retail release, expansion variant or mod has been device-tested. Quake III Team Arena and OpenArena remain mapped to the ioquake3 catalogue entry rather than this FTEQW adapter.
 
+## Quake Enhanced / KEX rerelease profile
+
+Quake Enhanced is kept separate from classic Quake. Its PC rerelease data normally has `rerelease/id1/pak0.pak` and `rerelease/QuakeEX.kpf`; the KPF is a ZIP-compatible support archive used by the rerelease content. FTEQW has upstream community-documented support for replacing the KEX client with FTEQW. See the [Quake Enhanced folder layout](https://github.com/sultim-t/vkquake-rt/issues/47) and the [FTEQW Quake Enhanced support discussion](https://quakeone.com/forum/news/quake/283211-quake-enhanced-is-out-now/page2).
+
+OAgin's `quake1-enhanced` catalogue profile uses FTE's `game quake` manifest with `id1` as the base game. The launch planner requires `id1/pak0.pak` and the basedir-level `QuakeEX.kpf`. Staging maps the KPF to the FTEQW runtime data root (beside `default.fmf`), not inside `id1/`; the installer validates it as a ZIP archive and refreshes it on later imports. The classic `quake1` profile deliberately excludes KEX rerelease PAK signatures so it cannot silently choose the wrong data layout.
+
+The target-device log supplied on 2026-12-19 shows the previous launcher route selecting `gameId=quake1`, staging 11 files (263,378,540 bytes), then handing off to FTEQW without recording a native startup result. Source inspection found that the old generic remapper accepted only files below `id1/` or `qw/` and rejected a single-component basedir file such as `QuakeEX.kpf`. OAgin 0.5.79 adds the dedicated enhanced profile and a strict root-file allowlist; it also emits `FTEDroid` logcat markers for Activity start, native-library load and native initialization result.
+
+The previously verified FTEQW ARM64 native build [#49090407738](https://github.com/Lacee5210/OAgin/actions/runs/49090407738) is reused unchanged. This fix does not invoke `scripts/build_fteqw_native.sh` or rebuild any other engine. Quake Enhanced device retest remains required before it can be marked playable.
+
 ## Data staging and safety
 
 1. OAgin resolves the game-signature match and its SAF source tree.
-2. It finds the directory containing the detected primary package and stages all scanned files beneath that source root into a profile-private `game-incoming/` tree, preserving nested paths. Only expected game directories are retained.
+2. It finds the directory containing the detected primary package and stages all scanned files beneath that source root into a profile-private `game-incoming/` tree, preserving nested paths. Only the exact game directories and explicit root-file allowlist from the selected launch plan are retained. For Quake Enhanced, that allowlist contains only `QuakeEX.kpf`; unrelated files at the installation root are not copied.
 3. The launch planner requires the exact primary package path and, for mission packs, the original base-game package. PAK validation checks `PACK`, directory bounds, entry count, every entry data range and internal filenames (rejecting absolute paths, traversal, drive prefixes and control characters). PK3 validation checks ZIP structure, entry count and rejects absolute, drive-prefixed and parent-traversal paths.
 4. Enabled profile mods are staged separately, kept in profile order, and limited to validated `.pak` and `.pk3` archives under the exact private `mods/` directory.
 5. The installer copies the full game data into `<session>/fteqw-data/`, creates the FTE manifest, installs support assets by SHA-256 and retains existing loose config/save files. PAK/PK3 files are refreshed; OAgin does not extract user archives.
@@ -81,6 +92,6 @@ Only after completing these checks, a maintainer may run:
 
 This command records an explicit confirmation. It does not run the test and must not be used as a substitute for actual device verification.
 
-## Current OAgin 0.5.4 delivery status
+## Historical OAgin 0.5.4 source-only delivery status
 
 The Java adapter, FTEQW Android module, source archive, upstream license, engine support assets, import/build scripts, launch planner, profile data installer and verification gates are present. The current source package intentionally has no `libftedroid.so`; the native build and Android/Gradle packaging could not be run in the available workspace. The provenance manifest correctly retains `nativeBuildCompleted=false`, `native16kAligned=false` and `androidApi29Verified=false`. No APK or successful gameplay/device test is claimed. The engine is integrated at the source/adapter layer but is not yet launchable from this delivered source archive.
