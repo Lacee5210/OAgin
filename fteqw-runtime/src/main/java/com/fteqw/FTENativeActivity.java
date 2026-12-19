@@ -67,15 +67,18 @@ static class NativeContentView extends android.view.View
 	public void surfaceCreated(android.view.SurfaceHolder holder)
 	{
 		currentSurfaceHolder = holder;
+		FteqwDiagnostics.info(this, "FTEQW_SURFACE_CREATED", "pid=" + android.os.Process.myPid());
 	}
 	public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height)
 	{
 		currentSurfaceHolder = holder;
+		FteqwDiagnostics.info(this, "FTEQW_SURFACE_CHANGED", "width=" + width + " height=" + height + " format=" + format + " nativeStarted=" + nativeStarted + " resumed=" + activityResumed);
 		attachSurfaceIfReady(holder);
 	}
 	public void surfaceDestroyed(android.view.SurfaceHolder holder)
 	{
 		if (currentSurfaceHolder == holder) currentSurfaceHolder = null;
+		FteqwDiagnostics.info(this, "FTEQW_SURFACE_DESTROYED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady);
 		detachSurface();
 	}
 
@@ -103,6 +106,7 @@ static class NativeContentView extends android.view.View
 	protected void onCreate(android.os.Bundle savedInstanceState)
 	{
 		super.onCreate(savedInstanceState);
+		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_CREATE_BEGIN", "pid=" + android.os.Process.myPid() + " taskId=" + getTaskId());
 		getWindow().takeSurface(this);
 		getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
 		getWindow().setSoftInputMode(
@@ -126,12 +130,19 @@ static class NativeContentView extends android.view.View
 		if (gameId == null) gameId = "";
 		String runtimeDirectory = launchIntent == null ? null
 				: launchIntent.getStringExtra("oagin.fteqw.runtime_directory");
-		android.util.Log.i("FTEDroid", "OAGIN_FTEQW_ACTIVITY_START gameId=" + gameId
-				+ " runtimeDirectoryPresent=" + (runtimeDirectory != null));
+		String nativeLibraryDirectory = getNativeLibraryDirectory();
+		java.io.File nativeLibrary = nativeLibraryDirectory == null ? null
+				: new java.io.File(nativeLibraryDirectory, System.mapLibraryName("ftedroid"));
+		FteqwDiagnostics.info(this, "OAGIN_FTEQW_ACTIVITY_START", "gameId=" + gameId
+				+ " runtimeDirectoryPresent=" + (runtimeDirectory != null)
+				+ " nativeLibraryDirectory=" + nativeLibraryDirectory
+				+ " nativeLibraryExists=" + (nativeLibrary != null && nativeLibrary.isFile())
+				+ " nativeLibraryBytes=" + (nativeLibrary != null && nativeLibrary.isFile() ? nativeLibrary.length() : -1));
 		try
 		{
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOAD_BEGIN", "gameId=" + gameId + " library=ftedroid");
 			System.loadLibrary("ftedroid");
-			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_LIBRARY_LOADED gameId=" + gameId);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_LIBRARY_LOADED", "gameId=" + gameId);
 			if (runtimeDirectory == null || runtimeDirectory.trim().isEmpty())
 				throw new IllegalStateException("OAgin did not provide a private FTEQW runtime directory.");
 			java.io.File runtimeRoot = new java.io.File(runtimeDirectory).getCanonicalFile();
@@ -139,18 +150,20 @@ static class NativeContentView extends android.view.View
 			String privatePrefix = privateRoot.getPath() + java.io.File.separator;
 			if (!runtimeRoot.getPath().startsWith(privatePrefix) || !runtimeRoot.isDirectory())
 				throw new SecurityException("FTEQW runtime data must be inside OAgin private storage.");
-			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_START_BEGIN gameId=" + gameId
-					+ " dataRoot=" + runtimeRoot.getAbsolutePath());
-			boolean started = startup(runtimeRoot.getAbsolutePath(), getNativeLibraryDirectory());
-			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_START_RESULT gameId=" + gameId + " started=" + started);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_BEGIN", "gameId=" + gameId
+					+ " dataRoot=" + runtimeRoot.getAbsolutePath()
+					+ " libraryDirectory=" + nativeLibraryDirectory);
+			boolean started = startup(runtimeRoot.getAbsolutePath(), nativeLibraryDirectory);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_START_RESULT", "gameId=" + gameId + " started=" + started);
 			if (!started) throw new IllegalStateException("FTEQW native engine initialization failed.");
 			nativeStarted = true;
-			android.util.Log.i("FTEDroid", "OAGIN_FTEQW_NATIVE_READY gameId=" + gameId);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_NATIVE_READY", "gameId=" + gameId);
 			handleIntent(launchIntent);
+			FteqwDiagnostics.info(this, "OAGIN_FTEQW_ACTIVITY_CREATE_COMPLETE", "gameId=" + gameId + " nativeStarted=" + nativeStarted);
 		}
-		catch (UnsatisfiedLinkError | java.io.IOException | RuntimeException failure)
+		catch (java.io.IOException | RuntimeException | LinkageError failure)
 		{
-			android.util.Log.e("FTEDroid", "Could not start the FTEQW Android runtime gameId=" + gameId, failure);
+			FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED", "gameId=" + gameId, failure);
 			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
 			finish();
 		}
@@ -179,6 +192,7 @@ static class NativeContentView extends android.view.View
 	{
 		super.onResume();
 		activityResumed = true;
+		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_RESUMED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady);
 		attachSurfaceIfReady(currentSurfaceHolder);
 		if (nativeStarted && !nativeShutdown) {
 			touchModeHandler.removeCallbacks(touchModeSync);
@@ -190,6 +204,7 @@ static class NativeContentView extends android.view.View
 	protected void onPause()
 	{
 		touchModeHandler.removeCallbacks(touchModeSync);
+		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_PAUSED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady);
 		if (touchControls != null) {
 			touchControls.setGameplayMode(false);
 			touchControls.releaseAll();
@@ -203,6 +218,7 @@ static class NativeContentView extends android.view.View
 	protected void onDestroy()
 	{
 		touchModeHandler.removeCallbacks(touchModeSync);
+		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_DESTROYED", "nativeStarted=" + nativeStarted + " nativeShutdown=" + nativeShutdown);
 		if (touchControls != null) touchControls.releaseAll();
 		touchControls = null;
 		activityResumed = false;
@@ -261,7 +277,7 @@ static class NativeContentView extends android.view.View
 	public void showMessageAndQuit(String errormessage)
 	{
 		final String message = errormessage == null ? "" : errormessage.trim();
-		android.util.Log.e("FTEDroid", "OAGIN_FTEQW_NATIVE_MESSAGE " + message);
+		FteqwDiagnostics.error(this, "OAGIN_FTEQW_NATIVE_MESSAGE", message, null);
 		runOnUiThread(() -> {
 			if (isFinishing()) return;
 			if (message.isEmpty())
