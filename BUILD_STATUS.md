@@ -1,11 +1,15 @@
 ## IN PROGRESS — FTEQW Core Store manifest repair (no engine rebuild)
 
-- The 2026-12-19 target-device log reports `ENGINE_CORE_INSTALL_FAILED engineId=fteqw` twice with `Core manifest has no verified native-library inventory.`. This failure occurs before Core activation and is separate from Quake Enhanced game-data staging.
-- Root cause confirmed in the FTEQW build verifier: it wrote `nativeLibrariesPackaged=["libftedroid.so"]` but never wrote the required `nativeLibrarySha256` object. The Android installer correctly rejects a missing hash inventory.
-- Fixed `scripts/verify_fteqw_runtime.sh` so future FTEQW builds attest the library SHA-256 and clear stale hashes whenever verification fails.
-- Added `scripts/repair_fteqw_core_manifest.py` to restore the existing successful Core, re-check the ARM64 ELF / 16 KB segments / dependencies / upstream source and support-asset hashes, add the missing library hash, and emit a strict USTAR archive.
-- Added `.github/workflows/repair-fteqw-core.yml` to replace the defective assets under the existing Core tag using build #49090407738. It deliberately does not invoke any native build script. App/APK version is unchanged; this is a Core asset correction.
-- Added regression coverage in `tests/test_fteqw_core_provenance.py`. The corrective workflow still needs to run and the Core Store install must be retested on the target device.
+- The 2026-12-19 target-device log reports `ENGINE_CORE_INSTALL_FAILED engineId=fteqw` twice with `Core manifest has no verified native-library inventory.`. The failure occurs before Core activation and is separate from Quake Enhanced game-data staging.
+- Root cause: `scripts/verify_fteqw_runtime.sh` wrote `nativeLibrariesPackaged=["libftedroid.so"]` but omitted `nativeLibrarySha256`. The Android installer correctly rejects a missing per-library hash inventory.
+- Fixed the normal FTEQW verifier to record the exact library SHA-256 and clear stale hashes on any verification failure.
+- Added a no-rebuild repair packager that restores the existing verified FTEQW Release, re-checks ELF64/AArch64, 16 KB PT_LOAD alignment, dependencies, source archive and support-asset hashes, and emits a strict USTAR archive.
+- First repair workflow [#50480948271](https://github.com/Lacee5210/OAgin/actions/runs/50480948271): restore and all re-verification/package steps passed; the Release update step failed with GitHub `Resource not accessible by integration`. No engine build ran.
+- Changed publication strategy to a **new immutable numeric Core tag**, so Core Store selects the corrected higher build without mutating the old Release. New manifest records `nativeArtifactSourceRunId=49090407738`; package filename/tag use the repair workflow's own run ID. The workflow now runs dedicated regression tests before packaging.
+- The second attempt [#50481321342](https://github.com/Lacee5210/OAgin/actions/runs/50481321342) was triggered before the last script/workflow corrections; it must not be used as evidence of completion. A corrected run is being triggered from the current main branch.
+- Do not mark the Core fixed until the new Release assets and checksum are visible and device installation succeeds.
+- No APK update or engine-native rebuild is required for this Core manifest correction. Quake 1 / Quake Enhanced launch still needs a separate device retest after successful Core installation.
+
 
 ---
 
