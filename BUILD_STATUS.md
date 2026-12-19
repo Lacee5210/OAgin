@@ -1,3 +1,12 @@
+## RELEASE REQUEST — OAgin 0.5.78 stable publication
+
+- The package-only workflow for commit `f48f968060e0fd04b2ad09230e688da10c88195a` completed successfully: source checks, regression suite, ARM64 APK assembly, 13-engine native manifest verification and 16 KB alignment all passed.
+- User explicitly requested publication as the green/latest stable release on 2026-12-19.
+- Trigger a fresh package-only run from `main` to recreate the verified APK and publish GitHub Release `v0.5.78` with `make_latest=true`. No native engine rebuild is required.
+- The Q2REPRO main-menu code change is included. Physical-device gameplay validation is still pending and must not be described as confirmed.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.78 Q2REPRO main-menu startup correction
 
 - Analyzed the target-device `oagin.log`: OAgin detected and staged the Enhanced `baseq2/pak0.pak` (1,709,196,700 bytes), then successfully requested the isolated Q2REPRO Activity. The native screen reaches FS/GLES/AAudio initialization and stops at the console prompt; the Java file log does not report a confirmed native startup result.
