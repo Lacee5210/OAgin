@@ -182,8 +182,8 @@ import re, sys
 
 path = Path(sys.argv[1])
 lines = path.read_bytes().splitlines(keepends=True)
-lines = [line for line in lines if not re.match(rb"^\\s*sys_orientation(?:\\s|$)", line)]
-prefix = b'sys_orientation "landscape" // OAgin Android game and EGL surface stay landscape\\n'
+lines = [line for line in lines if not re.match(rb"^\s*sys_orientation(?:\s|$)", line)]
+prefix = b'sys_orientation "landscape" // OAgin Android game and EGL surface stay landscape\n'
 path.write_bytes(prefix + b"".join(lines))
 PY
 
