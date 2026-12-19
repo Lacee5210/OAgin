@@ -234,3 +234,10 @@ The Quake 4 seven-library APK inventory and BFG three-library installed-Core inv
 These integrity records are optimizations, not authoritative installation metadata. Android may evict the cache at any time; an evicted, malformed or outdated entry simply causes full verification again. A new APK/Core version, changed file size/time, changed provenance hash or changed overlay manifest invalidates the corresponding cache. Cache-directory errors do not bypass verification: OAgin falls back to the full SHA-256 check and can still launch after a successful check.
 
 This is still app-side launch optimization. It does not keep native renderer threads or graphics contexts running between sessions. The native cold start remains covered by the per-engine splash screens and must be measured on the target device.
+
+
+## Quake 4 Core archive format correction — 2026-12-20
+
+The Android installer rejects GNU/PAX extension, link, device and other non-regular/non-directory TAR records by design. A device report for the Quake 4 Core exposed that its earlier release had been created with GNU tar's implicit default format rather than an explicitly verified POSIX USTAR archive. The app's strict extractor remains fail-closed; it is not weakened to accept arbitrary TAR metadata or links.
+
+The Quake 4 release workflow now creates `--format=ustar` archives and validates every raw header. A separate repair workflow republishes the original verified native Core payload as a higher-numbered USTAR-only release. It verifies the original release checksum, seven native-library SHA-256 values, asset inventory and SDL3 Java-source hash; native binaries and provenance are not rebuilt or changed. The 733 MiB support overlay remains included, so this repair addresses installability, not Core size reduction.
