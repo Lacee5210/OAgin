@@ -6,9 +6,9 @@
 - Added a no-rebuild repair packager that restores the existing verified FTEQW Release, re-checks ELF64/AArch64, 16 KB PT_LOAD alignment, dependencies, source archive and support-asset hashes, and emits a strict USTAR archive.
 - First repair workflow [#50480948271](https://github.com/Lacee5210/OAgin/actions/runs/50480948271): restore and all re-verification/package steps passed; the Release update step failed with GitHub `Resource not accessible by integration`. No engine build ran.
 - Changed publication strategy to a **new immutable numeric Core tag**, so Core Store selects the corrected higher build without mutating the old Release. New manifest records `nativeArtifactSourceRunId=49090407738`; package filename/tag use the repair workflow's own run ID. The workflow now runs dedicated regression tests before packaging.
-- The second attempt [#50481321342](https://github.com/Lacee5210/OAgin/actions/runs/50481321342) was triggered before the last script/workflow corrections; it must not be used as evidence of completion. A corrected run is being triggered from the current main branch.
-- Do not mark the Core fixed until the new Release assets and checksum are visible and device installation succeeds.
-- No APK update or engine-native rebuild is required for this Core manifest correction. Quake 1 / Quake Enhanced launch still needs a separate device retest after successful Core installation.
+- The corrected Core publisher is run [#50481472964](https://github.com/Lacee5210/OAgin/actions/runs/50481472964), queued behind the APK package job. The preceding stale workflow was cancelled before it could publish.
+- The separate OAgin 0.5.79 package job [#50481281438](https://github.com/Lacee5210/OAgin/actions/runs/50481281438) is building the APK while restoring the existing engines; it does not compile FTEQW or another native engine.
+- Do not mark the Core fixed until the new Release assets and checksum are visible and device installation succeeds. Quake 1 / Quake Enhanced launch still needs a separate device retest after successful Core installation.
 
 
 ---
