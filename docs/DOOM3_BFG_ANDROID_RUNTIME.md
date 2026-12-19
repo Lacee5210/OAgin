@@ -1,5 +1,16 @@
 # DOOM 3 BFG Edition Android runtime — OAgin integration design
 
+## 2026-12-19 — BFG 0.5.81 native early-init Core built and published
+
+The isolated workflow [#50504228365](https://github.com/Lacee5210/OAgin/actions/runs/50504228365) selected only the `doom3bfg` engine. Its 510-test project regression gate passed (2 skipped); the pinned Q3E source-preparation and source-verifier checks passed; the NDK 28.2.13676358 native build linked all 1101/1101 steps; all three resulting ARM64 libraries passed ELF64/AArch64, dependency closure, defined dynamic-symbol and 16 KB `PT_LOAD` checks.
+
+Published immutable Core: [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365). Archive SHA-256: `3427f5e320ecdd8bcdf4dde4a07f8099dd6059381d3516c6259beb6bcf51fda2`.
+
+This Core moves Q3E stdout/stderr output creation before environment/backtrace/engine loading and checks the `GetIDTechAPI` dynamic symbol and required engine callbacks. It is intended to expose the next native initialization boundary and to turn a missing interface into a controlled initialization error. The latest failing device log used previous Core #50234604313; there is no device test yet for #50504228365. Keep BFG gameplay unverified until the updated Core is installed with OAgin 0.5.81 and the game reaches the renderer/title screen with working audio and input.
+
+Only BFG was rebuilt. Existing FTEQW #49090407738 and every other native engine artifact remain unchanged.
+
+
 ## 2026-12-18 — JNI load fix released; user confirms DOOM 3 BFG works
 
 The isolated BFG-only ARM64 build [#183 / 50234604313](https://github.com/Lacee5210/OAgin/actions/runs/50234604313) completed successfully. Its source verifier explicitly passed `SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6`; the native linker completed all 1101 build steps and the final verifier accepted all three ARM64 libraries, their dependency closure, defined dynamic exports and 16 KB PT_LOAD alignment. The immutable Core was published as [oagin-engine-doom3bfg-50234604313](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50234604313), archive SHA-256 `470df603fb5fc2ec02947f12337270d6a2158204613248bb39bb989fa2ba0def`.
