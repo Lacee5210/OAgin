@@ -2084,6 +2084,8 @@ public class MainActivity extends Activity {
                 com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                OAginLogger.info("BFG_STAGING_COMPLETE", "profileId=" + profileId
+                        + " stagedFiles=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, primaryRelative);
                 java.io.File baseGame = "quake3-team-arena".equals(game.id)
@@ -2408,11 +2410,15 @@ public class MainActivity extends Activity {
                 }
                 EngineLaunchRequest request = new EngineLaunchRequest("doom3bfg", game.id, incoming,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
+                OAginLogger.info("BFG_ADAPTER_HANDOFF_BEGIN", "gameId=" + game.id
+                        + " profileId=" + profileId + " primaryBytes=" + primary.length());
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName
                         + " stagedFiles=" + stageEntries.size());
             } catch (Exception e) {
+                OAginLogger.error("BFG_LAUNCH_EXECUTOR_FAILED", "gameId=" + gameId
+                        + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "BFG game-data staging or Android Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
