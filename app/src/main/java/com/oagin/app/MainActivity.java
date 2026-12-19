@@ -1817,19 +1817,20 @@ public class MainActivity extends Activity {
             }
         }
 
+        final String selectedLaunchGameId = launchGameId;
         toast("Preparing FTEQW game data and active mods…");
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
-                        this, "fteqw", launchGameId, profileId);
+                        this, "fteqw", selectedLaunchGameId, profileId);
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
                 com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
-                OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + launchGameId
+                OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + selectedLaunchGameId
                         + " entries=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File primary = new java.io.File(session, "game-incoming/" + primaryRelative);
                 java.io.File base = null;
@@ -1838,7 +1839,7 @@ public class MainActivity extends Activity {
                 }
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
-                EngineLaunchRequest request = new EngineLaunchRequest("fteqw", launchGameId, session, primary, base,
+                EngineLaunchRequest request = new EngineLaunchRequest("fteqw", selectedLaunchGameId, session, primary, base,
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
@@ -1847,8 +1848,8 @@ public class MainActivity extends Activity {
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
             } catch (Exception e) {
                 OAginLogger.error("FTEQW_LAUNCH_FAILED", "storedGameId=" + gameId
-                        + " launchGameId=" + launchGameId + " profileId=" + profileId, e);
-                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + launchGameId, e);
+                        + " selectedLaunchGameId=" + selectedLaunchGameId + " profileId=" + profileId, e);
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + selectedLaunchGameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try {
