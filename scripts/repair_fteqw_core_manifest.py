@@ -63,7 +63,7 @@ def verify_elf(path: Path, readelf: str) -> None:
         raise SystemExit("FTEQW Core has unapproved native dependencies: " + ", ".join(unknown))
 
 
-def repair_manifest(root: Path, readelf: str) -> dict:
+def repair_manifest(root: Path, readelf: str, source_build_run_id: str) -> dict:
     library = root / NATIVE_REL
     manifest_path = root / MANIFEST_REL
     source = root / SOURCE_REL
@@ -102,7 +102,7 @@ def repair_manifest(root: Path, readelf: str) -> dict:
     metadata["nativeBuildMethod"] = metadata.get("nativeBuildMethod") or "oagin-cmake-ndk-r27"
     metadata["nativeLibrariesPackaged"] = EXPECTED
     metadata["nativeLibrarySha256"] = {"libftedroid.so": sha256(library)}
-    metadata["nativeArtifactSourceRunId"] = args.source_build_run_id
+    metadata["nativeArtifactSourceRunId"] = source_build_run_id
     manifest_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     return metadata
 
@@ -144,7 +144,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.build_number <= 0 or not args.source_build_run_id.isdecimal() or int(args.source_build_run_id) <= 0:
         raise SystemExit("Core build number and source native build run ID must be positive integers.")
-    metadata = repair_manifest(ROOT, args.readelf)
+    metadata = repair_manifest(ROOT, args.readelf, args.source_build_run_id)
     archive, checksum = create_archive(ROOT, args.output_dir, args.build_number)
     print(f"PASS: FTEQW manifest now contains the verified SHA-256 for libftedroid.so ({metadata['nativeLibrarySha256']['libftedroid.so']}).")
     print(f"PASS: created {archive} ({archive.stat().st_size} bytes) and {checksum}.")
