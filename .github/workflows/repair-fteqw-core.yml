@@ -33,6 +33,13 @@ jobs:
           lfs: true
           fetch-depth: 1
 
+      - name: Run FTEQW Core provenance regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/repair_fteqw_core_manifest.py tests/test_fteqw_core_provenance.py
+          python3 -m unittest discover -s tests -p test_fteqw_core_provenance.py -v
+
       - name: Validate existing native build identifier
         env:
           BUILD_RUN_ID: ${{ inputs.build_run_id || '49090407738' }}
