@@ -153,7 +153,6 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
                 "native16kAligned": True,
                 "nativeLibrariesExpected": ["libftedroid.so"],
                 "nativeLibrariesPackaged": ["libftedroid.so"],
-                "nativeLibrarySha256": {"libftedroid.so": "a" * 64},
             }
             native_manifest.write_text(json.dumps(native), encoding="utf-8")
             result = subprocess.run(
@@ -170,7 +169,9 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
 
         self.assertEqual(merged["engineAssetSha256"], import_manifest["engineAssetSha256"])
         self.assertEqual(merged["engineAssets"], import_manifest["engineAssets"])
-        self.assertEqual(merged["nativeLibrarySha256"], native["nativeLibrarySha256"])
+        # The original immutable FTEQW Core predates per-library hashes.
+        # The later package attestation step fills this exact-byte inventory.
+        self.assertNotIn("nativeLibrarySha256", merged)
         self.assertTrue(merged["nativeBuildCompleted"])
         self.assertTrue(merged["native16kAligned"])
         self.assertEqual(merged["nativeBuildAbi"], "arm64-v8a")
