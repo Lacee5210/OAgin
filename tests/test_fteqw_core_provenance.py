@@ -27,7 +27,7 @@ class FteqwCoreProvenanceTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("download_engine_release_artifact.py fteqw", workflow)
         self.assertIn("repair_fteqw_core_manifest.py", workflow)
-        self.assertIn("oagin-engine-fteqw-${{ inputs.build_run_id }}", workflow)
+        self.assertIn("oagin-engine-fteqw-${{ inputs.build_run_id || '49090407738' }}", workflow)
         self.assertIn("overwrite_files: true", workflow)
         self.assertNotIn("build_fteqw_native.sh", workflow)
         self.assertNotIn("build_one_android_arm64.sh", workflow)
