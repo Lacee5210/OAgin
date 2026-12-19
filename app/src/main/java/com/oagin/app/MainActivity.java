@@ -1721,7 +1721,22 @@ public class MainActivity extends Activity {
             return;
         }
 
-        GameDetectionResult detection = detectionResults.get(game.id);
+        // Old profiles may still store gameId=quake1 even when the scanned installation
+        // is the KEX rerelease. Prefer the explicit Enhanced data match and preserve the
+        // classic route only when no rerelease marker/KPF was found.
+        String launchGameId = gameId;
+        GameDetectionResult detection = detectionResults.get(gameId);
+        boolean upgradedToEnhanced = false;
+        if ("quake1".equals(gameId)) {
+            GameDetectionResult enhanced = detectionResults.get("quake1-enhanced");
+            if (enhanced != null && enhanced.isDetected() && !enhanced.matchedFiles.isEmpty()) {
+                launchGameId = "quake1-enhanced";
+                detection = enhanced;
+                upgradedToEnhanced = true;
+                OAginLogger.info("FTEQW_PROFILE_AUTO_UPGRADED",
+                        "storedGameId=quake1 launchGameId=quake1-enhanced reason=KEX-rerelease-data-detected");
+            }
+        }
         if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
             toast("No unambiguous FTEQW game-data signature was detected. Import the complete game folder and scan again.");
             return;
@@ -1733,7 +1748,7 @@ public class MainActivity extends Activity {
         }
 
         FteqwLaunchPlan plan;
-        try { plan = FteqwLaunchPlan.forGame(game.id); }
+        try { plan = FteqwLaunchPlan.forGame(launchGameId); }
         catch (IOException e) { toast("FTEQW does not support this game: " + safeError(e.getMessage())); return; }
         String primaryRelative = plan.primaryPackageRelativePath;
         String sourcePath = normalizeGamePath(gameSource.relativePath, gameSource.name);
@@ -1763,11 +1778,15 @@ public class MainActivity extends Activity {
         }
         for (String rootFile : plan.additionalRootFiles) {
             if (!stagedRelativePaths.contains("game-incoming/" + rootFile)) {
-                toast("The selected game is missing a required FTEQW basedir file: " + rootFile);
+                toast("Quake Enhanced requires the complete rerelease folder, including its basedir file: " + rootFile);
+                OAginLogger.warn("FTEQW_ENHANCED_BASEDIR_FILE_MISSING",
+                        "launchGameId=" + launchGameId + " expected=" + rootFile + " sourceRoot=" + sourcePrefix);
                 return;
             }
         }
-        OAginLogger.info("FTEQW_LAUNCH_PREFLIGHT", "gameId=" + game.id
+        OAginLogger.info("FTEQW_LAUNCH_PREFLIGHT", "gameId=" + launchGameId
+                + " selectedProfileGameId=" + gameId
+                + " autoEnhanced=" + upgradedToEnhanced
                 + " primary=" + primaryRelative
                 + " sourceRoot=" + sourcePrefix
                 + " stagedFiles=" + stageEntries.size()
@@ -1804,12 +1823,14 @@ public class MainActivity extends Activity {
             String failure = null;
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
-                        this, "fteqw", game.id, profileId);
+                        this, "fteqw", launchGameId, profileId);
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
                 com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + launchGameId
+                        + " entries=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File primary = new java.io.File(session, "game-incoming/" + primaryRelative);
                 java.io.File base = null;
                 if (plan.requiresBaseGame) {
@@ -1817,16 +1838,17 @@ public class MainActivity extends Activity {
                 }
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
-                EngineLaunchRequest request = new EngineLaunchRequest("fteqw", game.id, session, primary, base,
+                EngineLaunchRequest request = new EngineLaunchRequest("fteqw", launchGameId, session, primary, base,
                         stagedMods, profile.optString("name", "Default"));
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
-                // Incoming copies are temporary; the persistent fteqw-data directory retains the imported game files.
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                 com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
             } catch (Exception e) {
-                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
+                OAginLogger.error("FTEQW_LAUNCH_FAILED", "storedGameId=" + gameId
+                        + " launchGameId=" + launchGameId + " profileId=" + profileId, e);
+                Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + launchGameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
                     try {
