@@ -1,3 +1,14 @@
+## IN PROGRESS — OAgin 0.5.78 Q2REPRO main-menu startup correction
+
+- Analyzed the target-device `oagin.log`: OAgin detected and staged the Enhanced `baseq2/pak0.pak` (1,709,196,700 bytes), then successfully requested the isolated Q2REPRO Activity. The native screen reaches FS/GLES/AAudio initialization and stops at the console prompt; the Java file log does not report a confirmed native startup result.
+- Reviewed the repository's Q2REPRO Activity and the pinned upstream UI source. Q2REPRO initializes `ui_open=0`, so its default-menu route is disabled; the built-in menu script defines `main`, and the engine registers the `pushmenu` command.
+- Appended `+pushmenu main` after the Q2REPRO startup cvars and added a regression assertion that the command is passed in the expected order. Added the Android log marker `startupMenu=main`.
+- Bumped the APK to versionName `0.5.78` / versionCode `86`; updated the version regression expectations and added `docs/VALIDATION_0.5.78.md` plus release notes.
+- This is an application/Java host change only. Reuse Q2REPRO Core build `50375427361` and all existing engine artifacts. The build matrix remains `engine=package`; no native engine build is to be started.
+- Package-only regression, Gradle compilation, APK assembly and native inventory/16 KB verification are pending. The target-device retest is also pending; do not mark the Core playable or the APK as a stable latest release until those checks pass.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.76 app update for Yamagi Core
 
 - Bumped the application to `versionCode 84` / `versionName 0.5.76` so the APK can contain the new Yamagi Core-only loader; the previously published stable APK remains 0.5.75 until this package is fully verified and released.

@@ -129,3 +129,15 @@ The target-device screenshot showed the Q2REPRO Core installed and verified and 
 The dispatcher now routes Q2REPRO to `launchQ2ReproProfile(game.id, profileId)`, the same fail-closed staging/launch path already used by the MODS profile button. That path validates the Enhanced profile and installed Core, confirms the indexed source is `baseq2/pak0.pak`, stages only that file into the app-private `game-incoming/baseq2/` directory, then hands off to the isolated `:q2repro` SDL3 Activity. Classic Yamagi and its separate three-PAK profile are unchanged.
 
 A regression test asserts that the game-details PLAY dispatcher contains this Q2REPRO branch before the generic Core Host fallback and that the branch targets the existing single-PAK launcher. App version is bumped to 0.5.77 / versionCode 85. This is an application-only correction: the already published Q2REPRO Core is reused and no native engine is rebuilt. Native gameplay still requires a successful launch test on the target device.
+
+## 2026-12-19 — Q2REPRO built-in main menu startup
+
+The uploaded target-device log confirms that OAgin finds the user's Enhanced `baseq2/pak0.pak`, stages the single 1,709,196,700-byte file into the private profile, and requests the isolated `:q2repro` Activity. The accompanying native startup screen reaches filesystem, GLES and AAudio initialization but remains at the console prompt.
+
+The pinned Q2REPRO UI initializes with `ui_open=0`; its default-menu path therefore does not automatically open the main menu. The upstream UI registers the `pushmenu` command, and its built-in menu script defines the `main` menu. The Android Activity now appends `+pushmenu main` after the startup cvar arguments so the main menu is explicitly opened after client initialization.
+
+The `default.cfg` warnings for unrecognized controller names are separate input-mapping warnings and are not treated as the cause of the console-only startup. They remain a follow-up controller-configuration task.
+
+This is an Android host/application-only correction. It reuses Q2REPRO Core build `50375427361`; no Q2REPRO native library, Yamagi Core, or other engine is rebuilt. The new APK is version 0.5.78 / versionCode 86. Main-menu visibility, starting a single-player game, rendering, sound, touch input and lifecycle behavior still require confirmation on the target device.
+
+Upstream references: [Q2REPRO UI implementation](https://github.com/Paril/q2repro/blob/rerelease-game/src/client/ui/ui.c) and [Q2REPRO built-in menu script](https://github.com/Paril/q2repro/blob/rerelease-game/src/client/ui/q2pro.menu).

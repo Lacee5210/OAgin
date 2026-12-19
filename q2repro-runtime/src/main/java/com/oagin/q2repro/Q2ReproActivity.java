@@ -76,13 +76,14 @@ public final class Q2ReproActivity extends SDLActivity {
 
             Log.i(TAG, "Q2REPRO launch args ready; basedir=" + data.getAbsolutePath()
                     + " homedir=" + user.getAbsolutePath() + " gameLibrary="
-                    + engineCore.gameLibrary.getAbsolutePath());
+                    + engineCore.gameLibrary.getAbsolutePath() + " startupMenu=main");
             return new String[]{
                     "+set", "basedir", data.getAbsolutePath(),
                     "+set", "homedir", user.getAbsolutePath(),
                     "+set", "com_rerelease", "1",
                     "+set", "vid_fullscreen", "1",
-                    "+set", "vid_hwgamma", "0"
+                    "+set", "vid_hwgamma", "0",
+                    "+pushmenu", "main"
             };
         } catch (IOException failure) {
             Log.e(TAG, "Q2REPRO private game-data staging validation failed.", failure);

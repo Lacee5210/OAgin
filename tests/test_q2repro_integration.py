@@ -365,6 +365,14 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn('"pak1.pak"', yamagi_spec)
         self.assertIn('"pak2.pak"', yamagi_spec)
 
+    def test_q2repro_activity_opens_builtin_main_menu_after_startup_settings(self):
+        activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
+        self.assertIn('"+pushmenu", "main"', activity)
+        self.assertLess(
+            activity.index('"vid_hwgamma", "0"'),
+            activity.index('"+pushmenu", "main"'),
+        )
+
     def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
         verifier = self.read("tools/verify_q2repro_native.py")
         self.assertIn("ELF64", verifier)
