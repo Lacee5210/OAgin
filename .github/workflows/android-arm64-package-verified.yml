@@ -742,6 +742,21 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
 
+      # Publish this app-only candidate as a prerelease after full APK verification.
+      # It must never replace the stable latest release before physical-device testing.
+      - name: Publish OAgin 0.5.83 startup-cache candidate
+        if: github.ref == 'refs/heads/feature/launch-data-cache-loading-ui' && steps.release_asset.outputs.version_name == '0.5.83'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-0.5.83-startup-cache-${GITHUB_RUN_ID}" \
+            --name "OAgin 0.5.83 startup cache + loading UI candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
       # GitHub Release is the authoritative APK distribution location. The optional
       # Actions ZIP artifact upload is omitted to avoid another downloaded action.
       # The dedicated 0.5.71 release branch is allowed only on its explicit one-time

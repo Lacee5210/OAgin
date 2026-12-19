@@ -52,6 +52,16 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
             workflow.index("name: Restore checked-out OpenArena support metadata after native artifact extraction"),
         )
 
+    def test_startup_cache_branch_publishes_only_a_non_latest_prerelease(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        candidate = workflow.split(
+            "name: Publish OAgin 0.5.83 startup-cache candidate", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("feature/launch-data-cache-loading-ui", candidate)
+        self.assertIn("steps.release_asset.outputs.version_name == '0.5.83'", candidate)
+        self.assertIn("--prerelease --no-make-latest", candidate)
+        self.assertNotIn("--make-latest", candidate)
+
     def test_android_packaging_sdk_resolver_checks_configured_and_system_roots(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         sdk_step = workflow.split(
