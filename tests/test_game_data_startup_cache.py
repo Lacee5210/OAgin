@@ -31,6 +31,8 @@ class GameDataStartupCacheTests(unittest.TestCase):
         self.assertIn('".."', normalize)
         self.assertIn("FileStager.stageEntries(", cache)
         self.assertIn("source.relativePath, source.entry.uri, false", cache)
+        self.assertIn("writeSynced(temporaryManifest, manifest.toString())", cache)
+        self.assertNotIn("manifest.toString(2)", cache)
 
     def test_cache_refresh_is_transactional_and_restores_the_previous_profile_on_failure(self):
         cache = self.read("app/src/main/java/com/oagin/app/storage/PersistentGameDataCache.java")

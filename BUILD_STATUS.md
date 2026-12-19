@@ -858,3 +858,9 @@ The Quake 4 seven-library APK inventory and BFG three-library installed-Core inv
 These integrity records are optimizations, not authoritative installation metadata. Android may evict the cache at any time; an evicted, malformed or outdated entry simply causes full verification again. A new APK/Core version, changed file size/time, changed provenance hash or changed overlay manifest invalidates the corresponding cache. Cache-directory errors do not bypass verification: OAgin falls back to the full SHA-256 check and can still launch after a successful check.
 
 This is still app-side launch optimization. It does not keep native renderer threads or graphics contexts running between sessions. The native cold start remains covered by the per-engine splash screens and must be measured on the target device.
+
+## 2026-12-19 — OAgin 0.5.83 Java compilation correction
+
+The first PR validation run completed the full Python regression suite successfully. The Android Java compilation then identified a checked JSONException from JSONObject.toString(int) in the persistent cache manifest writer. Both cache-manifest serialization sites now use JSONObject.toString(), which does not declare that checked exception. A source regression assertion prevents the checked-exception variant from being reintroduced.
+
+The failed compile was app-side Java only. No engine builder was invoked; the package-only matrix remains selected. The corrected PR revision is being revalidated by a fresh Python/JVM/Gradle/package run. No APK or device test is claimed from the failed attempt.

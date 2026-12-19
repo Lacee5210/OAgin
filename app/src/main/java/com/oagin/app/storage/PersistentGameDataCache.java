@@ -136,7 +136,7 @@ public final class PersistentGameDataCache {
 
             boolean stagedCacheable = cacheable && sourceSizesMatch(sources, staged);
             JSONObject manifest = createManifest(engineId, fingerprint, stagedCacheable, sources, staged);
-            writeSynced(temporaryManifest, manifest.toString(2));
+            writeSynced(temporaryManifest, manifest.toString());
 
             if (target.exists()) {
                 if (!target.renameTo(backup)) throw new IOException("Could not preserve the previous game-data cache before refresh.");
@@ -240,7 +240,7 @@ public final class PersistentGameDataCache {
             manifest.put("validators", validators);
             File temporary = new File(session, MANIFEST_NAME + ".tmp-" + UUID.randomUUID());
             try {
-                writeSynced(temporary, manifest.toString(2));
+                writeSynced(temporary, manifest.toString());
                 if (!temporary.renameTo(manifestFile)) throw new IOException("Could not atomically update game-data validation metadata.");
             } finally {
                 deleteTree(temporary);
