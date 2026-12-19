@@ -76,5 +76,5 @@ jobs:
           overwrite_files: true
           fail_on_unmatched_files: true
           files: |
-            dist/fteqw-core/OAgin-ARM64-fteqw-${{ inputs.build_run_id || '49090407738' }}.tar.gz
-            dist/fteqw-core/OAgin-ARM64-fteqw-${{ inputs.build_run_id || '49090407738' }}.tar.gz.sha256
+            dist/fteqw-core/OAgin-ARM64-fteqw-${{ github.run_id }}.tar.gz
+            dist/fteqw-core/OAgin-ARM64-fteqw-${{ github.run_id }}.tar.gz.sha256
