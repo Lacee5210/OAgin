@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**Current OAgin update:** 0.5.79 (Quake Enhanced / FTEQW data staging)  
+**Current OAgin update:** 0.5.80 (FTEQW pre-JNI input guard and Enhanced profile routing)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -81,6 +81,16 @@ The FTEQW Activity runs in the separate `:fteqw` Android process, so its Java/JN
 The Activity records process creation, launch Intent/game ID, the extracted APK native-library path and presence, `System.loadLibrary` start/completion, native `startup()` begin/result, native-ready state, surface create/change/destroy and pause/resume/destroy lifecycle. Startup exceptions, JNI linkage errors and native error callbacks are appended to `OAgin/Logs/oagin.log` (or its app-private fallback). This lets the next supplied OAgin log identify whether launch stops before the Activity, at library loading, during native initialization, or after surface creation. Native fatal signals can still require Android Logcat because a killed process cannot flush a Java-side file log.
 
 The target-device log uploaded on 2026-12-19 shows Core build `50481472964` installed successfully, followed by FTEQW Activity hand-offs. The installed app reports `0.5.78-debug`; it predates the `0.5.79` Quake Enhanced profile and the new FTEQW file-log bridge. The 0.5.79 package workflow is therefore required before the new diagnostics can be used on-device. No native engine rebuild is required.
+
+## 0.5.80 — prevent touch-control JNI calls before FTEQW native startup
+
+The 2026-12-19 HONOR CRT-NX1 / Android 15 log identifies the exact crash: `FTENativeActivity.onCreate()` calls `touchControls.setGameplayMode(false)` before `System.loadLibrary("ftedroid")`. The control view's reset path invokes `InputSink.movement(0, 0)`, which called the native `axis(int,int,float)` method before JNI registration. Android throws `UnsatisfiedLinkError: No implementation found`, terminating the isolated `:fteqw` process and returning the user to OAgin.
+
+OAgin 0.5.80 guards all touch key/mouse/movement sinks and Activity key/pointer dispatch until `nativeStarted && !nativeShutdown`. Surface lifecycle calls already had the same startup guard. This is an APK-owned Java lifecycle fix; the existing verified `libftedroid.so` remains unchanged and is not rebuilt.
+
+The same uploaded log shows that the user's saved profile still selected `gameId=quake1`, staging `id1/pak0.pak` without `QuakeEX.kpf`. The launcher now upgrades that legacy profile to `quake1-enhanced` only when the scan actually detects the KEX rerelease layout or its matching KPF. It then requires and stages the KPF; classic Quake remains unchanged when no rerelease indicator exists.
+
+Regression coverage checks both the pre-JNI HUD reset guard and conditional profile upgrade. A physical-device retest with OAgin 0.5.80 is still required; do not mark Quake Enhanced playable until native startup and rendering pass.
 
 ## Android 10 smoke test gate
 
