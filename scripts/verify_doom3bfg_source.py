@@ -37,6 +37,8 @@ def main() -> int:
     sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
     q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
     q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
+    q3e_android_inc = (source / "Q3E/src/main/jni/common/q3e/q3e_android.inc").read_text(encoding="utf-8")
+    bfg_android_api = (source / "doom3/neo/sys/android/sys_android.cpp").read_text(encoding="utf-8")
     q3e_misc_c = (source / "Q3E/src/main/jni/q3e/q3emisc.c").read_text(encoding="utf-8")
     q3e_misc_h = (source / "Q3E/src/main/jni/q3e/q3emisc.h").read_text(encoding="utf-8")
     for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
@@ -105,6 +107,13 @@ def main() -> int:
     if 'Q3E_RedirectOutput();' in init_body:
         raise SystemExit("ERROR: Q3E still redirects output only after dlopen/SDL initialization.")
 
+    if "#define Q3E_MOUSEEVENT_CALLBACK NULL" not in q3e_android_inc:
+        raise SystemExit("ERROR: pinned Android Q3E build no longer declares mouseEvent optional by default.")
+    if "ptr->mouseEvent = Q3E_MOUSEEVENT_CALLBACK;" not in bfg_android_api:
+        raise SystemExit("ERROR: pinned BFG Android interface no longer uses the optional mouse-event callback macro.")
+    if q3e_jni.count("onMouseEvent") != 2:
+        raise SystemExit("ERROR: pinned Q3E JNI bridge now uses onMouseEvent; re-review its optional-call safety.")
+
     load_body = q3e_jni.split("static int loadLib", 1)[1].split("void initAudio", 1)[0]
     for marker in (
         "symbolError = dlerror();",
@@ -112,6 +121,7 @@ def main() -> int:
         "OAGIN_BFG_GETIDTECHAPI_BEGIN",
         "OAGIN_BFG_GETIDTECHAPI_COMPLETE",
         "OAGIN_BFG_INTERFACE_INVALID",
+        "OAGIN_BFG_OPTIONAL_MOUSE_EVENT",
         "!d3interface.main",
         "!d3interface.setCallbacks",
         "!d3interface.setInitialContext",
@@ -123,10 +133,12 @@ def main() -> int:
         "!d3interface.keyEvent",
         "!d3interface.analogEvent",
         "!d3interface.motionEvent",
-        "!d3interface.mouseEvent",
     ):
         if marker not in load_body:
             raise SystemExit(f"ERROR: Q3E dynamic engine interface guard is missing: {marker}")
+
+    if "!d3interface.mouseEvent" in load_body:
+        raise SystemExit("ERROR: optional Q3E mouseEvent must not be part of the required callback guard.")
 
     if "Java_com_oagin_doom3bfg_runtime_Q3EJNI_init" not in q3e_jni:
         raise SystemExit("ERROR: Q3E JNI init export has not been relocated to the OAgin namespace.")
@@ -188,6 +200,7 @@ def main() -> int:
         "Q3E stdout/stderr redirect to the private BFG base directory before Q3E_InitEnvKey, backtrace setup, dlopen and SDL initialization",
         "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
         "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
+        "Treat Q3E mouseEvent as optional because the pinned Android source maps it to NULL unless Q3E_USING_MOUSEEVENT is enabled; log availability without rejecting the interface",
     }
     if not required_source_patches.issubset(source_patches):
         raise SystemExit("ERROR: BFG native startup diagnostics/loader guards are not attested in the source manifest.")
@@ -213,7 +226,8 @@ def main() -> int:
     print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
     print("PASS: SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6.")
     print("PASS: BFG stdout/stderr are redirected before backtrace setup and engine dlopen.")
-    print("PASS: Q3E checks GetIDTechAPI and the required engine interface callbacks before use.")
+    print("PASS: Q3E checks GetIDTechAPI and all mandatory engine callbacks before use.")
+    print("PASS: the pinned Android mouseEvent callback is optional and its absence does not reject the interface.")
     print("PASS: BFG runtime manifest attests the early native diagnostic and loader guards.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")

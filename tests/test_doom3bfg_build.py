@@ -68,6 +68,18 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn("!d3interface.setInitialContext", verifier)
         self.assertIn("!d3interface.requestThreadQuit", verifier)
 
+    def test_q3e_mouse_event_callback_is_optional_for_the_pinned_android_target(self):
+        prepare = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        self.assertIn("OAGIN_BFG_OPTIONAL_MOUSE_EVENT", prepare)
+        self.assertNotIn("!d3interface.mouseEvent", prepare)
+        self.assertIn("Q3E_MOUSEEVENT_CALLBACK NULL", verifier)
+        self.assertIn("ptr->mouseEvent = Q3E_MOUSEEVENT_CALLBACK;", verifier)
+        self.assertIn('q3e_jni.count("onMouseEvent") != 2', verifier)
+        self.assertNotIn('"!d3interface.mouseEvent"', verifier)
+        self.assertIn("Treat Q3E mouseEvent as optional", prepare)
+        self.assertIn("Treat Q3E mouseEvent as optional", verifier)
+
     def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
         prep = self.read("scripts/prepare_doom3bfg_source.py")
         source_verifier = self.read("scripts/verify_doom3bfg_source.py")

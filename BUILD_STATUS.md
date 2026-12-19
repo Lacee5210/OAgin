@@ -815,3 +815,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Two older tests failed only because they pinned `versionName 0.5.76` and `versionCode 84`: `test_public_oagin_storage.py` and `test_quake4_integration.py`. The app version was intentionally bumped to 0.5.77 / 85 because 0.5.76 is already the stable public release.
 - Updated both test expectations to 0.5.77 / 85. No production source, Q2REPRO launch routing, engine source or native artifact changed in this correction.
 - The package workflow stopped before restoring native engine artifacts, before Gradle APK assembly and before publishing. Rerun the app-only `engine=package` workflow; no engine rebuild is required.
+
+
+## 2026-12-19 — Quake framebuffer rotation and DOOM 3 BFG interface guard
+
+- The latest screenshot still shows the FTEQW scene and menu rotated inside a landscape Android surface. Upstream FTEQW defines gl_screenangle as a renderer-level framebuffer rotation; it is separate from sys_orientation and Android Activity orientation. OAgin's generated FTE manifest now passes -set gl_screenangle 0 on every launch, while retaining the existing landscape lock.
+- This is an app-side manifest correction. Reuse FTEQW native Core #49090407738 unchanged; no FTEQW rebuild is selected.
+- The 20:15 device log for DOOM 3 BFG reaches GetIDTechAPI and then rejects the interface. In the pinned Q3E Android source, Q3E_MOUSEEVENT_CALLBACK deliberately expands to NULL unless Q3E_USING_MOUSEEVENT is enabled. The native JNI bridge only assigns onMouseEvent and does not call it. The previous OAgin guard incorrectly treated mouseEvent as mandatory.
+- Source preparation now accepts a missing optional mouse callback, logs its availability, and continues validating every mandatory callback. The source verifier checks the pinned upstream macro, interface assignment and absence of JNI call sites. BFG alone is selected for the next native Core build; no other engine artifact is rebuilt.
+- The provided device log does not include a new Quake launch after the 0.5.81 orientation patch, so the gl_screenangle correction still requires a physical-device retest. CI source/build success will not be recorded as gameplay verification.

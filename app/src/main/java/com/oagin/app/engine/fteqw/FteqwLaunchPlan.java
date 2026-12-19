@@ -152,6 +152,7 @@ public final class FteqwLaunchPlan {
         for (String directory : baseGameDirectories) out.append("basegame ").append(directory).append('\n');
         out.append("disablehomedir 1\n");
         out.append("-set vid_fullscreen 1\n");
+        out.append("-set gl_screenangle 0\n");
         return out.toString();
     }
 

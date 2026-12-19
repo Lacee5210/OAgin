@@ -294,3 +294,10 @@ The first phase is intentionally fail-closed. It adds discovery, secure download
 The migration must proceed one engine at a time, starting with a known-good device baseline such as GZDoom. DOOM 3 BFG, Quake 4, OpenJK and every other runtime retain their current APK path until their own Core adapters pass. This prevents a single failed Core update from breaking the other engines.
 
 For a new engine to be added without an OAgin APK update, it must implement a stable, versioned OAgin Core Host ABI already supported by the installed app. Engines requiring a new Java Activity, Android manifest declaration, permission or unsupported host ABI still need an app update until that generic host layer is complete. See [docs/ENGINE_CORES.md](docs/ENGINE_CORES.md).
+
+
+## 2026-12-19 — follow-up: renderer angle and BFG callback validation
+
+- Quake: FTEQW's upstream gl_screenangle controls the renderer framebuffer orientation independently of Android Activity orientation. Add -set gl_screenangle 0 to the freshly generated FTE manifest so previously retained FTE configuration cannot leave the renderer at a 90-degree angle. The already verified FTEQW Core remains #49090407738 and is not rebuilt.
+- DOOM 3 BFG: the pinned Q3E Android source defines Q3E_MOUSEEVENT_CALLBACK as NULL when Q3E_USING_MOUSEEVENT is disabled. The Q3E JNI bridge does not invoke its onMouseEvent pointer; it only stores the value from the interface table. OAgin's callback guard now treats that one entry as optional and continues requiring the other engine callbacks. Availability is written to native stdout and Android logcat for the next device diagnostic.
+- The BFG-only build selector is set to doom3bfg; Quake, FTEQW, Doom 3 and every other Core are excluded. Both fixes are covered by source-contract regression tests. Physical-device verification remains pending.
