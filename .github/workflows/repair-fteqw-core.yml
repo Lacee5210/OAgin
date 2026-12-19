@@ -61,16 +61,16 @@ jobs:
             --readelf "$READELF" \
             --output-dir dist/fteqw-core
 
-      - name: Replace the defective Core assets under the same immutable build tag
+      - name: Publish corrected Core under a new immutable build tag
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          tag_name: oagin-engine-fteqw-${{ inputs.build_run_id || '49090407738' }}
-          name: OAgin native engine fteqw (run ${{ inputs.build_run_id || '49090407738' }})
+          tag_name: oagin-engine-fteqw-${{ github.run_id }}
+          name: OAgin native engine fteqw (repair package ${{ github.run_id }})
           body: |
-            Corrected FTEQW Core package for the already successful native build #${{ inputs.build_run_id || '49090407738' }}.
-            The previous package omitted the nativeLibrarySha256 map. This replacement re-verifies the existing ARM64 ELF, 16 KB PT_LOAD alignment, source/support-asset provenance and writes the missing SHA-256 inventory.
-            No native engine was rebuilt. The engine binary is byte-for-byte reused from the original verified build.
+            Corrected FTEQW Core package #${{ github.run_id }}, reusing original successful native build #${{ inputs.build_run_id || '49090407738' }}.
+            The previous package omitted the nativeLibrarySha256 map. This immutable release re-verifies the existing ARM64 ELF, 16 KB PT_LOAD alignment, source/support-asset provenance and records the missing SHA-256 inventory.
+            No native engine was rebuilt. The engine binary is byte-for-byte reused from original build #${{ inputs.build_run_id || '49090407738' }}.
           prerelease: true
           make_latest: false
           overwrite_files: true
