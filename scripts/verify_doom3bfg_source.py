@@ -37,6 +37,8 @@ def main() -> int:
     sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
     q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
     q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
+    q3e_misc_c = (source / "Q3E/src/main/jni/q3e/q3emisc.c").read_text(encoding="utf-8")
+    q3e_misc_h = (source / "Q3E/src/main/jni/q3e/q3emisc.h").read_text(encoding="utf-8")
     for marker in ('set(SDL_SHARED OFF CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC ON CACHE BOOL "OAgin BFG uses static SDL2" FORCE)',
                    'set(SDL_STATIC_PIC ON CACHE BOOL "OAgin BFG static SDL2 must be PIC" FORCE)'):
@@ -79,6 +81,43 @@ def main() -> int:
         raise SystemExit("ERROR: Q3E backtrace helper is not configured as a static dependency.")
     if 'add_library(RBDoom3BFG${RBDOOM3BFG_BACKEND} SHARED ${RBDOOM3_SOURCES})' not in engine:
         raise SystemExit("ERROR: upstream Android shared engine target is missing.")
+
+    if "int Q3E_RedirectOutputAt(const char *directory);" not in q3e_misc_h:
+        raise SystemExit("ERROR: Q3E has no absolute-path stdout/stderr redirect declaration.")
+    if "int Q3E_RedirectOutputAt(const char *directory)" not in q3e_misc_c:
+        raise SystemExit("ERROR: Q3E has no absolute-path stdout/stderr redirect implementation.")
+    if 'freopen(stdoutPath, "w", stdout)' not in q3e_misc_c or 'freopen(stderrPath, "w", stderr)' not in q3e_misc_c:
+        raise SystemExit("ERROR: early BFG output redirection does not open both native streams.")
+
+    init_body = q3e_jni.split(
+        "JNIEXPORT jboolean JNICALL Java_com_n0n3m4_q3e_Q3EJNI_init", 1
+    )[1]
+    early_redirect = init_body.find("Q3E_RedirectOutputAt(game_data_dir)")
+    env_init = init_body.find("Q3E_InitEnvKey()")
+    backtrace_init = init_body.find("setup_backtrace()")
+    load_library = init_body.find("int res = loadLib(engineLibPath)")
+    if min(early_redirect, env_init, backtrace_init, load_library) < 0:
+        raise SystemExit("ERROR: Q3E native startup phases are missing an early-output diagnostic boundary.")
+    if not (early_redirect < env_init < backtrace_init < load_library):
+        raise SystemExit("ERROR: native output must be redirected before Q3E env, backtrace and dlopen setup.")
+    if "OAGIN_BFG_INIT_PHASE=EARLY_OUTPUT_REDIRECT" not in init_body:
+        raise SystemExit("ERROR: Q3E does not emit its earliest native initialization phase marker.")
+    if 'Q3E_RedirectOutput();' in init_body:
+        raise SystemExit("ERROR: Q3E still redirects output only after dlopen/SDL initialization.")
+
+    load_body = q3e_jni.split("static int loadLib", 1)[1].split("void initAudio", 1)[0]
+    for marker in (
+        "symbolError = dlerror();",
+        "if (symbolError || !GetIDTechAPI)",
+        "OAGIN_BFG_GETIDTECHAPI_BEGIN",
+        "OAGIN_BFG_GETIDTECHAPI_COMPLETE",
+        "OAGIN_BFG_INTERFACE_INVALID",
+        "!d3interface.main",
+        "!d3interface.setInitialContext",
+        "!d3interface.setGLContext",
+    ):
+        if marker not in load_body:
+            raise SystemExit(f"ERROR: Q3E dynamic engine interface guard is missing: {marker}")
 
     if "Java_com_oagin_doom3bfg_runtime_Q3EJNI_init" not in q3e_jni:
         raise SystemExit("ERROR: Q3E JNI init export has not been relocated to the OAgin namespace.")
@@ -156,6 +195,8 @@ def main() -> int:
     print("PASS: static OpenAL/Oboe/Q3E-backtrace dependencies and Android GLES-only selection are present.")
     print("PASS: Q3E JNI exports use the OAgin-owned package namespace.")
     print("PASS: SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6.")
+    print("PASS: BFG stdout/stderr are redirected before backtrace setup and engine dlopen.")
+    print("PASS: Q3E checks GetIDTechAPI and the required engine interface callbacks before use.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")
     return 0
