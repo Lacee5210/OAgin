@@ -76,7 +76,9 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn("Q3E_MOUSEEVENT_CALLBACK NULL", verifier)
         self.assertIn("ptr->mouseEvent = Q3E_MOUSEEVENT_CALLBACK;", verifier)
         self.assertIn('q3e_jni.count("onMouseEvent") != 2', verifier)
-        self.assertNotIn('"!d3interface.mouseEvent"', verifier)
+        required_guard = verifier.split("for marker in (", 1)[1].split("):", 1)[0]
+        self.assertNotIn("!d3interface.mouseEvent", required_guard)
+        self.assertIn('if "!d3interface.mouseEvent" in load_body:', verifier)
         self.assertIn("Treat Q3E mouseEvent as optional", prepare)
         self.assertIn("Treat Q3E mouseEvent as optional", verifier)
 

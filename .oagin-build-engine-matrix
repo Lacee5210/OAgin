@@ -1,3 +1,3 @@
 engine=doom3bfg
-reason=optional-q3e-mouse-event-callback-and-fteqw-render-angle-fix
-revision=49
+reason=retry-bfg-after-optional-mouse-callback-regression-test-correction
+revision=50

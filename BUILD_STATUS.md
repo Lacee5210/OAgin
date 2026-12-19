@@ -824,3 +824,10 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The 20:15 device log for DOOM 3 BFG reaches GetIDTechAPI and then rejects the interface. In the pinned Q3E Android source, Q3E_MOUSEEVENT_CALLBACK deliberately expands to NULL unless Q3E_USING_MOUSEEVENT is enabled. The native JNI bridge only assigns onMouseEvent and does not call it. The previous OAgin guard incorrectly treated mouseEvent as mandatory.
 - Source preparation now accepts a missing optional mouse callback, logs its availability, and continues validating every mandatory callback. The source verifier checks the pinned upstream macro, interface assignment and absence of JNI call sites. BFG alone is selected for the next native Core build; no other engine artifact is rebuilt.
 - The provided device log does not include a new Quake launch after the 0.5.81 orientation patch, so the gl_screenangle correction still requires a physical-device retest. CI source/build success will not be recorded as gameplay verification.
+
+
+## 2026-12-19 — BFG source-test assertion correction
+
+- The BFG-only regression checks that mouseEvent is absent from the required callback list while the verifier contains an explicit fail-if-required guard. The first test assertion accidentally rejected the verifier's negative-check statement itself. Narrow the test to inspect only the required marker tuple and separately require the negative-check statement.
+- This is a Python regression-test correction only; no native BFG or other engine source/binary changes.
+- The DOOM 3 BFG-only workflow is queued again with the corrected test. No APK package job is selected.
