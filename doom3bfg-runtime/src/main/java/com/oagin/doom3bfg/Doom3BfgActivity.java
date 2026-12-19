@@ -238,8 +238,16 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             try {
                 if (getDisplay() != null) refreshRate = Math.max(30, Math.round(getDisplay().getRefreshRate()));
             } catch (Exception ignored) { }
+            File baseDirectory = new File(gameRoot, "base").getCanonicalFile();
+            BfgDiagnostics.prepareNativeOutputFiles(this, baseDirectory);
+            nativeOutputMonitor = new BfgDiagnostics.NativeOutputMonitor(this, baseDirectory);
+            nativeOutputMonitor.start();
+            BfgDiagnostics.info(this, "BFG_NATIVE_OUTPUT_REDIRECT_READY",
+                    "stdout=" + new File(baseDirectory, "stdout.txt").getAbsolutePath()
+                            + " stderr=" + new File(baseDirectory, "stderr.txt").getAbsolutePath()
+                            + " enabled=true");
             BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_STARTED", "width=" + width + " height=" + height
-                    + " engine=" + engine.getAbsolutePath() + " base=" + new File(gameRoot, "base").getAbsolutePath()
+                    + " engine=" + engine.getAbsolutePath() + " base=" + baseDirectory.getAbsolutePath()
                     + " refreshRate=" + refreshRate + " signalHandler=" + SIGNAL_HANDLER_BACKTRACE);
             boolean ready = Q3EJNI.init(
                     engine.getAbsolutePath(), nativeDirectory.getAbsolutePath(),
@@ -250,8 +258,6 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             BfgDiagnostics.info(this, "BFG_NATIVE_INITIALIZATION_RESULT", "ready=" + ready);
             if (!ready) throw new IllegalStateException("The BFG native engine rejected its initialization request.");
             nativeInitialized = true;
-            nativeOutputMonitor = new BfgDiagnostics.NativeOutputMonitor(this, new File(gameRoot, "base"));
-            nativeOutputMonitor.start();
             BfgDiagnostics.info(this, "BFG_NATIVE_THREAD_START_REQUESTED", "engineInitialization=ready");
             long nativeThread = Q3EJNI.StartThread();
             if (nativeThread == 0L) throw new IllegalStateException("The BFG native game thread was not created.");
