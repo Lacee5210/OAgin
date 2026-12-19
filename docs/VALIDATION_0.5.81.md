@@ -59,3 +59,10 @@ Combined package run `50511921238` passed the clean-source regression suite, res
 
 The package workflow now saves the current FTEQW source manifest before restoring the independent Core artifact. After native payload restoration it merges the current asset/source metadata with the restored Core's native build ABI, 16 KB and native-library SHA-256 attestations. `scripts/merge_fteqw_runtime_provenance.py` validates the complete source asset inventory before writing the merged manifest. The helper and workflow ordering have regression coverage. This is package provenance only; FTEQW #49090407738 and every other native engine artifact remain unchanged.
 \n
+
+## Legacy FTEQW Core attestation compatibility
+
+Package run `50513261418` passed the source regressions and APK assembly but stopped in the new manifest merge because the original immutable FTEQW Core manifest does not contain the later-added `nativeLibrarySha256` map. The original Core still records the completed ARM64 build, 16 KB alignment and packaged library inventory; the combined packaging pipeline deliberately computes per-library SHA-256 values later, after its full ELF/dependency/16 KB matrix succeeds.
+
+The merge helper now accepts this historical manifest shape while still requiring `nativeBuildCompleted=true`, `nativeBuildAbi=arm64-v8a`, `native16kAligned=true` and the declared/packaged native-library inventory. Any pre-existing hash map is still validated if present. `scripts/attest_arm64_native_hashes.py` remains responsible for creating the exact-byte `nativeLibrarySha256` map before APK assembly. No engine was rebuilt for this compatibility correction.
+
