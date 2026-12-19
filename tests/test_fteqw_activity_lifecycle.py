@@ -99,6 +99,14 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("FTEQW_LANDSCAPE_SURFACE_READY", helper)
         self.assertIn("initialSurface=", activity)
 
+    def test_fteqw_landscape_start_helper_catches_only_runtime_and_linkage_errors(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        helper = activity.split("private void maybeStartNativeOnLandscapeSurface", 1)[1].split(
+            "private void attachSurfaceIfReady", 1
+        )[0]
+        self.assertIn("catch (RuntimeException | LinkageError failure)", helper)
+        self.assertNotIn("catch (java.io.IOException", helper)
+
     def test_fteqw_isolated_activity_writes_native_startup_diagnostics_to_oagin_log(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
         bridge = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FteqwDiagnostics.java").read_text(encoding="utf-8")

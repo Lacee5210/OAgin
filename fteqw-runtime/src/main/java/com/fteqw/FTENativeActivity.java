@@ -242,7 +242,7 @@ static class NativeContentView extends android.view.View
 			FteqwDiagnostics.info(this, "FTEQW_NATIVE_SURFACE_ATTACHED",
 					"gameId=" + pendingGameId + " width=" + width + " height=" + height);
 		}
-		catch (java.io.IOException | RuntimeException | LinkageError failure)
+		catch (RuntimeException | LinkageError failure)
 		{
 			FteqwDiagnostics.error(this, "FTEQW_STARTUP_FAILED", "gameId=" + pendingGameId, failure);
 			android.widget.Toast.makeText(this, "FTEQW could not start: " + failure.getMessage(), android.widget.Toast.LENGTH_LONG).show();
