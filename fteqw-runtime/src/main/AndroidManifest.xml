@@ -9,6 +9,6 @@
             android:exported="false"
             android:label="FTEQW"
             android:process=":fteqw"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="landscape" />
     </application>
 </manifest>
