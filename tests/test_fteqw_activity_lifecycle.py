@@ -118,6 +118,63 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("path.write_bytes(prefix + b\"\".join(lines))", policy)
         self.assertLess(importer.index("# OAgin Android orientation policy"), importer.index("ARCHIVE_SHA256="))
 
+    def test_package_workflow_merges_current_fteqw_asset_metadata_after_core_restore(self):
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        save_marker = "Save current ioquake3 OpenArena support-pack provenance"
+        restore_marker = "Restore twelve independently built ARM64 engine artifacts"
+        merge_marker = "Restore current FTEQW support-asset metadata over native Core attestation"
+        verifier_marker = "Verify APK, engine manifests and 16 KB alignment"
+
+        self.assertIn("oagin-fteqw-runtime.json", workflow)
+        self.assertIn(merge_marker, workflow)
+        self.assertLess(workflow.index(save_marker), workflow.index(restore_marker))
+        self.assertLess(workflow.index(restore_marker), workflow.index(merge_marker))
+        self.assertLess(workflow.index(merge_marker), workflow.index(verifier_marker))
+        self.assertIn("scripts/merge_fteqw_runtime_provenance.py", workflow)
+
+    def test_fteqw_manifest_merge_keeps_source_asset_hashes_and_native_attestation(self):
+        import_manifest = json.loads(
+            (ROOT / "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json").read_text(encoding="utf-8")
+        )
+        helper = ROOT / "scripts/merge_fteqw_runtime_provenance.py"
+        with tempfile.TemporaryDirectory() as temp:
+            temp_root = pathlib.Path(temp)
+            source_manifest = temp_root / "source.json"
+            native_manifest = temp_root / "native.json"
+            source_manifest.write_text(json.dumps(import_manifest), encoding="utf-8")
+            native = {
+                "schemaVersion": 1,
+                "runtime": "historical FTEQW native artifact",
+                "engineAssets": ["fte/fte.cfg"],
+                "engineAssetSha256": {"fte/fte.cfg": "0" * 64},
+                "nativeBuildCompleted": True,
+                "nativeBuildAbi": "arm64-v8a",
+                "nativeBuildMethod": "oagin-cmake-ndk-r27",
+                "native16kAligned": True,
+                "nativeLibrariesExpected": ["libftedroid.so"],
+                "nativeLibrariesPackaged": ["libftedroid.so"],
+                "nativeLibrarySha256": {"libftedroid.so": "a" * 64},
+            }
+            native_manifest.write_text(json.dumps(native), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    "python3", str(helper),
+                    "--source-manifest", str(source_manifest),
+                    "--native-manifest", str(native_manifest),
+                    "--assets-root", str(ROOT / "fteqw-runtime/src/main/assets"),
+                ],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            merged = json.loads(native_manifest.read_text(encoding="utf-8"))
+
+        self.assertEqual(merged["engineAssetSha256"], import_manifest["engineAssetSha256"])
+        self.assertEqual(merged["engineAssets"], import_manifest["engineAssets"])
+        self.assertEqual(merged["nativeLibrarySha256"], native["nativeLibrarySha256"])
+        self.assertTrue(merged["nativeBuildCompleted"])
+        self.assertTrue(merged["native16kAligned"])
+        self.assertEqual(merged["nativeBuildAbi"], "arm64-v8a")
+
     def test_fteqw_hud_never_calls_jni_before_native_startup(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
         sink = activity.split("private OaginTouchControlsView createTouchControls()", 1)[1].split(
