@@ -102,7 +102,7 @@ def repair_manifest(root: Path, readelf: str) -> dict:
     metadata["nativeBuildMethod"] = metadata.get("nativeBuildMethod") or "oagin-cmake-ndk-r27"
     metadata["nativeLibrariesPackaged"] = EXPECTED
     metadata["nativeLibrarySha256"] = {"libftedroid.so": sha256(library)}
-    manifest_path.write_text(json.dumps(metadata, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     return metadata
 
 
@@ -130,7 +130,7 @@ def create_archive(root: Path, output: Path, build_number: int) -> tuple[Path, P
             raise SystemExit("Generated FTEQW Core archive is not the exact regular-file USTAR payload.")
         if any(PurePosixPath(member.name).is_absolute() or any(part in ("", ".", "..") for part in PurePosixPath(member.name).parts) for member in members):
             raise SystemExit("Generated FTEQW Core archive contains an unsafe path.")
-    checksum_path.write_text(f"{sha256(archive_path)}  {name}\\n", encoding="ascii")
+    checksum_path.write_text(f"{sha256(archive_path)}  {name}\n", encoding="ascii")
     return archive_path, checksum_path
 
 
