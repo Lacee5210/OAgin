@@ -102,6 +102,24 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("BFG_NATIVE_GAME_STATE", callback)
         self.assertIn("BFG_AUDIO_INITIALIZATION_FAILED", callback)
         self.assertIn("BFG_NATIVE_BACKTRACE", callback)
+        self.assertIn("prepareNativeOutputFiles(Context context, File baseDirectory)", diagnostics)
+        self.assertIn("BFG_NATIVE_OUTPUT_TARGET_READY", diagnostics)
+        self.assertIn("BFG_NATIVE_OUTPUT_REDIRECT_READY", activity)
+        self.assertLess(activity.index("nativeOutputMonitor.start()"), activity.index("Q3EJNI.init("))
+
+    def test_bfg_adapter_logs_every_java_side_launch_phase(self):
+        adapter = self.read("app/src/main/java/com/oagin/app/engine/doom3bfg/Doom3BfgRuntimeAdapter.java")
+        main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("BFG_ADAPTER_LAUNCH_BEGIN", adapter)
+        self.assertIn("BFG_ADAPTER_PLAN_READY", adapter)
+        self.assertIn("BFG_RUNTIME_INSTALL_BEGIN", adapter)
+        self.assertIn("BFG_RUNTIME_INSTALL_COMPLETE", adapter)
+        self.assertIn("BFG_ACTIVITY_START_REQUEST", adapter)
+        self.assertIn("BFG_ACTIVITY_START_RETURNED", adapter)
+        self.assertIn("BFG_ADAPTER_LAUNCH_FAILED", adapter)
+        self.assertIn("BFG_STAGING_COMPLETE", main)
+        self.assertIn("BFG_ADAPTER_HANDOFF_BEGIN", main)
+        self.assertIn("BFG_LAUNCH_EXECUTOR_FAILED", main)
 
     def test_bfg_exit_reporter_recovers_native_stdout_and_stderr_after_process_death(self):
         reporter = self.read(
@@ -119,6 +137,11 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("Files.isSymbolicLink", reporter)
         self.assertIn("safeChildDirectory", reporter)
         self.assertIn("safeChildFile", reporter)
+        self.assertIn("BFG_POST_EXIT_NATIVE_OUTPUT_CANDIDATE", reporter)
+        self.assertIn("isRecentNativeOutput", reporter)
+        self.assertIn("captureNativeOutputFile(exit.getPid(), exit.getTimestamp()", reporter)
+        self.assertIn("stdoutRecent=", reporter)
+        self.assertIn("stderrRecent=", reporter)
 
     def test_bfg_exit_reporter_captures_process_reason_and_available_tombstone(self):
         reporter = self.read(
