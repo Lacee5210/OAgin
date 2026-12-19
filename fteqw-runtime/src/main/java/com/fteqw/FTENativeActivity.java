@@ -381,6 +381,7 @@ static class NativeContentView extends android.view.View
 	public boolean dispatchKeyEvent(KeyEvent event)
 	{	//needed because AKeyEvent_getUnicode is missing completely.
 		int act = event.getAction();
+		if (!nativeStarted || nativeShutdown) return super.dispatchKeyEvent(event);
 		if (act == KeyEvent.ACTION_DOWN)
 		{
 			int metastate = event.getMetaState();
@@ -506,12 +507,16 @@ static class NativeContentView extends android.view.View
 		config.sensitivity = 1.2f;
 		return new OaginTouchControlsView(this, config, new OaginTouchControlsView.InputSink() {
 			@Override public void keyDown(int keyCode) {
-				keypress(0, true, keyCode, unicodeForKeyCode(keyCode));
+				if (nativeStarted && !nativeShutdown) keypress(0, true, keyCode, unicodeForKeyCode(keyCode));
 			}
-			@Override public void keyUp(int keyCode) { keypress(0, false, keyCode, 0); }
+			@Override public void keyUp(int keyCode) {
+				if (nativeStarted && !nativeShutdown) keypress(0, false, keyCode, 0);
+			}
 			private int currentMouseButtons;
 			@Override public void mouse(int buttonState, int action, float x, float y, boolean relative) {
-				boolean gameplay = nativeStarted && !nativeShutdown && wantrelative();
+				// The HUD can emit an initial release/reset during Activity creation, before JNI startup.
+				if (!nativeStarted || nativeShutdown) return;
+				boolean gameplay = wantrelative();
 				if (gameplay) {
 					if (relative && action == MotionEvent.ACTION_MOVE) {
 						motion(0, 1, x, y, 0, 0);
@@ -533,6 +538,10 @@ static class NativeContentView extends android.view.View
 				}
 			}
 			@Override public void movement(float x, float y) {
+				// OaginTouchControlsView.releaseAll() calls movement(0, 0) when
+				// setGameplayMode(false) runs during onCreate. Never cross JNI until
+				// startup() has returned true.
+				if (!nativeStarted || nativeShutdown) return;
 				axis(0, 0, x);
 				axis(0, 1, y);
 			}
@@ -553,6 +562,7 @@ static class NativeContentView extends android.view.View
 
 	private boolean motionEvent(MotionEvent event)
 	{
+		if (!nativeStarted || nativeShutdown) return false;
 		int id;
 		float x, y, size;
 		final int act = event.getAction();
