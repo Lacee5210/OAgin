@@ -47,6 +47,12 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"', restore)
         self.assertIn("onSdlContentReady", restore)
         self.assertIn("onNativeActivityTitleChanged", restore)
+        self.assertIn("scripts/attest_quake4_package_java.py", restore)
+        self.assertIn('--source-commit "$GITHUB_SHA"', restore)
+        self.assertLess(
+            restore.index('cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"'),
+            restore.index("scripts/attest_quake4_package_java.py"),
+        )
         self.assertLess(
             workflow.index("name: Restore twelve independently built ARM64 engine artifacts"),
             workflow.index("name: Restore checked-out OpenArena support metadata after native artifact extraction"),

@@ -882,3 +882,11 @@ The next JVM test run compiled the app successfully and completed 173 unit tests
 - The APK Gradle step then failed because the Quake 4 Core archive's historical SDLActivity.java overwrote the current checked-out Java bridge, removing the new startup callback methods.
 - The package workflow now snapshots the checked-out Quake 4 SDL Java source before the Core restores and reinstates it after artifact extraction, before native-matrix verification and Gradle compilation. A regression test requires this save/restore order and both callback hooks.
 - This is an app-source/package orchestration correction only. The build marker remains engine=package; no engine builder or native Core replacement is selected. Package CI must be rerun before claiming an APK.
+
+
+## 2026-12-20 — Quake 4 package Java-source provenance correction
+
+- The package workflow #50544701042 restored all twelve previously built engine artefacts, unified the common libc++ runtime and passed the DOOM 3 BFG native verification. Its thirteen-engine matrix reported 12/13 only because the current OAgin SDL3 Java bridge had new app lifecycle callbacks while the restored Quake 4 Core manifest still carried the historical Core Java-source SHA-256.
+- Added `scripts/attest_quake4_package_java.py` to record the checked-out APK bridge hash and source commit in package-workspace-only fields. The original Core `sdlJavaSourceSha256` remains unchanged and is still required by the matrix verifier.
+- Updated the Quake 4 matrix verifier, package restore workflow, Python regression tests and both runtime/build validation documents. The fix is limited to Java-source/package provenance; no engine builder or native Core artifact is modified.
+- The `engine=package` marker and all twelve independently verified artifact run IDs remain unchanged. The package workflow must be rerun before an APK, checksum or physical-device result is claimed.

@@ -284,8 +284,26 @@ def main() -> int:
                 for item in java_files:
                     java_hash.update(item.relative_to(q4_java_root).as_posix().encode("utf-8") + b"\0")
                     java_hash.update(item.read_bytes() + b"\0")
-                if java_hash.hexdigest() != manifest.get("sdlJavaSourceSha256"):
-                    failures.append("Quake 4 SDL3 relocated Java source SHA-256 mismatch")
+                package_java_hash = manifest.get("oaginPackageSdlJavaSourceSha256")
+                package_java_commit = manifest.get("oaginPackageSdlJavaSourceCommit")
+                has_package_java_attestation = (
+                    package_java_hash is not None or package_java_commit is not None
+                )
+                package_attestation_valid = (
+                    re.fullmatch(r"[0-9a-f]{64}", str(package_java_hash or "")) is not None
+                    and re.fullmatch(r"[0-9a-f]{40}", str(package_java_commit or "")) is not None
+                )
+                if has_package_java_attestation and not package_attestation_valid:
+                    failures.append("Quake 4 OAgin package SDL3 Java source attestation is missing or invalid")
+                expected_java_hash = (
+                    package_java_hash if package_attestation_valid
+                    else manifest.get("sdlJavaSourceSha256")
+                )
+                if java_hash.hexdigest() != expected_java_hash:
+                    if has_package_java_attestation:
+                        failures.append("Quake 4 OAgin package SDL3 Java source SHA-256 mismatch")
+                    else:
+                        failures.append("Quake 4 SDL3 relocated Java source SHA-256 mismatch")
             asset_root = ROOT / module / "src/main/assets"
             for relative in ("baseoq4/mod.json", "baseoq4/pak0.pk4", "baseoq4/pak1.pk4", "baseoq4/pak2.pk4",
                              "openq4-package-manifest.txt", "openq4-package-version.txt",

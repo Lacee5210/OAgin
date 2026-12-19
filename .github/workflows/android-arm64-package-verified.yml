@@ -592,7 +592,12 @@ jobs:
           cp -a "$Q4_SDL_SOURCE" "$Q4_SDL_TARGET"
           grep -q "onSdlContentReady" "$Q4_SDL_TARGET/SDLActivity.java"
           grep -q "onNativeActivityTitleChanged" "$Q4_SDL_TARGET/SDLActivity.java"
-          echo "PASS: restored current Quake 4 SDL Java callback host after Core extraction."
+          # Keep the immutable Core source hash intact; attest the newer APK-owned bridge separately.
+          python3 scripts/attest_quake4_package_java.py \
+            --manifest quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json \
+            --java-root "$Q4_SDL_TARGET" \
+            --source-commit "$GITHUB_SHA"
+          echo "PASS: restored and separately attested current Quake 4 SDL Java callback host after Core extraction."
 
       - name: Unify libc++ and verify full thirteen-engine matrix
         shell: bash

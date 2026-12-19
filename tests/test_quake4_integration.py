@@ -230,6 +230,16 @@ class Quake4IntegrationTests(unittest.TestCase):
             workflow.index("name: Restore checked-out OpenArena support metadata after native artifact extraction"),
         )
 
+    def test_quake4_package_java_source_attestation_does_not_replace_core_provenance(self):
+        matrix = self.read("scripts/verify_arm64_runtime_matrix.py")
+        attestor = self.read("scripts/attest_quake4_package_java.py")
+        self.assertIn('manifest.get("oaginPackageSdlJavaSourceSha256")', matrix)
+        self.assertIn('manifest.get("oaginPackageSdlJavaSourceCommit")', matrix)
+        self.assertIn('manifest.get("sdlJavaSourceSha256")', matrix)
+        self.assertIn('manifest["oaginPackageSdlJavaSourceSha256"]', attestor)
+        self.assertIn('manifest["oaginPackageSdlJavaSourceCommit"]', attestor)
+        self.assertNotIn('manifest["sdlJavaSourceSha256"] =', attestor)
+
     def test_quake4_core_overlay_hashing_is_cached_after_first_full_verification(self):
         storage = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4PackageStorage.java")
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")

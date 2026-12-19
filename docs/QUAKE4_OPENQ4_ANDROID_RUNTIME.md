@@ -144,3 +144,10 @@ The Quake 4 seven-library APK inventory and BFG three-library installed-Core inv
 These integrity records are optimizations, not authoritative installation metadata. Android may evict the cache at any time; an evicted, malformed or outdated entry simply causes full verification again. A new APK/Core version, changed file size/time, changed provenance hash or changed overlay manifest invalidates the corresponding cache. Cache-directory errors do not bypass verification: OAgin falls back to the full SHA-256 check and can still launch after a successful check.
 
 This is still app-side launch optimization. It does not keep native renderer threads or graphics contexts running between sessions. The native cold start remains covered by the per-engine splash screens and must be measured on the target device.
+
+
+## App-owned SDL3 Java bridge and immutable Core provenance
+
+The Quake 4 Core archive carries the SDL3 Java bridge that was present when that independent native Core was built. OAgin's launcher can subsequently add app-owned lifecycle callbacks to the checked-out bridge without changing any Quake 4 native binary or the separately distributed Core. During combined APK packaging, the workflow therefore restores the current repository copy after Core extraction and records its SHA-256 as `oaginPackageSdlJavaSourceSha256`, together with the exact source commit in `oaginPackageSdlJavaSourceCommit`.
+
+The archive's original `sdlJavaSourceSha256` is never overwritten: it continues to identify the Java source distributed with the Core release. The package matrix checks both that the original Core provenance field is present and valid and that the actual Java files compiled into the APK match the package-specific source hash. The extra package attestation is generated only in the temporary package workspace; the Quake 4 module has an empty Android asset source set, so this build-only manifest update is not shipped in the APK or written back to the Core Release. A normal isolated Quake 4 Core build without the package override continues to validate the Java tree against the original Core hash.

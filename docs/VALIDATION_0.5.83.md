@@ -60,3 +60,12 @@ The first package-only workflow restored the twelve native Core artefacts and pa
 The package workflow now saves the checked-out quake4-runtime/src/main/java/com/oagin/quake4/sdl directory before Core restoration and copies it back after all engine archives are restored. It then verifies that SDLActivity.java contains onSdlContentReady and onNativeActivityTitleChanged before the thirteen-engine matrix and Gradle packaging continue. This changes only package orchestration and regression tests; no Quake 4 native engine/Core is rebuilt or modified.
 
 The failed package run was #50542607813. The full Python regression and JVM/Java compilation workflow previously passed; package build/verification must be rerun after this correction. No APK or device test is claimed from the failed run.
+
+
+## 2026-12-20 — Quake 4 app bridge and Core provenance hashes separated
+
+Package workflow #50544701042 restored all twelve prebuilt ARM64 engine artifacts and successfully unified the common C++ runtime. The BFG native bundle passed its ELF/dependency/16 KB checks; the complete matrix stopped at Quake 4 because the restored, current OAgin SDL3 Java bridge intentionally differed from the historical Java source hash embedded in the independently published Quake 4 Core archive.
+
+The package path now records two distinct source identities in its temporary build workspace: the Core's original `sdlJavaSourceSha256` remains unchanged, while `oaginPackageSdlJavaSourceSha256` and `oaginPackageSdlJavaSourceCommit` attest the exact checked-out Java bridge that is compiled into this APK. The runtime matrix validates the package bridge against that second hash and still requires the original Core hash to be present and valid. This package-only attestation does not modify the published Core archive or any native library.
+
+The fix is covered by helper and workflow regression tests. The build marker remains `engine=package`; the next package run must restore the same previously verified engine artifacts and must not invoke any native engine builder. APK output and target-device checks remain pending.
