@@ -1,5 +1,15 @@
 # DOOM 3 BFG Edition — OAgin Android ARM64 validation record
 
+## 2026-12-19 — 0.5.81 early Q3E diagnostics and loader guard Core published
+
+- Isolated BFG-only workflow [#50504228365](https://github.com/Lacee5210/OAgin/actions/runs/50504228365) selected only `doom3bfg`. The full project regression suite passed (510 tests; 2 skipped), pinned source preparation/verifier passed, and the Android ARM64 native build completed all 1101/1101 steps.
+- The verifier confirmed Q3E redirects stdout/stderr to the private BFG `base/` before environment setup, backtrace initialization, engine `dlopen/dlsym` and SDL initialization. It also checked the `GetIDTechAPI` result and every required interface callback before use.
+- The three resulting ARM64 native libraries passed ELF64/AArch64, dependency-closure, required dynamic-export and 16 KB `PT_LOAD` alignment checks.
+- Published immutable Core: [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365). Archive: `OAgin-ARM64-doom3bfg-50504228365.tar.gz` (34,344,410 bytes). Archive SHA-256: `3427f5e320ecdd8bcdf4dde4a07f8099dd6059381d3516c6259beb6bcf51fda2`.
+- **Isolation:** only DOOM 3 BFG was recompiled. FTEQW #49090407738, Quake 4, GZDoom and every other verified engine artifact remain unchanged.
+- This successful native build/Core release does not prove that BFG launches on the device. Install the new Core from CORES after the matching OAgin 0.5.81 APK is available; confirm the first native phase markers, renderer/title menu, audio and input before updating physical-device validation.
+
+
 ## 2026-12-18 — BFG fixed Core build and device confirmation
 
 - Isolated native workflow [#183 / 50234604313](https://github.com/Lacee5210/OAgin/actions/runs/50234604313) selected only `doom3bfg` and completed successfully. The source verifier passed the JNI version check, the native build completed all 1101 steps, and the final verification passed for three ARM64/ELF64 libraries, dependency closure, required defined dynamic symbols and 16 KB segment alignment.
