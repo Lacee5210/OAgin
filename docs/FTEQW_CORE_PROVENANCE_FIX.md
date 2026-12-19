@@ -31,3 +31,4 @@ It did **not** write `nativeLibrarySha256`. The isolated build therefore produce
 ## Validation boundary
 
 The source changes and no-rebuild repair workflow are committed. Updating this fix record on main triggers the repair workflow with the existing build #49090407738; the workflow must complete successfully before the Core package can be considered repaired. After the corrected archive is published, install FTEQW again from the CORES tab. A successful installation confirms the metadata gate; it does not by itself prove Quake 1 or Quake Enhanced starts or plays correctly.
+
