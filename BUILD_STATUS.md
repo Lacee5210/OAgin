@@ -1,3 +1,14 @@
+## IN PROGRESS — FTEQW Core Store manifest repair (no engine rebuild)
+
+- The 2026-12-19 target-device log reports `ENGINE_CORE_INSTALL_FAILED engineId=fteqw` twice with `Core manifest has no verified native-library inventory.`. This failure occurs before Core activation and is separate from Quake Enhanced game-data staging.
+- Root cause confirmed in the FTEQW build verifier: it wrote `nativeLibrariesPackaged=["libftedroid.so"]` but never wrote the required `nativeLibrarySha256` object. The Android installer correctly rejects a missing hash inventory.
+- Fixed `scripts/verify_fteqw_runtime.sh` so future FTEQW builds attest the library SHA-256 and clear stale hashes whenever verification fails.
+- Added `scripts/repair_fteqw_core_manifest.py` to restore the existing successful Core, re-check the ARM64 ELF / 16 KB segments / dependencies / upstream source and support-asset hashes, add the missing library hash, and emit a strict USTAR archive.
+- Added `.github/workflows/repair-fteqw-core.yml` to replace the defective assets under the existing Core tag using build #49090407738. It deliberately does not invoke any native build script. App/APK version is unchanged; this is a Core asset correction.
+- Added regression coverage in `tests/test_fteqw_core_provenance.py`. The corrective workflow still needs to run and the Core Store install must be retested on the target device.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.79 Quake Enhanced / FTEQW launch-data correction
 
 - The target-device log dated 2026-12-19 shows the previous Quake 1 launch routed to generic `gameId=quake1` / `engineId=fteqw`, staging 11 files (263,378,540 bytes), then handing off to the FTEQW Activity. The OAgin file log has no native FTEQW startup result.
