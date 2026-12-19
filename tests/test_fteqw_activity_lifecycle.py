@@ -1,3 +1,5 @@
+import hashlib
+import json
 import pathlib
 import shutil
 import subprocess
@@ -96,6 +98,22 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("displayRotation=", activity)
         self.assertIn("configOrientation=", activity)
         self.assertIn("frame=", activity)
+
+    def test_fteqw_config_hash_matches_manifest_and_importer_preserves_landscape(self):
+        config_path = ROOT / "fteqw-runtime/src/main/assets/fte/fte.cfg"
+        manifest_path = ROOT / "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"
+        importer = (ROOT / "scripts/import_fteqw_runtime.sh").read_text(encoding="utf-8")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+        actual_hash = hashlib.sha256(config_path.read_bytes()).hexdigest()
+        self.assertEqual(actual_hash, manifest["engineAssetSha256"]["fte/fte.cfg"])
+
+        policy = importer.split("# OAgin Android orientation policy", 1)[1].split(
+            'cp "$SOURCE_DIR/engine/droid/configs/touch.cfg"', 1
+        )[0]
+        self.assertIn('sys_orientation "landscape"', policy)
+        self.assertIn("path.write_bytes(prefix + b\"\".join(lines))", policy)
+        self.assertLess(importer.index("# OAgin Android orientation policy"), importer.index("ARCHIVE_SHA256="))
 
     def test_fteqw_hud_never_calls_jni_before_native_startup(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
