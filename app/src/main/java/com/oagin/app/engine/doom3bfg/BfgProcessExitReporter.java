@@ -142,8 +142,8 @@ public final class BfgProcessExitReporter {
                                 + " note=no recent safe BFG base/stdout.txt or stderr.txt found");
                 return;
             }
-            captureNativeOutputFile(exit.getPid(), base, "stdout.txt", "BFG_POST_EXIT_NATIVE_STDOUT");
-            captureNativeOutputFile(exit.getPid(), base, "stderr.txt", "BFG_POST_EXIT_NATIVE_STDERR");
+            captureNativeOutputFile(exit.getPid(), exit.getTimestamp(), base, "stdout.txt", "BFG_POST_EXIT_NATIVE_STDOUT");
+            captureNativeOutputFile(exit.getPid(), exit.getTimestamp(), base, "stderr.txt", "BFG_POST_EXIT_NATIVE_STDERR");
         } catch (IOException | SecurityException failure) {
             OAginLogger.error("BFG_POST_EXIT_NATIVE_OUTPUT_FAILED",
                     "pid=" + exit.getPid() + " reason=" + reason, failure);
@@ -162,7 +162,7 @@ public final class BfgProcessExitReporter {
         File[] sessions = engineRoot.listFiles();
         if (sessions == null) return null;
         File selectedBase = null;
-        long selectedModified = Long.MIN_VALUE;
+        long selectedScore = Long.MIN_VALUE;
         for (File rawSession : sessions) {
             if (rawSession == null || Files.isSymbolicLink(rawSession.toPath()) || !rawSession.isDirectory()) continue;
             File session = rawSession.getCanonicalFile();
@@ -174,21 +174,44 @@ public final class BfgProcessExitReporter {
             File common = safeChildFile(base, "_common.resources");
             if (common == null || !common.isFile() || !common.canRead()) continue;
 
-            long newest = Long.MIN_VALUE;
-            for (String name : new String[]{"stdout.txt", "stderr.txt"}) {
-                File output = safeChildFile(base, name);
-                if (output == null || !output.isFile() || !output.canRead()) continue;
-                long modified = output.lastModified();
-                if (modified <= 0L || modified > exitTimestamp + NATIVE_OUTPUT_FUTURE_SKEW_MS) continue;
-                if (exitTimestamp - modified > MAX_NATIVE_OUTPUT_AGE_MS) continue;
-                newest = Math.max(newest, modified);
-            }
-            if (newest > selectedModified) {
-                selectedModified = newest;
+            File stdout = safeChildFile(base, "stdout.txt");
+            File stderr = safeChildFile(base, "stderr.txt");
+            long stdoutModified = stdout != null && stdout.isFile() ? stdout.lastModified() : 0L;
+            long stderrModified = stderr != null && stderr.isFile() ? stderr.lastModified() : 0L;
+            long stdoutBytes = stdout != null && stdout.isFile() ? stdout.length() : -1L;
+            long stderrBytes = stderr != null && stderr.isFile() ? stderr.length() : -1L;
+            boolean stdoutRecent = isRecentNativeOutput(stdoutModified, exitTimestamp);
+            boolean stderrRecent = isRecentNativeOutput(stderrModified, exitTimestamp);
+            OAginLogger.info("BFG_POST_EXIT_NATIVE_OUTPUT_CANDIDATE",
+                    "pidExitMs=" + exitTimestamp + " session=" + session.getName()
+                            + " base=" + base.getAbsolutePath()
+                            + " commonBytes=" + common.length() + " commonModified=" + common.lastModified()
+                            + " stdoutExists=" + (stdout != null && stdout.isFile())
+                            + " stdoutBytes=" + stdoutBytes + " stdoutModified=" + stdoutModified
+                            + " stdoutRecent=" + stdoutRecent
+                            + " stderrExists=" + (stderr != null && stderr.isFile())
+                            + " stderrBytes=" + stderrBytes + " stderrModified=" + stderrModified
+                            + " stderrRecent=" + stderrRecent);
+
+            long newestRecentOutput = Math.max(
+                    stdoutRecent ? stdoutModified : Long.MIN_VALUE,
+                    stderrRecent ? stderrModified : Long.MIN_VALUE);
+            // Prefer a base containing fresh native output. If Q3E aborted before creating
+            // stdout/stderr, still select the just-staged session so explicit *_UNAVAILABLE
+            // diagnostics identify the candidate directory instead of hiding it as "no base".
+            long score = newestRecentOutput != Long.MIN_VALUE
+                    ? newestRecentOutput : common.lastModified();
+            if (score > selectedScore) {
+                selectedScore = score;
                 selectedBase = base;
             }
         }
         return selectedBase;
+    }
+
+    private static boolean isRecentNativeOutput(long modified, long exitTimestamp) {
+        return modified > 0L && modified <= exitTimestamp + NATIVE_OUTPUT_FUTURE_SKEW_MS
+                && exitTimestamp - modified <= MAX_NATIVE_OUTPUT_AGE_MS;
     }
 
     private static File safeChildDirectory(File parent, String name) throws IOException {
@@ -209,12 +232,20 @@ public final class BfgProcessExitReporter {
         return canonical;
     }
 
-    private static void captureNativeOutputFile(int pid, File base, String name, String event) {
+    private static void captureNativeOutputFile(int pid, long exitTimestamp, File base, String name, String event) {
         File output = null;
         try {
             output = safeChildFile(base, name);
             if (output == null || !output.isFile() || !output.canRead()) {
-                OAginLogger.warn(event + "_UNAVAILABLE", "pid=" + pid + " file=" + name);
+                OAginLogger.warn(event + "_UNAVAILABLE", "pid=" + pid + " file=" + name
+                        + " base=" + base.getAbsolutePath());
+                return;
+            }
+            long modified = output.lastModified();
+            if (!isRecentNativeOutput(modified, exitTimestamp)) {
+                OAginLogger.warn(event + "_STALE_OR_OUT_OF_WINDOW",
+                        "pid=" + pid + " file=" + name + " bytes=" + output.length()
+                                + " modified=" + modified + " exitTimestamp=" + exitTimestamp);
                 return;
             }
             long length = output.length();
