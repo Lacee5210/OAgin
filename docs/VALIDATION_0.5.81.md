@@ -53,3 +53,9 @@ The first combined package run `50505356607` passed artifact selection, source c
 
 The exact checked-in config digest is now recorded as `1b07863b269a542402a399eb54b760d9b13b38da929f4dd3e496de2079147bf0`. The FTEQW importer also reapplies the landscape directive before generating its asset hashes, and regression coverage verifies both the digest and import order. This fix changes no native engine artifact. A new package-only run must still pass the full APK/native provenance and 16 KB alignment gates before a release is published.
 
+## Package-only Core restore follow-up — preserve current FTEQW asset metadata
+
+Combined package run `50511921238` passed the clean-source regression suite, restored all verified engine artifacts, compiled the application APK and built the Core Host SDK example. Its final verification failed because restoring the immutable FTEQW native Core copied the historical Core manifest over the source-controlled app manifest. The historical manifest's `engineAssetSha256["fte/fte.cfg"]` described the older support asset, while the current source contains the OAgin landscape directive.
+
+The package workflow now saves the current FTEQW source manifest before restoring the independent Core artifact. After native payload restoration it merges the current asset/source metadata with the restored Core's native build ABI, 16 KB and native-library SHA-256 attestations. `scripts/merge_fteqw_runtime_provenance.py` validates the complete source asset inventory before writing the merged manifest. The helper and workflow ordering have regression coverage. This is package provenance only; FTEQW #49090407738 and every other native engine artifact remain unchanged.
+\n
