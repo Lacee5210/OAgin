@@ -20,6 +20,14 @@ The BFG-only source-preparation script now patches that exact pinned function to
 The defective immutable Core `oagin-engine-doom3bfg-50082097988` cannot be repaired on an already-installed device; a new **BFG-only ARM64 Core build** is required. The build remains isolated to `doom3bfg` with NDK `28.2.13676358`; no other engine artifact is selected or rebuilt. CI success will establish source/build/package integrity only. Keep `androidDeviceSmokeTested=false` until the new Core loads on the HONOR device, reaches the title/menu and confirms renderer, audio and input.
 
 
+## 2026-12-19 — OAgin 0.5.80 early-init diagnostics after SIGABRT
+
+The latest HONOR CRT-NX1 / Android 15 log again shows the installed BFG Core `50234604313` loading successfully and the Java host completing callback registration, Q3E pre-init, game-data validation and Surface creation. The native initializer is then invoked; Android records an isolated `:doom3bfg` process exit with `reason=SIGNALED`, `status=6` (SIGABRT). The old output collector found no recent `stdout.txt` / `stderr.txt`, so the failing native component is not established.
+
+The OAgin 0.5.80 app-side diagnostic correction now removes stale output files before each attempt, starts the monitor before `Q3EJNI.init()`, logs BFG staging/adapter/runtime/Activity phases and improves main-process post-exit candidate selection. If Q3E creates output files before aborting, their final lines should now be preserved. The final BFG attempt in the supplied log only shows staging completion and lacks an Activity hand-off; this remains a separate unresolved Java launch boundary.
+
+No BFG native source or Core was rebuilt. Reuse build #50234604313. Only select a BFG-only native rebuild after the new device output/backtrace identifies a native source defect.
+
 ## Status
 
 ## OAgin 0.5.70 — Core activation cache and corrected BFG shader payload
