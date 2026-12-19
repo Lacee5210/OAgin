@@ -113,8 +113,17 @@ def main() -> int:
         "OAGIN_BFG_GETIDTECHAPI_COMPLETE",
         "OAGIN_BFG_INTERFACE_INVALID",
         "!d3interface.main",
+        "!d3interface.setCallbacks",
         "!d3interface.setInitialContext",
+        "!d3interface.pause",
+        "!d3interface.resume",
+        "!d3interface.exit",
         "!d3interface.setGLContext",
+        "!d3interface.requestThreadQuit",
+        "!d3interface.keyEvent",
+        "!d3interface.analogEvent",
+        "!d3interface.motionEvent",
+        "!d3interface.mouseEvent",
     ):
         if marker not in load_body:
             raise SystemExit(f"ERROR: Q3E dynamic engine interface guard is missing: {marker}")
