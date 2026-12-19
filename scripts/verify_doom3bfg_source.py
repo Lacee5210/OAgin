@@ -174,6 +174,14 @@ def main() -> int:
     embedded_hash = hashlib.sha256(embedded_header_path.read_bytes()).hexdigest()
     if manifest.get("embeddedRenderProgsSha256") != embedded_hash:
         raise SystemExit("ERROR: embedded BFG render-prog header SHA-256 does not match the runtime manifest.")
+    source_patches = set(manifest.get("sourceJniPatches", []))
+    required_source_patches = {
+        "Q3E stdout/stderr redirect to the private BFG base directory before Q3E_InitEnvKey, backtrace setup, dlopen and SDL initialization",
+        "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
+        "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
+    }
+    if not required_source_patches.issubset(source_patches):
+        raise SystemExit("ERROR: BFG native startup diagnostics/loader guards are not attested in the source manifest.")
     expected_notices = {
         "doom3bfg/licenses/LICENSE.md",
         "doom3bfg/licenses/LICENSE_EXCEPTIONS.md",
@@ -197,6 +205,7 @@ def main() -> int:
     print("PASS: SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6.")
     print("PASS: BFG stdout/stderr are redirected before backtrace setup and engine dlopen.")
     print("PASS: Q3E checks GetIDTechAPI and the required engine interface callbacks before use.")
+    print("PASS: BFG runtime manifest attests the early native diagnostic and loader guards.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")
     return 0
