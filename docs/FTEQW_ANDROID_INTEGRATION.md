@@ -108,6 +108,14 @@ The importer now reapplies the OAgin landscape directive immediately after copyi
 
 The native FTEQW artifact remains build `49090407738`; this is an app/config provenance correction and does not compile FTEQW or any other engine.
 
+### Package-only native artifact restore — preserve current asset provenance
+
+The immutable FTEQW Core Release contains the native `libftedroid.so` and the manifest captured when that Core was built. The combined APK workflow restores this native payload after checking the source tree. Copying that historical manifest wholesale also replaced app-owned support-asset hashes such as the current `fte/fte.cfg` landscape directive, which caused the APK verifier to reject an otherwise successfully assembled package.
+
+The package workflow now saves the source-controlled `oagin-fteqw-runtime.json` before restoring engine artifacts. After the Core payload and its manifest are restored, `scripts/merge_fteqw_runtime_provenance.py` merges only the current source metadata fields (`engineAssets`, `engineAssetSha256`, retained source identity and local Activity patch metadata) into the restored manifest. It preserves the Core's independent native build/ABI/16 KB attestation and native-library SHA-256 inventory. The helper validates every current support asset against its source hash and fails closed if either side is incomplete.
+
+Regression tests cover the merge result and enforce workflow ordering: save source metadata before Core restore, merge after native artifact extraction, and complete the merge before the APK verifier. No FTEQW native compilation is performed; Core build `49090407738` is reused.
+
 ## Android 10 smoke test gate
 
 The module minSdk is 29, but this does not prove Android 10 runtime compatibility. The adapter stays launch-blocked on API 29 until a real API-29 device/emulator test confirms:
