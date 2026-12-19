@@ -2,7 +2,7 @@ name: OAgin Python regression suite
 
 on:
   push:
-    branches: [main, fix/game-library-bfg-nfsmw-catalog]
+    branches: [main, fix/game-library-bfg-nfsmw-catalog, integrate/outlast-arm64-runtime]
     paths:
       - "tests/**"
       - "app/src/**"

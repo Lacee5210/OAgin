@@ -27,6 +27,22 @@
 
 > **Target app version:** versionCode 64 / versionName 0.5.56. OAgin 0.5.55-debug still fails BFG launch on the target device and is not considered fixed.
 
+## 2026-12-15 — Outlast / Whistleblower ARM64 source preparation
+
+- Created a separate branch `integrate/outlast-arm64-runtime`; the in-progress OAgin 0.5.56 package run and the GZDoom/BFG/Quake 4 native artefact manifest were not changed.
+- Selected `zwaetschge/outlast-android` v0.1.3, pinned to commit `92f2795cac9b265b83dd58441b2623380ec7436d`. This is a clean-room Android ARM64 compatibility runtime for the user's Linux x86-64 Outlast executable, using Cranelift lazy JIT and an OpenGL 3.2-to-GLES 3.2 bridge; it is not an open-source replacement for the proprietary Unreal Engine 3 engine source.
+- Added a dedicated Gradle module `:outlast-runtime`, source lock and fail-closed runtime manifest. The manifest currently has `sourceTreeImported=false`, `nativeBuildCompleted=false`, empty native hashes and all launch/device readiness flags false. The module contains no Activity/JNI host and no native libraries yet.
+- Added `outlast` and `outlast-whistleblower` Game Library metadata. `EngineRegistry` deliberately uses a metadata-only `EngineDescriptor`; both IDs remain non-launchable until the upstream source/licensing, JNI host, data importer and isolated ARM64 build are complete.
+- Upstream source-code license review is cleared for the pinned repository code: its `LICENSE` explicitly grants MIT rights. The final Mewgenics paragraph clarifies that Mewgenics code/data are not in the repository and are excluded; GitHub `NOASSERTION` is only automated metadata. Preserve the full MIT notice. Audit each third-party Cargo dependency separately. No upstream source files have yet been copied into OAgin.
+- The upstream pinned tree references but does not contain `third_party/SDL2-2.32.10-src`. Pinned the official SDL 2.32.10 source archive separately: 7,630,262 bytes, SHA-256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165`; SDL's zlib `LICENSE.txt` notice must be retained.
+- Upstream build target is `arm64-v8a`, Android API 29, NDK `27.3.13750724`, Rust target `aarch64-linux-android`, Cranelift 0.138. Expected native outputs are `libmain.so` and `libSDL2.so`. Both must pass AArch64 dependency and 16 KB ELF checks; the upstream CMake file's explicit 16 KB link option for `libmain.so` must also be applied/verified for SDL2.
+- Whistleblower is a separate Linux DLC depot 238325 that adds `OLGame/CookedLinuxDLC/`; Steam states the DLC requires the Outlast base game. It uses the same candidate runtime, not a second native engine. The DLC marker in Game Library is detection-only; complete DLC tree import and in-game campaign activation remain unverified.
+- No Outlast native build has been started. `.oagin-build-engine-matrix` remains `engine=gzdoom`, revision 25. Existing GZDoom, DOOM 3 BFG, Quake 4 and other engine Release IDs remain untouched.
+- Added `tests/test_outlast_runtime_preparation.py` to check the source pin, license gate, SDL dependency digest, game profile separation and fail-closed state. CI result is pending.
+- Implementation gates: clarify upstream license; import pinned Outlast + SDL sources; relocate `org.libsdl.app` and upstream `ch.plum.outlast` JNI references to OAgin namespaces; implement transactional base/DLC data import and per-profile user paths; implement and verify an isolated `outlast` builder; publish its own immutable engine Release; then package it with unchanged existing runtimes and test base Outlast followed by Whistleblower on the target device.
+
+---
+
 ## 2026-12-15 — 0.5.55 device log: BFG resource path validator correction
 
 - Reviewed the user's new screenshot and full `oagin.log`. On HONOR CRT-NX1 with OAgin 0.5.55-debug, the BFG import stages all 394 files (8,107,693,409 bytes), then `Doom3BfgResourceInspector` rejects a `.resources` key with the generic `BFG resource path contains an unsafe component.` message. The Android Activity hand-off is not reached. The older duplicate/case-collision blocker is no longer the failing check.
