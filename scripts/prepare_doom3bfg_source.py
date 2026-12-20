@@ -679,7 +679,7 @@ int Q3E_RedirectOutputAt(const char *directory)
     )
     patch_once(
         q3e_bridge,
-        "#define INIT_SDL()\\n",
+        "#define INIT_SDL()\n",
         "#define INIT_SDL() 0\\n",
         "non-SDL init status fallback",
     )
