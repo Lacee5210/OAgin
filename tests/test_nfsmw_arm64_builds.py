@@ -135,7 +135,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('if: success() && matrix.id != \'nfsmw-xbox\' && matrix.id != \'nfsmw-pc\'', workflow)
         self.assertIn("analyzeHeadless", ghidra)
         self.assertIn("-analysisTimeoutPerFile 1800", ghidra)
-        self.assertIn("oagin-private-engine-cache/nfsmw-pc/ghidra", ghidra)
+        self.assertIn('CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"', ghidra)
+        self.assertIn('GHIDRA_ROOT="$CACHE_ROOT/nfsmw-pc/ghidra"', ghidra)
         self.assertIn("getFunctions(True)", exporter)
         self.assertIn("getCallingConventionName()", exporter)
 
