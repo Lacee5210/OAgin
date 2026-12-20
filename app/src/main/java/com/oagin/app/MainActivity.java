@@ -2,12 +2,14 @@ package com.oagin.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -15,6 +17,8 @@ import android.view.Gravity;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.os.Build;
 import android.provider.Settings;
@@ -22,7 +26,9 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -104,6 +110,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -199,6 +206,10 @@ public class MainActivity extends Activity {
     // Prevent a second tap from clearing the same profile's game-incoming tree while the first launch is being handed to the isolated BFG process.
     private boolean doom3BfgLaunchInProgress;
     private boolean outlastLaunchInProgress;
+    private boolean gameLaunchInProgress;
+    private Dialog launchLoadingDialog;
+    private TextView launchLoadingDetail;
+    private volatile long lastLaunchProgressUiUpdate;
     private StorageRepository storage;
     private ModRepository mods;
     private boolean sharedStorageReady;
@@ -1366,8 +1377,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-
-        toast("Preparing game data and active mods for GZDoom…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -1379,12 +1389,13 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
                 EngineLaunchRequest request = new EngineLaunchRequest("gzdoom", game.id, session, primaryWad,
                         stagedMods, profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -1400,6 +1411,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "GZDoom Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("GZDoom launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -1464,8 +1476,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-
-        toast("Preparing Chocolate Doom game data and add-ons…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -1476,12 +1487,13 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
                 EngineLaunchRequest request = new EngineLaunchRequest("chocolate-doom", game.id, session, primaryWad,
                         stagedMods, profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -1497,6 +1509,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "Chocolate Doom Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("Chocolate Doom launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -1579,7 +1592,7 @@ public class MainActivity extends Activity {
         }
 
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>(staged.values());
-        toast("Preparing Hexen II game data…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -1589,12 +1602,13 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File pak0 = new java.io.File(session, "game-incoming/data1/pak0.pak");
                 java.io.File primary = portals ? new java.io.File(session, "game-incoming/portals/pak3.pak") : pak0;
                 java.io.File base = portals ? pak0 : null;
                 EngineLaunchRequest request = new EngineLaunchRequest("uhexen2", game.id, session, primary, base,
                         Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -1609,6 +1623,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "uHexen2 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("uHexen2 launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -1681,7 +1696,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        toast("Validating and preparing Serious Sam game archives…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -1691,8 +1706,9 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File primary = new java.io.File(session, "game-incoming/SE1_00.gro");
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(new EngineLaunchRequest("serioussam", game.id, session, primary,
                         Collections.emptyList(), profile.optString("name", "Default")));
             } catch (Exception e) {
@@ -1705,6 +1721,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "Serious Sam Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("Serious Sam launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -1829,7 +1846,7 @@ public class MainActivity extends Activity {
         }
 
         final String selectedLaunchGameId = launchGameId;
-        toast("Preparing FTEQW game data and active mods…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -1840,7 +1857,7 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + selectedLaunchGameId
                         + " entries=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File primary = new java.io.File(session, "game-incoming/" + primaryRelative);
@@ -1852,6 +1869,7 @@ public class MainActivity extends Activity {
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
                 EngineLaunchRequest request = new EngineLaunchRequest("fteqw", selectedLaunchGameId, session, primary, base,
                         stagedMods, profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -1871,6 +1889,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "FTEQW Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("FTEQW launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -1946,8 +1965,7 @@ public class MainActivity extends Activity {
             }
         }
         final String stageFailure = sourceFailure;
-
-        toast("Preparing Jedi Knight game data for OpenJK…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             OpenJkProfileDataStore.Layout layout = null;
@@ -1964,7 +1982,7 @@ public class MainActivity extends Activity {
                     if (stageEntries.isEmpty()) throw new IOException(stageFailure);
                     com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
                             com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener());
                     Log.i("OAgin.Launch", "Created profile-private OpenJK base/ directory and imported "
                             + stageEntries.size() + " files.");
                 }
@@ -1973,6 +1991,7 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("openjk", game.id,
                         layout.gameRootDirectory, primary, Collections.emptyList(),
                         profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -1987,6 +2006,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "OpenJK Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("OpenJK launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -2085,7 +2105,7 @@ public class MainActivity extends Activity {
             String path = item.getKey();
             stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
         }
-        toast("Preparing Quake III PK3 archives for ioquake3…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2095,7 +2115,7 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 OAginLogger.info("BFG_STAGING_COMPLETE", "profileId=" + profileId
                         + " stagedFiles=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2104,6 +2124,7 @@ public class MainActivity extends Activity {
                         ? new java.io.File(incoming, "baseq3/pak0.pk3") : null;
                 EngineLaunchRequest request = new EngineLaunchRequest("ioquake3", game.id, incoming,
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -2117,6 +2138,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "ioquake3 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("ioquake3 launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -2244,10 +2266,7 @@ public class MainActivity extends Activity {
             return;
         }
         outlastLaunchInProgress = true;
-        toast(selectedDirectRoot != null
-                ? "Validating the Outlast Linux installation…"
-                : "Preparing the Outlast Linux game folder for the first launch…");
-
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             boolean stagingAttempted = false;
@@ -2273,13 +2292,14 @@ public class MainActivity extends Activity {
                         com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
                         com.oagin.app.storage.FileStager.stageEntries(this, importEntries, session,
                                 com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                                com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                                com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener());
                     }
                     gameRoot = incoming;
                 }
                 java.io.File executable = new java.io.File(gameRoot, "Binaries/Linux/OLGame.x86_64");
                 EngineLaunchRequest request = new EngineLaunchRequest("outlast", game.id, gameRoot,
                         executable, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=outlast gameId=" + game.id
                         + " profile=" + request.profileName + " source="
@@ -2298,6 +2318,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 outlastLaunchInProgress = false;
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "Outlast Android Activity request returned; native gameplay is not yet device-confirmed.");
@@ -2404,7 +2425,7 @@ public class MainActivity extends Activity {
         // repeated Play tap queue a second clear/copy operation while the first Activity
         // is opening and validating the files it has just staged.
         doom3BfgLaunchInProgress = true;
-        toast("Preparing the complete DOOM 3 BFG base/ directory for ARM64…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2414,7 +2435,7 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "base/_common.resources");
                 if (!primary.isFile() || !primary.canRead()) {
@@ -2424,6 +2445,7 @@ public class MainActivity extends Activity {
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
                 OAginLogger.info("BFG_ADAPTER_HANDOFF_BEGIN", "gameId=" + game.id
                         + " profileId=" + profileId + " primaryBytes=" + primary.length());
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName
@@ -2443,6 +2465,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 doom3BfgLaunchInProgress = false;
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "DOOM 3 BFG Android Activity request returned; native startup is unconfirmed.");
@@ -2531,7 +2554,7 @@ public class MainActivity extends Activity {
             StorageRepository.FileEntry entry = found.get(key);
             stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + key, entry.uri, false));
         }
-        toast("Preparing DOOM 3 PK4 archives for dhewm3 offline play…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2541,12 +2564,13 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, roe ? "d3xp/pak000.pk4" : "base/pak000.pk4");
                 java.io.File baseGame = roe ? new java.io.File(incoming, "base/pak000.pk4") : null;
                 EngineLaunchRequest request = new EngineLaunchRequest("dhewm3", game.id, incoming,
                         primary, baseGame, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -2560,6 +2584,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "dhewm3 Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("dhewm3 launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -2647,7 +2672,7 @@ public class MainActivity extends Activity {
             StorageRepository.FileEntry entry = found.get(path);
             if (entry != null) stageEntries.add(new StorageRepository.FileEntry(entry.name, "game-incoming/" + path, entry.uri, false));
         }
-        toast("Preparing Quake PAK archives for QuakeSpasm…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2657,13 +2682,14 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, selectedPak);
                 java.io.File basePak0 = new java.io.File(incoming, "id1/pak0.pak");
                 EngineLaunchRequest request = new EngineLaunchRequest("quakespasm", game.id, session, primary,
                         "quake1".equals(game.id) ? null : basePak0, Collections.emptyList(),
                         profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -2677,6 +2703,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "QuakeSpasm Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("QuakeSpasm launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -2790,6 +2817,7 @@ public class MainActivity extends Activity {
         }
 
         toast(multiplayer ? "Preparing Quake 4 multiplayer data…" : "Preparing Quake 4 single-player data…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2799,11 +2827,12 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "q4base/pak001.pk4");
                 EngineLaunchRequest request = new EngineLaunchRequest("quake4", game.id, incoming,
                         primary, null, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request, multiplayer);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=quake4 gameId=" + game.id
                         + " mode=" + (multiplayer ? "multiplayer" : "singleplayer")
@@ -2818,6 +2847,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     OAginLogger.info("QUAKE4_ACTIVITY_HANDOFF", "mode="
                             + (multiplayer ? "multiplayer" : "singleplayer") + " nativeStartup=unconfirmed");
@@ -2932,7 +2962,7 @@ public class MainActivity extends Activity {
         }
         OAginLogger.info("YAMAGI_LAUNCH_QUEUE_SUBMIT",
                 "gameId=" + gameId + " profileId=" + profileId + " stagedFiles=" + stageEntries.size());
-        toast("Preparing Quake II PAK archives for Yamagi…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -2948,7 +2978,7 @@ public class MainActivity extends Activity {
                                 + " session=" + session.getName());
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_COMPLETE",
                         "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
                                 + " dataDirectory=" + new java.io.File(session, "game-incoming").getAbsolutePath());
@@ -2961,6 +2991,7 @@ public class MainActivity extends Activity {
                 phase = "yamagi_adapter_activity_start";
                 OAginLogger.info("YAMAGI_LAUNCH_ADAPTER_CALL",
                         "gameId=" + request.gameId + " profile=" + request.profileName);
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName
@@ -2977,6 +3008,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     OAginLogger.info("YAMAGI_LAUNCH_REQUEST_ACCEPTED",
                             "gameId=" + gameId + " profileId=" + profileId
@@ -3055,7 +3087,7 @@ public class MainActivity extends Activity {
         List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
         stageEntries.add(new StorageRepository.FileEntry(
                 matched.name, "game-incoming/baseq2/pak0.pak", matched.uri, false));
-        toast("Preparing Quake II Enhanced pak0.pak…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -3070,7 +3102,7 @@ public class MainActivity extends Activity {
                         "gameId=" + game.id + " source=" + sourcePath + " session=" + session.getName());
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "baseq2/pak0.pak");
                 if (!primary.isFile() || primary.length() <= 0L) {
@@ -3081,6 +3113,7 @@ public class MainActivity extends Activity {
                 EngineLaunchRequest request = new EngineLaunchRequest("q2repro", game.id, incoming,
                         primary, null, Collections.emptyList(), profile.optString("name", "Default"));
                 phase = "q2repro_adapter_activity_start";
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=q2repro gameId=" + game.id
                         + " profile=" + request.profileName + " stagedFiles=1");
@@ -3099,6 +3132,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     OAginLogger.info("Q2REPRO_LAUNCH_REQUEST_ACCEPTED",
                             "gameId=" + gameId + " profileId=" + profileId + " nativeStartup=unconfirmed");
@@ -3177,8 +3211,7 @@ public class MainActivity extends Activity {
             toast("The primary GoldSrc PAK could not be included in the private staging set.");
             return;
         }
-
-        toast("Preparing GoldSrc game data for Xash3D…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -3188,11 +3221,12 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File gameRoot = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(gameRoot, gameDirectoryName + "/pak0.pak");
                 EngineLaunchRequest request = new EngineLaunchRequest("xash3d", game.id, gameRoot,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
@@ -3206,6 +3240,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     Log.i("OAgin.Launch", "Xash3D Android Activity request returned without a Java-side error; native startup is unconfirmed.");
                     toast("Xash3D launch request accepted by Android; native gameplay has not yet been confirmed.");
@@ -4424,8 +4459,7 @@ public class MainActivity extends Activity {
                 }
             }
         }
-
-        toast("Preparing game data for " + adapter.displayName() + "…");
+        showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
             java.io.File session = null;
             String failure = null;
@@ -4436,7 +4470,7 @@ public class MainActivity extends Activity {
 
                 com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener(), "game", "game-incoming", "mods");
                 java.io.File gameDirectory = new java.io.File(session, "game");
                 java.io.File primary = new java.io.File(gameDirectory, spec.primaryDataFile);
                 java.io.File base = spec.baseGameDataFile.isEmpty()
@@ -4453,6 +4487,7 @@ public class MainActivity extends Activity {
                 }
                 EngineLaunchRequest request = new EngineLaunchRequest(engineId, gameId, gameDirectory,
                         primary, base, stagedMods, profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("Game files are ready. Starting the engine…");
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF",
                         "engineId=" + engineId + " gameId=" + gameId + " profile=" + request.profileName
@@ -4471,6 +4506,7 @@ public class MainActivity extends Activity {
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
                 if (launchFailure == null) {
                     toast(adapter.displayName() + " launch request accepted; native gameplay is not yet confirmed.");
                 } else {
@@ -4507,6 +4543,10 @@ public class MainActivity extends Activity {
     }
 
     private void launchGameFromDetails(GameDefinition game) {
+        if (gameLaunchInProgress) {
+            toast("A game is already being prepared. Please wait for the current launch to finish.");
+            return;
+        }
         if (game == null) {
             toast("The selected game is no longer available.");
             return;
@@ -4704,9 +4744,154 @@ public class MainActivity extends Activity {
                 .setNegativeButton("CANCEL", null).show();
     }
 
+
+    /**
+     * Full-screen progress surface shared by every launchable built-in and ABI v1 Core.
+     * It remains visible while game data is validated/staged and until Android accepts
+     * the engine Activity hand-off. It deliberately does not claim that native gameplay
+     * has rendered a frame.
+     */
+    private void showLaunchLoadingScreen(String gameTitle, String engineName) {
+        gameLaunchInProgress = true;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                gameLaunchInProgress = false;
+                return;
+            }
+            if (launchLoadingDialog != null && launchLoadingDialog.isShowing()) {
+                launchLoadingDialog.dismiss();
+            }
+
+            Dialog dialog = new Dialog(this);
+            FrameLayout backdrop = new FrameLayout(this);
+            backdrop.setBackgroundColor(BG);
+
+            LinearLayout panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setGravity(Gravity.CENTER_HORIZONTAL);
+            panel.setPadding(dp(26), dp(30), dp(26), dp(28));
+            GradientDrawable panelBackground = round(PANEL, 22);
+            panelBackground.setStroke(dp(1), 0xFF28536A);
+            panel.setBackground(panelBackground);
+
+            TextView eyebrow = text("OAGIN  /  CORE STARTUP", 10, CYAN, true);
+            eyebrow.setGravity(Gravity.CENTER);
+            eyebrow.setLetterSpacing(0.16f);
+            panel.addView(eyebrow, new LinearLayout.LayoutParams(-1, -2));
+
+            View accent = new View(this);
+            accent.setBackground(round(CYAN, 2));
+            LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(dp(54), dp(3));
+            accentParams.topMargin = dp(18);
+            accentParams.bottomMargin = dp(22);
+            panel.addView(accent, accentParams);
+
+            TextView title = text(gameTitle == null ? "Starting game" : gameTitle, 23, TEXT, true);
+            title.setGravity(Gravity.CENTER);
+            title.setMaxLines(2);
+            panel.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+            TextView engine = text(engineName == null ? "Engine Core" : engineName, 12, MUTED, false);
+            engine.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, -2);
+            engineParams.topMargin = dp(8);
+            panel.addView(engine, engineParams);
+
+            ProgressBar spinner = new ProgressBar(this);
+            spinner.setIndeterminate(true);
+            spinner.setIndeterminateTintList(ColorStateList.valueOf(CYAN));
+            LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(48), dp(48));
+            spinnerParams.topMargin = dp(28);
+            spinnerParams.bottomMargin = dp(18);
+            panel.addView(spinner, spinnerParams);
+
+            launchLoadingDetail = text(
+                    "Checking cached game files and preparing the engine…", 12, TEXT, false);
+            launchLoadingDetail.setGravity(Gravity.CENTER);
+            launchLoadingDetail.setMaxLines(3);
+            panel.addView(launchLoadingDetail, new LinearLayout.LayoutParams(-1, -2));
+
+            TextView hint = text(
+                    "Unchanged game files are reused on subsequent launches.", 10, MUTED, false);
+            hint.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
+            hintParams.topMargin = dp(16);
+            panel.addView(hint, hintParams);
+
+            FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+            panelParams.setMargins(dp(22), dp(24), dp(22), dp(24));
+            backdrop.addView(panel, panelParams);
+
+            dialog.setContentView(backdrop);
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.show();
+            Window window = dialog.getWindow();
+            if (window != null) {
+                window.setBackgroundDrawable(new ColorDrawable(BG));
+                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT);
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                window.setStatusBarColor(BG);
+                window.setNavigationBarColor(BG);
+            }
+            launchLoadingDialog = dialog;
+            OAginLogger.info("GAME_LAUNCH_LOADING_SCREEN_SHOWN",
+                    "game=" + gameTitle + " engine=" + engineName);
+        });
+    }
+
+    private void updateLaunchLoadingStatus(String message) {
+        runOnUiThread(() -> {
+            if (launchLoadingDetail != null && launchLoadingDialog != null
+                    && launchLoadingDialog.isShowing()) {
+                launchLoadingDetail.setText(message == null ? "Preparing game data…" : message);
+            }
+        });
+    }
+
+    private void dismissLaunchLoadingScreen() {
+        runOnUiThread(() -> {
+            gameLaunchInProgress = false;
+            Dialog dialog = launchLoadingDialog;
+            launchLoadingDialog = null;
+            launchLoadingDetail = null;
+            if (dialog != null && dialog.isShowing()) dialog.dismiss();
+            OAginLogger.info("GAME_LAUNCH_LOADING_SCREEN_DISMISSED", "javaActivityHandoffCompleted=true");
+        });
+    }
+
+    private com.oagin.app.storage.FileStager.ProgressListener launchStageProgressListener() {
+        return (relativePath, fileBytesCopied, totalBytesCopied) -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastLaunchProgressUiUpdate < 220L) return;
+            lastLaunchProgressUiUpdate = now;
+            String path = relativePath == null ? "game data" : relativePath;
+            if (path.length() > 62) path = "…" + path.substring(path.length() - 61);
+            updateLaunchLoadingStatus("Copying " + path + "\n"
+                    + formatLaunchBytes(totalBytesCopied) + " copied so far");
+        };
+    }
+
+    private String formatLaunchBytes(long bytes) {
+        if (bytes >= 1024L * 1024L * 1024L) {
+            return String.format(Locale.ROOT, "%.1f GiB", bytes / (1024d * 1024d * 1024d));
+        }
+        if (bytes >= 1024L * 1024L) {
+            return String.format(Locale.ROOT, "%.1f MiB", bytes / (1024d * 1024d));
+        }
+        if (bytes >= 1024L) return String.format(Locale.ROOT, "%.0f KiB", bytes / 1024d);
+        return bytes + " B";
+    }
+
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
     @Override protected void onDestroy() {
         OAginLogger.info("APP_ACTIVITY_DESTROYED", "currentTab=" + currentTab);
+        gameLaunchInProgress = false;
+        if (launchLoadingDialog != null && launchLoadingDialog.isShowing()) launchLoadingDialog.dismiss();
+        launchLoadingDialog = null;
+        launchLoadingDetail = null;
         appUpdateExecutor.shutdownNow();
         executor.shutdownNow();
         coreExecutor.shutdownNow();
