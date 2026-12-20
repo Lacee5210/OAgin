@@ -83,7 +83,7 @@ The following files were uploaded for inspection in the development conversation
 
 **Remaining PC inputs:** the correct x86 PE32 `d3dx9_26.dll` and at least one EA AEMS `.abk` sound bank under the game's `SOUND/` directory. The PC builder fails before code generation when either input is absent.
 
-**Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
+**Historical runner handoff note (2026-12-16):** at that time, conversation uploads had to be copied manually to the private runner directory. This was superseded on 2026-12-20 by the private `Reverse_enginering` repository restore step documented below. The current workflow retrieves the owner's ZIP using the `REVERSE_ENGINEERING_READ_TOKEN` Actions secret (or a suitable `OAGIN_RELEASE_TOKEN`), verifies its SHA-256 and extracts the build inputs into `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc-reverse-repo/`. No manual copy into the legacy `nfsmw-pc/` folder is required for the new workflow.
 
 **Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
 
