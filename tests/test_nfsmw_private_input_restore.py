@@ -107,7 +107,6 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
         speed = b"verified Speed.exe test fixture"
         server = b"verified server.dll test fixture"
         d3dx = fake_pe32_x86()
-        archive_data = Path(tempfile.gettempdir()) / "nfsmw-test-unused.zip"
         try:
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
@@ -138,8 +137,6 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
                 marker = json.loads((input_root / ".oagin-private-inputs.json").read_text(encoding="utf-8"))
                 self.assertEqual(marker["sourceRepository"], restore.REPOSITORY)
                 self.assertEqual(marker["sourceRepositoryCommit"], "a" * 40)
-        finally:
-            archive_data.unlink(missing_ok=True)
 
     def test_extraction_rejects_unsafe_zip_member_paths(self):
         with tempfile.TemporaryDirectory() as temp:
