@@ -1,3 +1,14 @@
+## IN PROGRESS — OAgin 0.5.84: BFG SDL JNI correction and FTEQW render-angle enforcement (2026-12-20)
+
+- BFG device evidence: OAgin 0.5.83-debug reaches Core/data validation, Q3E callback registration, native engine load and `GetIDTechAPI`; the process aborts immediately after `SDL2 API found!` / `SDL_INIT_BEGIN`.
+- Source finding: `Q3ESDL.InitSDL` is Java `()V` (void), while pinned upstream `q3esdl2.c` used `CallStaticObjectMethod`. The source preparer now patches it to `CallStaticVoidMethod`, checks JNI lookups/exceptions and adds SDL-stage diagnostics. Source verifier and regression test enforce this contract.
+- DOOM 3 BFG is the only engine selected for native recompilation. The build script runs `audit_doom3bfg_ghidra.sh` against the produced ARM64 `libRBDoom3BFG.so`; Ghidra must find the SDL startup string and a containing function xref. FTEQW and all other engines are not rebuilt.
+- FTEQW Activity/Surface are already landscape (2388x1080, orientation 2). The retained user-editable `fte.cfg` was not normalized after import. The app installer now removes old active `sys_orientation`/`gl_screenangle` settings while preserving unrelated values, then appends landscape/zero-angle values. Reuse FTEQW Core #49090407738.
+- The supplied launch used classic `quake1` (`autoEnhanced=false`), not `quake1-enhanced`; the Enhanced data layout and `QuakeEX.kpf` were not staged.
+- New app target: 0.5.84 / versionCode 92. Native BFG build, combined APK CI and physical-device retests remain pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.
