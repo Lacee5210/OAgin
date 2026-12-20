@@ -1,3 +1,15 @@
+## IN PROGRESS — Quake 4 duplicate-manifest USTAR repackaging (2026-12-20)
+
+- The original successful native build remains Quake 4 run `49219816681`; its public Release contains the original 769,058,152-byte archive and sidecar. No native recompilation is needed.
+- The earlier one-off repackaging job failed on the duplicate manifest link record. The existing artifact downloader now accepts only an exact same-path hardlink duplicate after the regular file was extracted; cross-path hardlinks and symlinks remain rejected. The complete regression run confirmed both the accepted self-link and rejected cross-path-link tests.
+- The dedicated `package_quake4_core.py` emits plain POSIX USTAR, independently verifies raw header types, validates native/runtime/SDL3 Java hashes, rejects all duplicate output paths and requires the provenance manifest exactly once.
+- The previous incomplete Release `oagin-engine-quake4-50556588031` has only a SHA-256 sidecar; it is not an installable Core and must not be activated.
+- The republish workflow now runs automatically when its dedicated repair branch is updated and defaults to restoring original build `49219816681`. It compiles no engine.
+- The complete Python regression run `50561807248` had one unrelated stale assertion in `test_quake4_engine_artifact_is_built_and_restored_separately`, which expected assets to be listed directly in the workflow YAML. The test was updated to check the dedicated packager instead; PR check `50564441938` is queued.
+- Packaging-only workflow runs `50564386913` and `50564394810` are waiting for the self-hosted runner. No replacement Release has been published yet. Final acceptance requires both `.tar.gz` and `.tar.gz.sha256` assets, matching SHA-256, strict USTAR inspection and a target-device Core installation/launch test.
+
+---
+
 ## IN PROGRESS — Quake 4 Core strict USTAR repackaging (2026-12-20)
 
 - The HONOR device screenshot from OAgin 0.5.83-debug shows Quake 4 build `49219816681` downloaded at 733.4 MB, then rejected with `Core archive contains an unsupported TAR entry type`.
