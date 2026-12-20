@@ -380,6 +380,7 @@ This source/CI correction is not physical-device confirmation. Keep `androidDevi
 - The strict release archive and SHA-256 sidecar were verified and published as the immutable Core [`oagin-engine-doom3bfg-50660928840`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive: `OAgin-ARM64-doom3bfg-50660928840.tar.gz`, 34,347,007 bytes; GitHub asset digest: `sha256:2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The matching `.sha256` sidecar is included in the Release.
 - `.oagin-engine-artifact-runs.json` now pins `doom3bfg=50660928840`; all other engine run IDs were preserved. No other native engine was rebuilt. The merged APK was not rebuilt in this isolated workflow, and no APK publication is claimed.
 - **Status at publication time:** physical-device validation was still pending. This was superseded by the user's 2026-12-20 working confirmation, recorded in the final section below.
+
 ## 2026-12-20 — user-confirmed physical-device operation (Core #50660928840)
 
 **Current status: WORKING — user-confirmed on a physical Android device.**
