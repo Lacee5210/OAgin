@@ -60,13 +60,13 @@ class OaginTerminalThemeTests(unittest.TestCase):
         self.assertIn("text(gameTitle == null ? \"STARTING_GAME\" : gameTitle, 22, ORANGE, true)", loading)
         self.assertIn("ColorStateList.valueOf(CYAN)", loading)
 
-    def test_visual_refresh_is_versioned_as_oagin_0_5_85(self) -> None:
+    def test_current_app_version_retains_the_oagin_terminal_theme(self) -> None:
         code = re.search(r"(?m)^\s*versionCode\s+(\d+)", self.gradle)
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", self.gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertEqual("93", code.group(1))
-        self.assertEqual("0.5.85", name.group(1))
+        self.assertEqual("94", code.group(1))
+        self.assertEqual("0.5.86", name.group(1))
 
 
 if __name__ == "__main__":
