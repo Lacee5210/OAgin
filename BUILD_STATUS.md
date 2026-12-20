@@ -1,3 +1,11 @@
+## IN PROGRESS — OAgin 0.5.85 inherits the current BFG/Quake ARM64 validation gate (2026-12-20)
+
+- The feature branch includes the current PR #31 BFG SDL JNI source correction, FTEQW renderer settings fix, dynamic ARM64 runtime-matrix regression tests and build marker revision 55. The only isolated native engine selected by that marker is `doom3bfg`; the package output remains disabled during the engine build.
+- The new Quake 4 strict USTAR Core is published in `oagin-engine-quake4-50600816569`; the application-only packaging workflow must use this archive rather than the old duplicate-manifest archive from run `49219816681`.
+- OAgin 0.5.85 app changes remain app-only: no engine source or binary is modified by the catalog, launch-cache or UI work. APK packaging is deferred until the updated BFG Core is built and its Ghidra audit passes.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.85 runtime-status regression contract (2026-12-20)
 
 - The previous app-branch Python run #50605991335 used commit 110d0d1, before the final runtime label fix. It reported two failures because the test simultaneously required both old semicolon labels and the new cyberpunk middot labels.
