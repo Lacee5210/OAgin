@@ -145,3 +145,14 @@ The Quake 4 Core Store installer intentionally accepts only regular-file and dir
 The normal per-engine build path uses this packager after the Quake 4 compiler/verifier succeeds. For the already completed native build \`49219816681\`, the dedicated \`republish-quake4-core-ustar.yml\` workflow restores the existing Release asset, validates its provenance, and publishes a new, numerically versioned Core Release. That workflow must not run the Quake 4 build script or compile any other engine. OAgin APK code and the strict Android extractor remain unchanged.
 
 A successful republish/CI check proves package-format and provenance correctness, not a successful phone installation or Quake 4 launch. The replacement Core still requires installation on the target device followed by launch, renderer, audio, input and lifecycle smoke tests.
+
+
+### Duplicate manifest hardlink recovery
+
+The original successful Quake 4 build Release \`oagin-engine-quake4-49219816681\` contains the provenance manifest path twice in the TAR member stream: first as a regular file and again as a hardlink entry whose link target is that exact same path. The earlier one-off repackaging helper rejected the second entry as a duplicate link path and therefore never produced a replacement archive.
+
+The shared \`scripts/download_engine_release_artifact.py\` restore path permits only this narrow case: a same-path hardlink duplicate is ignored only after the same path has already been extracted as a regular file. A hardlink to any different path, a forward link, a symlink or a special file is still rejected. Regression tests cover both the accepted self-link and rejected cross-path hardlink.
+
+After restore, \`scripts/package_quake4_core.py\` reads the verified workspace files rather than copying TAR records. It emits the provenance manifest exactly once, rejects all duplicate output paths, and checks the raw USTAR headers for regular-file/directory record types. The dedicated workflow now runs automatically when the Quake4 packaging fix branch is updated, defaulting to the already successful native build \`49219816681\`; it does not invoke any engine compiler.
+
+The incomplete Release \`oagin-engine-quake4-50556588031\` currently contains only the checksum sidecar and is not installable. The next successful republish must upload both the new \`.tar.gz\` and matching \`.tar.gz.sha256\` assets. Do not select or pin the incomplete Release in OAgin.
