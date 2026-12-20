@@ -1,4 +1,5 @@
 ## IN PROGRESS — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+- Stable baseline: OAgin `v0.5.83` is now the GitHub Latest release, published by package-only workflow [#50631637684](https://github.com/Lacee5210/OAgin/actions/runs/50631637684). It passed 523 Python regression tests (2 skipped), Gradle assembly, Core Host SDK ABI v1, the complete thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`; APK size 211,959,632 bytes. No native engine was rebuilt for the stable packaging run.
 
 - Branch: feature/universal-core-launch-progress; application version 0.5.84 / versionCode 92.
 - All sixteen launchable routes in MainActivity now open the same full-screen OAgin loading surface before background staging/validation: thirteen common-cache legacy adapters, OpenJK's validated base-directory reuse, Outlast's complete-tree reuse and the generic ABI v1 Core plugin path.
