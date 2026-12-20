@@ -27,3 +27,19 @@
 - Exercise OpenJK and Outlast's special reuse paths.
 - Exercise one dynamically installed ABI v1 Core and confirm the same loading surface appears.
 - Confirm the UI dismisses on hand-off and on a deliberately failing launch. CI success alone does not establish native game readiness or gameplay.
+
+## Completed package workflow 50633674306 — OAgin 0.5.84 (2026-12-20)
+
+- Workflow: https://github.com/Lacee5210/OAgin/actions/runs/50633674306 — completed successfully (both jobs successful).
+- Exact code revision compiled: `122179cb15733af2c68a728050e1814fa2fafbab`. The branch's later commits through the PR head only update documentation; no application or test source changed after this build.
+- Clean-source regression suite: 528 tests, 2 skipped; all executed tests passed.
+- Android `:app:testDebugUnitTest` completed successfully.
+- Gradle package: `BUILD SUCCESSFUL in 58s`.
+- Core Host SDK ABI v1 example compiled and passed validation.
+- All thirteen ARM64 runtime manifests, native SHA-256 inventories, ELF64/AArch64 metadata, dependency closure and native 16 KB PT_LOAD checks passed.
+- APK ZIP alignment and extracted native library checks passed for 16 KB page sizes.
+- APK asset prepared: `OAgin-v0.5.84-Android-ARM64-debug.apk`, versionCode 92.
+- APK SHA-256: `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`.
+- Native engine artifacts were restored from prior verified builds; no engine was rebuilt.
+- Feature-branch release publication was skipped by the workflow's branch conditions. No 0.5.84 downloadable Release exists yet; merge to main and successful main-branch packaging/publication are still required.
+- CI success does not prove installation, loading-screen visibility, cache hit behavior, native first-frame startup or gameplay on a physical Android device.
