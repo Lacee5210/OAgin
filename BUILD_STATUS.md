@@ -1,3 +1,15 @@
+## IN PROGRESS — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+
+- Branch: feature/universal-core-launch-progress; application version 0.5.84 / versionCode 92.
+- All sixteen launchable routes in MainActivity now open the same full-screen OAgin loading surface before background staging/validation: thirteen common-cache legacy adapters, OpenJK's validated base-directory reuse, Outlast's complete-tree reuse and the generic ABI v1 Core plugin path.
+- The loading surface shows game/Core identity and a spinner. FileStager progress callbacks update the current relative path and cumulative bytes copied, throttled to avoid flooding the UI. The UI closes on Java-side Activity hand-off or launch failure; it does not claim that a native first frame/gameplay has completed.
+- The 14 existing stageEntriesCached() call sites remain in place and now feed the progress listener. OpenJK and Outlast retain their engine-specific safe reuse/import contracts, with progress callbacks on their import path. No engine-specific native source or binaries are changed.
+- Added regression coverage for all launchable routes, copy-progress listener wiring, the generic plugin path and the deliberately non-launchable catalogue descriptors.
+- Native engine builds are explicitly out of scope. The Android package workflow is configured in package-only mode to restore and verify the previously successful ARM64 engine artifacts.
+- Build, Python regressions, JVM tests, APK/native inventory checks, 16 KB alignment, candidate APK publication and physical-device UI/startup smoke tests remain pending.
+
+---
+
 ## HISTORICAL BUILD FAILURE — OAgin 0.5.83 missing import (corrected 2026-12-20)
 
 - Package-only workflow [#50610617223](https://github.com/Lacee5210/OAgin/actions/runs/50610617223) restored the previously verified native runtime artifacts and passed the complete thirteen-engine ARM64 inventory, SHA-256 attestation and pinned GZDoom asset checks. No native engine was rebuilt.
