@@ -1,3 +1,14 @@
+## IN PROGRESS — Quake 4 Core strict USTAR repackaging (2026-12-20)
+
+- The HONOR device screenshot from OAgin 0.5.83-debug shows Quake 4 build `49219816681` downloaded at 733.4 MB, then rejected with `Core archive contains an unsupported TAR entry type`.
+- Source inspection confirms the APK extractor deliberately accepts only regular-file and directory TAR records and rejects PAX/GNU extension headers, links and device records. The original per-engine workflow used GNU `tar` defaults for the Quake 4 archive. The device message does not identify the exact raw header, so the repair targets the entire unsupported-format class rather than guessing one record.
+- Added a Quake 4-only packager that emits plain POSIX USTAR and independently checks the raw TAR type flags, unique safe paths, file/directory types, all seven native-library SHA-256 values, the complete runtime-asset hash inventory and relocated SDL3 Java-source digest.
+- The regular Quake 4 engine workflow now uses that packager after the one-engine build. Other engines retain their existing independent package/build paths.
+- Added a dedicated packaging-only republisher workflow that restores the existing Quake 4 Release from source native build `49219816681`, verifies its provenance, and publishes a new numeric Core Release. It does not invoke the Quake 4 compiler or rebuild any other engine.
+- Added focused regression tests and updated Core Store / Quake 4 runtime documentation. CI and the republish workflow must pass before the replacement Core is considered published; target-device installation and gameplay remain pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

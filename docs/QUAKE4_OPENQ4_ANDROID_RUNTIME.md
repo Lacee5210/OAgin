@@ -134,3 +134,14 @@ This is a package-only change. The existing independent Quake 4 ARM64 Release ar
 ## Quake 4 host environment error handling — 2026-12-17
 
 The first 0.5.68 package attempt (workflow 50002972424) restored and validated all twelve independent ARM64 engine artifacts, then failed during Java compilation of `quake4-runtime`. Android's `Os.setenv()` declares the checked `ErrnoException`; the Quake 4 Activity had not handled it at its three environment-variable assignments. The host now routes those assignments through one helper that converts `ErrnoException` to an `IOException`, which is already handled by the launch preparation failure path. Environment setup failures therefore remain fail-closed instead of being ignored. A source-level regression test covers the three assignments and exception conversion. This fix changes only the Java host/package source; it does not rebuild or modify any native engine artifact. The corrected candidate still requires a successful package workflow, APK verification and target-device testing.
+
+
+## Core Store archive compatibility correction — 2026-12-20
+
+The Quake 4 Core Store installer intentionally accepts only regular-file and directory TAR records. The original isolated workflow used the host GNU \`tar\` default format; GNU extension records (for example, long-name records) are outside that Android extractor contract and cause the visible \`Core archive contains an unsupported TAR entry type\` installation failure. The original device error does not expose the exact offending record, so this is recorded as a TAR-format incompatibility rather than attributing it to a specific header.
+
+\`scripts/package_quake4_core.py\` now builds the archive with Python \`tarfile.USTAR_FORMAT\`, strips owner/time metadata, rejects links and special files, and inspects the raw 512-byte TAR records as well as the parsed member list. It also rechecks the seven library hashes, the complete runtime-asset hash inventory and the relocated SDL3 Java-source digest against the original Quake 4 provenance manifest before writing the new sidecar.
+
+The normal per-engine build path uses this packager after the Quake 4 compiler/verifier succeeds. For the already completed native build \`49219816681\`, the dedicated \`republish-quake4-core-ustar.yml\` workflow restores the existing Release asset, validates its provenance, and publishes a new, numerically versioned Core Release. That workflow must not run the Quake 4 build script or compile any other engine. OAgin APK code and the strict Android extractor remain unchanged.
+
+A successful republish/CI check proves package-format and provenance correctness, not a successful phone installation or Quake 4 launch. The replacement Core still requires installation on the target device followed by launch, renderer, audio, input and lifecycle smoke tests.

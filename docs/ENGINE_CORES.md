@@ -84,6 +84,8 @@ The installer stages an archive in a hidden .installing-<build> directory, check
 
 **Archive format requirement:** Core assets must use the POSIX USTAR subset accepted by `EngineCoreInstaller.TarGzExtractor`: regular-file and directory records only. PAX/GNU extension records, links and device records are rejected. In particular, Python `tarfile.PAX_FORMAT` can emit a `././@PaxHeader` record for filesystem timestamp metadata; the safe path validator correctly rejects its `.` component. Build Core archives with `tarfile.USTAR_FORMAT`, clear filesystem PAX metadata and validate the final archive member list before publishing.
 
+Quake 4 uses the same strict subset. Its isolated native-build workflow must package the seven verified libraries, the attested `baseoq4` runtime overlay, licenses and relocated SDL3 Java host through `scripts/package_quake4_core.py`. That packager emits USTAR records, rejects symlinks/special files and duplicate paths, and rechecks every native-library, runtime-asset and Java-source SHA-256 against the existing build manifest. The standalone republisher restores the original Quake 4 Release and republishes only the archive/checksum; it does not invoke any engine compiler.
+
 A Core update does not unload or replace libraries already mapped into the running Android process. If the current process has loaded an older version or a shared SONAME with a different hash, the loader refuses to switch it. The user must restart OAgin to activate the updated Core.
 
 ## Runtime readiness refresh after Core activation — 2026-12-17
