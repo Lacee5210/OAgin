@@ -111,10 +111,10 @@ class NfsmwBuildContractTests(unittest.TestCase):
         exporter = self.read("scripts/ghidra/ExportNfsmwProgramSummary.py")
         restore_step = workflow.split(
             "name: Restore private NFSMW PC build inputs and analyse with Ghidra", 1
-        )[1].split("\\n      - name:", 1)[0]
+        )[1].split("\n      - name:", 1)[0]
         private_build_step = workflow.split(
             "name: Build private NFSMW PC ARM64 engine", 1
-        )[1].split("\\n      - name:", 1)[0]
+        )[1].split("\n      - name:", 1)[0]
         self.assertIn("if: matrix.id == 'nfsmw-pc'", restore_step)
         self.assertIn("REVERSE_ENGINEERING_READ_TOKEN", restore_step)
         self.assertIn("OAGIN_RELEASE_TOKEN", restore_step)
@@ -123,7 +123,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("nfsmw-pc-reverse-repo", private_build_step)
         self.assertLess(
             workflow.index("Restore private NFSMW PC build inputs and analyse with Ghidra"),
-            workflow.index("Build exactly one native engine"),
+            workflow.index("Build private NFSMW PC ARM64 engine"),
         )
         self.assertIn("need-for-speed-most-wanted-black-edition.zip", restore)
         self.assertIn("697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87", restore)
@@ -152,7 +152,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('"androidDeviceSmokeTested": False', verifier)
         private_step = workflow.split(
             "name: Report private NFS native build outputs (no public Release upload)", 1
-        )[1].split("\\n      - name:", 1)[0]
+        )[1].split("\n      - name:", 1)[0]
         self.assertIn("intentionally not uploaded to public Releases", private_step)
         self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
 
