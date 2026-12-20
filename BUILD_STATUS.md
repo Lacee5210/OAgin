@@ -1,3 +1,11 @@
+## IN PROGRESS — OAgin 0.5.85 consumes the strict USTAR Quake 4 Core release (2026-12-20)
+
+- Updated `.oagin-engine-artifact-runs.json` to Quake 4 Core republish run `50600816569`. That packaging-only workflow restored the original successful Quake 4 native build `49219816681`, emitted plain strict USTAR and published both the TAR archive and SHA-256 sidecar. No Quake 4 compiler was run.
+- The APK packaging workflow now has a dedicated verifier for this Q4 republish job: it requires the completed packaging-only job and an immutable prerelease with both uploaded assets. It does not pretend the republish job is a native `Build quake4 (ARM64)` job.
+- DOOM 3 BFG remains pinned to the previous verified Core until the current BFG-only build and Ghidra audit pass. Do not start the 0.5.85 APK-only candidate package until that new BFG Release ID is recorded.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.85 inherits the current BFG/Quake ARM64 validation gate (2026-12-20)
 
 - The feature branch includes the current PR #31 BFG SDL JNI source correction, FTEQW renderer settings fix, dynamic ARM64 runtime-matrix regression tests and build marker revision 55. The only isolated native engine selected by that marker is `doom3bfg`; the package output remains disabled during the engine build.
