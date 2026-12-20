@@ -8,9 +8,18 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -132,16 +141,19 @@ public class MainActivity extends Activity {
     private static final int REQ_MOD_RELINK = 1006;
     private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
 
-    private static final int BG = 0xFF070B14;
-    private static final int PANEL = 0xFF101A29;
-    private static final int PANEL_ALT = 0xFF17283A;
-    private static final int TEXT = 0xFFEAF4FF;
-    private static final int MUTED = 0xFF8DA3B8;
-    private static final int ORANGE = 0xFFFFA24A;
-    private static final int CYAN = 0xFF42E8F5;
+    // OASYS Terminal visual system: near-black surfaces, amber structure, cyan uplink accents.
+    private static final int BG = 0xFF030303;
+    private static final int PANEL = 0xFF0A0908;
+    private static final int PANEL_ALT = 0xFF12100D;
+    private static final int TEXT = 0xFFFF9A22;
+    private static final int MUTED = 0xFF8A642F;
+    private static final int ORANGE = 0xFFFF9100;
+    private static final int CYAN = 0xFF00EAF5;
     private static final int MAGENTA = 0xFFFF4FD8;
-    private static final int GREEN = 0xFF54C78A;
-    private static final int RED = 0xFFFF7474;
+    private static final int GREEN = 0xFF55D98C;
+    private static final int RED = 0xFFFF2638;
+    private static final int PANEL_EDGE = 0xFF604016;
+    private static final int ORANGE_EDGE = 0xFFFFB33C;
 
     private LinearLayout root;
     private LinearLayout content;
@@ -356,19 +368,21 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
-        TextView brand = text("OAgin", 29, CYAN, true);
-        brand.setLetterSpacing(0.08f);
+        TextView brand = text("OAGIN_TERMINAL_V" + BuildConfig.VERSION_NAME, 18, ORANGE, true);
+        brand.setLetterSpacing(0.055f);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ANDROID FPS PLATFORM  ·  v" + BuildConfig.VERSION_NAME, 10, MUTED, true);
+        TextView version = text("ARM64", 9, CYAN, true);
+        version.setLetterSpacing(0.08f);
         header.addView(version);
         root.addView(header);
 
-        TextView tagline = text("Classic engines. Your games. Your mods.", 12, MUTED, false);
+        TextView tagline = text("CORE_UPLINK_PROTOCOL  /  GAME_LIBRARY", 9, MUTED, true);
+        tagline.setLetterSpacing(0.07f);
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-1, -2);
         tagLp.topMargin = dp(3);
         root.addView(tagline, tagLp);
         View accentRule = new View(this);
-        accentRule.setBackground(round(CYAN, 2));
+        accentRule.setBackground(round(ORANGE, 1));
         LinearLayout.LayoutParams accentLp = new LinearLayout.LayoutParams(-1, dp(2));
         accentLp.topMargin = dp(12);
         root.addView(accentRule, accentLp);
@@ -399,10 +413,15 @@ public class MainActivity extends Activity {
     private Button navButton(String label, String tab) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(11);
-        b.setAllCaps(false);
-        b.setTextColor(currentTab.equals(tab) ? CYAN : MUTED);
-        b.setBackground(round(currentTab.equals(tab) ? PANEL_ALT : PANEL, 10));
+        b.setTextSize(10);
+        b.setAllCaps(true);
+        b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        b.setLetterSpacing(0.035f);
+        boolean selected = currentTab.equals(tab);
+        b.setTextColor(selected ? BG : CYAN);
+        b.setBackground(angularBackground(selected ? ORANGE : PANEL,
+                selected ? ORANGE_EDGE : PANEL_EDGE, 1.0f, 9.0f));
+        b.setElevation(0f);
         b.setOnClickListener(v -> { currentTab = tab; renderTab(); });
         return b;
     }
@@ -685,8 +704,10 @@ public class MainActivity extends Activity {
                 Button b = (Button) row.getChildAt(i);
                 String[] tabs = {"library", "cores", "mods", "settings"};
                 String tab = tabs[Math.min(i, tabs.length - 1)];
-                b.setTextColor(currentTab.equals(tab) ? CYAN : MUTED);
-                b.setBackground(round(currentTab.equals(tab) ? PANEL_ALT : PANEL, 10));
+                boolean selected = currentTab.equals(tab);
+                b.setTextColor(selected ? BG : CYAN);
+                b.setBackground(angularBackground(selected ? ORANGE : PANEL,
+                        selected ? ORANGE_EDGE : PANEL_EDGE, 1.0f, 9.0f));
             }
         }
     }
@@ -3700,40 +3721,169 @@ public class MainActivity extends Activity {
     }
 
     private void addTitle(String title, String subtitle) {
-        content.addView(text(title, 23, TEXT, true));
-        TextView sub = text(subtitle, 12, MUTED, false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(4); lp.bottomMargin = dp(12); content.addView(sub, lp);
+        String terminalTitle = title == null ? "" : title.trim().replaceAll("\\s+", "_").toUpperCase(Locale.ROOT);
+        TextView heading = text(terminalTitle, 21, ORANGE, true);
+        heading.setLetterSpacing(0.045f);
+        content.addView(heading);
+        TextView sub = text(subtitle, 11, MUTED, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(5);
+        lp.bottomMargin = dp(12);
+        content.addView(sub, lp);
     }
+
     private void addSectionLabel(String label) {
-        TextView t = text(label, 10, CYAN, true);
+        String terminalLabel = label == null ? "" : label.trim().replaceAll("\\s+", "_").toUpperCase(Locale.ROOT);
+        TextView t = text(terminalLabel, 10, ORANGE, true);
         t.setLetterSpacing(0.10f);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(18); lp.bottomMargin = dp(7); content.addView(t, lp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(18);
+        lp.bottomMargin = dp(7);
+        content.addView(t, lp);
     }
+
     private LinearLayout card() {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(13), dp(12), dp(13), dp(12));
-        GradientDrawable surface = round(PANEL, 14);
-        surface.setStroke(dp(1), 0xFF20364A);
-        box.setBackground(surface); return box;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(15), dp(13), dp(15), dp(13));
+        box.setBackground(angularBackground(PANEL, PANEL_EDGE, 1.0f, 13.0f));
+        return box;
     }
+
     private TextView text(String value, float size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setGravity(Gravity.CENTER_VERTICAL); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setTypeface(Typeface.MONOSPACE, bold ? Typeface.BOLD : Typeface.NORMAL);
+        return t;
     }
+
     private Button button(String label, boolean primary) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(10); b.setAllCaps(false);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? BG : TEXT);
-        GradientDrawable surface = round(primary ? CYAN : PANEL_ALT, 11);
-        if (!primary) surface.setStroke(dp(1), 0xFF2C5368);
-        b.setBackground(surface); return b;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(10);
+        b.setAllCaps(true);
+        b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        b.setLetterSpacing(0.045f);
+        b.setTextColor(primary ? BG : CYAN);
+        b.setBackground(angularBackground(primary ? ORANGE : PANEL_ALT,
+                primary ? ORANGE_EDGE : PANEL_EDGE, primary ? 1.0f : 1.0f, 11.0f));
+        b.setElevation(0f);
+        return b;
     }
+
     private Button tinyButton(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(16); b.setMinWidth(dp(35)); b.setMinimumWidth(dp(35));
-        b.setPadding(0, 0, 0, 0); b.setTextColor(TEXT); b.setBackground(round(PANEL_ALT, 8)); return b;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(14);
+        b.setMinWidth(dp(35));
+        b.setMinimumWidth(dp(35));
+        b.setPadding(0, 0, 0, 0);
+        b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        b.setTextColor(CYAN);
+        b.setBackground(angularBackground(PANEL_ALT, PANEL_EDGE, 1.0f, 8.0f));
+        b.setElevation(0f);
+        return b;
     }
+
+    private Drawable angularBackground(int fillColor, int strokeColor,
+                                       float strokeWidthDp, float cutCornerDp) {
+        float strokeWidth = dp(strokeWidthDp);
+        float cutCorner = dp(cutCornerDp);
+        Drawable contentDrawable = new AngularSurfaceDrawable(
+                fillColor, strokeColor, strokeWidth, cutCorner);
+        Drawable maskDrawable = new AngularSurfaceDrawable(
+                Color.WHITE, Color.TRANSPARENT, 0f, cutCorner);
+        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                contentDrawable, maskDrawable);
+    }
+
+    /** Flat eight-point panel/button surface matching the OASYS terminal visual language. */
+    private static final class AngularSurfaceDrawable extends Drawable {
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int fillColor;
+        private final int strokeColor;
+        private final float strokeWidth;
+        private final float cornerCut;
+
+        AngularSurfaceDrawable(int fillColor, int strokeColor,
+                               float strokeWidth, float cornerCut) {
+            this.fillColor = fillColor;
+            this.strokeColor = strokeColor;
+            this.strokeWidth = Math.max(0f, strokeWidth);
+            this.cornerCut = Math.max(0f, cornerCut);
+            fillPaint.setColor(fillColor);
+            fillPaint.setStyle(Paint.Style.FILL);
+            strokePaint.setColor(strokeColor);
+            strokePaint.setStyle(Paint.Style.STROKE);
+            strokePaint.setStrokeWidth(this.strokeWidth);
+            strokePaint.setStrokeJoin(Paint.Join.MITER);
+            updatePath(getBounds());
+        }
+
+        @Override protected void onBoundsChange(Rect bounds) {
+            updatePath(bounds);
+        }
+
+        private void updatePath(Rect bounds) {
+            path.reset();
+            float inset = strokeWidth > 0f ? strokeWidth / 2f : 0f;
+            float left = bounds.left + inset;
+            float top = bounds.top + inset;
+            float right = bounds.right - inset;
+            float bottom = bounds.bottom - inset;
+            float cut = Math.min(cornerCut,
+                    Math.max(0f, Math.min(right - left, bottom - top) * 0.22f));
+            path.moveTo(left + cut, top);
+            path.lineTo(right - cut, top);
+            path.lineTo(right, top + cut);
+            path.lineTo(right, bottom - cut);
+            path.lineTo(right - cut, bottom);
+            path.lineTo(left + cut, bottom);
+            path.lineTo(left, bottom - cut);
+            path.lineTo(left, top + cut);
+            path.close();
+        }
+
+        @Override public void draw(Canvas canvas) {
+            if (Color.alpha(fillColor) > 0) canvas.drawPath(path, fillPaint);
+            if (strokeWidth > 0f && Color.alpha(strokeColor) > 0) {
+                canvas.drawPath(path, strokePaint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) {
+            fillPaint.setAlpha(Color.alpha(fillColor) * alpha / 255);
+            strokePaint.setAlpha(Color.alpha(strokeColor) * alpha / 255);
+            invalidateSelf();
+        }
+
+        @Override public void setColorFilter(ColorFilter colorFilter) {
+            fillPaint.setColorFilter(colorFilter);
+            strokePaint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override public int getOpacity() {
+            // The chamfered corners intentionally leave transparent pixels outside the polygon.
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
     private GradientDrawable round(int color, int radius) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
     }
-    private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private int dp(float v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
 
     private void chooseGameFolder() {
         OAginLogger.info("SAF_GAME_FOLDER_PICKER_OPENED", "request=ACTION_OPEN_DOCUMENT_TREE");
@@ -4771,23 +4921,21 @@ public class MainActivity extends Activity {
             panel.setOrientation(LinearLayout.VERTICAL);
             panel.setGravity(Gravity.CENTER_HORIZONTAL);
             panel.setPadding(dp(26), dp(30), dp(26), dp(28));
-            GradientDrawable panelBackground = round(PANEL, 22);
-            panelBackground.setStroke(dp(1), 0xFF28536A);
-            panel.setBackground(panelBackground);
+            panel.setBackground(angularBackground(PANEL, PANEL_EDGE, 1.2f, 20.0f));
 
-            TextView eyebrow = text("OAGIN  /  CORE STARTUP", 10, CYAN, true);
+            TextView eyebrow = text("OAGIN_TERMINAL  /  CORE_UPLINK", 10, ORANGE, true);
             eyebrow.setGravity(Gravity.CENTER);
             eyebrow.setLetterSpacing(0.16f);
             panel.addView(eyebrow, new LinearLayout.LayoutParams(-1, -2));
 
             View accent = new View(this);
-            accent.setBackground(round(CYAN, 2));
+            accent.setBackground(round(ORANGE, 1));
             LinearLayout.LayoutParams accentParams = new LinearLayout.LayoutParams(dp(54), dp(3));
             accentParams.topMargin = dp(18);
             accentParams.bottomMargin = dp(22);
             panel.addView(accent, accentParams);
 
-            TextView title = text(gameTitle == null ? "Starting game" : gameTitle, 23, TEXT, true);
+            TextView title = text(gameTitle == null ? "STARTING_GAME" : gameTitle, 22, ORANGE, true);
             title.setGravity(Gravity.CENTER);
             title.setMaxLines(2);
             panel.addView(title, new LinearLayout.LayoutParams(-1, -2));

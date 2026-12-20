@@ -5,6 +5,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 ## What OAgin offers
 
 - **One library for multiple game engines:** manage supported classic game profiles from a single Android application.
+- **OASYS Terminal interface:** near-black surfaces, amber-orange headings and primary actions, cyan uplink accents, monospaced labels and chamfered panels/buttons across the Library, Cores, Mods, Settings and launch-progress screens.
 - **Game-data import:** add game files that you legally own. OAgin checks expected files and archive structures before preparing a profile.
 - **Separate game profiles:** keep each game's imported data, configuration and saved state organized in app-private storage.
 - **Touchscreen controls:** use on-screen controls alongside compatible device input.

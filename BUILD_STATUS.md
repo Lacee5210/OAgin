@@ -1,3 +1,15 @@
+## IN PROGRESS — OAgin 0.5.85 OASYS Terminal GUI refresh
+
+- Branch: `feature/oagin-oasys-terminal-theme`; app version `0.5.85` / versionCode `93`.
+- Reworks the shared OAgin UI to follow the supplied OASYS Terminal V9.0 reference: near-black background, amber-orange primary actions/headings, copper panel borders and cyan secondary actions.
+- Adds one eight-point chamfered drawable with a matching ripple mask for cards, navigation, buttons and the launch-preparation panel.
+- Switches shared UI labels to a monospace terminal typeface and updates the header to `OAGIN_TERMINAL_V0.5.85`.
+- Updates Android status/navigation bars to black. Existing tabs, button callbacks, game detection, cache and engine launch behavior remain unchanged.
+- Adds `docs/OASYS_TERMINAL_THEME.md`, release notes and source-contract tests.
+- PR validation [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android `:app:testDebugUnitTest` suite and Java compilation (`BUILD SUCCESSFUL`). Main-branch ARM64 package/manifest/16 KB verification and publication are pending. Physical-device appearance/readability checks remain pending. Native Engine Core source/binaries are not in scope.
+
+---
+
 ## VERIFIED STABLE RELEASE — OAgin 0.5.84 universal Core launch progress and staging-cache UI
 - Stable Latest release is published: [v0.5.84](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.84), main-branch package workflow [#50650996039](https://github.com/Lacee5210/OAgin/actions/runs/50650996039) completed successfully. APK: `OAgin-v0.5.84-Android-ARM64-debug.apk` (211,965,784 bytes), SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Both APK and SHA-256 sidecar are uploaded; release is non-draft, non-prerelease and Latest.
 - Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), Android JVM unit tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. The resulting APK was subsequently published through the main-branch workflow below. The code-bearing tree is the exact tested source; later branch commits update documentation only.
