@@ -38,7 +38,7 @@ fail() { echo "ERROR: $*" >&2; exit 2; }
 source "$ROOT/scripts/android_ndk_host.sh"
 oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
 READELF="$OAGIN_NDK_READELF"
-for tool in git cmake ninja java python3 sha256sum; do
+for tool in git cmake ninja java python3 sha256sum tar; do
   command -v "$tool" >/dev/null 2>&1 || fail "Required tool is missing: $tool"
 done
 for tool in glslangValidator spirv-val; do
