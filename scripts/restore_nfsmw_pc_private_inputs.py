@@ -24,7 +24,6 @@ UPLOAD_ARCHIVE_LENGTH = 2_440_785_637
 UPLOAD_ARCHIVE_SHA256 = "697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87"
 UPLOAD_CHUNK_SIZE = 45 * 1024 * 1024
 SPEED_EXE_SHA256 = "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
-SERVER_DLL_SHA256 = "c4fdd0e9e779be7f4be7728b03339eda4fd27248ceb9d2c640403b8fc90587ff"
 MAX_REQUIRED_MEMBER_BYTES = 512 * 1024 * 1024
 
 
@@ -294,7 +293,6 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
                 safe_infos.append((info, parts))
 
             speed_matches: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
-            server_matches: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
             d3dx_candidates: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
             abk_candidates: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
             for info, parts in safe_infos:
@@ -304,9 +302,6 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
                 if basename == "speed.exe":
                     if hash_zip_member(archive, info) == SPEED_EXE_SHA256:
                         speed_matches.append((info, parts))
-                elif basename == "server.dll":
-                    if hash_zip_member(archive, info) == SERVER_DLL_SHA256:
-                        server_matches.append((info, parts))
                 elif basename == "d3dx9_26.dll":
                     with archive.open(info, "r") as stream:
                         if is_pe32_x86(stream.read(4096)):
@@ -316,23 +311,17 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
 
             if not speed_matches:
                 raise RestoreError("The ZIP does not contain the supported PC Speed.exe build.")
-            if not server_matches:
-                raise RestoreError("The ZIP does not contain the matching Black Edition server.dll build.")
             if not d3dx_candidates:
                 raise RestoreError("The ZIP does not contain a valid x86 d3dx9_26.dll. d3d9.dll is not a substitute.")
             if not abk_candidates:
                 raise RestoreError("The ZIP does not contain EA AEMS .abk sound banks under SOUND/.")
 
             speed_info, speed_parts = sorted(speed_matches, key=lambda x: x[1])[0]
-            server_info, server_parts = sorted(
-                server_matches, key=lambda x: (-common_prefix_score(speed_parts, x[1]), x[1])
-            )[0]
             d3dx_info, d3dx_parts = sorted(
                 d3dx_candidates, key=lambda x: (-common_prefix_score(speed_parts, x[1]), x[1])
             )[0]
 
             speed_hash = extract_zip_member(archive, speed_info, staging / "Speed.exe")
-            server_hash = extract_zip_member(archive, server_info, staging / "server.dll")
             d3dx_hash = extract_zip_member(archive, d3dx_info, staging / "d3dx9_26.dll")
 
             abk_hashes: dict[str, str] = {}
@@ -352,8 +341,8 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
                 extract_zip_member(archive, info, destination)
                 abk_hashes[key] = member_hash
 
-        if speed_hash != SPEED_EXE_SHA256 or server_hash != SERVER_DLL_SHA256:
-            raise RestoreError("The extracted PC executable/module identity check failed.")
+        if speed_hash != SPEED_EXE_SHA256:
+            raise RestoreError("The extracted PC executable identity check failed.")
         if not abk_hashes:
             raise RestoreError("No sound banks were extracted from the private game ZIP.")
         abk_tree = hashlib.sha256()
@@ -367,7 +356,6 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
             "sourceArchiveSha256": UPLOAD_ARCHIVE_SHA256,
             "sourceRepositoryCommit": archive_commit,
             "speedExeSha256": speed_hash,
-            "serverDllSha256": server_hash,
             "d3dx9_26DllSha256": d3dx_hash,
             "soundBankCount": len(abk_hashes),
             "soundBankTreeSha256": abk_tree.hexdigest(),
@@ -454,7 +442,6 @@ def main() -> int:
     details = extract_game_inputs(archive, args.input_dir.resolve(), commit)
     print("PASS: owner-supplied NFSMW PC build inputs extracted privately.")
     print("Speed.exe SHA-256: " + str(details["speedExeSha256"]))
-    print("server.dll SHA-256: " + str(details["serverDllSha256"]))
     print("d3dx9_26.dll SHA-256: " + str(details["d3dx9_26DllSha256"]))
     print("EA AEMS sound banks: " + str(details["soundBankCount"]))
     print("Private input directory: " + str(args.input_dir.resolve()))
