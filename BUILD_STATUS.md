@@ -10,6 +10,17 @@
 
 ---
 
+## DEVICE STATUS CONFIRMED — DOOM 3 BFG Edition (2026-12-20)
+
+- **Current state: WORKING — user-confirmed on a physical Android device.** The user confirmed that DOOM 3 BFG Edition now launches and works in OAgin.
+- Current immutable native package: [DOOM 3 BFG Core #50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive SHA-256: `2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`.
+- The isolated BFG-only workflow [#50660928840](https://github.com/Lacee5210/OAgin/actions/runs/50660928840) compiled only `doom3bfg` (ARM64, NDK `28.2.13676358`), completed 1101/1101 Ninja steps and passed the three-library ELF64/AArch64, dependency-closure, dynamic-export and 16 KB alignment checks.
+- The startup fix corrects the Q3E JNI call to Java `Q3ESDL.InitSDL()V` by using `CallStaticVoidMethod`, with JNI exception and SDL callback validation.
+- This was a Core-only release: no new APK was built and no other native engine was rebuilt. The compatible OAgin APK loads the BFG runtime from CORES.
+- The device report confirms overall operation. Separate audio, input, pause/resume, save/load, campaign and long-session checks were not individually itemized.
+- Full technical history and validation scope: [docs/VALIDATION_DOOM3_BFG.md](docs/VALIDATION_DOOM3_BFG.md) and [docs/DOOM3_BFG_ANDROID_RUNTIME.md](docs/DOOM3_BFG_ANDROID_RUNTIME.md).
+
+---
 ## VERIFIED STABLE RELEASE — OAgin 0.5.84 universal Core launch progress and staging-cache UI
 - Stable Latest release is published: [v0.5.84](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.84), main-branch package workflow [#50650996039](https://github.com/Lacee5210/OAgin/actions/runs/50650996039) completed successfully. APK: `OAgin-v0.5.84-Android-ARM64-debug.apk` (211,965,784 bytes), SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Both APK and SHA-256 sidecar are uploaded; release is non-draft, non-prerelease and Latest.
 - Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), Android JVM unit tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. The resulting APK was subsequently published through the main-branch workflow below. The code-bearing tree is the exact tested source; later branch commits update documentation only.
