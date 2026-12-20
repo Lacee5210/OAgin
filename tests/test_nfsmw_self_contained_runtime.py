@@ -62,14 +62,15 @@ std::string connectGuestRuntime(const char* executable);
 }
 ''')
     root_var = "$" + "{NFS_ROOT}"
+    server_sources = "$" + "{SERVER_GEN_SOURCES}"
     target_objects = "$" + "<TARGET_OBJECTS:nfs_guest>"
     cmake = "\n".join([
-        "set(SERVER_GEN_DIR \\"" + root_var + "/src/recomp/gen_server\\")",
-        "file(GLOB SERVER_GEN_SOURCES \\"" + root_var + "/src/recomp/gen_server/server_recomp_*.c\\")",
+        'set(SERVER_GEN_DIR "' + root_var + '/src/recomp/gen_server")',
+        'file(GLOB SERVER_GEN_SOURCES "' + root_var + '/src/recomp/gen_server/server_recomp_*.c")',
         "if(NOT SERVER_GEN_SOURCES)",
         '    message(FATAL_ERROR "Missing LAN server code: run scripts/prepare_server.py with your server.dll")',
         "endif()",
-        "list(APPEND ANDROID_GEN_SOURCES " + root_var.replace("$", "$") + "{SERVER_GEN_SOURCES})",
+        "list(APPEND ANDROID_GEN_SOURCES " + server_sources + ")",
         'set(ABK_GEN_DIR "' + root_var + '/src/recomp/gen_abk")',
         'add_library(nfsmw_android SHARED main.cpp guest_runtime.cpp d3d9_bridge.cpp vulkan_driver.cpp "' + root_var + '/src/runtime/overrides.c" "' + root_var + '/src/runtime/widescreen.c" "' + root_var + '/src/runtime/abk_code.c" ' + target_objects + ")",
         "target_link_libraries(nfsmw_android PRIVATE native_app_glue android log vulkan dxvk_android aaudio dl)",
