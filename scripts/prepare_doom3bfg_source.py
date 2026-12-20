@@ -500,6 +500,99 @@ int Q3E_RedirectOutputAt(const char *directory)
             sdl_text = sdl_text.replace(old_name, new_name)
         elif new_name not in sdl_text:
             raise RuntimeError(f"SDL JNI class relocation anchor is missing: {old_name}")
+
+    # Log each SDL bridge phase separately so the next native trace identifies
+    # the exact stage if startup stops before Q3E_InitSDL returns.
+    patch_once(
+        q3e_sdl_bridge,
+        '''    sdl_api(&callbacks, &interfaces);
+
+#define INTERFACE_METHOD(ret, name, args) name = interfaces.name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_interface.h"
+
+    CALL_SDL(nativeSetupJNI);
+    CALL_SDL(audio_nativeSetupJNI);
+    CALL_SDL(controller_nativeSetupJNI);''',
+        '''    LOGI("OAGIN_BFG_SDL_API_HANDSHAKE_BEGIN");
+    sdl_api(&callbacks, &interfaces);
+    LOGI("OAGIN_BFG_SDL_API_HANDSHAKE_COMPLETE nativeSetup=%d audioSetup=%d controllerSetup=%d",
+            interfaces.nativeSetupJNI != NULL,
+            interfaces.audio_nativeSetupJNI != NULL,
+            interfaces.controller_nativeSetupJNI != NULL);
+
+#define INTERFACE_METHOD(ret, name, args) name = interfaces.name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_interface.h"
+
+    LOGI("OAGIN_BFG_SDL_NATIVE_SETUP_BEGIN");
+    CALL_SDL(nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_NATIVE_SETUP_COMPLETE");
+    CALL_SDL(audio_nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_AUDIO_SETUP_COMPLETE");
+    CALL_SDL(controller_nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_CONTROLLER_SETUP_COMPLETE");''',
+        "SDL API handshake and native setup diagnostics",
+    )
+
+    # Q3ESDL.InitSDL is Java void ()V. Calling it with CallStaticObjectMethod
+    # violates its JNI return contract and can cause Android CheckJNI to abort.
+    # Validate JNI lookup/call results and use the exact void-call variant.
+    patch_once(
+        q3e_sdl_bridge,
+        '''    GET_JNI(env)
+    jclass Q3ESDL = (*env)->FindClass(env, "com/oagin/doom3bfg/runtime/sdl/Q3ESDL");
+    jmethodID InitSDL = (*env)->GetStaticMethodID(env, Q3ESDL, "InitSDL", "()V");
+    (*env)->CallStaticObjectMethod(env, Q3ESDL, InitSDL);''',
+        '''    GET_JNI(env)
+    if (!env)
+    {
+        LOGE("OAGIN_BFG_SDL_JNI_ENV_MISSING");
+        return;
+    }
+
+    LOGI("OAGIN_BFG_SDL_JAVA_CLASS_LOOKUP_BEGIN");
+    jclass Q3ESDL = (*env)->FindClass(env, "com/oagin/doom3bfg/runtime/sdl/Q3ESDL");
+    if (!Q3ESDL || (*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_JAVA_CLASS_LOOKUP_FAILED");
+        if ((*env)->ExceptionCheck(env))
+        {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        return;
+    }
+    LOGI("OAGIN_BFG_SDL_JAVA_CLASS_LOOKUP_COMPLETE");
+
+    jmethodID InitSDL = (*env)->GetStaticMethodID(env, Q3ESDL, "InitSDL", "()V");
+    if (!InitSDL || (*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_INIT_METHOD_LOOKUP_FAILED expected=()V");
+        if ((*env)->ExceptionCheck(env))
+        {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        (*env)->DeleteLocalRef(env, Q3ESDL);
+        return;
+    }
+
+    LOGI("OAGIN_BFG_SDL_INIT_JNI_CALL_BEGIN");
+    /* InitSDL() returns void: this must be CallStaticVoidMethod. */
+    (*env)->CallStaticVoidMethod(env, Q3ESDL, InitSDL);
+    if ((*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_INIT_JNI_CALL_FAILED");
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, Q3ESDL);
+        return;
+    }
+    (*env)->DeleteLocalRef(env, Q3ESDL);
+    LOGI("OAGIN_BFG_SDL_INIT_JNI_CALL_COMPLETE");''',
+        "Q3ESDL void InitSDL JNI return contract",
+    )
+
+
     q3e_sdl_bridge.write_text(sdl_text, encoding="utf-8")
 
     license_names = ("LICENSE.md", "LICENSE_EXCEPTIONS.md", "README.md")
@@ -550,6 +643,8 @@ int Q3E_RedirectOutputAt(const char *directory)
                 "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
                 "Treat Q3E mouseEvent as optional because the pinned BFG Android interface explicitly sets it to NULL and the Q3E JNI mouse-event entry points guard use; log availability without rejecting the interface",
                 "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
+                "Call Q3ESDL.InitSDL with JNI CallStaticVoidMethod because the Java method descriptor is ()V; CallStaticObjectMethod causes CheckJNI SIGABRT",
+                "Record the SDL Android API handshake, native/audio/controller setup, Java class lookup and Q3ESDL.InitSDL call boundaries",
             ],
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
