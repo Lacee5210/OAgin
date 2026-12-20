@@ -1,3 +1,15 @@
+## IN PROGRESS — OAgin 0.5.83 universal launch-stage cache and catalog/UI update
+
+- Application version is 0.5.83 / versionCode 91. This branch builds from the previously published ARM64 Core artifacts; no native engine Core source or binary is changed.
+- Added the shared `FileStager.stageEntriesCached()` implementation and integrated 14 persistent launch-staging paths. It fingerprints each source URI, size, last-modified time and destination path, checks private staged-file presence/size, and reuses a matching per-engine/game/profile staging session.
+- File providers without a reliable modification timestamp deliberately bypass the cache. Engine adapter preflight and final Core/game-data validation remain enabled.
+- OpenJK's one-time verified base-directory import and Outlast's validated whole-tree reuse are preserved. Engine-owned files outside the explicit staging roots remain untouched.
+- The installed-game-only catalog filter, Core-provisioned game folders, and restrained cyan-on-navy cyberpunk launcher interface from PR #33 remain included.
+- The package workflow is configured to run on this branch in package-only mode. Expected behavior: restore the existing verified engine artifacts, compile/package only the OAgin APK and host libraries, then verify the complete ARM64 native matrix and 16 KB alignment.
+- Build, regression-test, APK checksum/signature verification and physical-device smoke tests are pending. No APK or stable Latest Release is claimed until those checks pass.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

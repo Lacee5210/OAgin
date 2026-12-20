@@ -31,3 +31,19 @@ Runtime package inspection is performed once per registered engine on a backgrou
 ## Validation
 
 Regression coverage must verify that a provisioned-but-empty directory does not create a visible game, a complete required-file signature does, and a forced scan removes a game after its required data is removed.
+
+
+## Shared engine/game launch-stage cache
+
+The library index cache and launch-stage cache are separate layers. The first avoids rescanning unchanged directory trees; the second avoids copying the same user-provided archives into app-private runtime storage on every Play action.
+
+- Persistent stage sessions are scoped by engine ID, game ID and profile ID.
+- The common `FileStager.stageEntriesCached()` path is used by GZDoom, Chocolate Doom, uHexen2, Serious Sam, FTEQW, ioquake3, DOOM 3 BFG, dhewm3, QuakeSpasm, Quake 4, Yamagi, Q2REPRO, Xash3D and ABI v1 Core plugins.
+- Cache identity includes each source URI, destination relative path, source byte size and source last-modified timestamp. File URIs use filesystem metadata; content URIs must expose size and `DocumentsContract.Document.COLUMN_LAST_MODIFIED`.
+- On every launch OAgin recomputes source metadata and confirms each cached private file exists, is readable and has the expected size. A source change, missing staged file, invalid manifest or metadata change forces a fresh copy.
+- If a provider does not expose a trustworthy size and modification time, OAgin deliberately bypasses the cache rather than risk stale data.
+- Cache misses replace only the known staging roots (`game`, `game-incoming`, and `mods`) in that per-profile session. Save/configuration areas such as `user_files` are not cleared.
+- Engine adapters keep their final per-engine readiness and launch validation. This cache does not skip SHA/ELF Core verification or claim that a native engine process remains resident after Android closes its Activity.
+- OpenJK's existing validated base-directory reuse and Outlast's existing whole-tree validation/reuse paths remain intact.
+
+The app log records `FILE_STAGING_CACHE_HIT`, `FILE_STAGING_CACHE_MISS`, `FILE_STAGING_CACHE_BYPASS` and cache persistence failures. This makes cache behavior auditable from `OAgin/Logs/oagin.log`.

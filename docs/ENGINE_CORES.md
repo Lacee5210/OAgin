@@ -8,6 +8,7 @@ Move native engine binaries out of the base OAgin APK and distribute them as ind
 - Each engine has a separate GitHub Release and a separate versioned Core archive.
 - A user can download or update one engine without rebuilding the application or the other engines.
 - A failed Core update must leave the previous installed Core intact.
+- Repeated game-data staging is shared across engines and reused per game/profile when its source fingerprint and staged files remain valid.
 - A new engine can be added without an APK update once it implements the published OAgin Core Host API and the app already supports that API version.
 
 ## Stable Core Host API v1 — new engines do not require a new APK
@@ -224,3 +225,10 @@ Quake II Enhanced uses engine ID `q2repro` and game ID `quake2-enhanced`; it is 
 The Q2REPRO publisher restores only the artifact from successful native build run `50375427361`; it does not call an NDK/native build. Before publishing, `scripts/verify_q2repro_core_release.py` validates the archive digest, strict USTAR member inventory, runtime manifest pins, all four library SHA-256 values, the single-file Enhanced data contract, and then invokes the ARM64/16 KB ELF verifier. The immutable prerelease tag is `oagin-engine-q2repro-50375427361`; Core Store discovery uses the public `Lacee5210/OAgin` repository and requires no GitHub credentials on the device.
 
 The Quake II Enhanced Core uses the adapter already packaged in the Q2REPRO-enabled OAgin APK source. The native four-library payload remains outside the APK. Installing this Core does not enable classic Yamagi support for the Enhanced PAK and does not change any other engine.
+
+
+## Shared launch-stage reuse
+
+The base APK owns a generic, versioned game-data staging cache in `FileStager.stageEntriesCached()`. It does not belong to an individual Engine Core and therefore does not require Core rebuilds. The cache is scoped to the persistent engine/game/profile session and is invalidated when any selected source URI, source size, source modification timestamp, required staged path or staged file length changes. Content providers without reliable last-modified metadata are fail-closed to the normal copy path.
+
+A cache hit only bypasses redundant file copying. Each engine adapter still validates its own Core, game files, Activity/JNI setup, renderer and lifecycle before native launch. Core hash/ELF checks are not skipped. The cache does not keep native Activities or game processes alive in the background.
