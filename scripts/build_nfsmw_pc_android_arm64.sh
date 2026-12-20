@@ -12,6 +12,8 @@ NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
 PCRECOMP_BASE="35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7"
 DXVK_COMMIT="c8dc91fabd00cac11d697ccf07426e798393cd40"
 PC_EXE_SHA256="80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
+PC_SERVER_DLL_SHA256="c4fdd0e9e779be7f4be7728b03339eda4fd27248ceb9d2c640403b8fc90587ff"
+PRIVATE_INPUT_MARKER="$INPUT_ROOT/.oagin-private-inputs.json"
 NDK_VERSION="28.2.13676358"
 GHIDRA_REPORT_SHA256="$(printenv OAGIN_NFSMW_GHIDRA_REPORT_SHA256 || true)"
 SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
@@ -57,6 +59,34 @@ SERVER_DLL="$(printenv OAGIN_NFSMW_PC_SERVER_DLL || true)"; [[ -n "$SERVER_DLL" 
 [[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || fail "d3dx9_26.dll is missing; place it in the game input folder or set OAGIN_NFSMW_PC_D3DX_DLL."
 ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ "$ACTUAL_EXE_SHA" == "$PC_EXE_SHA256" ]] || fail "Unsupported Speed.exe build. Expected SHA-256 $PC_EXE_SHA256; found $ACTUAL_EXE_SHA."
+ACTUAL_SERVER_SHA="$(sha256sum "$SERVER_DLL" | awk '{print tolower($1)}')"
+[[ "$ACTUAL_SERVER_SHA" == "$PC_SERVER_DLL_SHA256" ]] || fail "Unsupported Black Edition server.dll build. Expected SHA-256 $PC_SERVER_DLL_SHA256; found $ACTUAL_SERVER_SHA."
+[[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
+python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$ACTUAL_SERVER_SHA" "$D3DX_INPUT" <<'PY'
+import hashlib, json, pathlib, sys
+marker_path = pathlib.Path(sys.argv[1])
+data = json.loads(marker_path.read_text(encoding="utf-8"))
+def digest(path):
+    h = hashlib.sha256()
+    with pathlib.Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+expected = {
+    "sourceRepository": "Lacee5210/Reverse_enginering",
+    "sourceArchiveSha256": "697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87",
+    "speedExeSha256": sys.argv[2],
+    "serverDllSha256": sys.argv[3],
+    "d3dx9_26DllSha256": digest(sys.argv[4]),
+    "commercialGameDataBundledInBuild": False,
+}
+for key, value in expected.items():
+    if data.get(key) != value:
+        raise SystemExit("Private NFSMW input provenance mismatch for " + key)
+if not isinstance(data.get("soundBankCount"), int) or data["soundBankCount"] < 1:
+    raise SystemExit("Private NFSMW input manifest contains no AEMS sound banks")
+print("PASS: the private game input manifest matches the restored executable/module hashes.")
+PY
 SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 2 -type d -iname SOUND -print -quit)"
 [[ -n "$SOUND_DIR" ]] || fail "The PC game SOUND folder is missing under $INPUT_ROOT."
 ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
