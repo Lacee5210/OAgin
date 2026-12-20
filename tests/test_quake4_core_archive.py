@@ -156,6 +156,15 @@ class Quake4CoreArchiveTests(unittest.TestCase):
         self.assertIn("package_quake4_core.py", quake4_branch)
         self.assertNotIn("tar --sort=name", quake4_branch)
 
+    def test_republish_workflow_checks_archive_checksum_from_release_assets_directory(self):
+        workflow = (ROOT / ".github/workflows/republish-quake4-core-ustar.yml").read_text(encoding="utf-8")
+        verify_step = workflow.split("name: Create and independently verify strict USTAR Core", 1)[1].split(
+            "name: Publish corrected Quake 4 Core Release", 1
+        )[0]
+        self.assertIn("cd release-assets", verify_step)
+        self.assertIn('sha256sum --check --strict "$(basename "$checksum")"', verify_step)
+        self.assertLess(verify_step.index("cd release-assets"), verify_step.index("sha256sum --check --strict"))
+
     def test_republish_workflow_runs_automatically_on_fix_branch_updates(self):
         workflow = (ROOT / ".github/workflows/republish-quake4-core-ustar.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)

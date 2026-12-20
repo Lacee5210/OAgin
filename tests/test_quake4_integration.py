@@ -171,8 +171,11 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('bash "$ROOT/scripts/build_quake4_android_arm64.sh"', build_one)
         self.assertIn('"id":"quake4","ndk":"30.0.16248370"', build_workflow)
         pack_step = build_workflow.split("name: Pack verified native runtime for durable Release storage", 1)[1]
-        self.assertIn("scripts/package_quake4_core.py", pack_step)
-        self.assertNotIn("tar --sort=name", pack_step)
+        quake4_branch = pack_step.split('if [[ "$ENGINE_ID" == "quake4" ]]; then', 1)[1].split(
+            'elif [[ "$ENGINE_ID" == "outlast" ]]; then', 1
+        )[0]
+        self.assertIn("scripts/package_quake4_core.py", quake4_branch)
+        self.assertNotIn("tar --sort=name", quake4_branch)
         self.assertIn('(assets / "baseoq4", ASSET_REL / "baseoq4")', core_packager)
         self.assertIn('(assets / "quake4", ASSET_REL / "quake4")', core_packager)
         self.assertIn("provenance manifest must appear exactly once", core_packager)

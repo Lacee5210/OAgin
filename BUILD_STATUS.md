@@ -1,3 +1,13 @@
+## IN PROGRESS — Quake 4 USTAR republish checksum and regression-test corrections (2026-12-20)
+
+- The previous packaging-only runs 50564386913 and 50564394810 restored the original successful Quake 4 build 49219816681 and created a 769,997,631-byte strict USTAR archive with 52 entries. The native package creation and its seven focused tests passed.
+- Publication did not run because the workflow checked the .sha256 sidecar from the repository root even though the archive and sidecar were written under release-assets/; the sidecar correctly contains only the archive basename. The verification step now changes into release-assets/ before running sha256sum --check --strict.
+- The full Python regression run 50564513218 found one stale assertion that searched the entire multi-engine packaging step for the absence of tar --sort=name. That command is still correct for other engines. The assertion is now scoped to the Quake 4 conditional branch, which uses only package_quake4_core.py.
+- Added a focused workflow regression for checksum working-directory handling. This commit changes packaging workflow, tests and documentation only. It does not rebuild Quake 4 or any other native engine.
+- Acceptance remains pending until the fresh packaging workflow passes checksum verification and publishes both the .tar.gz archive and its .sha256 sidecar; Core Store installation and target-device launch remain separate checks.
+
+---
+
 ## IN PROGRESS — Quake 4 duplicate-manifest USTAR repackaging (2026-12-20)
 
 - The original successful native build remains Quake 4 run `49219816681`; its public Release contains the original 769,058,152-byte archive and sidecar. No native recompilation is needed.

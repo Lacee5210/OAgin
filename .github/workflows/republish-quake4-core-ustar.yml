@@ -76,7 +76,11 @@ jobs:
           checksum="$archive.sha256"
           test -s "$archive"
           test -s "$checksum"
-          sha256sum --check --strict "$checksum"
+          # The sidecar records the archive basename, so verify it from its directory.
+          (
+            cd release-assets
+            sha256sum --check --strict "$(basename "$checksum")"
+          )
 
       - name: Publish corrected Quake 4 Core Release
         uses: softprops/action-gh-release@v2

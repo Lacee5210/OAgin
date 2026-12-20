@@ -156,3 +156,7 @@ The shared \`scripts/download_engine_release_artifact.py\` restore path permits 
 After restore, \`scripts/package_quake4_core.py\` reads the verified workspace files rather than copying TAR records. It emits the provenance manifest exactly once, rejects all duplicate output paths, and checks the raw USTAR headers for regular-file/directory record types. The dedicated workflow now runs automatically when the Quake4 packaging fix branch is updated, defaulting to the already successful native build \`49219816681\`; it does not invoke any engine compiler.
 
 The incomplete Release \`oagin-engine-quake4-50556588031\` currently contains only the checksum sidecar and is not installable. The next successful republish must upload both the new \`.tar.gz\` and matching \`.tar.gz.sha256\` assets. Do not select or pin the incomplete Release in OAgin.
+
+### Checksum working-directory regression
+
+The first automated republish attempt successfully restored the original verified build and created the full-size strict USTAR archive, but the workflow ran the SHA-256 check from the repository root. The sidecar intentionally records only the archive basename, and the archive lives in release-assets/, so the checksum verifier could not locate it and correctly stopped publication. The workflow now enters release-assets/ for the checksum check, preserving the standard sidecar format expected by Core Store clients. A focused regression test requires this working-directory contract. The native Quake 4 build is reused unchanged.
