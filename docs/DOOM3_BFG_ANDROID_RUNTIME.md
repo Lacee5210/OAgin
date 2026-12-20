@@ -388,3 +388,11 @@ The first BFG-only retry [#50660202311](https://github.com/Lacee5210/OAgin/actio
 
 The preparation anchor now matches those pinned upstream lines, and the focused regression test explicitly checks the preserved comment. The retry remains strictly limited to `doom3bfg`; all other immutable engine artifacts are reused unchanged.
 
+## 2026-12-20 — SDL JNI correction built and published as Core #50660928840
+
+The corrected native BFG build [workflow #50660928840](https://github.com/Lacee5210/OAgin/actions/runs/50660928840) completed successfully with the isolated matrix selecting only `doom3bfg` (ARM64, NDK `28.2.13676358`). The source preparation and BFG source verifier accepted the JNI correction: Java `Q3ESDL.InitSDL()` has signature `()V`, and the Q3E bridge now invokes it through `CallStaticVoidMethod`; Java lookup/call exceptions and SDL initialization status are checked rather than ignored. The build completed all 1101 Ninja steps, and the native verifier passed the three-library ELF64/AArch64 inventory, dependency closure, required dynamic exports and 16 KB load-segment alignment.
+
+Published immutable Core: [oagin-engine-doom3bfg-50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive SHA-256: `2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The artifact map now selects this BFG run; Quake 4, GZDoom and every other native Core remain pinned to their previous successful runs.
+
+This is a successful native build and Core publication, **not yet a physical-device launch confirmation**. Refresh the CORES tab, install the new BFG Core, fully terminate/restart OAgin, then test the BFG title/menu, GLES output, sound, touch input and app pause/resume. Do not set the device-smoke-test flag until the new Core has been exercised on the target device.
+
