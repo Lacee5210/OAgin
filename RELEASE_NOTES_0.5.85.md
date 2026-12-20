@@ -17,5 +17,5 @@
 
 ## Validation
 - PR workflow [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android JVM unit-test suite and Java compilation (`BUILD SUCCESSFUL`).
-- Main-branch ARM64 APK packaging, all thirteen native Core manifests/SHA-256 inventories, Core Host SDK ABI v1 and 16 KB alignment verification/publication remain pending.
+- Main-branch package workflow [#50655975844](https://github.com/Lacee5210/OAgin/actions/runs/50655975844) completed successfully and published v0.5.85 as GitHub Latest. It passed the clean-source regression suite (533 tests, 2 skipped), Android JVM/Java build, Core Host SDK ABI v1, the complete thirteen-engine ARM64 provenance/SHA-256 inventory and APK/native 16 KB alignment checks. APK size: 211,968,840 bytes; SHA-256: `3da9d1471ff50a6dd7ededd45259d55dff746d2543b0f444fad144da7cd74284`. Previously verified engine artifacts were restored; no native engine was rebuilt.
 - Physical-device appearance, density and contrast review remains pending.
