@@ -372,7 +372,7 @@
 - `speed.exe` is x86 PE32 and matches the exact supported SHA-256; `server.dll` is x86 PE32 and passes the builder's architecture requirement.
 - `d3d9.dll` is x86 PE32 but is not the separately required `d3dx9_26.dll`. The current PC builder does not treat the two names as interchangeable.
 - `server.cfg` is not consumed by the PC ARM64 build script. The correct `d3dx9_26.dll` and at least one `SOUND/**/*.abk` sound bank are still missing.
-- Conversation uploads are not automatically transferred to the self-hosted runner; PC build inputs must be placed under its private `oagin-private-game-data/nfsmw-pc/` folder. No PC ARM64 compile or launcher/device integration is claimed from file inspection alone. Details and SHA-256 records: [docs/NFSMW_ARM64_BUILD.md](docs/NFSMW_ARM64_BUILD.md).
+- **Historical handoff state (2026-12-16):** game data had to be copied manually to `oagin-private-game-data/nfsmw-pc/`. This was superseded by the 2026-12-20 private `Reverse_enginering` repository restore/Ghidra workflow documented above; the automated path stages only validated PC build inputs in `nfsmw-pc-reverse-repo`. No actual ARM64 build or playable OAgin Core is claimed until the isolated workflow and host integration complete. Details: [docs/NFSMW_ARM64_BUILD.md](docs/NFSMW_ARM64_BUILD.md).
 
 ## 2026-12-16 — OAgin 0.5.66: BFG command-line argv[0] alignment
 
