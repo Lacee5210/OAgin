@@ -324,10 +324,22 @@ jobs:
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           df -h /
 
+      - name: Restore private NFSMW PC build inputs and analyse with Ghidra
+        if: matrix.id == 'nfsmw-pc'
+        shell: bash
+        env:
+          OAGIN_REVERSE_REPO_TOKEN: ${{ secrets.REVERSE_ENGINEERING_READ_TOKEN || secrets.OAGIN_RELEASE_TOKEN }}
+          OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
+        run: |
+          set -euo pipefail
+          python3 scripts/restore_nfsmw_pc_private_inputs.py
+          bash scripts/analyze_nfsmw_pc_with_ghidra.sh
+
       - name: Build exactly one native engine
         shell: bash
         env:
           ENGINE_ID: ${{ matrix.id }}
+          OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
         run: |
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
