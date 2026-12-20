@@ -358,3 +358,10 @@ The new immutable native bundle must be produced by the isolated workflow with `
 
 This source/CI correction is not physical-device confirmation. Keep `androidDeviceSmokeTested=false` until the replacement Core is installed, OAgin is fully restarted, and BFG reaches the title/menu with GLES rendering, audio, touch/controller input and pause/resume verified.
 
+## 2026-12-20 — SDL JNI correction regression gate passed
+
+- Pull request [#39](https://github.com/Lacee5210/OAgin/pull/39) merged as commit `08108bbe2572e7be4648d6594a75a7d43af871be`.
+- PR regression workflow [#1129 / 50658777686](https://github.com/Lacee5210/OAgin/actions/runs/50658777686) passed on the self-hosted Linux runner. The complete Python regression suite, Android app JVM unit tests / Java-Kotlin compile and shell syntax checks all completed successfully.
+- The follow-up isolated workflow [#50660202311](https://github.com/Lacee5210/OAgin/actions/runs/50660202311) selected exactly one build target: `doom3bfg`, ARM64, NDK `28.2.13676358`; its build job is queued behind the merge-triggered package workflow. The package marker is now `engine=doom3bfg`, so no other native engine is selected.
+- No native build success or device launch result is asserted here. The BFG-only run must pass source preparation, native compile, ELF/dependency/16 KB verification, archive checksum and immutable Core Release publication before the new Core can be installed and tested.
+
