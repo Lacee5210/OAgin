@@ -19,7 +19,7 @@ The relevant log events show:
 
 ## Root cause
 
-The FTEQW renderer uses `gl_screenangle` to rotate its 2D overlay/projection. The OAgin launch planner already wrote `-set gl_screenangle 0` into `default.fmf`. In an FTE manifest, a `-` prefixed command is evaluated before the game configuration is loaded. A previously saved game config can therefore override that value later with an old 90-degree setting.
+The [upstream FTEQW `GL_Set2D()` renderer](https://github.com/fte-team/fteqw/blob/master/engine/gl/gl_draw.c) reads `gl_screenangle` to transform the 2D projection. The [official FTEQW manifest documentation](https://github.com/fte-team/fteqw/blob/master/fteqw_readme.txt) states that `-` commands run before loading the game config, while `+` commands override values normally set by the game. The OAgin launch planner already wrote `-set gl_screenangle 0` into `default.fmf`. In an FTE manifest, a `-` prefixed command is evaluated before the game configuration is loaded. A previously saved game config can therefore override that value later with an old 90-degree setting.
 
 The issue survived the earlier 0.5.81 Activity/CVar landscape lock and 0.5.82 delayed native startup because those changes correctly controlled the Android Activity and initial Surface, but did not make the renderer CVar win over the saved game config.
 
