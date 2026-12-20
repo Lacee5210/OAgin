@@ -6,7 +6,7 @@
 - Switches shared UI labels to a monospace terminal typeface and updates the header to `OAGIN_TERMINAL_V0.5.85`.
 - Updates Android status/navigation bars to black. Existing tabs, button callbacks, game detection, cache and engine launch behavior remain unchanged.
 - Adds `docs/OASYS_TERMINAL_THEME.md`, release notes and source-contract tests.
-- Automated Python/JVM/Gradle and ARM64 package validation are pending. Physical-device appearance and readability checks are also pending. Native Engine Core source/binaries are not in scope.
+- PR validation [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android `:app:testDebugUnitTest` suite and Java compilation (`BUILD SUCCESSFUL`). Main-branch ARM64 package/manifest/16 KB verification and publication are pending. Physical-device appearance/readability checks remain pending. Native Engine Core source/binaries are not in scope.
 
 ---
 
