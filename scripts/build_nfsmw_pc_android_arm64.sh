@@ -12,7 +12,6 @@ NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
 PCRECOMP_BASE="35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7"
 DXVK_COMMIT="c8dc91fabd00cac11d697ccf07426e798393cd40"
 PC_EXE_SHA256="80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
-PC_SERVER_DLL_SHA256="c4fdd0e9e779be7f4be7728b03339eda4fd27248ceb9d2c640403b8fc90587ff"
 PRIVATE_INPUT_MARKER="$INPUT_ROOT/.oagin-private-inputs.json"
 NDK_VERSION="28.2.13676358"
 GHIDRA_REPORT_SHA256="$(printenv OAGIN_NFSMW_GHIDRA_REPORT_SHA256 || true)"
@@ -52,17 +51,13 @@ find_case_insensitive() {
   find "$base" -maxdepth 3 -type f -iname "$wanted" -print -quit 2>/dev/null || true
 }
 SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"; [[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_case_insensitive "$INPUT_ROOT" speed.exe)"
-SERVER_DLL="$(printenv OAGIN_NFSMW_PC_SERVER_DLL || true)"; [[ -n "$SERVER_DLL" ]] || SERVER_DLL="$(find_case_insensitive "$INPUT_ROOT" server.dll)"
 [[ -n "$SPEED_EXE" && -f "$SPEED_EXE" ]] || fail "PC Speed.exe is missing under $INPUT_ROOT."
-[[ -n "$SERVER_DLL" && -f "$SERVER_DLL" ]] || fail "PC server.dll is missing under $INPUT_ROOT."
 [[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
 [[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || fail "d3dx9_26.dll is missing; place it in the game input folder or set OAGIN_NFSMW_PC_D3DX_DLL."
 ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ "$ACTUAL_EXE_SHA" == "$PC_EXE_SHA256" ]] || fail "Unsupported Speed.exe build. Expected SHA-256 $PC_EXE_SHA256; found $ACTUAL_EXE_SHA."
-ACTUAL_SERVER_SHA="$(sha256sum "$SERVER_DLL" | awk '{print tolower($1)}')"
-[[ "$ACTUAL_SERVER_SHA" == "$PC_SERVER_DLL_SHA256" ]] || fail "Unsupported Black Edition server.dll build. Expected SHA-256 $PC_SERVER_DLL_SHA256; found $ACTUAL_SERVER_SHA."
 [[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
-python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$ACTUAL_SERVER_SHA" "$D3DX_INPUT" <<'PY'
+python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" <<'PY'
 import hashlib, json, pathlib, sys
 marker_path = pathlib.Path(sys.argv[1])
 data = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -76,8 +71,7 @@ expected = {
     "sourceRepository": "Lacee5210/Reverse_enginering",
     "sourceArchiveSha256": "697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87",
     "speedExeSha256": sys.argv[2],
-    "serverDllSha256": sys.argv[3],
-    "d3dx9_26DllSha256": digest(sys.argv[4]),
+    "d3dx9_26DllSha256": digest(sys.argv[3]),
     "commercialGameDataBundledInBuild": False,
 }
 for key, value in expected.items():
@@ -85,7 +79,7 @@ for key, value in expected.items():
         raise SystemExit("Private NFSMW input provenance mismatch for " + key)
 if not isinstance(data.get("soundBankCount"), int) or data["soundBankCount"] < 1:
     raise SystemExit("Private NFSMW input manifest contains no AEMS sound banks")
-print("PASS: the private game input manifest matches the restored executable/module hashes.")
+print("PASS: the private game input manifest matches the Speed.exe and D3DX reference hashes.")
 PY
 SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 2 -type d -iname SOUND -print -quit)"
 [[ -n "$SOUND_DIR" ]] || fail "The PC game SOUND folder is missing under $INPUT_ROOT."
@@ -138,19 +132,17 @@ if [[ ! -x "$VENV/bin/python" ]]; then
   "$VENV/bin/python" -m pip install capstone pefile unicorn keystone-engine
 fi
 PY="$VENV/bin/python"
-"$PY" - "$SERVER_DLL" "$D3DX_INPUT" <<'PY'
+"$PY" - "$D3DX_INPUT" <<'PY'
 import pefile
 import sys
-for path in sys.argv[1:]:
-    image = pefile.PE(path, fast_load=True)
-    if image.FILE_HEADER.Machine != 0x14c or image.OPTIONAL_HEADER.Magic != 0x10b:
-        raise SystemExit(path + " must be x86 PE32.")
-print("PASS: server.dll and d3dx9_26.dll are valid x86 PE32 modules.")
+image = pefile.PE(sys.argv[1], fast_load=True)
+if image.FILE_HEADER.Machine != 0x14c or image.OPTIONAL_HEADER.Magic != 0x10b or not image.is_dll():
+    raise SystemExit(sys.argv[1] + " must be an x86 PE32 DLL.")
+print("PASS: d3dx9_26.dll is a valid x86 PE32 developer reference.")
 PY
 rm -rf "$WORK/game/SOUND"
 mkdir -p "$WORK/game/SOUND"
 cp "$SPEED_EXE" "$WORK/game/speed.exe"
-cp "$SERVER_DLL" "$WORK/game/server.dll"
 cp "$D3DX_INPUT" "$WORK/d3dx9_26.dll"
 find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item; do
   rel="$(realpath --relative-to="$SOUND_DIR" "$item")"
@@ -159,7 +151,7 @@ find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item
 done
 
 CODEGEN_STAMP="$WORK/codegen-inputs.json"
-python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$SERVER_DLL" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
+python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
 import hashlib, json, pathlib, sys
 target = pathlib.Path(sys.argv[1])
 def digest(path):
@@ -170,27 +162,25 @@ def digest(path):
     return h.hexdigest()
 data = {
     "speedExeSha256": sys.argv[2],
-    "serverDllSha256": digest(sys.argv[3]),
-    "d3dxSha256": digest(sys.argv[4]),
-    "soundBankTreeSha256": sys.argv[5],
-    "pcrecompBase": sys.argv[6],
-    "pcSourceCommit": sys.argv[7],
-    "nfsu2SourceCommit": sys.argv[8],
-    "ghidraAnalysisSummarySha256": sys.argv[9],
+    "d3dxSha256": digest(sys.argv[3]),
+    "soundBankTreeSha256": sys.argv[4],
+    "pcrecompBase": sys.argv[5],
+    "pcSourceCommit": sys.argv[6],
+    "nfsu2SourceCommit": sys.argv[7],
+    "ghidraAnalysisSummarySha256": sys.argv[8],
 }
 target.write_text(json.dumps(data, sort_keys=True) + "\n", encoding="utf-8")
 PY
 CODEGEN_KEY="$(sha256sum "$CODEGEN_STAMP" | awk '{print $1}')"
 STAMP_FILE="$WORK/codegen-complete.sha256"
-if [[ ! -s "$STAMP_FILE" || "$(cat "$STAMP_FILE")" != "$CODEGEN_KEY" || ! -s "$PC_SOURCE/src/recomp/gen/recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_server/server_recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_d3dx/d3dx_recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_abk/abk_recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_abk/abk_blocks.c" ]]; then
-  rm -rf "$PC_SOURCE/src/recomp/gen" "$PC_SOURCE/src/recomp/gen_server" "$PC_SOURCE/src/recomp/gen_d3dx" "$PC_SOURCE/src/recomp/gen_abk"
+if [[ ! -s "$STAMP_FILE" || "$(cat "$STAMP_FILE")" != "$CODEGEN_KEY" || ! -s "$PC_SOURCE/src/recomp/gen/recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_d3dx/d3dx_recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_abk/abk_recomp_dispatch.c" || ! -s "$PC_SOURCE/src/recomp/gen_abk/abk_blocks.c" ]]; then
+  rm -rf "$PC_SOURCE/src/recomp/gen" "$PC_SOURCE/src/recomp/gen_d3dx" "$PC_SOURCE/src/recomp/gen_abk"
   mkdir -p "$PC_SOURCE/src/recomp/gen" "$PC_SOURCE/src/recomp/gen_d3dx" "$PC_SOURCE/src/recomp/gen_abk"
   export PCRECOMP
   "$PY" "$PC_SOURCE/scripts/analyze_binary.py" "$WORK/game/speed.exe" "$WORK/speed"
   "$PY" "$PC_SOURCE/scripts/data_seeds.py" "$WORK/speed/speed.analysis.exe" "$WORK/speed/seeds.json" --merge "$PC_SOURCE/config/forced_seeds.json"
   "$PY" "$PC_SOURCE/scripts/run_lift.py" catalog "$WORK/speed/speed.analysis.exe" "$WORK/speed/seeds.json" "$WORK/speed/catalog.json"
   "$PY" "$PC_SOURCE/scripts/run_lift.py" lift "$WORK/speed/speed.analysis.exe" "$WORK/speed/catalog.json" "$PC_SOURCE/src/recomp/gen"
-  "$PY" "$PC_SOURCE/scripts/prepare_server.py" "$WORK/game/server.dll"
   "$PY" "$PC_SOURCE/scripts/prepare_module.py" "$WORK/d3dx9_26.dll" 0x00b00000 "$WORK/d3dx.analysis.dll" "$WORK/d3dx.seeds.json"
   "$PY" "$PC_SOURCE/scripts/run_lift.py" catalog "$WORK/d3dx.analysis.dll" "$WORK/d3dx.seeds.json" "$WORK/d3dx.catalog.json" --seeds-only
   "$PY" "$PC_SOURCE/scripts/run_lift.py" lift "$WORK/d3dx.analysis.dll" "$WORK/d3dx.catalog.json" "$PC_SOURCE/src/recomp/gen_d3dx" --prefix d3dx_
@@ -201,6 +191,15 @@ if [[ ! -s "$STAMP_FILE" || "$(cat "$STAMP_FILE")" != "$CODEGEN_KEY" || ! -s "$P
 else
   echo "Reusing verified local PC code-generation cache; input checksums and compiler base match."
 fi
+
+# Generate private embedded PE metadata/data images, then switch the Android source runtime
+# to load those images from the native Core. The original PE files remain build-only inputs.
+python3 "$ROOT/scripts/embed_nfsmw_pc_images.py" \
+  --speed-exe "$SPEED_EXE" --d3dx-dll "$D3DX_INPUT" \
+  --output-dir "$PC_SOURCE/src/runtime"
+python3 "$ROOT/scripts/prepare_nfsmw_self_contained_runtime.py" --source-root "$PC_SOURCE"
+# Do not reuse stale LAN server C output from a previous runner build.
+rm -rf "$PC_SOURCE/src/recomp/gen_server"
 
 mkdir -p "$BUILD"
 cmake -S "$PC_SOURCE/android/app/src/main/cpp" -B "$BUILD" -G Ninja \
@@ -224,7 +223,6 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --engine pc --native-dir "$LIBS" --manifest "$MANIFEST" \
   --ndk-version "$NDK_VERSION" --source-commit "$PC_COMMIT" \
   --input "speed.exe.sha256=$ACTUAL_EXE_SHA" \
-  --input "server.dll.sha256=$(sha256sum "$SERVER_DLL" | awk '{print $1}')" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
   --input "sound-bank-count.sha256=$(printf '%s' "$ABK_COUNT" | sha256sum | awk '{print $1}')" \
   --input "sound-bank-tree.sha256=$ABK_TREE_SHA" \
