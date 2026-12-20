@@ -1,4 +1,4 @@
-## IN PROGRESS — OAgin 0.5.85 OASYS Terminal GUI refresh
+## VERIFIED STABLE RELEASE — OAgin 0.5.85 OASYS Terminal GUI refresh
 
 - Branch: `feature/oagin-oasys-terminal-theme`; app version `0.5.85` / versionCode `93`.
 - Reworks the shared OAgin UI to follow the supplied OASYS Terminal V9.0 reference: near-black background, amber-orange primary actions/headings, copper panel borders and cyan secondary actions.
@@ -6,7 +6,7 @@
 - Switches shared UI labels to a monospace terminal typeface and updates the header to `OAGIN_TERMINAL_V0.5.85`.
 - Updates Android status/navigation bars to black. Existing tabs, button callbacks, game detection, cache and engine launch behavior remain unchanged.
 - Adds `docs/OASYS_TERMINAL_THEME.md`, release notes and source-contract tests.
-- PR validation [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android `:app:testDebugUnitTest` suite and Java compilation (`BUILD SUCCESSFUL`). Main-branch ARM64 package/manifest/16 KB verification and publication are pending. Physical-device appearance/readability checks remain pending. Native Engine Core source/binaries are not in scope.
+- PR validation [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android `:app:testDebugUnitTest` suite and Java compilation (`BUILD SUCCESSFUL`). Main-branch package workflow [#50655975844](https://github.com/Lacee5210/OAgin/actions/runs/50655975844) also completed successfully; its clean-source run passed 533 Python tests (2 skipped), Gradle assembly, Core Host SDK ABI v1, all thirteen ARM64 runtime manifests/native SHA-256 inventories, ELF/dependency closure and APK/native 16 KB alignment. Stable Latest Release [v0.5.85](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.85) is published with both APK and SHA-256 sidecar. APK size: 211,968,840 bytes; SHA-256: `3da9d1471ff50a6dd7ededd45259d55dff746d2543b0f444fad144da7cd74284`. No native Engine Core was rebuilt. Physical-device appearance/readability checks remain pending.
 
 ---
 
