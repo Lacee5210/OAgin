@@ -1,3 +1,13 @@
+## IN PROGRESS — OAgin 0.5.84 CI correction and isolated DOOM 3 BFG build (2026-12-20)
+
+- PR #31 regression run 50564021471 passed the Python source suite and Java/Kotlin compilation, but Gradle unit tests reported 172/173 passing. The only failure was FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf: its line-35 assertion searched for the literal characters backslash+n even though FteqwLaunchPlan.toManifest() emits a real newline. Corrected the test expectation; the runtime manifest implementation was already correct.
+- The device log in the same validation set selected classic gameId=quake1 with autoEnhanced=false. It does not validate the separate quake1-enhanced/KEX route. That route requires importing the complete rerelease source directory so id1/pak0.pak and the root-level QuakeEX.kpf are staged together. FTEQW Core #49090407738 remains unchanged.
+- The 0.5.84 FTEQW app-side fix normalizes preserved fte.cfg values after data/mod staging and before writing the launch manifest. It preserves unrelated user settings, removes active sys_orientation/gl_screenangle overrides and appends landscape/zero-angle values. Physical-device retest is still required.
+- The isolated per-engine workflow now accepts the PR #31 fix branch for its push-triggered matrix run. The matrix remains engine=doom3bfg, package=false; only DOOM 3 BFG is rebuilt. The BFG Release step is permitted on this branch as a prerelease so the resulting Core can be validated without publishing a stable APK. The build invokes the self-hosted Ghidra headless audit against the newly compiled ARM64 libRBDoom3BFG.so.
+- FTEQW, Quake 4 and all other native engine artifacts remain unchanged. The updated BFG Core, combined OAgin 0.5.84 APK and device launch tests are still pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.84: BFG SDL JNI correction and FTEQW render-angle enforcement (2026-12-20)
 
 - BFG device evidence: OAgin 0.5.83-debug reaches Core/data validation, Q3E callback registration, native engine load and `GetIDTechAPI`; the process aborts immediately after `SDL2 API found!` / `SDL_INIT_BEGIN`.

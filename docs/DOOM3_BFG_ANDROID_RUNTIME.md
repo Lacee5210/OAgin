@@ -382,3 +382,7 @@ The pinned Q3E SDL bridge obtains `Q3ESDL.InitSDL` with JNI descriptor `()V` (Ja
 Because the change is in `q3esdl2.c`, rebuild only DOOM 3 BFG using the isolated per-engine workflow. No FTEQW, Quake 4 or other native engine needs rebuilding. After compilation and ELF/16 KB verification, the build runs the installed self-hosted Ghidra headless audit against the actual `libRBDoom3BFG.so` and requires an SDL startup string xref before it records the audit as complete.
 
 The existing Core #50529736283 remains the active package pin until the replacement BFG-only build succeeds and publishes a new Release. Device launch is still the final acceptance test.
+
+## 2026-12-20 — BFG JNI correction: isolated build gate
+
+The source-level JNI correction is not considered complete until a fresh ARM64 BFG-only build compiles the patched q3esdl2.c, passes the native verifier and completes the Ghidra headless audit. The PR #31 feature branch is now allowed to trigger that isolated workflow; only doom3bfg is selected, and the published package is a prerelease. No FTEQW, Quake 4 or other native build is selected. The existing BFG Core remains active until the replacement passes build and device validation.

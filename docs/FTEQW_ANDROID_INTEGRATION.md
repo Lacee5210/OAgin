@@ -157,3 +157,9 @@ The runtime installer preserves user-editable `fte.cfg` across app upgrades. A r
 This is an app-side configuration correction. Reuse verified FTEQW Core #49090407738 unchanged; do not rebuild `libftedroid.so` or any other engine for this fix. The regression test checks that normalization happens after user data/mod installation and before the FTE manifest is written. Physical-device retest is still required.
 
 The supplied attempt selected `gameId=quake1`, `selectedProfileGameId=quake1` and `autoEnhanced=false`; it is the classic Quake profile. Quake Enhanced/KEX must be imported separately with its original rerelease layout and `QuakeEX.kpf`.
+
+## 0.5.84 CI follow-up — distinguish classic Quake from KEX Enhanced
+
+The failed PR #31 JVM check was caused by a test-only newline mismatch: FteqwLaunchPlan.toManifest() writes actual newline characters, while the Quake Enhanced test searched for a literal backslash followed by n. The test now checks the actual manifest line terminator. The Quake Enhanced runtime contract remains unchanged: the complete rerelease source folder must be imported so OAgin can stage id1/pak0.pak and QuakeEX.kpf into the FTEQW basedir.
+
+The latest device log selected classic quake1 (autoEnhanced=false, source folder Quake/). It cannot be used as a Quake Enhanced launch result. The 0.5.84 renderer-setting normalization still needs a device retest with the intended profile and data layout.

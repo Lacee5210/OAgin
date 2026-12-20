@@ -25,3 +25,9 @@ Date: 2026-12-20
 7. Verify classic Quake upright; separately import the complete Enhanced KEX layout to test `quake1-enhanced`.
 
 CI success does not replace physical-device verification.
+
+## CI follow-up — Android test contract correction
+
+The PR #31 workflow passed the Python source checks but the Android JVM test task reported one failing test out of 173. The failing Quake Enhanced launch-plan assertion expected the two-character text backslash+n; the manifest builder correctly emits an actual newline character. The assertion has been corrected to match the real manifest output. This change does not alter runtime behavior or relax the required QuakeEX.kpf validation.
+
+The device log still records classic quake1 with autoEnhanced=false. It is not evidence that the KEX Enhanced profile launched or that the renderer correction is device-verified. A complete rerelease import and a physical-device retest remain required.

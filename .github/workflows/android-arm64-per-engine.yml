@@ -26,7 +26,7 @@ on:
           - nfsmw-xbox
           - nfsmw-pc
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, fix/bfg-sdl-jni-quake1-render-rotation-2026-12-20]
     paths:
       - '.oagin-build-engine-matrix'
 
@@ -473,7 +473,7 @@ jobs:
           PY
 
       - name: Publish independently verifiable native engine Release asset
-        if: ${{ matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main' }}
+        if: ${{ matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/bfg-sdl-jni-quake1-render-rotation-2026-12-20' }}
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
