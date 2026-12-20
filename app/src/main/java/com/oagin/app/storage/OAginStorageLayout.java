@@ -19,64 +19,20 @@ public final class OAginStorageLayout {
     public static final String LOG_FILE_NAME = "oagin.log";
     public static final String README_FILE_NAME = "README.txt";
 
-    private static final List<String> GAME_DIRECTORIES = Collections.unmodifiableList(Arrays.asList(
-            "DOOM", "DOOM II", "Freedoom",
-            "Final Doom/TNT - Evilution", "Final Doom/Plutonia",
-            "Heretic", "Hexen", "Hexen II/data1", "Hexen II/portals",
-            "Half-Life/valve", "Half-Life/gearbox", "Half-Life/bshift",
-            "Serious Sam - The Second Encounter", "Strife", "Chex Quest", "Hacx",
-            "Quake/id1", "Quake/hipnotic", "Quake/rogue",
-            "Quake II/baseq2", "Quake II/xatrix", "Quake II/rogue",
-            "Quake III Arena/baseq3", "Quake III Arena/missionpack",
-            "DOOM 3/base", "DOOM 3/d3xp", "Quake 4/q4base", "Outlast",
-            "Jedi Knight II/GameData/base", "Jedi Academy/GameData/base",
-            "OpenArena/baseoa"
-    ));
+    // Per-game folders are provisioned only after the matching Engine Core is installed.
+    // The initial Games root stays empty so it cannot imply that any title is installed.
+    private static final List<String> GAME_DIRECTORIES = Collections.emptyList();
 
     private static final String README_CONTENT =
-            "OAgin shared game library\n" +
-            "========================\n\n" +
-            "Copy game data that you are legally entitled to use into the matching folder below.\n" +
-            "OAgin scans the Games folder automatically when shared-storage access is enabled.\n" +
-            "The application does not include commercial game assets.\n\n" +
-            "Suggested layout:\n" +
-            "  Games/DOOM/                         doom.wad\n" +
-            "  Games/DOOM II/                      doom2.wad\n" +
-            "  Games/Freedoom/                     freedoom1.wad / freedoom2.wad\n" +
-            "  Games/Final Doom/TNT - Evilution/   tnt.wad\n" +
-            "  Games/Final Doom/Plutonia/          plutonia.wad\n" +
-            "  Games/Heretic/                      heretic.wad\n" +
-            "  Games/Hexen/                        hexen.wad\n" +
-            "  Games/Hexen II/data1/               pak0.pak / pak1.pak\n" +
-            "  Games/Hexen II/portals/             pak3.pak\n" +
-            "  Games/Half-Life/valve/              valve game data\n" +
-            "  Games/Half-Life/gearbox/            Opposing Force data\n" +
-            "  Games/Half-Life/bshift/             Blue Shift data\n" +
-            "  Games/Serious Sam - The Second Encounter/  all eight GRO files\n" +
-            "  Games/Strife/                       strife1.wad or strife.wad\n" +
-            "  Games/Chex Quest/                   chex.wad / chexquest.wad / chex3.wad\n" +
-            "  Games/Hacx/                         hacx.wad\n" +
-            "  Games/Quake/id1/                    Quake id1 data\n" +
-            "  Games/Quake/hipnotic/               Scourge of Armagon data\n" +
-            "  Games/Quake/rogue/                  Dissolution of Eternity data\n" +
-            "  Games/Quake II/baseq2/              baseq2 data\n" +
-            "  Games/Quake II/xatrix/              The Reckoning data\n" +
-            "  Games/Quake II/rogue/               Ground Zero data\n" +
-            "  Games/Quake III Arena/baseq3/       baseq3 data\n" +
-            "  Games/Quake III Arena/missionpack/  Team Arena data\n" +
-            "  Games/DOOM 3/base/                  pak000.pk4 through pak008.pk4\n" +
-            "  Games/DOOM 3/d3xp/                  Resurrection of Evil data\n" +
-            "  Games/Quake 4/q4base/               Quake 4 data\n" +
-            "  Games/Outlast/                     GOG Linux installation (Binaries/Linux/OLGame.x86_64, Engine/, OLGame/)\n" +
-            "  Games/Jedi Knight II/GameData/base/ Jedi Outcast assets*.pk3\n" +
-            "  Games/Jedi Academy/GameData/base/  Jedi Academy assets*.pk3\n" +
-            "  Games/OpenArena/baseoa/            OpenArena data\n\n" +
-            "Jedi title recognition uses the Jedi Knight II / Jedi Outcast and Jedi Academy\n" +
-            "parent-folder names. Keep those folder names even when the intermediate GameData\n" +
-            "folder is renamed. Quake I and Quake II rogue mission packs must stay under their\n" +
-            "respective Quake or Quake II folders.\n\n" +
-            "Logs/oagin.log contains OAgin app, scan, staging and engine hand-off events.\n" +
-            "Engine game data is copied into OAgin's private profile directory before launch.\n";
+            "OAgin shared game library\\n" +
+            "========================\\n\\n" +
+            "Install the matching Engine Core from OAgin\\u0027s CORES tab first.\\n" +
+            "The Core installer then creates the game-data folder(s) required by that engine.\\n" +
+            "Copy game data that you are legally entitled to use into those folders.\\n" +
+            "Empty folders are not games and will not appear in the OAgin library.\\n" +
+            "OAgin does not include commercial game assets.\\n\\n" +
+            "Logs/oagin.log contains OAgin app, scan, staging and engine hand-off events.\\n" +
+            "Engine game data is copied into OAgin\\u0027s private profile directory before launch.\\n";
 
     private OAginStorageLayout() { }
 

@@ -125,12 +125,14 @@ public class MainActivity extends Activity {
     private static final int REQ_MOD_RELINK = 1006;
     private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
 
-    private static final int BG = 0xFF101318;
-    private static final int PANEL = 0xFF191F27;
-    private static final int PANEL_ALT = 0xFF222A35;
-    private static final int TEXT = 0xFFF1F3F5;
-    private static final int MUTED = 0xFF9BA6B2;
-    private static final int ORANGE = 0xFFFF8800;
+    private static final int BG = 0xFF070B14;
+    private static final int PANEL = 0xFF101A29;
+    private static final int PANEL_ALT = 0xFF17283A;
+    private static final int TEXT = 0xFFEAF4FF;
+    private static final int MUTED = 0xFF8DA3B8;
+    private static final int ORANGE = 0xFFFFA24A;
+    private static final int CYAN = 0xFF42E8F5;
+    private static final int MAGENTA = 0xFFFF4FD8;
     private static final int GREEN = 0xFF54C78A;
     private static final int RED = 0xFFFF7474;
 
@@ -343,7 +345,8 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
-        TextView brand = text("OAgin", 29, ORANGE, true);
+        TextView brand = text("OAgin", 29, CYAN, true);
+        brand.setLetterSpacing(0.08f);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView version = text("ANDROID FPS PLATFORM  ·  v" + BuildConfig.VERSION_NAME, 10, MUTED, true);
         header.addView(version);
@@ -353,6 +356,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-1, -2);
         tagLp.topMargin = dp(3);
         root.addView(tagline, tagLp);
+        View accentRule = new View(this);
+        accentRule.setBackground(round(CYAN, 2));
+        LinearLayout.LayoutParams accentLp = new LinearLayout.LayoutParams(-1, dp(2));
+        accentLp.topMargin = dp(12);
+        root.addView(accentRule, accentLp);
 
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -382,8 +390,8 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setTextSize(11);
         b.setAllCaps(false);
-        b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
-        b.setBackgroundColor(BG);
+        b.setTextColor(currentTab.equals(tab) ? CYAN : MUTED);
+        b.setBackground(round(currentTab.equals(tab) ? PANEL_ALT : PANEL, 10));
         b.setOnClickListener(v -> { currentTab = tab; renderTab(); });
         return b;
     }
@@ -666,7 +674,8 @@ public class MainActivity extends Activity {
                 Button b = (Button) row.getChildAt(i);
                 String[] tabs = {"library", "cores", "mods", "settings"};
                 String tab = tabs[Math.min(i, tabs.length - 1)];
-                b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
+                b.setTextColor(currentTab.equals(tab) ? CYAN : MUTED);
+                b.setBackground(round(currentTab.equals(tab) ? PANEL_ALT : PANEL, 10));
             }
         }
     }
@@ -763,8 +772,12 @@ public class MainActivity extends Activity {
         content.addView(status, statusLp);
 
         addSectionLabel("SUPPORTED GAMES & DATA PACKS");
+        // Only positively detected game data belongs in the installed-game library.
+        // A provisioned Core folder is an empty destination, never proof of installation.
         for (GameDefinition game : GameCatalog.all()) {
             GameDetectionResult detection = detectionResults.get(game.id);
+            if (!detectedGames.containsKey(game.id) || detection == null
+                    || !detection.isDetected() || detection.matchedFiles.isEmpty()) continue;
             boolean found = detectedGames.containsKey(game.id);
             boolean ambiguous = detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS;
             EngineAdapter engine = EngineRegistry.get(game.engineId);
@@ -3659,12 +3672,15 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(4); lp.bottomMargin = dp(12); content.addView(sub, lp);
     }
     private void addSectionLabel(String label) {
-        TextView t = text(label, 10, ORANGE, true);
+        TextView t = text(label, 10, CYAN, true);
+        t.setLetterSpacing(0.10f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(18); lp.bottomMargin = dp(7); content.addView(t, lp);
     }
     private LinearLayout card() {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(13), dp(12), dp(13), dp(12));
-        box.setBackground(round(PANEL, 14)); return box;
+        GradientDrawable surface = round(PANEL, 14);
+        surface.setStroke(dp(1), 0xFF20364A);
+        box.setBackground(surface); return box;
     }
     private TextView text(String value, float size, int color, boolean bold) {
         TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
@@ -3673,7 +3689,9 @@ public class MainActivity extends Activity {
     private Button button(String label, boolean primary) {
         Button b = new Button(this); b.setText(label); b.setTextSize(10); b.setAllCaps(false);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? BG : TEXT);
-        b.setBackground(round(primary ? ORANGE : PANEL_ALT, 11)); return b;
+        GradientDrawable surface = round(primary ? CYAN : PANEL_ALT, 11);
+        if (!primary) surface.setStroke(dp(1), 0xFF2C5368);
+        b.setBackground(surface); return b;
     }
     private Button tinyButton(String label) {
         Button b = new Button(this); b.setText(label); b.setTextSize(16); b.setMinWidth(dp(35)); b.setMinimumWidth(dp(35));

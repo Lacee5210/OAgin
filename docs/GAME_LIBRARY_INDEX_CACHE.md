@@ -1,33 +1,33 @@
 # Game library asynchronous indexing and persistent cache
 
-## Previous behavior
+## Catalogue visibility contract
 
-The recursive OAgin/Games and SAF folder walks already ran on a background executor, but MainActivity.onResume() started a new full scan every time OAgin returned to the foreground. This meant returning from a game, switching away and back, or revisiting Android settings could repeat the same walk and reclassify the same file list.
+The Library tab shows only game profiles whose required data signatures were positively detected in the latest library index. A supported title, a registered engine, an installed Core, or an empty directory is not sufficient to make a game visible.
 
-A full scan can visit up to 50,000 entries at a maximum depth of 16. Although it does not decompress game archives, repeated directory/provider access and rebuilding a large in-memory list can create substantial storage I/O, allocation and garbage-collection pressure.
+- The shared `OAgin/Games` root is created with no built-in per-game placeholders.
+- A successfully installed Engine Core provisions only the game-data directories declared by its verified runtime manifest or the existing legacy engine mapping.
+- Provisioning a directory does not create a game catalogue entry.
+- A game appears only when the scanner finds its required game-data signature and records a positive `GameDetectionResult`.
+- Ambiguous or incomplete data remains hidden from the installed-game list until the user supplies a complete, unambiguous installation.
+- Removing required files and running **SCAN LIBRARY** removes the corresponding game from the visible list.
 
-## Current behavior
+This visibility filter is applied at the Library rendering boundary. Canonical supported-game metadata remains available to engine adapters, import validation and profile migration; it is not treated as proof of installation.
 
-- OAgin loads a compressed persistent index from its app-private cache during startup.
-- If the cache matches the current source fingerprint, the cached file entries and detected game profiles are restored without walking the disk or SAF tree.
-- If there is no usable cache, the index is rebuilt on the existing background executor. The UI remains interactive, and the Library tab displays a background scan status.
-- onResume() now checks a small source fingerprint and reuses the saved index. It does not automatically recurse through the game folders on every resume.
-- The **SCAN LIBRARY** action explicitly forces a new walk and updates the saved index. Use it after copying or deleting files with an external file manager.
-- A source fingerprint change invalidates the cache automatically. It includes all-files permission state, the selected SAF tree URI and read-grant state, plus the saved manual-file URI list.
-- The index is stored as a bounded GZIP JSON file under files/oagin/cache/. Corrupt, oversized or incompatible cache data is ignored and rebuilt on a worker thread.
-- The scanner continues to store only file metadata and URIs. It does not open/decompress commercial PK3/WAD/PAK files during catalog detection.
-- The cache is private to OAgin and does not replace the per-game/profile FileStager staging directory.
+## Persistent index
 
-## Freshness and permissions
+OAgin loads a compressed persistent index from its app-private cache during startup. If the cache matches the current source fingerprint, cached file entries and detected game profiles are restored without walking the disk or SAF tree.
 
-External changes to the contents of the same public folder or SAF tree do not change the source URI/permission fingerprint. This is intentional: it avoids an expensive directory walk each time OAgin resumes. Press **SCAN LIBRARY** after changing the game library outside OAgin.
+- If there is no usable cache, the index is rebuilt on the existing background executor.
+- `onResume()` checks a small source fingerprint and reuses the saved index. It does not recursively scan the game folders on every resume.
+- **SCAN LIBRARY** explicitly forces a new walk and updates the saved index. Use it after copying or deleting files externally.
+- A source fingerprint change invalidates the cache automatically.
+- The scanner stores file metadata and URIs only. It does not decompress commercial PK3/WAD/PAK files during catalogue detection.
+- The cache is private to OAgin and does not replace per-game/profile staging directories.
 
-Changing or revoking the SAF grant, selecting another SAF tree, changing the manual-file selection, or granting/revoking all-files access changes the source fingerprint and triggers a new scan. A scan already in progress compares the fingerprint again when it completes and schedules one follow-up only if the source state changed during that scan.
+## Runtime readiness and UI responsiveness
 
-## Runtime readiness checks and UI responsiveness
+Runtime package inspection is performed once per registered engine on a background executor. The result is cached by engine ID and reused by Library, Mods and game-details views. Launch adapters still perform their own final validation before native startup; a UI cache never bypasses launch safety checks.
 
-The library view also displays runtime package status. A single status inspection can hash multiple native libraries and inspect APK assets, so it must not run while Android is building the game list. OAgin now collects the status of each registered engine once on a separate background executor, stores the result by engine ID and reuses it when the Library, Mods and game-details views render.
+## Validation
 
-The Library, Mods and game-details views reuse this per-engine background status snapshot; the Mods profile controls no longer invoke each adapter's native status inspector while constructing a view. A single status refresh updates both Library and Mods when either tab is visible.
-
-The launch path still has a strict runtime gate. It uses the cached readiness result before starting the game; the engine's own adapter performs its final validation at launch. Detailed diagnostics are collected on a worker before the dialog is shown. Thus moving the status checks off the UI thread does not relax engine readiness requirements.
+Regression coverage must verify that a provisioned-but-empty directory does not create a visible game, a complete required-file signature does, and a forced scan removes a game after its required data is removed.
