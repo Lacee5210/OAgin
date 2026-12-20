@@ -43,11 +43,13 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("28.2.13676358", xbox)
         self.assertIn("80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c", pc)
         self.assertIn("28.2.13676358", pc)
-        self.assertIn("server.dll", pc)
+        self.assertNotIn("server.dll", pc)
         self.assertIn("d3dx9_26.dll", pc)
         self.assertIn("abk_module.py", pc)
-        self.assertIn("prepare_server.py", pc)
-        self.assertIn("PASS: server.dll and d3dx9_26.dll are valid x86 PE32 modules.", pc)
+        self.assertNotIn("prepare_server.py", pc)
+        self.assertIn("embed_nfsmw_pc_images.py", pc)
+        self.assertIn("prepare_nfsmw_self_contained_runtime.py", pc)
+        self.assertIn("PASS: d3dx9_26.dll is a valid x86 PE32 developer reference.", pc)
         self.assertIn("--reuse-generated", xbox)
 
     def test_each_builder_uses_the_shared_ndk_host_resolver(self):
@@ -102,6 +104,93 @@ class NfsmwBuildContractTests(unittest.TestCase):
         dispatcher = self.read("scripts/build_one_android_arm64.sh")
         self.assertIn('nfsmw-xbox)\n    bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"', dispatcher)
         self.assertIn('nfsmw-pc)\n    bash "$ROOT/scripts/build_nfsmw_pc_android_arm64.sh"', dispatcher)
+
+
+    def test_pc_private_upload_restore_and_ghidra_run_only_for_pc_build(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        restore = self.read("scripts/restore_nfsmw_pc_private_inputs.py")
+        ghidra = self.read("scripts/analyze_nfsmw_pc_with_ghidra.sh")
+        exporter = self.read("scripts/ghidra/ExportNfsmwProgramSummary.py")
+        embed = self.read("scripts/embed_nfsmw_pc_images.py")
+        patcher = self.read("scripts/prepare_nfsmw_self_contained_runtime.py")
+        restore_step = workflow.split(
+            "name: Restore private NFSMW PC build inputs and analyse with Ghidra", 1
+        )[1].split("\n      - name:", 1)[0]
+        private_build_step = workflow.split(
+            "name: Build private NFSMW PC ARM64 engine", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: matrix.id == 'nfsmw-pc'", restore_step)
+        self.assertIn("REVERSE_ENGINEERING_READ_TOKEN", restore_step)
+        self.assertIn("OAGIN_RELEASE_TOKEN", restore_step)
+        self.assertIn("python3 scripts/restore_nfsmw_pc_private_inputs.py", restore_step)
+        self.assertIn("bash scripts/analyze_nfsmw_pc_with_ghidra.sh", restore_step)
+        self.assertIn("nfsmw-pc-reverse-repo", private_build_step)
+        self.assertIn("OAGIN_NFSMW_PC_SPEED_EXE", private_build_step)
+        self.assertIn("OAGIN_NFSMW_PC_D3DX_DLL", private_build_step)
+        self.assertLess(
+            workflow.index("Restore private NFSMW PC build inputs and analyse with Ghidra"),
+            workflow.index("Build private NFSMW PC ARM64 engine"),
+        )
+        self.assertIn("need-for-speed-most-wanted-black-edition.zip", restore)
+        self.assertIn("697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87", restore)
+        self.assertIn("80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c", restore)
+        self.assertIn("d3dx9_26.dll", restore)
+        self.assertIn("SOUND/", restore)
+        self.assertIn("commercialGameDataBundledInBuild", restore)
+        self.assertNotIn("upload-artifact", restore)
+        self.assertIn('if: success() && matrix.id != \'nfsmw-xbox\' && matrix.id != \'nfsmw-pc\'', workflow)
+        self.assertIn("analyzeHeadless", ghidra)
+        self.assertIn("-analysisTimeoutPerFile 1800", ghidra)
+        self.assertIn('CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"', ghidra)
+        self.assertIn('GHIDRA_ROOT="$CACHE_ROOT/nfsmw-pc/ghidra"', ghidra)
+        self.assertIn("getFunctions(True)", exporter)
+        self.assertIn("getCallingConventionName()", exporter)
+        self.assertIn("Speed.exe and d3dx9_26.dll", ghidra)
+        self.assertNotIn("SERVER_DLL", ghidra)
+        self.assertNotIn("server.dll", restore)
+        self.assertNotIn("server.dll", workflow)
+        self.assertIn("nfsmwEmbeddedSpeedPe()", patcher)
+        self.assertIn("nfsmwEmbeddedD3dxPe()", patcher)
+        self.assertIn("NFSMW LAN hosting disabled", patcher)
+        self.assertIn("gameRoot_", patcher)
+        self.assertIn("SPEED_EXE_SHA256", embed)
+        self.assertIn("zlib.compress", embed)
+        archive_verifier = self.read("scripts/verify_nfsmw_private_arm64_archive.py")
+        verify_step = workflow.split(
+            "name: Verify private NFSMW PC bundle and checksum (no upload)", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("sha256sum --check", verify_step)
+        self.assertIn("verify_nfsmw_private_arm64_archive.py", verify_step)
+        self.assertIn("no upload was performed", verify_step)
+        self.assertIn("ghidra.analysis.summary.sha256", archive_verifier)
+        self.assertIn("EXPECTED_FILES", archive_verifier)
+        self.assertIn("publicRedistributionAllowed", archive_verifier)
+
+    def test_pc_arm64_manifest_is_bound_to_ghidra_analysis_and_stays_private(self):
+        pc = self.read("scripts/build_nfsmw_pc_android_arm64.sh")
+        verifier = self.read("scripts/verify_nfsmw_arm64_bundle.py")
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        self.assertIn("OAGIN_NFSMW_GHIDRA_REPORT_SHA256", pc)
+        self.assertIn("ghidraAnalysisSummarySha256", pc)
+        self.assertIn("ghidra.analysis.summary.sha256=", pc)
+        self.assertIn("PRIVATE_ARCHIVE=", pc)
+        self.assertIn("PRIVATE_BUNDLE_SHA256=", pc)
+        self.assertNotIn("PC_SERVER_DLL_SHA256", pc)
+        self.assertNotIn("SERVER_DLL", pc)
+        self.assertNotIn("server.dll", pc)
+        self.assertIn(".oagin-private-inputs.json", pc)
+        self.assertIn("Private NFSMW input provenance mismatch", pc)
+        self.assertIn("OAGIN_NFSMW_PC_SPEED_EXE", workflow)
+        self.assertIn("OAGIN_NFSMW_PC_D3DX_DLL", workflow)
+        self.assertIn('verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"', pc)
+        self.assertIn('"$PRIVATE_LOG" 2>&1', workflow)
+        self.assertIn('"publicRedistributionAllowed": False', verifier)
+        self.assertIn('"androidDeviceSmokeTested": False', verifier)
+        private_step = workflow.split(
+            "name: Report private NFS native build outputs (no public Release upload)", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("intentionally not uploaded to public Releases", private_step)
+        self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
 
 if __name__ == "__main__":
     unittest.main()

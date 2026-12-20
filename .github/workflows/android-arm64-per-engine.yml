@@ -324,13 +324,47 @@ jobs:
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/$ENGINE_NDK" >> "$GITHUB_ENV"
           df -h /
 
-      - name: Build exactly one native engine
+      - name: Restore private NFSMW PC build inputs and analyse with Ghidra
+        if: matrix.id == 'nfsmw-pc'
+        shell: bash
+        env:
+          OAGIN_REVERSE_REPO_TOKEN: ${{ secrets.REVERSE_ENGINEERING_READ_TOKEN || secrets.OAGIN_RELEASE_TOKEN }}
+          OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
+        run: |
+          set -euo pipefail
+          python3 scripts/restore_nfsmw_pc_private_inputs.py
+          bash scripts/analyze_nfsmw_pc_with_ghidra.sh
+
+      - name: Build exactly one public/source-based native engine
+        if: matrix.id != 'nfsmw-pc'
         shell: bash
         env:
           ENGINE_ID: ${{ matrix.id }}
         run: |
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
+
+      - name: Build private NFSMW PC ARM64 engine (keep codegen log private)
+        if: matrix.id == 'nfsmw-pc'
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
+          OAGIN_NFSMW_PC_SPEED_EXE: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo/Speed.exe
+          OAGIN_NFSMW_PC_D3DX_DLL: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo/d3dx9_26.dll
+        run: |
+          set -euo pipefail
+          PRIVATE_LOG_ROOT="$RUNNER_WORKSPACE/oagin-private-engine-cache/nfsmw-pc"
+          mkdir -p "$PRIVATE_LOG_ROOT"
+          PRIVATE_LOG="$PRIVATE_LOG_ROOT/workflow-build-$GITHUB_RUN_ID.log"
+          if bash scripts/build_one_android_arm64.sh "$ENGINE_ID" >"$PRIVATE_LOG" 2>&1; then
+            echo "PASS: private NFSMW PC ARM64 native build and verifier completed."
+            echo "Private build log: $PRIVATE_LOG"
+          else
+            status=$?
+            echo "ERROR: private NFSMW PC build failed (exit $status). Detailed build output remains on the self-hosted runner at: $PRIVATE_LOG" >&2
+            exit "$status"
+          fi
 
       - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
@@ -346,6 +380,19 @@ jobs:
           echo "Provenance manifest: $ENGINE_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
           echo 'These binaries are derived from user-owned game executables and are intentionally not uploaded to public Releases.' >> "$GITHUB_STEP_SUMMARY"
           sha256sum "$NATIVE_DIR"/*.so
+
+      - name: Verify private NFSMW PC bundle and checksum (no upload)
+        if: success() && matrix.id == 'nfsmw-pc'
+        shell: bash
+        env:
+          PRIVATE_ARCHIVE: ${{ runner.workspace }}/oagin-private-engine-cache/nfsmw-pc/OAgin-ARM64-nfsmw-pc-private.tar.gz
+        run: |
+          set -euo pipefail
+          test -s "$PRIVATE_ARCHIVE"
+          cd "$(dirname "$PRIVATE_ARCHIVE")"
+          sha256sum --check "$(basename "$PRIVATE_ARCHIVE").sha256"
+          python3 scripts/verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"
+          echo "Private NFSMW PC bundle and checksum verified on the self-hosted runner; no upload was performed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Pack verified native runtime for durable Release storage
         id: engine_asset

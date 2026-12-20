@@ -20,7 +20,7 @@ By default, the self-hosted Linux runner reads inputs outside the OAgin checkout
 
 PC build-time inputs:
 - Speed.exe — the exact SHA-256 above (case-insensitive filename discovery).
-- server.dll — the game build expected by the pinned runtime; the builder verifies x86 PE32 before the pinned relocation and code-lifting step.
+- `server.dll` — not restored or compiled by the new single-player Core target. LAN hosting is disabled for this first build, so this developer/game folder file is not required.
 - d3dx9_26.dll — the local DirectX 9 runtime module; the builder verifies x86 PE32 before the pinned relocation and code-lifting step. Set OAGIN_NFSMW_PC_D3DX_DLL when it is stored outside the game folder.
 - SOUND/**/*.abk — EA AEMS sound banks used to generate the guest callback module.
 
@@ -31,6 +31,12 @@ Optional overrides:
 - OAGIN_BUILD_JOBS (defaults to 2)
 
 The files must be supplied by the owner from a legally acquired copy. The build will stop before compilation if a required input is missing or does not match the selected version. Do not commit them, store them in Git LFS, include them in an OAgin source archive, or upload them to a public Actions artifact/Release.
+
+## Build-time inputs versus final runtime requirements
+
+The PC build inputs are development/build-time references for Ghidra, pcrecomp and static recompilation. PR #41 now contains a PE-image generator and a pinned-source patcher intended to remove the external Speed.exe/D3DX file reads and make the LAN server optional. Those scripts have fixture tests, but no successful self-hosted native build or physical-device validation has been recorded yet. Do not mark the runtime independent or playable until all three PE files are absent on the phone and gameplay succeeds.
+
+The patcher/generator is a first self-contained-runtime implementation, not a clean-room source port: it currently compresses full PE reference images into the private native library. It removes the need to place those files alongside the game data only after the actual upstream patch, ARM64 build and device test succeed.
 
 ## Pinned source and dependency revisions
 
@@ -83,6 +89,20 @@ The following files were uploaded for inspection in the development conversation
 
 **Remaining PC inputs:** the correct x86 PE32 `d3dx9_26.dll` and at least one EA AEMS `.abk` sound bank under the game's `SOUND/` directory. The PC builder fails before code generation when either input is absent.
 
-**Runner handoff boundary:** conversation uploads are not automatically present on the self-hosted GitHub Actions runner. Before running `nfsmw-pc`, place the owner-supplied files in the documented private runner directory `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc/` (or use the documented environment overrides). Keep these files outside the repository and public CI artifacts.
+**Historical runner handoff note (2026-12-16):** at that time, conversation uploads had to be copied manually to the private runner directory. This was superseded on 2026-12-20 by the private `Reverse_enginering` repository restore step documented below. The current workflow retrieves the owner's ZIP using the `REVERSE_ENGINEERING_READ_TOKEN` Actions secret (or a suitable `OAGIN_RELEASE_TOKEN`), verifies its SHA-256 and extracts the build inputs into `$RUNNER_WORKSPACE/oagin-private-game-data/nfsmw-pc-reverse-repo/`. No manual copy into the legacy `nfsmw-pc/` folder is required for the new workflow.
 
 **Build state:** these inspections validate inputs only. They do not mean the PC native ARM64 compilation has run or that an OAgin game-launch adapter exists. Keep the PC runtime unbuilt/unplayable until the isolated builder, ARM64 ELF verifier, OAgin host integration and real-device tests pass.
+
+## 2026-12-20 — private Reverse_enginering upload recovery and Ghidra-assisted PC build
+
+The owner has uploaded `need-for-speed-most-wanted-black-edition.zip` to the private repository [`Lacee5210/Reverse_enginering`](https://github.com/Lacee5210/Reverse_enginering). The repository's `RE_UPLOAD_MANIFEST.json` identifies this as a 2,440,785,637-byte upload split into 52 ordered 45 MiB Git objects; the original ZIP SHA-256 is `697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87`. This is the owner-supplied game installation archive, not the recompiler source tree. The ARM64 recompiler and DXVK source revisions remain the pinned public upstream projects listed above.
+
+The isolated `nfsmw-pc` workflow now has a private input-recovery stage. It reads the private repository using the Actions secret `REVERSE_ENGINEERING_READ_TOKEN`. A `OAGIN_RELEASE_TOKEN` fallback is used only if that token also has Contents: read access to the private repository. If neither credential has access, the restore step stops before extraction/build and asks for the read-only secret. The script validates the upload manifest and each chunk length/order/path, streams the chunks into a private ZIP on the self-hosted runner and verifies the complete ZIP length/SHA-256 before extraction. It extracts only the exact supported `Speed.exe`, x86 PE32 `d3dx9_26.dll`, and `SOUND/**/*.abk` AEMS sound banks. The `server.dll` is intentionally omitted because LAN hosting is disabled. Unsafe ZIP paths and symbolic links are rejected. The complete commercial game archive and unrelated game data are not extracted into the OAgin checkout and are never uploaded to Actions artifacts or public Releases.
+
+Before native compilation, scripts/analyze_nfsmw_pc_with_ghidra.sh locates the runner's installed Ghidra analyzeHeadless executable and imports the two PC PE32 developer references (Speed.exe and d3dx9_26.dll) into separate private projects. The Ghidra post-script exports function/address/signature/calling-convention metadata into the runner's private cache. The aggregate summary SHA-256 is included in the PC code-generation cache key and native provenance. Ghidra projects, JSON summaries and logs remain under the private runner cache.
+
+The existing PC builder then uses its pinned PC recompiler, pcrecomp patches, NFSU2 Android/DXVK preparation, DXVK Native sources and NDK r28c. It builds only `nfsmw-pc`; it does not select or rebuild `nfsmw-xbox`, Quake 4, GZDoom, DOOM 3 BFG, FTEQW or any other engine. The seven PC-specific ARM64 shared libraries are checked for ELF64/AArch64/ET_DYN and 16 KB PT_LOAD alignment and SHA-256. A private USTAR/GZIP bundle plus checksum is kept on the self-hosted runner under `oagin-private-engine-cache/nfsmw-pc/`; no public Core Release or Actions artifact is created.
+
+**Important integration boundary:** the pinned upstream PC project has its own Android `GameActivity extends NativeActivity`, launcher, touch/gamepad controls and native app-glue entry point. The current OAgin builder compiles only the native library set; it does not package or register that upstream Android app. OAgin still needs a compatible NativeActivity/Core loader, lifecycle/Surface handoff, JNI host, OAgin-owned private game-data staging and its own touch/controller integration before this can become an installable/playable OAgin Core. The upstream repository has no root-level LICENSE file and directs readers to file-level licensing, so its Java launcher/host sources must not be copied wholesale into OAgin without an explicit license review. The private native bundle is not to be added to the playable catalogue or marked device-tested until that OAgin host integration and real-device launch/gameplay checks are complete. The runtime provenance must retain `androidDeviceSmokeTested=false` and `publicRedistributionAllowed=false`.
+
+If the ZIP does not contain the exact supported Speed.exe, a valid x86 PE32 d3dx9_26.dll, or at least one AEMS .abk file, the private restore stage stops before Ghidra/native compilation and reports the missing category. server.dll is not required for this first single-player build. In particular, d3d9.dll is not accepted as a substitute for d3dx9_26.dll.
