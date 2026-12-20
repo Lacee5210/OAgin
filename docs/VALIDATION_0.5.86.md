@@ -50,3 +50,8 @@ A distinct Quake Enhanced device acceptance run must use the complete original r
 - Physical-device acceptance after installing the new APK: the Quake title/menu must read normally in landscape; enter gameplay and verify the world view, HUD, touch movement/look and menu navigation are upright. Then repeat using the actual `quake1-enhanced` profile and confirm the KEX basedir file is staged. CI success alone is not device confirmation.
 
 The FTEQW native Core must not be rebuilt for this app-side fix. A failed package/test stage must not cause Quake 4, GZDoom, DOOM 3 BFG or any other successful engine to be recompiled.
+
+## Initial CI attempt and regression expectation repair
+
+The first PR workflow, [#50663347979](https://github.com/Lacee5210/OAgin/actions/runs/50663347979), ran 534 Python tests: 533 passed and one failed. The only failure was unrelated to the FTEQW correction: `tests/test_doom3bfg_packaging.py` still hard-coded the superseded BFG artifact run `50529736283`, while the repository's current immutable BFG Core pin is `50660928840`. The app version bump does not change native artifact identity; the stale assertion was updated to the current BFG Core and its SDL JNI correction. Android JVM/Gradle steps were skipped because the Python gate failed. The workflow must be rerun and pass before this release candidate can be considered CI-verified.
+
