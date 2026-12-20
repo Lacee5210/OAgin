@@ -61,8 +61,8 @@ class OaginTerminalThemeTests(unittest.TestCase):
         self.assertIn("ColorStateList.valueOf(CYAN)", loading)
 
     def test_visual_refresh_is_versioned_as_oagin_0_5_85(self) -> None:
-        code = re.search(r"(?m)^\\s*versionCode\\s+(\\d+)", self.gradle)
-        name = re.search(r"(?m)^\\s*versionName\\s+'([^']+)'", self.gradle)
+        code = re.search(r"(?m)^\s*versionCode\s+(\d+)", self.gradle)
+        name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", self.gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
         self.assertEqual("93", code.group(1))
