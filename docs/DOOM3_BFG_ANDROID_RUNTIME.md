@@ -394,5 +394,15 @@ The corrected native BFG build [workflow #50660928840](https://github.com/Lacee5
 
 Published immutable Core: [oagin-engine-doom3bfg-50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive SHA-256: `2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The artifact map now selects this BFG run; Quake 4, GZDoom and every other native Core remain pinned to their previous successful runs.
 
-This is a successful native build and Core publication, **not yet a physical-device launch confirmation**. Refresh the CORES tab, install the new BFG Core, fully terminate/restart OAgin, then test the BFG title/menu, GLES output, sound, touch input and app pause/resume. Do not set the device-smoke-test flag until the new Core has been exercised on the target device.
+At the time of publication, the Core still required physical-device validation. The user subsequently confirmed successful DOOM 3 BFG operation on 2026-12-20; see the final device-status entry below.
+## 2026-12-20 — DOOM 3 BFG confirmed working on device
 
+**Current device status: WORKING — confirmed by the user.** On 2026-12-20 the user reported that DOOM 3 BFG Edition now works in OAgin. This resolves the device-validation gap that was still open immediately after the successful isolated Core publication. The confirmed runtime is the immutable [DOOM 3 BFG Core #50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840), not the earlier builds that exhibited JNI/SDL startup failures.
+
+The final native correction aligns the Q3E JNI invocation with the Java Q3ESDL.InitSDL()V return type: Q3E_InitSDL() uses CallStaticVoidMethod, validates class/method resolution and JNI exceptions, verifies the required SDL callbacks and propagates SDL initialization failure to the Java host. The isolated ARM64 build completed 1101/1101 Ninja steps with NDK 28.2.13676358. The three-library bundle passed the ELF64/AArch64, dependency closure, dynamic export and 16 KB load-segment checks. Release archive SHA-256: 2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229.
+
+This update records the user's overall report that the game launches and works. It does not claim that every optional validation item (all audio paths, touch/controller mappings, pause/resume, save/load, campaign coverage or extended stability) has been separately exercised. Track those independently if a detailed compatibility matrix is needed.
+
+Only the doom3bfg Core was compiled and released. No Quake 4, GZDoom or other engine was rebuilt, and the isolated Core workflow did not require a new APK. The base APK continues to provide the BFG Activity/JNI host; the native engine payload is delivered through the CORES store.
+
+The Core's CI provenance manifest remains a build/package attestation and retains its CI-side androidDeviceSmokeTested value. The user-reported physical-device result is authoritative in this human validation record; it is not retroactively injected into the already published immutable archive.
