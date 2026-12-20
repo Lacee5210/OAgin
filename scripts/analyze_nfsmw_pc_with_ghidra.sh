@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Run Ghidra headless analysis on the owner-supplied PC game modules.
-# Ghidra projects, decompilation reports and logs stay in the private runner cache.
+# Analyse the two developer-only PE references needed by the PC static recompiler.
+# Original PE bytes and Ghidra projects/logs stay in the private runner cache.
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"
 [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
 CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"
@@ -18,13 +18,11 @@ find_input() {
 
 SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"
 [[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_input speed.exe)"
-SERVER_DLL="$(printenv OAGIN_NFSMW_PC_SERVER_DLL || true)"
-[[ -n "$SERVER_DLL" ]] || SERVER_DLL="$(find_input server.dll)"
 D3DX_DLL="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"
 [[ -n "$D3DX_DLL" ]] || D3DX_DLL="$(find_input d3dx9_26.dll)"
-for required in "$SPEED_EXE" "$SERVER_DLL" "$D3DX_DLL"; do
+for required in "$SPEED_EXE" "$D3DX_DLL"; do
   [[ -n "$required" && -f "$required" ]] || {
-    echo "ERROR: all three verified PC PE32 inputs must be restored before Ghidra analysis." >&2
+    echo "ERROR: Speed.exe and d3dx9_26.dll developer references must be restored before Ghidra analysis." >&2
     exit 2
   }
 done
@@ -56,40 +54,50 @@ PROJECTS="$GHIDRA_ROOT/projects"
 REPORTS="$GHIDRA_ROOT/reports"
 mkdir -p "$PROJECTS" "$REPORTS"
 
-INPUT_KEY="$(
-  sha256sum "$SPEED_EXE" "$SERVER_DLL" "$D3DX_DLL" |
-  sha256sum | awk '{print $1}'
-)"
-PROJECT_NAME="NFSMW_PC_${INPUT_KEY:0:20}"
+INPUT_KEY="$(sha256sum "$SPEED_EXE" "$D3DX_DLL" | sha256sum | awk '{print $1}')"
+PROJECT_KEY="$(printf '%s' "$INPUT_KEY" | cut -c1-16)"
 REPORT_DIR="$REPORTS/$INPUT_KEY"
-STAMP="$GHIDRA_ROOT/analysis-${INPUT_KEY}.sha256"
-LOG="$GHIDRA_ROOT/analysis-${INPUT_KEY}.log"
-if [[ -s "$STAMP" && "$(cat "$STAMP")" == "$INPUT_KEY" ]] &&
-   compgen -G "$REPORT_DIR/summary_*.json" >/dev/null; then
+STAMP="$GHIDRA_ROOT/analysis-$INPUT_KEY.sha256"
+LOG="$GHIDRA_ROOT/analysis-$INPUT_KEY.log"
+SUMMARY_COUNT() {
+  find "$REPORT_DIR" -maxdepth 1 -type f -name 'summary_*.json' | wc -l
+}
+
+analyze_one() {
+  local module="$1"
+  local input="$2"
+  local project="NFSMW_"$module"_"$PROJECT_KEY
+  rm -f "$PROJECTS/$project.gpr"
+  rm -rf "$PROJECTS/$project.rep"
+  echo "Starting private Ghidra analysis for module class: $module"
+  "$ANALYZE_HEADLESS" "$PROJECTS" "$project" \
+    -import "$input" \
+    -analysisTimeoutPerFile 1800 \
+    -scriptPath "$ROOT/scripts/ghidra" \
+    -postScript ExportNfsmwProgramSummary.py "$REPORT_DIR" \
+    >>"$LOG" 2>&1
+}
+
+if [[ -s "$STAMP" && "$(cat "$STAMP")" == "$INPUT_KEY" ]] && [[ "$(SUMMARY_COUNT)" -ge 2 ]]; then
   echo "PASS: matching Ghidra analysis cache reused."
 else
   mkdir -p "$REPORT_DIR"
-  # Remove only this deterministic project's stale files after an interrupted analysis.
-  rm -f "$PROJECTS/$PROJECT_NAME.gpr"
-  rm -rf "$PROJECTS/$PROJECT_NAME.rep"
-  if ! "$ANALYZE_HEADLESS" "$PROJECTS" "$PROJECT_NAME" \
-      -import "$SPEED_EXE" \
-      -import "$SERVER_DLL" \
-      -import "$D3DX_DLL" \
-      -analysisTimeoutPerFile 1800 \
-      -scriptPath "$ROOT/scripts/ghidra" \
-      -postScript ExportNfsmwProgramSummary.py "$REPORT_DIR" \
-      >"$LOG" 2>&1; then
-    echo "ERROR: Ghidra analysis failed. The complete log is retained privately at $LOG." >&2
+  rm -f "$REPORT_DIR"/summary_*.json
+  : > "$LOG"
+  if ! analyze_one speed "$SPEED_EXE"; then
+    echo "ERROR: Ghidra failed to analyse the Speed.exe developer reference. Private log: $LOG" >&2
     exit 2
   fi
-  SUMMARY_COUNT="$(find "$REPORT_DIR" -maxdepth 1 -type f -name 'summary_*.json' | wc -l)"
-  [[ "$SUMMARY_COUNT" -ge 3 ]] || {
-    echo "ERROR: Ghidra completed without exporting summaries for all three PE32 modules. Private log: $LOG" >&2
+  if ! analyze_one d3dx "$D3DX_DLL"; then
+    echo "ERROR: Ghidra failed to analyse the d3dx9_26.dll developer reference. Private log: $LOG" >&2
+    exit 2
+  fi
+  [[ "$(SUMMARY_COUNT)" -ge 2 ]] || {
+    echo "ERROR: Ghidra did not export both PE32 module summaries. Private log: $LOG" >&2
     exit 2
   }
   printf '%s\n' "$INPUT_KEY" > "$STAMP"
-  echo "PASS: Ghidra analysed Speed.exe, server.dll and d3dx9_26.dll; summaries stored in the private runner cache."
+  echo "PASS: Ghidra analysed Speed.exe and d3dx9_26.dll; no LAN server module is required."
 fi
 
 REPORT_SHA256="$(
@@ -105,4 +113,4 @@ if [[ -n "$ENV_PATH" ]]; then
   printf 'OAGIN_NFSMW_GHIDRA_REPORT_SHA256=%s\n' "$REPORT_SHA256" >> "$ENV_PATH"
 fi
 echo "Ghidra summary SHA-256: $REPORT_SHA256"
-echo "Private Ghidra project: $PROJECTS/$PROJECT_NAME"
+echo "Private Ghidra project root: $PROJECTS"
