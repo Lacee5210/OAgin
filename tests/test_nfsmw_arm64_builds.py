@@ -121,6 +121,9 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("python3 scripts/restore_nfsmw_pc_private_inputs.py", restore_step)
         self.assertIn("bash scripts/analyze_nfsmw_pc_with_ghidra.sh", restore_step)
         self.assertIn("nfsmw-pc-reverse-repo", private_build_step)
+        self.assertIn("OAGIN_NFSMW_PC_SPEED_EXE", private_build_step)
+        self.assertIn("OAGIN_NFSMW_PC_SERVER_DLL", private_build_step)
+        self.assertIn("OAGIN_NFSMW_PC_D3DX_DLL", private_build_step)
         self.assertLess(
             workflow.index("Restore private NFSMW PC build inputs and analyse with Ghidra"),
             workflow.index("Build private NFSMW PC ARM64 engine"),
@@ -159,6 +162,9 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("ghidra.analysis.summary.sha256=", pc)
         self.assertIn("PRIVATE_ARCHIVE=", pc)
         self.assertIn("PRIVATE_BUNDLE_SHA256=", pc)
+        self.assertIn("PC_SERVER_DLL_SHA256=", pc)
+        self.assertIn(".oagin-private-inputs.json", pc)
+        self.assertIn("Private NFSMW input provenance mismatch", pc)
         self.assertIn('verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"', pc)
         self.assertIn('"$PRIVATE_LOG" 2>&1', workflow)
         self.assertIn('"publicRedistributionAllowed": False', verifier)
