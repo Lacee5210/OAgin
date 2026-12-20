@@ -171,5 +171,8 @@ python3 "$ROOT/scripts/verify_doom3bfg_native.py" \
   --readelf "$READELF" \
   --ndk-version "$ACTUAL_NDK"
 
+# Inspect the actual ARM64 engine ELF with the self-hosted runner Ghidra install.
+bash "$ROOT/scripts/audit_doom3bfg_ghidra.sh" --binary "$NATIVE_DIR/libRBDoom3BFG.so"
+
 echo "PASS: the isolated DOOM 3 BFG ARM64 native runtime was built and verified."
 echo "NOTE: host source is present, but APK DEX integration, game-data staging and device launch gates remain unverified."
