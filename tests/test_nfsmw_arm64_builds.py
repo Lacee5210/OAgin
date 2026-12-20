@@ -112,15 +112,15 @@ class NfsmwBuildContractTests(unittest.TestCase):
         restore_step = workflow.split(
             "name: Restore private NFSMW PC build inputs and analyse with Ghidra", 1
         )[1].split("\\n      - name:", 1)[0]
-        build_step = workflow.split(
-            "name: Build exactly one native engine", 1
+        private_build_step = workflow.split(
+            "name: Build private NFSMW PC ARM64 engine", 1
         )[1].split("\\n      - name:", 1)[0]
         self.assertIn("if: matrix.id == 'nfsmw-pc'", restore_step)
         self.assertIn("REVERSE_ENGINEERING_READ_TOKEN", restore_step)
         self.assertIn("OAGIN_RELEASE_TOKEN", restore_step)
         self.assertIn("python3 scripts/restore_nfsmw_pc_private_inputs.py", restore_step)
         self.assertIn("bash scripts/analyze_nfsmw_pc_with_ghidra.sh", restore_step)
-        self.assertIn("nfsmw-pc-reverse-repo", build_step)
+        self.assertIn("nfsmw-pc-reverse-repo", private_build_step)
         self.assertLess(
             workflow.index("Restore private NFSMW PC build inputs and analyse with Ghidra"),
             workflow.index("Build exactly one native engine"),
@@ -132,7 +132,6 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("SOUND/", restore)
         self.assertIn("commercialGameDataBundledInBuild", restore)
         self.assertNotIn("upload-artifact", restore)
-        self.assertIn("intentionally not uploaded to public Releases", private_step)
         self.assertIn('if: success() && matrix.id != \'nfsmw-xbox\' && matrix.id != \'nfsmw-pc\'', workflow)
         self.assertIn("analyzeHeadless", ghidra)
         self.assertIn("-analysisTimeoutPerFile 1800", ghidra)
@@ -154,7 +153,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         private_step = workflow.split(
             "name: Report private NFS native build outputs (no public Release upload)", 1
         )[1].split("\\n      - name:", 1)[0]
-        self.assertIn("no public Releases", private_step)
+        self.assertIn("intentionally not uploaded to public Releases", private_step)
         self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
 
 if __name__ == "__main__":
