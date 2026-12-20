@@ -4763,6 +4763,7 @@ public class MainActivity extends Activity {
             }
 
             Dialog dialog = new Dialog(this);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             FrameLayout backdrop = new FrameLayout(this);
             backdrop.setBackgroundColor(BG);
 
