@@ -5,6 +5,7 @@
 - Added a Ghidra headless analysis stage for the three PE32 modules. Function/signature summaries and Ghidra project/log files stay in the runner's private cache; the summary SHA-256 is bound into codegen cache identity and native provenance.
 - The PC ARM64 output is built as an isolated `nfsmw-pc` target with NDK r28c. Its private seven-library ARM64 bundle is verified for ELF64/AArch64/ET_DYN and 16 KB PT_LOAD alignment, then retained only in `oagin-private-engine-cache/nfsmw-pc/`. Public native Core Release publishing remains disabled.
 - **Integration boundary:** this private native bundle is not yet a playable/downloadable OAgin Core. PC NativeActivity/Surface, JNI, private game-data staging and touch/controller adapters plus real-device validation are still required. Do not mark the game playable or `androidDeviceSmokeTested=true`.
+- **New runtime requirement:** the user's target is a self-contained ARM64 static-recompilation Core that runs from game-data folders only. The current upstream runtime still reads `Speed.exe` and `d3dx9_26.dll`; `server.dll` is the optional LAN module. These are development/build-time references only in the desired design. The PE data/resource embedding, external-file removal and game-data-only device test are not implemented yet. See [docs/NFSMW_RUNTIME_INDEPENDENCE.md](docs/NFSMW_RUNTIME_INDEPENDENCE.md).
 - Branch `feature/nfsmw-pc-private-core-ghidra-2026-12-20` prepares this target. The build marker selects only `nfsmw-pc`; other engine artifact pins and caches are unchanged.
 
 ---
