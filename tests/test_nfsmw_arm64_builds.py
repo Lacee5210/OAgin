@@ -103,5 +103,60 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('nfsmw-xbox)\n    bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"', dispatcher)
         self.assertIn('nfsmw-pc)\n    bash "$ROOT/scripts/build_nfsmw_pc_android_arm64.sh"', dispatcher)
 
+
+    def test_pc_private_upload_restore_and_ghidra_run_only_for_pc_build(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        restore = self.read("scripts/restore_nfsmw_pc_private_inputs.py")
+        ghidra = self.read("scripts/analyze_nfsmw_pc_with_ghidra.sh")
+        exporter = self.read("scripts/ghidra/ExportNfsmwProgramSummary.py")
+        restore_step = workflow.split(
+            "name: Restore private NFSMW PC build inputs and analyse with Ghidra", 1
+        )[1].split("\\n      - name:", 1)[0]
+        build_step = workflow.split(
+            "name: Build exactly one native engine", 1
+        )[1].split("\\n      - name:", 1)[0]
+        self.assertIn("if: matrix.id == 'nfsmw-pc'", restore_step)
+        self.assertIn("REVERSE_ENGINEERING_READ_TOKEN", restore_step)
+        self.assertIn("OAGIN_RELEASE_TOKEN", restore_step)
+        self.assertIn("python3 scripts/restore_nfsmw_pc_private_inputs.py", restore_step)
+        self.assertIn("bash scripts/analyze_nfsmw_pc_with_ghidra.sh", restore_step)
+        self.assertIn("nfsmw-pc-reverse-repo", build_step)
+        self.assertLess(
+            workflow.index("Restore private NFSMW PC build inputs and analyse with Ghidra"),
+            workflow.index("Build exactly one native engine"),
+        )
+        self.assertIn("need-for-speed-most-wanted-black-edition.zip", restore)
+        self.assertIn("697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87", restore)
+        self.assertIn("80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c", restore)
+        self.assertIn("d3dx9_26.dll", restore)
+        self.assertIn("SOUND/", restore)
+        self.assertIn("commercialGameDataBundledInBuild", restore)
+        self.assertNotIn("upload-artifact", restore)
+        self.assertNotIn("softprops/action-gh-release", workflow.split(
+            "name: Publish private NFS ARM64 output", 1
+        )[0])
+        self.assertIn("analyzeHeadless", ghidra)
+        self.assertIn("-analysisTimeoutPerFile 1800", ghidra)
+        self.assertIn("oagin-private-engine-cache/nfsmw-pc/ghidra", ghidra)
+        self.assertIn("getFunctions(True)", exporter)
+        self.assertIn("getCallingConventionName()", exporter)
+
+    def test_pc_arm64_manifest_is_bound_to_ghidra_analysis_and_stays_private(self):
+        pc = self.read("scripts/build_nfsmw_pc_android_arm64.sh")
+        verifier = self.read("scripts/verify_nfsmw_arm64_bundle.py")
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        self.assertIn("OAGIN_NFSMW_GHIDRA_REPORT_SHA256", pc)
+        self.assertIn("ghidraAnalysisSummarySha256", pc)
+        self.assertIn("ghidra.analysis.summary.sha256=", pc)
+        self.assertIn("PRIVATE_ARCHIVE=", pc)
+        self.assertIn("PRIVATE_BUNDLE_SHA256=", pc)
+        self.assertIn('"publicRedistributionAllowed": False', verifier)
+        self.assertIn('"androidDeviceSmokeTested": False', verifier)
+        private_step = workflow.split(
+            "name: Report private NFS native build outputs (no public Release upload)", 1
+        )[1].split("\\n      - name:", 1)[0]
+        self.assertIn("no public Releases", private_step)
+        self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
+
 if __name__ == "__main__":
     unittest.main()
