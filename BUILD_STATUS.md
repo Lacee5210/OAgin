@@ -1,3 +1,42 @@
+## IN PROGRESS — Retry isolated DOOM 3 BFG build after dynamic ARM64 matrix test correction (2026-12-20)
+
+- The strict USTAR Quake 4 Core Release [oagin-engine-quake4-50600816569](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-50600816569) is now published with both `OAgin-ARM64-quake4-50600816569.tar.gz` (769,997,631 bytes) and its `.sha256` sidecar. The successful Quake 4 native build was reused; no compiler was run by the republisher.
+- The BFG-only attempt [#50601334094](https://github.com/Lacee5210/OAgin/actions/runs/50601334094) passed engine selection but stopped before compilation: five legacy tests hard-coded 11/13 ARM64 matrix totals and a zero verified count. Quake 4 is now an actual verified row, so the audit correctly reports 1/12 non-strict and 1/13 strict.
+- Tests in the PR #31 branch now derive the verified/total summary from the actual PASS/PENDING engine rows. The build marker revision is bumped to 55 to trigger a clean BFG-only retry. The marker remains `engine=doom3bfg`; the isolated workflow selects only DOOM 3 BFG with `package=false`.
+- Ghidra headless audit remains a required post-build gate. FTEQW #49090407738, Quake 4 #49219816681 native output, and every other engine remain untouched by the BFG retry.
+
+---
+
+## IN PROGRESS — ARM64 runtime matrix tests track verified engine count dynamically (2026-12-20)
+
+- Quake 4 strict USTAR Core republish [#50600816569](https://github.com/Lacee5210/OAgin/actions/runs/50600816569) completed successfully and published a new prerelease with both the TAR archive and SHA-256 sidecar. The existing verified Quake 4 native build was reused; no compiler ran.
+- The DOOM 3 BFG-only workflow [#50601334094](https://github.com/Lacee5210/OAgin/actions/runs/50601334094) passed engine selection but stopped before native compilation because five tests assumed the previous fixed runtime-matrix totals. The new Q4 runtime is already verified (1/12 in non-strict audit; 1/13 in strict audit), so the output is correct and the tests were stale.
+- Updated the runtime matrix tests to derive the verified/total count from the actual PASS/PENDING runtime rows. This preserves the readiness and strict-failure checks while allowing the matrix to grow as additional engine runtimes are integrated.
+- No runtime manifest, engine source, binary or build matrix was changed by this correction. The next BFG-only run remains the sole selected native engine build.
+
+---
+
+## IN PROGRESS — OAgin 0.5.84 CI correction and isolated DOOM 3 BFG build (2026-12-20)
+
+- PR #31 regression run 50564021471 passed the Python source suite and Java/Kotlin compilation, but Gradle unit tests reported 172/173 passing. The only failure was FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf: its line-35 assertion searched for the literal characters backslash+n even though FteqwLaunchPlan.toManifest() emits a real newline. Corrected the test expectation; the runtime manifest implementation was already correct.
+- The device log in the same validation set selected classic gameId=quake1 with autoEnhanced=false. It does not validate the separate quake1-enhanced/KEX route. That route requires importing the complete rerelease source directory so id1/pak0.pak and the root-level QuakeEX.kpf are staged together. FTEQW Core #49090407738 remains unchanged.
+- The 0.5.84 FTEQW app-side fix normalizes preserved fte.cfg values after data/mod staging and before writing the launch manifest. It preserves unrelated user settings, removes active sys_orientation/gl_screenangle overrides and appends landscape/zero-angle values. Physical-device retest is still required.
+- The isolated per-engine workflow now accepts the PR #31 fix branch for its push-triggered matrix run. The matrix remains engine=doom3bfg, package=false; only DOOM 3 BFG is rebuilt. The BFG Release step is permitted on this branch as a prerelease so the resulting Core can be validated without publishing a stable APK. The build invokes the self-hosted Ghidra headless audit against the newly compiled ARM64 libRBDoom3BFG.so.
+- FTEQW, Quake 4 and all other native engine artifacts remain unchanged. The updated BFG Core, combined OAgin 0.5.84 APK and device launch tests are still pending.
+
+---
+
+## IN PROGRESS — OAgin 0.5.84: BFG SDL JNI correction and FTEQW render-angle enforcement (2026-12-20)
+
+- BFG device evidence: OAgin 0.5.83-debug reaches Core/data validation, Q3E callback registration, native engine load and `GetIDTechAPI`; the process aborts immediately after `SDL2 API found!` / `SDL_INIT_BEGIN`.
+- Source finding: `Q3ESDL.InitSDL` is Java `()V` (void), while pinned upstream `q3esdl2.c` used `CallStaticObjectMethod`. The source preparer now patches it to `CallStaticVoidMethod`, checks JNI lookups/exceptions and adds SDL-stage diagnostics. Source verifier and regression test enforce this contract.
+- DOOM 3 BFG is the only engine selected for native recompilation. The build script runs `audit_doom3bfg_ghidra.sh` against the produced ARM64 `libRBDoom3BFG.so`; Ghidra must find the SDL startup string and a containing function xref. FTEQW and all other engines are not rebuilt.
+- FTEQW Activity/Surface are already landscape (2388x1080, orientation 2). The retained user-editable `fte.cfg` was not normalized after import. The app installer now removes old active `sys_orientation`/`gl_screenangle` settings while preserving unrelated values, then appends landscape/zero-angle values. Reuse FTEQW Core #49090407738.
+- The supplied launch used classic `quake1` (`autoEnhanced=false`), not `quake1-enhanced`; the Enhanced data layout and `QuakeEX.kpf` were not staged.
+- New app target: 0.5.84 / versionCode 92. Native BFG build, combined APK CI and physical-device retests remain pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

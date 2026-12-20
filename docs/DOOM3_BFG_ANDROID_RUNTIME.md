@@ -371,3 +371,18 @@ Until all mandatory CI and device gates pass, OAgin must not display BFG as laun
 ## 2026-12-19 — Core #50529736283 activation note
 
 Isolated BFG-only workflow #50529736283 completed successfully and published oagin-engine-doom3bfg-50529736283. The supplied device log confirms the Core archive installed at 20:51:20. Two later launches before restarting the OAgin main process were correctly rejected because a newer Core was installed while the current process had already loaded Core #50504228365. These launches do not validate the current Core. Fully stop/restart OAgin after the Core update before the next BFG launch. No second native BFG build is selected.
+
+
+## 2026-12-20 — SDL Java void-method JNI mismatch
+
+The OAgin 0.5.83-debug HONOR CRT-NX1 log shows that Core/data validation, Q3E callbacks, native library loading and `GetIDTechAPI` complete. The last markers are `SDL_INIT_BEGIN` and `SDL2 API found!`, immediately followed by SIGABRT; `SDL_INIT_COMPLETE` is never reached.
+
+The pinned Q3E SDL bridge obtains `Q3ESDL.InitSDL` with JNI descriptor `()V` (Java `void`) but invokes it with `CallStaticObjectMethod`. That mismatched JNI return-type call is invalid under Android CheckJNI and is consistent with the abort boundary. The source preparer now replaces it with `CallStaticVoidMethod`, validates the JNI environment, class and method lookup, checks pending Java exceptions, and records the API handshake plus native/audio/controller/Java-call phases. The source verifier requires the matching Java signature and native invocation.
+
+Because the change is in `q3esdl2.c`, rebuild only DOOM 3 BFG using the isolated per-engine workflow. No FTEQW, Quake 4 or other native engine needs rebuilding. After compilation and ELF/16 KB verification, the build runs the installed self-hosted Ghidra headless audit against the actual `libRBDoom3BFG.so` and requires an SDL startup string xref before it records the audit as complete.
+
+The existing Core #50529736283 remains the active package pin until the replacement BFG-only build succeeds and publishes a new Release. Device launch is still the final acceptance test.
+
+## 2026-12-20 — BFG JNI correction: isolated build gate
+
+The source-level JNI correction is not considered complete until a fresh ARM64 BFG-only build compiles the patched q3esdl2.c, passes the native verifier and completes the Ghidra headless audit. The PR #31 feature branch is now allowed to trigger that isolated workflow; only doom3bfg is selected, and the published package is a prerelease. No FTEQW, Quake 4 or other native build is selected. The existing BFG Core remains active until the replacement passes build and device validation.

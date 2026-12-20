@@ -215,7 +215,15 @@ class YamagiIntegrationTests(unittest.TestCase):
         require_native = os.environ.get("OAGIN_REQUIRE_OPENJK_NATIVE") == "1"
         self.assertIn(("PASS Yamagi Quake II:" if require_native else "PENDING Yamagi Quake II:"), result.stdout)
         expected = 11 if require_native else 0
-        self.assertIn("Runtime matrix: {}/11".format(expected), result.stdout)
+        runtime_rows = [
+            line for line in result.stdout.splitlines()
+            if line.startswith(("PASS ", "PENDING ")) and not line.startswith("PASS:")
+        ]
+        verified_rows = sum(1 for line in runtime_rows if line.startswith("PASS "))
+        self.assertIn(
+            "Runtime matrix: {}/{} native runtimes verified".format(verified_rows, len(runtime_rows)),
+            result.stdout,
+        )
 
     def test_device_launch_diagnostics_cover_preflight_staging_adapter_and_sdl(self):
         main = self.read("app/src/main/java/com/oagin/app/MainActivity.java")

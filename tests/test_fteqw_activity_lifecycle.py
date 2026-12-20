@@ -150,6 +150,25 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn('out.append("-set gl_screenangle 0\\n");', manifest)
         self.assertLess(manifest.index("-set vid_fullscreen 1"), manifest.index("-set gl_screenangle 0"))
 
+    def test_retained_fte_config_cannot_override_landscape_or_upright_renderer_angle(self):
+        installer = (ROOT / "app/src/main/java/com/oagin/app/engine/fteqw/FteqwRuntimeInstaller.java").read_text(encoding="utf-8")
+        prepare = installer.index("enforceLandscapeRendererSettings(runtimeRoot);")
+        mods = installer.index("installMods(request, runtimeRoot, plan);")
+        manifest = installer.index("writeManifest(runtimeRoot, plan.toManifest());")
+        self.assertLess(mods, prepare)
+        self.assertLess(prepare, manifest)
+
+        normalizer = installer.split("private static void enforceLandscapeRendererSettings", 1)[1].split(
+            "private static void writeManifest", 1
+        )[0]
+        self.assertIn('"sys_orientation".equals(key)', normalizer)
+        self.assertIn('"gl_screenangle".equals(key)', normalizer)
+        self.assertIn('"seta".equals(first)', normalizer)
+        self.assertIn('sys_orientation \\"landscape\\"', normalizer)
+        self.assertIn("gl_screenangle 0", normalizer)
+        self.assertIn("replaceAtomically(temporary, config)", normalizer)
+        self.assertIn("unrelated", installer)
+
     def test_fteqw_config_hash_matches_manifest_and_importer_preserves_landscape(self):
         config_path = ROOT / "fteqw-runtime/src/main/assets/fte/fte.cfg"
         manifest_path = ROOT / "fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json"

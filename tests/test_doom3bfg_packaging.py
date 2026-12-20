@@ -443,5 +443,19 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("float(lightGridBounds[0] * lightGridBounds[2])", verifier)
         self.assertIn("embedded BFG render-prog header SHA-256", verifier)
 
+    def test_bfg_sdl_java_void_init_uses_matching_jni_void_call_and_has_phase_diagnostics(self):
+        preparer = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        q3e_sdl = self.read("doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/sdl/Q3ESDL.java")
+        self.assertIn("CallStaticObjectMethod", preparer)  # upstream patch anchor
+        self.assertIn("CallStaticVoidMethod(env, Q3ESDL, InitSDL)", preparer)
+        self.assertIn("CallStaticVoidMethod(env, Q3ESDL, InitSDL)", verifier)
+        self.assertIn("void InitSDL()", q3e_sdl)
+        self.assertIn('if "CallStaticObjectMethod" in q3e_sdl', verifier)
+        self.assertIn("OAGIN_BFG_SDL_API_HANDSHAKE_BEGIN", preparer)
+        self.assertIn("OAGIN_BFG_SDL_INIT_JNI_CALL_COMPLETE", preparer)
+        self.assertIn("audit_doom3bfg_ghidra.sh", self.read("scripts/build_doom3bfg_android_arm64.sh"))
+        self.assertIn("OaginBfgSdlAudit.java", self.read("scripts/audit_doom3bfg_ghidra.sh"))
+
 if __name__ == "__main__":
     unittest.main()
