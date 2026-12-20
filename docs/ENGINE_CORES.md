@@ -232,3 +232,10 @@ The Quake II Enhanced Core uses the adapter already packaged in the Q2REPRO-enab
 The base APK owns a generic, versioned game-data staging cache in `FileStager.stageEntriesCached()`. It does not belong to an individual Engine Core and therefore does not require Core rebuilds. The cache is scoped to the persistent engine/game/profile session and is invalidated when any selected source URI, source size, source modification timestamp, required staged path or staged file length changes. Content providers without reliable last-modified metadata are fail-closed to the normal copy path.
 
 A cache hit only bypasses redundant file copying. Each engine adapter still validates its own Core, game files, Activity/JNI setup, renderer and lifecycle before native launch. Core hash/ELF checks are not skipped. The cache does not keep native Activities or game processes alive in the background.
+
+
+## Common launch preparation UI
+
+The Android launcher owns one full-screen loading surface shared by every launchable built-in adapter and every dynamic Core Host ABI v1 plugin. It appears before the asynchronous file preparation step, reports copied-file progress when staging occurs, and remains until the adapter's Java Activity hand-off succeeds or reports an error. This behavior belongs to the base APK and does not require each Core archive to bundle Java UI code.
+
+The loading surface is a preparation indicator, not a native-game readiness signal. A Core can still spend additional time initializing its renderer, loading game resources or drawing its first frame after Android accepts the Activity hand-off. A CI package pass does not replace physical-device startup testing.
