@@ -857,7 +857,14 @@ public class MainActivity extends Activity {
             RuntimeUiStatus status = engineRuntimeStatusCache.get(engineId);
             readyEngines.put(engineId, status != null && status.ready);
         }
-        return GameCatalog.visibleInstalledGames(detectedGames, readyEngines);
+        List<GameDefinition> detectedAndReady = GameCatalog.visibleInstalledGames(detectedGames, readyEngines);
+        List<GameDefinition> supported = new ArrayList<>();
+        for (GameDefinition game : detectedAndReady) {
+            // A Core can be ready but still not implement every profile exposed by its engine family.
+            // Keep catalogue-only modes hidden until an adapter provides the actual game launch path.
+            if (readyEngineFor(game) != null) supported.add(game);
+        }
+        return Collections.unmodifiableList(supported);
     }
 
     private EngineAdapter readyEngineFor(GameDefinition game) {
@@ -865,9 +872,10 @@ public class MainActivity extends Activity {
         for (String engineId : game.engineIds) {
             RuntimeUiStatus status = engineRuntimeStatusCache.get(engineId);
             EngineAdapter engine = EngineRegistry.get(engineId);
-            if (engine != null && status != null && status.ready) return engine;
+            if (engine != null && engine.supportsGame(game.id)
+                    && status != null && status.ready) return engine;
         }
-        return EngineRegistry.get(game.engineId);
+        return null;
     }
 
     private void renderMods() {
@@ -2417,7 +2425,7 @@ public class MainActivity extends Activity {
             return;
         }
         // This profile reuses a single persistent game-incoming directory. Do not let a
-        // repeated Play tap queue a second clear/copy operation while the first Activity
+        // repeated Play tap queue a duplicate cache/staging operation while the first Activity
         // is opening and validating the files it has just staged.
         doom3BfgLaunchInProgress = true;
         toast("Preparing the complete DOOM 3 BFG base/ directory for ARM64…");
@@ -4542,9 +4550,9 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (engine == null) engine = EngineRegistry.get(game.engineId);
+        if (engine == null) engine = readyEngineFor(game);
         if (engine == null) {
-            toast("No Android engine is registered for this game.");
+            toast("No verified Android engine currently supports this game mode.");
             return;
         }
         if (!engine.supportsGame(game.id)) {
@@ -4652,12 +4660,12 @@ public class MainActivity extends Activity {
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
         boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
         String runtimeLabel = !engineSupportsGame
-                ? "Catalogue entry only; this game mode has no integrated Android launch target"
+                ? "Catalogued only · this game mode has no integrated Android launch target"
                 : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
-                : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
+                : (runtimeAvailable ? "Native package verified · first device launch test not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
-                ? "Catalogued only; Android runtime is not integrated"
+                ? "Catalogued only · Android runtime not integrated"
                 : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         final EngineAdapter diagnosticEngine = engine;

@@ -53,6 +53,8 @@ class EngineLaunchCacheTests(unittest.TestCase):
         self.assertIn("visibleInstalledGames(", catalog)
         self.assertIn("detectedGames.containsKey(game.id)", catalog)
         self.assertIn("Boolean.TRUE.equals(readyEngines.get(engineId))", catalog)
+        self.assertIn("engine.supportsGame(game.id)", activity)
+        self.assertIn("readyEngineFor(game) != null", activity)
         self.assertIn("visibleLibraryGames()", activity)
         self.assertIn("List<GameDefinition> games = visibleLibraryGames();", activity)
 
