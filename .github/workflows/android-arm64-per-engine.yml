@@ -379,6 +379,19 @@ jobs:
           echo 'These binaries are derived from user-owned game executables and are intentionally not uploaded to public Releases.' >> "$GITHUB_STEP_SUMMARY"
           sha256sum "$NATIVE_DIR"/*.so
 
+      - name: Verify private NFSMW PC bundle and checksum (no upload)
+        if: success() && matrix.id == 'nfsmw-pc'
+        shell: bash
+        env:
+          PRIVATE_ARCHIVE: ${{ runner.workspace }}/oagin-private-engine-cache/nfsmw-pc/OAgin-ARM64-nfsmw-pc-private.tar.gz
+        run: |
+          set -euo pipefail
+          test -s "$PRIVATE_ARCHIVE"
+          cd "$(dirname "$PRIVATE_ARCHIVE")"
+          sha256sum --check "$(basename "$PRIVATE_ARCHIVE").sha256"
+          python3 scripts/verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"
+          echo "Private NFSMW PC bundle and checksum verified on the self-hosted runner; no upload was performed." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Pack verified native runtime for durable Release storage
         id: engine_asset
         if: success() && matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'
