@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**Current OAgin update:** 0.5.80 (FTEQW pre-JNI input guard and Enhanced profile routing)  
+**Current OAgin update:** 0.5.86 (FTEQW post-config landscape renderer override)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -146,3 +146,27 @@ The 2026-12-19 HONOR CRT-NX1 log shows that the Activity asks Android for landsc
 The Activity now validates its private runtime path during onCreate() but does not load libftedroid.so or call native startup() there. Both surfaceChanged() and onResume() route through maybeStartNativeOnLandscapeSurface(). Native startup requires a valid Surface, width greater than height, and Configuration.ORIENTATION_LANDSCAPE. Once those conditions are met, the Activity loads FTEQW, starts the engine and attaches that same landscape Surface. Later surface/lifecycle changes retain the existing pause/detach/re-attach behavior. This prevents a transient portrait EGL setup.
 
 The upstream Activity hardener generates the same deferred-start contract, so a later import cannot restore eager initialization. The existing per-launch gl_screenangle 0 override and sys_orientation landscape config remain in place as separate safeguards. Verified Core #49090407738 is reused; no FTEQW native rebuild is required.
+
+## 0.5.86 — force the FTEQW 2D renderer orientation after game config
+
+The 2026-12-20 HONOR CRT-NX1 / Android 15 device screenshot shows the Quake menu/text rotated by 90 degrees inside the expected landscape app display. The matching OAgin 0.5.85 log confirms that this is not an Android Activity or EGL Surface orientation failure:
+
+- FTEQW receives a valid 2388 × 1080 Surface and Android reports configuration orientation 2 (landscape).
+- `SCREEN_ORIENTATION_LANDSCAPE` is Android's numeric orientation value 0; therefore `requestedOrientation=0` and `enforcedOrientation=0` are the expected locked-landscape values, not an unspecified orientation.
+- FTEQW reports `started=true` and `OAGIN_FTEQW_NATIVE_READY`.
+- The screenshot's 2D menu/HUD is sideways even though the Activity and Surface are landscape.
+
+The renderer source uses the FTE CVar `gl_screenangle` to rotate the 2D overlay/projection. OAgin already emitted `-set gl_screenangle 0` in the generated `default.fmf`, but FTE manifest command prefixes are phase-sensitive: `-set` is evaluated before the saved game configuration is loaded. A retained `config.cfg` can therefore restore an old `gl_screenangle 90` after OAgin's early override, which explains why the earlier landscape and Surface fixes did not correct the menu.
+
+OAgin 0.5.86 changes the generated manifest to retain `-set vid_fullscreen 1` and append these late overrides:
+
+```text
++set gl_screenangle 0
++set sys_orientation landscape
+```
+
+The `+` phase runs after the game configuration, so the renderer's 2D overlay angle and the FTE orientation CVar are forced back to landscape on every launch, even when an older saved config contains portrait/90-degree values. The Android Activity landscape lock and the 0.5.82 stable-landscape-Surface startup gate remain in place.
+
+This is an APK/launch-manifest correction only. Reuse the already verified FTEQW ARM64 Core #49090407738; do not invoke the FTEQW native builder or rebuild any other engine. The package-only workflow restores the existing immutable Core Releases and verifies their hashes/ELF alignment before assembling the new APK.
+
+**Enhanced-data identification note:** the supplied 2026-12-20 log records `gameId=quake1`, `autoEnhanced=false`, primary file `id1/pak0.pak` and no basedir support files. That launch is routed through the classic Quake profile; it does not prove that the KEX/Quake Enhanced data layout was selected. For a Quake Enhanced retest, import the complete rerelease layout containing `rerelease/id1/pak0.pak` and its matching `rerelease/QuakeEX.kpf`. OAgin should then report `gameId=quake1-enhanced` and stage the KPF as the FTE basedir support file.
