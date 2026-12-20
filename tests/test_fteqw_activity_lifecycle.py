@@ -144,11 +144,14 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("configOrientation=", activity)
         self.assertIn("frame=", activity)
 
-    def test_fteqw_manifest_forces_zero_render_angle_for_landscape_framebuffer(self):
+    def test_fteqw_manifest_forces_landscape_renderer_after_game_config(self):
         plan = (ROOT / "app/src/main/java/com/oagin/app/engine/fteqw/FteqwLaunchPlan.java").read_text(encoding="utf-8")
         manifest = plan.split("public String toManifest()", 1)[1]
-        self.assertIn('out.append("-set gl_screenangle 0\\n");', manifest)
-        self.assertLess(manifest.index("-set vid_fullscreen 1"), manifest.index("-set gl_screenangle 0"))
+        self.assertIn('out.append("+set gl_screenangle 0\\n");', manifest)
+        self.assertIn('out.append("+set sys_orientation landscape\\n");', manifest)
+        self.assertNotIn('out.append("-set gl_screenangle 0\\n");', manifest)
+        self.assertLess(manifest.index("-set vid_fullscreen 1"), manifest.index("+set gl_screenangle 0"))
+        self.assertLess(manifest.index("+set gl_screenangle 0"), manifest.index("+set sys_orientation landscape"))
 
     def test_fteqw_config_hash_matches_manifest_and_importer_preserves_landscape(self):
         config_path = ROOT / "fteqw-runtime/src/main/assets/fte/fte.cfg"
