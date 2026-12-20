@@ -33,7 +33,7 @@ A vizsgált upstream rögzített forrásrevízió:
 - `pcrecomp` alap: `35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7`
 - `dxvk-native`: `c8dc91fabd00cac11d697ccf07426e798393cd40`
 
-A jelenlegi upstream Android runtime-ban:
+A rögzített upstream Android runtime-ban (a PR #41 patcher előtti kiinduló forrásában):
 
 1. `game_data.h::checkGameData()` megnyitja a `/storage/emulated/0/nfsmw/speed.exe` fájlt, ellenőrzi az MZ fejlécet és a pontos fájlméretet.
 2. `guest_runtime.cpp::loadImage()` futás közben újra megnyitja a `Speed.exe` fájlt, feldolgozza a PE32 fejlécet, szekcióit, importtábláját és erőforrás-könyvtárát, majd a nem natív x86 vendégmemória-képet leképezi. A vendégkódot már az előre generált natív dispatch-tábla futtatja, tehát a PE betöltés elsősorban az adatok, importok és erőforrások miatt maradt meg.
@@ -65,7 +65,7 @@ A fenti három PE bináris és az elemzési/Ghidra output kizárólag a self-hos
 
 ### 2. Speed.exe adatképe — build-time generálás, runtime beágyazás
 
-Új buildeszköz készítendő, amely a pontosan azonosított PE32 exe-ből egy verziózott, tömörített/strukturált adatképet állít elő. Ennek legalább az alábbi információkat kell megőriznie:
+A PR #41 fejlesztői ágában már elkészült az első buildeszköz, amely a pontosan azonosított PE32 exe-ből tömörített beágyazott PE-image-et generál. Ez az első lépés a külső fájlmegnyitások megszüntetéséhez; a csak szükséges adatot tartalmazó, .text nélküli image még későbbi feladat. Ennek legalább az alábbi információkat kell megőriznie:
 
 - PE image base, image size, entry point és szekciótérkép;
 - import descriptorok, IAT/név- és ordinal táblák;
@@ -87,7 +87,7 @@ A PE import/export/relokációs táblákat meg kell őrizni, mert az upstream ru
 
 ### 4. server.dll — LAN nélkül is induljon a játék
 
-A `server.dll` ne legyen kötelező runtime adat. Az első önálló Core-verzióban a LAN-hostolás kikapcsolható: a hiányzó `server.dll` LoadLibrary-kérést szabályozottan kezeljük, és a single-player játék indítása folytatódjon. A CMake build sem állhat le pusztán azért, mert nincs `gen_server` output.
+A `server.dll` ne legyen kötelező runtime adat. A PR #41 fejlesztői patch-e az első single-player buildben letiltja a LAN-hostolást, eltávolítja a server-kód generálásának kötelező CMake-feltételét, és a `server.dll`-t nem állítja vissza. A játék tényleges single-player folytatását eszközteszttel még igazolni kell.
 
 Ha később szükséges a telefonról indított LAN-hostolás, a szerverfüggvények külön, statikusan fordított modulba kerülhetnek — a végfelhasználónak akkor sem kell külső DLL-t másolnia.
 
