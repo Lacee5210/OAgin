@@ -1,3 +1,27 @@
+## HISTORICAL BUILD FAILURE — OAgin 0.5.83 missing import (corrected 2026-12-20)
+
+- Package-only workflow [#50610617223](https://github.com/Lacee5210/OAgin/actions/runs/50610617223) restored the previously verified native runtime artifacts and passed the complete thirteen-engine ARM64 inventory, SHA-256 attestation and pinned GZDoom asset checks. No native engine was rebuilt.
+- The clean-source Python regression gate completed successfully with 523 tests.
+- APK assembly stopped at Gradle task `:app:compileDebugJavaWithJavac`: `app/src/main/java/com/oagin/app/storage/FileStager.java:333` uses `FileInputStream`, but the class was missing its `java.io.FileInputStream` import. The two compiler diagnostics refer to the unresolved class and constructor.
+- This failed attempt was superseded by package-only workflow [#50621612852](https://github.com/Lacee5210/OAgin/actions/runs/50621612852), which passed after the import fix. The historical failure did not require any engine rebuild.
+
+---
+
+## VERIFIED PACKAGE CANDIDATE — OAgin 0.5.83 universal launch-stage cache and catalog/UI update
+
+- Application version is 0.5.83 / versionCode 91. This branch builds from the previously published ARM64 Core artifacts; no native engine Core source or binary is changed.
+- Added the shared `FileStager.stageEntriesCached()` implementation and integrated 14 persistent launch-staging paths. It fingerprints each source URI, size, last-modified time and destination path, checks private staged-file presence/size, and reuses a matching per-engine/game/profile staging session.
+- File providers without a reliable modification timestamp deliberately bypass the cache. Engine adapter preflight and final Core/game-data validation remain enabled.
+- OpenJK's one-time verified base-directory import and Outlast's validated whole-tree reuse are preserved. Engine-owned files outside the explicit staging roots remain untouched.
+- The installed-game-only catalog filter, Core-provisioned game folders, and restrained cyan-on-navy cyberpunk launcher interface from PR #33 remain included.
+- Package-only workflow [#50621612852](https://github.com/Lacee5210/OAgin/actions/runs/50621612852) passed: 523 Python regression tests (2 skipped), Gradle build (347 actionable tasks), Core Host SDK ABI v1 example, complete thirteen-engine ARM64 provenance/native SHA-256 verification, and APK/native 16 KB alignment checks.
+- Candidate APK: [OAgin-v0.5.83-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-launch-cache-50621612852/OAgin-v0.5.83-Android-ARM64-debug.apk), 211,959,632 bytes; SHA-256 `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`.
+- Candidate Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-launch-cache-50621612852. It is a non-latest prerelease candidate; stable `v0.5.82` remains Latest until the PR is merged and the main-branch stable packaging workflow succeeds.
+- No native engine was rebuilt for this application-only update. Physical-device launch/gameplay retesting remains outstanding.
+- The first regression run exposed one stale source-contract test that still expected `Games/Outlast/` in the app-startup storage layout. Updated it to assert the intended behavior instead: startup creates no per-game folders, while `CoreGameDirectoryProvisioner` provisions `Outlast/` only after the matching Core is installed; the existing JVM test continues to verify the exact folder mapping. This is a test-contract correction, not a relaxation of game detection or Core validation.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

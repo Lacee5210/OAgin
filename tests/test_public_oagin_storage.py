@@ -15,15 +15,21 @@ class PublicOaginStorageTests(unittest.TestCase):
         manifest = self.read("app/src/main/AndroidManifest.xml")
         self.assertIn("android.permission.MANAGE_EXTERNAL_STORAGE", manifest)
 
-    def test_shared_storage_layout_is_idempotent_and_includes_games_and_logs(self) -> None:
+    def test_shared_storage_layout_is_idempotent_and_defers_game_folders_until_core_install(self) -> None:
         source = self.read("app/src/main/java/com/oagin/app/storage/OAginStorageLayout.java")
         for required in ('ROOT_NAME = "OAgin"', 'GAMES_NAME = "Games"',
                         'LOGS_NAME = "Logs"', 'LOG_FILE_NAME = "oagin.log"',
                         'ensureStructure(File sharedStorageRoot)', 'createReadmeIfMissing',
-                        'Files.isSymbolicLink', '"Jedi Knight II/GameData/base"',
-                        '"Jedi Academy/GameData/base"', '"Quake II/rogue"'):
+                        'Files.isSymbolicLink', 'GAME_DIRECTORIES = Collections.emptyList()',
+                        'Empty folders are not games'):
             with self.subTest(required=required):
                 self.assertIn(required, source)
+
+    def test_library_hides_supported_titles_without_detected_game_data(self) -> None:
+        source = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        self.assertIn("Only positively detected game data belongs in the installed-game library.", source)
+        self.assertIn("!detectedGames.containsKey(game.id)", source)
+        self.assertIn("!detection.isDetected()", source)
 
     def test_public_storage_requires_user_granted_android_11_access(self) -> None:
         source = self.read("app/src/main/java/com/oagin/app/storage/OAginPublicStorage.java")
@@ -76,8 +82,8 @@ class PublicOaginStorageTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertGreaterEqual(int(code.group(1)), 90)
-        self.assertEqual("0.5.82", name.group(1))
+        self.assertGreaterEqual(int(code.group(1)), 91)
+        self.assertEqual("0.5.83", name.group(1))
 
 
 if __name__ == "__main__":
