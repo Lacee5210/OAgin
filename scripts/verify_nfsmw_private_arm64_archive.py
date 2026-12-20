@@ -106,13 +106,17 @@ def verify_archive(path: Path) -> dict[str, object]:
             raise BundleError("Private bundle must explicitly deny public redistribution.")
 
         native_entries = manifest.get("nativeLibraries")
-        if not isinstance(native_entries, list):
-            raise BundleError("Private bundle manifest has no native library inventory.")
+        if not isinstance(native_entries, list) or len(native_entries) != len(EXPECTED_LIBRARIES):
+            raise BundleError("Private bundle manifest has no complete seven-library inventory.")
         native_by_name = {
             item.get("name"): item for item in native_entries if isinstance(item, dict)
         }
         if set(native_by_name) != EXPECTED_LIBRARIES:
             raise BundleError("Private bundle manifest native inventory differs from the seven-library PC target.")
+        private_inputs = manifest.get("privateInputDigestsAndPins")
+        ghidra_sha = private_inputs.get("ghidra.analysis.summary.sha256") if isinstance(private_inputs, dict) else None
+        if not isinstance(ghidra_sha, str) or len(ghidra_sha) != 64 or any(ch not in "0123456789abcdef" for ch in ghidra_sha):
+            raise BundleError("Private bundle manifest is missing the verified Ghidra summary digest.")
 
         for name in sorted(EXPECTED_LIBRARIES):
             stream = bundle.extractfile(files["payload/" + name])
