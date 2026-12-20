@@ -223,6 +223,7 @@ tar --sort=name --owner=0 --group=0 --numeric-owner \
   -czf "$PRIVATE_ARCHIVE" -C "$PRIVATE_BUNDLE_ROOT" .
 PRIVATE_ARCHIVE_SHA256="$(sha256sum "$PRIVATE_ARCHIVE" | awk '{print $1}')"
 printf '%s  %s\n' "$PRIVATE_ARCHIVE_SHA256" "$(basename "$PRIVATE_ARCHIVE")" > "$PRIVATE_ARCHIVE.sha256"
+python3 "$ROOT/scripts/verify_nfsmw_private_arm64_archive.py" --archive "$PRIVATE_ARCHIVE"
 
 echo "PASS: PC NFS Most Wanted ARM64 native libraries built and verified privately."
 echo "PRIVATE_OUTPUT_DIR=$LIBS"
