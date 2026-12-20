@@ -157,6 +157,15 @@ def restore_archive_from_git(repo_cache: Path, archive_path: Path, token: str) -
 
     _, expected_length, expected_sha, chunks = validate_upload_manifest(manifest)
     archive_path.parent.mkdir(parents=True, exist_ok=True)
+    # The partial Git clone holds all 45 MiB chunk blobs while the reconstructed ZIP
+    # is written. Fail before downloading anything if both copies cannot fit safely.
+    minimum_free = expected_length * 2 + 1024 * 1024 * 1024
+    free_bytes = shutil.disk_usage(archive_path.parent).free
+    if free_bytes < minimum_free:
+        raise RestoreError(
+            "Insufficient free space on the private runner for the chunk store and reconstructed ZIP "
+            "(need at least %d bytes, have %d)." % (minimum_free, free_bytes)
+        )
     temporary = archive_path.with_name(archive_path.name + ".partial")
     temporary.unlink(missing_ok=True)
     digest = hashlib.sha256()
@@ -373,6 +382,14 @@ def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: st
             marker = input_root / ".oagin-private-inputs.json"
             if not marker.is_file():
                 raise RestoreError("The target private input directory already contains unowned files; refusing to overwrite it.")
+            try:
+                existing_details = json.loads(marker.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise RestoreError("The existing private input directory has an unreadable ownership marker.") from exc
+            if (not isinstance(existing_details, dict)
+                    or existing_details.get("sourceArchiveSha256") != UPLOAD_ARCHIVE_SHA256
+                    or existing_details.get("sourceRepository") != REPOSITORY):
+                raise RestoreError("The existing private input directory belongs to a different source archive; refusing to replace it.")
             if backup.exists():
                 shutil.rmtree(backup)
             os.replace(input_root, backup)
