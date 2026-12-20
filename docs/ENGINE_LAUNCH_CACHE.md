@@ -34,7 +34,7 @@ If all checks pass, the adapters receive the same app-private file paths as befo
 
 ## Transactional cache miss
 
-A changed source list, scan revision, missing target or altered target metadata produces a cache miss. The new data is copied into a private transaction directory. Existing managed top-level staging roots are moved to a temporary backup, new roots are activated, and a new cache manifest is written atomically. If copying, activation or manifest creation fails, FileStager removes the partial replacement and restores the previous staged roots.
+A changed source list, scan revision, missing target or altered target metadata produces a cache miss. The new data is copied into a private transaction directory. Only files owned by the previous cache manifest are backed up/replaced/removed; unrelated files in the same game directory (including engine-written user data) remain untouched. The new cache manifest is written atomically after all file replacements. If copying, activation or manifest creation fails, FileStager rolls back the file swaps and restores the previous cached files.
 
 The legacy `clearStagingSubdirectory()` calls are cache-aware: they do not erase roots listed by a valid launch-cache manifest. This preserves reuse across the existing engine hand-off logic.
 
@@ -50,3 +50,6 @@ OpenJK has a separate persistent base-directory importer and keeps that speciali
 - Savegames, screenshots, engine user configuration and writable user-data paths are not part of the retail game-data staging cache.
 - An Engine Core update does not overwrite staged game data or user saves.
 - Native engine processes are not forced to remain alive between launches. Core native libraries are hash-verified and loaded once within their owning Android process where the Core loader is used; Android retains control of process lifetime.
+
+
+The transactional operation is file-scoped rather than directory-scoped. This is deliberate: engines may create files within a game directory after import. A refresh replaces only paths explicitly owned by the launch-cache manifest and does not replace the entire `game-incoming/`, `base/`, or `mods/` directory tree.

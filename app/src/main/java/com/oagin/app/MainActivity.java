@@ -1449,10 +1449,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -1543,10 +1540,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -1908,10 +1902,7 @@ public class MainActivity extends Activity {
                         + " selectedLaunchGameId=" + selectedLaunchGameId + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + selectedLaunchGameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2292,7 +2283,6 @@ public class MainActivity extends Activity {
 
         executor.execute(() -> {
             java.io.File session = null;
-            boolean stagingAttempted = false;
             String failure = null;
             try {
                 java.io.File gameRoot = selectedDirectRoot;
@@ -2303,7 +2293,6 @@ public class MainActivity extends Activity {
                     // The shared profile launch cache handles both first import and subsequent reuse.
                     // It validates the source scan revision and staged targets without recopying
                     // the large Linux installation on every launch.
-                    stagingAttempted = true;
                     com.oagin.app.storage.FileStager.stageEntriesCached(this, importEntries, session,
                             libraryScannedAt,
                             com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
@@ -2321,12 +2310,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Outlast Linux game-data validation/staging or Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
-                if (session != null && stagingAttempted) {
-                    try {
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2465,12 +2449,7 @@ public class MainActivity extends Activity {
                         + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "BFG game-data staging or Android Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2965,7 +2944,7 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "yamagi", game.id, profileId);
-                phase = "clear_previous_game_staging";
+                phase = "check_cached_game_staging";
                 phase = "copy_game_packages";
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
@@ -3086,7 +3065,7 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "q2repro", game.id, profileId);
-                phase = "clear_previous_game_staging";
+                phase = "check_cached_game_staging";
                 phase = "copy_enhanced_pak0";
                 OAginLogger.info("Q2REPRO_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " source=" + sourcePath + " session=" + session.getName());
@@ -3112,12 +3091,7 @@ public class MainActivity extends Activity {
                         "gameId=" + gameId + " profileId=" + profileId + " phase=" + phase, error);
                 Log.e("OAgin.Launch", "Quake II Enhanced staging or Activity handoff failed", error);
                 failure = safeError(error.getMessage());
-                if (session != null) {
-                    try {
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {

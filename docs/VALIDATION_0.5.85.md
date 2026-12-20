@@ -10,7 +10,7 @@ Date: 2026-12-20
 4. A game appears only when a game-data signature is detected and at least one compatible Engine Core/runtime reports ready.
 5. The same visibility filter applies to the Mods profile selector.
 6. A manual library scan changes the source revision and invalidates launch-data cache entries derived from the previous source inventory.
-7. Unchanged source data reuses existing app-private staged files. Cache updates are transactional and preserve the previous payload if staging fails.
+7. Unchanged source data reuses existing app-private staged files. Cache updates are file-scoped transactions: they replace only cache-owned game files, preserve unmanaged engine-written files in the same directories, and restore previous cached files if staging fails.
 8. Savegames, screenshots, writable user-data roots and engine configuration are not removed by game-data cache refresh.
 
 ## Engine staging coverage
@@ -35,7 +35,7 @@ Date: 2026-12-20
 - [ ] Copy valid game files and scan: only that title appears; unsupported/empty catalog titles remain hidden.
 - [ ] Launch the same profile twice: first launch logs a cache miss/population; second launch logs a cache hit and does not recopy multi-gigabyte game data.
 - [ ] Change or replace a game file and run SCAN LIBRARY: cache invalidates and restages the profile.
-- [ ] Simulate a failed staging attempt: old staged data remains intact.
+- [ ] Simulate a failed staging attempt: previous cached files and unmanaged files in the same game directory remain intact.
 - [ ] Verify savegames/configuration survive cache refresh.
 - [ ] Review the new cyberpunk UI on the target display for legibility, density and navigation.
 

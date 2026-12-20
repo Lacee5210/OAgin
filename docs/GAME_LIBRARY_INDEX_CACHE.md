@@ -49,7 +49,7 @@ The asynchronous index cache above avoids repeating the recursive source-folder 
 
 - Cache identity includes each staged relative path, source URI, provider-reported source size and modification time, plus the timestamp/revision of the last explicit game-library scan.
 - A cache hit checks that the full expected file list still matches and that each private staged target remains inside the profile directory with its recorded size and last-modified time. It returns the existing paths instead of copying multi-gigabyte WAD/PAK/PK3/PK4/RES/GRO files again.
-- A miss stages into a private transaction directory. Existing staged roots are moved to a transaction backup, the complete replacement tree is activated, then the cache manifest is atomically replaced. If staging or activation fails, the previous tree is restored.
+- A miss stages into a private transaction directory. Only file paths owned by the previous cache manifest are backed up/replaced/removed. Unmanaged files written by an engine into the same game folder are preserved. The new manifest is committed last; on failure the previous cached files are restored.
 - Legacy launch cleanup calls recognize cache-managed roots and do not delete them immediately after the Activity hand-off. Savegames, screenshots, writable user directories and engine configuration folders remain separate from the staged retail-data payload.
 - An explicit **SCAN LIBRARY** refresh changes the scan revision and forces source revalidation. External changes within the same URI do not always change SAF/provider metadata, so users should scan after adding, replacing or deleting files externally.
 

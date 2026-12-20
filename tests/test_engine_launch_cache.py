@@ -32,10 +32,14 @@ class EngineLaunchCacheTests(unittest.TestCase):
     def test_launch_cache_replacement_is_transactional_and_preserves_previous_payload(self):
         stager = self.read("app/src/main/java/com/oagin/app/storage/FileStager.java")
         self.assertIn(".oagin-stage-build-", stager)
-        self.assertIn("rollbackRootSwaps", stager)
+        self.assertIn("rollbackFileSwaps", stager)
+        self.assertIn("activateCachedFile", stager)
+        self.assertIn("removeObsoleteCachedFiles", stager)
         self.assertIn("backupMoved", stager)
         self.assertIn("writeLaunchCacheManifest(cacheFile, manifest)", stager)
+        self.assertIn("Unknown files written by the engine", stager)
         self.assertIn("ENGINE_LAUNCH_CACHE_PRESERVE", stager)
+        self.assertNotIn("RootSwap", stager)
 
     def test_engine_library_loader_reuses_loaded_core_inside_the_process(self):
         loader = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreLoader.java")

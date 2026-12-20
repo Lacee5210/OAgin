@@ -199,13 +199,13 @@ public final class FileStager {
         }
     }
 
-    private static final class RootSwap {
+    private static final class FileSwap {
         final File live;
         final File backup;
         boolean backupMoved;
         boolean replacementMoved;
 
-        RootSwap(File live, File backup) {
+        FileSwap(File live, File backup) {
             this.live = live;
             this.backup = backup;
         }
@@ -254,7 +254,7 @@ public final class FileStager {
             throw new IOException("Could not create the private launch-cache transaction directory.");
         }
 
-        List<RootSwap> swaps = new ArrayList<>();
+        List<FileSwap> swaps = new ArrayList<>();
         boolean committed = false;
         try {
             StageResult staged = stageEntries(context, entries, payload,
@@ -262,37 +262,18 @@ public final class FileStager {
             Map<String, StagedFile> stagedByPath = new java.util.LinkedHashMap<>();
             for (StagedFile item : staged.files) stagedByPath.put(item.relativePath, item);
 
-            Set<String> roots = new LinkedHashSet<>();
-            for (CacheSource source : sources) roots.add(topLevelSegment(source.relativePath));
-            appendCachedRootNames(previousManifest, roots);
+            Set<String> currentPaths = new LinkedHashSet<>();
+            for (CacheSource source : sources) currentPaths.add(source.relativePath.toLowerCase(Locale.ROOT));
 
-            List<String> orderedRoots = new ArrayList<>(roots);
-            Collections.sort(orderedRoots);
-            for (String rootName : orderedRoots) {
-                File live = new File(root, rootName);
-                File prepared = new File(payload, rootName);
-                File backup = new File(previous, rootName);
-                ensureSafeChild(root, live);
-                ensureSafeChild(payload, prepared);
-                if (Files.isSymbolicLink(live.toPath()) || Files.isSymbolicLink(prepared.toPath())) {
-                    throw new IOException("Symbolic links are not allowed in cached game-data staging: " + rootName);
-                }
-
-                RootSwap swap = new RootSwap(live, backup);
-                swaps.add(swap);
-                if (live.exists()) {
-                    if (!live.renameTo(backup)) {
-                        throw new IOException("Could not preserve the previous staged game-data folder: " + rootName);
-                    }
-                    swap.backupMoved = true;
-                }
-                if (prepared.exists()) {
-                    if (!prepared.renameTo(live)) {
-                        throw new IOException("Could not activate the new staged game-data folder: " + rootName);
-                    }
-                    swap.replacementMoved = true;
-                }
+            // Replace only files owned by the launch cache. Unknown files written by the engine
+            // (including saves, config and user data) in the same game directory are preserved.
+            for (CacheSource source : sources) {
+                activateCachedFile(root, payload, previous, source.relativePath, swaps);
             }
+
+            // Remove stale files only when a previous, valid cache manifest explicitly owned them.
+            // If that manifest is absent or corrupt, leave all non-current files untouched.
+            removeObsoleteCachedFiles(root, previous, previousManifest, currentPaths, swaps);
 
             List<StagedFile> finalFiles = new ArrayList<>(sources.size());
             long totalBytes = 0;
@@ -301,14 +282,16 @@ public final class FileStager {
                 if (original == null) throw new IOException("A staged file is missing from the launch-cache transaction.");
                 File target = new File(root, source.relativePath).getCanonicalFile();
                 ensureSafeChild(root, target);
-                if (!target.isFile()) throw new IOException("A committed launch-cache target is missing: " + source.relativePath);
+                if (!target.isFile() || Files.isSymbolicLink(target.toPath())) {
+                    throw new IOException("A committed launch-cache target is missing or unsafe: " + source.relativePath);
+                }
                 finalFiles.add(new StagedFile(original.sourceUri, source.relativePath,
                         target, target.length(), original.sha256));
                 totalBytes += target.length();
             }
 
-            // Write the manifest last. Until it is committed, any exception restores the
-            // previous staged directory tree and leaves the previous cache index active.
+            // Write the manifest last. Until it is committed, any exception restores every
+            // replaced/removed cached file and leaves the previous cache index active.
             JSONObject manifest = createLaunchCacheManifest(sources, stagedByPath, root, sourceKey, sourceRevision);
             writeLaunchCacheManifest(cacheFile, manifest);
             committed = true;
@@ -319,7 +302,7 @@ public final class FileStager {
             return new StageResult(root, finalFiles, totalBytes);
         } catch (IOException | RuntimeException failure) {
             if (!committed) {
-                IOException rollbackFailure = rollbackRootSwaps(swaps);
+                IOException rollbackFailure = rollbackFileSwaps(root, swaps);
                 if (rollbackFailure != null) failure.addSuppressed(rollbackFailure);
             }
             if (failure instanceof IOException) throw (IOException) failure;
@@ -514,20 +497,6 @@ public final class FileStager {
         }
     }
 
-    private static void appendCachedRootNames(JSONObject manifest, Set<String> roots) {
-        if (manifest == null) return;
-        JSONArray entries = manifest.optJSONArray("entries");
-        if (entries == null) return;
-        for (int i = 0; i < entries.length(); i++) {
-            JSONObject item = entries.optJSONObject(i);
-            if (item == null) continue;
-            try {
-                String relative = sanitizeRelativePath(item.optString("relativePath", ""));
-                roots.add(topLevelSegment(relative));
-            } catch (IOException ignored) { }
-        }
-    }
-
     private static String topLevelSegment(String relative) throws IOException {
         String safe = sanitizeRelativePath(relative);
         int separator = safe.indexOf(File.separatorChar);
@@ -542,14 +511,134 @@ public final class FileStager {
         }
     }
 
-    private static IOException rollbackRootSwaps(List<RootSwap> swaps) {
+    private static void activateCachedFile(File sessionRoot, File payloadRoot, File backupRoot,
+                                            String relativePath, List<FileSwap> swaps) throws IOException {
+        File live = new File(sessionRoot, relativePath);
+        assertNoSymbolicLinkComponents(sessionRoot, live);
+        live = live.getCanonicalFile();
+        ensureSafeChild(sessionRoot, live);
+
+        File prepared = new File(payloadRoot, relativePath);
+        assertNoSymbolicLinkComponents(payloadRoot, prepared);
+        prepared = prepared.getCanonicalFile();
+        ensureSafeChild(payloadRoot, prepared);
+        if (!prepared.isFile() || Files.isSymbolicLink(prepared.toPath())) {
+            throw new IOException("The staged cache replacement is missing or unsafe: " + relativePath);
+        }
+
+        File backup = new File(backupRoot, relativePath).getCanonicalFile();
+        ensureSafeChild(backupRoot, backup);
+        ensureParentDirectory(sessionRoot, live.getParentFile());
+        ensureParentDirectory(backupRoot, backup.getParentFile());
+
+        FileSwap swap = new FileSwap(live, backup);
+        swaps.add(swap);
+        if (live.exists() || Files.isSymbolicLink(live.toPath())) {
+            if (Files.isSymbolicLink(live.toPath()) || !live.isFile()) {
+                throw new IOException("A cached destination is not a regular file: " + relativePath);
+            }
+            if (!live.renameTo(backup)) {
+                throw new IOException("Could not preserve the previous cached file: " + relativePath);
+            }
+            swap.backupMoved = true;
+        }
+        if (!prepared.renameTo(live)) {
+            throw new IOException("Could not activate the new cached file: " + relativePath);
+        }
+        swap.replacementMoved = true;
+    }
+
+    private static void removeObsoleteCachedFiles(File sessionRoot, File backupRoot,
+                                                   JSONObject previousManifest, Set<String> currentPaths,
+                                                   List<FileSwap> swaps) throws IOException {
+        if (previousManifest == null) return;
+        JSONArray oldEntries = previousManifest.optJSONArray("entries");
+        if (oldEntries == null) return;
+        Set<String> visited = new LinkedHashSet<>();
+        for (int i = 0; i < oldEntries.length(); i++) {
+            JSONObject item = oldEntries.optJSONObject(i);
+            if (item == null) continue;
+            String relative;
+            try {
+                relative = sanitizeRelativePath(item.optString("relativePath", ""));
+            } catch (IOException unsafe) {
+                continue;
+            }
+            String normalized = relative.toLowerCase(Locale.ROOT);
+            if (currentPaths.contains(normalized) || !visited.add(normalized)) continue;
+
+            File live = new File(sessionRoot, relative);
+            assertNoSymbolicLinkComponents(sessionRoot, live);
+            live = live.getCanonicalFile();
+            ensureSafeChild(sessionRoot, live);
+            if (!live.exists() && !Files.isSymbolicLink(live.toPath())) continue;
+            if (Files.isSymbolicLink(live.toPath()) || !live.isFile()) {
+                throw new IOException("An obsolete cached path is no longer a regular file: " + relative);
+            }
+
+            File backup = new File(backupRoot, relative).getCanonicalFile();
+            ensureSafeChild(backupRoot, backup);
+            ensureParentDirectory(backupRoot, backup.getParentFile());
+            FileSwap swap = new FileSwap(live, backup);
+            swaps.add(swap);
+            if (!live.renameTo(backup)) {
+                throw new IOException("Could not preserve an obsolete cached file before removal: " + relative);
+            }
+            swap.backupMoved = true;
+        }
+    }
+
+    private static void ensureParentDirectory(File allowedRoot, File parent) throws IOException {
+        if (parent == null) throw new IOException("Cached file has no parent directory.");
+        File candidate = parent.getAbsoluteFile();
+        File canonicalRoot = allowedRoot.getCanonicalFile();
+        String candidatePath = candidate.getCanonicalPath();
+        if (candidatePath.equals(canonicalRoot.getPath())) {
+            if (!candidate.isDirectory() || Files.isSymbolicLink(candidate.toPath())) {
+                throw new IOException("Cached parent root is missing or unsafe.");
+            }
+            return;
+        }
+        if (!candidatePath.startsWith(canonicalRoot.getPath() + File.separator)) {
+            throw new IOException("Cached parent directory escapes its allowed root.");
+        }
+        assertNoSymbolicLinkComponents(canonicalRoot, candidate);
+        if (!candidate.exists() && !candidate.mkdirs()) {
+            throw new IOException("Could not create cached game-data parent directory.");
+        }
+        if (!candidate.isDirectory()) throw new IOException("Cached game-data parent is not a directory.");
+        ensureSafeChild(canonicalRoot, candidate.getCanonicalFile());
+    }
+
+    private static void assertNoSymbolicLinkComponents(File allowedRoot, File candidate) throws IOException {
+        java.nio.file.Path rootPath = allowedRoot.getCanonicalFile().toPath().toAbsolutePath().normalize();
+        java.nio.file.Path candidatePath = candidate.toPath().toAbsolutePath().normalize();
+        if (!candidatePath.startsWith(rootPath)) {
+            throw new IOException("Cached game-data path escapes its allowed root.");
+        }
+        java.nio.file.Path current = rootPath;
+        java.nio.file.Path relative = rootPath.relativize(candidatePath);
+        for (java.nio.file.Path component : relative) {
+            current = current.resolve(component);
+            if (Files.isSymbolicLink(current)) {
+                throw new IOException("Symbolic links are not allowed in cached game-data paths.");
+            }
+        }
+    }
+
+    private static IOException rollbackFileSwaps(File sessionRoot, List<FileSwap> swaps) {
         IOException failure = null;
         for (int i = swaps.size() - 1; i >= 0; i--) {
-            RootSwap swap = swaps.get(i);
+            FileSwap swap = swaps.get(i);
             try {
-                if (swap.replacementMoved && swap.live.exists()) deleteRecursively(swap.live);
-                if (swap.backupMoved && swap.backup.exists() && !swap.backup.renameTo(swap.live)) {
-                    throw new IOException("Could not restore a previous cached game-data folder: " + swap.live.getName());
+                if (swap.replacementMoved && (swap.live.exists() || Files.isSymbolicLink(swap.live.toPath()))) {
+                    deleteRecursively(swap.live);
+                }
+                if (swap.backupMoved && swap.backup.exists()) {
+                    ensureParentDirectory(sessionRoot, swap.live.getParentFile());
+                    if (!swap.backup.renameTo(swap.live)) {
+                        throw new IOException("Could not restore a previous cached file: " + swap.live.getName());
+                    }
                 }
             } catch (IOException cleanup) {
                 if (failure == null) failure = cleanup;
