@@ -1,3 +1,11 @@
+## IN PROGRESS — OAgin 0.5.85 runtime-status label contract correction (2026-12-20)
+
+- The latest app-branch Python run #50605991335 passed the launch-cache, Core folder provisioning, supported-game-mode filtering and most UI checks. Two assertions failed only because three legacy runtime status labels had been changed from the established middot wording to semicolon wording.
+- Restored the exact tested labels: `Catalogued only · Android runtime not integrated` and `Native package verified · first device launch test not yet confirmed`, while retaining the refreshed cyberpunk palette, typography, outlines and navigation.
+- The visible-game list continues to require detected game data, a verified ready runtime and `EngineAdapter.supportsGame(game.id)`. No launch/cache logic or engine binary is changed by this correction.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.85 regression follow-up (2026-12-20)
 
 - Python regression run [#50605412274](https://github.com/Lacee5210/OAgin/actions/runs/50605412274) executed 526 tests; 525 passed and one legacy assertion failed because the cyberpunk UI changed the punctuation in the existing runtime-status label. Restored the established status wording without reverting the visual refresh.
