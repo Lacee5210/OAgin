@@ -285,6 +285,10 @@ def write_core_archive(archive_path: Path, root: Path) -> None:
             if member.pax_headers or not (member.isfile() or member.isdir()):
                 fail(f"Quake 4 Core archive is not plain USTAR: {member.name}")
 
+        manifest_name = MANIFEST_REL.as_posix()
+        if sum(1 for member in members if member.name.rstrip("/") == manifest_name) != 1:
+            fail(f"Quake 4 Core provenance manifest must appear exactly once: {manifest_name}")
+
     actual = sha256_file(archive_path)
     checksum_path = archive_path.with_name(archive_path.name + ".sha256")
     checksum_path.write_text(f"{actual}  {archive_path.name}\n", encoding="ascii")
