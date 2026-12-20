@@ -135,7 +135,9 @@ class NfsmwSelfContainedPatchTests(unittest.TestCase):
             patcher.prepare(source, enforce_pin=False)
             modules = (source / "android/app/src/main/cpp/guest_modules.inc").read_text(encoding="utf-8")
             cmake = (source / "android/app/src/main/cpp/CMakeLists.txt").read_text(encoding="utf-8")
-            self.assertNotIn("server.dll", modules)
+            self.assertNotIn("gamePath(std::string", modules)
+            self.assertNotIn("std::ifstream stream", modules)
+            self.assertIn("no server.dll is opened", modules)
             self.assertNotIn("prepare_server.py", cmake)
             self.assertNotIn("Missing LAN server code", cmake)
 
