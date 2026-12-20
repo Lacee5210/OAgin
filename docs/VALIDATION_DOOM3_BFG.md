@@ -64,11 +64,11 @@ OAgin 0.5.81 source preparation:
 
 Only `doom3bfg` should be rebuilt with NDK `28.2.13676358`. The existing FTEQW #49090407738 and all other native artifacts are reused. The new Core still requires a device retest. Keep BFG device validation false until it reaches the menu/renderer and verifies audio/input.
 
-## Scope and current state
+## Scope and historical status snapshot
 
 This record tracks the standalone RBDoom3BFG 1.4.0 runtime. It is separate from :dhewm3-runtime (original DOOM 3 / Resurrection of Evil) and from the Quake 4 / openQ4 runtime.
 
-**Status (2026-12-18):** the invalid SDL JNI version was corrected and the BFG-only ARM64 Core [50234604313](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50234604313) was built, verified and published. The user confirms DOOM 3 BFG now starts and works on the target device. The prior Core `50082097988` is superseded. The CI manifest still records the build-time device flag as false because CI cannot attest physical gameplay; this validation record separately captures the user's device confirmation. The embedded GLES shader regeneration remains included in the successful build.
+**Historical status snapshot (2026-12-18):** the invalid SDL JNI version was corrected and the BFG-only ARM64 Core [50234604313](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50234604313) was built, verified and published. The user confirms DOOM 3 BFG now starts and works on the target device. The prior Core `50082097988` is superseded. The CI manifest still records the build-time device flag as false because CI cannot attest physical gameplay; this validation record separately captures the user's device confirmation. The embedded GLES shader regeneration remains included in the successful build.
 
 
 ## 2026-12-17 — OAgin 0.5.66 device log: stale embedded GLES shader resources
@@ -379,5 +379,17 @@ This source/CI correction is not physical-device confirmation. Keep `androidDevi
 - Ninja completed all **1101/1101** native build steps. The native verifier accepted all three BFG ARM64 shared libraries and confirmed ELF64/AArch64, dependency closure, required defined dynamic symbols and **16 KB PT_LOAD alignment**.
 - The strict release archive and SHA-256 sidecar were verified and published as the immutable Core [`oagin-engine-doom3bfg-50660928840`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive: `OAgin-ARM64-doom3bfg-50660928840.tar.gz`, 34,347,007 bytes; GitHub asset digest: `sha256:2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The matching `.sha256` sidecar is included in the Release.
 - `.oagin-engine-artifact-runs.json` now pins `doom3bfg=50660928840`; all other engine run IDs were preserved. No other native engine was rebuilt. The merged APK was not rebuilt in this isolated workflow, and no APK publication is claimed.
-- **Physical-device validation remains pending.** Install/update the newest DOOM 3 BFG Core from OAgin's CORES tab, fully stop and restart OAgin so its isolated process loads the new immutable Core, then test launch/title menu, GLES renderer, audio, input and pause/resume. Keep `androidDeviceSmokeTested=false` until the device run is confirmed.
+- **Status at publication time:** physical-device validation was still pending. This was superseded by the user's 2026-12-20 working confirmation, recorded in the final section below.
+## 2026-12-20 — user-confirmed physical-device operation (Core #50660928840)
 
+**Current status: WORKING — user-confirmed on a physical Android device.**
+
+On 2026-12-20 the user confirmed that DOOM 3 BFG Edition now launches and works in OAgin. This is a physical-device result reported by the user; it is distinct from the successful CI build and Core publication. It supersedes the earlier "device validation pending" status recorded when Core #50660928840 was first published. The current immutable Core is [oagin-engine-doom3bfg-50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840); earlier BFG Core builds, including #50234604313 and #50529736283, are historical and must not be used as the current validation reference.
+
+The released Core contains the isolated ARM64 RBDoom3BFG 1.4.0 runtime. Its SDL startup correction now calls the Java Q3ESDL.InitSDL() method with the matching JNI CallStaticVoidMethod API because the Java method returns void (()V). The native bridge also checks JNI class/method resolution and exceptions, validates SDL callbacks and propagates controlled initialization failure. The BFG-only build used NDK 28.2.13676358, completed all 1101 Ninja steps, and passed the three-library ELF64/AArch64, dependency-closure, dynamic-export and 16 KB PT_LOAD alignment checks. The immutable archive SHA-256 is 2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229.
+
+**Scope of the device confirmation:** the user reports that the game now works. No separate itemized result was supplied for audio quality, every touch/controller mapping, pause/resume, campaign completion, save/load or long-duration stability. Those should remain separate follow-up coverage items rather than being inferred from the general working confirmation.
+
+**Build isolation:** the correction rebuilt and published only doom3bfg. Quake 4, GZDoom and every other engine artifact remained pinned to their existing successful builds. The BFG workflow was Core-only; it did not rebuild or publish a new APK. An already compatible OAgin APK obtains the engine payload through the CORES store.
+
+**Manifest note:** the Core's CI-generated provenance manifest records build/package facts. Its androidDeviceSmokeTested field is not updated retroactively by a user report, because the CI workflow cannot attest an external device session. The user-confirmed device result is recorded in this validation document and must be treated as the current device status.
