@@ -152,7 +152,9 @@ public final class FteqwLaunchPlan {
         for (String directory : baseGameDirectories) out.append("basegame ").append(directory).append('\n');
         out.append("disablehomedir 1\n");
         out.append("-set vid_fullscreen 1\n");
-        out.append("-set gl_screenangle 0\n");
+        // FTE executes +set after loading the game config, so saved 90-degree values cannot win.
+        out.append("+set gl_screenangle 0\n");
+        out.append("+set sys_orientation landscape\n");
         return out.toString();
     }
 
