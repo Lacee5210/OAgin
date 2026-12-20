@@ -41,7 +41,7 @@
 - APK asset prepared: `OAgin-v0.5.84-Android-ARM64-debug.apk`, versionCode 92.
 - APK SHA-256: `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`.
 - Native engine artifacts were restored from prior verified builds; no engine was rebuilt.
-- Feature-branch release publication was skipped by the workflow's branch conditions. No 0.5.84 downloadable Release exists yet; merge to main and successful main-branch packaging/publication are still required.
+- Feature-branch release publication was skipped by design. The subsequent main-branch package workflow #50650996039 successfully published v0.5.84 as GitHub Latest, with the APK and SHA-256 sidecar attached (see the Stable Latest section below).
 - CI success does not prove installation, loading-screen visibility, cache hit behavior, native first-frame startup or gameplay on a physical Android device.
 
 ## Stable Latest release — OAgin v0.5.84 (2026-12-20)
@@ -55,6 +55,6 @@
  
 ## Additional full-JVM regression cleanup
 
-- PR #35's separate complete Android JVM run found two stale tests unrelated to the loading-screen implementation: the FTEQW manifest test expected a literal backslash+n, and the storage test wrote into a per-game folder without simulating Core-owned provisioning. Both test assumptions were corrected in PR #36.
+- PR #35's separate complete Android JVM run found two stale tests unrelated to the loading-screen implementation: the FTEQW manifest test expected a literal backslash+n, and the storage test wrote into a per-game folder without simulating Core-owned provisioning. Both test assumptions were corrected in PR #37.
 - The release package workflow now runs the entire `:app:testDebugUnitTest` suite instead of a hand-selected subset, and the Python PR workflow path filter includes `app/src/**` and `app/build.gradle`.
-- A subsequent Python source-contract check caught one further stale assertion requiring an explicit `--tests CoreGameDirectoryProvisionerTest` filter. That assertion is being aligned with the full-suite workflow. This follow-up does not alter the already published v0.5.84 APK or application source.
+- A subsequent Python source-contract check caught one further stale assertion requiring an explicit `--tests CoreGameDirectoryProvisionerTest` filter. PR #37 updated the contract to require the complete JVM task and forbid targeted filters. The complete PR run [#50653245006](https://github.com/Lacee5210/OAgin/actions/runs/50653245006) passed 528 Python tests (2 skipped), the entire Android JVM suite/Java compilation and shell syntax checks. PR #37 merged as `c72f7db14a7a050a5e0e04d51705e8465731f5fd`; main-branch post-merge package-only verification [#50653487138](https://github.com/Lacee5210/OAgin/actions/runs/50653487138) is currently re-running the full package workflow. The already published v0.5.84 APK is unchanged.
