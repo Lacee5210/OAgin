@@ -365,3 +365,10 @@ This source/CI correction is not physical-device confirmation. Keep `androidDevi
 - The follow-up isolated workflow [#50660202311](https://github.com/Lacee5210/OAgin/actions/runs/50660202311) selected exactly one build target: `doom3bfg`, ARM64, NDK `28.2.13676358`; its build job is queued behind the merge-triggered package workflow. The package marker is now `engine=doom3bfg`, so no other native engine is selected.
 - No native build success or device launch result is asserted here. The BFG-only run must pass source preparation, native compile, ELF/dependency/16 KB verification, archive checksum and immutable Core Release publication before the new Core can be installed and tested.
 
+## 2026-12-20 — first SDL JNI Core retry stopped at source patch preparation
+
+- Isolated BFG-only workflow [#50660202311](https://github.com/Lacee5210/OAgin/actions/runs/50660202311) passed repository checkout, Git LFS materialization, host/JDK/NDK setup and the complete project regression gate.
+- The build stopped in `scripts/prepare_doom3bfg_source.py` before CMake/Ninja compilation. The exact upstream `q3esdl2.c::Q3E_InitSDL()` patch anchor omitted an inert `Q3E_SDL_SetHint` comment and a whitespace-only line present in the pinned source, so the idempotent preparer correctly refused to apply an incomplete match.
+- No native engine compiler ran and no replacement Core Release was created. The previous BFG Core, Quake 4, GZDoom and every other engine artifact remain unchanged.
+- Corrected the BFG-only patch anchor to include the pinned comment and whitespace-only source line, and extended `test_q3e_sdl_init_uses_matching_void_jni_dispatch_and_reports_failures` to guard the anchor. The next retry still selects only `doom3bfg` with NDK `28.2.13676358`.
+
