@@ -535,7 +535,7 @@ int Q3E_RedirectOutputAt(const char *directory)
     SDL_Android_Callback_t callbacks;
 #define CALLBACK_METHOD(ret, name, args) callbacks.name = name;
 #include "../deplibs/SDL2/src/core/android/SDL_android_callback.h"
-
+            
     SDL_Android_Interface_t interfaces;
 
     sdl_api(&callbacks, &interfaces);
@@ -556,6 +556,8 @@ int Q3E_RedirectOutputAt(const char *directory)
 
     void *SDL_SetHint = dlsym(libdl, "SDL_SetHint");
     SDL_SetHint_f = (SDL_bool (*)(const char *name, const char *value))SDL_SetHint;
+
+    //Q3E_SDL_SetHint(SDL_HINT_EGL_Q3E_SPECIAL_CONFIG, "1");
 
     USING_SDL = 1;
     LOGI("Game library SDL2 initialized!");
