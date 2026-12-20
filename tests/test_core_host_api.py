@@ -133,7 +133,11 @@ class CoreHostApiV1Tests(unittest.TestCase):
         self.assertIn("folderResult.summarySuffix()", main)
         self.assertIn("getContentResolver().takePersistableUriPermission(uri, grantedFlags)", main)
         workflow = read(".github/workflows/android-arm64-package-verified.yml")
-        self.assertIn("--tests com.oagin.app.cores.CoreGameDirectoryProvisionerTest", workflow)
+        package_step = workflow.split("- name: Assemble combined ARM64 debug APK", 1)[1].split(
+            "\n      - name:", 1
+        )[0]
+        self.assertIn(":app:testDebugUnitTest", package_step)
+        self.assertNotIn("--tests ", package_step)
 
 
     def test_core_installer_imports_nio_files_for_symlink_validation(self) -> None:
