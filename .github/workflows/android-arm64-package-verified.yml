@@ -621,14 +621,6 @@ jobs:
         run: |
           bash ./gradlew --no-daemon --no-build-cache --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
             :app:testDebugUnitTest \
-            --tests com.oagin.app.storage.ZipEntryInspectorTest \
-            --tests com.oagin.app.catalog.JediGameDataInspectorTest \
-            --tests com.oagin.app.engine.openjk.OpenJkGameDataStagerTest \
-            --tests com.oagin.app.engine.openjk.OpenJkLaunchPlanTest \
-            --tests com.oagin.app.engine.openjk.OpenJkProfileDataStoreTest \
-            --tests com.oagin.app.catalog.GameCatalogTest \
-            --tests com.oagin.app.cores.CorePluginDescriptorTest \
-            --tests com.oagin.app.cores.CoreGameDirectoryProvisionerTest \
             :app:assembleDebug
 
       - name: Compile and verify Core Host SDK ABI v1 example
