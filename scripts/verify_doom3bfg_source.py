@@ -36,6 +36,7 @@ def main() -> int:
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
     sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
     q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
+    q3e_sdl_java = (ROOT / "doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/sdl/Q3ESDL.java").read_text(encoding="utf-8")
     q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
     bfg_android_api = (source / "doom3/neo/sys/android/sys_android.cpp").read_text(encoding="utf-8")
     q3e_event_queue = (source / "Q3E/src/main/jni/q3e/q3eeventqueue.cpp").read_text(encoding="utf-8")
@@ -153,6 +154,27 @@ def main() -> int:
     if "com/n0n3m4/q3e/sdl/" in q3e_sdl:
         raise SystemExit("ERROR: stale upstream SDL Java package lookup remains.")
 
+    # Q3ESDL.InitSDL is Java void ()V; its native call must use the void JNI variant.
+    if "void InitSDL()" not in q3e_sdl_java:
+        raise SystemExit("ERROR: OAgin Q3ESDL.InitSDL must retain its void Java signature.")
+    if "CallStaticVoidMethod(env, Q3ESDL, InitSDL)" not in q3e_sdl:
+        raise SystemExit("ERROR: SDL JNI bridge does not call void Q3ESDL.InitSDL with CallStaticVoidMethod.")
+    if "CallStaticObjectMethod" in q3e_sdl:
+        raise SystemExit("ERROR: mismatched CallStaticObjectMethod remains in the SDL void InitSDL bridge.")
+    for marker in (
+        "OAGIN_BFG_SDL_API_HANDSHAKE_BEGIN",
+        "OAGIN_BFG_SDL_API_HANDSHAKE_COMPLETE",
+        "OAGIN_BFG_SDL_NATIVE_SETUP_BEGIN",
+        "OAGIN_BFG_SDL_AUDIO_SETUP_COMPLETE",
+        "OAGIN_BFG_SDL_CONTROLLER_SETUP_COMPLETE",
+        "OAGIN_BFG_SDL_JAVA_CLASS_LOOKUP_BEGIN",
+        "OAGIN_BFG_SDL_INIT_METHOD_LOOKUP_FAILED",
+        "OAGIN_BFG_SDL_INIT_JNI_CALL_BEGIN",
+        "OAGIN_BFG_SDL_INIT_JNI_CALL_COMPLETE",
+    ):
+        if marker not in q3e_sdl:
+            raise SystemExit(f"ERROR: SDL startup diagnostic boundary is missing: {marker}")
+
     # Verify the exact resource that the Android renderer loads at runtime.
     # The loose HLSL source was already corrected upstream, but the committed
     # embedded header was stale and caused the GLES float/int shader failure.
@@ -203,6 +225,8 @@ def main() -> int:
         "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
         "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
         "Treat Q3E mouseEvent as optional because the pinned BFG Android interface explicitly sets it to NULL and the Q3E JNI mouse-event entry points guard use; log availability without rejecting the interface",
+        "Call Q3ESDL.InitSDL with JNI CallStaticVoidMethod because the Java method descriptor is ()V; CallStaticObjectMethod causes CheckJNI SIGABRT",
+        "Record the SDL Android API handshake, native/audio/controller setup, Java class lookup and Q3ESDL.InitSDL call boundaries",
     }
     if not required_source_patches.issubset(source_patches):
         raise SystemExit("ERROR: BFG native startup diagnostics/loader guards are not attested in the source manifest.")
@@ -230,6 +254,7 @@ def main() -> int:
     print("PASS: BFG stdout/stderr are redirected before backtrace setup and engine dlopen.")
     print("PASS: Q3E checks GetIDTechAPI and all mandatory engine callbacks before use.")
     print("PASS: the pinned Android mouseEvent callback is optional and its absence does not reject the interface.")
+    print("PASS: Q3ESDL.InitSDL uses the matching JNI void-call variant; SDL handshakes and callback phases are traced.")
     print("PASS: BFG runtime manifest attests the early native diagnostic and loader guards.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
     print("PASS: no native build success is asserted.")
