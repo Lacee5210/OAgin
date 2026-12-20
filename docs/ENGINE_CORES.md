@@ -144,6 +144,8 @@ The packaging verifier has the opposite requirement from the earlier BFG package
 
 The Java host still requires an OAgin APK update when its Activity/JNI implementation changes. This migration removes the BFG engine binary payload from the APK; it does not yet implement a universal ABI that can introduce arbitrary new Activities without an APK update. Source/package CI and physical-device smoke testing are separate gates, and no device gameplay validation is claimed until the target-device test passes.
 
+**Device status update (2026-12-20):** the user has confirmed that DOOM 3 BFG Edition launches and works with the published Core [#50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). This is user-reported physical-device confirmation, not a CI claim. The report confirms overall operation; individual audio/input/lifecycle/save-load coverage is not itemized. The Core is independently distributed, so this confirmation does not imply that another engine or the base APK was rebuilt. See [the BFG validation record](VALIDATION_DOOM3_BFG.md) for the failure history, correction and exact build provenance.
+
 ## Stable host API v1 — implementation and validation boundary
 
 The APK-owned Core Host ABI v1 is implemented in `main` as of v0.5.71:
