@@ -2,16 +2,24 @@ package com.oagin.app.storage;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -30,6 +38,8 @@ public final class FileStager {
     private static final int MAX_RELATIVE_PATH_CHARS = 1024;
     private static final int MAX_PATH_SEGMENTS = 32;
     private static final String STAGING_RELATIVE_PATH = "oagin/runtime-staging";
+    private static final String LAUNCH_CACHE_NAME = ".oagin-launch-stage-cache-v1.json";
+    private static final int MAX_LAUNCH_CACHE_BYTES = 16 * 1024 * 1024;
 
     public interface ProgressListener {
         void onProgress(String relativePath, long bytesCopied, long totalBytesCopied);
@@ -149,6 +159,299 @@ public final class FileStager {
             if (failure instanceof IOException) throw (IOException) failure;
             throw new IOException("Could not stage the selected game data.", failure);
         }
+    }
+
+
+    /**
+     * Reuses immutable game-data staging for a persistent engine/game/profile session.
+     *
+     * The cache key contains the source URI, relative destination, source size and source
+     * last-modified timestamp for every staged document. Sources whose provider does not
+     * expose a trustworthy timestamp deliberately bypass the cache and are copied again.
+     * Each cache hit also verifies that every private staged file still exists and has the
+     * expected size. Engine-specific final validation still runs after this method returns.
+     *
+     * Only the explicitly listed top-level staging directories are managed. Savegames,
+     * configuration, user_files and engine-owned data outside those directories are kept.
+     */
+    public static StageResult stageEntriesCached(Context context, List<StorageRepository.FileEntry> entries,
+                                                  File sessionRoot, long maxFileBytes, long maxTotalBytes,
+                                                  ProgressListener listener,
+                                                  String... managedSubdirectories) throws IOException {
+        if (entries == null) throw new IOException("No source entries were provided.");
+        if (maxFileBytes <= 0L || maxTotalBytes <= 0L) {
+            throw new IOException("Staging limits must be positive.");
+        }
+        validateSessionRoot(context, sessionRoot);
+        File cacheFile = new File(sessionRoot, LAUNCH_CACHE_NAME);
+        LaunchCacheRequest request = buildLaunchCacheRequest(context, entries);
+
+        if (request != null) {
+            StageResult cached = readLaunchStageCache(sessionRoot, cacheFile, request);
+            boolean withinLimits = cached != null && cached.totalBytes <= maxTotalBytes;
+            if (withinLimits) {
+                for (StagedFile file : cached.files) {
+                    if (file.sizeBytes > maxFileBytes) {
+                        withinLimits = false;
+                        break;
+                    }
+                }
+            }
+            if (withinLimits) {
+                OAginLogger.info("FILE_STAGING_CACHE_HIT",
+                        "files=" + cached.files.size() + " bytes=" + cached.totalBytes
+                                + " session=" + sessionRoot.getName());
+                return cached;
+            }
+        } else {
+            OAginLogger.info("FILE_STAGING_CACHE_BYPASS",
+                    "reason=source_size_or_last_modified_unavailable session=" + sessionRoot.getName());
+        }
+
+        if (cacheFile.exists() && !cacheFile.delete()) {
+            OAginLogger.warn("FILE_STAGING_CACHE_INVALIDATE_FAILED",
+                    "Could not remove stale launch cache for " + sessionRoot.getName());
+        }
+
+        if (managedSubdirectories != null) {
+            for (String directory : managedSubdirectories) {
+                if (directory == null || directory.trim().isEmpty()) continue;
+                String safe = sanitizeRelativePath(directory);
+                if (safe.indexOf('/') >= 0 || safe.indexOf(File.separatorChar) >= 0) {
+                    throw new IOException("Only top-level staging directories may be managed by the launch cache.");
+                }
+                clearStagingSubdirectory(context, sessionRoot, safe);
+            }
+        }
+
+        OAginLogger.info("FILE_STAGING_CACHE_MISS",
+                "files=" + (request == null ? entries.size() : request.sources.length())
+                        + " session=" + sessionRoot.getName());
+        StageResult staged = stageEntries(context, entries, sessionRoot, maxFileBytes, maxTotalBytes, listener);
+        if (request != null) {
+            try {
+                writeLaunchStageCache(cacheFile, request, staged);
+                OAginLogger.info("FILE_STAGING_CACHE_SAVED",
+                        "files=" + staged.files.size() + " bytes=" + staged.totalBytes
+                                + " session=" + sessionRoot.getName());
+            } catch (Exception cacheFailure) {
+                OAginLogger.warn("FILE_STAGING_CACHE_SAVE_FAILED",
+                        "session=" + sessionRoot.getName() + " reason=" + safeCacheError(cacheFailure));
+            }
+        }
+        return staged;
+    }
+
+    private static final class LaunchCacheRequest {
+        final JSONArray sources;
+        final String fingerprint;
+
+        LaunchCacheRequest(JSONArray sources, String fingerprint) {
+            this.sources = sources;
+            this.fingerprint = fingerprint;
+        }
+    }
+
+    private static LaunchCacheRequest buildLaunchCacheRequest(Context context,
+                                                               List<StorageRepository.FileEntry> entries) {
+        if (entries == null || entries.isEmpty() || entries.size() > MAX_STAGED_FILES) return null;
+        JSONArray sources = new JSONArray();
+        try {
+            for (StorageRepository.FileEntry entry : entries) {
+                if (entry == null || entry.directory) continue;
+                if (entry.uri == null) return null;
+                String relative = sanitizeRelativePath(
+                        entry.relativePath == null ? entry.name : entry.relativePath);
+                JSONObject source = sourceFingerprint(context, entry, relative);
+                if (source == null) return null;
+                sources.put(source);
+            }
+            if (sources.length() == 0) return null;
+            return new LaunchCacheRequest(sources, sha256Hex(sources.toString()));
+        } catch (Exception unsafeOrUnavailableSource) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns null unless the source has stable, queryable size and modification metadata.
+     * Never assumes a content URI is immutable merely because its URI string did not change.
+     */
+    private static JSONObject sourceFingerprint(Context context, StorageRepository.FileEntry entry,
+                                                String relativePath) {
+        if (entry == null || entry.uri == null) return null;
+        Uri uri = entry.uri;
+        long size = -1L;
+        long modified = -1L;
+        String scheme = uri.getScheme();
+        try {
+            if ("file".equalsIgnoreCase(scheme)) {
+                String path = uri.getPath();
+                if (path == null || path.isEmpty()) return null;
+                File source = new File(path);
+                if (Files.isSymbolicLink(source.toPath()) || !source.isFile() || !source.canRead()) return null;
+                size = source.length();
+                modified = source.lastModified();
+            } else if ("content".equalsIgnoreCase(scheme)) {
+                String[] projection = {
+                        OpenableColumns.DISPLAY_NAME,
+                        OpenableColumns.SIZE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                };
+                try (Cursor cursor = context.getContentResolver().query(uri, projection, null, null, null)) {
+                    if (cursor == null || !cursor.moveToFirst()) return null;
+                    int sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE);
+                    int modifiedColumn = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+                    if (sizeColumn < 0 || modifiedColumn < 0
+                            || cursor.isNull(sizeColumn) || cursor.isNull(modifiedColumn)) return null;
+                    size = cursor.getLong(sizeColumn);
+                    modified = cursor.getLong(modifiedColumn);
+                }
+            } else {
+                return null;
+            }
+            if (size <= 0L || modified <= 0L) return null;
+            JSONObject value = new JSONObject();
+            value.put("sourceUri", uri.toString());
+            value.put("relativePath", relativePath);
+            value.put("name", entry.name == null ? "" : entry.name);
+            value.put("size", size);
+            value.put("lastModified", modified);
+            return value;
+        } catch (Exception unavailableMetadata) {
+            return null;
+        }
+    }
+
+    private static StageResult readLaunchStageCache(File sessionRoot, File cacheFile,
+                                                    LaunchCacheRequest request) {
+        if (sessionRoot == null || cacheFile == null || request == null
+                || !cacheFile.isFile() || cacheFile.length() <= 0L
+                || cacheFile.length() > MAX_LAUNCH_CACHE_BYTES) return null;
+        try {
+            byte[] bytes;
+            try (FileInputStream input = new FileInputStream(cacheFile);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                int total = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_LAUNCH_CACHE_BYTES) return null;
+                    output.write(buffer, 0, count);
+                }
+                bytes = output.toByteArray();
+            }
+            JSONObject root = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
+            if (root.optInt("schemaVersion", 0) != 1
+                    || !request.fingerprint.equals(root.optString("fingerprint", ""))) return null;
+
+            JSONArray expectedSources = request.sources;
+            JSONArray cachedFiles = root.optJSONArray("files");
+            if (cachedFiles == null || cachedFiles.length() != expectedSources.length()) return null;
+
+            File canonicalRoot = sessionRoot.getCanonicalFile();
+            String rootPrefix = canonicalRoot.getPath() + File.separator;
+            List<StagedFile> staged = new ArrayList<>();
+            long totalBytes = 0L;
+            for (int i = 0; i < cachedFiles.length(); i++) {
+                JSONObject cached = cachedFiles.optJSONObject(i);
+                JSONObject source = expectedSources.optJSONObject(i);
+                if (cached == null || source == null) return null;
+                String relative = source.optString("relativePath", "");
+                if (relative.isEmpty()
+                        || !relative.equals(cached.optString("relativePath", ""))) return null;
+
+                File requested = new File(canonicalRoot, relative);
+                if (hasSymbolicLinkComponent(canonicalRoot, relative)) return null;
+                File destination = requested.getCanonicalFile();
+                if (!destination.getPath().startsWith(rootPrefix)
+                        || !destination.isFile() || !destination.canRead()) return null;
+
+                long expectedSize = source.optLong("size", -1L);
+                long stagedSize = cached.optLong("stagedSize", -1L);
+                if (expectedSize <= 0L || stagedSize != expectedSize
+                        || destination.length() != stagedSize) return null;
+
+                String sourceUri = source.optString("sourceUri", "");
+                String sha256 = cached.optString("sha256", "");
+                if (sourceUri.isEmpty() || sha256.length() != 64) return null;
+                staged.add(new StagedFile(Uri.parse(sourceUri), relative, destination,
+                        stagedSize, sha256));
+                totalBytes += stagedSize;
+            }
+            return staged.isEmpty() ? null : new StageResult(sessionRoot, staged, totalBytes);
+        } catch (Exception corruptCache) {
+            return null;
+        }
+    }
+
+    private static void writeLaunchStageCache(File cacheFile, LaunchCacheRequest request,
+                                              StageResult staged) throws IOException {
+        if (cacheFile == null || request == null || staged == null
+                || staged.files.size() != request.sources.length()) {
+            throw new IOException("Launch cache does not match the staged file inventory.");
+        }
+        try {
+            JSONObject root = new JSONObject();
+            root.put("schemaVersion", 1);
+            root.put("fingerprint", request.fingerprint);
+            root.put("createdAt", System.currentTimeMillis());
+            JSONArray files = new JSONArray();
+            for (StagedFile item : staged.files) {
+                JSONObject file = new JSONObject();
+                file.put("relativePath", item.relativePath);
+                file.put("stagedSize", item.sizeBytes);
+                file.put("sha256", item.sha256);
+                files.put(file);
+            }
+            root.put("files", files);
+            byte[] bytes = root.toString().getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_LAUNCH_CACHE_BYTES) {
+                throw new IOException("Launch cache metadata exceeds its size limit.");
+            }
+            File temporary = new File(cacheFile.getParentFile(), cacheFile.getName() + ".tmp");
+            try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+                output.write(bytes);
+                output.flush();
+                output.getFD().sync();
+            }
+            if (cacheFile.exists() && !cacheFile.delete()) {
+                temporary.delete();
+                throw new IOException("Could not replace the previous launch cache.");
+            }
+            if (!temporary.renameTo(cacheFile)) {
+                temporary.delete();
+                throw new IOException("Could not atomically finalize the launch cache.");
+            }
+        } catch (org.json.JSONException invalidMetadata) {
+            throw new IOException("Could not encode launch-cache metadata.", invalidMetadata);
+        }
+    }
+
+    private static boolean hasSymbolicLinkComponent(File root, String relativePath) {
+        if (root == null || relativePath == null || relativePath.isEmpty()) return true;
+        File current = root;
+        for (String part : relativePath.split("/")) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) return true;
+            current = new File(current, part);
+            if (Files.isSymbolicLink(current.toPath())) return true;
+        }
+        return false;
+    }
+
+    private static String sha256Hex(String value) throws IOException {
+        MessageDigest digest = sha256();
+        byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte item : bytes) result.append(String.format(Locale.ROOT, "%02x", item & 0xff));
+        return result.toString();
+    }
+
+    private static String safeCacheError(Exception failure) {
+        if (failure == null || failure.getMessage() == null) return "cache metadata operation failed";
+        String message = failure.getMessage().replaceAll("[\\r\\n\\t]", " ").trim();
+        return message.length() > 160 ? message.substring(0, 160) : message;
     }
 
     public static StagedFile stageSingle(Context context, Uri uri, String fileName, File sessionRoot,
