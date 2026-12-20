@@ -24,15 +24,15 @@ public final class OAginStorageLayout {
     private static final List<String> GAME_DIRECTORIES = Collections.emptyList();
 
     private static final String README_CONTENT =
-            "OAgin shared game library\\n" +
-            "========================\\n\\n" +
-            "Install the matching Engine Core from OAgin\\u0027s CORES tab first.\\n" +
-            "The Core installer then creates the game-data folder(s) required by that engine.\\n" +
-            "Copy game data that you are legally entitled to use into those folders.\\n" +
-            "Empty folders are not games and will not appear in the OAgin library.\\n" +
-            "OAgin does not include commercial game assets.\\n\\n" +
-            "Logs/oagin.log contains OAgin app, scan, staging and engine hand-off events.\\n" +
-            "Engine game data is copied into OAgin\\u0027s private profile directory before launch.\\n";
+            "OAgin shared game library\n" +
+            "========================\n\n" +
+            "Install the matching Engine Core from OAgin's CORES tab first.\n" +
+            "The Core installer then creates the game-data folder(s) required by that engine.\n" +
+            "Copy game data that you are legally entitled to use into those folders.\n" +
+            "Empty folders are not games and will not appear in the OAgin library.\n" +
+            "OAgin does not include commercial game assets.\n\n" +
+            "Logs/oagin.log contains OAgin app, scan, staging and engine hand-off events.\n" +
+            "Engine game data is copied into OAgin's private profile directory before launch.";
 
     private OAginStorageLayout() { }
 
