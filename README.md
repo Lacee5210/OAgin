@@ -49,17 +49,17 @@ Some integrations have deliberate platform limitations, such as offline-only pla
 
 ## Shared Android game library
 
-On Android 11 and later, after the user grants OAgin the system **All files access** permission, the app automatically creates this public folder tree beside `DCIM` and `Download`:
+On Android 11 and later, after the user grants OAgin the system **All files access** permission, the app creates the shared library roots beside `DCIM` and `Download`:
 
 ```text
 /storage/emulated/0/OAgin/
-├── Games/       # game-specific folders and user-provided game data
+├── Games/       # initially empty; Core-specific folders are provisioned on demand
 ├── Logs/
 │   └── oagin.log
 └── README.txt   # folder layout and import guidance
 ```
 
-OAgin pre-creates game folders for the catalogued Doom, Heretic, Hexen, Half-Life, Quake, DOOM 3, Jedi Knight, Serious Sam and OpenArena families. The `Games` folder is scanned automatically. Its metadata index is built in the background and reused from a compressed app-private cache on later starts; use **SCAN LIBRARY** after adding or removing files externally. Existing SAF game-folder and file pickers remain available when permission is declined or on Android 10. After a Core is successfully downloaded and verified, OAgin also creates the game-specific folder(s) declared by its runtime manifest (or the known legacy engine layout). This is idempotent and does not include game content. The shared directory is only the user-visible source library: before native launch, OAgin continues to stage the required files into the existing app-private per-profile directory. If public all-files access is unavailable, OAgin uses a writable saved SAF tree; without either destination, the Core remains installed and folder setup is shown as pending.
+OAgin does **not** pre-create every catalog title. The `Games` root is scanned automatically, and a verified Engine Core creates only the game-data folders declared by its runtime manifest (or its known legacy layout). A folder by itself is only a placeholder: a title appears in the game library only after OAgin detects the actual required game files and at least one compatible Android engine/Core is ready. This prevents uninstalled or empty catalog entries from appearing as available games. The file index is built in the background and reused from a compressed app-private cache; use **SCAN LIBRARY** after adding or removing files externally. SAF game-folder and file pickers remain available when permission is declined or on Android 10. Before launch, OAgin stages game data into the existing app-private per-profile directory and reuses a verified launch-data cache on later starts across the supported engine adapters. The cache is invalidated after an explicit library rescan or a change to the selected source metadata; saves and engine-owned user settings remain separate. If neither public storage nor a writable saved SAF tree is available, the Core remains installed and folder setup is shown as pending.
 
 The file log records app start/exit, shared-storage permission and setup, game-library scans, file staging, launch requests, Java-side launch failures and uncaught Java exceptions. If shared access has not been granted, the app writes to an app-private fallback and migrates that log after access is granted. Native process crashes/signals are not guaranteed to appear in this Java-side file log; use Android logcat for native crash diagnostics.
 

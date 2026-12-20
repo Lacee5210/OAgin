@@ -103,6 +103,32 @@ public final class GameCatalog {
     }
 
     /**
+     * Returns only titles that have both detected user-provided game data and at least
+     * one verified, ready Android engine/Core. Empty Core-created folders are intentionally
+     * absent from the game library.
+     */
+    public static synchronized List<GameDefinition> visibleInstalledGames(
+            Map<String, String> detectedGames, Map<String, Boolean> readyEngines) {
+        if (detectedGames == null || detectedGames.isEmpty()
+                || readyEngines == null || readyEngines.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<GameDefinition> installed = new ArrayList<>();
+        for (GameDefinition game : GAMES) {
+            if (!detectedGames.containsKey(game.id)) continue;
+            boolean ready = false;
+            for (String engineId : game.engineIds) {
+                if (Boolean.TRUE.equals(readyEngines.get(engineId))) {
+                    ready = true;
+                    break;
+                }
+            }
+            if (ready) installed.add(game);
+        }
+        return Collections.unmodifiableList(installed);
+    }
+
+    /**
      * Rebuilds dynamic game entries from installed Core metadata.
      * Built-in entries remain authoritative; a plugin or catalogue-only legacy Core may add
      * engine choices and data signatures, but cannot replace a built-in game's identity metadata.

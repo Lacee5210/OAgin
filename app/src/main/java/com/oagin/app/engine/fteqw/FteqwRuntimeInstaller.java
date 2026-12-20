@@ -51,6 +51,7 @@ public final class FteqwRuntimeInstaller {
         }
         copyGameData(incoming, runtimeRoot, plan);
         installMods(request, runtimeRoot, plan);
+        enforceLandscapeRendererSettings(runtimeRoot);
         writeManifest(runtimeRoot, plan.toManifest());
         return runtimeRoot.getCanonicalFile();
     }
@@ -211,6 +212,76 @@ public final class FteqwRuntimeInstaller {
             File target = new File(modDirectory, String.format(Locale.ROOT, "oagin_mod_%03d.%s", index++, extension));
             copyFileAtomically(mod, target, 8L * 1024L * 1024L * 1024L);
         }
+    }
+
+    /**
+     * fte.cfg is deliberately user-editable and may survive app upgrades.
+     * Remove stale orientation/render-angle commands while keeping unrelated
+     * user settings, then append the canonical values last.
+     */
+    private static void enforceLandscapeRendererSettings(File runtimeRoot) throws IOException {
+        File root = runtimeRoot.getCanonicalFile();
+        File config = new File(root, "fte.cfg").getCanonicalFile();
+        if (!isInside(config, root) || !config.isFile() || config.length() > MAX_SINGLE_ASSET_BYTES) {
+            throw new IOException("FTEQW landscape configuration is missing, unsafe or too large.");
+        }
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream input = new FileInputStream(config)) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count == 0) continue;
+                bytes.write(buffer, 0, count);
+                if (bytes.size() > MAX_SINGLE_ASSET_BYTES) {
+                    throw new IOException("FTEQW configuration exceeds the support-asset size limit.");
+                }
+            }
+        }
+
+        String current = new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        String[] lines = current.split("\\r?\\n", -1);
+        StringBuilder normalized = new StringBuilder(current.length() + 160);
+        int removed = 0;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) continue;
+            boolean comment = trimmed.startsWith("//") || trimmed.startsWith("#");
+            if (!comment) {
+                String[] tokens = trimmed.split("\\s+", 3);
+                int keyIndex = 0;
+                String first = tokens[0].toLowerCase(Locale.ROOT);
+                if ("set".equals(first) || "seta".equals(first)
+                        || "setu".equals(first) || "sets".equals(first)) {
+                    keyIndex = 1;
+                }
+                if (keyIndex < tokens.length) {
+                    String key = tokens[keyIndex].toLowerCase(Locale.ROOT);
+                    if ("sys_orientation".equals(key) || "gl_screenangle".equals(key)) {
+                        removed++;
+                        continue;
+                    }
+                }
+            }
+            normalized.append(line).append('\n');
+        }
+        normalized.append("\nsys_orientation \"landscape\" // OAgin enforced Android orientation\n");
+        normalized.append("gl_screenangle 0 // OAgin enforced upright framebuffer\n");
+
+        File temporary = new File(root, "fte.cfg.oagin-part");
+        try (FileOutputStream output = new FileOutputStream(temporary, false)) {
+            output.write(normalized.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.flush();
+            output.getFD().sync();
+        } catch (IOException failure) {
+            //noinspection ResultOfMethodCallIgnored
+            temporary.delete();
+            throw failure;
+        }
+        replaceAtomically(temporary, config);
+        android.util.Log.i("OAgin-FTEQW",
+                "FTEQW_RENDER_CONFIG_ENFORCED removedOrientationOverrides=" + removed
+                        + " sys_orientation=landscape gl_screenangle=0");
     }
 
     private static void writeManifest(File runtimeRoot, String manifestContents) throws IOException {

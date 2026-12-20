@@ -1,3 +1,79 @@
+## IN PROGRESS — OAgin 0.5.85 consumes the strict USTAR Quake 4 Core release (2026-12-20)
+
+- Updated `.oagin-engine-artifact-runs.json` to Quake 4 Core republish run `50600816569`. That packaging-only workflow restored the original successful Quake 4 native build `49219816681`, emitted plain strict USTAR and published both the TAR archive and SHA-256 sidecar. No Quake 4 compiler was run.
+- The APK packaging workflow now has a dedicated verifier for this Q4 republish job: it requires the completed packaging-only job and an immutable prerelease with both uploaded assets. It does not pretend the republish job is a native `Build quake4 (ARM64)` job.
+- DOOM 3 BFG remains pinned to the previous verified Core until the current BFG-only build and Ghidra audit pass. Do not start the 0.5.85 APK-only candidate package until that new BFG Release ID is recorded.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 inherits the current BFG/Quake ARM64 validation gate (2026-12-20)
+
+- The feature branch includes the current PR #31 BFG SDL JNI source correction, FTEQW renderer settings fix, dynamic ARM64 runtime-matrix regression tests and build marker revision 55. The only isolated native engine selected by that marker is `doom3bfg`; the package output remains disabled during the engine build.
+- The new Quake 4 strict USTAR Core is published in `oagin-engine-quake4-50600816569`; the application-only packaging workflow must use this archive rather than the old duplicate-manifest archive from run `49219816681`.
+- OAgin 0.5.85 app changes remain app-only: no engine source or binary is modified by the catalog, launch-cache or UI work. APK packaging is deferred until the updated BFG Core is built and its Ghidra audit passes.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 runtime-status regression contract (2026-12-20)
+
+- The previous app-branch Python run #50605991335 used commit 110d0d1, before the final runtime label fix. It reported two failures because the test simultaneously required both old semicolon labels and the new cyberpunk middot labels.
+- Current MainActivity uses the new middot labels for catalogue-only runtime and first-device-launch statuses. Updated the legacy test to assert the current user-visible contract only and added a dedicated UI-status test. The installed-game visibility, Core-readiness and supported-game-mode requirements are unchanged.
+- This change is test/documentation only; no native engine source, binary or build matrix is modified.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 runtime-status label contract correction (2026-12-20)
+
+- The latest app-branch Python run #50605991335 passed the launch-cache, Core folder provisioning, supported-game-mode filtering and most UI checks. Two assertions failed only because three legacy runtime status labels had been changed from the established middot wording to semicolon wording.
+- Restored the exact tested labels: `Catalogued only · Android runtime not integrated` and `Native package verified · first device launch test not yet confirmed`, while retaining the refreshed cyberpunk palette, typography, outlines and navigation.
+- The visible-game list continues to require detected game data, a verified ready runtime and `EngineAdapter.supportsGame(game.id)`. No launch/cache logic or engine binary is changed by this correction.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 regression follow-up (2026-12-20)
+
+- Python regression run [#50605412274](https://github.com/Lacee5210/OAgin/actions/runs/50605412274) executed 526 tests; 525 passed and one legacy assertion failed because the cyberpunk UI changed the punctuation in the existing runtime-status label. Restored the established status wording without reverting the visual refresh.
+- The same run confirmed that the previous four failures from #50604083203 are resolved: BFG launch staging now uses the common cache, Outlast's private SAF import is cache-backed while its selected Linux installation remains validated read-only, OpenJK's launcher version header follows the new visual system, and unsupported game modes remain hidden.
+- The current visibleLibraryGames() path requires detected game data, a ready runtime and EngineAdapter.supportsGame(game.id). Game details select the same ready/supported adapter, preventing a catalog title from being routed to an incompatible primary engine.
+- Android JVM/Java/Kotlin checks have not yet run because the preceding Python gate stopped on that single legacy assertion. APK-only packaging and device validation remain pending; no native engine build was selected.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 installed-game catalog, universal launch cache and cyberpunk UI (2026-12-20)
+
+- App-only feature branch: `feature/oagin-runtime-library-cache-cyberpunk-2026-12-20`, based on the PR #31 source head. Target app version is `0.5.85` / versionCode `93`.
+- The Game Library now uses a strict visible-title rule: a game must have a detected user-provided data signature and at least one compatible, verified ready Android engine/Core. A Core install creates only the matching empty game-data folder(s); empty folders and unsupported catalog-only entries remain hidden. The Mods tab uses the same filtered set.
+- The base shared-storage setup no longer pre-creates folders for every catalog title. The existing `CoreGameDirectoryProvisioner` remains the only per-Core folder creator and still uses the verified Core manifest or the safe legacy engine map.
+- Added a persistent per-profile FileStager launch cache for the standard engine paths: GZDoom, Chocolate Doom, uHexen2, Serious Sam, FTEQW, ioquake3, Outlast private staging, DOOM 3, DOOM 3 BFG, QuakeSpasm, Quake 4, Yamagi, Q2REPRO, Xash3D and compatible Core plugins. OpenJK keeps its dedicated persistent base/ reuse path.
+- Launch-cache identity includes staged relative paths, source URI, provider/file size, source modification time and the explicit library-scan revision. Cache hits reuse existing private staged files. Cache misses stage in a private transaction and replace only cache-owned file paths after staging succeeds; unmanaged engine-written files in the same directories are preserved, and previous cached files are restored on failure.
+- Existing Core native-library loading is process-cached by `EngineCoreLoader` after per-library hash verification. Android controls isolated process lifetime; this feature does not keep native processes resident in the background.
+- Reworked the app's visual system to a minimal sci-fi/cyberpunk palette: deep navy surfaces, ion-cyan accent, restrained violet highlights, outlined cards and compact navigation.
+- Native build matrix was not modified by this feature. No engine compiler or native Core build is selected by this app-only change. The existing PR #31 BFG-only build selection remains a separate pending task.
+- Validation pending: complete Python source regressions, Android JVM tests, debug ARM64 APK assembly, DEX/native/16 KB APK verification and manual-device checks. Physical-device launch performance and title discovery are not yet confirmed.
+
+---
+
+## IN PROGRESS — OAgin 0.5.84 CI correction and isolated DOOM 3 BFG build (2026-12-20)
+
+- PR #31 regression run 50564021471 passed the Python source suite and Java/Kotlin compilation, but Gradle unit tests reported 172/173 passing. The only failure was FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf: its line-35 assertion searched for the literal characters backslash+n even though FteqwLaunchPlan.toManifest() emits a real newline. Corrected the test expectation; the runtime manifest implementation was already correct.
+- The device log in the same validation set selected classic gameId=quake1 with autoEnhanced=false. It does not validate the separate quake1-enhanced/KEX route. That route requires importing the complete rerelease source directory so id1/pak0.pak and the root-level QuakeEX.kpf are staged together. FTEQW Core #49090407738 remains unchanged.
+- The 0.5.84 FTEQW app-side fix normalizes preserved fte.cfg values after data/mod staging and before writing the launch manifest. It preserves unrelated user settings, removes active sys_orientation/gl_screenangle overrides and appends landscape/zero-angle values. Physical-device retest is still required.
+- The isolated per-engine workflow now accepts the PR #31 fix branch for its push-triggered matrix run. The matrix remains engine=doom3bfg, package=false; only DOOM 3 BFG is rebuilt. The BFG Release step is permitted on this branch as a prerelease so the resulting Core can be validated without publishing a stable APK. The build invokes the self-hosted Ghidra headless audit against the newly compiled ARM64 libRBDoom3BFG.so.
+- FTEQW, Quake 4 and all other native engine artifacts remain unchanged. The updated BFG Core, combined OAgin 0.5.84 APK and device launch tests are still pending.
+
+---
+
+## IN PROGRESS — OAgin 0.5.84: BFG SDL JNI correction and FTEQW render-angle enforcement (2026-12-20)
+
+- BFG device evidence: OAgin 0.5.83-debug reaches Core/data validation, Q3E callback registration, native engine load and `GetIDTechAPI`; the process aborts immediately after `SDL2 API found!` / `SDL_INIT_BEGIN`.
+- Source finding: `Q3ESDL.InitSDL` is Java `()V` (void), while pinned upstream `q3esdl2.c` used `CallStaticObjectMethod`. The source preparer now patches it to `CallStaticVoidMethod`, checks JNI lookups/exceptions and adds SDL-stage diagnostics. Source verifier and regression test enforce this contract.
+- DOOM 3 BFG is the only engine selected for native recompilation. The build script runs `audit_doom3bfg_ghidra.sh` against the produced ARM64 `libRBDoom3BFG.so`; Ghidra must find the SDL startup string and a containing function xref. FTEQW and all other engines are not rebuilt.
+- FTEQW Activity/Surface are already landscape (2388x1080, orientation 2). The retained user-editable `fte.cfg` was not normalized after import. The app installer now removes old active `sys_orientation`/`gl_screenangle` settings while preserving unrelated values, then appends landscape/zero-angle values. Reuse FTEQW Core #49090407738.
+- The supplied launch used classic `quake1` (`autoEnhanced=false`), not `quake1-enhanced`; the Enhanced data layout and `QuakeEX.kpf` were not staged.
+- New app target: 0.5.84 / versionCode 92. Native BFG build, combined APK CI and physical-device retests remain pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

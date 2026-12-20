@@ -125,14 +125,17 @@ public class MainActivity extends Activity {
     private static final int REQ_MOD_RELINK = 1006;
     private static final int MAX_PROFILE_FILE_BYTES = 1_000_000;
 
-    private static final int BG = 0xFF101318;
-    private static final int PANEL = 0xFF191F27;
-    private static final int PANEL_ALT = 0xFF222A35;
-    private static final int TEXT = 0xFFF1F3F5;
-    private static final int MUTED = 0xFF9BA6B2;
-    private static final int ORANGE = 0xFFFF8800;
-    private static final int GREEN = 0xFF54C78A;
-    private static final int RED = 0xFFFF7474;
+    // Minimal cyberpunk palette: deep navy surfaces, ion-cyan actions and restrained violet accents.
+    private static final int BG = 0xFF070B12;
+    private static final int PANEL = 0xFF0D1521;
+    private static final int PANEL_ALT = 0xFF142131;
+    private static final int TEXT = 0xFFEAF7FA;
+    private static final int MUTED = 0xFF8294A8;
+    private static final int ORANGE = 0xFF35E6D0; // Kept as the legacy accent constant used by existing screens.
+    private static final int GREEN = 0xFF72F7B1;
+    private static final int RED = 0xFFFF668D;
+    private static final int MAGENTA = 0xFFBB6CFF;
+    private static final int BORDER = 0xFF274252;
 
     private LinearLayout root;
     private LinearLayout content;
@@ -323,7 +326,10 @@ public class MainActivity extends Activity {
     private void buildShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        GradientDrawable shellBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF070B12, 0xFF10192A, 0xFF080C15});
+        root.setBackground(shellBackground);
         root.setPadding(dp(18), dp(16), dp(18), dp(8));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             int topInset;
@@ -344,12 +350,16 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
         TextView brand = text("OAgin", 29, ORANGE, true);
+        brand.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        brand.setLetterSpacing(0.03f);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ANDROID FPS PLATFORM  ·  v" + BuildConfig.VERSION_NAME, 10, MUTED, true);
+        TextView version = text("ARM64   /   v" + BuildConfig.VERSION_NAME, 9, MUTED, true);
+        version.setLetterSpacing(0.08f);
         header.addView(version);
         root.addView(header);
 
-        TextView tagline = text("Classic engines. Your games. Your mods.", 12, MUTED, false);
+        TextView tagline = text("NEON ENGINE DECK   //   YOUR LIBRARY, YOUR RULES", 10, MUTED, true);
+        tagline.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-1, -2);
         tagLp.topMargin = dp(3);
         root.addView(tagline, tagLp);
@@ -372,6 +382,7 @@ public class MainActivity extends Activity {
         nav.addView(navButton("CORES", "cores"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("MODS", "mods"), new LinearLayout.LayoutParams(0, dp(48), 1));
         nav.addView(navButton("SETTINGS", "settings"), new LinearLayout.LayoutParams(0, dp(48), 1));
+        nav.setBackground(roundStroke(PANEL, 16, BORDER, dp(1)));
         root.addView(nav);
         setContentView(root);
         renderTab();
@@ -379,11 +390,17 @@ public class MainActivity extends Activity {
 
     private Button navButton(String label, String tab) {
         Button b = new Button(this);
+        boolean active = currentTab.equals(tab);
         b.setText(label);
-        b.setTextSize(11);
+        b.setTextSize(10);
         b.setAllCaps(false);
-        b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
-        b.setBackgroundColor(BG);
+        b.setLetterSpacing(0.06f);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        b.setMinHeight(dp(44));
+        b.setPadding(dp(3), 0, dp(3), 0);
+        b.setTextColor(active ? ORANGE : MUTED);
+        b.setBackground(roundStroke(active ? PANEL_ALT : PANEL, 12,
+                active ? ORANGE : BORDER, dp(active ? 1.5f : 1f)));
         b.setOnClickListener(v -> { currentTab = tab; renderTab(); });
         return b;
     }
@@ -666,7 +683,10 @@ public class MainActivity extends Activity {
                 Button b = (Button) row.getChildAt(i);
                 String[] tabs = {"library", "cores", "mods", "settings"};
                 String tab = tabs[Math.min(i, tabs.length - 1)];
-                b.setTextColor(currentTab.equals(tab) ? ORANGE : MUTED);
+                boolean active = currentTab.equals(tab);
+                b.setTextColor(active ? ORANGE : MUTED);
+                b.setBackground(roundStroke(active ? PANEL_ALT : PANEL, 12,
+                        active ? ORANGE : BORDER, dp(active ? 1.5f : 1f)));
             }
         }
     }
@@ -762,12 +782,39 @@ public class MainActivity extends Activity {
         statusLp.topMargin = dp(12);
         content.addView(status, statusLp);
 
-        addSectionLabel("SUPPORTED GAMES & DATA PACKS");
-        for (GameDefinition game : GameCatalog.all()) {
+        List<GameDefinition> installedGames = visibleLibraryGames();
+        addSectionLabel("INSTALLED GAMES");
+        if (installedGames.isEmpty()) {
+            LinearLayout empty = card();
+            empty.addView(text("NO INSTALLED GAMES", 12, ORANGE, true));
+            String guidance;
+            if (libraryScanInProgress) {
+                guidance = "OAgin is indexing your game folders. The library will update when the scan completes.";
+            } else if (detectedGames.isEmpty()) {
+                guidance = "Add your legally owned game files with IMPORT GAME or copy them into the matching OAgin/Games folder. A separately distributed verified Engine Core creates its own folder automatically; APK-integrated engines can use an imported folder. Empty folders never appear as games.";
+            } else if (!runtimeStatusesLoaded) {
+                guidance = "Game files were detected. OAgin is verifying the installed engine Cores before showing playable titles.";
+            } else {
+                guidance = "Game data was detected, but no compatible verified engine Core is ready. Open CORES to install or update the matching runtime.";
+            }
+            TextView guidanceText = text(guidance, 12, MUTED, false);
+            LinearLayout.LayoutParams guidanceLp = new LinearLayout.LayoutParams(-1, -2);
+            guidanceLp.topMargin = dp(7);
+            empty.addView(guidanceText, guidanceLp);
+            Button cores = button("OPEN CORE STORE", true);
+            cores.setOnClickListener(v -> { currentTab = "cores"; renderTab(); });
+            LinearLayout.LayoutParams coresLp = new LinearLayout.LayoutParams(-1, dp(42));
+            coresLp.topMargin = dp(12);
+            empty.addView(cores, coresLp);
+            LinearLayout.LayoutParams emptyLp = new LinearLayout.LayoutParams(-1, -2);
+            emptyLp.topMargin = dp(8);
+            content.addView(empty, emptyLp);
+            return;
+        }
+
+        for (GameDefinition game : installedGames) {
             GameDetectionResult detection = detectionResults.get(game.id);
-            boolean found = detectedGames.containsKey(game.id);
-            boolean ambiguous = detection != null && detection.status == GameDetectionResult.Status.AMBIGUOUS;
-            EngineAdapter engine = EngineRegistry.get(game.engineId);
+            EngineAdapter engine = readyEngineFor(game);
             LinearLayout item = card();
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -775,30 +822,24 @@ public class MainActivity extends Activity {
             LinearLayout left = new LinearLayout(this);
             left.setOrientation(LinearLayout.VERTICAL);
             left.addView(text(game.title, 16, TEXT, true));
-            left.addView(text(game.family + "  ·  " + (engine == null ? game.engineId : engine.displayName())
-                    + (game.engineIds.size() > 1 ? " + " + (game.engineIds.size() - 1) + " engine option(s)" : ""), 11, MUTED, false));
+            left.addView(text(game.family + "   //   " + (engine == null ? game.engineId : engine.displayName()),
+                    10, MUTED, false));
             row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView badge = text(found ? "DATA FOUND" : (ambiguous ? "AMBIGUOUS" : "NOT IMPORTED"), 9,
-                    found ? GREEN : (ambiguous ? ORANGE : MUTED), true);
+            TextView badge = text("INSTALLED", 9, GREEN, true);
+            badge.setLetterSpacing(0.08f);
             row.addView(badge);
             item.addView(row);
-            boolean engineSupportsGame = engine != null && engine.supportsGame(game.id);
+
             RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
-            String runtimeLabel = !engineSupportsGame
-                    ? "Catalogued only · this game mode has no integrated Android launch target"
-                    : (runtimeUiStatus == null
-                    ? "Checking Android runtime in the background…"
-                    : (runtimeUiStatus.ready
-                    ? "Native package verified · first device launch test not yet confirmed"
-                    : (engine instanceof EngineDescriptor
-                    ? "Catalogued only · Android runtime not integrated"
-                    : "Runtime not ready · " + runtimeUiStatus.summary)));
-            TextView runtime = text(runtimeLabel, 11, MUTED, false);
+            String runtimeLabel = runtimeUiStatus == null
+                    ? "ENGINE CORE STATUS UNKNOWN"
+                    : (runtimeUiStatus.ready ? "CORE VERIFIED   ·   READY TO LAUNCH" : "CORE NOT READY");
+            TextView runtime = text(runtimeLabel, 10, runtimeUiStatus != null && runtimeUiStatus.ready ? GREEN : MAGENTA, true);
             LinearLayout.LayoutParams runtimeLp = new LinearLayout.LayoutParams(-1, -2);
             runtimeLp.topMargin = dp(7);
             item.addView(runtime, runtimeLp);
-            if (ambiguous && detection != null) {
-                TextView note = text(detection.note, 10, ORANGE, false);
+            if (detection != null && detection.note != null && !detection.note.isEmpty()) {
+                TextView note = text(detection.note, 10, MUTED, false);
                 LinearLayout.LayoutParams noteLp = new LinearLayout.LayoutParams(-1, -2);
                 noteLp.topMargin = dp(4);
                 item.addView(note, noteLp);
@@ -808,25 +849,64 @@ public class MainActivity extends Activity {
             itemLp.topMargin = dp(8);
             content.addView(item, itemLp);
         }
-        if (detectedGames.isEmpty()) {
-            TextView hint = text("No supported game data detected yet. Import a game folder to begin.", 12, MUTED, false);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = dp(10);
-            content.addView(hint, lp);
+    }
+
+    private List<GameDefinition> visibleLibraryGames() {
+        Map<String, Boolean> readyEngines = new java.util.LinkedHashMap<>();
+        for (String engineId : EngineRegistry.all().keySet()) {
+            RuntimeUiStatus status = engineRuntimeStatusCache.get(engineId);
+            readyEngines.put(engineId, status != null && status.ready);
         }
+        List<GameDefinition> detectedAndReady = GameCatalog.visibleInstalledGames(detectedGames, readyEngines);
+        List<GameDefinition> supported = new ArrayList<>();
+        for (GameDefinition game : detectedAndReady) {
+            // A Core can be ready but still not implement every profile exposed by its engine family.
+            // Keep catalogue-only modes hidden until an adapter provides the actual game launch path.
+            if (readyEngineFor(game) != null) supported.add(game);
+        }
+        return Collections.unmodifiableList(supported);
+    }
+
+    private EngineAdapter readyEngineFor(GameDefinition game) {
+        if (game == null) return null;
+        for (String engineId : game.engineIds) {
+            RuntimeUiStatus status = engineRuntimeStatusCache.get(engineId);
+            EngineAdapter engine = EngineRegistry.get(engineId);
+            if (engine != null && engine.supportsGame(game.id)
+                    && status != null && status.ready) return engine;
+        }
+        return null;
     }
 
     private void renderMods() {
         addTitle("Mod manager", "Choose an engine per profile, then import compatible add-ons and manage their load order.");
-        List<GameDefinition> games = GameCatalog.all();
+        List<GameDefinition> games = visibleLibraryGames();
+        if (games.isEmpty()) {
+            LinearLayout empty = card();
+            empty.addView(text("NO INSTALLED GAME PROFILES", 12, ORANGE, true));
+            empty.addView(text("Import or copy actual game files into OAgin/Games first. Verified Engine Cores create their data folders automatically; APK-integrated engines can use an imported folder.", 12, MUTED, false));
+            content.addView(empty);
+            return;
+        }
         List<String> labels = new ArrayList<>();
         for (GameDefinition game : games) labels.add(game.title);
         Spinner gameSpinner = new Spinner(this);
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         gameSpinner.setAdapter(adapter);
-        int selected = 0;
-        for (int i = 0; i < games.size(); i++) if (games.get(i).id.equals(selectedGameId)) selected = i;
+        int selected = -1;
+        for (int i = 0; i < games.size(); i++) {
+            if (games.get(i).id.equals(selectedGameId)) {
+                selected = i;
+                break;
+            }
+        }
+        if (selected < 0) {
+            selected = 0;
+            selectedGameId = games.get(0).id;
+            selectedEngineId = null;
+            selectedProfileId = null;
+        }
         gameSpinner.setSelection(selected);
         content.addView(gameSpinner, new LinearLayout.LayoutParams(-1, dp(48)));
         gameSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -1362,9 +1442,8 @@ public class MainActivity extends Activity {
                 // Reuse a profile-specific path so GZDoom saves/configuration in user_files survive launches.
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "gzdoom", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
@@ -1378,12 +1457,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -1459,9 +1533,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "chocolate-doom", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
@@ -1475,12 +1548,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -1573,8 +1641,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "uhexen2", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File pak0 = new java.io.File(session, "game-incoming/data1/pak0.pak");
@@ -1586,13 +1654,10 @@ public class MainActivity extends Activity {
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
                 // The adapter has copied the validated packs into uhexen2-data; remove transient imports.
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -1676,20 +1741,17 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "serioussam", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File primary = new java.io.File(session, "game-incoming/SE1_00.gro");
                 adapter.launch(new EngineLaunchRequest("serioussam", game.id, session, primary,
                         Collections.emptyList(), profile.optString("name", "Default")));
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -1825,9 +1887,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "fteqw", selectedLaunchGameId, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + selectedLaunchGameId
@@ -1844,19 +1905,12 @@ public class MainActivity extends Activity {
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
             } catch (Exception e) {
                 OAginLogger.error("FTEQW_LAUNCH_FAILED", "storedGameId=" + gameId
                         + " selectedLaunchGameId=" + selectedLaunchGameId + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + selectedLaunchGameId, e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                    } catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2081,8 +2135,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "ioquake3", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 OAginLogger.info("BFG_STAGING_COMPLETE", "profileId=" + profileId
@@ -2100,8 +2154,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -2239,7 +2291,6 @@ public class MainActivity extends Activity {
 
         executor.execute(() -> {
             java.io.File session = null;
-            boolean stagingAttempted = false;
             String failure = null;
             try {
                 java.io.File gameRoot = selectedDirectRoot;
@@ -2247,23 +2298,13 @@ public class MainActivity extends Activity {
                     session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                             this, "outlast", game.id, profileId);
                     java.io.File incoming = new java.io.File(session, "game-incoming");
-                    boolean reusable = false;
-                    if (incoming.isDirectory()) {
-                        try {
-                            OutlastGameDataInspector.validateBase(incoming);
-                            reusable = true;
-                        } catch (IOException incompleteImport) {
-                            Log.i("OAgin.Launch", "Existing Outlast staging tree is incomplete; re-importing the selected Linux source: "
-                                    + safeError(incompleteImport.getMessage()));
-                        }
-                    }
-                    if (!reusable) {
-                        stagingAttempted = true;
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                        com.oagin.app.storage.FileStager.stageEntries(this, importEntries, session,
-                                com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                                com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
-                    }
+                    // The shared profile launch cache handles both first import and subsequent reuse.
+                    // It validates the source scan revision and staged targets without recopying
+                    // the large Linux installation on every launch.
+                    com.oagin.app.storage.FileStager.stageEntriesCached(this, importEntries, session,
+                            libraryScannedAt,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                     gameRoot = incoming;
                 }
                 java.io.File executable = new java.io.File(gameRoot, "Binaries/Linux/OLGame.x86_64");
@@ -2277,13 +2318,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Outlast Linux game-data validation/staging or Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
-                if (session != null && stagingAttempted) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2390,7 +2425,7 @@ public class MainActivity extends Activity {
             return;
         }
         // This profile reuses a single persistent game-incoming directory. Do not let a
-        // repeated Play tap queue a second clear/copy operation while the first Activity
+        // repeated Play tap queue a duplicate cache/staging operation while the first Activity
         // is opening and validating the files it has just staged.
         doom3BfgLaunchInProgress = true;
         toast("Preparing the complete DOOM 3 BFG base/ directory for ARM64…");
@@ -2400,8 +2435,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "doom3bfg", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2422,13 +2457,7 @@ public class MainActivity extends Activity {
                         + " profileId=" + profileId, e);
                 Log.e("OAgin.Launch", "BFG game-data staging or Android Activity hand-off failed.", e);
                 failure = safeError(e.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -2527,8 +2556,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "dhewm3", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2543,8 +2572,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -2643,8 +2670,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "quakespasm", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2660,8 +2687,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -2785,8 +2810,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "quake4", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2801,8 +2826,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Quake 4 game-data staging or Android Activity hand-off failed", e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -2929,13 +2952,13 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "yamagi", game.id, profileId);
-                phase = "clear_previous_game_staging";
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "check_cached_game_staging";
                 phase = "copy_game_packages";
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
                                 + " session=" + session.getName());
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_COMPLETE",
@@ -2960,8 +2983,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -3052,12 +3073,12 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "q2repro", game.id, profileId);
-                phase = "clear_previous_game_staging";
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "check_cached_game_staging";
                 phase = "copy_enhanced_pak0";
                 OAginLogger.info("Q2REPRO_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " source=" + sourcePath + " session=" + session.getName());
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -3078,13 +3099,7 @@ public class MainActivity extends Activity {
                         "gameId=" + gameId + " profileId=" + profileId + " phase=" + phase, error);
                 Log.e("OAgin.Launch", "Quake II Enhanced staging or Activity handoff failed", error);
                 failure = safeError(error.getMessage());
-                if (session != null) {
-                    try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                    } catch (IOException cleanupError) {
-                        failure += " (staging cleanup also failed)";
-                    }
-                }
+
             }
             final String launchFailure = failure;
             runOnUiThread(() -> {
@@ -3174,8 +3189,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "xash3d", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File gameRoot = new java.io.File(session, "game-incoming");
@@ -3189,8 +3204,6 @@ public class MainActivity extends Activity {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
                 if (session != null) {
-                    try { com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming"); }
-                    catch (IOException cleanupError) { failure += " (staging cleanup also failed)"; }
                 }
             }
             final String launchFailure = failure;
@@ -3663,24 +3676,55 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(18); lp.bottomMargin = dp(7); content.addView(t, lp);
     }
     private LinearLayout card() {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(13), dp(12), dp(13), dp(12));
-        box.setBackground(round(PANEL, 14)); return box;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(13), dp(14), dp(13));
+        box.setBackground(roundStroke(PANEL, 14, BORDER, dp(1)));
+        return box;
     }
     private TextView text(String value, float size, int color, boolean bold) {
-        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setGravity(Gravity.CENTER_VERTICAL); if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return t;
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        return t;
     }
     private Button button(String label, boolean primary) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(10); b.setAllCaps(false);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD); b.setTextColor(primary ? BG : TEXT);
-        b.setBackground(round(primary ? ORANGE : PANEL_ALT, 11)); return b;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(10);
+        b.setAllCaps(false);
+        b.setLetterSpacing(0.04f);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        b.setTextColor(primary ? BG : TEXT);
+        b.setMinHeight(dp(42));
+        b.setBackground(roundStroke(primary ? ORANGE : PANEL_ALT, 11,
+                primary ? ORANGE : BORDER, dp(1)));
+        return b;
     }
     private Button tinyButton(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(16); b.setMinWidth(dp(35)); b.setMinimumWidth(dp(35));
-        b.setPadding(0, 0, 0, 0); b.setTextColor(TEXT); b.setBackground(round(PANEL_ALT, 8)); return b;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(16);
+        b.setMinWidth(dp(35));
+        b.setMinimumWidth(dp(35));
+        b.setPadding(0, 0, 0, 0);
+        b.setTextColor(TEXT);
+        b.setBackground(roundStroke(PANEL_ALT, 8, BORDER, dp(1)));
+        return b;
     }
     private GradientDrawable round(int color, int radius) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d;
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+    private GradientDrawable roundStroke(int color, int radius, int strokeColor, int strokeWidth) {
+        GradientDrawable d = round(color, radius);
+        d.setStroke(Math.max(1, strokeWidth), strokeColor);
+        return d;
     }
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -4416,9 +4460,8 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, engineId, gameId, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        libraryScannedAt,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
                 java.io.File gameDirectory = new java.io.File(session, "game");
@@ -4446,8 +4489,6 @@ public class MainActivity extends Activity {
                 failure = safeError(problem.getMessage());
                 if (session != null) {
                     try {
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                        com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
                     } catch (IOException cleanupFailure) {
                         failure += " (staging cleanup also failed)";
                     }
@@ -4509,9 +4550,9 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        if (engine == null) engine = EngineRegistry.get(game.engineId);
+        if (engine == null) engine = readyEngineFor(game);
         if (engine == null) {
-            toast("No Android engine is registered for this game.");
+            toast("No verified Android engine currently supports this game mode.");
             return;
         }
         if (!engine.supportsGame(game.id)) {
@@ -4619,12 +4660,12 @@ public class MainActivity extends Activity {
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
         boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
         String runtimeLabel = !engineSupportsGame
-                ? "Catalogue entry only; this game mode has no integrated Android launch target"
+                ? "Catalogued only · this game mode has no integrated Android launch target"
                 : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
-                : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
+                : (runtimeAvailable ? "Native package verified · first device launch test not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
-                ? "Catalogued only; Android runtime is not integrated"
+                ? "Catalogued only · Android runtime not integrated"
                 : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         final EngineAdapter diagnosticEngine = engine;

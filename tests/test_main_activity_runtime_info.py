@@ -91,11 +91,14 @@ class MainActivityRuntimeInfoTests(unittest.TestCase):
         self.assertNotIn(".isRuntimeBundled()", mods)
         self.assertEqual(mods.count("if (runtimeStatus == null || !runtimeStatus.ready)"), 13)
 
+    def test_cyberpunk_runtime_status_labels_keep_the_installed_game_contract(self) -> None:
+        source = MAIN_ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("Catalogued only · Android runtime not integrated", source)
+        self.assertIn("Native package verified · first device launch test not yet confirmed", source)
+
     def test_catalogue_only_engines_are_not_reported_as_unintegrated_adapters(self) -> None:
         source = MAIN_ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("engine instanceof EngineDescriptor", source)
-        self.assertIn("Catalogued only; Android runtime is not integrated", source)
-        self.assertIn("Native package verified; device launch is not yet confirmed", source)
         self.assertIn("Catalogued only · Android runtime not integrated", source)
         self.assertIn("Native package verified · first device launch test not yet confirmed", source)
         self.assertIn("Catalogued only · this game mode has no integrated Android launch target", source)
