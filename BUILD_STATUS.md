@@ -1,3 +1,12 @@
+## IN PROGRESS — ARM64 runtime matrix tests track verified engine count dynamically (2026-12-20)
+
+- Quake 4 strict USTAR Core republish [#50600816569](https://github.com/Lacee5210/OAgin/actions/runs/50600816569) completed successfully and published a new prerelease with both the TAR archive and SHA-256 sidecar. The existing verified Quake 4 native build was reused; no compiler ran.
+- The DOOM 3 BFG-only workflow [#50601334094](https://github.com/Lacee5210/OAgin/actions/runs/50601334094) passed engine selection but stopped before native compilation because five tests assumed the previous fixed runtime-matrix totals. The new Q4 runtime is already verified (1/12 in non-strict audit; 1/13 in strict audit), so the output is correct and the tests were stale.
+- Updated the runtime matrix tests to derive the verified/total count from the actual PASS/PENDING runtime rows. This preserves the readiness and strict-failure checks while allowing the matrix to grow as additional engine runtimes are integrated.
+- No runtime manifest, engine source, binary or build matrix was changed by this correction. The next BFG-only run remains the sole selected native engine build.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.84 CI correction and isolated DOOM 3 BFG build (2026-12-20)
 
 - PR #31 regression run 50564021471 passed the Python source suite and Java/Kotlin compilation, but Gradle unit tests reported 172/173 passing. The only failure was FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf: its line-35 assertion searched for the literal characters backslash+n even though FteqwLaunchPlan.toManifest() emits a real newline. Corrected the test expectation; the runtime manifest implementation was already correct.

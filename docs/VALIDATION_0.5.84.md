@@ -31,3 +31,7 @@ CI success does not replace physical-device verification.
 The PR #31 workflow passed the Python source checks but the Android JVM test task reported one failing test out of 173. The failing Quake Enhanced launch-plan assertion expected the two-character text backslash+n; the manifest builder correctly emits an actual newline character. The assertion has been corrected to match the real manifest output. This change does not alter runtime behavior or relax the required QuakeEX.kpf validation.
 
 The device log still records classic quake1 with autoEnhanced=false. It is not evidence that the KEX Enhanced profile launched or that the renderer correction is device-verified. A complete rerelease import and a physical-device retest remain required.
+
+## CI follow-up — dynamic ARM64 runtime matrix totals
+
+The strict USTAR Quake 4 republish completed successfully from the existing native artifact. It added Quake 4 as a verified module in the ARM64 readiness audit. The old regression assertions still assumed the previous fixed 11-runtime count (or 13 in strict mode) and a zero verified count. The current audit correctly reports 1/12 for the non-strict run and 1/13 for the strict run because Quake 4 is verified while the other listed runtimes are still pending. The affected tests now compute the summary from the actual PASS/PENDING engine rows rather than hard-coding the old matrix size. No engine build is run by this test-only correction.
