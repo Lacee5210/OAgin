@@ -111,6 +111,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         restore = self.read("scripts/restore_nfsmw_pc_private_inputs.py")
         ghidra = self.read("scripts/analyze_nfsmw_pc_with_ghidra.sh")
         exporter = self.read("scripts/ghidra/ExportNfsmwProgramSummary.py")
+        embed = self.read("scripts/embed_nfsmw_pc_images.py")
+        patcher = self.read("scripts/prepare_nfsmw_self_contained_runtime.py")
         restore_step = workflow.split(
             "name: Restore private NFSMW PC build inputs and analyse with Ghidra", 1
         )[1].split("\n      - name:", 1)[0]
@@ -143,6 +145,16 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('GHIDRA_ROOT="$CACHE_ROOT/nfsmw-pc/ghidra"', ghidra)
         self.assertIn("getFunctions(True)", exporter)
         self.assertIn("getCallingConventionName()", exporter)
+        self.assertIn("Speed.exe and d3dx9_26.dll", ghidra)
+        self.assertNotIn("SERVER_DLL", ghidra)
+        self.assertNotIn("server.dll", restore)
+        self.assertNotIn("server.dll", workflow)
+        self.assertIn("nfsmwEmbeddedSpeedPe()", patcher)
+        self.assertIn("nfsmwEmbeddedD3dxPe()", patcher)
+        self.assertIn("NFSMW LAN hosting disabled", patcher)
+        self.assertIn("gameRoot_", patcher)
+        self.assertIn("SPEED_EXE_SHA256", embed)
+        self.assertIn("zlib.compress", embed)
         archive_verifier = self.read("scripts/verify_nfsmw_private_arm64_archive.py")
         verify_step = workflow.split(
             "name: Verify private NFSMW PC bundle and checksum (no upload)", 1
