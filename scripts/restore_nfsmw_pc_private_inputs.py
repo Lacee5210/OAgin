@@ -406,69 +406,34 @@ def main() -> int:
     args = parse_args()
     archive = args.archive.resolve()
     repo_cache = args.repo_cache.resolve()
+    commit_file = archive.with_name(archive.name + ".source-commit")
     token = os.environ.get("OAGIN_REVERSE_REPO_TOKEN", "").strip()
-    commit = "cached-archive"
-    if archive.is_file() and archive.stat().st_size == UPLOAD_ARCHIVE_LENGTH:
-        if sha256_file(archive) == UPLOAD_ARCHIVE_SHA256:
-            print("PASS: verified private Black Edition ZIP cache reused.")
-        else:
-            archive.unlink()
-    if not archive.is_file():
+
+    archive_ok = archive.is_file() and archive.stat().st_size == UPLOAD_ARCHIVE_LENGTH
+    if archive_ok:
+        archive_ok = sha256_file(archive) == UPLOAD_ARCHIVE_SHA256
+    commit = ""
+    if archive_ok and commit_file.is_file():
+        candidate = commit_file.read_text(encoding="ascii").strip()
+        if len(candidate) == 40 and all(ch in "0123456789abcdef" for ch in candidate):
+            commit = candidate
+    if not archive_ok or not commit:
         if not token:
             raise RestoreError("OAGIN_REVERSE_REPO_TOKEN is missing; the runner needs read access to the private Reverse_enginering repository.")
-        repo_cache.parent.mkdir(parents=True, exist_ok=True)
-        if not repo_cache.exists():
-            env = git_environment(token)
-            try:
-                subprocess.run(
-                    ["git", "clone", "--filter=blob:none", "--no-checkout", "--depth=1",
-                     "--single-branch", "--branch", "main",
-                     "https://github.com/" + REPOSITORY + ".git", str(repo_cache)],
-                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
-                )
-            except (OSError, subprocess.CalledProcessError) as exc:
-                raise RestoreError("Could not clone the private Reverse_enginering repository; verify the read token.") from exc
-        env = git_environment(token)
-        run_git(repo_cache, ["fetch", "--filter=blob:none", "--depth=1", "origin", "main"], env, capture=False)
-        commit = run_git(repo_cache, ["rev-parse", "FETCH_HEAD"], env)
-        try:
-            raw_manifest = subprocess.check_output(
-                ["git", "-C", str(repo_cache), "show", commit + ":RE_UPLOAD_MANIFEST.json"],
-                stderr=subprocess.DEVNULL, env=env,
-            )
-            manifest = json.loads(raw_manifest.decode("utf-8-sig"))
-        except (OSError, subprocess.CalledProcessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise RestoreError("Could not read the private upload manifest.") from exc
-        _, expected_length, expected_sha, chunks = validate_upload_manifest(manifest)
-        archive.parent.mkdir(parents=True, exist_ok=True)
-        temporary = archive.with_name(archive.name + ".partial")
-        temporary.unlink(missing_ok=True)
-        digest = hashlib.sha256()
-        total = 0
-        try:
-            with temporary.open("xb") as target:
-                for part_path, expected_part_size in chunks:
-                    process = subprocess.Popen(
-                        ["git", "-C", str(repo_cache), "cat-file", "blob", commit + ":" + part_path],
-                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
-                    )
-                    assert process.stdout is not None
-                    part_size = 0
-                    for block in iter(lambda: process.stdout.read(1024 * 1024), b""):
-                        target.write(block)
-                        digest.update(block)
-                        total += len(block)
-                        part_size += len(block)
-                    process.stdout.close()
-                    if process.wait() != 0 or part_size != expected_part_size:
-                        raise RestoreError("A private upload chunk could not be restored at its declared size.")
-            if total != expected_length or digest.hexdigest() != expected_sha:
-                raise RestoreError("Restored private ZIP failed size/SHA-256 verification.")
-            os.replace(temporary, archive)
-        except Exception:
-            temporary.unlink(missing_ok=True)
-            raise
+        archive.unlink(missing_ok=True)
+        commit_file.unlink(missing_ok=True)
+        commit = restore_archive_from_git(repo_cache, archive, token)
+        temporary_commit = commit_file.with_name(commit_file.name + ".partial")
+        temporary_commit.write_text(commit + "\n", encoding="ascii")
+        os.replace(temporary_commit, commit_file)
+        # The verified ZIP is cached separately; remove the partial Git object store to
+        # avoid keeping another multi-gigabyte copy of the owner's upload on the runner.
+        if (repo_cache / ".git").is_dir():
+            shutil.rmtree(repo_cache)
         print("PASS: private upload archive reconstructed and SHA-256 verified.")
+    else:
+        print("PASS: verified private Black Edition ZIP cache reused.")
+
     details = extract_game_inputs(archive, args.input_dir.resolve(), commit)
     print("PASS: owner-supplied NFSMW PC build inputs extracted privately.")
     print("Speed.exe SHA-256: " + str(details["speedExeSha256"]))
