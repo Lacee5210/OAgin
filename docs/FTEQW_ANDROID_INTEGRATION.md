@@ -156,7 +156,7 @@ The 2026-12-20 HONOR CRT-NX1 / Android 15 device screenshot shows the Quake menu
 - FTEQW reports `started=true` and `OAGIN_FTEQW_NATIVE_READY`.
 - The screenshot's 2D menu/HUD is sideways even though the Activity and Surface are landscape.
 
-The renderer source uses the FTE CVar `gl_screenangle` to rotate the 2D overlay/projection. OAgin already emitted `-set gl_screenangle 0` in the generated `default.fmf`, but FTE manifest command prefixes are phase-sensitive: `-set` is evaluated before the saved game configuration is loaded. A retained `config.cfg` can therefore restore an old `gl_screenangle 90` after OAgin's early override, which explains why the earlier landscape and Surface fixes did not correct the menu.
+The [upstream FTEQW manifest documentation](https://github.com/fte-team/fteqw/blob/master/fteqw_readme.txt) explicitly defines `-` commands as running before the game config and `+` commands as running afterwards. In the upstream [OpenGL 2D renderer](https://github.com/fte-team/fteqw/blob/master/engine/gl/gl_draw.c), `GL_Set2D()` reads `gl_screenangle` and uses it to rotate the 2D projection. OAgin already emitted `-set gl_screenangle 0` in the generated `default.fmf`, but FTE manifest command prefixes are phase-sensitive: `-set` is evaluated before the saved game configuration is loaded. A retained `config.cfg` can therefore restore an old `gl_screenangle 90` after OAgin's early override, which explains why the earlier landscape and Surface fixes did not correct the menu.
 
 OAgin 0.5.86 changes the generated manifest to retain `-set vid_fullscreen 1` and append these late overrides:
 
