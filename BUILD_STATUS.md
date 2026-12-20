@@ -1,3 +1,13 @@
+## OAgin 0.5.86 candidate — Quake/FTEQW renderer orientation correction
+
+- PR [#40](https://github.com/Lacee5210/OAgin/pull/40) changes the generated FTE manifest to run `+set gl_screenangle 0` and `+set sys_orientation landscape` after the saved game config. This fixes the renderer-side 90-degree 2D menu/HUD rotation while retaining the existing landscape Activity lock and deferred native startup.
+- The device log confirmed a 2388x1080 landscape Surface and successful FTEQW native startup. Android `requestedOrientation=0` is the expected `SCREEN_ORIENTATION_LANDSCAPE` constant, not an unspecified orientation.
+- Version candidate: OAgin 0.5.86 / versionCode 94. Reuse FTEQW Core #49090407738 and all other verified Core releases; `.oagin-build-engine-matrix` selects `engine=package`. No native engine is to be rebuilt.
+- First PR regression run [#50663347979](https://github.com/Lacee5210/OAgin/actions/runs/50663347979) failed because an unrelated DOOM 3 BFG packaging test still expected obsolete run #50529736283 instead of the current immutable user-confirmed Core #50660928840. Updated the assertion; Python gate, Android JVM/Gradle build and package-only APK verification must be rerun before promotion.
+- The supplied log routed to classic `quake1` (`autoEnhanced=false`), not `quake1-enhanced`; a separate full KEX data import/device retest remains outstanding.
+
+---
+
 ## VERIFIED STABLE RELEASE — OAgin 0.5.85 OASYS Terminal GUI refresh
 
 - Branch: `feature/oagin-oasys-terminal-theme`; app version `0.5.85` / versionCode `93`.
