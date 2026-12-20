@@ -36,6 +36,7 @@ def main() -> int:
     engine = (source / "Q3E/src/main/jni/doom3bfg/neo/CMakeLists.txt").read_text(encoding="utf-8")
     sdl_android = (source / "Q3E/src/main/jni/deplibs/SDL2/src/core/android/SDL_android.c").read_text(encoding="utf-8")
     q3e_sdl = (source / "Q3E/src/main/jni/q3e/q3esdl2.c").read_text(encoding="utf-8")
+    q3e_sdl_header = (source / "Q3E/src/main/jni/q3e/q3esdl2.h").read_text(encoding="utf-8")
     q3e_jni = (source / "Q3E/src/main/jni/q3e/q3e.c").read_text(encoding="utf-8")
     bfg_android_api = (source / "doom3/neo/sys/android/sys_android.cpp").read_text(encoding="utf-8")
     q3e_event_queue = (source / "Q3E/src/main/jni/q3e/q3eeventqueue.cpp").read_text(encoding="utf-8")
@@ -106,6 +107,35 @@ def main() -> int:
         raise SystemExit("ERROR: Q3E does not emit its earliest native initialization phase marker.")
     if 'Q3E_RedirectOutput();' in init_body:
         raise SystemExit("ERROR: Q3E still redirects output only after dlopen/SDL initialization.")
+
+    # The pinned JNI bridge must call Java InitSDL() using its exact ()V return type.
+    if "int Q3E_InitSDL(void)" not in q3e_sdl:
+        raise SystemExit("ERROR: Q3E SDL initializer does not return a checked status.")
+    if "int Q3E_InitSDL(void);" not in q3e_sdl_header:
+        raise SystemExit("ERROR: Q3E SDL header does not declare the checked initializer status.")
+    if "(*env)->CallStaticVoidMethod(env, Q3ESDL, InitSDL);" not in q3e_sdl:
+        raise SystemExit("ERROR: Q3E SDL Java InitSDL() must use CallStaticVoidMethod for its ()V signature.")
+    if "CallStaticObjectMethod(env, Q3ESDL, InitSDL)" in q3e_sdl:
+        raise SystemExit("ERROR: Q3E SDL Java InitSDL() still uses an object-return JNI call.")
+    for marker in (
+        "OAGIN_BFG_SDL_PHASE=API_EXPORT_RESOLVED",
+        "OAGIN_BFG_SDL_PHASE=INTERFACE_TABLE_READY",
+        "OAGIN_BFG_SDL_PHASE=CORE_JNI_READY",
+        "OAGIN_BFG_SDL_PHASE=AUDIO_JNI_READY",
+        "OAGIN_BFG_SDL_PHASE=CONTROLLER_JNI_READY",
+        "OAGIN_BFG_SDL_PHASE=JAVA_CLASS_LOOKUP_BEGIN",
+        "OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_BEGIN",
+        "OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_COMPLETE",
+        "OAGIN_BFG_SDL_PHASE=SDL2_INITIALIZED",
+    ):
+        if marker not in q3e_sdl:
+            raise SystemExit(f"ERROR: missing native SDL startup diagnostic marker: {marker}")
+    if "(*env)->ExceptionCheck(env)" not in q3e_sdl:
+        raise SystemExit("ERROR: Q3E SDL bridge does not validate pending JNI exceptions.")
+    if "int sdlInitResult = INIT_SDL();" not in q3e_jni or "if (sdlInitResult != 0)" not in q3e_jni:
+        raise SystemExit("ERROR: Q3E JNI init does not fail closed when SDL initialization fails.")
+    if "#define INIT_SDL() 0" not in q3e_jni:
+        raise SystemExit("ERROR: non-SDL fallback does not provide a zero initialization status.")
 
     if "ptr->mouseEvent = NULL;" not in bfg_android_api:
         raise SystemExit("ERROR: pinned BFG Android interface no longer declares mouseEvent optional.")
@@ -202,6 +232,8 @@ def main() -> int:
         "Q3E stdout/stderr redirect to the private BFG base directory before Q3E_InitEnvKey, backtrace setup, dlopen and SDL initialization",
         "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
         "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
+        "Call Q3ESDL.InitSDL() with CallStaticVoidMethod for its ()V signature; check Java class/method/exception state and fail native initialization cleanly",
+        "Record SDL API-table, native JNI setup and Java SDL initialization boundaries; propagate SDL initialization failure to Q3EJNI.init",
         "Treat Q3E mouseEvent as optional because the pinned BFG Android interface explicitly sets it to NULL and the Q3E JNI mouse-event entry points guard use; log availability without rejecting the interface",
     }
     if not required_source_patches.issubset(source_patches):
@@ -229,6 +261,8 @@ def main() -> int:
     print("PASS: SDL JNI_OnLoad returns the Android-supported JNI_VERSION_1_6.")
     print("PASS: BFG stdout/stderr are redirected before backtrace setup and engine dlopen.")
     print("PASS: Q3E checks GetIDTechAPI and all mandatory engine callbacks before use.")
+    print("PASS: Q3E calls the void-return SDL Java initializer with CallStaticVoidMethod and validates JNI exceptions.")
+    print("PASS: SDL initialization reports phase markers and propagates controlled failure to Q3EJNI.init.")
     print("PASS: the pinned Android mouseEvent callback is optional and its absence does not reject the interface.")
     print("PASS: BFG runtime manifest attests the early native diagnostic and loader guards.")
     print("PASS: embedded render-progs match the pinned GLES-safe HLSL and manifest checksum.")
