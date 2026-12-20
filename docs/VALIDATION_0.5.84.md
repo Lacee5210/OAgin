@@ -43,3 +43,11 @@
 - Native engine artifacts were restored from prior verified builds; no engine was rebuilt.
 - Feature-branch release publication was skipped by the workflow's branch conditions. No 0.5.84 downloadable Release exists yet; merge to main and successful main-branch packaging/publication are still required.
 - CI success does not prove installation, loading-screen visibility, cache hit behavior, native first-frame startup or gameplay on a physical Android device.
+
+## Full Android JVM suite follow-up — PR #35 (2026-12-20)
+
+- A separate pull-request run [#50650874254](https://github.com/Lacee5210/OAgin/actions/runs/50650874254) ran the complete 173-test Android JVM suite and exposed two stale test assumptions (171 passed, 2 failed).
+- `FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf`: the assertion expected the literal backslash+n characters (`\\n`) rather than the newline written by the FTEQW manifest. Corrected the expected Java string to use a real newline escape (`\n`).
+- `OAginStorageLayoutTest.ensureStructureIsIdempotentAndPreservesExistingUserFiles`: the test wrote into `Games/DOOM II` without creating it, even though per-game folders are intentionally provisioned only when the matching Core is installed. Updated the test to assert startup does not create that folder and to create it explicitly before testing user-file preservation.
+- Updated the main package workflow to run the complete `:app:testDebugUnitTest` suite instead of a hand-selected subset, so the final release build cannot hide unrelated JVM regressions.
+- Fix branch: `fix/oagin-0.5.84-jvm-regressions`. Full Python/JVM regression rerun and final main-branch package/publication are pending.
