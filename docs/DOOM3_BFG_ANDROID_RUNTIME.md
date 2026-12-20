@@ -382,3 +382,9 @@ The change affects only the BFG native source preparation and its isolated ARM64
 
 The replacement Core still requires a real HONOR CRT-NX1 test after installation and a full OAgin process restart. CI success proves build/package integrity only; leave device/gameplay readiness false until the title screen, GLES, audio, input and lifecycle tests pass.
 
+## 2026-12-20 — source patch anchor correction after first isolated retry
+
+The first BFG-only retry [#50660202311](https://github.com/Lacee5210/OAgin/actions/runs/50660202311) passed checkout, LFS, environment setup and source-level project regression, but the BFG preparer stopped before native compilation because its exact `Q3E_InitSDL()` source anchor omitted an inert upstream SDL hint comment and a whitespace-only line. No engine compiler ran and no Core artifact was produced.
+
+The preparation anchor now matches those pinned upstream lines, and the focused regression test explicitly checks the preserved comment. The retry remains strictly limited to `doom3bfg`; all other immutable engine artifacts are reused unchanged.
+
