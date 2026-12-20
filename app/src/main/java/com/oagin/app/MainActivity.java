@@ -1375,11 +1375,11 @@ public class MainActivity extends Activity {
                 // Reuse a profile-specific path so GZDoom saves/configuration in user_files survive launches.
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "gzdoom", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
@@ -1472,11 +1472,11 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "chocolate-doom", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File primaryWad = new java.io.File(session, "game/iwad.wad");
                 List<java.io.File> stagedMods = new ArrayList<>();
                 for (String relative : stagedModPaths) stagedMods.add(new java.io.File(session, relative));
@@ -1586,10 +1586,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "uhexen2", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File pak0 = new java.io.File(session, "game-incoming/data1/pak0.pak");
                 java.io.File primary = portals ? new java.io.File(session, "game-incoming/portals/pak3.pak") : pak0;
                 java.io.File base = portals ? pak0 : null;
@@ -1598,8 +1598,7 @@ public class MainActivity extends Activity {
                 adapter.launch(request);
                 OAginLogger.info("ENGINE_ACTIVITY_HANDOFF", "engineId=" + request.engineId
                         + " gameId=" + request.gameId + " profile=" + request.profileName);
-                // The adapter has copied the validated packs into uhexen2-data; remove transient imports.
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                // Keep validated source archives for the shared launch-stage cache.
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1689,14 +1688,13 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "serioussam", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File primary = new java.io.File(session, "game-incoming/SE1_00.gro");
                 adapter.launch(new EngineLaunchRequest("serioussam", game.id, session, primary,
                         Collections.emptyList(), profile.optString("name", "Default")));
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
             } catch (Exception e) {
                 Log.e("OAgin.Launch", "Game-data staging or Android Activity hand-off failed for " + gameId, e);
                 failure = safeError(e.getMessage());
@@ -1838,11 +1836,11 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "fteqw", selectedLaunchGameId, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 OAginLogger.info("FTEQW_STAGING_READY", "gameId=" + selectedLaunchGameId
                         + " entries=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File primary = new java.io.File(session, "game-incoming/" + primaryRelative);
@@ -2094,10 +2092,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "ioquake3", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 OAginLogger.info("BFG_STAGING_COMPLETE", "profileId=" + profileId
                         + " stagedFiles=" + stageEntries.size() + " session=" + session.getName());
                 java.io.File incoming = new java.io.File(session, "game-incoming");
@@ -2413,10 +2411,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "doom3bfg", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "base/_common.resources");
                 if (!primary.isFile() || !primary.canRead()) {
@@ -2540,10 +2538,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "dhewm3", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, roe ? "d3xp/pak000.pk4" : "base/pak000.pk4");
                 java.io.File baseGame = roe ? new java.io.File(incoming, "base/pak000.pk4") : null;
@@ -2656,10 +2654,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "quakespasm", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, selectedPak);
                 java.io.File basePak0 = new java.io.File(incoming, "id1/pak0.pak");
@@ -2798,10 +2796,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "quake4", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "q4base/pak001.pk4");
                 EngineLaunchRequest request = new EngineLaunchRequest("quake4", game.id, incoming,
@@ -2942,15 +2940,15 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "yamagi", game.id, profileId);
-                phase = "clear_previous_game_staging";
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "validate_or_rebuild_staged_cache";
+
                 phase = "copy_game_packages";
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
                                 + " session=" + session.getName());
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 OAginLogger.info("YAMAGI_LAUNCH_STAGE_COMPLETE",
                         "gameId=" + game.id + " stagedFiles=" + stageEntries.size()
                                 + " dataDirectory=" + new java.io.File(session, "game-incoming").getAbsolutePath());
@@ -3065,14 +3063,14 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "q2repro", game.id, profileId);
-                phase = "clear_previous_game_staging";
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
+                phase = "validate_or_rebuild_staged_cache";
+
                 phase = "copy_enhanced_pak0";
                 OAginLogger.info("Q2REPRO_LAUNCH_STAGE_START",
                         "gameId=" + game.id + " source=" + sourcePath + " session=" + session.getName());
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File incoming = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(incoming, "baseq2/pak0.pak");
                 if (!primary.isFile() || primary.length() <= 0L) {
@@ -3187,10 +3185,10 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "xash3d", game.id, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game-incoming");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File gameRoot = new java.io.File(session, "game-incoming");
                 java.io.File primary = new java.io.File(gameRoot, gameDirectoryName + "/pak0.pak");
                 EngineLaunchRequest request = new EngineLaunchRequest("xash3d", game.id, gameRoot,
@@ -4434,11 +4432,11 @@ public class MainActivity extends Activity {
             try {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, engineId, gameId, profileId);
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "game");
-                com.oagin.app.storage.FileStager.clearStagingSubdirectory(this, session, "mods");
-                com.oagin.app.storage.FileStager.stageEntries(this, stageEntries, session,
+
+
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
                         com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null);
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, null, "game", "game-incoming", "mods");
                 java.io.File gameDirectory = new java.io.File(session, "game");
                 java.io.File primary = new java.io.File(gameDirectory, spec.primaryDataFile);
                 java.io.File base = spec.baseGameDataFile.isEmpty()
