@@ -62,11 +62,15 @@ public class OaginBfgSdlAudit extends ghidra.app.script.GhidraScript {
             Address hit = currentProgram.getMemory().findBytes(
                 currentProgram.getMinAddress(), needle, null, monitor, true);
             out.println("SDL2_API_FOUND_STRING=" + (hit == null ? "NOT_FOUND" : hit));
+            if (hit == null) {
+                throw new IllegalStateException("Expected SDL2 API marker is missing from the built BFG ELF.");
+            }
 
-            if (hit != null) {
-                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(hit);
-                while (refs.hasNext()) {
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(hit);
+            int referenceCount = 0;
+            while (refs.hasNext()) {
                     Reference ref = refs.next();
+                    referenceCount++;
                     Function function = currentProgram.getFunctionManager()
                         .getFunctionContaining(ref.getFromAddress());
                     out.println("SDL2_STRING_XREF=" + ref.getFromAddress()
@@ -75,7 +79,10 @@ public class OaginBfgSdlAudit extends ghidra.app.script.GhidraScript {
                     if (function != null && dumped.add(function.getEntryPoint().toString())) {
                         dumpFunction(function, out, decompiler);
                     }
-                }
+            }
+            out.println("SDL2_STRING_XREF_COUNT=" + referenceCount);
+            if (referenceCount == 0 || dumped.isEmpty()) {
+                throw new IllegalStateException("Ghidra found the SDL marker but no containing function xref.");
             }
             out.println("AUDIT_COMPLETE=true");
         } finally {
