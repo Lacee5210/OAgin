@@ -1,3 +1,26 @@
+## IN PROGRESS — OAgin 0.5.85 regression follow-up (2026-12-20)
+
+- Python regression run [#50605412274](https://github.com/Lacee5210/OAgin/actions/runs/50605412274) executed 526 tests; 525 passed and one legacy assertion failed because the cyberpunk UI changed the punctuation in the existing runtime-status label. Restored the established status wording without reverting the visual refresh.
+- The same run confirmed that the previous four failures from #50604083203 are resolved: BFG launch staging now uses the common cache, Outlast's private SAF import is cache-backed while its selected Linux installation remains validated read-only, OpenJK's launcher version header follows the new visual system, and unsupported game modes remain hidden.
+- The current visibleLibraryGames() path requires detected game data, a ready runtime and EngineAdapter.supportsGame(game.id). Game details select the same ready/supported adapter, preventing a catalog title from being routed to an incompatible primary engine.
+- Android JVM/Java/Kotlin checks have not yet run because the preceding Python gate stopped on that single legacy assertion. APK-only packaging and device validation remain pending; no native engine build was selected.
+
+---
+
+## IN PROGRESS — OAgin 0.5.85 installed-game catalog, universal launch cache and cyberpunk UI (2026-12-20)
+
+- App-only feature branch: `feature/oagin-runtime-library-cache-cyberpunk-2026-12-20`, based on the PR #31 source head. Target app version is `0.5.85` / versionCode `93`.
+- The Game Library now uses a strict visible-title rule: a game must have a detected user-provided data signature and at least one compatible, verified ready Android engine/Core. A Core install creates only the matching empty game-data folder(s); empty folders and unsupported catalog-only entries remain hidden. The Mods tab uses the same filtered set.
+- The base shared-storage setup no longer pre-creates folders for every catalog title. The existing `CoreGameDirectoryProvisioner` remains the only per-Core folder creator and still uses the verified Core manifest or the safe legacy engine map.
+- Added a persistent per-profile FileStager launch cache for the standard engine paths: GZDoom, Chocolate Doom, uHexen2, Serious Sam, FTEQW, ioquake3, Outlast private staging, DOOM 3, DOOM 3 BFG, QuakeSpasm, Quake 4, Yamagi, Q2REPRO, Xash3D and compatible Core plugins. OpenJK keeps its dedicated persistent base/ reuse path.
+- Launch-cache identity includes staged relative paths, source URI, provider/file size, source modification time and the explicit library-scan revision. Cache hits reuse existing private staged files. Cache misses stage in a private transaction and replace only cache-owned file paths after staging succeeds; unmanaged engine-written files in the same directories are preserved, and previous cached files are restored on failure.
+- Existing Core native-library loading is process-cached by `EngineCoreLoader` after per-library hash verification. Android controls isolated process lifetime; this feature does not keep native processes resident in the background.
+- Reworked the app's visual system to a minimal sci-fi/cyberpunk palette: deep navy surfaces, ion-cyan accent, restrained violet highlights, outlined cards and compact navigation.
+- Native build matrix was not modified by this feature. No engine compiler or native Core build is selected by this app-only change. The existing PR #31 BFG-only build selection remains a separate pending task.
+- Validation pending: complete Python source regressions, Android JVM tests, debug ARM64 APK assembly, DEX/native/16 KB APK verification and manual-device checks. Physical-device launch performance and title discovery are not yet confirmed.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.84 CI correction and isolated DOOM 3 BFG build (2026-12-20)
 
 - PR #31 regression run 50564021471 passed the Python source suite and Java/Kotlin compilation, but Gradle unit tests reported 172/173 passing. The only failure was FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf: its line-35 assertion searched for the literal characters backslash+n even though FteqwLaunchPlan.toManifest() emits a real newline. Corrected the test expectation; the runtime manifest implementation was already correct.

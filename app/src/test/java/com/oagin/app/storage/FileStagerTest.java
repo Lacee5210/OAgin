@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -31,6 +32,39 @@ public class FileStagerTest {
         assertRejected("mods/\u0000bad.pk3");
         assertRejected(repeat("a/", 33) + "mod.pk3");
         assertRejected(repeat("x", 1025) + ".pk3");
+    }
+
+    @Test public void launchCacheKeyChangesWhenLibraryScanRevisionChanges() throws Exception {
+        FileStager.CacheSource source = new FileStager.CacheSource(
+                "game-incoming/base/pak0.pak", "content://games/pak0", 4096L, 123456L);
+        String first = FileStager.buildSourceCacheKey(
+                java.util.Collections.singletonList(source), 100L);
+        String afterExplicitRescan = FileStager.buildSourceCacheKey(
+                java.util.Collections.singletonList(source), 101L);
+        assertFalse(first.equals(afterExplicitRescan));
+    }
+
+    @Test public void launchCacheKeyIncludesSourceUriSizeAndModificationMetadata() throws Exception {
+        FileStager.CacheSource original = new FileStager.CacheSource(
+                "game-incoming/id1/pak0.pak", "content://games/pak0", 4096L, 123456L);
+        FileStager.CacheSource moved = new FileStager.CacheSource(
+                "game-incoming/id1/pak0.pak", "content://games/new-pak0", 4096L, 123456L);
+        FileStager.CacheSource resized = new FileStager.CacheSource(
+                "game-incoming/id1/pak0.pak", "content://games/pak0", 8192L, 123456L);
+        FileStager.CacheSource changed = new FileStager.CacheSource(
+                "game-incoming/id1/pak0.pak", "content://games/pak0", 4096L, 654321L);
+        String key = FileStager.buildSourceCacheKey(java.util.Collections.singletonList(original), 7L);
+        assertFalse(key.equals(FileStager.buildSourceCacheKey(java.util.Collections.singletonList(moved), 7L)));
+        assertFalse(key.equals(FileStager.buildSourceCacheKey(java.util.Collections.singletonList(resized), 7L)));
+        assertFalse(key.equals(FileStager.buildSourceCacheKey(java.util.Collections.singletonList(changed), 7L)));
+    }
+
+    @Test public void launchCacheKeyIsStableForUnchangedSourceListAndRevision() throws Exception {
+        java.util.List<FileStager.CacheSource> sources = java.util.Arrays.asList(
+                new FileStager.CacheSource("game-incoming/base/pak0.pak", "content://games/pak0", 4096L, 123L),
+                new FileStager.CacheSource("game-incoming/base/pak1.pak", "content://games/pak1", 8192L, 456L));
+        assertEquals(FileStager.buildSourceCacheKey(sources, 55L),
+                FileStager.buildSourceCacheKey(sources, 55L));
     }
 
     private static void assertRejected(String path) throws Exception {

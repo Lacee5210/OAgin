@@ -25,6 +25,14 @@ class PublicOaginStorageTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, source)
 
+    def test_game_folders_are_created_only_by_verified_core_provisioning(self) -> None:
+        layout = self.read("app/src/main/java/com/oagin/app/storage/OAginStorageLayout.java")
+        provisioner = self.read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
+        self.assertNotIn("ensureNestedDirectory(games, relative, root)", layout)
+        self.assertIn("CoreGameDirectoryProvisioner.provision", self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java"))
+        self.assertIn("ensureDirectories(gamesRoot, directories)", provisioner)
+        self.assertIn("Core install", provisioner)
+
     def test_public_storage_requires_user_granted_android_11_access(self) -> None:
         source = self.read("app/src/main/java/com/oagin/app/storage/OAginPublicStorage.java")
         self.assertIn("Environment.isExternalStorageManager()", source)
@@ -76,8 +84,8 @@ class PublicOaginStorageTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertGreaterEqual(int(code.group(1)), 92)
-        self.assertEqual("0.5.84", name.group(1))
+        self.assertGreaterEqual(int(code.group(1)), 93)
+        self.assertEqual("0.5.85", name.group(1))
 
 
 if __name__ == "__main__":

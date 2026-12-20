@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 public class OAginStorageLayoutTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
-    @Test public void ensureStructureCreatesGameFoldersAndPublicLog() throws Exception {
+    @Test public void ensureStructureCreatesOnlyLibraryRootsBeforeAnyCoreIsInstalled() throws Exception {
         File storageRoot = temporaryFolder.newFolder("shared");
         File oagin = OAginStorageLayout.ensureStructure(storageRoot);
 
@@ -25,9 +25,12 @@ public class OAginStorageLayoutTest {
         assertTrue(new File(oagin, ".nomedia").isFile());
         assertTrue(new File(oagin, "Games/.nomedia").isFile());
 
-        for (String relative : OAginStorageLayout.gameDirectories()) {
-            assertTrue("Missing Games/" + relative, new File(oagin, "Games/" + relative).isDirectory());
-        }
+        assertFalse("Core-created title folders must not exist before a matching Core is installed.",
+                new File(oagin, "Games/DOOM II").exists());
+        assertFalse(new File(oagin, "Games/Quake 4/q4base").exists());
+        assertFalse(new File(oagin, "Games/DOOM 3 BFG Edition/base").exists());
+        assertTrue("The path catalogue remains available to documentation and provisioning.",
+                OAginStorageLayout.gameDirectories().contains("Quake 4/q4base"));
     }
 
     @Test public void ensureStructureIsIdempotentAndPreservesExistingUserFiles() throws Exception {
@@ -35,7 +38,9 @@ public class OAginStorageLayoutTest {
         File oagin = OAginStorageLayout.ensureStructure(storageRoot);
         File readme = new File(oagin, "README.txt");
         Files.write(readme.toPath(), "user-edited".getBytes(StandardCharsets.UTF_8));
-        File gameFile = new File(oagin, "Games/DOOM II/doom2.wad");
+        File gameFolder = new File(oagin, "Games/DOOM II");
+        assertTrue(gameFolder.mkdirs());
+        File gameFile = new File(gameFolder, "doom2.wad");
         Files.write(gameFile.toPath(), new byte[]{1, 2, 3, 4});
 
         File again = OAginStorageLayout.ensureStructure(storageRoot);

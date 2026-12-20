@@ -239,6 +239,44 @@ public class GameCatalogTest {
         assertEquals(GameDetectionResult.Status.NOT_DETECTED, result(classic, "quake1-enhanced").status);
     }
 
+    @Test public void visibleLibraryStartsEmptyWithoutDetectedGameFiles() {
+        java.util.Map<String, Boolean> ready = new java.util.HashMap<>();
+        ready.put("gzdoom", true);
+        assertTrue(GameCatalog.visibleInstalledGames(java.util.Collections.emptyMap(), ready).isEmpty());
+    }
+
+    @Test public void detectedFilesRemainHiddenUntilACompatibleEngineCoreIsReady() {
+        java.util.Map<String, String> detected = new java.util.HashMap<>();
+        detected.put("quake4", "q4base/pak001.pk4");
+        java.util.Map<String, Boolean> notReady = new java.util.HashMap<>();
+        notReady.put("quake4", false);
+        assertTrue(GameCatalog.visibleInstalledGames(detected, notReady).isEmpty());
+
+        java.util.Map<String, Boolean> ready = new java.util.HashMap<>();
+        ready.put("quake4", true);
+        List<GameDefinition> visible = GameCatalog.visibleInstalledGames(detected, ready);
+        assertEquals(1, visible.size());
+        assertEquals("quake4", visible.get(0).id);
+    }
+
+    @Test public void multiEngineTitleAppearsWhenAnyCompatibleCoreIsReady() {
+        java.util.Map<String, String> detected = new java.util.HashMap<>();
+        detected.put("quake1", "Quake/id1/pak0.pak");
+        java.util.Map<String, Boolean> ready = new java.util.HashMap<>();
+        ready.put("fteqw", false);
+        ready.put("quakespasm", true);
+        assertEquals("quake1", GameCatalog.visibleInstalledGames(detected, ready).get(0).id);
+    }
+
+    @Test public void ambiguousOrUnsupportedSignaturesDoNotPopulateDetectedGameMap() {
+        List<StorageRepository.FileEntry> files = Arrays.asList(
+                new StorageRepository.FileEntry("pak0.pak", "rogue/pak0.pak", null, false));
+        Map<String, String> detected = GameCatalog.detect(files);
+        java.util.Map<String, Boolean> ready = new java.util.HashMap<>();
+        ready.put("fteqw", true);
+        assertTrue(GameCatalog.visibleInstalledGames(detected, ready).isEmpty());
+    }
+
     private static GameDetectionResult result(List<GameDetectionResult> results, String id) {
         for (GameDetectionResult result : results) if (result.game.id.equals(id)) return result;
         throw new AssertionError("Missing game result: " + id);

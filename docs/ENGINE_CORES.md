@@ -224,3 +224,11 @@ Quake II Enhanced uses engine ID `q2repro` and game ID `quake2-enhanced`; it is 
 The Q2REPRO publisher restores only the artifact from successful native build run `50375427361`; it does not call an NDK/native build. Before publishing, `scripts/verify_q2repro_core_release.py` validates the archive digest, strict USTAR member inventory, runtime manifest pins, all four library SHA-256 values, the single-file Enhanced data contract, and then invokes the ARM64/16 KB ELF verifier. The immutable prerelease tag is `oagin-engine-q2repro-50375427361`; Core Store discovery uses the public `Lacee5210/OAgin` repository and requires no GitHub credentials on the device.
 
 The Quake II Enhanced Core uses the adapter already packaged in the Q2REPRO-enabled OAgin APK source. The native four-library payload remains outside the APK. Installing this Core does not enable classic Yamagi support for the Enhanced PAK and does not change any other engine.
+
+## OAgin 0.5.85 — installed-game discovery and launch cache
+
+The visible Library is no longer the full static catalog. A game is shown only when its data signature is detected in the user library and at least one engine/Core listed for that game has a verified ready Android runtime. Installing a Core provisions its declared game-data folder(s), but empty folders never show a title card. No commercial content is downloaded or bundled.
+
+The shared game-library scan keeps its existing compressed metadata index. In addition, the app-private per-profile FileStager now stores a launch-payload cache for the normal engine adapters. The cache uses source URI, size/last-modified metadata and explicit scan revision to identify unchanged game files, and uses a transactional copy/swap on a cache miss. This avoids recopying large game archives on every Play action while preserving rollback and the existing adapter directory contracts.
+
+The Core native library loader continues to verify each library hash and call `System.load` once per Core/library within the app process. This is a process-scoped optimization: Android retains control of isolated process lifetime, so the app does not force native engine processes to remain resident in the background. Core installation remains independent from native build workflows; this app-only feature does not compile or replace any engine binary.

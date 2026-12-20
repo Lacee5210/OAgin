@@ -190,9 +190,10 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
             method.index("executor.execute(() ->"),
         )
         self.assertIn(
-            'clearStagingSubdirectory(this, session, "game-incoming")',
+            'FileStager.stageEntriesCached(this, stageEntries, session',
             method,
         )
+        self.assertNotIn("clearStagingSubdirectory", method)
 
     def test_bfg_resource_table_keys_follow_pinned_virtual_filesystem_semantics(self):
         inspector = self.read(

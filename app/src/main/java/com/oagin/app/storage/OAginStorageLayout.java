@@ -19,6 +19,8 @@ public final class OAginStorageLayout {
     public static final String LOG_FILE_NAME = "oagin.log";
     public static final String README_FILE_NAME = "README.txt";
 
+    // Known destination paths for documentation/tests only. CoreGameDirectoryProvisioner
+    // creates the matching subset after a verified Core install; ensureStructure never loops this list.
     private static final List<String> GAME_DIRECTORIES = Collections.unmodifiableList(Arrays.asList(
             "DOOM", "DOOM II", "Freedoom",
             "Final Doom/TNT - Evilution", "Final Doom/Plutonia",
@@ -38,7 +40,9 @@ public final class OAginStorageLayout {
             "========================\n\n" +
             "Copy game data that you are legally entitled to use into the matching folder below.\n" +
             "OAgin scans the Games folder automatically when shared-storage access is enabled.\n" +
-            "The application does not include commercial game assets.\n\n" +
+            "The application does not include commercial game assets.\n" +
+            "OAgin creates only the Games root at first. A matching verified Engine Core creates its own empty data folder(s).\n" +
+            "A folder remains hidden in the game library until actual game files are copied into it and detected.\n\n" +
             "Suggested layout:\n" +
             "  Games/DOOM/                         doom.wad\n" +
             "  Games/DOOM II/                      doom2.wad\n" +
@@ -105,7 +109,8 @@ public final class OAginStorageLayout {
 
         File games = ensureDirectory(root, GAMES_NAME, root);
         File logs = ensureDirectory(root, LOGS_NAME, root);
-        for (String relative : GAME_DIRECTORIES) ensureNestedDirectory(games, relative, root);
+        // Per-title folders are created only after the matching Engine Core is verified.
+        // Empty placeholders never count as installed games and are not materialized here.
 
         createMarkerIfMissing(new File(root, ".nomedia"));
         createMarkerIfMissing(new File(games, ".nomedia"));
