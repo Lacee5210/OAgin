@@ -1,5 +1,16 @@
-## IN PROGRESS — OAgin 0.5.84 universal Core launch progress and staging-cache UI
-- Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), the release workflow's then-selected Android JVM tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK prepared as `OAgin-v0.5.84-Android-ARM64-debug.apk`; SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Feature-branch release-publish steps were skipped by design, so no download URL exists yet. The code-bearing tree is the exact tested source; later branch commits update documentation only.
+## VERIFIED STABLE RELEASE — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+## Full Android JVM suite follow-up — PR #36
+
+- A separate pull-request run [#50650874254](https://github.com/Lacee5210/OAgin/actions/runs/50650874254) ran the complete 173-test Android JVM suite and exposed two stale test assumptions (171 passed, 2 failed).
+- `FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf`: the assertion expected literal backslash+n characters instead of the newline emitted by the manifest. The test now expects a real newline.
+- `OAginStorageLayoutTest.ensureStructureIsIdempotentAndPreservesExistingUserFiles`: the test attempted to write to a per-game folder without simulating Core-owned provisioning. It now confirms startup leaves per-game folders absent, then explicitly creates the test folder before checking user-file preservation.
+- The package workflow now runs the full `:app:testDebugUnitTest` suite without targeted `--tests` filters.
+- The Python workflow's PR path filter includes `app/src/**` and `app/build.gradle`.
+- The first complete Python rerun found a stale source-contract assertion that required the removed targeted JVM filter. The contract now asserts the full JVM test task is present and the targeted filters are absent.
+- Latest PR validation [#50652610531](https://github.com/Lacee5210/OAgin/actions/runs/50652610531) passed: 528 Python tests (2 skipped), Android JVM unit tests/Java compilation, and shell syntax checks. No application source or engine Core binaries were changed by this follow-up.
+
+- Stable Latest release is published: [v0.5.84](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.84), main-branch package workflow [#50650996039](https://github.com/Lacee5210/OAgin/actions/runs/50650996039) completed successfully. APK: `OAgin-v0.5.84-Android-ARM64-debug.apk` (211,965,784 bytes), SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Both APK and SHA-256 sidecar are uploaded; release is non-draft, non-prerelease and Latest.
+- Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), Android JVM unit tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK prepared as `OAgin-v0.5.84-Android-ARM64-debug.apk`; SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Feature-branch release-publish steps were skipped by design, so no download URL exists yet. The code-bearing tree is the exact tested source; later branch commits update documentation only.
 - Stable baseline: OAgin `v0.5.83` is now the GitHub Latest release, published by package-only workflow [#50631637684](https://github.com/Lacee5210/OAgin/actions/runs/50631637684). It passed 523 Python regression tests (2 skipped), Gradle assembly, Core Host SDK ABI v1, the complete thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`; APK size 211,959,632 bytes. No native engine was rebuilt for the stable packaging run.
 
 - Branch: feature/universal-core-launch-progress; application version 0.5.84 / versionCode 92.
@@ -8,7 +19,7 @@
 - The 14 existing stageEntriesCached() call sites remain in place and now feed the progress listener. OpenJK and Outlast retain their engine-specific safe reuse/import contracts, with progress callbacks on their import path. No engine-specific native source or binaries are changed.
 - Added regression coverage for all launchable routes, copy-progress listener wiring, the generic plugin path and the deliberately non-launchable catalogue descriptors.
 - Native engine builds are explicitly out of scope. The Android package workflow is configured in package-only mode to restore and verify the previously successful ARM64 engine artifacts.
-- Package build and CI validation are complete (see the successful workflow record above). A release-publication run on main is still required. Physical-device cache-hit/cache-miss, loading-screen and actual game-start smoke tests remain outstanding.
+- Package build and CI validation are complete (see the successful workflow record above). The main-branch stable publication workflow is complete and v0.5.84 is Latest. Physical-device cache-hit/cache-miss, loading-screen and actual game-start smoke tests remain outstanding.
 
 ---
 
@@ -886,11 +897,3 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The same log confirms DOOM 3 BFG Core #50529736283 installed successfully at 20:51:20. Two launches at 20:53:19 and 20:55:39 were rejected with the explicit message that the new Core must be activated after restarting OAgin. Both attempts still pointed to cached Core #50504228365 and do not test the new build.
 - Updated .oagin-engine-artifact-runs.json to doom3bfg=50529736283. The build marker selects engine=package, so the next CI run restores the already-built Core archives and packages the app without rebuilding FTEQW, BFG or other motors.
 - OAgin app package version is 0.5.82 / versionCode 90. Device confirmation remains pending until this APK is installed, OAgin is fully stopped/restarted after Core installation, Quake renders upright, and BFG reaches its title/menu.
-
-## Full Android JVM suite follow-up — PR #35 (2026-12-20)
-
-- A separate pull-request run [#50650874254](https://github.com/Lacee5210/OAgin/actions/runs/50650874254) ran the complete 173-test Android JVM suite and exposed two stale test assumptions (171 passed, 2 failed).
-- `FteqwLaunchPlanTest.mapsQuakeEnhancedToRereleaseBasedirAndRequiresQuakeExKpf`: the assertion expected the literal backslash+n characters (`\\n`) rather than the newline written by the FTEQW manifest. Corrected the expected Java string to use a real newline escape (`\n`).
-- `OAginStorageLayoutTest.ensureStructureIsIdempotentAndPreservesExistingUserFiles`: the test wrote into `Games/DOOM II` without creating it, even though per-game folders are intentionally provisioned only when the matching Core is installed. Updated the test to assert startup does not create that folder and to create it explicitly before testing user-file preservation.
-- Updated the main package workflow to run the complete `:app:testDebugUnitTest` suite instead of a hand-selected subset, so the final release build cannot hide unrelated JVM regressions.
-- Fix branch: `fix/oagin-0.5.84-jvm-regressions`. Full Python/JVM regression rerun and final main-branch package/publication are pending.
