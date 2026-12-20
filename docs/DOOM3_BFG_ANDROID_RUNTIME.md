@@ -395,6 +395,7 @@ The corrected native BFG build [workflow #50660928840](https://github.com/Lacee5
 Published immutable Core: [oagin-engine-doom3bfg-50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive SHA-256: `2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The artifact map now selects this BFG run; Quake 4, GZDoom and every other native Core remain pinned to their previous successful runs.
 
 At the time of publication, the Core still required physical-device validation. The user subsequently confirmed successful DOOM 3 BFG operation on 2026-12-20; see the final device-status entry below.
+
 ## 2026-12-20 — DOOM 3 BFG confirmed working on device
 
 **Current device status: WORKING — confirmed by the user.** On 2026-12-20 the user reported that DOOM 3 BFG Edition now works in OAgin. This resolves the device-validation gap that was still open immediately after the successful isolated Core publication. The confirmed runtime is the immutable [DOOM 3 BFG Core #50660928840](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840), not the earlier builds that exhibited JNI/SDL startup failures.
