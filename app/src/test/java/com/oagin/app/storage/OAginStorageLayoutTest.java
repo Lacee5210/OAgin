@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 public class OAginStorageLayoutTest {
     @Rule public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
-    @Test public void ensureStructureCreatesGameFoldersAndPublicLog() throws Exception {
+    @Test public void ensureStructureCreatesLibraryRootsWithoutPreinstallGameFolders() throws Exception {
         File storageRoot = temporaryFolder.newFolder("shared");
         File oagin = OAginStorageLayout.ensureStructure(storageRoot);
 
@@ -24,6 +24,8 @@ public class OAginStorageLayoutTest {
         assertTrue(new File(oagin, "README.txt").isFile());
         assertTrue(new File(oagin, ".nomedia").isFile());
         assertTrue(new File(oagin, "Games/.nomedia").isFile());
+        assertFalse("Per-game folders are provisioned only after Core installation.",
+                new File(oagin, "Games/DOOM II").exists());
 
         for (String relative : OAginStorageLayout.gameDirectories()) {
             assertTrue("Missing Games/" + relative, new File(oagin, "Games/" + relative).isDirectory());
@@ -35,7 +37,10 @@ public class OAginStorageLayoutTest {
         File oagin = OAginStorageLayout.ensureStructure(storageRoot);
         File readme = new File(oagin, "README.txt");
         Files.write(readme.toPath(), "user-edited".getBytes(StandardCharsets.UTF_8));
-        File gameFile = new File(oagin, "Games/DOOM II/doom2.wad");
+        // Simulate the per-game directory that the matching Core installer provisions.
+        File gameDirectory = new File(oagin, "Games/DOOM II");
+        assertTrue(gameDirectory.mkdirs());
+        File gameFile = new File(gameDirectory, "doom2.wad");
         Files.write(gameFile.toPath(), new byte[]{1, 2, 3, 4});
 
         File again = OAginStorageLayout.ensureStructure(storageRoot);
