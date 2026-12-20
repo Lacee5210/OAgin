@@ -13,6 +13,7 @@ PCRECOMP_BASE="35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7"
 DXVK_COMMIT="c8dc91fabd00cac11d697ccf07426e798393cd40"
 PC_EXE_SHA256="80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
 NDK_VERSION="28.2.13676358"
+GHIDRA_REPORT_SHA256="$(printenv OAGIN_NFSMW_GHIDRA_REPORT_SHA256 || true)"
 SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
 NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$(printenv ANDROID_NDK_ROOT || true)"
 [[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
@@ -33,6 +34,7 @@ PATCH_MARKER="$PCRECOMP/.oagin-pcrecomp-patches-0001-0014"
 fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -d "$SDK" ]] || fail "Android SDK is missing. Set ANDROID_SDK_ROOT."
 [[ -f "$NDK/source.properties" ]] || fail "Android NDK r28c is missing: $NDK"
+[[ "$GHIDRA_REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]] || fail "Ghidra analysis summary SHA-256 is missing; run scripts/analyze_nfsmw_pc_with_ghidra.sh before the PC native build."
 source "$ROOT/scripts/android_ndk_host.sh"
 oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
 READELF="$OAGIN_NDK_READELF"
@@ -127,7 +129,7 @@ find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item
 done
 
 CODEGEN_STAMP="$WORK/codegen-inputs.json"
-python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$SERVER_DLL" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" <<'PY'
+python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$SERVER_DLL" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
 import hashlib, json, pathlib, sys
 target = pathlib.Path(sys.argv[1])
 def digest(path):
@@ -144,6 +146,7 @@ data = {
     "pcrecompBase": sys.argv[6],
     "pcSourceCommit": sys.argv[7],
     "nfsu2SourceCommit": sys.argv[8],
+    "ghidraAnalysisSummarySha256": sys.argv[9],
 }
 target.write_text(json.dumps(data, sort_keys=True) + "\n", encoding="utf-8")
 PY
@@ -198,9 +201,32 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "pcrecomp.base.commit=$PCRECOMP_BASE" \
   --input "nfsu2.source.commit=$NFSU2_COMMIT" \
   --input "dxvk.source.commit=$DXVK_COMMIT" \
+  --input "ghidra.analysis.summary.sha256=$GHIDRA_REPORT_SHA256" \
   --readelf "$READELF"
 
-echo "PASS: PC NFS Most Wanted ARM64 native libraries built separately."
+# Keep the game-derived ARM64 bundle private to the self-hosted runner.
+# It is not uploaded to Actions artifacts or published to the public Core Store.
+PRIVATE_BUNDLE_ROOT="$CACHE/private-bundle"
+PRIVATE_ARCHIVE="$CACHE/OAgin-ARM64-nfsmw-pc-private.tar.gz"
+rm -rf "$PRIVATE_BUNDLE_ROOT"
+mkdir -p "$PRIVATE_BUNDLE_ROOT/payload"
+cp "$LIBS"/*.so "$PRIVATE_BUNDLE_ROOT/payload/"
+cp "$MANIFEST" "$PRIVATE_BUNDLE_ROOT/oagin-nfsmw-pc-arm64.json"
+cat > "$PRIVATE_BUNDLE_ROOT/README.txt" <<'EOF'
+OAgin private Need for Speed: Most Wanted (2005) PC ARM64 native bundle.
+Derived from owner-supplied game executables and private AEMS sound banks.
+Do not upload to public GitHub Releases, Actions artifacts, or commit to source control.
+This is a native build result only; it is not yet a playable OAgin Core.
+An OAgin Android NativeActivity/JNI, game-data staging and input host is still required.
+EOF
+tar --sort=name --owner=0 --group=0 --numeric-owner \
+  -czf "$PRIVATE_ARCHIVE" -C "$PRIVATE_BUNDLE_ROOT" .
+PRIVATE_ARCHIVE_SHA256="$(sha256sum "$PRIVATE_ARCHIVE" | awk '{print $1}')"
+printf '%s  %s\n' "$PRIVATE_ARCHIVE_SHA256" "$(basename "$PRIVATE_ARCHIVE")" > "$PRIVATE_ARCHIVE.sha256"
+
+echo "PASS: PC NFS Most Wanted ARM64 native libraries built and verified privately."
 echo "PRIVATE_OUTPUT_DIR=$LIBS"
 echo "PRIVATE_MANIFEST=$MANIFEST"
+echo "PRIVATE_BUNDLE=$PRIVATE_ARCHIVE"
+echo "PRIVATE_BUNDLE_SHA256=$PRIVATE_ARCHIVE_SHA256"
 sha256sum "$LIBS"/*.so
