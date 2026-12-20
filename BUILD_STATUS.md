@@ -1,3 +1,11 @@
+## IN PROGRESS — OAgin 0.5.85 runtime-status regression contract (2026-12-20)
+
+- The previous app-branch Python run #50605991335 used commit 110d0d1, before the final runtime label fix. It reported two failures because the test simultaneously required both old semicolon labels and the new cyberpunk middot labels.
+- Current MainActivity uses the new middot labels for catalogue-only runtime and first-device-launch statuses. Updated the legacy test to assert the current user-visible contract only and added a dedicated UI-status test. The installed-game visibility, Core-readiness and supported-game-mode requirements are unchanged.
+- This change is test/documentation only; no native engine source, binary or build matrix is modified.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.85 runtime-status label contract correction (2026-12-20)
 
 - The latest app-branch Python run #50605991335 passed the launch-cache, Core folder provisioning, supported-game-mode filtering and most UI checks. Two assertions failed only because three legacy runtime status labels had been changed from the established middot wording to semicolon wording.
