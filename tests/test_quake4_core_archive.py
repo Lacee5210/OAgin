@@ -115,6 +115,12 @@ class Quake4CoreArchiveTests(unittest.TestCase):
             sidecar = archive.with_name(archive.name + ".sha256")
             self.assertEqual(f"{digest(archive)}  {archive.name}\n", sidecar.read_text(encoding="ascii"))
 
+    def test_archive_path_validator_rejects_dot_and_empty_components(self):
+        for value in ("base/./escape", "base/../escape", "base//escape", "/absolute/path"):
+            with self.subTest(path=value):
+                with self.assertRaises(SystemExit):
+                    PACKAGER.safe_archive_path(value)
+
     def test_packager_rejects_symlinked_runtime_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
