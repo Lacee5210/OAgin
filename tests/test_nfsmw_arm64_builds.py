@@ -159,6 +159,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("ghidra.analysis.summary.sha256=", pc)
         self.assertIn("PRIVATE_ARCHIVE=", pc)
         self.assertIn("PRIVATE_BUNDLE_SHA256=", pc)
+        self.assertIn('verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"', pc)
+        self.assertIn('"$PRIVATE_LOG" 2>&1', workflow)
         self.assertIn('"publicRedistributionAllowed": False', verifier)
         self.assertIn('"androidDeviceSmokeTested": False', verifier)
         private_step = workflow.split(
