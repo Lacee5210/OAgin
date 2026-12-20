@@ -32,7 +32,7 @@ public class FteqwLaunchPlanTest {
         assertEquals("quake", plan.manifestGame);
         assertEquals("id1/pak0.pak", plan.primaryPackageRelativePath);
         assertEquals(Collections.singletonList("QuakeEX.kpf"), plan.additionalRootFiles);
-        assertTrue(plan.toManifest().contains("game quake\\n"));
+        assertTrue(plan.toManifest().contains("game quake\n"));
 
         File session = Files.createTempDirectory("fteqw-quake-enhanced").toFile();
         File incoming = new File(session, "game-incoming");
