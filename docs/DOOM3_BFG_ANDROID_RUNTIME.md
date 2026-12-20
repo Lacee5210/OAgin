@@ -371,3 +371,14 @@ Until all mandatory CI and device gates pass, OAgin must not display BFG as laun
 ## 2026-12-19 — Core #50529736283 activation note
 
 Isolated BFG-only workflow #50529736283 completed successfully and published oagin-engine-doom3bfg-50529736283. The supplied device log confirms the Core archive installed at 20:51:20. Two later launches before restarting the OAgin main process were correctly rejected because a newer Core was installed while the current process had already loaded Core #50504228365. These launches do not validate the current Core. Fully stop/restart OAgin after the Core update before the next BFG launch. No second native BFG build is selected.
+
+## 2026-12-20 — BFG SDL JNI initializer return-type correction
+
+The latest supplied device log for Core #50529736283 reaches the Q3E SDL boundary: all 394 staged game files and `_common.resources` validate, the BFG Core loads, JNI callbacks register, Q3E PreInit and Surface setup complete, early native output redirection succeeds, and `GetIDTechAPI` returns a valid interface. The isolated process then exits with SIGABRT/status 6 between `SDL_INIT_BEGIN` and `SDL_INIT_COMPLETE`, immediately after `SDL2 API found!`.
+
+Source inspection of pinned upstream Q3E commit `413a7b318078286ce5c4f2c4c1923491586999c1` located a JNI return-type mismatch in `Q3E_InitSDL()`: Java declares `Q3ESDL.InitSDL()` as `()V`, while the native bridge invokes it through `CallStaticObjectMethod`. The OAgin BFG preparation now changes that invocation to `CallStaticVoidMethod`, adds JNI class/method/exception checks and phase markers, verifies required SDL interface callbacks, and propagates SDL setup failure back through `Q3EJNI.init` rather than continuing with a partial bridge.
+
+The change affects only the BFG native source preparation and its isolated ARM64 build. Run the per-engine workflow with `engine=doom3bfg`; do not rebuild any other Core. The missing `libxunwind.so` entry in the same log is recorded as a backtrace limitation, not an established cause of the SDL abort.
+
+The replacement Core still requires a real HONOR CRT-NX1 test after installation and a full OAgin process restart. CI success proves build/package integrity only; leave device/gameplay readiness false until the title screen, GLES, audio, input and lifecycle tests pass.
+
