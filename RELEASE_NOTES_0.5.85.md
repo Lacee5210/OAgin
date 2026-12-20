@@ -16,7 +16,6 @@
 - Version code: 93
 
 ## Validation
-- Python source-contract checks: pending.
-- Full Android JVM tests and Java compilation: pending.
-- ARM64 package verification: pending.
-- Physical-device appearance, density and contrast review: pending.
+- PR workflow [#50655382432](https://github.com/Lacee5210/OAgin/actions/runs/50655382432) passed 533 Python tests (2 skipped), the complete Android JVM unit-test suite and Java compilation (`BUILD SUCCESSFUL`).
+- Main-branch ARM64 APK packaging, all thirteen native Core manifests/SHA-256 inventories, Core Host SDK ABI v1 and 16 KB alignment verification/publication remain pending.
+- Physical-device appearance, density and contrast review remains pending.
