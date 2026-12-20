@@ -339,3 +339,22 @@ The BFG catalogue entry must remain fail-closed until the native artifact, Java/
 - The new device log records ENGINE_CORE_INSTALL_COMPLETE for build 50529736283 at 20:51:20. The next launches at 20:53:19 and 20:55:39 were rejected by Doom3BfgCoreLoader with: A newer DOOM 3 BFG Core is installed. Restart OAgin to activate it.
 - These attempts still referenced the cached older Core #50504228365 because OAgin's main process had not been restarted after installation. They are not a device test of Core #50529736283. The app-only artifact manifest now points doom3bfg to run #50529736283.
 - No further BFG native build is needed for the 0.5.82 package. Restart OAgin after installing the app/Core, then retest title/menu, renderer, audio, input and pause/resume.
+
+## 2026-12-20 — SDL Java initializer JNI return-type correction
+
+The supplied HONOR CRT-NX1 / Android 15 log for installed BFG Core #50529736283 confirms that the game-data stage (394 files), BFG Core verification/loading, JNI callback registration, Q3E PreInit, render Surface, early stdout/stderr redirection and `GetIDTechAPI` interface validation all complete. The native process exits with `SIGABRT` / status 6 after `OAGIN_BFG_INIT_PHASE=SDL_INIT_BEGIN` and the SDL log line `SDL2 API found!`; `SDL_INIT_COMPLETE` is never reached.
+
+The pinned Q3E source at commit `413a7b318078286ce5c4f2c4c1923491586999c1` was traced through `q3esdl2.c::Q3E_InitSDL()`. The Java method `Q3ESDL.InitSDL()` has JNI signature `()V`, but upstream invoked it using `CallStaticObjectMethod`, which is the wrong JNI return-type entry point. This is a concrete JNI contract defect at the exact failing initialization boundary and is the leading explanation for the Android abort. The same function previously had no checks for a missing Java class/method or a pending Java exception.
+
+The BFG-only source-preparation patch now:
+
+- invokes `Q3ESDL.InitSDL()` with `CallStaticVoidMethod`, matching its `()V` signature;
+- validates the Java class, method ID and pending-exception state before/after the call, logging and returning an error instead of continuing with an invalid SDL bridge;
+- validates the required SDL Android interface callbacks and reports distinct API-table, native-JNI and Java-bridge milestones;
+- changes `Q3E_InitSDL` to return a status and makes `Q3EJNI.init` fail cleanly if SDL setup fails;
+- extends the source verifier and `tests/test_doom3bfg_build.py` so the incorrect object-return call cannot regress.
+
+The new immutable native bundle must be produced by the isolated workflow with `engine=doom3bfg` and NDK `28.2.13676358`. **No Quake 4, GZDoom or other Core is selected or rebuilt.** The current #50529736283 Core remains immutable and is not modified in place. The missing `libxunwind.so` message explains why the native backtrace is unavailable; because execution proceeds past backtrace setup and reaches SDL initialization, it is not treated as the proven SIGABRT cause.
+
+This source/CI correction is not physical-device confirmation. Keep `androidDeviceSmokeTested=false` until the replacement Core is installed, OAgin is fully restarted, and BFG reaches the title/menu with GLES rendering, audio, touch/controller input and pause/resume verified.
+
