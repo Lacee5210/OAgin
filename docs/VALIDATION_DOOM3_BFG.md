@@ -372,3 +372,12 @@ This source/CI correction is not physical-device confirmation. Keep `androidDevi
 - No native engine compiler ran and no replacement Core Release was created. The previous BFG Core, Quake 4, GZDoom and every other engine artifact remain unchanged.
 - Corrected the BFG-only patch anchor to include the pinned comment and whitespace-only source line, and extended `test_q3e_sdl_init_uses_matching_void_jni_dispatch_and_reports_failures` to guard the anchor. The next retry still selects only `doom3bfg` with NDK `28.2.13676358`.
 
+## 2026-12-20 — corrected SDL JNI Core built and published
+
+- The isolated BFG-only workflow [#50660928840](https://github.com/Lacee5210/OAgin/actions/runs/50660928840) completed successfully on the self-hosted ARM64 build pipeline. The selected engine matrix contained only `doom3bfg`; NDK `28.2.13676358`, ABI `arm64-v8a`.
+- The build-before-compile project regression gate passed. Pinned upstream source preparation and the BFG source verifier passed, including the corrected `Q3ESDL.InitSDL()V` JNI dispatch using `CallStaticVoidMethod`, JNI exception checks and explicit SDL initialization status propagation.
+- Ninja completed all **1101/1101** native build steps. The native verifier accepted all three BFG ARM64 shared libraries and confirmed ELF64/AArch64, dependency closure, required defined dynamic symbols and **16 KB PT_LOAD alignment**.
+- The strict release archive and SHA-256 sidecar were verified and published as the immutable Core [`oagin-engine-doom3bfg-50660928840`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50660928840). Archive: `OAgin-ARM64-doom3bfg-50660928840.tar.gz`, 34,347,007 bytes; GitHub asset digest: `sha256:2c0588b0ad2e552a0fdfa44e420f18881d857c0f156253e78408719fa3c69229`. The matching `.sha256` sidecar is included in the Release.
+- `.oagin-engine-artifact-runs.json` now pins `doom3bfg=50660928840`; all other engine run IDs were preserved. No other native engine was rebuilt. The merged APK was not rebuilt in this isolated workflow, and no APK publication is claimed.
+- **Physical-device validation remains pending.** Install/update the newest DOOM 3 BFG Core from OAgin's CORES tab, fully stop and restart OAgin so its isolated process loads the new immutable Core, then test launch/title menu, GLES renderer, audio, input and pause/resume. Keep `androidDeviceSmokeTested=false` until the device run is confirmed.
+
