@@ -132,9 +132,8 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("SOUND/", restore)
         self.assertIn("commercialGameDataBundledInBuild", restore)
         self.assertNotIn("upload-artifact", restore)
-        self.assertNotIn("softprops/action-gh-release", workflow.split(
-            "name: Publish private NFS ARM64 output", 1
-        )[0])
+        self.assertIn("intentionally not uploaded to public Releases", private_step)
+        self.assertIn('if: success() && matrix.id != \'nfsmw-xbox\' && matrix.id != \'nfsmw-pc\'', workflow)
         self.assertIn("analyzeHeadless", ghidra)
         self.assertIn("-analysisTimeoutPerFile 1800", ghidra)
         self.assertIn("oagin-private-engine-cache/nfsmw-pc/ghidra", ghidra)
