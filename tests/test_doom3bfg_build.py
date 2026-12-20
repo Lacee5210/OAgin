@@ -101,7 +101,12 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             "#define INIT_SDL() 0",
         ):
             self.assertIn(marker, prepare)
-        self.assertNotIn("CallStaticObjectMethod(env, Q3ESDL, InitSDL)", prepare)
+        # The old upstream call is retained only as the exact patch anchor;
+        # the source verifier rejects it if it survives into the prepared checkout.
+        self.assertEqual(
+            prepare.count("(*env)->CallStaticObjectMethod(env, Q3ESDL, InitSDL);"),
+            1,
+        )
         self.assertIn(
             "CallStaticVoidMethod for its ()V signature",
             verifier,
