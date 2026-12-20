@@ -4660,12 +4660,12 @@ public class MainActivity extends Activity {
         RuntimeUiStatus runtimeUiStatus = engine == null ? null : cachedRuntimeStatus(engine);
         boolean runtimeAvailable = engineSupportsGame && runtimeUiStatus != null && runtimeUiStatus.ready;
         String runtimeLabel = !engineSupportsGame
-                ? "Catalogued only · this game mode has no integrated Android launch target"
+                ? "Catalogued only; this game mode has no integrated Android launch target"
                 : (runtimeUiStatus == null ? "Checking Android runtime in the background…"
-                : (runtimeAvailable ? "Native package verified · first device launch test not yet confirmed"
+                : (runtimeAvailable ? "Native package verified; device launch is not yet confirmed"
                 : (engine == null ? "Engine registration is missing"
                 : (engine instanceof EngineDescriptor
-                ? "Catalogued only · Android runtime not integrated"
+                ? "Catalogued only; Android runtime is not integrated"
                 : "Runtime not ready; " + runtimeUiStatus.summary))));
         String engineName = engine == null ? game.engineId : engine.displayName();
         final EngineAdapter diagnosticEngine = engine;

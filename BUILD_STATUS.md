@@ -1,3 +1,12 @@
+## IN PROGRESS — OAgin 0.5.85 regression follow-up (2026-12-20)
+
+- Python regression run [#50605412274](https://github.com/Lacee5210/OAgin/actions/runs/50605412274) executed 526 tests; 525 passed and one legacy assertion failed because the cyberpunk UI changed the punctuation in the existing runtime-status label. Restored the established status wording without reverting the visual refresh.
+- The same run confirmed that the previous four failures from #50604083203 are resolved: BFG launch staging now uses the common cache, Outlast's private SAF import is cache-backed while its selected Linux installation remains validated read-only, OpenJK's launcher version header follows the new visual system, and unsupported game modes remain hidden.
+- The current visibleLibraryGames() path requires detected game data, a ready runtime and EngineAdapter.supportsGame(game.id). Game details select the same ready/supported adapter, preventing a catalog title from being routed to an incompatible primary engine.
+- Android JVM/Java/Kotlin checks have not yet run because the preceding Python gate stopped on that single legacy assertion. APK-only packaging and device validation remain pending; no native engine build was selected.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.85 installed-game catalog, universal launch cache and cyberpunk UI (2026-12-20)
 
 - App-only feature branch: `feature/oagin-runtime-library-cache-cyberpunk-2026-12-20`, based on the PR #31 source head. Target app version is `0.5.85` / versionCode `93`.
