@@ -1,3 +1,13 @@
+## BLOCKED — OAgin 0.5.83 package compile failure (2026-12-20)
+
+- Package-only workflow [#50610617223](https://github.com/Lacee5210/OAgin/actions/runs/50610617223) restored the previously verified native runtime artifacts and passed the complete thirteen-engine ARM64 inventory, SHA-256 attestation and pinned GZDoom asset checks. No native engine was rebuilt.
+- The clean-source Python regression gate completed successfully with 523 tests.
+- APK assembly stopped at Gradle task `:app:compileDebugJavaWithJavac`: `app/src/main/java/com/oagin/app/storage/FileStager.java:333` uses `FileInputStream`, but the class was missing its `java.io.FileInputStream` import. The two compiler diagnostics refer to the unresolved class and constructor.
+- The Core Host SDK example, APK/native-library/16 KB verification and all release publication steps were skipped because compilation failed. No 0.5.83 APK was produced; stable Latest remains 0.5.82.
+- Fix: add the missing Java import, record this failure and correction in the validation log, then rerun the package-only workflow using the same verified engine artifacts. Do not rebuild any engine Core.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.83 universal launch-stage cache and catalog/UI update
 
 - Application version is 0.5.83 / versionCode 91. This branch builds from the previously published ARM64 Core artifacts; no native engine Core source or binary is changed.
