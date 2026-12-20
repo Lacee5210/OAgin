@@ -1,4 +1,5 @@
-## IN PROGRESS — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+## VERIFIED STABLE RELEASE — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+- Stable Latest release is published: [v0.5.84](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.84), main-branch package workflow [#50650996039](https://github.com/Lacee5210/OAgin/actions/runs/50650996039) completed successfully. APK: `OAgin-v0.5.84-Android-ARM64-debug.apk` (211,965,784 bytes), SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Both APK and SHA-256 sidecar are uploaded; release is non-draft, non-prerelease and Latest.
 - Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), Android JVM unit tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK prepared as `OAgin-v0.5.84-Android-ARM64-debug.apk`; SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Feature-branch release-publish steps were skipped by design, so no download URL exists yet. The code-bearing tree is the exact tested source; later branch commits update documentation only.
 - Stable baseline: OAgin `v0.5.83` is now the GitHub Latest release, published by package-only workflow [#50631637684](https://github.com/Lacee5210/OAgin/actions/runs/50631637684). It passed 523 Python regression tests (2 skipped), Gradle assembly, Core Host SDK ABI v1, the complete thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`; APK size 211,959,632 bytes. No native engine was rebuilt for the stable packaging run.
 
@@ -8,7 +9,7 @@
 - The 14 existing stageEntriesCached() call sites remain in place and now feed the progress listener. OpenJK and Outlast retain their engine-specific safe reuse/import contracts, with progress callbacks on their import path. No engine-specific native source or binaries are changed.
 - Added regression coverage for all launchable routes, copy-progress listener wiring, the generic plugin path and the deliberately non-launchable catalogue descriptors.
 - Native engine builds are explicitly out of scope. The Android package workflow is configured in package-only mode to restore and verify the previously successful ARM64 engine artifacts.
-- Package build and CI validation are complete (see the successful workflow record above). A release-publication run on main is still required. Physical-device cache-hit/cache-miss, loading-screen and actual game-start smoke tests remain outstanding.
+- Package build and CI validation are complete (see the successful workflow record above). The main-branch stable publication workflow is complete and v0.5.84 is Latest. Physical-device cache-hit/cache-miss, loading-screen and actual game-start smoke tests remain outstanding.
 
 ---
 
