@@ -351,7 +351,6 @@ jobs:
           ENGINE_ID: ${{ matrix.id }}
           OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
           OAGIN_NFSMW_PC_SPEED_EXE: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo/Speed.exe
-          OAGIN_NFSMW_PC_SERVER_DLL: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo/server.dll
           OAGIN_NFSMW_PC_D3DX_DLL: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo/d3dx9_26.dll
         run: |
           set -euo pipefail
