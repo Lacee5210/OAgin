@@ -14,3 +14,6 @@
 ## Compatibility
 - Application-only update: versionCode 92 / versionName 0.5.84.
 - Reuses the existing verified thirteen-engine ARM64 artifact matrix. No native engine was rebuilt for this update.
+
+## CI verification
+The package-only workflow completed successfully. It passed 528 Python tests (2 skipped), Android app JVM unit tests, the Core Host SDK ABI v1 example, the complete thirteen-engine ARM64 provenance/native-hash checks and all APK/native 16 KB alignment checks. The APK was prepared with SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Feature-branch publication was skipped by design; stable download publication is pending the main-branch workflow. Physical-device launch testing remains necessary.
