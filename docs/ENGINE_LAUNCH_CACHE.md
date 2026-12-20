@@ -29,3 +29,21 @@ OAgin does not keep native game processes alive in the background merely to simu
 ## Diagnostics
 
 The app log records `FILE_STAGING_CACHE_HIT`, `FILE_STAGING_CACHE_MISS`, `FILE_STAGING_CACHE_BYPASS`, `FILE_STAGING_CACHE_SAVED` and cache save/invalidation failures.
+
+
+## Every-Core launch preparation screen
+
+All sixteen launchable routes now use one OAgin-owned full-screen progress surface before starting an engine Activity:
+
+- Thirteen legacy engine adapters that use the shared stageEntriesCached() path: GZDoom, Chocolate Doom, uHexen2, Serious Sam, FTEQW, ioquake3, DOOM 3 BFG, dhewm3, QuakeSpasm, Quake 4, Yamagi, Q2REPRO and Xash3D.
+- OpenJK's validated base/ reuse/import path.
+- Outlast's complete-tree reuse/import path.
+- Every dynamically registered Core Host ABI v1 plugin through the generic Core Plugin launch path.
+
+The screen shows the game and engine name, an indeterminate activity indicator, and live copy details on cache misses (current relative file and cumulative bytes copied). The listener is throttled so UI updates do not compete with large-file copying. It is not a fabricated percentage: the staging API does not expose a stable total-byte denominator for all SAF providers.
+
+The overlay begins before asynchronous validation/staging and closes after the Java-side request to start the engine Activity returns or fails. Native renderer initialization, first-frame presentation and gameplay are engine/device-specific and are not represented as complete by this UI. Catalog-only descriptors with no Android launch adapter are intentionally not counted as launchable Cores.
+
+## Cache behavior and expected first-launch time
+
+A first launch or a cache miss still has to copy selected user data into the private runtime session when the engine requires filesystem paths. The loading screen makes that work visible and reports copy progress. Once the source identity and staged files validate, later launches skip the unchanged copy operation. OpenJK and Outlast use their existing validated reuse rules rather than the common cache manifest. If SAF metadata is insufficient or files have changed, the system safely performs the required import/stage again.

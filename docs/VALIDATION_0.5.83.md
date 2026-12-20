@@ -41,3 +41,14 @@
 - APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`.
 - Published candidate Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-launch-cache-50621612852. The APK and `.sha256` sidecar are attached. Candidate is prerelease/non-latest; stable publication still requires merging the PR and a successful main-branch stable packaging workflow.
 - CI success does not prove installation, native engine startup or gameplay on a physical Android device.
+
+## Stable Latest publication — workflow 50631637684 (2026-12-20)
+
+- Main-branch package workflow completed successfully. Regression suite: 523 tests, 2 skipped; all executed tests passed.
+- Gradle assembly: `BUILD SUCCESSFUL in 49s`.
+- Core Host SDK ABI v1 example built successfully; its AArch64 ELF PT_LOAD segments passed the 16 KB alignment gate.
+- Restored the existing independently built native artifacts; no native engine was rebuilt. The complete thirteen-engine manifest and native SHA-256 inventory, dependency closure, AArch64 ELF metadata and 16 KB checks passed.
+- APK ZIP alignment and extracted native library checks passed. The versioned APK asset is 211,959,632 bytes.
+- Published as stable GitHub Latest: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.83
+- APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`.
+- This CI result confirms build/package integrity, not physical-device installation, engine first-frame startup or gameplay.

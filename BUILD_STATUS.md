@@ -1,3 +1,17 @@
+## IN PROGRESS — OAgin 0.5.84 universal Core launch progress and staging-cache UI
+- Corrected package-only workflow [#50633674306](https://github.com/Lacee5210/OAgin/actions/runs/50633674306) completed successfully from code revision `122179cb15733af2c68a728050e1814fa2fafbab`: 528 Python tests (2 skipped), Android JVM unit tests, Gradle `BUILD SUCCESSFUL`, Core Host SDK ABI v1 example, thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK prepared as `OAgin-v0.5.84-Android-ARM64-debug.apk`; SHA-256 `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. Feature-branch release-publish steps were skipped by design, so no download URL exists yet. The code-bearing tree is the exact tested source; later branch commits update documentation only.
+- Stable baseline: OAgin `v0.5.83` is now the GitHub Latest release, published by package-only workflow [#50631637684](https://github.com/Lacee5210/OAgin/actions/runs/50631637684). It passed 523 Python regression tests (2 skipped), Gradle assembly, Core Host SDK ABI v1, the complete thirteen-engine ARM64 provenance/SHA-256 matrix and APK/native 16 KB alignment. APK SHA-256: `a87895101a046ab4ced9d7180d59274d9e9e056c3512860447e4182a3e4759d5`; APK size 211,959,632 bytes. No native engine was rebuilt for the stable packaging run.
+
+- Branch: feature/universal-core-launch-progress; application version 0.5.84 / versionCode 92.
+- All sixteen launchable routes in MainActivity now open the same full-screen OAgin loading surface before background staging/validation: thirteen common-cache legacy adapters, OpenJK's validated base-directory reuse, Outlast's complete-tree reuse and the generic ABI v1 Core plugin path.
+- The loading surface shows game/Core identity and a spinner. FileStager progress callbacks update the current relative path and cumulative bytes copied, throttled to avoid flooding the UI. The UI closes on Java-side Activity hand-off or launch failure; it does not claim that a native first frame/gameplay has completed.
+- The 14 existing stageEntriesCached() call sites remain in place and now feed the progress listener. OpenJK and Outlast retain their engine-specific safe reuse/import contracts, with progress callbacks on their import path. No engine-specific native source or binaries are changed.
+- Added regression coverage for all launchable routes, copy-progress listener wiring, the generic plugin path and the deliberately non-launchable catalogue descriptors.
+- Native engine builds are explicitly out of scope. The Android package workflow is configured in package-only mode to restore and verify the previously successful ARM64 engine artifacts.
+- Package build and CI validation are complete (see the successful workflow record above). A release-publication run on main is still required. Physical-device cache-hit/cache-miss, loading-screen and actual game-start smoke tests remain outstanding.
+
+---
+
 ## HISTORICAL BUILD FAILURE — OAgin 0.5.83 missing import (corrected 2026-12-20)
 
 - Package-only workflow [#50610617223](https://github.com/Lacee5210/OAgin/actions/runs/50610617223) restored the previously verified native runtime artifacts and passed the complete thirteen-engine ARM64 inventory, SHA-256 attestation and pinned GZDoom asset checks. No native engine was rebuilt.
