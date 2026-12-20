@@ -139,6 +139,16 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn('GHIDRA_ROOT="$CACHE_ROOT/nfsmw-pc/ghidra"', ghidra)
         self.assertIn("getFunctions(True)", exporter)
         self.assertIn("getCallingConventionName()", exporter)
+        archive_verifier = self.read("scripts/verify_nfsmw_private_arm64_archive.py")
+        verify_step = workflow.split(
+            "name: Verify private NFSMW PC bundle and checksum (no upload)", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("sha256sum --check", verify_step)
+        self.assertIn("verify_nfsmw_private_arm64_archive.py", verify_step)
+        self.assertIn("no upload was performed", verify_step)
+        self.assertIn("ghidra.analysis.summary.sha256", archive_verifier)
+        self.assertIn("EXPECTED_FILES", archive_verifier)
+        self.assertIn("publicRedistributionAllowed", archive_verifier)
 
     def test_pc_arm64_manifest_is_bound_to_ghidra_analysis_and_stays_private(self):
         pc = self.read("scripts/build_nfsmw_pc_android_arm64.sh")
