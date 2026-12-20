@@ -146,3 +146,14 @@ The 2026-12-19 HONOR CRT-NX1 log shows that the Activity asks Android for landsc
 The Activity now validates its private runtime path during onCreate() but does not load libftedroid.so or call native startup() there. Both surfaceChanged() and onResume() route through maybeStartNativeOnLandscapeSurface(). Native startup requires a valid Surface, width greater than height, and Configuration.ORIENTATION_LANDSCAPE. Once those conditions are met, the Activity loads FTEQW, starts the engine and attaches that same landscape Surface. Later surface/lifecycle changes retain the existing pause/detach/re-attach behavior. This prevents a transient portrait EGL setup.
 
 The upstream Activity hardener generates the same deferred-start contract, so a later import cannot restore eager initialization. The existing per-launch gl_screenangle 0 override and sys_orientation landscape config remain in place as separate safeguards. Verified Core #49090407738 is reused; no FTEQW native rebuild is required.
+
+
+## 0.5.84 — normalize preserved renderer settings at launch
+
+The 2026-12-20 OAgin 0.5.83-debug device log shows the FTEQW Activity already has a landscape Android configuration and a 2388x1080 native Surface, and native startup reports success. The remaining 90-degree rotation is therefore after the Android Activity/Surface orientation gate.
+
+The runtime installer preserves user-editable `fte.cfg` across app upgrades. A retained `gl_screenangle` or `sys_orientation` command can override the app's default landscape values after the launch manifest is prepared. The installer now normalizes the retained config on every launch: it removes active assignments for both CVars (including `set`, `seta`, `setu` and `sets` forms), preserves unrelated user settings, and appends `sys_orientation "landscape"` and `gl_screenangle 0` last. The write uses an app-private temporary file and an atomic replacement, with a diagnostic marker recording the number of removed overrides.
+
+This is an app-side configuration correction. Reuse verified FTEQW Core #49090407738 unchanged; do not rebuild `libftedroid.so` or any other engine for this fix. The regression test checks that normalization happens after user data/mod installation and before the FTE manifest is written. Physical-device retest is still required.
+
+The supplied attempt selected `gameId=quake1`, `selectedProfileGameId=quake1` and `autoEnhanced=false`; it is the classic Quake profile. Quake Enhanced/KEX must be imported separately with its original rerelease layout and `QuakeEX.kpf`.
