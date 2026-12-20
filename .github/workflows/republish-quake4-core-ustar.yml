@@ -8,6 +8,14 @@ on:
         type: string
         required: true
         default: "49219816681"
+  push:
+    branches:
+      - fix/quake4-core-ustar-archive-2026-12-20
+    paths:
+      - .github/workflows/republish-quake4-core-ustar.yml
+      - scripts/package_quake4_core.py
+      - scripts/download_engine_release_artifact.py
+      - tests/test_quake4_core_archive.py
 
 permissions:
   contents: write
@@ -34,7 +42,7 @@ jobs:
       - name: Validate source build ID and set up Python
         shell: bash
         env:
-          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id }}
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_BUILD_RUN_ID" =~ ^[0-9]{5,20}$ ]]
@@ -48,7 +56,7 @@ jobs:
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id }}
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
         run: |
           set -euo pipefail
           python3 scripts/download_engine_release_artifact.py quake4 "$SOURCE_BUILD_RUN_ID"
@@ -78,7 +86,7 @@ jobs:
           name: OAgin Quake 4 Core — strict USTAR (run ${{ github.run_id }})
           body: |
             Packaging-only replacement for the Quake 4 / openQ4 ARM64 Core.
-            Original native build run: ${{ github.event.inputs.source_build_run_id }}
+            Original native build run: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
             This Release reuses the already verified native libraries and runtime
             assets. No Quake 4 native engine or other engine was recompiled.
             Archive format: POSIX USTAR, regular files and directories only.
@@ -94,7 +102,7 @@ jobs:
         if: success()
         shell: bash
         env:
-          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id }}
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
         run: |
           {
             echo "## Quake 4 Core republished"
