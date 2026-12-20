@@ -1,3 +1,12 @@
+## IN PROGRESS — Retry isolated DOOM 3 BFG build after dynamic ARM64 matrix test correction (2026-12-20)
+
+- The strict USTAR Quake 4 Core Release [oagin-engine-quake4-50600816569](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-50600816569) is now published with both `OAgin-ARM64-quake4-50600816569.tar.gz` (769,997,631 bytes) and its `.sha256` sidecar. The successful Quake 4 native build was reused; no compiler was run by the republisher.
+- The BFG-only attempt [#50601334094](https://github.com/Lacee5210/OAgin/actions/runs/50601334094) passed engine selection but stopped before compilation: five legacy tests hard-coded 11/13 ARM64 matrix totals and a zero verified count. Quake 4 is now an actual verified row, so the audit correctly reports 1/12 non-strict and 1/13 strict.
+- Tests in the PR #31 branch now derive the verified/total summary from the actual PASS/PENDING engine rows. The build marker revision is bumped to 55 to trigger a clean BFG-only retry. The marker remains `engine=doom3bfg`; the isolated workflow selects only DOOM 3 BFG with `package=false`.
+- Ghidra headless audit remains a required post-build gate. FTEQW #49090407738, Quake 4 #49219816681 native output, and every other engine remain untouched by the BFG retry.
+
+---
+
 ## IN PROGRESS — ARM64 runtime matrix tests track verified engine count dynamically (2026-12-20)
 
 - Quake 4 strict USTAR Core republish [#50600816569](https://github.com/Lacee5210/OAgin/actions/runs/50600816569) completed successfully and published a new prerelease with both the TAR archive and SHA-256 sidecar. The existing verified Quake 4 native build was reused; no compiler ran.
