@@ -105,7 +105,6 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
 
     def test_extracts_only_the_four_required_input_categories(self):
         speed = b"verified Speed.exe test fixture"
-        server = b"verified server.dll test fixture"
         d3dx = fake_pe32_x86()
         try:
             with tempfile.TemporaryDirectory() as temp:
@@ -113,7 +112,6 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
                 archive_path = root / "owned-game.zip"
                 with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                     archive.writestr("Black Edition/speed.exe", speed)
-                    archive.writestr("Black Edition/server.dll", server)
                     archive.writestr("Black Edition/d3dx9_26.dll", d3dx)
                     archive.writestr("Black Edition/SOUND/FE/FEABK001.abk", b"sound bank one")
                     archive.writestr("Black Edition/SOUND/VO/VOABK001.abk", b"sound bank two")
@@ -122,14 +120,14 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
                 with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(archive_bytes)), \
                      patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(archive_bytes)), \
                      patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-                     patch.object(restore, "SERVER_DLL_SHA256", digest(server)):
+:
                     input_root = root / "private-game-inputs"
                     report = restore.extract_game_inputs(archive_path, input_root, "a" * 40)
 
                 self.assertEqual(report["soundBankCount"], 2)
                 self.assertFalse(report["commercialGameDataBundledInBuild"])
                 self.assertEqual((input_root / "Speed.exe").read_bytes(), speed)
-                self.assertEqual((input_root / "server.dll").read_bytes(), server)
+                self.assertFalse((input_root / "server.dll").exists())
                 self.assertEqual((input_root / "d3dx9_26.dll").read_bytes(), d3dx)
                 self.assertTrue((input_root / "SOUND/FE/FEABK001.abk").is_file())
                 self.assertTrue((input_root / "SOUND/VO/VOABK001.abk").is_file())
@@ -152,32 +150,28 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
 
     def test_extraction_does_not_accept_d3d9_as_a_d3dx9_26_substitute(self):
         speed = b"verified Speed.exe test fixture"
-        server = b"verified server.dll test fixture"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             archive_path = root / "missing-d3dx.zip"
             with zipfile.ZipFile(archive_path, "w") as archive:
                 archive.writestr("speed.exe", speed)
-                archive.writestr("server.dll", server)
                 archive.writestr("d3d9.dll", fake_pe32_x86())
                 archive.writestr("SOUND/ABK/one.abk", b"bank")
             data = archive_path.read_bytes()
             with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(data)), \
                  patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(data)), \
                  patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-                 patch.object(restore, "SERVER_DLL_SHA256", digest(server)):
+:
                 with self.assertRaisesRegex(restore.RestoreError, "d3dx9_26.dll"):
                     restore.extract_game_inputs(archive_path, root / "inputs", "c" * 40)
 
     def test_extraction_refuses_to_overwrite_unowned_private_input_directory(self):
         speed = b"verified Speed.exe test fixture"
-        server = b"verified server.dll test fixture"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             archive_path = root / "game.zip"
             with zipfile.ZipFile(archive_path, "w") as archive:
                 archive.writestr("speed.exe", speed)
-                archive.writestr("server.dll", server)
                 archive.writestr("d3dx9_26.dll", fake_pe32_x86())
                 archive.writestr("SOUND/one.abk", b"bank")
             data = archive_path.read_bytes()
@@ -187,7 +181,7 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
             with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(data)), \
                  patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(data)), \
                  patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-                 patch.object(restore, "SERVER_DLL_SHA256", digest(server)):
+:
                 with self.assertRaisesRegex(restore.RestoreError, "unowned files"):
                     restore.extract_game_inputs(archive_path, input_root, "d" * 40)
             self.assertEqual((input_root / "do-not-delete.txt").read_text(encoding="utf-8"), "preserve")
