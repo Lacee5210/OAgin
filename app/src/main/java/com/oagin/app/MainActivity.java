@@ -3869,7 +3869,8 @@ public class MainActivity extends Activity {
         }
 
         @Override public int getOpacity() {
-            return Color.alpha(fillColor) == 255 ? PixelFormat.OPAQUE : PixelFormat.TRANSLUCENT;
+            // The chamfered corners intentionally leave transparent pixels outside the polygon.
+            return PixelFormat.TRANSLUCENT;
         }
     }
 
