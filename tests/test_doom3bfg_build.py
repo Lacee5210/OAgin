@@ -112,6 +112,7 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
             verifier,
         )
         self.assertIn("CallStaticObjectMethod(env, Q3ESDL, InitSDL)", verifier)
+        self.assertIn("//Q3E_SDL_SetHint(SDL_HINT_EGL_Q3E_SPECIAL_CONFIG, \"1\");", prepare)
         self.assertIn("SDL initialization reports phase markers", verifier)
 
     def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
