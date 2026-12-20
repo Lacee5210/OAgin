@@ -364,15 +364,12 @@ jobs:
           compgen -G "$NATIVE_DIR/*.so" >/dev/null
           test -s "$ENGINE_MANIFEST"
           if [[ "$ENGINE_ID" == "quake4" ]]; then
-            # Keep the redistributable overlay, attribution, manifest and relocated SDL3 Java host with this one-engine artifact.
-            tar --sort=name --owner=0 --group=0 --numeric-owner \
-              -czf "$ARCHIVE" \
-              "$NATIVE_DIR" \
-              quake4-runtime/src/main/assets/baseoq4 \
-              quake4-runtime/src/main/assets/openq4-package-manifest.txt \
-              quake4-runtime/src/main/assets/openq4-package-version.txt \
-              quake4-runtime/src/main/assets/quake4 \
-              quake4-runtime/src/main/java/com/oagin/quake4/sdl
+            # The Android installer accepts plain USTAR regular-file/directory records only.
+            # Reuse the already verified native output; never rebuild another engine here.
+            python3 scripts/package_quake4_core.py \
+              --repo-root "$GITHUB_WORKSPACE" \
+              --build-number "$GITHUB_RUN_ID" \
+              --output-dir "$ARCHIVE_ROOT"
           elif [[ "$ENGINE_ID" == "outlast" ]]; then
             test -s outlast-core/licenses/OUTLAST-ANDROID-MIT-LICENSE.txt
             test -s outlast-core/licenses/SDL2-ZLIB-LICENSE.txt
@@ -389,7 +386,9 @@ jobs:
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
           fi
-          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          if [[ "$ENGINE_ID" != "quake4" ]]; then
+            sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          fi
           printf '%s\n' "$RUNNER_NAME" > "$ARCHIVE_ROOT/build-runner-name"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
           echo "Persisted native runtime on self-hosted runner $RUNNER_NAME at $ARCHIVE_ROOT; Actions artifact quota is not used."
@@ -436,7 +435,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import hashlib
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
           import os
           import tarfile
 
@@ -465,10 +464,18 @@ jobs:
               members = bundle.getmembers()
               if not members:
                   raise SystemExit("Native engine archive is empty.")
+              seen = set()
               for member in members:
-                  path = Path(member.name)
-                  if path.is_absolute() or ".." in path.parts:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or "\\" in member.name or any(part in ("", ".", "..") for part in path.parts):
                       raise SystemExit(f"Unsafe path inside native engine archive: {member.name}")
+                  if os.environ["ENGINE_ID"] == "quake4":
+                      normalized = member.name.rstrip("/")
+                      if normalized in seen:
+                          raise SystemExit(f"Duplicate path inside Quake 4 Core archive: {normalized}")
+                      seen.add(normalized)
+                      if member.pax_headers or not (member.isfile() or member.isdir()):
+                          raise SystemExit(f"Quake 4 Core is not strict USTAR: {member.name}")
           print(f"PASS: {name} and SHA-256 verified ({archive.stat().st_size} bytes).")
           PY
 

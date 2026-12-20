@@ -1,3 +1,36 @@
+## IN PROGRESS — Quake 4 USTAR republish checksum and regression-test corrections (2026-12-20)
+
+- The previous packaging-only runs 50564386913 and 50564394810 restored the original successful Quake 4 build 49219816681 and created a 769,997,631-byte strict USTAR archive with 52 entries. The native package creation and its seven focused tests passed.
+- Publication did not run because the workflow checked the .sha256 sidecar from the repository root even though the archive and sidecar were written under release-assets/; the sidecar correctly contains only the archive basename. The verification step now changes into release-assets/ before running sha256sum --check --strict.
+- The full Python regression run 50564513218 found one stale assertion that searched the entire multi-engine packaging step for the absence of tar --sort=name. That command is still correct for other engines. The assertion is now scoped to the Quake 4 conditional branch, which uses only package_quake4_core.py.
+- Added a focused workflow regression for checksum working-directory handling. This commit changes packaging workflow, tests and documentation only. It does not rebuild Quake 4 or any other native engine.
+- Acceptance remains pending until the fresh packaging workflow passes checksum verification and publishes both the .tar.gz archive and its .sha256 sidecar; Core Store installation and target-device launch remain separate checks.
+
+---
+
+## IN PROGRESS — Quake 4 duplicate-manifest USTAR repackaging (2026-12-20)
+
+- The original successful native build remains Quake 4 run `49219816681`; its public Release contains the original 769,058,152-byte archive and sidecar. No native recompilation is needed.
+- The earlier one-off repackaging job failed on the duplicate manifest link record. The existing artifact downloader now accepts only an exact same-path hardlink duplicate after the regular file was extracted; cross-path hardlinks and symlinks remain rejected. The complete regression run confirmed both the accepted self-link and rejected cross-path-link tests.
+- The dedicated `package_quake4_core.py` emits plain POSIX USTAR, independently verifies raw header types, validates native/runtime/SDL3 Java hashes, rejects all duplicate output paths and requires the provenance manifest exactly once.
+- The previous incomplete Release `oagin-engine-quake4-50556588031` has only a SHA-256 sidecar; it is not an installable Core and must not be activated.
+- The republish workflow now runs automatically when its dedicated repair branch is updated and defaults to restoring original build `49219816681`. It compiles no engine.
+- The complete Python regression run `50561807248` had one unrelated stale assertion in `test_quake4_engine_artifact_is_built_and_restored_separately`, which expected assets to be listed directly in the workflow YAML. The test was updated to check the dedicated packager instead; PR check `50564441938` is queued.
+- Packaging-only workflow runs `50564386913` and `50564394810` are waiting for the self-hosted runner. No replacement Release has been published yet. Final acceptance requires both `.tar.gz` and `.tar.gz.sha256` assets, matching SHA-256, strict USTAR inspection and a target-device Core installation/launch test.
+
+---
+
+## IN PROGRESS — Quake 4 Core strict USTAR repackaging (2026-12-20)
+
+- The HONOR device screenshot from OAgin 0.5.83-debug shows Quake 4 build `49219816681` downloaded at 733.4 MB, then rejected with `Core archive contains an unsupported TAR entry type`.
+- Source inspection confirms the APK extractor deliberately accepts only regular-file and directory TAR records and rejects PAX/GNU extension headers, links and device records. The original per-engine workflow used GNU `tar` defaults for the Quake 4 archive. The device message does not identify the exact raw header, so the repair targets the entire unsupported-format class rather than guessing one record.
+- Added a Quake 4-only packager that emits plain POSIX USTAR and independently checks the raw TAR type flags, unique safe paths, file/directory types, all seven native-library SHA-256 values, the complete runtime-asset hash inventory and relocated SDL3 Java-source digest.
+- The regular Quake 4 engine workflow now uses that packager after the one-engine build. Other engines retain their existing independent package/build paths.
+- Added a dedicated packaging-only republisher workflow that restores the existing Quake 4 Release from source native build `49219816681`, verifies its provenance, and publishes a new numeric Core Release. It does not invoke the Quake 4 compiler or rebuild any other engine.
+- Added focused regression tests and updated Core Store / Quake 4 runtime documentation. CI and the republish workflow must pass before the replacement Core is considered published; target-device installation and gameplay remain pending.
+
+---
+
 ## IN PROGRESS — OAgin 0.5.81 Quake landscape correction and BFG Q3E early-init fix
 
 - The latest device log and screenshot are from OAgin 0.5.80-debug / versionCode 88 on HONOR CRT-NX1, Android 15/API 35.

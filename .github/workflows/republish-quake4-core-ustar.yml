@@ -1,0 +1,117 @@
+name: OAgin Quake 4 Core — strict USTAR republish
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_build_run_id:
+        description: Original successful Quake 4 native build run to reuse
+        type: string
+        required: true
+        default: "49219816681"
+  push:
+    branches:
+      - fix/quake4-core-ustar-archive-2026-12-20
+    paths:
+      - .github/workflows/republish-quake4-core-ustar.yml
+      - scripts/package_quake4_core.py
+      - scripts/download_engine_release_artifact.py
+      - tests/test_quake4_core_archive.py
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: oagin-quake4-core-ustar-republish
+  cancel-in-progress: false
+
+jobs:
+  republish-quake4-core:
+    name: Repackage verified Quake 4 build (no native compilation)
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout selected OAgin source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Validate source build ID and set up Python
+        shell: bash
+        env:
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_BUILD_RUN_ID" =~ ^[0-9]{5,20}$ ]]
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
+          python3 -m compileall -q scripts/package_quake4_core.py scripts/download_engine_release_artifact.py tests/test_quake4_core_archive.py
+          python3 -m unittest discover -s tests -p 'test_quake4_core_archive.py' -v
+
+      - name: Restore original verified Quake 4 native artifact from its Release
+        shell: bash
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
+        run: |
+          set -euo pipefail
+          python3 scripts/download_engine_release_artifact.py quake4 "$SOURCE_BUILD_RUN_ID"
+
+      - name: Create and independently verify strict USTAR Core
+        shell: bash
+        env:
+          CORE_BUILD_NUMBER: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          python3 scripts/package_quake4_core.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --build-number "$CORE_BUILD_NUMBER" \
+            --output-dir release-assets
+          archive="release-assets/OAgin-ARM64-quake4-$CORE_BUILD_NUMBER.tar.gz"
+          checksum="$archive.sha256"
+          test -s "$archive"
+          test -s "$checksum"
+          # The sidecar records the archive basename, so verify it from its directory.
+          (
+            cd release-assets
+            sha256sum --check --strict "$(basename "$checksum")"
+          )
+
+      - name: Publish corrected Quake 4 Core Release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-quake4-${{ github.run_id }}
+          name: OAgin Quake 4 Core — strict USTAR (run ${{ github.run_id }})
+          body: |
+            Packaging-only replacement for the Quake 4 / openQ4 ARM64 Core.
+            Original native build run: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
+            This Release reuses the already verified native libraries and runtime
+            assets. No Quake 4 native engine or other engine was recompiled.
+            Archive format: POSIX USTAR, regular files and directories only.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/OAgin-ARM64-quake4-${{ github.run_id }}.tar.gz
+            release-assets/OAgin-ARM64-quake4-${{ github.run_id }}.tar.gz.sha256
+
+      - name: Write workflow summary
+        if: success()
+        shell: bash
+        env:
+          SOURCE_BUILD_RUN_ID: ${{ github.event.inputs.source_build_run_id || '49219816681' }}
+        run: |
+          {
+            echo "## Quake 4 Core republished"
+            echo "- Original native build: $SOURCE_BUILD_RUN_ID"
+            echo "- Current Core package: $GITHUB_RUN_ID"
+            echo "- Native compilation: not run"
+            echo "- Format: strict POSIX USTAR"
+          } >> "$GITHUB_STEP_SUMMARY"
