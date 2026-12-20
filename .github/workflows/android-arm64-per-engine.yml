@@ -335,14 +335,34 @@ jobs:
           python3 scripts/restore_nfsmw_pc_private_inputs.py
           bash scripts/analyze_nfsmw_pc_with_ghidra.sh
 
-      - name: Build exactly one native engine
+      - name: Build exactly one public/source-based native engine
+        if: matrix.id != 'nfsmw-pc'
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+        run: |
+          set -o pipefail
+          bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
+
+      - name: Build private NFSMW PC ARM64 engine (keep codegen log private)
+        if: matrix.id == 'nfsmw-pc'
         shell: bash
         env:
           ENGINE_ID: ${{ matrix.id }}
           OAGIN_NFSMW_PC_INPUT_DIR: ${{ runner.workspace }}/oagin-private-game-data/nfsmw-pc-reverse-repo
         run: |
-          set -o pipefail
-          bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
+          set -euo pipefail
+          PRIVATE_LOG_ROOT="$RUNNER_WORKSPACE/oagin-private-engine-cache/nfsmw-pc"
+          mkdir -p "$PRIVATE_LOG_ROOT"
+          PRIVATE_LOG="$PRIVATE_LOG_ROOT/workflow-build-$GITHUB_RUN_ID.log"
+          if bash scripts/build_one_android_arm64.sh "$ENGINE_ID" >"$PRIVATE_LOG" 2>&1; then
+            echo "PASS: private NFSMW PC ARM64 native build and verifier completed."
+            echo "Private build log: $PRIVATE_LOG"
+          else
+            status=$?
+            echo "ERROR: private NFSMW PC build failed (exit $status). Detailed build output remains on the self-hosted runner at: $PRIVATE_LOG" >&2
+            exit "$status"
+          fi
 
       - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
