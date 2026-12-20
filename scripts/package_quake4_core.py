@@ -48,13 +48,16 @@ def fail(message: str) -> "NoReturn":
 
 
 def safe_archive_path(name: str) -> PurePosixPath:
-    path = PurePosixPath(name)
+    normalized = name[:-1] if name.endswith("/") else name
+    raw_parts = normalized.split("/")
+    path = PurePosixPath(normalized)
     if (
-        not name
+        not normalized
+        or "\0" in normalized
         or path.is_absolute()
-        or "\\" in name
-        or any(part in ("", ".", "..") for part in path.parts)
-        or (path.parts and len(path.parts[0]) >= 2 and path.parts[0][1] == ":")
+        or "\\" in normalized
+        or any(part in ("", ".", "..") for part in raw_parts)
+        or (raw_parts and len(raw_parts[0]) >= 2 and raw_parts[0][1] == ":")
     ):
         fail(f"Unsafe Quake 4 Core archive path: {name!r}")
     return path
@@ -136,8 +139,10 @@ def validate_inputs(root: Path) -> tuple[Path, Path, Path, Path, dict]:
     if (
         not isinstance(asset_names, list)
         or not asset_names
+        or any(not isinstance(item, str) or not item for item in asset_names)
         or len(asset_names) != len(set(asset_names))
         or not isinstance(asset_hashes, dict)
+        or any(not isinstance(item, str) or not item for item in asset_hashes)
         or set(asset_names) != set(asset_hashes)
         or set(asset_names) != actual_assets
     ):
