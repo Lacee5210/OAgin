@@ -1,6 +1,6 @@
 # NFSMW PC — önálló, játékadat-alapú ARM64 futtatási architektúra
 
-Állapot: **célarchitektúra / megvalósítás előtt** (2026-12-20)
+Állapot: részleges megvalósítás a PR #41 fejlesztői ágán; natív fordítás és eszközteszt még nincs (2026-12-20)
 
 ## Követelmény
 
@@ -11,6 +11,18 @@ A végleges OAgin NFSMW PC Core telepítés után kizárólag a játék saját a
 - `server.dll`
 
 Ezek a fájlok a fejlesztési/build folyamatban felhasználhatók a visszafejtéshez, Ghidra-elemzéshez és statikus újrafordításhoz, de a végfelhasználó játékadat-mappájából hiányozhatnak. A cél nem egy Windows-emulátor és nem egy PE loader, amely a PC-s exe-t futtatja: az x86 függvények ARM64 natív kóddá fordulnak, a játékhoz szükséges adat- és erőforrás-képek pedig a Core részei lesznek.
+
+
+## Jelenlegi fejlesztési ág állapota
+
+A PR #41 branch-ben két új eszköz készült:
+
+- scripts/embed_nfsmw_pc_images.py: a pontosan azonosított Speed.exe és a D3DX DLL PE32 image-et zlibbel tömöríti, majd generált C++ bájttömbökként teszi a privát natív library buildbe.
+- scripts/prepare_nfsmw_self_contained_runtime.py: a rögzített upstream Android-forrást úgy módosítja, hogy a játék PE-image a natív library beágyazott tömbjéből jöjjön, a D3DX module loader is beágyazott tömböt használjon, a boot worker pedig a game-root könyvtárat kapja. A CMake a szervermodul nélkül is konfigurálható, és a LAN-hostolás letiltott.
+
+Fontos kompromisszum: az első generátor jelenleg a teljes eredeti PE fájl bájtjait tömöríti be a natív librarybe, tehát a régi PE .text bájtjai is a tömörített belső image-ben vannak. Ezeket a lifted ARM64 függvények futtatására nem használjuk, de még nem bizonyított, hogy a .text teljesen elhagyható a memory image-ből; lehetnek a kódszekcióban elhelyezett jump-table vagy konstans adatok. Ez a megoldás a külső EXE/DLL fájl futásidejű megnyitását célozza megszüntetni, nem clean-room újraírás, és nem azonos a teljesen önálló, eredeti PE-adatot sem tartalmazó Quake-szerű forrásmotorral.
+
+A forrás patcherhez, PE-generátorhoz és ZIP-visszaállítóhoz regressziós tesztek kerültek a repositoryba. A tényleges pinned upstream patch lefuttatása, a build és a fizikai eszközös teszt még hátravan. A kész állapot csak azután állítható, ha a játék a telefonon úgy indul és jut el gameplay-ig, hogy a három külső fájl fizikailag hiányzik a játékadat-mappából.
 
 ## Amit a jelenlegi upstream ténylegesen csinál
 
@@ -26,7 +38,7 @@ A jelenlegi upstream Android runtime-ban:
 1. `game_data.h::checkGameData()` megnyitja a `/storage/emulated/0/nfsmw/speed.exe` fájlt, ellenőrzi az MZ fejlécet és a pontos fájlméretet.
 2. `guest_runtime.cpp::loadImage()` futás közben újra megnyitja a `Speed.exe` fájlt, feldolgozza a PE32 fejlécet, szekcióit, importtábláját és erőforrás-könyvtárát, majd a nem natív x86 vendégmemória-képet leképezi. A vendégkódot már az előre generált natív dispatch-tábla futtatja, tehát a PE betöltés elsősorban az adatok, importok és erőforrások miatt maradt meg.
 3. `guest_modules.inc::loadGuestModule()` futás közben fájlból tölti be a `d3dx9_26.dll` modult, majd annak PE-szekcióit, relokációit, importjait és exportjait dolgozza fel. Eközben a DLL natívra fordított függvényei már a Core-ban vannak.
-4. A `server.dll` az EA LAN-szerver modulja. A játék `LoadLibrary` hívásával próbálja betölteni; az upstream megjegyzése szerint hiányzó vagy nem megfelelő modul esetén a játék folytathatja, csak LAN-versenyt nem tud ezen a telefonon hostolni. A jelenlegi Android CMake build ettől függetlenül kötelezővé teszi a server-kód generálását.
+4. A server.dll az EA LAN-szerver modulja. A játék nélküle is folytathatja a single-player indítást, de telefonról nem lehet LAN-versenyt hostolni. A PR #41 branch CMake patch-e a generált szervermodult opcionálissá teszi; az első build LAN-hostolás nélkül készül.
 5. Az `abk_module.py` a hangbankok x86 rutinjait build közben forráskóddá alakítja. A hangbankok játékadatok maradnak; a generált rutinok a natív Core-ba kerülnek.
 
 Hivatkozott upstream forrásfájlok:
@@ -61,9 +73,9 @@ A fenti három PE bináris és az elemzési/Ghidra output kizárólag a self-hos
 - a D3DX effektusokhoz szükséges exe-erőforrások;
 - a vendégmemória tartományai és a natív dispatch-címekhez szükséges címkonzisztencia.
 
-A natív kódot tartalmazó PE .text szekciót nem szabad a futásidejű csomagba másolni, mert ezeket a függvényeket a statikus recompilation már ARM64-re állítja elő. A kódhelyek vendégcímtartományát ettől még le kell képezni, és minden olyan adatot meg kell őrizni, amelyre a natív kód vagy a játék import/resource API-ja hivatkozik.
+A végleges, szigorúbb forrásmotor-változatban a PE .text szekció kódbyte-jait el kell hagyni, de csak a Ghidra által feltárt kódszekcióbeli adat-hivatkozások, jump table-ök és konstansok biztonságos áthelyezése után. A jelenlegi első implementáció még nem hagyja el ezeket a bájtokat; ez külön optimalizálási/ellenőrzési mérföldkő.
 
-Az eredmény például `nfsmw_embedded_image.cpp` és egy generált manifest lehet, amely bekerül a natív könyvtárba. A runtime `loadImage(path)` függvénye helyett egy ellenőrzött `loadEmbeddedGameImage()` tölti be ezt a statikus adatképet. Nem nyit meg fájlt `Speed.exe` néven.
+A PR #41 első megoldása nfsmw_embedded_images.cpp és egy generált manifest formájában a teljes PE32 fájl bájtjait tömörítve ágyazza a natív könyvtárba.
 
 **Fontos:** a PE .text elhagyása csak akkor fogadható el, ha a teljes játék indulási útvonal, resource lookup, importfeloldás, vendégmemória és minden indirekt kódhivatkozás regressziós tesztje bizonyítja, hogy a runtime nem olvassa a régi x86 kódbyte-okat. Nem szabad egyszerűen nullázni a szekciót ellenőrzés nélkül.
 
