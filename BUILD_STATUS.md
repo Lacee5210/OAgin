@@ -1,3 +1,14 @@
+## 2026-12-20 — NFSMW PC Black Edition private input/Ghidra pipeline
+
+- The private repository [Lacee5210/Reverse_enginering](https://github.com/Lacee5210/Reverse_enginering) contains the owner-supplied `need-for-speed-most-wanted-black-edition.zip`: 2,440,785,637 bytes, 52 ordered chunks, SHA-256 `697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87`. This is game data, not source code; the PC recompiler remains pinned to `codepdbh/nfsmwpc-recompiled` and the documented pcrecomp/NFSU2/DXVK revisions.
+- Added a private restore utility that verifies the upload manifest/chunks/archive hash and extracts only the supported Speed.exe, matching server.dll, x86 PE32 d3dx9_26.dll and SOUND AEMS banks. Full commercial game data stays on the self-hosted runner and is not placed into the OAgin checkout, Git LFS, Actions artifacts or public Releases.
+- Added a Ghidra headless analysis stage for the three PE32 modules. Function/signature summaries and Ghidra project/log files stay in the runner's private cache; the summary SHA-256 is bound into codegen cache identity and native provenance.
+- The PC ARM64 output is built as an isolated `nfsmw-pc` target with NDK r28c. Its private seven-library ARM64 bundle is verified for ELF64/AArch64/ET_DYN and 16 KB PT_LOAD alignment, then retained only in `oagin-private-engine-cache/nfsmw-pc/`. Public native Core Release publishing remains disabled.
+- **Integration boundary:** this private native bundle is not yet a playable/downloadable OAgin Core. PC NativeActivity/Surface, JNI, private game-data staging and touch/controller adapters plus real-device validation are still required. Do not mark the game playable or `androidDeviceSmokeTested=true`.
+- Branch `feature/nfsmw-pc-private-core-ghidra-2026-12-20` prepares this target. The build marker selects only `nfsmw-pc`; other engine artifact pins and caches are unchanged.
+
+---
+
 ## OAgin 0.5.86 candidate — Quake/FTEQW renderer orientation correction
 
 - PR [#40](https://github.com/Lacee5210/OAgin/pull/40) changes the generated FTE manifest to run `+set gl_screenangle 0` and `+set sys_orientation landscape` after the saved game config. This fixes the renderer-side 90-degree 2D menu/HUD rotation while retaining the existing landscape Activity lock and deferred native startup.
