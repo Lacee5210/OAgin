@@ -99,6 +99,12 @@ class Quake4CoreArchiveTests(unittest.TestCase):
             with tarfile.open(archive, "r:gz") as bundle:
                 members = bundle.getmembers()
             self.assertTrue(members)
+            manifest_name = PACKAGER.MANIFEST_REL.as_posix()
+            self.assertEqual(
+                1,
+                sum(1 for member in members if member.name.rstrip("/") == manifest_name),
+                "The Quake 4 runtime manifest must appear exactly once in the Core archive.",
+            )
             names = set()
             for member in members:
                 self.assertFalse(member.pax_headers, member.name)
@@ -149,6 +155,16 @@ class Quake4CoreArchiveTests(unittest.TestCase):
         )[0]
         self.assertIn("package_quake4_core.py", quake4_branch)
         self.assertNotIn("tar --sort=name", quake4_branch)
+
+    def test_republish_workflow_runs_automatically_on_fix_branch_updates(self):
+        workflow = (ROOT / ".github/workflows/republish-quake4-core-ustar.yml").read_text(encoding="utf-8")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("push:", workflow)
+        self.assertIn("fix/quake4-core-ustar-archive-2026-12-20", workflow)
+        self.assertIn("github.event.inputs.source_build_run_id || '49219816681'", workflow)
+        self.assertIn("scripts/package_quake4_core.py", workflow)
+        self.assertNotIn("build_quake4_android_arm64.sh", workflow)
+        self.assertNotIn("build_one_android_arm64.sh", workflow)
 
     def test_republish_workflow_restores_the_original_release_without_native_build(self):
         workflow = (ROOT / ".github/workflows/republish-quake4-core-ustar.yml").read_text(encoding="utf-8")
