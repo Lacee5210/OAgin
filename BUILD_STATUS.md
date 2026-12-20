@@ -7,6 +7,7 @@
 - The installed-game-only catalog filter, Core-provisioned game folders, and restrained cyan-on-navy cyberpunk launcher interface from PR #33 remain included.
 - The package workflow is configured to run on this branch in package-only mode. Expected behavior: restore the existing verified engine artifacts, compile/package only the OAgin APK and host libraries, then verify the complete ARM64 native matrix and 16 KB alignment.
 - Build, regression-test, APK checksum/signature verification and physical-device smoke tests are pending. No APK or stable Latest Release is claimed until those checks pass.
+- The first regression run exposed one stale source-contract test that still expected `Games/Outlast/` in the app-startup storage layout. Updated it to assert the intended behavior instead: startup creates no per-game folders, while `CoreGameDirectoryProvisioner` provisions `Outlast/` only after the matching Core is installed; the existing JVM test continues to verify the exact folder mapping. This is a test-contract correction, not a relaxation of game detection or Core validation.
 
 ---
 

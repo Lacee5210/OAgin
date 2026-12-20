@@ -17,4 +17,6 @@
 
 ## Results
 
-Build and workflow results are added here only after the actual GitHub Actions run completes. A successful CI/package result does not certify physical-device gameplay or prove that native engine initialization remains resident between Activity launches.
+- Initial regression run `50606685890` reached the full Python suite and ran 523 tests; 522 passed and one legacy Outlast source-contract test failed because it expected a game folder to be created at app startup. The implementation is intentional: the shared `Games` root starts empty, and `CoreGameDirectoryProvisioner` creates `Outlast/` only after the Outlast Core is installed. The static contract now checks that boundary and the existing JVM test checks the exact `Outlast` mapping.
+- The corrected regression and package-only APK runs are pending for the follow-up commit. Build/package results will be added only after the actual GitHub Actions runs complete.
+- A successful CI/package result does not certify physical-device gameplay or prove that native engine initialization remains resident between Activity launches.

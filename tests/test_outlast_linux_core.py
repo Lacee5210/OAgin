@@ -107,13 +107,22 @@ class OutlastLinuxCoreSourceTests(unittest.TestCase):
         self.assertIn("MAX_TOTAL_BYTES = 8L * 1024L * 1024L * 1024L", inspector)
         self.assertIn("The Windows OLGame.exe cannot be used", inspector)
 
-    def test_outlast_game_folder_and_readme_are_declared(self):
+    def test_outlast_game_folder_is_provisioned_only_after_its_core_install(self):
         layout = self.read("app/src/main/java/com/oagin/app/storage/OAginStorageLayout.java")
-        self.assertIn('"Outlast"', layout)
-        self.assertIn("Games/Outlast/", layout)
-        self.assertIn("Binaries/Linux/OLGame.x86_64", layout)
+        self.assertIn("Collections.emptyList()", layout)
+        self.assertIn("Per-game folders are provisioned only after the matching Engine Core is installed", layout)
+        self.assertIn("The Core installer then creates the game-data folder(s) required by that engine", layout)
+        self.assertNotIn('"Outlast"', layout)
+
         provisioner = self.read("app/src/main/java/com/oagin/app/cores/CoreGameDirectoryProvisioner.java")
-        self.assertIn('"outlast"', provisioner.lower())
+        self.assertIn('if ("outlast".equals(engineId) || engineId.startsWith("outlast-"))', provisioner)
+        self.assertIn('return Collections.singletonList("Outlast");', provisioner)
+
+        storage_docs = self.read("docs/SHARED_STORAGE_LAYOUT.md")
+        self.assertIn("empty until an Engine Core provisions its game folders", storage_docs)
+        java_test = self.read("app/src/test/java/com/oagin/app/cores/CoreGameDirectoryProvisionerTest.java")
+        self.assertIn("legacyOutlastCoreReceivesItsGameFilesFolder", java_test)
+        self.assertIn('assertEquals("Outlast", paths.get(0));', java_test)
 
     def test_mouse_overlay_button_uses_the_declared_label_parameter(self):
         activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
