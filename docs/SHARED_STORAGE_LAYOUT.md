@@ -12,59 +12,29 @@ The implementation uses Android's all-files-access special permission on Android
 
 ## Directory structure
 
+Immediately after shared storage setup, OAgin creates only the library and diagnostics roots:
+
 ```text
 OAgin/
 ├── .nomedia
 ├── README.txt
 ├── Games/
-│   ├── .nomedia
-│   ├── DOOM/
-│   ├── DOOM II/
-│   ├── Freedoom/
-│   ├── Final Doom/
-│   │   ├── TNT - Evilution/
-│   │   └── Plutonia/
-│   ├── Heretic/
-│   ├── Hexen/
-│   ├── Hexen II/
-│   │   ├── data1/
-│   │   └── portals/
-│   ├── Half-Life/
-│   │   ├── valve/
-│   │   ├── gearbox/
-│   │   └── bshift/
-│   ├── Serious Sam - The Second Encounter/
-│   ├── Strife/
-│   ├── Chex Quest/
-│   ├── Hacx/
-│   ├── Quake/
-│   │   ├── id1/
-│   │   ├── hipnotic/
-│   │   └── rogue/
-│   ├── Quake II/
-│   │   ├── baseq2/
-│   │   ├── xatrix/
-│   │   └── rogue/
-│   ├── Quake III Arena/
-│   │   ├── baseq3/
-│   │   └── missionpack/
-│   ├── DOOM 3/
-│   │   ├── base/
-│   │   └── d3xp/
-│   ├── Quake 4/
-│   │   └── q4base/
-│   ├── Jedi Knight II/
-│   │   └── GameData/base/
-│   ├── Jedi Academy/
-│   │   └── GameData/base/
-│   └── OpenArena/
-│       └── baseoa/
+│   └── .nomedia
 └── Logs/
     ├── oagin.log
     └── oagin.previous.log   # present after log rotation
 ```
 
-Only directories are created. OAgin does not download, ship, unpack or populate commercial game content. Users copy game data that they are entitled to use into the matching directory.
+Per-game directories are **not** pre-created from the full catalog. After a matching Engine Core has been downloaded, verified and activated, `CoreGameDirectoryProvisioner` creates only that Core's declared game-data directory or directories under `Games/`. Examples:
+
+```text
+OAgin/Games/
+├── Quake 4/q4base/             # after the Quake 4 Core is installed
+├── DOOM 3 BFG Edition/base/     # after the BFG Core is installed
+└── Outlast/                    # after the Outlast Core is installed
+```
+
+These directories are empty placeholders until the user copies in game files they are entitled to use. A folder's existence never means that a game is installed, and it does not create a catalog entry. OAgin shows a title only when its required game-data signature is detected and at least one compatible Android engine/Core is verified and ready. OAgin does not download, ship, unpack or populate commercial game content.
 
 ## Automatic discovery and engine staging
 
@@ -74,7 +44,7 @@ The scan is performed on a worker thread. OAgin persists a compressed metadata i
 
 Files copied or deleted externally inside the same folder do not change the source URI or permission fingerprint. After changing files with a file manager, use **SCAN LIBRARY** to refresh the index. The manual scan also updates the persistent cache. The library scan does not decompress or inspect commercial archives; it uses path and filename metadata only.
 
-The shared folders are the user-facing source library, not the native engine working directory. Before starting an engine, the existing FileStager contract copies selected game data into OAgin's app-private per-game/profile staging folder. This preserves existing native adapter path assumptions and the existing profile separation.
+The shared folders are the user-facing source library, not the native engine working directory. Before starting an engine, FileStager copies selected game data into OAgin's app-private per-game/profile staging folder. The persistent launch cache reuses that staged payload on later launches for the same profile when the source URI list, source metadata and explicit library-scan revision still match. When a source changes, the new payload is built in a private transaction directory and replaces the previous staging roots only after the new copy is complete; on failure the previous payload is restored. This keeps native adapter path assumptions and profile separation intact.
 
 The directory names preserve important detection context:
 - `Jedi Knight II` and `Jedi Academy` remain separate title-parent folders. Their `GameData/base/assets0.pk3` data is therefore distinguishable by the current folder-based Jedi inspector.
@@ -111,7 +81,7 @@ See [Game library asynchronous indexing and persistent cache](GAME_LIBRARY_INDEX
 
 ## Folders added by Engine Core downloads
 
-The initial folder tree above covers the built-in game catalogue. After a Core is successfully installed, OAgin also creates its game-specific folder(s) from the verified Core manifest. Examples include:
+The initial folder tree above contains no per-game placeholders. After a Core is successfully installed, OAgin creates only its game-specific folder(s) from the verified Core manifest. These folders remain invisible in the game library until actual game files are detected. Examples include:
 
 ```text
 OAgin/Games/
