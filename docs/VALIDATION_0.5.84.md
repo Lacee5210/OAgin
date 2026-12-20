@@ -43,3 +43,18 @@
 - Native engine artifacts were restored from prior verified builds; no engine was rebuilt.
 - Feature-branch release publication was skipped by the workflow's branch conditions. No 0.5.84 downloadable Release exists yet; merge to main and successful main-branch packaging/publication are still required.
 - CI success does not prove installation, loading-screen visibility, cache hit behavior, native first-frame startup or gameplay on a physical Android device.
+
+## Stable Latest release — OAgin v0.5.84 (2026-12-20)
+
+- Main-branch package workflow [#50650996039](https://github.com/Lacee5210/OAgin/actions/runs/50650996039) completed successfully (27 successful package job steps; no failed steps).
+- Release: https://github.com/Lacee5210/OAgin/releases/tag/v0.5.84 — published, not draft, not prerelease, GitHub Latest.
+- APK asset: `OAgin-v0.5.84-Android-ARM64-debug.apk`, 211,965,784 bytes.
+- APK SHA-256: `3b39893331fdb051d1fa3370484296c39776e88a1d51e241504919de4ee35206`. GitHub release API's uploaded asset digest matches this value.
+- The APK, checksum sidecar, all thirteen ARM64 runtime manifests/native SHA-256 inventories, Core Host SDK ABI v1 example, AArch64 dependency checks and APK/native 16 KB alignment passed.
+- CI confirms package integrity. It does not confirm actual installation, loading-screen visibility, cache hit behavior, native first-frame startup or gameplay on a physical Android device.
+ 
+## Additional full-JVM regression cleanup
+
+- PR #35's separate complete Android JVM run found two stale tests unrelated to the loading-screen implementation: the FTEQW manifest test expected a literal backslash+n, and the storage test wrote into a per-game folder without simulating Core-owned provisioning. Both test assumptions were corrected in PR #36.
+- The release package workflow now runs the entire `:app:testDebugUnitTest` suite instead of a hand-selected subset, and the Python PR workflow path filter includes `app/src/**` and `app/build.gradle`.
+- A subsequent Python source-contract check caught one further stale assertion requiring an explicit `--tests CoreGameDirectoryProvisionerTest` filter. That assertion is being aligned with the full-suite workflow. This follow-up does not alter the already published v0.5.84 APK or application source.
