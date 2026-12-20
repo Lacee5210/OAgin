@@ -4,6 +4,7 @@
 - The device log confirmed a 2388x1080 landscape Surface and successful FTEQW native startup. Android `requestedOrientation=0` is the expected `SCREEN_ORIENTATION_LANDSCAPE` constant, not an unspecified orientation.
 - Version candidate: OAgin 0.5.86 / versionCode 94. Reuse FTEQW Core #49090407738 and all other verified Core releases; `.oagin-build-engine-matrix` selects `engine=package`. No native engine is to be rebuilt.
 - First PR regression run [#50663347979](https://github.com/Lacee5210/OAgin/actions/runs/50663347979) failed because an unrelated DOOM 3 BFG packaging test still expected obsolete run #50529736283 instead of the current immutable user-confirmed Core #50660928840. Updated the assertion; Python gate, Android JVM/Gradle build and package-only APK verification must be rerun before promotion.
+- Corrected PR regression run [#50667045808](https://github.com/Lacee5210/OAgin/actions/runs/50667045808) passed all 534 Python tests (2 skipped), Android `:app:testDebugUnitTest` and Java/Kotlin compilation (`BUILD SUCCESSFUL`), and shell syntax checks. Package-only ARM64 Core restoration, APK assembly/verification and release publication are the remaining CI gates.
 - The supplied log routed to classic `quake1` (`autoEnhanced=false`), not `quake1-enhanced`; a separate full KEX data import/device retest remains outstanding.
 
 ---
