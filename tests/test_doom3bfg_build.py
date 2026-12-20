@@ -82,6 +82,38 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         required_guard = verifier.split('load_body = q3e_jni.split("static int loadLib", 1)[1]', 1)[1].split("):", 1)[0]
         self.assertNotIn("!d3interface.mouseEvent", required_guard)
 
+    def test_q3e_sdl_init_uses_matching_void_jni_dispatch_and_reports_failures(self):
+        prepare = self.read("scripts/prepare_doom3bfg_source.py")
+        verifier = self.read("scripts/verify_doom3bfg_source.py")
+        for marker in (
+            "int Q3E_InitSDL(void)",
+            "CallStaticVoidMethod(env, Q3ESDL, InitSDL)",
+            "OAGIN_BFG_SDL_PHASE=API_EXPORT_RESOLVED",
+            "OAGIN_BFG_SDL_PHASE=INTERFACE_TABLE_READY",
+            "OAGIN_BFG_SDL_PHASE=CORE_JNI_READY",
+            "OAGIN_BFG_SDL_PHASE=AUDIO_JNI_READY",
+            "OAGIN_BFG_SDL_PHASE=CONTROLLER_JNI_READY",
+            "OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_BEGIN",
+            "OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_COMPLETE",
+            "(*env)->ExceptionCheck(env)",
+            "int sdlInitResult = INIT_SDL();",
+            "if (sdlInitResult != 0)",
+            "#define INIT_SDL() 0",
+        ):
+            self.assertIn(marker, prepare)
+        # The old upstream call is retained only as the exact patch anchor;
+        # the source verifier rejects it if it survives into the prepared checkout.
+        self.assertEqual(
+            prepare.count("(*env)->CallStaticObjectMethod(env, Q3ESDL, InitSDL);"),
+            1,
+        )
+        self.assertIn(
+            "CallStaticVoidMethod for its ()V signature",
+            verifier,
+        )
+        self.assertIn("CallStaticObjectMethod(env, Q3ESDL, InitSDL)", verifier)
+        self.assertIn("SDL initialization reports phase markers", verifier)
+
     def test_android_bfg_link_force_retains_the_q3e_sdl_dynamic_api(self):
         prep = self.read("scripts/prepare_doom3bfg_source.py")
         source_verifier = self.read("scripts/verify_doom3bfg_source.py")

@@ -51,6 +51,7 @@ def prepare(source: Path) -> None:
         sdl_cmake,
         sdl_android_source,
         q3e_bridge,
+        source / "Q3E/src/main/jni/q3e/q3esdl2.h",
         q3e_misc_c,
         q3e_misc_h,
         source / "Q3E/src/main/jni/deplibs/libdwarf/CMakeLists.txt",
@@ -502,6 +503,203 @@ int Q3E_RedirectOutputAt(const char *directory)
             raise RuntimeError(f"SDL JNI class relocation anchor is missing: {old_name}")
     q3e_sdl_bridge.write_text(sdl_text, encoding="utf-8")
 
+    # The pinned Q3E bridge calls Java InitSDL() with CallStaticObjectMethod,
+    # even though its declared JNI signature is ()V. Use the matching void JNI
+    # entry point; CheckJNI on Android can abort on this return-type mismatch.
+    patch_once(
+        q3e_sdl_bridge,
+        """void Q3E_InitSDL(void)
+{
+    if(!libdl)
+    {
+        LOGW("Please load game library first");
+        return;
+    }
+
+    if(sdl_api)
+    {
+        LOGW("Q3E SDL2 has initialized");
+        return;
+    }
+
+    void *ptr = dlsym(libdl, "SDL_Android_GetAPI");
+    if(!ptr)
+    {
+        LOGI("Game library not use SDL2");
+        return;
+    }
+
+    LOGI("SDL2 API found!");
+
+    sdl_api = (SDL_Android_GetAPI_f)ptr;
+    SDL_Android_Callback_t callbacks;
+#define CALLBACK_METHOD(ret, name, args) callbacks.name = name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_callback.h"
+
+    SDL_Android_Interface_t interfaces;
+
+    sdl_api(&callbacks, &interfaces);
+
+#define INTERFACE_METHOD(ret, name, args) name = interfaces.name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_interface.h"
+
+    CALL_SDL(nativeSetupJNI);
+    CALL_SDL(audio_nativeSetupJNI);
+    CALL_SDL(controller_nativeSetupJNI);
+
+    GET_JNI(env)
+    jclass Q3ESDL = (*env)->FindClass(env, "com/oagin/doom3bfg/runtime/sdl/Q3ESDL");
+    jmethodID InitSDL = (*env)->GetStaticMethodID(env, Q3ESDL, "InitSDL", "()V");
+    (*env)->CallStaticObjectMethod(env, Q3ESDL, InitSDL);
+
+    atexit(Q3E_ShutdownSDL);
+
+    void *SDL_SetHint = dlsym(libdl, "SDL_SetHint");
+    SDL_SetHint_f = (SDL_bool (*)(const char *name, const char *value))SDL_SetHint;
+
+    USING_SDL = 1;
+    LOGI("Game library SDL2 initialized!");
+}""",
+        """int Q3E_InitSDL(void)
+{
+    if(!libdl)
+    {
+        LOGW("Please load game library first");
+        return 0;
+    }
+
+    if(sdl_api)
+    {
+        LOGW("Q3E SDL2 has initialized");
+        return USING_SDL ? 0 : -1;
+    }
+
+    LOGI("OAGIN_BFG_SDL_PHASE=API_LOOKUP_BEGIN");
+    void *ptr = dlsym(libdl, "SDL_Android_GetAPI");
+    if(!ptr)
+    {
+        LOGI("Game library not use SDL2");
+        LOGI("OAGIN_BFG_SDL_PHASE=SDL2_NOT_PRESENT");
+        return 0;
+    }
+
+    LOGI("SDL2 API found!");
+    LOGI("OAGIN_BFG_SDL_PHASE=API_EXPORT_RESOLVED");
+
+    sdl_api = (SDL_Android_GetAPI_f)ptr;
+    SDL_Android_Callback_t callbacks;
+#define CALLBACK_METHOD(ret, name, args) callbacks.name = name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_callback.h"
+
+    SDL_Android_Interface_t interfaces;
+    sdl_api(&callbacks, &interfaces);
+    LOGI("OAGIN_BFG_SDL_PHASE=INTERFACE_TABLE_READY");
+
+#define INTERFACE_METHOD(ret, name, args) name = interfaces.name;
+#include "../deplibs/SDL2/src/core/android/SDL_android_interface.h"
+
+    if (!nativeSetupJNI || !audio_nativeSetupJNI || !controller_nativeSetupJNI)
+    {
+        LOGE("OAGIN_BFG_SDL_INTERFACE_INVALID: required JNI setup callback is missing");
+        return -1;
+    }
+
+    CALL_SDL(nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_PHASE=CORE_JNI_READY");
+    CALL_SDL(audio_nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_PHASE=AUDIO_JNI_READY");
+    CALL_SDL(controller_nativeSetupJNI);
+    LOGI("OAGIN_BFG_SDL_PHASE=CONTROLLER_JNI_READY");
+
+    GET_JNI(env)
+    if (!env)
+    {
+        LOGE("OAGIN_BFG_SDL_JNI_ENV_MISSING");
+        return -1;
+    }
+
+    LOGI("OAGIN_BFG_SDL_PHASE=JAVA_CLASS_LOOKUP_BEGIN");
+    jclass Q3ESDL = (*env)->FindClass(env, "com/oagin/doom3bfg/runtime/sdl/Q3ESDL");
+    if (!Q3ESDL || (*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_JAVA_CLASS_LOOKUP_FAILED");
+        if ((*env)->ExceptionCheck(env))
+        {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        return -1;
+    }
+
+    jmethodID InitSDL = (*env)->GetStaticMethodID(env, Q3ESDL, "InitSDL", "()V");
+    if (!InitSDL || (*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_JAVA_METHOD_LOOKUP_FAILED: Q3ESDL.InitSDL()V");
+        if ((*env)->ExceptionCheck(env))
+        {
+            (*env)->ExceptionDescribe(env);
+            (*env)->ExceptionClear(env);
+        }
+        (*env)->DeleteLocalRef(env, Q3ESDL);
+        return -1;
+    }
+
+    LOGI("OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_BEGIN");
+    (*env)->CallStaticVoidMethod(env, Q3ESDL, InitSDL);
+    if ((*env)->ExceptionCheck(env))
+    {
+        LOGE("OAGIN_BFG_SDL_JAVA_INIT_EXCEPTION");
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, Q3ESDL);
+        return -1;
+    }
+    (*env)->DeleteLocalRef(env, Q3ESDL);
+    LOGI("OAGIN_BFG_SDL_PHASE=JAVA_VOID_CALL_COMPLETE");
+
+    atexit(Q3E_ShutdownSDL);
+
+    void *SDL_SetHint = dlsym(libdl, "SDL_SetHint");
+    SDL_SetHint_f = (SDL_bool (*)(const char *name, const char *value))SDL_SetHint;
+
+    USING_SDL = 1;
+    LOGI("OAGIN_BFG_SDL_PHASE=SDL2_INITIALIZED");
+    LOGI("Game library SDL2 initialized!");
+    return 0;
+}""",
+        "checked SDL2 initialization and matching JNI void-call contract",
+    )
+
+    q3e_sdl_header = source / "Q3E/src/main/jni/q3e/q3esdl2.h"
+    patch_once(
+        q3e_sdl_header,
+        "void Q3E_InitSDL(void);",
+        "int Q3E_InitSDL(void);",
+        "SDL init status declaration",
+    )
+    patch_once(
+        q3e_bridge,
+        "#define INIT_SDL()\n",
+        "#define INIT_SDL() 0\n",
+        "non-SDL init status fallback",
+    )
+    patch_once(
+        q3e_bridge,
+        """    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_BEGIN");
+    INIT_SDL();
+    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_COMPLETE");""",
+        """    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_BEGIN");
+    int sdlInitResult = INIT_SDL();
+    if (sdlInitResult != 0)
+    {
+        LOGE("OAGIN_BFG_INIT_PHASE=SDL_INIT_FAILED result=%d", sdlInitResult);
+        (*env)->ReleaseStringUTFChars(env, LibPath, engineLibPath);
+        return JNI_FALSE;
+    }
+    LOGI("OAGIN_BFG_INIT_PHASE=SDL_INIT_COMPLETE");""",
+        "fail-closed SDL initialization result",
+    )
+
     license_names = ("LICENSE.md", "LICENSE_EXCEPTIONS.md", "README.md")
     license_assets = [f"doom3bfg/licenses/{name}" for name in license_names]
     license_root = ROOT / "doom3bfg-runtime/src/main/assets"
@@ -550,6 +748,8 @@ int Q3E_RedirectOutputAt(const char *directory)
                 "Check dlsym(GetIDTechAPI) and all required Q3E engine callbacks before invoking the engine API",
                 "Treat Q3E mouseEvent as optional because the pinned BFG Android interface explicitly sets it to NULL and the Q3E JNI mouse-event entry points guard use; log availability without rejecting the interface",
                 "Record native init phases in stdout/stderr and Android logcat so SIGABRT before Q3E output redirection can be localized",
+                "Call Q3ESDL.InitSDL() with CallStaticVoidMethod for its ()V signature; check Java class/method/exception state and fail native initialization cleanly",
+                "Record SDL API-table, native JNI setup and Java SDL initialization boundaries; propagate SDL initialization failure to Q3EJNI.init",
             ],
             "sourceCmakePatches": [
                 "SDL2 static/PIC and explicitly linked from BFG neo/CMakeLists.txt to SDL2-static",
