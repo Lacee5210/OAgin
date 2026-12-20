@@ -86,6 +86,7 @@ class UniversalCoreLaunchProgressTests(unittest.TestCase):
     def test_loading_screen_is_fullscreen_non_cancelable_and_auditable(self) -> None:
         for contract in (
             "new Dialog(this)",
+            "dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)",
             "dialog.setCancelable(false)",
             "dialog.setCanceledOnTouchOutside(false)",
             "WindowManager.LayoutParams.MATCH_PARENT",
