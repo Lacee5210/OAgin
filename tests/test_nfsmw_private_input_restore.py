@@ -119,8 +119,7 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
                 archive_bytes = archive_path.read_bytes()
                 with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(archive_bytes)), \
                      patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(archive_bytes)), \
-                     patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-:
+                     patch.object(restore, "SPEED_EXE_SHA256", digest(speed)):
                     input_root = root / "private-game-inputs"
                     report = restore.extract_game_inputs(archive_path, input_root, "a" * 40)
 
@@ -160,8 +159,7 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
             data = archive_path.read_bytes()
             with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(data)), \
                  patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(data)), \
-                 patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-:
+                 patch.object(restore, "SPEED_EXE_SHA256", digest(speed)):
                 with self.assertRaisesRegex(restore.RestoreError, "d3dx9_26.dll"):
                     restore.extract_game_inputs(archive_path, root / "inputs", "c" * 40)
 
@@ -180,8 +178,7 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
             (input_root / "do-not-delete.txt").write_text("preserve", encoding="utf-8")
             with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(data)), \
                  patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(data)), \
-                 patch.object(restore, "SPEED_EXE_SHA256", digest(speed)), \
-:
+                 patch.object(restore, "SPEED_EXE_SHA256", digest(speed)):
                 with self.assertRaisesRegex(restore.RestoreError, "unowned files"):
                     restore.extract_game_inputs(archive_path, input_root, "d" * 40)
             self.assertEqual((input_root / "do-not-delete.txt").read_text(encoding="utf-8"), "preserve")
