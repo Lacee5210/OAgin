@@ -32,6 +32,12 @@ Optional overrides:
 
 The files must be supplied by the owner from a legally acquired copy. The build will stop before compilation if a required input is missing or does not match the selected version. Do not commit them, store them in Git LFS, include them in an OAgin source archive, or upload them to a public Actions artifact/Release.
 
+## Build-time inputs versus final runtime requirements
+
+The PC build inputs listed above are **development/build-time references** for Ghidra, pcrecomp and static recompilation. Their presence in the current build workflow must not be interpreted as a final runtime requirement. The requested final architecture is documented in [NFSMW_RUNTIME_INDEPENDENCE.md](NFSMW_RUNTIME_INDEPENDENCE.md): the installed Core must run without external `Speed.exe`, `d3dx9_26.dll` or `server.dll`, using only the user's game-data folders. The current upstream runtime still opens the first two files; embedding the required PE data/resource images and removing these file reads is a separate required implementation milestone. The first release may disable LAN hosting rather than require `server.dll`.
+
+The Ghidra and private restore workflow in PR #41 prepares the developer-side inputs only. It does **not** by itself prove runtime independence or make the output a playable OAgin Core.
+
 ## Pinned source and dependency revisions
 
 | Component | Revision |
