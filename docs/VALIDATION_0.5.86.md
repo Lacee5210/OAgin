@@ -57,11 +57,11 @@ The first PR workflow, [#50663347979](https://github.com/Lacee5210/OAgin/actions
 
 The corrected PR workflow [#50667045808](https://github.com/Lacee5210/OAgin/actions/runs/50667045808) completed successfully. All 534 Python tests passed (the run's log includes two intentional skips); the FTEQW post-config orientation regression test and the updated current-BFG artifact expectation both passed. The Android `:app:testDebugUnitTest` task and Java/Kotlin compilation completed with `BUILD SUCCESSFUL`, and the repository shell scripts passed `bash -n`. This validates source/regression and Java build gates; package-only ARM64 Core restoration, APK assembly/verification and release publication remain separate downstream gates.
 
-## Main-branch package workflow status
+## Main-branch package workflow status — initial in-progress checkpoint (superseded below)
 
 The fix was squash-merged through [PR #40](https://github.com/Lacee5210/OAgin/pull/40) at commit `7392e0a5bbac43b238a5d1409387c2c4b9a978f7`. Main-branch package workflow [#50669640155](https://github.com/Lacee5210/OAgin/actions/runs/50669640155) successfully validated the 12 previously built engine Core run IDs and selected the package-only path. The downstream `Assemble and verify combined ARM64 APK` job started, but at the latest status check its source checkout step was still running; Gradle assembly, APK verification and Release publication had not yet been reached. The paired isolated-engine selector [#50669641664](https://github.com/Lacee5210/OAgin/actions/runs/50669641664) completed with an overall `failure` after the `select-engines` job succeeded and returned an empty matrix for `engine=package`; no `Build <engine> (ARM64)` job was created and no native engine was compiled. The empty-matrix no-op path currently produces an undesirable workflow-level failure and should be hardened separately with an explicit skip condition. This does not block the independent package workflow.
 
-At this checkpoint, do not claim that OAgin 0.5.86 APK exists or is installable. Once the checkout proceeds, the packaging workflow must complete its existing native Core restore, full ARM64/16 KB/hash verification, APK assembly, and stable Release publication gates. The PR's 534 Python tests and Android JVM/Java compilation are already green as recorded above.
+At the time this initial status was recorded, package assembly had not yet completed. This is a historical checkpoint and is superseded by the successful completion and stable Release publication recorded in the 2026-12-21 follow-up below. The PR's 534 Python tests and Android JVM/Java compilation were already green.
 
 
 
