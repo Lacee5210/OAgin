@@ -10,6 +10,8 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
     def _create_supported_source(self, source: pathlib.Path) -> None:
         (source / "engine/gl").mkdir(parents=True)
         (source / "engine/common").mkdir(parents=True)
+        (source / "engine/client").mkdir(parents=True)
+        (source / "engine/sw").mkdir(parents=True)
         (source / "CMakeLists.txt").write_text(
             "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
             "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n"
@@ -50,6 +52,49 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             '\t\t}\n'
         )
         (source / "engine/common/fs.c").write_text(fs_fixture, encoding="utf-8")
+        (source / "engine/client/r_2d.c").write_text(
+            "// console size manipulation callbacks\\n"
+            "void R2D_Console_Resize(void)\\n{\\n"
+            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
+        (source / "engine/gl/gl_draw.c").write_text(
+            "void GL_Set2D(void)\\n{\\n"
+            "\\textern cvar_t gl_screenangle;\\n"
+            "\\tfloat rad, ang;\\n"
+            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
+        (source / "engine/gl/gl_rmain.c").write_text(
+            "extern cvar_t\\tgl_screenangle;\\n"
+            "void R_SetupGL(void)\\n{\\n"
+            "\\t\\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\\n"
+            "}\\n"
+            "if (gl_screenangle.value)\\n\\t\\tGL_Set2D (false);\\n",
+            encoding="utf-8",
+        )
+        (source / "engine/sw/sw_backend.c").write_text(
+            "void SWBE_Set2D(void)\\n{\\n"
+            "\\textern cvar_t gl_screenangle;\\n"
+            "\\tfloat ang, rad, w, h;\\n"
+            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
+        (source / "engine/sw/sw_rast.c").write_text(
+            "void SW_R_RenderView(void)\\n{\\n"
+            "\\textern cvar_t gl_screenangle;\\n"
+            "\\textern cvar_t gl_mindist;\\n"
+            "\\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\\n"
+            "}\\n"
+            "qboolean SW_SCR_UpdateScreen(void)\\n{\\n"
+            "\\textern cvar_t gl_screenangle;\\n"
+            "\\tfloat w = vid.width, h = vid.height;\\n"
+            "}\\n",
+            encoding="utf-8",
+        )
 
     def test_patch_is_idempotent_and_updates_android_gl_vulkan_and_manifest_phases(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -65,6 +110,11 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             cmake = (source / "CMakeLists.txt").read_text(encoding="utf-8")
             gl = (source / "engine/gl/gl_viddroid.c").read_text(encoding="utf-8")
             fs = (source / "engine/common/fs.c").read_text(encoding="utf-8")
+            r2d = (source / "engine/client/r_2d.c").read_text(encoding="utf-8")
+            gl_draw = (source / "engine/gl/gl_draw.c").read_text(encoding="utf-8")
+            gl_rmain = (source / "engine/gl/gl_rmain.c").read_text(encoding="utf-8")
+            sw_backend = (source / "engine/sw/sw_backend.c").read_text(encoding="utf-8")
+            sw_rast = (source / "engine/sw/sw_rast.c").read_text(encoding="utf-8")
 
         self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
         self.assertIn("NO_GNUTLS", cmake)
@@ -101,6 +151,20 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         self.assertIn('Cvar_VariableString("gl_screenangle")', fs)
         self.assertIn('Cvar_VariableString("sys_orientation")', fs)
 
+        # The Android display and EGL Surface are landscape, so all renderer
+        # projections and the world camera must ignore a persisted 90-degree CVar.
+        self.assertEqual(1, r2d.count("float Oagin_FTE_ScreenAngle(void)"))
+        self.assertIn("#ifdef ANDROID", r2d)
+        self.assertIn("return 0.0f;", r2d)
+        self.assertEqual(1, r2d.count("gl_screenangle.value"))
+        for source in (gl_draw, gl_rmain, sw_backend, sw_rast):
+            with self.subTest(source=source[:60]):
+                self.assertIn("Oagin_FTE_ScreenAngle()", source)
+                self.assertNotIn("gl_screenangle.value", source)
+                self.assertNotIn("extern cvar_t gl_screenangle;", source)
+        self.assertEqual(2, gl_rmain.count("Oagin_FTE_ScreenAngle()"))
+        self.assertNotIn("extern cvar_t gl_screenangle;", sw_rast)
+
     def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
         verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")
         self.assertIn(r"\( -type f -o -type l \)", verifier)
@@ -112,6 +176,13 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             source = pathlib.Path(temporary)
             (source / "engine/gl").mkdir(parents=True)
             (source / "engine/common").mkdir(parents=True)
+            (source / "engine/client").mkdir(parents=True)
+            (source / "engine/sw").mkdir(parents=True)
+            for relative in (
+                "engine/client/r_2d.c", "engine/gl/gl_draw.c", "engine/gl/gl_rmain.c",
+                "engine/sw/sw_backend.c", "engine/sw/sw_rast.c",
+            ):
+                (source / relative).write_text("/* unknown upstream source */\\n", encoding="utf-8")
             (source / "CMakeLists.txt").write_text(
                 "cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8"
             )
