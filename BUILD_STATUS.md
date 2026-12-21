@@ -1,3 +1,14 @@
+## 2026-12-21 — FTEQW orientation override correction (isolated Core build pending)
+
+- The latest supplied device log shows both classic Quake (`quake1`) and Scourge of Armagon (`quake1-hipnotic`) reaching FTEQW native-ready with a 2388 × 1080 Surface. Android reports the locked landscape orientation; the Java file log does not expose the effective native renderer CVars.
+- Root cause found in the OAgin Android FTEQW source patch: the 0.5.87 manifest `defaultoverrides` block ran only inside `if (reloadconfigs)`. FTE may switch a game manifest/profile while the config search paths remain unchanged, leaving `reloadconfigs=false` and skipping the forced `gl_screenangle 0` / `sys_orientation landscape` commands.
+- The patch now executes post-config manifest overrides after any pending `fs_loadedcommand`, outside the nested `reloadconfigs` branch but inside `allowreloadconfigs`. This preserves config-command order and covers profile changes with unchanged config paths.
+- Added regression assertions for the exact ordering, including that the overrides are after the closing brace of `reloadconfigs`. Added `docs/VALIDATION_FTEQW_ORIENTATION.md` and an integration-history entry.
+- **Build not yet started in this status entry.** The next isolated workflow must run the full Python regression gate, compile only FTEQW ARM64 with NDK `28.2.13676358`, and pass ELF/AArch64, Android dependency, 16 KB and provenance/hash checks. Other engine Core artifacts must remain byte-for-byte unchanged.
+- Physical-device acceptance is pending. CI success alone does not establish that the Quake menu, HUD and in-game view are upright; the native diagnostic must show `gl_screenangle=0` and `sys_orientation=landscape` on-device. See [FTEQW orientation validation](docs/VALIDATION_FTEQW_ORIENTATION.md).
+
+---
+
 ## OAgin 0.5.86 candidate — Quake/FTEQW renderer orientation correction
 
 - PR [#40](https://github.com/Lacee5210/OAgin/pull/40) changes the generated FTE manifest to run `+set gl_screenangle 0` and `+set sys_orientation landscape` after the saved game config. This fixes the renderer-side 90-degree 2D menu/HUD rotation while retaining the existing landscape Activity lock and deferred native startup.
