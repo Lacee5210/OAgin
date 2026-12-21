@@ -150,7 +150,7 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
                 "engine/client/r_2d.c", "engine/gl/gl_draw.c", "engine/gl/gl_rmain.c",
                 "engine/sw/sw_backend.c", "engine/sw/sw_rast.c",
             ):
-                (source / relative).write_text("/* unknown upstream source */\\n", encoding="utf-8")
+                (source / relative).write_text("/* unknown upstream source */\n", encoding="utf-8")
             (source / "CMakeLists.txt").write_text("unrecognized cmake source\n", encoding="utf-8")
             (source / "engine/gl/gl_viddroid.c").write_text("", encoding="utf-8")
             (source / "engine/common/fs.c").write_text("", encoding="utf-8")
