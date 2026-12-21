@@ -37,8 +37,20 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
                 '\t{\n'
                 '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\n", Cmd_Argv(0), Cmd_Args()));\n'
                 '\t}\n'
+                '\t\tif (allowreloadconfigs)\n'
+                '\t\t{\n'
+                '\t\t\tif (reloadconfigs)\n'
+                '\t\t\t{\n'
                 '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
-                '\t\t\t\t\tvidrestart = false;\n',
+                '\t\t\t\t\tvidrestart = false;\n'
+                '\t\t\t}\n'
+                '\t\t\tif (fs_loadedcommand)\n'
+                '\t\t\t{\n'
+                '\t\t\t\tCbuf_AddText(fs_loadedcommand, RESTRICT_INSECURE);\n'
+                '\t\t\t\tZ_Free(fs_loadedcommand);\n'
+                '\t\t\t\tfs_loadedcommand = NULL;\n'
+                '\t\t\t}\n'
+                '\t\t}\n',
                 encoding="utf-8",
             )
 
@@ -65,10 +77,15 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
             1,
         )
         config_index = fs_source.index("CL_ExecInitialConfigs(")
+        reload_gate_index = fs_source.index("if (reloadconfigs)")
+        queued_command_index = fs_source.index("if (fs_loadedcommand)")
         override_index = fs_source.index("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);")
         execute_index = fs_source.index("Cbuf_Execute();", override_index)
-        self.assertLess(config_index, override_index)
+        self.assertLess(config_index, queued_command_index)
+        self.assertLess(reload_gate_index, queued_command_index)
+        self.assertLess(queued_command_index, override_index)
         self.assertLess(override_index, execute_index)
+        self.assertLess(fs_source.index("if (allowreloadconfigs)"), queued_command_index)
         self.assertIn('Cvar_VariableString("gl_screenangle")', fs_source)
         self.assertIn('Cvar_VariableString("sys_orientation")', fs_source)
 
