@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "$BASH_SOURCE[0]")/.." && pwd)"
 RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
 CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
 INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc-reverse-repo"
+D3D9_GIT_BLOB="048bf53b756968ce0fda8352fdb304b133fc326b"
+D3D9_SIZE=86016
 D3D9_INPUT="$(printenv OAGIN_NFSMW_PC_D3D9_DLL || true)"; [[ -n "$D3D9_INPUT" ]] || D3D9_INPUT="$INPUT_ROOT/d3d9.dll"
 D3DX_INPUT="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
 PC_COMMIT="df00a1abce60b791db8209984b44007905cd6d2a"
@@ -48,7 +50,7 @@ ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ -s "$D3D9_INPUT" ]] || D3D9_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3d9.dll)"
 [[ -n "$D3D9_INPUT" && -f "$D3D9_INPUT" ]] || blocked "the tracked NFSMW d3d9.dll game dependency was not restored."
 [[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
-python3 - "$PRIVATE_INPUT_MARKER" "$D3D9_INPUT" <<'PY'
+python3 - "$PRIVATE_INPUT_MARKER" "$D3D9_INPUT" "$D3D9_GIT_BLOB" "$D3D9_SIZE" <<'PY'
 import hashlib
 import json
 import pathlib
@@ -62,6 +64,8 @@ if marker.get("d3d9DllPath") != "d3d9.dll":
     raise SystemExit("Private marker does not identify the tracked NFSMW d3d9.dll.")
 if marker.get("d3d9DllSizeBytes") != len(data) or marker.get("d3d9DllSha256") != digest:
     raise SystemExit("Tracked NFSMW d3d9.dll size/SHA-256 differs from the private restore marker.")
+if marker.get("d3d9DllGitBlobSha") != sys.argv[3] or len(data) != int(sys.argv[4]):
+    raise SystemExit("Tracked NFSMW d3d9.dll does not match the reviewed PC game build.")
 if marker.get("d3d9DllArchitecture") != "PE32/I386":
     raise SystemExit("Tracked NFSMW d3d9.dll is not marked as x86 PE32.")
 if len(data) < 0x40 or data[:2] != b"MZ":
