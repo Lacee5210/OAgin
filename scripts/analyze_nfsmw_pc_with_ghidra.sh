@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Analyse the restored PC Speed.exe and, when separately supplied, the D3DX9 PE32
-# developer reference. A missing D3DX file does not prevent the Speed.exe Ghidra
-# baseline; the native static-recomp builder still has a separate hard D3DX gate.
+# Analyse the restored PC Speed.exe and tracked d3d9.dll, plus the optional
+# d3dx9_26.dll developer reference. D3D9 is a verified game-folder input;
+# D3DX remains a separate developer/code-lift input and native-build gate.
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,26 +24,56 @@ SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"
   echo "ERROR: restored PC speed.exe is missing from $INPUT_ROOT." >&2
   exit 2
 }
+
+D3D9_DLL="$(printenv OAGIN_NFSMW_PC_D3D9_DLL || true)"
+[[ -n "$D3D9_DLL" ]] || D3D9_DLL="$INPUT_ROOT/d3d9.dll"
+[[ -s "$D3D9_DLL" ]] || {
+  echo "ERROR: the tracked NFSMW d3d9.dll game dependency is missing." >&2
+  exit 2
+}
 [[ -s "$MARKER" ]] || {
   echo "ERROR: the NFSMW v2 private input marker is missing: $MARKER" >&2
   exit 2
 }
-python3 - "$MARKER" "$SPEED_EXE" <<'PY'
-import hashlib, json, pathlib, sys
+python3 - "$MARKER" "$SPEED_EXE" "$D3D9_DLL" <<'PY'
+import hashlib, json, pathlib, struct, sys
 marker = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 exe = pathlib.Path(sys.argv[2])
-digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+d3d9 = pathlib.Path(sys.argv[3])
+def sha256(path):
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+speed_sha = sha256(exe)
 if marker.get("sourceRepository") != "Lacee5210/Reverse_enginering":
     raise SystemExit("NFSMW private input marker has the wrong repository identity.")
 if marker.get("sourceManifestFormat") != "ReverseEngineeringChunkUpload v2":
     raise SystemExit("NFSMW private input marker does not describe the TXT v2 file manifest.")
-if marker.get("speedExeSha256") != digest:
-    raise SystemExit("Restored speed.exe SHA-256 differs from the private input marker.")
-if digest != "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c":
-    raise SystemExit("Unsupported PC speed.exe build.")
+if marker.get("speedExeSha256") != speed_sha or speed_sha != "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c":
+    raise SystemExit("Restored speed.exe SHA-256 differs from the supported game input.")
+if marker.get("d3d9DllPath") != "d3d9.dll" or marker.get("d3d9DllSizeBytes") != d3d9.stat().st_size:
+    raise SystemExit("Tracked d3d9.dll path/size differs from the private restore marker.")
+if marker.get("d3d9DllSha256") != sha256(d3d9):
+    raise SystemExit("Tracked d3d9.dll SHA-256 differs from the private restore marker.")
+if marker.get("d3d9DllArchitecture") != "PE32/I386":
+    raise SystemExit("Tracked d3d9.dll is not recorded as PE32/I386.")
+data = d3d9.read_bytes()[:4096]
+if len(data) < 0x40 or data[:2] != b"MZ":
+    raise SystemExit("d3d9.dll does not have a DOS/PE header.")
+offset = struct.unpack_from("<I", data, 0x3c)[0]
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\\0\\0":
+    raise SystemExit("d3d9.dll PE header is truncated.")
+machine = struct.unpack_from("<H", data, offset + 4)[0]
+characteristics = struct.unpack_from("<H", data, offset + 22)[0]
+magic = struct.unpack_from("<H", data, offset + 24)[0]
+if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
+    raise SystemExit("d3d9.dll must be an x86 PE32 DLL.")
 if not isinstance(marker.get("soundBankCount"), int) or marker["soundBankCount"] < 1:
     raise SystemExit("No restored EA AEMS sound banks are recorded in the private input marker.")
-print(digest)
+print("Speed.exe SHA-256: " + speed_sha)
+print("D3D9 SHA-256: " + sha256(d3d9))
 PY
 
 D3DX_DLL="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"
@@ -96,14 +126,15 @@ REPORTS="$GHIDRA_ROOT/reports"
 mkdir -p "$PROJECTS" "$REPORTS"
 
 SPEED_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
+D3D9_SHA="$(sha256sum "$D3D9_DLL" | awk '{print tolower($1)}')"
 if [[ -n "$D3DX_DLL" ]]; then
   D3DX_SHA="$(sha256sum "$D3DX_DLL" | awk '{print tolower($1)}')"
-  INPUT_KEY="$(printf '%s\n%s\n' "$SPEED_SHA" "$D3DX_SHA" | sha256sum | awk '{print $1}')"
-  EXPECTED_SUMMARIES=2
+  INPUT_KEY="$(printf '%s\n%s\n%s\n' "$SPEED_SHA" "$D3D9_SHA" "$D3DX_SHA" | sha256sum | awk '{print $1}')"
+  EXPECTED_SUMMARIES=3
 else
   D3DX_SHA="missing"
-  INPUT_KEY="$(printf '%s\n%s\n' "$SPEED_SHA" "missing-d3dx9_26.dll" | sha256sum | awk '{print $1}')"
-  EXPECTED_SUMMARIES=1
+  INPUT_KEY="$(printf '%s\n%s\n%s\n' "$SPEED_SHA" "$D3D9_SHA" "missing-d3dx9_26.dll" | sha256sum | awk '{print $1}')"
+  EXPECTED_SUMMARIES=2
 fi
 PROJECT_KEY="$(printf '%s' "$INPUT_KEY" | cut -c1-16)"
 REPORT_DIR="$REPORTS/$INPUT_KEY"
@@ -135,7 +166,11 @@ else
   rm -f "$REPORT_DIR"/summary_*.json
   : > "$LOG"
   if ! analyze_one speed "$SPEED_EXE"; then
-    echo "ERROR: Ghidra failed to analyse the Speed.exe developer reference. Private log: $LOG" >&2
+    echo "ERROR: Ghidra failed to analyse the Speed.exe executable. Private log: $LOG" >&2
+    exit 2
+  fi
+  if ! analyze_one d3d9 "$D3D9_DLL"; then
+    echo "ERROR: Ghidra failed to analyse the tracked d3d9.dll game dependency. Private log: $LOG" >&2
     exit 2
   fi
   if [[ -n "$D3DX_DLL" ]]; then
@@ -150,9 +185,9 @@ else
   }
   printf '%s\n' "$INPUT_KEY" > "$STAMP"
   if [[ -n "$D3DX_DLL" ]]; then
-    echo "PASS: Ghidra analysed Speed.exe and d3dx9_26.dll."
+    echo "PASS: Ghidra analysed Speed.exe, d3d9.dll and d3dx9_26.dll."
   else
-    echo "PASS: Ghidra analysed Speed.exe; D3DX-specific analysis remains blocked until its separate input is supplied."
+    echo "PASS: Ghidra analysed Speed.exe and tracked d3d9.dll; D3DX-specific analysis remains blocked until its separate input is supplied."
   fi
 fi
 
@@ -170,5 +205,6 @@ if [[ -n "$ENV_PATH" ]]; then
 fi
 echo "Ghidra summary SHA-256: $REPORT_SHA256"
 echo "Speed.exe SHA-256: $SPEED_SHA"
+echo "D3D9 input: $D3D9_SHA"
 echo "D3DX input: $D3DX_SHA"
 echo "Private Ghidra project root: $PROJECTS"
