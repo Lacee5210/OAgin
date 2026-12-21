@@ -108,6 +108,11 @@ class NfsmwBuildContractTests(unittest.TestCase):
 
     def test_pc_private_upload_restore_and_ghidra_run_only_for_pc_build(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        checkout = workflow.split(
+            "name: Checkout complete source without implicit LFS smudging", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("fetch-depth: ${{ (matrix.id == 'nfsmw-pc' || matrix.id == 'nfsmw-xbox') && 1 || 0 }}", checkout)
+        self.assertIn("git lfs checkout third_party/sources", workflow)
         source_lfs = workflow.split(
             "name: Materialize regression-required source archives for private NFSMW build", 1
         )[1].split("\n      - name:", 1)[0]

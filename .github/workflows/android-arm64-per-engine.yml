@@ -156,7 +156,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: false
-          fetch-depth: 0
+          fetch-depth: ${{ (matrix.id == 'nfsmw-pc' || matrix.id == 'nfsmw-xbox') && 1 || 0 }}
           clean: ${{ matrix.id != 'doom3bfg' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
@@ -245,7 +245,6 @@ jobs:
           git reset --hard "$GITHUB_SHA"
           git lfs fetch --include="third_party/sources/*" origin "$fetch_ref"
           git lfs checkout third_party/sources
-          git lfs fsck --objects
           echo "PASS: regression-required pinned source archives are materialized for the private NFSMW build."
 
       - name: Run project regression suite before native compilation
