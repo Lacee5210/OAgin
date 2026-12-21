@@ -120,3 +120,8 @@ The actual PC ARM64 compiler has not yet been invoked. The next accepted step is
 The PC private build now force-clears CMake's SERVER_GEN_SOURCES immediately after the pinned upstream server-source glob. This guarantees the first target cannot accidentally compile a stale server.dll-derived C source file left in the runner cache. The existing builder-side deletion of the private gen_server folder remains as a second independent safeguard. Regression fixtures verify both controls.
 
 The isolated NFSMW workflow also restores only the pinned third_party/sources/* LFS archives before its full Python regression suite. This is necessary because the full source-archive provenance audit remains active; skipping all LFS files for a private NFSMW build would fail those tests even though the PC builder itself needs no public engine source archive. The unrelated Gradle LFS distribution is not downloaded by this test gate.
+
+
+## 2026-12-21 — first PC-only workflow and regression fixture fix
+
+The isolated workflow selected only nfsmw-pc and restored the test-required source archives (17/17; 332 MB). It stopped in the compileall stage before Python unit tests, host dependency installation, private game-data restore, Ghidra or compilation because tests/test_nfsmw_private_input_restore.py had an unmatched try block around a TemporaryDirectory fixture. The unnecessary try block has been removed. The next nfsmw-pc-only run must pass all regression tests before native compilation.
