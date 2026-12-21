@@ -2,7 +2,7 @@
 
 Date: 2026-12-21  
 Affected runtime: FTEQW ARM64 / `libftedroid.so`  
-Current app baseline: OAgin 0.5.87 / versionCode 95  
+Current app baseline: OAgin 0.5.88 / versionCode 96  
 Native build toolchain: Android NDK 28.2.13676358
 
 ## Latest device evidence
