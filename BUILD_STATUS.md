@@ -1,3 +1,15 @@
+## 2026-12-21 — FTEQW Quake 1 native renderer orientation correction (FTEQW-only build)
+
+- The new target-device screenshot still shows the Quake 1 menu/world rendered sideways. The uploaded 0.5.89 `oagin.log` confirms `gameId=quake1`, successful `libftedroid.so` load/native startup, `requestedOrientation=0`, `configOrientation=2`, and a stable `2388x1080` landscape Surface. This rules out a portrait Activity or portrait EGL Surface as the immediate cause.
+- The prior post-config manifest fix was insufficient. Upstream FTEQW uses `gl_screenangle.value` independently in OpenGL `GL_Set2D()`, OpenGL `R_SetupGL()`, software `SWBE_Set2D()`, software `SW_R_RenderView()`, and `R2D_Console_Resize()`. A saved or later-applied CVar can therefore rotate both the 2D overlay and the 3D world even when Android remains in landscape.
+- Added shared native `Oagin_FTE_ScreenAngle()`: it returns exactly `0.0f` for `ANDROID` and preserves the upstream CVar on non-Android platforms. All renderer paths and console/HUD geometry now use that helper. This removes the user-config CVar from the Android render transform rather than relying on manifest command order. A one-time native diagnostic records the effective Android renderer policy.
+- Expanded the fail-closed, idempotent source patcher and FTEQW source-patch tests to require the exact upstream GL/software renderer anchors and verify that no renderer file directly reads `gl_screenangle.value`. Full Python regression tests run before the native build.
+- Validation document: [docs/VALIDATION_FTEQW_ANDROID_DISPLAY_ROTATION.md](docs/VALIDATION_FTEQW_ANDROID_DISPLAY_ROTATION.md). Integration history: [docs/FTEQW_ANDROID_INTEGRATION.md](docs/FTEQW_ANDROID_INTEGRATION.md).
+- **Build isolation:** the next isolated build is explicitly `engine=fteqw`, Android NDK `28.2.13676358`, on the Linux self-hosted runner. This is the only selected native engine. All other entries in `.oagin-engine-artifact-runs.json` remain unchanged. No FTEQW Core or APK is marked fixed until source regression, native link, ELF64/AArch64, Android dependency closure, 16 KB `PT_LOAD`, native manifest/provenance and package verification pass.
+- The user must install the APK containing this rebuilt FTEQW library and cold-start classic Quake plus a Quake I mission pack before physical-device orientation acceptance is recorded. CI cannot substitute for that test.
+
+---
+
 ## 2026-12-21 — OAgin 0.5.89 Quake 4 Core installation parser correction (package-only)
 
 - The supplied screenshot and `oagin.log` show Quake 4 Core build `50600816569` rejected during installation with `Invalid DT_NEEDED string offset`. The failure occurs in the APK-owned `EngineCoreInstaller.ElfDependencies` reader before the Quake 4 Activity/native launch path.
