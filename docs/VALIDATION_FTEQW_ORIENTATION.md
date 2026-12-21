@@ -53,3 +53,13 @@ A successful CI build is not proof of correct rendering on the target device. Af
 - The FTE native diagnostic reports `gl_screenangle=0` and `sys_orientation=landscape`.
 
 The diagnostic is emitted by the native FTEQW console/log path; it may require Android Logcat in addition to `OAgin/Logs/oagin.log`. Do not mark the physical-device orientation test as passed from CI evidence alone.
+
+## Renderer-scope verification
+
+A source-level follow-up confirms that `gl_screenangle` controls the 3D world view, not only the 2D interface:
+
+- In `third_party/fteqw-master/engine/gl/gl_rmain.c`, `R_SetupGL()` sets `newa[2] = r_refdef.viewangles[2] + gl_screenangle.value` before building the camera/view matrix.
+- In `third_party/fteqw-master/engine/sw/sw_rast.c`, `SW_R_RenderView()` applies the same CVar to the world-rendering model-view matrix.
+- FTE's 2D rendering path also uses the same screen-angle CVar for HUD/console projection.
+
+Therefore, the enforced `gl_screenangle=0` is the correct renderer-level setting for both the 3D world and the 2D overlay. This source inspection does not replace the target-device retest: the native post-config diagnostic must still show the effective value on the device.
