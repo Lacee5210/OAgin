@@ -19,6 +19,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 
 REPOSITORY = "Lacee5210/Reverse_enginering"
 MANIFEST_PATH = "RE_UPLOAD_MANIFEST.txt"
@@ -46,6 +47,10 @@ EXPECTED_NFSMW_FILES: dict[str, tuple[int, str, int]] = {
 }
 EXPECTED_TOTAL_BYTES = 1_934_045_680
 EXPECTED_TOTAL_PARTS = 47
+EXPECTED_DIRECT_TREE_FILE_COUNT = 3_433
+EXPECTED_DIRECT_TREE_BYTES = 1_449_111_529
+EXPECTED_SOUND_BANK_COUNT = 301
+EXPECTED_SOUND_BANK_BYTES = 27_316_016
 
 
 class RestoreError(RuntimeError):
@@ -376,6 +381,121 @@ def restore_manifest_file(repo_cache: Path, commit: str,
             "sizeBytes": written, "sha256": actual_sha, "chunkCount": len(chunks)}
 
 
+
+def restore_tracked_game_tree(repo_cache: Path, commit: str, input_root: Path,
+                              env: dict[str, str], chunked_paths: set[str]) -> dict[str, object]:
+    """Restore the complete ordinary Git-tracked NFSMW installation tree."""
+    command = ["git", "-C", str(repo_cache), "archive", "--format=tar", commit, GAME_PREFIX.rstrip("/")]
+    try:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+    except OSError as exc:
+        raise RestoreError("Could not start Git archive stream for the tracked NFSMW game tree.") from exc
+
+    file_count = 0
+    total_bytes = 0
+    restored_count = 0
+    restored_bytes = 0
+    seen: set[str] = set()
+    inventory = hashlib.sha256()
+    abk_tree = hashlib.sha256()
+    abk_count = 0
+    abk_bytes = 0
+    try:
+        assert process.stdout is not None
+        with tarfile.open(fileobj=process.stdout, mode="r|") as archive:
+            for member in archive:
+                raw_name = member.name.rstrip("/")
+                if raw_name == GAME_PREFIX.rstrip("/") and member.isdir():
+                    continue
+                rel_repo = safe_relative_path(raw_name)
+                if len(rel_repo.parts) < 2 or rel_repo.parts[0] != GAME_PREFIX.rstrip("/"):
+                    raise RestoreError("Git archive contains a path outside the NFSMW game root: " + raw_name)
+                if member.isdir():
+                    continue
+                if not member.isfile():
+                    raise RestoreError("NFSMW Git tree contains a symlink or special file: " + raw_name)
+                relative = PurePosixPath(*rel_repo.parts[1:])
+                relative_text = relative.as_posix()
+                case_key = relative_text.casefold()
+                if case_key in seen:
+                    raise RestoreError("NFSMW Git tree contains a case-insensitive duplicate path: " + relative_text)
+                seen.add(case_key)
+                if raw_name in chunked_paths:
+                    raise RestoreError("A manifest-chunked NFSMW path is also a direct Git file: " + raw_name)
+                if member.size < 0 or member.size > MAX_FILE_SIZE:
+                    raise RestoreError("NFSMW direct Git file exceeds the permitted size: " + raw_name)
+                file_count += 1
+                total_bytes += member.size
+                if total_bytes > EXPECTED_DIRECT_TREE_BYTES:
+                    raise RestoreError("NFSMW direct Git tree exceeds the reviewed byte inventory.")
+
+                source = archive.extractfile(member)
+                if source is None:
+                    raise RestoreError("Could not read archived NFSMW Git file: " + raw_name)
+                target = input_root.joinpath(*relative.parts)
+                temporary = target.with_name(target.name + ".partial")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary.unlink(missing_ok=True)
+                digest = hashlib.sha256()
+                written = 0
+                try:
+                    with temporary.open("xb") as sink, source:
+                        for block in iter(lambda: source.read(1024 * 1024), b""):
+                            written += len(block)
+                            if written > member.size:
+                                raise RestoreError("NFSMW direct Git file exceeds its TAR size: " + raw_name)
+                            digest.update(block)
+                            sink.write(block)
+                    if written != member.size:
+                        raise RestoreError("NFSMW direct Git file length differs from its TAR header: " + raw_name)
+                    sha = digest.hexdigest()
+                    inventory.update((relative_text + "\0" + str(written) + "\0" + sha + "\n").encode("utf-8"))
+                    if relative.suffix.casefold() == ".abk" and relative.parts[0].casefold() == "sound":
+                        sound_relative = PurePosixPath(*relative.parts[1:]).as_posix()
+                        abk_tree.update((sound_relative + "\0" + sha + "\n").encode("utf-8"))
+                        abk_count += 1
+                        abk_bytes += written
+                    os.replace(temporary, target)
+                    restored_count += 1
+                    restored_bytes += written
+                except Exception:
+                    temporary.unlink(missing_ok=True)
+                    raise
+                if file_count % 250 == 0:
+                    print("Restored %d/%d direct NFSMW Git files (%d bytes)." %
+                          (file_count, EXPECTED_DIRECT_TREE_FILE_COUNT, total_bytes), flush=True)
+        process.stdout.close()
+        if process.wait() != 0:
+            raise RestoreError("Git archive stream failed while reading the tracked NFSMW tree.")
+    except Exception:
+        try:
+            process.kill()
+        except OSError:
+            pass
+        raise
+
+    if file_count != EXPECTED_DIRECT_TREE_FILE_COUNT or total_bytes != EXPECTED_DIRECT_TREE_BYTES:
+        raise RestoreError(
+            "NFSMW direct Git tree inventory mismatch: got %d files / %d bytes; expected %d / %d."
+            % (file_count, total_bytes, EXPECTED_DIRECT_TREE_FILE_COUNT, EXPECTED_DIRECT_TREE_BYTES)
+        )
+    if abk_count != EXPECTED_SOUND_BANK_COUNT or abk_bytes != EXPECTED_SOUND_BANK_BYTES:
+        raise RestoreError(
+            "NFSMW AEMS sound-bank inventory mismatch: got %d files / %d bytes; expected %d / %d."
+            % (abk_count, abk_bytes, EXPECTED_SOUND_BANK_COUNT, EXPECTED_SOUND_BANK_BYTES)
+        )
+    return {
+        "trackedTreeFileCount": file_count,
+        "trackedTreeBytes": total_bytes,
+        "restoredDirectFileCount": restored_count,
+        "restoredDirectBytes": restored_bytes,
+        "trackedTreeInventorySha256": inventory.hexdigest(),
+        "soundBankCount": abk_count,
+        "soundBankBytes": abk_bytes,
+        "soundBankTreeSha256": abk_tree.hexdigest(),
+    }
+
+
 def list_sound_bank_blobs(repo_cache: Path, commit: str, env: dict[str, str]) -> list[tuple[str, str, int]]:
     try:
         raw = subprocess.check_output(
@@ -456,7 +576,7 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
     chunk_entries = validate_nfsmw_manifest(manifest)
     input_root.parent.mkdir(parents=True, exist_ok=True)
     sound_banks = list_sound_bank_blobs(repo_cache, commit, env)
-    total_expected = sum(entry[1] for entry in chunk_entries) + SPEED_SIZE + sum(item[2] for item in sound_banks)
+    total_expected = EXPECTED_DIRECT_TREE_BYTES + sum(entry[1] for entry in chunk_entries)
     if d3dx_path and d3dx_path.is_file():
         total_expected += d3dx_path.stat().st_size
     required_space = total_expected * 2 + 1024 * 1024 * 1024
@@ -480,10 +600,27 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
     try:
+        chunked_paths = {entry[0] for entry in chunk_entries}
+        tracked_tree = restore_tracked_game_tree(repo_cache, commit, staging, env, chunked_paths)
+        expected_sound_paths = {
+            PurePosixPath(repo_path).relative_to(SOUND_PREFIX.rstrip("/")).as_posix()
+            for repo_path, _blob_sha, _size in sound_banks
+        }
+        actual_sound_paths = {
+            PurePosixPath(path).relative_to(PurePosixPath("SOUND")).as_posix()
+            for path in (
+                str(p.relative_to(staging).as_posix())
+                for p in (staging / "SOUND").rglob("*")
+                if p.is_file() and p.suffix.casefold() == ".abk"
+            )
+        }
+        if actual_sound_paths != expected_sound_paths:
+            raise RestoreError("Restored AEMS .abk paths differ from the pinned Git sound-bank tree.")
+
         restored_chunked = []
         for index, entry in enumerate(chunk_entries, start=1):
             restored_chunked.append(restore_manifest_file(repo_cache, commit, entry, staging, env))
-            print("Restored NFSMW manifest file %d/%d." % (index, len(chunk_entries)), flush=True)
+            print("Restored NFSMW chunked file %d/%d." % (index, len(chunk_entries)), flush=True)
 
         speed_blob = run_git(repo_cache, ["rev-parse", commit + ":" + SPEED_PATH], env).lower()
         if speed_blob != SPEED_GIT_BLOB:
@@ -495,16 +632,9 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             repo_cache, commit, SPEED_PATH, staging / "speed.exe", SPEED_SIZE, env, SPEED_EXE_SHA256
         )
 
-        abk_rows = []
-        for index, (repo_path, blob_sha, size) in enumerate(sound_banks, start=1):
-            relative = PurePosixPath(repo_path).relative_to(SOUND_PREFIX.rstrip("/"))
-            destination = staging / "SOUND" / Path(*relative.parts)
-            actual_sha = stream_git_object(repo_cache, commit, repo_path, destination, size, env)
-            if run_git(repo_cache, ["rev-parse", commit + ":" + repo_path], env).lower() != blob_sha:
-                raise RestoreError("Sound-bank Git object identity changed: " + repo_path)
-            abk_rows.append((relative.as_posix(), actual_sha))
-            if index % 40 == 0 or index == len(sound_banks):
-                print("Restored %d/%d NFSMW AEMS sound banks." % (index, len(sound_banks)), flush=True)
+        abk_tree_sha = tracked_tree["soundBankTreeSha256"]
+        if tracked_tree["soundBankCount"] != len(sound_banks):
+            raise RestoreError("Restored AEMS sound-bank count differs from the direct Git tree listing.")
 
         d3dx_sha = None
         if d3dx_path is not None:
@@ -519,9 +649,6 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
                 shutil.copyfile(source, staging / "d3dx9_26.dll")
             d3dx_sha = sha256_file(staging / "d3dx9_26.dll")
 
-        abk_tree = hashlib.sha256()
-        for relative, digest in sorted(abk_rows):
-            abk_tree.update((relative + "\0" + digest + "\n").encode("utf-8"))
         missing = [] if d3dx_sha else ["d3dx9_26.dll"]
         details = {
             "schemaVersion": 2,
@@ -530,6 +657,11 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             "sourceManifestPath": MANIFEST_PATH,
             "sourceManifestGitBlobSha": manifest_blob_sha,
             "sourceManifestFormat": "ReverseEngineeringChunkUpload v2",
+            "trackedGameTreeFileCount": tracked_tree["trackedTreeFileCount"],
+            "trackedGameTreeBytes": tracked_tree["trackedTreeBytes"],
+            "restoredDirectFileCount": tracked_tree["restoredDirectFileCount"],
+            "restoredDirectBytes": tracked_tree["restoredDirectBytes"],
+            "trackedGameTreeInventorySha256": tracked_tree["trackedTreeInventorySha256"],
             "sourceManifestFileCount": len(chunk_entries),
             "sourceManifestChunkCount": sum(item["chunkCount"] for item in restored_chunked),
             "sourceManifestBytes": sum(item["sizeBytes"] for item in restored_chunked),
@@ -538,11 +670,12 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             "speedExeGitBlobSha": speed_blob,
             "speedExeSha256": speed_sha,
             "d3dx9_26DllSha256": d3dx_sha,
-            "soundBankCount": len(abk_rows),
-            "soundBankTreeSha256": abk_tree.hexdigest(),
+            "soundBankCount": tracked_tree["soundBankCount"],
+            "soundBankBytes": tracked_tree["soundBankBytes"],
+            "soundBankTreeSha256": abk_tree_sha,
             "missingBuildInputs": missing,
             "serverDllRequiredForSinglePlayer": False,
-            "serverDllRestored": False,
+            "serverDllRestored": (staging / "server.dll").is_file(),
             "commercialGameDataBundledInBuild": False,
         }
         (staging / ".oagin-private-inputs.json").write_text(
@@ -592,10 +725,13 @@ def main() -> int:
     )
     print("PASS: NFSMW v2 per-file upload assets, direct Speed.exe and AEMS sound banks restored privately.")
     print("Repository commit: " + commit)
+    print("Direct Git game tree files/bytes restored: %d / %d" % (
+        details["trackedGameTreeFileCount"], details["trackedGameTreeBytes"]))
     print("Chunked manifest files/chunks/bytes: %d / %d / %d" % (
         details["sourceManifestFileCount"], details["sourceManifestChunkCount"], details["sourceManifestBytes"]))
     print("Speed.exe SHA-256: " + str(details["speedExeSha256"]))
-    print("AEMS sound banks restored: " + str(details["soundBankCount"]))
+    print("AEMS sound banks restored: %d files / %d bytes" % (
+        details["soundBankCount"], details["soundBankBytes"]))
     if details["d3dx9_26DllSha256"]:
         print("d3dx9_26.dll SHA-256: " + str(details["d3dx9_26DllSha256"]))
     else:
