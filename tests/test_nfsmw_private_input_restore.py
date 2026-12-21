@@ -101,7 +101,12 @@ class NfsmwManifestV2Tests(unittest.TestCase):
 
     def test_manifest_rejects_wrong_file_hash(self) -> None:
         parsed = restore.parse_text_upload_manifest(build_current_manifest())
-        parsed["Files"][0]["Sha256"] = "0" * 64
+        replacement_sha = "0" * 64
+        parsed["Files"][0]["Sha256"] = replacement_sha
+        for part in parsed["Files"][0]["Parts"]:
+            segments = part["Path"].split("/")
+            segments[2] = replacement_sha
+            part["Path"] = "/".join(segments)
         with self.assertRaisesRegex(restore.RestoreError, "size/SHA-256/chunk-count"):
             restore.validate_nfsmw_manifest(parsed)
 
@@ -249,13 +254,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
             input_root = root / "inputs"
             input_root.mkdir()
             (input_root / "keep.txt").write_text("preserve", encoding="utf-8")
-            marker = {
-                "Format": "ReverseEngineeringChunkUpload",
-                "FormatVersion": 1,
-                "Repository": restore.REPOSITORY,
-                "ChunkSizeBytes": restore.CHUNK_SIZE,
-                "Files": [],
-            }
+            marker = restore.parse_text_upload_manifest(build_current_manifest())
             with self.assertRaisesRegex(restore.RestoreError, "unowned files"):
                 restore.restore_game_inputs(
                     root, "b" * 40, marker, input_root, os.environ.copy(), "c" * 40
