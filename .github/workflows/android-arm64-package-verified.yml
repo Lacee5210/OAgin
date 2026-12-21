@@ -13,6 +13,7 @@ on:
     # The default-branch allowlist also includes this dedicated one-time stable release branch.
     paths:
       - '.oagin-engine-artifact-runs.json'
+      - '.oagin-build-engine-matrix'
       - '.github/workflows/android-arm64-package-verified.yml'
       - '.github/workflows/android-arm64-per-engine.yml'
       - 'scripts/build_one_android_arm64.sh'
