@@ -195,11 +195,13 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
         self.assertFalse(restore.is_pe32_x86_dll(bytes(no_dll_characteristic)))
         self.assertFalse(restore.is_pe32_x86_dll(b"d3d9.dll is not a PE"))
 
-    def test_full_restore_records_missing_d3dx_and_skips_server_dll(self) -> None:
+    def test_full_restore_materializes_complete_tree_and_marks_missing_d3dx(self) -> None:
         payload = b"track data used as a restore fixture"
         payload_sha = hashlib.sha256(payload).hexdigest()
         speed = b"speed exe fixture"
         speed_sha = hashlib.sha256(speed).hexdigest()
+        sound = b"AEMS sound bank fixture"
+        sound_sha = hashlib.sha256(sound).hexdigest()
         chunk_path = "RE_UPLOAD_PARTS/test/%s/part-000001.bin" % payload_sha
         manifest = {
             "Format": "ReverseEngineeringChunkUpload",
@@ -213,12 +215,14 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 "Parts": [{"Path": chunk_path, "Length": len(payload)}],
             }],
         }
+        server = b"LAN server DLL is retained only as user game data"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             commit = make_git_repo(root / "repo", {
                 chunk_path: payload,
                 restore.SPEED_PATH: speed,
-                restore.SOUND_PREFIX + "FE/one.abk": b"sound",
+                restore.SOUND_PREFIX + "FE/one.abk": sound,
+                restore.GAME_PREFIX + "server.dll": server,
             })
             speed_blob = subprocess.check_output(
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.SPEED_PATH],
@@ -231,7 +235,10 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 },
                 EXPECTED_TOTAL_BYTES=len(payload),
                 EXPECTED_TOTAL_PARTS=1,
-                SPEED_PATH=restore.SPEED_PATH,
+                EXPECTED_DIRECT_TREE_FILE_COUNT=3,
+                EXPECTED_DIRECT_TREE_BYTES=len(speed) + len(sound) + len(server),
+                EXPECTED_SOUND_BANK_COUNT=1,
+                EXPECTED_SOUND_BANK_BYTES=len(sound),
                 SPEED_GIT_BLOB=speed_blob,
                 SPEED_SIZE=len(speed),
                 SPEED_EXE_SHA256=speed_sha,
@@ -240,13 +247,19 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                     root / "repo", commit, manifest, root / "input", os.environ.copy(), "a" * 40
                 )
             self.assertEqual(1, marker["sourceManifestFileCount"])
+            self.assertEqual(3, marker["trackedGameTreeFileCount"])
+            self.assertEqual(3, marker["restoredDirectFileCount"])
             self.assertEqual(1, marker["soundBankCount"])
             self.assertEqual(["d3dx9_26.dll"], marker["missingBuildInputs"])
             self.assertFalse(marker["serverDllRequiredForSinglePlayer"])
-            self.assertFalse((root / "input/server.dll").exists())
+            self.assertTrue(marker["serverDllRestored"])
+            self.assertFalse(marker["commercialGameDataBundledInBuild"])
             self.assertEqual(payload, (root / "input/TRACKS/L2RA/sample.bin").read_bytes())
             self.assertEqual(speed, (root / "input/speed.exe").read_bytes())
+            self.assertEqual(server, (root / "input/server.dll").read_bytes())
+            self.assertEqual(sound, (root / "input/SOUND/FE/one.abk").read_bytes())
             self.assertEqual("a" * 40, marker["sourceRepositoryCommit"])
+
 
     def test_restore_refuses_unowned_input_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
