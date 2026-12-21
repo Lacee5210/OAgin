@@ -15,8 +15,8 @@ This guide documents the pinned Linux toolchain used by OAgin's per-engine Andro
 | Host CMake | 3.31.0 or newer | Yamagi and other native CMake builds |
 | Ninja | installed host version | Native build generator |
 | JDK | 21 | Gradle daemon toolchain configured by this source release |
-| Android NDK r27c | 27.2.12479018 | FTEQW, GZDoom and Chocolate Doom build paths |
-| Android NDK r28c | 28.2.13676358 | OpenJK, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi build paths |
+| Android NDK r27c | 27.2.12479018 | GZDoom and Chocolate Doom build paths |
+| Android NDK r28c | 28.2.13676358 | FTEQW, OpenJK, uHexen2, Serious Sam, QuakeSpasm, ioquake3, dhewm3 and Yamagi build paths |
 | Android NDK r29 | 29.0.14206865 | Exact NDK pinned by the upstream Xash3D Android Gradle project |
 
 **Do not replace the two pinned NDK versions with NDK r30.** A newer NDK does not automatically satisfy the source/build assumptions encoded in the engine-specific scripts. The r27c and r28c packages are available via `sdkmanager`; r28c is also listed on Google's unsupported-version page. See the official [NDK downloads](https://developer.android.com/ndk/downloads) and [older NDK downloads](https://github.com/android/ndk/wiki/Unsupported-Downloads).
