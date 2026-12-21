@@ -65,3 +65,15 @@ At this checkpoint, do not claim that OAgin 0.5.86 APK exists or is installable.
 
 
 
+
+
+## 2026-12-21 — device-log follow-up and package release confirmation
+
+The newly supplied screenshot and `oagin.log` were correlated by their timestamps:
+
+- The screenshot's Android status bar shows 19:17. The matching FTEQW launch in the log starts at 19:17:43 while OAgin is `0.5.85-debug`; the selected game is `gameId=quake1`, `autoEnhanced=false`, with source root `Quake/`, 11 staged files and no basedir support file. This is the pre-fix 0.5.85 attempt already described above, not a post-0.5.86 retest.
+- The log later records `APP_UPDATE_INSTALL_SUCCESS version=0.5.86` at 22:43:07. No subsequent `GAME_LAUNCH_REQUEST` for Quake or FTEQW native-start/surface events appear after that update in the supplied log. Therefore this evidence does not establish whether the 0.5.86 renderer override resolves the orientation on the target device.
+- Main-branch package workflow [#50669640155](https://github.com/Lacee5210/OAgin/actions/runs/50669640155) completed successfully on 2026-12-20. The package-only job restored the twelve previously verified engine artifacts, passed the full thirteen-engine ARM64/16 KB/hash verification, assembled and verified the APK, and published the stable [OAgin 0.5.86 release](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.86).
+- FTEQW native Core #49090407738 was restored and reused; the workflow did not compile FTEQW or any other engine. No native Core rebuild is indicated by this renderer-CVar issue.
+
+For the remaining physical-device acceptance, launch Quake after installing 0.5.86 and capture a fresh screenshot/log. The expected launch manifest is regenerated from `FteqwLaunchPlan.toManifest()` and contains the late `+set gl_screenangle 0` and `+set sys_orientation landscape` overrides. Separately, a true KEX Enhanced acceptance run must log `gameId=quake1-enhanced` and stage the matching `QuakeEX.kpf`; the supplied 19:17 run used classic `quake1`.
