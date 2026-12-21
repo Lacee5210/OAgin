@@ -181,6 +181,7 @@ def main() -> int:
     replace_once(
         android_sw_rast,
         "\textern cvar_t gl_screenangle;\n\tfloat w = vid.width, h = vid.height;",
+        "\t// OAgin landscape renderer uses the physical Surface dimensions directly.\\n"
         "\tfloat w = vid.width, h = vid.height;",
         "remove unused direct software renderer CVar dependency",
     )
