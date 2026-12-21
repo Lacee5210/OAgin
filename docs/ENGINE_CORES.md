@@ -241,3 +241,12 @@ A cache hit only bypasses redundant file copying. Each engine adapter still vali
 The Android launcher owns one full-screen loading surface shared by every launchable built-in adapter and every dynamic Core Host ABI v1 plugin. It appears before the asynchronous file preparation step, reports copied-file progress when staging occurs, and remains until the adapter's Java Activity hand-off succeeds or reports an error. This behavior belongs to the base APK and does not require each Core archive to bundle Java UI code.
 
 The loading surface is a preparation indicator, not a native-game readiness signal. A Core can still spend additional time initializing its renderer, loading game resources or drawing its first frame after Android accepts the Activity hand-off. A CI package pass does not replace physical-device startup testing.
+
+
+## ELF DT_NEEDED offset validation — Quake 4 Core installation fix (2026-12-21)
+
+The Core installer derives native library load order from ELF64 `DT_NEEDED` entries. The old reader used a fixed 1 MiB maximum offset without reading `DT_STRSZ`, so a valid large dynamic string table could be rejected even when the dependency name was completely inside the table and file-backed `PT_LOAD` segment.
+
+The reader now validates the full `DT_STRTAB`/`DT_STRSZ` mapping and bounds every dependency offset against the actual string-table size. It also requires a complete `PT_DYNAMIC` table with a `DT_NULL` terminator and a NUL-terminated dependency name no longer than 256 bytes. All existing ELF64/AArch64, library inventory, hash, 16 KB alignment, archive safety and atomic activation checks remain in force.
+
+This is an APK-owned Java installer correction. The already verified Quake 4 Core from [oagin-engine-quake4-50600816569](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-50600816569) and all other native engine artifacts are reused; no native engine is rebuilt. See [Quake 4 Core installation validation](VALIDATION_QUAKE4_CORE_INSTALL.md).
