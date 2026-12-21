@@ -126,6 +126,7 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertNotIn("offset > 1024 * 1024", source)
         self.assertIn("strtabSize <= fileSize - delta", source)
         self.assertIn("dynamicSize > input.length() - dynamicOffset", source)
+        self.assertIn("if (dynamicOffset < 0 && dynamicSize <= 0) return Collections.emptySet();", source)
         self.assertIn("ELF PT_DYNAMIC has no DT_NULL terminator", source)
         self.assertIn("readsNeededLibraryWhenStringOffsetExceedsOneMiB", fixture)
         self.assertIn("(1L << 20) + 128", fixture)
