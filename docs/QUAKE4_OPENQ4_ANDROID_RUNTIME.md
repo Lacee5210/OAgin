@@ -134,3 +134,14 @@ This is a package-only change. The existing independent Quake 4 ARM64 Release ar
 ## Quake 4 host environment error handling — 2026-12-17
 
 The first 0.5.68 package attempt (workflow 50002972424) restored and validated all twelve independent ARM64 engine artifacts, then failed during Java compilation of `quake4-runtime`. Android's `Os.setenv()` declares the checked `ErrnoException`; the Quake 4 Activity had not handled it at its three environment-variable assignments. The host now routes those assignments through one helper that converts `ErrnoException` to an `IOException`, which is already handled by the launch preparation failure path. Environment setup failures therefore remain fail-closed instead of being ignored. A source-level regression test covers the three assignments and exception conversion. This fix changes only the Java host/package source; it does not rebuild or modify any native engine artifact. The corrected candidate still requires a successful package workflow, APK verification and target-device testing.
+
+
+## Core installation failure — ELF dynamic string-table bounds (2026-12-21)
+
+The target-device screenshot and `oagin.log` report `Invalid DT_NEEDED string offset` while installing Quake 4 Core build `50600816569`. This is emitted by the APK-owned `EngineCoreInstaller.ElfDependencies` parser before Quake 4's Activity is started; it is not an openQ4 launch/render failure.
+
+The parser previously imposed a fixed 1 MiB maximum on `DT_NEEDED` offsets without reading `DT_STRSZ`. A valid dependency string after that boundary could therefore be rejected. It now reads `DT_STRSZ`, ensures the entire dynamic string table is inside a file-backed `PT_LOAD` segment and the file, and bounds each offset/name against that table. Missing terminators, out-of-range offsets, truncated dynamic sections and overlong names continue to fail closed.
+
+The Quake 4 native bundle remains unchanged. It already passed the independent seven-library ARM64/ELF/SONAME/dependency/16 KB native checks in build [#49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); the published archive is a packaging-only replacement using those native outputs. The fix is in the OAgin APK installer, version 0.5.89 / versionCode 97. No Quake 4 or other native engine is rebuilt. Target-device acceptance still requires installing the 0.5.89 APK, retrying the Quake 4 Core from CORES and confirming it becomes installed/active.
+
+See [the focused validation record](VALIDATION_QUAKE4_CORE_INSTALL.md).
