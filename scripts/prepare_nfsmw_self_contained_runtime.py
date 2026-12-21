@@ -182,16 +182,13 @@ def patch_cmake(root: Path) -> None:
         "list(APPEND ANDROID_GEN_SOURCES " + server_expr + ")"
     )
     new_server = (
-        "if(SERVER_GEN_SOURCES)\n"
-        "    list(APPEND ANDROID_GEN_SOURCES " + server_expr + ")\n"
-        "else()\n"
-        '    message(STATUS "NFSMW LAN hosting disabled; server.dll is not required")\n'
-        "endif()"
+        "set(SERVER_GEN_SOURCES)\n"
+        'message(STATUS "NFSMW LAN hosting disabled; server.dll is not required")'
     )
     if old_server in text:
         text = replace_once(text, old_server, new_server, "optional server build")
-    elif "NFSMW LAN hosting disabled" not in text:
-        raise PatchError("CMakeLists.txt: mandatory server source block missing")
+    elif "NFSMW LAN hosting disabled" not in text or "set(SERVER_GEN_SOURCES)" not in text:
+        raise PatchError("CMakeLists.txt: mandatory server source block missing or LAN code is not force-disabled")
 
     root_expr = "$" + "{NFS_ROOT}"
     embedded_expr = "$" + "{EMBEDDED_IMAGES_SOURCE}"
@@ -250,12 +247,16 @@ def prepare(root: Path, enforce_pin: bool = True) -> None:
     runtime = read(root / "android/app/src/main/cpp/guest_runtime.cpp")
     modules = read(root / "android/app/src/main/cpp/guest_modules.inc")
     worker = read(root / "android/app/src/main/cpp/guest_boot_worker.h")
+    cmake = read(root / "android/app/src/main/cpp/CMakeLists.txt")
     if "speed.exe" in game_data.lower() or "nfsmwEmbeddedSpeedPe()" not in runtime:
         raise PatchError("Speed.exe is still required by the runtime data check or PE loader")
     if "gamePath(std::string" in modules or "nfsmwEmbeddedD3dxPe()" not in modules:
         raise PatchError("D3DX still has an external-file runtime path")
     if "executable_" in worker:
         raise PatchError("Guest boot worker still stores an executable path")
+    server_expr = "$" + "{SERVER_GEN_SOURCES}"
+    if cmake.count("set(SERVER_GEN_SOURCES)") != 1 or ("list(APPEND ANDROID_GEN_SOURCES " + server_expr + ")") in cmake:
+        raise PatchError("CMake must explicitly disable all server-generated sources for the single-player Core")
 
 
 def main() -> int:

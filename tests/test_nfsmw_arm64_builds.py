@@ -108,6 +108,16 @@ class NfsmwBuildContractTests(unittest.TestCase):
 
     def test_pc_private_upload_restore_and_ghidra_run_only_for_pc_build(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        source_lfs = workflow.split(
+            "name: Materialize regression-required source archives for private NFSMW build", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn("if: matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc'", source_lfs)
+        self.assertIn('git lfs fetch --include="third_party/sources/*" origin "$fetch_ref"', source_lfs)
+        self.assertIn("git lfs checkout third_party/sources", source_lfs)
+        self.assertLess(
+            workflow.index("Materialize regression-required source archives for private NFSMW build"),
+            workflow.index("Run project regression suite before native compilation"),
+        )
         restore = self.read("scripts/restore_nfsmw_pc_private_inputs.py")
         ghidra = self.read("scripts/analyze_nfsmw_pc_with_ghidra.sh")
         exporter = self.read("scripts/ghidra/ExportNfsmwProgramSummary.py")

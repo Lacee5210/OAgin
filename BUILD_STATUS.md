@@ -944,3 +944,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The regression workflow now uses a depth-1, blob:none clone/fetch, materializes only third_party/sources/* LFS archives (the set required by the source-archive provenance tests), and has a 45-minute safety timeout. cancel-in-progress is false so a new commit does not terminate the active test job; GitHub may retain only the newest pending run for that concurrency group.
 - The full source archive audit remains enabled. This is not a test skip: tests/test_arm64_readiness_audit.py still verifies the recorded SHA-256 and size for all retained source archives.
 - The PR's native NFSMW builder has not yet been run. After this regression job passes, the isolated workflow must be dispatched with only nfsmw-pc selected. The build remains private to the self-hosted runner; no other engine is to be rebuilt.
+
+
+## 2026-12-21 — NFSMW private PC single-player and regression-source hardening
+
+- Hardened the pinned upstream CMake patch so it force-clears SERVER_GEN_SOURCES and never adds any generated server source to the private single-player target, even if a stale server-generated source tree exists. The PC builder already deletes its private gen_server directory before CMake; the patch now independently enforces the same boundary.
+- Added regression assertions for the forced server-source disable and retained the pre-CMake stale-server cache cleanup.
+- Fixed the per-engine NFSMW regression path: nfsmw-pc deliberately skips the generic complete source LFS restore, but the complete Python suite audits every retained third_party/sources archive. A new NFSMW-only preparation step fetches precisely third_party/sources/* before the regression gate, without downloading the unrelated Gradle LFS distribution or requiring a full LFS checkout.
+- Added the dedicated NFSMW feature branch to the isolated workflow push selector. The branch marker remains nfsmw-pc, so the subsequent marker push can create exactly one PC build job. No Xbox or existing engine selection is added.
+- The separate PR regression workflow also uses its recently committed shallow/blob-filtered clone and scoped source-archive LFS restore to avoid the previous full-history/LFS timeout. Native PC compilation is still pending until the corrected CI gates run.

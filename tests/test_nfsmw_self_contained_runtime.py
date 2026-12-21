@@ -108,6 +108,9 @@ class NfsmwSelfContainedPatchTests(unittest.TestCase):
             self.assertIn("host.guestWorker.start(kGameRoot);", main)
             self.assertNotIn("speed.exe", main.lower())
             self.assertIn("NFSMW LAN hosting disabled", cmake)
+            self.assertIn("set(SERVER_GEN_SOURCES)", cmake)
+            self.assertNotIn("list(APPEND ANDROID_GEN_SOURCES ${SERVER_GEN_SOURCES})", cmake)
+            self.assertLess(cmake.index("file(GLOB SERVER_GEN_SOURCES"), cmake.index("set(SERVER_GEN_SOURCES)"))
             self.assertIn("EMBEDDED_IMAGES_SOURCE", cmake)
             self.assertIn("aaudio dl z)", cmake)
 
@@ -138,6 +141,8 @@ class NfsmwSelfContainedPatchTests(unittest.TestCase):
             self.assertNotIn("gamePath(std::string", modules)
             self.assertNotIn("std::ifstream stream", modules)
             self.assertIn("no server.dll is opened", modules)
+            self.assertIn("set(SERVER_GEN_SOURCES)", cmake)
+            self.assertNotIn("list(APPEND ANDROID_GEN_SOURCES ${SERVER_GEN_SOURCES})", cmake)
             self.assertNotIn("prepare_server.py", cmake)
             self.assertNotIn("Missing LAN server code", cmake)
 

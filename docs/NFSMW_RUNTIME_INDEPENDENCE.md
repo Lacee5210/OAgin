@@ -152,3 +152,8 @@ The regression workflow is now optimized without dropping its source-provenance 
 - The timeout is 45 minutes and active runs are not cancelled by later pushes.
 
 The test suite still includes the full retained-source archive SHA-256/size audit. The NFSMW ARM64 native build was not started by the cancelled Python-only workflow and has not yet been validated.
+
+
+## 2026-12-21 — single-player server-source fail-closed hardening
+
+The upstream CMake patch now replaces the server source list with an explicitly empty SERVER_GEN_SOURCES variable after the upstream glob. This means the Core cannot acquire server.dll-derived recompilation C sources from a stale runner cache and cannot set the NFS_SERVER_DLL compile definition. The build script's pre-CMake deletion of the private gen_server directory remains in place. LAN hosting stays disabled for the initial single-player target; it is not merely made optional.

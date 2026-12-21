@@ -113,3 +113,10 @@ If the ZIP does not contain the exact supported Speed.exe, a valid x86 PE32 d3dx
 The Actions entries #1157–#1166 were cancelled, not failed native builds. The latest #1166 log shows the checkout spent approximately 15 minutes 38 seconds cloning full history and then timed out while fetching every LFS object. The regression workflow now uses a shallow blob-filtered checkout and scopes LFS restoration to third_party/sources/*, which preserves all source-archive audit tests without downloading the unrelated Gradle distribution. It also raises the job timeout to 45 minutes and no longer cancels an active test run on each PR synchronization.
 
 The actual PC ARM64 compiler has not yet been invoked. The next accepted step is a dedicated nfsmw-pc workflow run; keep this target isolated and do not invoke the Xbox or any existing OAgin engine.
+
+
+## 2026-12-21 — single-player CMake and isolated CI source hardening
+
+The PC private build now force-clears CMake's SERVER_GEN_SOURCES immediately after the pinned upstream server-source glob. This guarantees the first target cannot accidentally compile a stale server.dll-derived C source file left in the runner cache. The existing builder-side deletion of the private gen_server folder remains as a second independent safeguard. Regression fixtures verify both controls.
+
+The isolated NFSMW workflow also restores only the pinned third_party/sources/* LFS archives before its full Python regression suite. This is necessary because the full source-archive provenance audit remains active; skipping all LFS files for a private NFSMW build would fail those tests even though the PC builder itself needs no public engine source archive. The unrelated Gradle LFS distribution is not downloaded by this test gate.
