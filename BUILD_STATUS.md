@@ -1,4 +1,4 @@
-## 2026-12-21 — FTEQW orientation override correction (isolated Core build pending)
+## 2026-12-21 — OAgin 0.5.88 FTEQW orientation override correction (isolated Core build pending)
 
 - The latest supplied device log shows both classic Quake (`quake1`) and Scourge of Armagon (`quake1-hipnotic`) reaching FTEQW native-ready with a 2388 × 1080 Surface. Android reports the locked landscape orientation; the Java file log does not expose the effective native renderer CVars.
 - Root cause found in the OAgin Android FTEQW source patch: the 0.5.87 manifest `defaultoverrides` block ran only inside `if (reloadconfigs)`. FTE may switch a game manifest/profile while the config search paths remain unchanged, leaving `reloadconfigs=false` and skipping the forced `gl_screenangle 0` / `sys_orientation landscape` commands.
