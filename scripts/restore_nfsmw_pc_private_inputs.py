@@ -8,6 +8,8 @@ Git LFS, Actions artifacts, or public Releases.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 import os
@@ -69,6 +71,137 @@ def run_git(repo_cache: Path, args: list[str], env: dict[str, str], *, capture: 
     return result.stdout.strip() if capture else ""
 
 
+def decode_text_manifest_path(encoded: str, line_number: int) -> str:
+    try:
+        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+        raise RestoreError("Invalid Base64/UTF-8 path in text upload manifest at line %d." % line_number) from exc
+    if not decoded or "\x00" in decoded:
+        raise RestoreError("Empty or invalid path in text upload manifest at line %d." % line_number)
+    return decoded
+
+
+def parse_text_upload_manifest(text: str) -> dict[str, object]:
+    headers: dict[str, str] = {}
+    files: list[dict[str, object]] = []
+    current: dict[str, object] | None = None
+    expected_part_count = 0
+
+    allowed_headers = {"FORMAT", "VERSION", "REPOSITORY", "SOURCE_FOLDER_B64", "CHUNK_SIZE_BYTES"}
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("|")
+        record = fields[0]
+
+        if record in allowed_headers:
+            if current is not None or len(fields) != 2 or record in headers:
+                raise RestoreError("Malformed or duplicate text manifest header at line %d." % line_number)
+            headers[record] = fields[1]
+        elif record == "FILE":
+            if current is not None or len(fields) != 5:
+                raise RestoreError("Malformed/nested FILE record in text manifest at line %d." % line_number)
+            try:
+                file_length = int(fields[2], 10)
+                expected_part_count = int(fields[4], 10)
+            except ValueError as exc:
+                raise RestoreError("Invalid file length or part count in text manifest at line %d." % line_number) from exc
+            if file_length <= 0 or expected_part_count <= 0:
+                raise RestoreError("Non-positive file length or part count in text manifest at line %d." % line_number)
+            current = {
+                "Path": decode_text_manifest_path(fields[1], line_number),
+                "Length": file_length,
+                "Sha256": fields[3].lower(),
+                "Parts": [],
+            }
+        elif record == "PART":
+            if current is None or len(fields) != 3:
+                raise RestoreError("PART record appears outside a FILE record at line %d." % line_number)
+            try:
+                part_length = int(fields[2], 10)
+            except ValueError as exc:
+                raise RestoreError("Invalid part length in text manifest at line %d." % line_number) from exc
+            if part_length <= 0:
+                raise RestoreError("Non-positive part length in text manifest at line %d." % line_number)
+            parts = current["Parts"]
+            assert isinstance(parts, list)
+            parts.append({
+                "Path": decode_text_manifest_path(fields[1], line_number),
+                "Length": part_length,
+            })
+        elif record == "END_FILE":
+            if current is None or len(fields) != 1:
+                raise RestoreError("Unexpected END_FILE record in text manifest at line %d." % line_number)
+            parts = current["Parts"]
+            assert isinstance(parts, list)
+            if len(parts) != expected_part_count:
+                raise RestoreError("Text manifest part count does not match FILE declaration at line %d." % line_number)
+            files.append(current)
+            current = None
+            expected_part_count = 0
+        else:
+            raise RestoreError("Unsupported text upload manifest record %r at line %d." % (record, line_number))
+
+    if current is not None:
+        raise RestoreError("Text upload manifest ended before END_FILE.")
+    required = ("FORMAT", "VERSION", "REPOSITORY", "CHUNK_SIZE_BYTES")
+    missing = [key for key in required if key not in headers]
+    if missing:
+        raise RestoreError("Text upload manifest is missing headers: " + ", ".join(missing))
+    if headers["FORMAT"] != "ReverseEngineeringChunkUpload" or headers["VERSION"] != "2":
+        raise RestoreError("Unsupported text upload manifest format/version.")
+    if headers["REPOSITORY"] != REPOSITORY:
+        raise RestoreError("Text upload manifest repository identity does not match.")
+    try:
+        chunk_size = int(headers["CHUNK_SIZE_BYTES"], 10)
+    except ValueError as exc:
+        raise RestoreError("Invalid CHUNK_SIZE_BYTES in text upload manifest.") from exc
+    if chunk_size != UPLOAD_CHUNK_SIZE:
+        raise RestoreError("Text upload chunk size differs from the reviewed upload layout.")
+    if "SOURCE_FOLDER_B64" in headers:
+        source_folder = decode_text_manifest_path(headers["SOURCE_FOLDER_B64"], 0)
+        source_parts = PurePosixPath(source_folder)
+        if source_parts.is_absolute() or ".." in source_parts.parts:
+            raise RestoreError("Unsafe SOURCE_FOLDER_B64 in text upload manifest.")
+    if not files:
+        raise RestoreError("Text upload manifest contains no FILE records.")
+
+    # Normalize TXT v2 into the already-reviewed internal schema so all existing
+    # archive size, SHA-256, chunk ordering and safe-path checks remain shared.
+    return {
+        "Format": "ReverseEngineeringChunkUpload",
+        "FormatVersion": 1,
+        "Repository": headers["REPOSITORY"],
+        "ChunkSizeBytes": chunk_size,
+        "Files": files,
+    }
+
+
+def load_upload_manifest_from_git(repo_cache: Path, commit: str, env: dict[str, str]) -> object:
+    text_ref = commit + ":RE_UPLOAD_MANIFEST.txt"
+    probe = subprocess.run(
+        ["git", "-C", str(repo_cache), "cat-file", "-e", text_ref],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        check=False,
+    )
+    if probe.returncode == 0:
+        return parse_text_upload_manifest(run_git(repo_cache, ["show", text_ref], env))
+
+    json_ref = commit + ":RE_UPLOAD_MANIFEST.json"
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(repo_cache), "show", json_ref],
+            stderr=subprocess.DEVNULL,
+            env=env,
+        )
+        return json.loads(raw.decode("utf-8-sig"))
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RestoreError("Could not read the primary text or fallback JSON upload manifest from the private repository.") from exc
+
+
 def validate_upload_manifest(manifest: object) -> tuple[str, int, str, list[tuple[str, int]]]:
     if not isinstance(manifest, dict):
         raise RestoreError("Private upload manifest is not a JSON object.")
@@ -85,7 +218,12 @@ def validate_upload_manifest(manifest: object) -> tuple[str, int, str, list[tupl
     candidates = [item for item in files if isinstance(item, dict)
                   and item.get("Path") == UPLOAD_ARCHIVE_PATH]
     if len(candidates) != 1:
-        raise RestoreError("The expected Black Edition PC archive is missing or ambiguous in the private upload manifest.")
+        available = [str(entry.get("Path")) for entry in files if isinstance(entry, dict) and isinstance(entry.get("Path"), str)]
+        listed = ", ".join(available[:12]) if available else "<none>"
+        raise RestoreError(
+            "The expected NFSMW Black Edition PC archive is not present exactly once in the private upload manifest. "
+            "Currently listed files: " + listed + ". Upload the verified need-for-speed-most-wanted-black-edition.zip first."
+        )
     item = candidates[0]
     length = item.get("Length")
     digest = item.get("Sha256")
@@ -145,14 +283,7 @@ def restore_archive_from_git(repo_cache: Path, archive_path: Path, token: str) -
     run_git(repo_cache, ["fetch", "--filter=blob:none", "--depth=1", "origin", "main"], env,
             capture=False)
     commit = run_git(repo_cache, ["rev-parse", "FETCH_HEAD"], env)
-    try:
-        raw_manifest = subprocess.check_output(
-            ["git", "-C", str(repo_cache), "show", commit + ":RE_UPLOAD_MANIFEST.json"],
-            stderr=subprocess.DEVNULL, env=env,
-        )
-        manifest = json.loads(raw_manifest.decode("utf-8-sig"))
-    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RestoreError("Could not read the private upload manifest from the repository.") from exc
+    manifest = load_upload_manifest_from_git(repo_cache, commit, env)
 
     _, expected_length, expected_sha, chunks = validate_upload_manifest(manifest)
     archive_path.parent.mkdir(parents=True, exist_ok=True)
