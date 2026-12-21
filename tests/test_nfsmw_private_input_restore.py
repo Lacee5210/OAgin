@@ -217,6 +217,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
         }
         server = b"LAN server DLL is retained only as user game data"
         d3d9 = fake_pe32_dll()
+        dinput8 = fake_pe32_dll()
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             commit = make_git_repo(root / "repo", {
@@ -225,6 +226,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 restore.SOUND_PREFIX + "FE/one.abk": sound,
                 restore.GAME_PREFIX + "server.dll": server,
                 restore.D3D9_PATH: d3d9,
+                restore.DINPUT8_PATH: dinput8,
             })
             speed_blob = subprocess.check_output(
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.SPEED_PATH],
@@ -234,6 +236,10 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.D3D9_PATH],
                 text=True,
             ).strip()
+            dinput8_blob = subprocess.check_output(
+                ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.DINPUT8_PATH],
+                text=True,
+            ).strip()
             with patch.multiple(
                 restore,
                 EXPECTED_NFSMW_FILES={
@@ -241,10 +247,12 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 },
                 EXPECTED_TOTAL_BYTES=len(payload),
                 EXPECTED_TOTAL_PARTS=1,
-                EXPECTED_DIRECT_TREE_FILE_COUNT=4,
-                EXPECTED_DIRECT_TREE_BYTES=len(speed) + len(sound) + len(server) + len(d3d9),
+                EXPECTED_DIRECT_TREE_FILE_COUNT=5,
+                EXPECTED_DIRECT_TREE_BYTES=len(speed) + len(sound) + len(server) + len(d3d9) + len(dinput8),
                 D3D9_GIT_BLOB=d3d9_blob,
                 D3D9_SIZE=len(d3d9),
+                DINPUT8_GIT_BLOB=dinput8_blob,
+                DINPUT8_SIZE=len(dinput8),
                 EXPECTED_SOUND_BANK_COUNT=1,
                 EXPECTED_SOUND_BANK_BYTES=len(sound),
                 SPEED_GIT_BLOB=speed_blob,
@@ -256,10 +264,12 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                     root / "private-dev-inputs/d3dx9_26.dll",
                 )
             self.assertEqual(1, marker["sourceManifestFileCount"])
-            self.assertEqual(4, marker["trackedGameTreeFileCount"])
-            self.assertEqual(4, marker["restoredDirectFileCount"])
+            self.assertEqual(5, marker["trackedGameTreeFileCount"])
+            self.assertEqual(5, marker["restoredDirectFileCount"])
             self.assertEqual(hashlib.sha256(d3d9).hexdigest(), marker["d3d9DllSha256"])
             self.assertEqual(d3d9_blob, marker["d3d9DllGitBlobSha"])
+            self.assertEqual(hashlib.sha256(dinput8).hexdigest(), marker["dinput8DllSha256"])
+            self.assertEqual(dinput8_blob, marker["dinput8DllGitBlobSha"])
             self.assertEqual(1, marker["soundBankCount"])
             self.assertEqual(["d3dx9_26.dll"], marker["missingBuildInputs"])
             self.assertFalse(marker["serverDllRequiredForSinglePlayer"])
@@ -269,6 +279,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
             self.assertEqual(speed, (root / "input/speed.exe").read_bytes())
             self.assertEqual(server, (root / "input/server.dll").read_bytes())
             self.assertEqual(d3d9, (root / "input/d3d9.dll").read_bytes())
+            self.assertEqual(dinput8, (root / "input/dinput8.dll").read_bytes())
             self.assertEqual(sound, (root / "input/SOUND/FE/one.abk").read_bytes())
             self.assertEqual("a" * 40, marker["sourceRepositoryCommit"])
 
@@ -281,6 +292,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
         sound = b"AEMS sound bank fixture"
         server = b"LAN server DLL remains user data"
         d3d9 = fake_pe32_dll()
+        dinput8 = fake_pe32_dll()
         d3dx = fake_pe32_dll()
         d3dx_sha = hashlib.sha256(d3dx).hexdigest()
         chunk_path = "RE_UPLOAD_PARTS/test/%s/part-000001.bin" % payload_sha
@@ -304,6 +316,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 restore.SOUND_PREFIX + "FE/one.abk": sound,
                 restore.GAME_PREFIX + "server.dll": server,
                 restore.D3D9_PATH: d3d9,
+                restore.DINPUT8_PATH: dinput8,
                 restore.GAME_PREFIX + "d3dx9_26.dll": d3dx,
             })
             speed_blob = subprocess.check_output(
@@ -314,6 +327,10 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.D3D9_PATH],
                 text=True,
             ).strip()
+            dinput8_blob = subprocess.check_output(
+                ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.DINPUT8_PATH],
+                text=True,
+            ).strip()
             with patch.multiple(
                 restore,
                 EXPECTED_NFSMW_FILES={
@@ -321,10 +338,12 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 },
                 EXPECTED_TOTAL_BYTES=len(payload),
                 EXPECTED_TOTAL_PARTS=1,
-                EXPECTED_DIRECT_TREE_FILE_COUNT=5,
-                EXPECTED_DIRECT_TREE_BYTES=len(speed) + len(sound) + len(server) + len(d3d9) + len(d3dx),
+                EXPECTED_DIRECT_TREE_FILE_COUNT=6,
+                EXPECTED_DIRECT_TREE_BYTES=len(speed) + len(sound) + len(server) + len(d3d9) + len(dinput8) + len(d3dx),
                 D3D9_GIT_BLOB=d3d9_blob,
                 D3D9_SIZE=len(d3d9),
+                DINPUT8_GIT_BLOB=dinput8_blob,
+                DINPUT8_SIZE=len(dinput8),
                 EXPECTED_SOUND_BANK_COUNT=1,
                 EXPECTED_SOUND_BANK_BYTES=len(sound),
                 SPEED_GIT_BLOB=speed_blob,
@@ -336,9 +355,12 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 )
             self.assertEqual(d3d9_blob, marker["d3d9DllGitBlobSha"])
             self.assertEqual(hashlib.sha256(d3d9).hexdigest(), marker["d3d9DllSha256"])
+            self.assertEqual(dinput8_blob, marker["dinput8DllGitBlobSha"])
+            self.assertEqual(hashlib.sha256(dinput8).hexdigest(), marker["dinput8DllSha256"])
             self.assertEqual(d3dx_sha, marker["d3dx9_26DllSha256"])
             self.assertEqual([], marker["missingBuildInputs"])
             self.assertEqual(d3d9, (root / "input/d3d9.dll").read_bytes())
+            self.assertEqual(dinput8, (root / "input/dinput8.dll").read_bytes())
             self.assertEqual(d3dx, (root / "input/d3dx9_26.dll").read_bytes())
             self.assertTrue(marker["serverDllRestored"])
             self.assertFalse(marker["serverDllRequiredForSinglePlayer"])
