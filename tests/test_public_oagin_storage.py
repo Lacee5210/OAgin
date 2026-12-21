@@ -83,7 +83,7 @@ class PublicOaginStorageTests(unittest.TestCase):
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
         self.assertGreaterEqual(int(code.group(1)), 95)
-        self.assertEqual("0.5.87", name.group(1))
+        self.assertEqual("0.5.88", name.group(1))
 
 
 if __name__ == "__main__":
