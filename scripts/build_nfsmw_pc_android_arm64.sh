@@ -87,7 +87,7 @@ ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 [[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
 ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
 
-python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" "$ABK_COUNT" <<'PY'
+python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3D9_INPUT" "$D3DX_INPUT" "$ABK_COUNT" <<'PY'
 import hashlib, json, pathlib, sys
 marker_path = pathlib.Path(sys.argv[1])
 data = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -101,7 +101,8 @@ expected = {
     "sourceRepository": "Lacee5210/Reverse_enginering",
     "sourceManifestFormat": "ReverseEngineeringChunkUpload v2",
     "speedExeSha256": sys.argv[2],
-    "d3dx9_26DllSha256": digest(sys.argv[3]),
+    "d3d9DllSha256": digest(sys.argv[3]),
+    "d3dx9_26DllSha256": digest(sys.argv[4]),
     "commercialGameDataBundledInBuild": False,
 }
 for key, value in expected.items():
@@ -111,13 +112,13 @@ if data.get("sourceManifestFileCount") != 10 or data.get("sourceManifestChunkCou
     raise SystemExit("Private NFSMW manifest provenance does not match the reviewed 10-file/47-chunk upload.")
 if not isinstance(data.get("sourceManifestGitBlobSha"), str) or len(data["sourceManifestGitBlobSha"]) != 40:
     raise SystemExit("Private NFSMW TXT v2 manifest Git blob identity is missing.")
-if data.get("soundBankCount") != int(sys.argv[4]):
+if data.get("soundBankCount") != int(sys.argv[5]):
     raise SystemExit("Restored AEMS .abk inventory differs from the private input marker.")
 if data.get("serverDllRequiredForSinglePlayer") is not False:
     raise SystemExit("The initial single-player target must not require the original LAN server DLL.")
 if "d3dx9_26.dll" in data.get("missingBuildInputs", []):
     raise SystemExit("The private input marker still records the required D3DX DLL as missing.")
-print("PASS: NFSMW per-file manifest, Speed.exe, D3DX and AEMS sound-bank provenance verified.")
+print("PASS: NFSMW manifest, Speed.exe, d3d9.dll, D3DX and AEMS sound-bank provenance verified.")
 PY
 
 # Check D3DX PE architecture before Android toolchain validation or source checkout.
