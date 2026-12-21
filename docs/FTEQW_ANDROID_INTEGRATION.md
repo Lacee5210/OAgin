@@ -197,3 +197,12 @@ The runner executed 536 tests (2 skipped) and reported five failures:
 The tests have been updated to provide the minimum complete FTEQW source layout, exercise the new post-config parser and command-buffer execution, and expect versionCode 95 / versionName 0.5.87. The native compiler did not run in the failed workflow and no Core artifact was produced by that attempt.
 
 The corrected isolated workflow must now repeat the test gate. Only after it passes may the FTEQW builder run with NDK 28.2.13676358. The other engine artifacts remain untouched. This entry is a CI handoff record, not a claim that the 0.5.87 native Core or APK has been released or that the device orientation is fixed.
+
+
+## 0.5.87 — FTEQW ARM64 Core built and published
+
+The corrected isolated build [#50754540083](https://github.com/Lacee5210/OAgin/actions/runs/50754540083) completed successfully on the Linux self-hosted runner. Its clean-source regression gate passed 536 Python tests (2 skipped). The FTEQW-only native build linked libftedroid.so, and scripts/verify_fteqw_runtime.sh confirmed ELF64/AArch64, all PT_LOAD segments aligned to at least 16 KB, the closed Android system dependency set, and source/support-asset provenance. The native diagnostic added by this fix records the post-config values of gl_screenangle and sys_orientation.
+
+The separate FTEQW ARM64 Core is published at [oagin-engine-fteqw-50754540083](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50754540083). Its archive is 8,740,081 bytes and the matching SHA-256 sidecar is included. This run compiled only FTEQW; all other engine Core artifacts remain unchanged.
+
+The 0.5.87 APK package workflow is the next gate. It must restore this Core and reuse every other existing verified Core. No physical-device smoke test is claimed yet; after installing 0.5.87, confirm the native log marker OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape and verify the Quake menu/HUD/world view on the actual device.

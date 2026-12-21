@@ -932,3 +932,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Updated the source-patcher test to create the full minimum supported source layout and assert both the leading-plus normalization and the post-CL_ExecInitialConfigs command execution. Updated the three version contracts to OAgin 0.5.87 / versionCode 95. No engine binary was produced by the failed run.
 - The corrected source and tests are committed. The next isolated run must pass the full Python suite before it can install the FTEQW-specific NDK and invoke scripts/build_fteqw_native.sh. Only FTEQW is selected; all other verified Core run IDs must remain unchanged.
 - Do not publish or describe OAgin 0.5.87 as ready until the FTEQW ARM64 build, ELF/AArch64/16 KB/provenance checks, Core Release, APK assembly/verification and physical-device orientation retest succeed. The expected runtime log marker is OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape.
+
+
+## 2026-12-21 — FTEQW 0.5.87 native Core built and published
+
+- Corrected isolated FTEQW workflow [#50754540083](https://github.com/Lacee5210/OAgin/actions/runs/50754540083) completed successfully on the Linux self-hosted runner. The full Python suite passed: 536 tests, 2 intentionally skipped.
+- The selected engine build compiled only FTEQW ARM64. The build log confirms the native link for libftedroid.so, followed by ELF64 AArch64 verification, 16 KB PT_LOAD alignment, Android dependency closure (libEGL.so, libandroid.so, libc.so, libdl.so, liblog.so, libm.so, libz.so) and successful source/support-asset provenance verification.
+- FTEQW Core Release [oagin-engine-fteqw-50754540083](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50754540083) is published. The 8,740,081-byte OAgin-ARM64-fteqw-50754540083.tar.gz and its .sha256 sidecar were both uploaded after the publisher independently checked the archive checksum.
+- .oagin-engine-artifact-runs.json now pins FTEQW to run 50754540083; .oagin-build-engine-matrix is switched to engine=package. The next package workflow must restore this new FTEQW Core plus the eleven unchanged verified engine artifacts, verify the full ARM64/16 KB/hash matrix, assemble and verify OAgin 0.5.87, and publish its APK without invoking any native engine builder.
+- Native device smoke-test marker remains unset. The expected runtime line is OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape; the Quake menu, HUD and in-game view still need confirmation on the Android device after installing 0.5.87.
