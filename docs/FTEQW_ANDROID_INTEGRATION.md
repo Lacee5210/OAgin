@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**Current OAgin update:** 0.5.87 (execute FTE manifest post-config overrides)  
+**Current OAgin update:** 0.5.88 (execute FTE manifest overrides when configs are unchanged)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -208,7 +208,7 @@ The separate FTEQW ARM64 Core is published at [oagin-engine-fteqw-50754540083](h
 The 0.5.87 APK package workflow is the next gate. It must restore this Core and reuse every other existing verified Core. No physical-device smoke test is claimed yet; after installing 0.5.87, confirm the native log marker OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape and verify the Quake menu/HUD/world view on the actual device.
 
 
-## 0.5.87 follow-up — run manifest orientation overrides when configs are unchanged
+## 0.5.88 — run manifest orientation overrides when configs are unchanged
 
 The latest 2026-12-21 device log confirms that both classic Quake (`quake1`) and the Quake I mission pack (`quake1-hipnotic`) reach FTEQW native-ready on a 2388 × 1080 Surface. Android reports landscape configuration and the Activity's locked-landscape constant. This moves the remaining investigation beyond the Java Activity/Surface startup path. The file log does not include FTE's effective renderer CVars, so native output is required to verify the applied angle.
 
