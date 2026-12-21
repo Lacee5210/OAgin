@@ -96,7 +96,7 @@ Isolated FTEQW-only workflow [#50886566739](https://github.com/Lacee5210/OAgin/a
 
 The native build linked `libftedroid.so` successfully. The runtime verifier reported ELF64/AArch64, 16 KB `PT_LOAD` alignment and the Android dependency set `libEGL.so, libandroid.so, libc.so, libdl.so, liblog.so, libm.so, libz.so`. The updated FTEQW Core was published as [oagin-engine-fteqw-50886566739](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50886566739): archive size 8,738,985 bytes; SHA-256 `d412fd2ed6152996fb64308b16fb08726d655e51c4343bd0fdf3835114c38b26`.
 
-The application version is bumped to OAgin 0.5.90 / versionCode 98. The package-only manifest now points to FTEQW #50886566739; all other engine run IDs are unchanged. The APK package workflow must pass Android JVM tests, all thirteen Core/runtime checks, APK native-library hashes and APK 16 KB ZIP alignment before it is considered releasable.
+The application version is bumped to OAgin 0.5.90 / versionCode 98. The package-only manifest points to FTEQW #50886566739; all other engine run IDs are unchanged. Package-only workflow [#50888374760](https://github.com/Lacee5210/OAgin/actions/runs/50888374760) passed the full 13-engine restore and ARM64 native matrix, native SHA-256 attestations, GZDoom asset recheck, Android Gradle/JVM build, Core Host SDK ABI v1 example, FTEQW exact-library/support-asset APK check and 16 KB APK ZIP alignment. OAgin 0.5.90 APK preparation succeeded. Stable GitHub Release `v0.5.90` was created as a draft and its APK/sidecar upload is still in progress at the time of this record; do not mark the Release published until GitHub confirms both uploaded assets.
 
 ## Device acceptance
 
