@@ -953,3 +953,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Fixed the per-engine NFSMW regression path: nfsmw-pc deliberately skips the generic complete source LFS restore, but the complete Python suite audits every retained third_party/sources archive. A new NFSMW-only preparation step fetches precisely third_party/sources/* before the regression gate, without downloading the unrelated Gradle LFS distribution or requiring a full LFS checkout.
 - Added the dedicated NFSMW feature branch to the isolated workflow push selector. The branch marker remains nfsmw-pc, so the subsequent marker push can create exactly one PC build job. No Xbox or existing engine selection is added.
 - The separate PR regression workflow also uses its recently committed shallow/blob-filtered clone and scoped source-archive LFS restore to avoid the previous full-history/LFS timeout. Native PC compilation is still pending until the corrected CI gates run.
+
+
+## 2026-12-21 — NFSMW private input regression fixture syntax correction
+
+- The isolated nfsmw-pc workflow [#50766001541](https://github.com/Lacee5210/OAgin/actions/runs/50766001541) successfully selected exactly one PC ARM64 build job, checked out the branch shallowly, prepared the runner/JDK, and materialized all 17 required source LFS archives (332 MB).
+- The clean-source gate then stopped in python3 -m compileall before unit-test execution. tests/test_nfsmw_private_input_restore.py contained a try block wrapping a TemporaryDirectory fixture with no matching except or finally. This was a Python syntax error in the test fixture, not a game-data or compiler failure.
+- Removed the unnecessary try wrapper and dedented the fixture body. TemporaryDirectory continues to provide guaranteed cleanup. The failed run did not install the NFSMW-specific dependencies, restore private game inputs, invoke Ghidra, or compile any native target.
+- Re-run only nfsmw-pc after this test correction. The full regression gate must pass before private input restore and ARM64 compilation begin.
