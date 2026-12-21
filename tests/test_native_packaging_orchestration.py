@@ -16,6 +16,7 @@ class NativePackagingOrchestrationTests(unittest.TestCase):
         package = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         engine = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
         self.assertIn('FETCH_HEAD:.oagin-build-engine-matrix', package)
+        self.assertIn("      - '.oagin-build-engine-matrix'", package.split("permissions:", 1)[0])
         self.assertIn('marker_engine != "package"', package)
         self.assertIn('print("ready=false")', package)
         self.assertIn('elif choice == "package":', engine)
