@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$BASH_SOURCE[0]")/.." && pwd)"
 RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
 CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
 INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc-reverse-repo"
+D3D9_INPUT="$(printenv OAGIN_NFSMW_PC_D3D9_DLL || true)"; [[ -n "$D3D9_INPUT" ]] || D3D9_INPUT="$INPUT_ROOT/d3d9.dll"
 D3DX_INPUT="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
 PC_COMMIT="df00a1abce60b791db8209984b44007905cd6d2a"
 NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
@@ -43,6 +44,38 @@ SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"
 [[ -n "$SPEED_EXE" && -f "$SPEED_EXE" ]] || blocked "the current Reverse_enginering upload does not provide the tracked PC speed.exe input."
 ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ "$ACTUAL_EXE_SHA" == "$PC_EXE_SHA256" ]] || fail "Unsupported Speed.exe build. Expected SHA-256 $PC_EXE_SHA256; found $ACTUAL_EXE_SHA."
+
+[[ -s "$D3D9_INPUT" ]] || D3D9_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3d9.dll)"
+[[ -n "$D3D9_INPUT" && -f "$D3D9_INPUT" ]] || blocked "the tracked NFSMW d3d9.dll game dependency was not restored."
+[[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
+python3 - "$PRIVATE_INPUT_MARKER" "$D3D9_INPUT" <<'PY'
+import hashlib
+import json
+import pathlib
+import struct
+import sys
+marker = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+path = pathlib.Path(sys.argv[2])
+data = path.read_bytes()
+digest = hashlib.sha256(data).hexdigest()
+if marker.get("d3d9DllPath") != "d3d9.dll":
+    raise SystemExit("Private marker does not identify the tracked NFSMW d3d9.dll.")
+if marker.get("d3d9DllSizeBytes") != len(data) or marker.get("d3d9DllSha256") != digest:
+    raise SystemExit("Tracked NFSMW d3d9.dll size/SHA-256 differs from the private restore marker.")
+if marker.get("d3d9DllArchitecture") != "PE32/I386":
+    raise SystemExit("Tracked NFSMW d3d9.dll is not marked as x86 PE32.")
+if len(data) < 0x40 or data[:2] != b"MZ":
+    raise SystemExit("d3d9.dll does not have a DOS/PE header.")
+offset = struct.unpack_from("<I", data, 0x3c)[0]
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\\0\\0":
+    raise SystemExit("d3d9.dll PE header is truncated.")
+machine = struct.unpack_from("<H", data, offset + 4)[0]
+characteristics = struct.unpack_from("<H", data, offset + 22)[0]
+magic = struct.unpack_from("<H", data, offset + 24)[0]
+if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
+    raise SystemExit("Tracked d3d9.dll must be an x86 PE32 DLL.")
+print("PASS: tracked Direct3D 9 runtime DLL verified: " + digest)
+PY
 
 [[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
 [[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || blocked "d3dx9_26.dll is absent from the current upload. The pinned PC static-recomp generator requires a separate x86 PE32 D3DX9 DLL developer input; d3d9.dll is not a substitute. No native build or source clone has been started."
