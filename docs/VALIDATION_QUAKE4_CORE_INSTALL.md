@@ -40,7 +40,7 @@ The Quake 4 native bundle itself was independently built and verified in workflo
 The installer parser now reads `DT_STRSZ` (dynamic tag 10) and validates:
 
 1. The ELF64 program-header table is complete and lies inside the file.
-2. `PT_DYNAMIC` lies inside the file, has complete 16-byte entries and ends with `DT_NULL`.
+2. When `PT_DYNAMIC` is present, it lies inside the file, has complete 16-byte entries and ends with `DT_NULL`. A dependency-free ELF with no `PT_DYNAMIC` retains the installer's previous empty-dependency behavior.
 3. Both `DT_STRTAB` and `DT_STRSZ` are present when `DT_NEEDED` entries exist.
 4. The entire dynamic string table fits inside one file-backed `PT_LOAD` segment and inside the native file.
 5. Every `DT_NEEDED` offset satisfies `0 <= offset < DT_STRSZ`.
