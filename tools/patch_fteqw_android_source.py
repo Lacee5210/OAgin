@@ -92,25 +92,25 @@ def main() -> int:
     # compile-time platform policy instead of trusting a user-editable CVar.
     replace_once(
         android_r2d,
-        "// console size manipulation callbacks\\nvoid R2D_Console_Resize(void)",
-        "// OAgin Android uses a landscape-only Activity and EGL Surface. Never rotate\\n"
-        "// the renderer independently of Android's actual display orientation.\\n"
-        "float Oagin_FTE_ScreenAngle(void)\\n"
-        "{\\n"
-        "#ifdef ANDROID\\n"
-        "\\tstatic qboolean reported;\\n"
-        "\\tif (!reported)\\n"
-        "\\t{\\n"
-        "\\t\\tSys_Printf(\\"OAgin Android landscape renderer: forcing gl_screenangle=0 (configured=%s)\\\\n\\", gl_screenangle.string);\\n"
-        "\\t\\treported = true;\\n"
-        "\\t}\\n"
-        "\\treturn 0.0f;\\n"
-        "#else\\n"
-        "\\treturn gl_screenangle.value;\\n"
-        "#endif\\n"
-        "}\\n"
-        "\\n"
-        "// console size manipulation callbacks\\n"
+        "// console size manipulation callbacks\nvoid R2D_Console_Resize(void)",
+        "// OAgin Android uses a landscape-only Activity and EGL Surface. Never rotate\n"
+        "// the renderer independently of Android's actual display orientation.\n"
+        "float Oagin_FTE_ScreenAngle(void)\n"
+        "{\n"
+        "#ifdef ANDROID\n"
+        "\tstatic qboolean reported;\n"
+        "\tif (!reported)\n"
+        "\t{\n"
+        "\t\tSys_Printf(\"OAgin Android landscape renderer: forcing gl_screenangle=0 (configured=%s)\\n\", gl_screenangle.string);\n"
+        "\t\treported = true;\n"
+        "\t}\n"
+        "\treturn 0.0f;\n"
+        "#else\n"
+        "\treturn gl_screenangle.value;\n"
+        "#endif\n"
+        "}\n"
+        "\n"
+        "// console size manipulation callbacks\n"
         "void R2D_Console_Resize(void)",
         "enforce one Android landscape screen-angle policy in the shared 2D renderer",
     )
@@ -123,8 +123,8 @@ def main() -> int:
 
     replace_once(
         android_gl_draw,
-        "\\textern cvar_t gl_screenangle;\\n\\tfloat rad, ang;",
-        "\\textern float Oagin_FTE_ScreenAngle(void);\\n\\tfloat rad, ang;",
+        "\textern cvar_t gl_screenangle;\n\tfloat rad, ang;",
+        "\textern float Oagin_FTE_ScreenAngle(void);\n\tfloat rad, ang;",
         "route OpenGL 2D projection through effective screen angle",
     )
     replace_once(
@@ -136,7 +136,7 @@ def main() -> int:
 
     replace_once(
         android_gl_rmain,
-        "extern cvar_t\\tgl_screenangle;",
+        "extern cvar_t\tgl_screenangle;",
         "extern float Oagin_FTE_ScreenAngle(void);",
         "route OpenGL world camera through effective screen angle",
     )
@@ -148,15 +148,15 @@ def main() -> int:
     )
     replace_once(
         android_gl_rmain,
-        "if (gl_screenangle.value)\\n\\t\\tGL_Set2D (false);",
-        "if (Oagin_FTE_ScreenAngle())\\n\\t\\tGL_Set2D (false);",
+        "if (gl_screenangle.value)\n\t\tGL_Set2D (false);",
+        "if (Oagin_FTE_ScreenAngle())\n\t\tGL_Set2D (false);",
         "use effective screen angle for OpenGL HUD refresh",
     )
 
     replace_once(
         android_sw_backend,
-        "\\textern cvar_t gl_screenangle;\\n\\tfloat ang, rad, w, h;",
-        "\\textern float Oagin_FTE_ScreenAngle(void);\\n\\tfloat ang, rad, w, h;",
+        "\textern cvar_t gl_screenangle;\n\tfloat ang, rad, w, h;",
+        "\textern float Oagin_FTE_ScreenAngle(void);\n\tfloat ang, rad, w, h;",
         "route software 2D projection through effective screen angle",
     )
     replace_once(
@@ -168,8 +168,8 @@ def main() -> int:
 
     replace_once(
         android_sw_rast,
-        "\\t\\textern cvar_t gl_screenangle;\\n\\t\\textern cvar_t gl_mindist;",
-        "\\t\\textern float Oagin_FTE_ScreenAngle(void);\\n\\t\\textern cvar_t gl_mindist;",
+        "\t\textern cvar_t gl_screenangle;\n\t\textern cvar_t gl_mindist;",
+        "\t\textern float Oagin_FTE_ScreenAngle(void);\n\t\textern cvar_t gl_mindist;",
         "route software world camera through effective screen angle",
     )
     replace_once(
@@ -180,8 +180,8 @@ def main() -> int:
     )
     replace_once(
         android_sw_rast,
-        "\\t\\textern cvar_t gl_screenangle;\\n\\tfloat w = vid.width, h = vid.height;",
-        "\\tfloat w = vid.width, h = vid.height;",
+        "\t\textern cvar_t gl_screenangle;\n\tfloat w = vid.width, h = vid.height;",
+        "\tfloat w = vid.width, h = vid.height;",
         "remove unused direct software renderer CVar dependency",
     )
 
