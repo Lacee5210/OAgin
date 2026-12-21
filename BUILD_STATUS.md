@@ -1,3 +1,12 @@
+## 2026-12-21 — 0.5.91 package regression corrections after run #933
+
+- Run [#933](https://github.com/Lacee5210/OAgin/actions/runs/50895127858) passed source checkout and source syntax checks, then failed in the clean-source Python regression gate before SDK setup or APK assembly.
+- All six failures were stale source-contract expectations introduced by the 0.5.91 header/version and Core cleanup changes: three integration tests still expected the removed `OAGIN_TERMINAL_V` banner, two tests still pinned the old 0.5.90 / versionCode 98 release, and the new Core-removal source assertion expected the pre-hardening `root` variable instead of the actual `rawRoot` path.
+- Updated the DHeWM3, QuakeSpasm and OpenJK source-contract tests to check the OAgin wordmark and `v` version label; updated Quake 4 and public-storage version assertions to 0.5.91 / versionCode 99; aligned the Core-removal test with `rawRoot.getCanonicalFile()`.
+- No application implementation was weakened or reverted. No native engine source or artifact was modified. The next verification remains package-only and must pass all 541 Python tests before Gradle/APK assembly is allowed.
+
+---
+
 ## 2026-12-21 — OAgin 0.5.91 storage lifecycle and minimal header (application-only)
 
 - Added startup cleanup for obsolete downloaded OAgin ARM64 APKs and abandoned partial downloads. Cleanup is confined to the app-private `files/app-updates` directory and only removes files matching OAgin's versioned APK naming contract.
