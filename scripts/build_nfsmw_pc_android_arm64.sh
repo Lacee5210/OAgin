@@ -9,7 +9,10 @@ CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_
 INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc-reverse-repo"
 D3D9_GIT_BLOB="048bf53b756968ce0fda8352fdb304b133fc326b"
 D3D9_SIZE=86016
+DINPUT8_GIT_BLOB="484d558f7be31ae0bbac91c61e8ee533487d6752"
+DINPUT8_SIZE=2208256
 D3D9_INPUT="$(printenv OAGIN_NFSMW_PC_D3D9_DLL || true)"; [[ -n "$D3D9_INPUT" ]] || D3D9_INPUT="$INPUT_ROOT/d3d9.dll"
+DINPUT8_INPUT="$(printenv OAGIN_NFSMW_PC_DINPUT8_DLL || true)"; [[ -n "$DINPUT8_INPUT" ]] || DINPUT8_INPUT="$INPUT_ROOT/dinput8.dll"
 D3DX_INPUT="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
 PC_COMMIT="df00a1abce60b791db8209984b44007905cd6d2a"
 NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
@@ -82,6 +85,40 @@ print("PASS: tracked Direct3D 9 runtime DLL verified: " + digest)
 PY
 ACTUAL_D3D9_SHA="$(sha256sum "$D3D9_INPUT" | awk '{print tolower($1)}')"
 
+[[ -s "$DINPUT8_INPUT" ]] || DINPUT8_INPUT="$(find_case_insensitive "$INPUT_ROOT" dinput8.dll)"
+[[ -n "$DINPUT8_INPUT" && -f "$DINPUT8_INPUT" ]] || blocked "the tracked NFSMW dinput8.dll game dependency was not restored."
+python3 - "$PRIVATE_INPUT_MARKER" "$DINPUT8_INPUT" "$DINPUT8_GIT_BLOB" "$DINPUT8_SIZE" <<'PY'
+import hashlib
+import json
+import pathlib
+import struct
+import sys
+marker = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+path = pathlib.Path(sys.argv[2])
+data = path.read_bytes()
+digest = hashlib.sha256(data).hexdigest()
+if marker.get("dinput8DllPath") != "dinput8.dll":
+    raise SystemExit("Private marker does not identify the tracked NFSMW dinput8.dll.")
+if marker.get("dinput8DllSizeBytes") != len(data) or marker.get("dinput8DllSha256") != digest:
+    raise SystemExit("Tracked NFSMW dinput8.dll size/SHA-256 differs from the private restore marker.")
+if marker.get("dinput8DllGitBlobSha") != sys.argv[3] or len(data) != int(sys.argv[4]):
+    raise SystemExit("Tracked NFSMW dinput8.dll does not match the reviewed PC game build.")
+if marker.get("dinput8DllArchitecture") != "PE32/I386":
+    raise SystemExit("Tracked NFSMW dinput8.dll is not marked as x86 PE32.")
+if len(data) < 0x40 or data[:2] != b"MZ":
+    raise SystemExit("dinput8.dll does not have a DOS/PE header.")
+offset = struct.unpack_from("<I", data, 0x3c)[0]
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\\0\\0":
+    raise SystemExit("dinput8.dll PE header is truncated.")
+machine = struct.unpack_from("<H", data, offset + 4)[0]
+characteristics = struct.unpack_from("<H", data, offset + 22)[0]
+magic = struct.unpack_from("<H", data, offset + 24)[0]
+if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
+    raise SystemExit("Tracked dinput8.dll must be an x86 PE32 DLL.")
+print("PASS: tracked NFSMW DirectInput proxy DLL verified: " + digest)
+PY
+ACTUAL_DINPUT8_SHA="$(sha256sum "$DINPUT8_INPUT" | awk '{print tolower($1)}')"
+
 [[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
 [[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || blocked "d3dx9_26.dll is absent from the current upload. The pinned PC static-recomp generator requires a separate x86 PE32 D3DX9 DLL developer input; d3d9.dll is not a substitute. No native build or source clone has been started."
 
@@ -92,7 +129,7 @@ ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
 [[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
 ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
 
-python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3D9_INPUT" "$D3DX_INPUT" "$ABK_COUNT" <<'PY'
+python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3D9_INPUT" "$DINPUT8_INPUT" "$D3DX_INPUT" "$ABK_COUNT" <<'PY'
 import hashlib, json, pathlib, sys
 marker_path = pathlib.Path(sys.argv[1])
 data = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -107,7 +144,8 @@ expected = {
     "sourceManifestFormat": "ReverseEngineeringChunkUpload v2",
     "speedExeSha256": sys.argv[2],
     "d3d9DllSha256": digest(sys.argv[3]),
-    "d3dx9_26DllSha256": digest(sys.argv[4]),
+    "dinput8DllSha256": digest(sys.argv[4]),
+    "d3dx9_26DllSha256": digest(sys.argv[5]),
     "commercialGameDataBundledInBuild": False,
 }
 for key, value in expected.items():
@@ -117,13 +155,13 @@ if data.get("sourceManifestFileCount") != 10 or data.get("sourceManifestChunkCou
     raise SystemExit("Private NFSMW manifest provenance does not match the reviewed 10-file/47-chunk upload.")
 if not isinstance(data.get("sourceManifestGitBlobSha"), str) or len(data["sourceManifestGitBlobSha"]) != 40:
     raise SystemExit("Private NFSMW TXT v2 manifest Git blob identity is missing.")
-if data.get("soundBankCount") != int(sys.argv[5]):
+if data.get("soundBankCount") != int(sys.argv[6]):
     raise SystemExit("Restored AEMS .abk inventory differs from the private input marker.")
 if data.get("serverDllRequiredForSinglePlayer") is not False:
     raise SystemExit("The initial single-player target must not require the original LAN server DLL.")
 if "d3dx9_26.dll" in data.get("missingBuildInputs", []):
     raise SystemExit("The private input marker still records the required D3DX DLL as missing.")
-print("PASS: NFSMW manifest, Speed.exe, d3d9.dll, D3DX and AEMS sound-bank provenance verified.")
+print("PASS: NFSMW manifest, Speed.exe, d3d9.dll, dinput8.dll, D3DX and AEMS sound-bank provenance verified.")
 PY
 
 # Check D3DX PE architecture before Android toolchain validation or source checkout.
@@ -223,7 +261,7 @@ find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item
 done
 
 CODEGEN_STAMP="$WORK/codegen-inputs.json"
-python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$ACTUAL_D3D9_SHA" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
+python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$ACTUAL_D3D9_SHA" "$ACTUAL_DINPUT8_SHA" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
 import hashlib, json, pathlib, sys
 target = pathlib.Path(sys.argv[1])
 def digest(path):
@@ -235,12 +273,13 @@ def digest(path):
 data = {
     "speedExeSha256": sys.argv[2],
     "d3d9Sha256": sys.argv[3],
-    "d3dxSha256": digest(sys.argv[4]),
-    "soundBankTreeSha256": sys.argv[5],
-    "pcrecompBase": sys.argv[6],
-    "pcSourceCommit": sys.argv[7],
-    "nfsu2SourceCommit": sys.argv[8],
-    "ghidraAnalysisSummarySha256": sys.argv[9],
+    "dinput8Sha256": sys.argv[4],
+    "d3dxSha256": digest(sys.argv[5]),
+    "soundBankTreeSha256": sys.argv[6],
+    "pcrecompBase": sys.argv[7],
+    "pcSourceCommit": sys.argv[8],
+    "nfsu2SourceCommit": sys.argv[9],
+    "ghidraAnalysisSummarySha256": sys.argv[10],
 }
 target.write_text(json.dumps(data, sort_keys=True) + "\n", encoding="utf-8")
 PY
@@ -298,6 +337,8 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --input "speed.exe.sha256=$ACTUAL_EXE_SHA" \
   --input "d3d9.dll.sha256=$ACTUAL_D3D9_SHA" \
   --input "d3d9.dll.gitblob=$D3D9_GIT_BLOB" \
+  --input "dinput8.dll.sha256=$ACTUAL_DINPUT8_SHA" \
+  --input "dinput8.dll.gitblob=$DINPUT8_GIT_BLOB" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
   --input "sound-bank-count.sha256=$(printf '%s' "$ABK_COUNT" | sha256sum | awk '{print $1}')" \
   --input "sound-bank-tree.sha256=$ABK_TREE_SHA" \
