@@ -153,3 +153,19 @@ The Ghidra step analyses Speed.exe even when the separate D3DX input is absent. 
 **Current blocker:** the Reverse_enginering repository tree and TXT v2 manifest contain no `d3dx9_26.dll`. The PC ARM64 native builder checks this before Android SDK/NDK validation, source checkout or code generation and stops with a clear BLOCKED result. The file must be supplied from the owner's legitimate game/developer environment and pass PE32/I386 DLL validation. `d3d9.dll` is not a substitute and must not be renamed to bypass this gate.
 
 The NFS single-player restore and Speed.exe Ghidra baseline can proceed without that DLL; the native PC build cannot. No PC ARM64 native compile or Android device validation is claimed by this restore update.
+
+
+## 2026-12-21 — D3DX9 filename clarification and current runner state
+
+The build's current source contract is still the exact x86 PE32 D3DX9 developer module required by the pinned PC recompilation flow. The string `d3dx9.dll` by itself is not proof that a supplied binary is equivalent to `d3dx9_26.dll`: Microsoft documents versioned D3DX DLLs as side-by-side components so applications can remain bound to the exact SDK version they were built against.
+
+The latest Reverse_enginering tree contains `Outlast/Binaries/Win64/D3DX9_43.dll`, but it is a different 64-bit Outlast dependency and is not accepted for the x86 NFSMW PC build. The previously inspected `d3d9.dll` is the Direct3D 9 core runtime, not a D3DX9 helper library, and must not be renamed to pass the build gate.
+
+If an owner-supplied file is literally named `d3dx9.dll`, treat it as an unverified candidate. Before changing the canonical build input, inspect its x86 PE32/DLL headers, file/product version, and whether its exports cover the functions Speed.exe imports from D3DX9. Record the candidate SHA-256 in the private input marker. Filename-only acceptance is not permitted.
+
+Latest orchestration check:
+- Outlast full-restore/Ghidra run `50907297113` remains queued with no assigned runner.
+- Reverse_enginering NFSMW workflow run `50908844167` completed as failure but exposed zero jobs; no build steps are recorded.
+- Earlier NFSMW runs `50905958857` and `50906052635` remain queued.
+
+No native NFSMW compile is claimed. The PC builder must keep the missing/unverified D3DX gate before SDK/NDK installation, source cloning and native code generation.
