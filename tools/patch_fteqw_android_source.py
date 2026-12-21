@@ -28,10 +28,19 @@ def main() -> int:
     cmake = root / "CMakeLists.txt"
     android_gl = root / "engine/gl/gl_viddroid.c"
     android_fs = root / "engine/common/fs.c"
-    if not cmake.is_file() or not android_gl.is_file() or not android_fs.is_file():
+    android_r2d = root / "engine/client/r_2d.c"
+    android_gl_draw = root / "engine/gl/gl_draw.c"
+    android_gl_rmain = root / "engine/gl/gl_rmain.c"
+    android_sw_backend = root / "engine/sw/sw_backend.c"
+    android_sw_rast = root / "engine/sw/sw_rast.c"
+    required_sources = (
+        cmake, android_gl, android_fs, android_r2d, android_gl_draw,
+        android_gl_rmain, android_sw_backend, android_sw_rast,
+    )
+    missing_sources = [str(path.relative_to(root)) for path in required_sources if not path.is_file()]
+    if missing_sources:
         raise SystemExit(
-            "Not a supported FTEQW source tree: missing CMakeLists.txt, "
-            "engine/gl/gl_viddroid.c or engine/common/fs.c"
+            "Not a supported FTEQW source tree: missing " + ", ".join(missing_sources)
         )
 
     # Android has GLES headers and a native GLES context, but no desktop OpenGL
@@ -74,6 +83,106 @@ def main() -> int:
         "void GLVID_SetCaption(const const char *caption)",
         "void GLVID_SetCaption(const char *caption)",
         "remove duplicate const qualifier",
+    )
+
+    # OAgin Android Activities and EGL surfaces are fixed to landscape. FTE's
+    # gl_screenangle CVar otherwise rotates BOTH the 2D HUD/console projection
+    # and the 3D world camera. A saved game config can change it after the
+    # manifest is parsed, so the Android renderer must use one central,
+    # compile-time platform policy instead of trusting a user-editable CVar.
+    replace_once(
+        android_r2d,
+        "// console size manipulation callbacks\\nvoid R2D_Console_Resize(void)",
+        "// OAgin Android uses a landscape-only Activity and EGL Surface. Never rotate\\n"
+        "// the renderer independently of Android's actual display orientation.\\n"
+        "float Oagin_FTE_ScreenAngle(void)\\n"
+        "{\\n"
+        "#ifdef ANDROID\\n"
+        "\\tstatic qboolean reported;\\n"
+        "\\tif (!reported)\\n"
+        "\\t{\\n"
+        "\\t\\tSys_Printf(\\"OAgin Android landscape renderer: forcing gl_screenangle=0 (configured=%s)\\\\n\\", gl_screenangle.string);\\n"
+        "\\t\\treported = true;\\n"
+        "\\t}\\n"
+        "\\treturn 0.0f;\\n"
+        "#else\\n"
+        "\\treturn gl_screenangle.value;\\n"
+        "#endif\\n"
+        "}\\n"
+        "\\n"
+        "// console size manipulation callbacks\\n"
+        "void R2D_Console_Resize(void)",
+        "enforce one Android landscape screen-angle policy in the shared 2D renderer",
+    )
+    replace_once(
+        android_r2d,
+        "ang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;",
+        "ang = (Oagin_FTE_ScreenAngle()>0?(Oagin_FTE_ScreenAngle()+45):(Oagin_FTE_ScreenAngle()-45))/90;",
+        "use effective platform screen angle for console geometry",
+    )
+
+    replace_once(
+        android_gl_draw,
+        "\\textern cvar_t gl_screenangle;\\n\\tfloat rad, ang;",
+        "\\textern float Oagin_FTE_ScreenAngle(void);\\n\\tfloat rad, ang;",
+        "route OpenGL 2D projection through effective screen angle",
+    )
+    replace_once(
+        android_gl_draw,
+        "ang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;",
+        "ang = (Oagin_FTE_ScreenAngle()>0?(Oagin_FTE_ScreenAngle()+45):(Oagin_FTE_ScreenAngle()-45))/90;",
+        "force OpenGL 2D projection to Android landscape axes",
+    )
+
+    replace_once(
+        android_gl_rmain,
+        "extern cvar_t\\tgl_screenangle;",
+        "extern float Oagin_FTE_ScreenAngle(void);",
+        "route OpenGL world camera through effective screen angle",
+    )
+    replace_once(
+        android_gl_rmain,
+        "newa[2] = r_refdef.viewangles[2] + gl_screenangle.value;",
+        "newa[2] = r_refdef.viewangles[2] + Oagin_FTE_ScreenAngle();",
+        "force OpenGL 3D world camera to Android landscape axes",
+    )
+    replace_once(
+        android_gl_rmain,
+        "if (gl_screenangle.value)\\n\\t\\tGL_Set2D (false);",
+        "if (Oagin_FTE_ScreenAngle())\\n\\t\\tGL_Set2D (false);",
+        "use effective screen angle for OpenGL HUD refresh",
+    )
+
+    replace_once(
+        android_sw_backend,
+        "\\textern cvar_t gl_screenangle;\\n\\tfloat ang, rad, w, h;",
+        "\\textern float Oagin_FTE_ScreenAngle(void);\\n\\tfloat ang, rad, w, h;",
+        "route software 2D projection through effective screen angle",
+    )
+    replace_once(
+        android_sw_backend,
+        "ang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;",
+        "ang = (Oagin_FTE_ScreenAngle()>0?(Oagin_FTE_ScreenAngle()+45):(Oagin_FTE_ScreenAngle()-45))/90;",
+        "force software 2D projection to Android landscape axes",
+    )
+
+    replace_once(
+        android_sw_rast,
+        "\\t\\textern cvar_t gl_screenangle;\\n\\t\\textern cvar_t gl_mindist;",
+        "\\t\\textern float Oagin_FTE_ScreenAngle(void);\\n\\t\\textern cvar_t gl_mindist;",
+        "route software world camera through effective screen angle",
+    )
+    replace_once(
+        android_sw_rast,
+        "newa[2] = r_refdef.viewangles[2] + gl_screenangle.value;",
+        "newa[2] = r_refdef.viewangles[2] + Oagin_FTE_ScreenAngle();",
+        "force software 3D world camera to Android landscape axes",
+    )
+    replace_once(
+        android_sw_rast,
+        "\\t\\textern cvar_t gl_screenangle;\\n\\tfloat w = vid.width, h = vid.height;",
+        "\\tfloat w = vid.width, h = vid.height;",
+        "remove unused direct software renderer CVar dependency",
     )
 
     # FTE stores post-config manifest commands in defaultoverrides. Keep the
@@ -129,6 +238,31 @@ def main() -> int:
     cmake_text = cmake.read_text(encoding="utf-8")
     gl_text = android_gl.read_text(encoding="utf-8")
     fs_text = android_fs.read_text(encoding="utf-8")
+    r2d_text = android_r2d.read_text(encoding="utf-8")
+    gl_draw_text = android_gl_draw.read_text(encoding="utf-8")
+    gl_rmain_text = android_gl_rmain.read_text(encoding="utf-8")
+    sw_backend_text = android_sw_backend.read_text(encoding="utf-8")
+    sw_rast_text = android_sw_rast.read_text(encoding="utf-8")
+    helper = "float Oagin_FTE_ScreenAngle(void)"
+    if r2d_text.count(helper) != 1:
+        raise SystemExit("FTEQW Android effective screen-angle helper is missing or duplicated.")
+    if "#ifdef ANDROID" not in r2d_text or "return 0.0f;" not in r2d_text:
+        raise SystemExit("FTEQW Android effective screen angle is not fixed to zero.")
+    if r2d_text.count("gl_screenangle.value") != 1:
+        raise SystemExit("FTEQW CVar must only be read by the central non-Android fallback.")
+    renderer_sources = {
+        "engine/gl/gl_draw.c": gl_draw_text,
+        "engine/gl/gl_rmain.c": gl_rmain_text,
+        "engine/sw/sw_backend.c": sw_backend_text,
+        "engine/sw/sw_rast.c": sw_rast_text,
+    }
+    for source_name, source_text in renderer_sources.items():
+        if "Oagin_FTE_ScreenAngle()" not in source_text:
+            raise SystemExit(f"FTEQW renderer does not use the Android screen-angle policy: {source_name}")
+        if "gl_screenangle.value" in source_text or "extern cvar_t gl_screenangle;" in source_text:
+            raise SystemExit(f"FTEQW renderer still reads the user-controlled screen-angle CVar directly: {source_name}")
+    if gl_rmain_text.count("Oagin_FTE_ScreenAngle()") != 2:
+        raise SystemExit("FTEQW OpenGL world/HUD paths do not both use the effective screen angle.")
     if "IF(OpenGL_FOUND OR ANDROID)" not in cmake_text:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
     if "SET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)" not in cmake_text:
