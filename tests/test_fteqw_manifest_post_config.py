@@ -16,11 +16,11 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
 
             (source / "CMakeLists.txt").write_text(
                 "IF(OpenGL_FOUND)\n"
-                "\tSET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};GLQUAKE)\n"
+                "\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
                 "\t\tADD_LIBRARY(ftedroid MODULE\n"
-                "\t\t\t\${FTE_ARCH_FILES}\n"
-                "\t\t\t\${FTE_COMMON_FILES}\n"
-                "\t\t\t\${FTE_CLIENT_FILES}\n"
+                "\t\t\t${FTE_ARCH_FILES}\n"
+                "\t\t\t${FTE_COMMON_FILES}\n"
+                "\t\t\t${FTE_CLIENT_FILES}\n"
                 "\t\t)\n",
                 encoding="utf-8",
             )
@@ -35,7 +35,7 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
                 '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
                 '!Q_strncasecmp(cmd, "+", 1))\n'
                 '\t{\n'
-                '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\\\n", Cmd_Argv(0), Cmd_Args()));\n'
+                '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\n", Cmd_Argv(0), Cmd_Args()));\n'
                 '\t}\n'
                 '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
                 '\t\t\t\t\tvidrestart = false;\n',
@@ -57,7 +57,7 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
         self.assertIn("if (*overridecmd == '+')", fs_source)
         self.assertIn("overridecmd++;", fs_source)
         self.assertNotIn(
-            'va("%s %s\\\\n", Cmd_Argv(0), Cmd_Args())',
+            'va("%s %s\\n", Cmd_Argv(0), Cmd_Args())',
             fs_source,
         )
         self.assertEqual(
