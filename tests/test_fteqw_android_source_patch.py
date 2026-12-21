@@ -27,17 +27,17 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             "void GLVID_SetCaption(const const char *caption)\n",
             encoding="utf-8",
         )
-        (source / "engine/common/fs.c").write_text(
-            r'''
-	else if (!Q_strcasecmp(cmd, "bind") || !Q_strcasecmp(cmd, "set") || !Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || !Q_strncasecmp(cmd, "+", 1))
-	{
-		Z_StrCat(&man->defaultoverrides, va("%s %s\n", Cmd_Argv(0), Cmd_Args()));
-	}
-					CL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);
-					vidrestart = false;
-''',
-            encoding="utf-8",
+        fs_fixture = (
+            '\telse if (!Q_strcasecmp(cmd, "bind") || !Q_strcasecmp(cmd, "set") || '
+            '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
+            '!Q_strncasecmp(cmd, "+", 1))\n'
+            '\t{\n'
+            '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\n", Cmd_Argv(0), Cmd_Args()));\n'
+            '\t}\n'
+            '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
+            '\t\t\t\t\tvidrestart = false;\n'
         )
+        (source / "engine/common/fs.c").write_text(fs_fixture, encoding="utf-8")
 
     def test_patch_is_idempotent_and_updates_android_gl_vulkan_and_manifest_phases(self):
         with tempfile.TemporaryDirectory() as temporary:
