@@ -705,10 +705,12 @@ public final class EngineCoreInstaller {
                     }
                 }
 
+                // Preserve support for dependency-free shared objects without PT_DYNAMIC.
+                if (dynamicOffset < 0 && dynamicSize <= 0) return Collections.emptySet();
                 if (dynamicOffset < 0 || dynamicSize <= 0 || dynamicSize > 4 * 1024 * 1024
                         || dynamicOffset > input.length() || dynamicSize > input.length() - dynamicOffset
                         || dynamicSize % 16 != 0) {
-                    throw new IOException("ELF PT_DYNAMIC segment is missing, truncated or malformed.");
+                    throw new IOException("ELF PT_DYNAMIC segment is truncated or malformed.");
                 }
 
                 long strtabVaddr = -1;
