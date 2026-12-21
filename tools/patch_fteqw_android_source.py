@@ -159,8 +159,11 @@ def main() -> int:
         raise SystemExit("FTEQW post-config overrides are not executed after config and queued startup commands.")
     allow_reload = fs_text.rfind("if (allowreloadconfigs)", 0, queued_command)
     reload_configs = fs_text.find("if (reloadconfigs)", allow_reload, queued_command)
-    if allow_reload < 0 or reload_configs < 0:
+    reload_branch_end = fs_text.rfind("\n\t\t\t}\n", reload_configs, queued_command)
+    if allow_reload < 0 or reload_configs < 0 or reload_branch_end < 0:
         raise SystemExit("FTEQW post-config override block is not inside the allowed manifest reload path.")
+    if reload_branch_end >= override_exec:
+        raise SystemExit("FTEQW post-config overrides still depend on the reloadconfigs branch.")
     if 'Con_Printf("OAgin FTE post-config overrides:' not in fs_text:
         raise SystemExit("FTEQW renderer orientation diagnostic is missing.")
     print("PASS: FTEQW Android GLES/Vulkan patches and post-config manifest overrides verified.")
