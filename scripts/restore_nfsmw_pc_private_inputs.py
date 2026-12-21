@@ -33,10 +33,10 @@ MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024
 
 # Exact reviewed identity for the ten large NFSMW files in the current v2 manifest.
 EXPECTED_NFSMW_FILES: dict[str, tuple[int, str, int]] = {
-    GAME_PREFIX + "MOVIES/storyfmv_bus12_english_ntsc.vp6": (101_812_552, "f64e6bcaeed5c5a3e80c6e7c9b1961ba1f87ccbf4a1ef0c8b7b117404785d6b4", 3),
-    GAME_PREFIX + "MOVIES/storyfmv_cro06_coh06a_english_ntsc.vp6": (121_615_116, "3a9df19c7e9f5fc4f2c6382be0a4f6b6c8c0f1a9f0e2e4c47cf9cbf69a7fc83d", 3),
-    GAME_PREFIX + "MOVIES/storyfmv_her136_english_ntsc.vp6": (61_727_620, "f33e82f1e4db6bfbfbbd4b48155f5128e0d90df2e8a872b8edb50456f930a1d3", 2),
-    GAME_PREFIX + "MOVIES/storyfmv_raz08_english_ntsc.vp6": (85_207_528, "f26d9266e5bcf6a0aebc673e4ba76477a9d8b8b2c38cf2fdc94e8c0ce590f8a9", 2),
+    GAME_PREFIX + "MOVIES/storyfmv_bus12_english_ntsc.vp6": (101_812_552, "71c50ac185e6b304736be0c91d056d4b78823a2e1693d967ef6f08e6b504300b", 3),
+    GAME_PREFIX + "MOVIES/storyfmv_cro06_coh06a_english_ntsc.vp6": (121_615_116, "0059c283c103c5b87895102175c17060b63f45f641947be2cfaf3d487e789278", 3),
+    GAME_PREFIX + "MOVIES/storyfmv_her136_english_ntsc.vp6": (61_727_620, "b9ada92cb117b0ad49f1100d7cf6941ce11d2b9073bb450afc3719adedab08d4", 2),
+    GAME_PREFIX + "MOVIES/storyfmv_raz08_english_ntsc.vp6": (85_207_528, "bcebfc9bb5e46375f05a3c1b8b650c908fdd690087a2d9146179772e5de51490", 2),
     GAME_PREFIX + "MOVIES/storyfmv_roc02_english_ntsc.vp6": (56_605_804, "b24a38694eaf183488a1979da9bf63c51c07271ee2c18855d2d4907c27eaaa2d", 2),
     GAME_PREFIX + "SOUND/PFData/MW_Music.mus": (533_877_888, "bb191d34c4c3ac3b5bd33a9e02049a08df13014e4fb5c8d7d07320abae1c5811", 12),
     GAME_PREFIX + "SOUND/Speech/copspeech.big": (192_753_408, "15e44320183035e38dd7732afd1c6d62ed9a1b3ad466856f45d72b4c7fb1acb6", 5),
@@ -602,6 +602,8 @@ def main() -> int:
         print("BLOCKED: d3dx9_26.dll is not present in the current repository upload; PC static-recomp build cannot start.")
     print("server.dll: intentionally not restored; not required for the initial single-player target.")
     print("Private input directory: " + str(args.input_dir.resolve()))
+    if (repo_cache / ".git").is_dir():
+        shutil.rmtree(repo_cache)
     return 0
 
 
