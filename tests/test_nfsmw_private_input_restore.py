@@ -254,10 +254,14 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
             input_root = root / "inputs"
             input_root.mkdir()
             (input_root / "keep.txt").write_text("preserve", encoding="utf-8")
+            repo = root / "repo"
+            commit = make_git_repo(repo, {
+                restore.SOUND_PREFIX + "FE/one.abk": b"fixture sound bank",
+            })
             marker = restore.parse_text_upload_manifest(build_current_manifest())
             with self.assertRaisesRegex(restore.RestoreError, "unowned files"):
                 restore.restore_game_inputs(
-                    root, "b" * 40, marker, input_root, os.environ.copy(), "c" * 40
+                    repo, commit, marker, input_root, os.environ.copy(), "c" * 40
                 )
             self.assertEqual("preserve", (input_root / "keep.txt").read_text(encoding="utf-8"))
 
