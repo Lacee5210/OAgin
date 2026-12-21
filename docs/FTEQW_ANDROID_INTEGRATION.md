@@ -184,3 +184,16 @@ The OAgin FTEQW source patch now:
 The existing launch manifest continues to request `gl_screenangle 0` and `sys_orientation landscape`. Those settings now run after any retained Quake configuration, which is the intended FTE manifest behavior. The Android Activity landscape lock and the stable-landscape-Surface startup gate remain unchanged.
 
 This is a native FTEQW source correction. Only the FTEQW ARM64 Core is rebuilt, using the workflow's pinned Android NDK 28.2.13676358. All other engine Core artifacts are reused unchanged. The new Core still needs to pass ELF/AArch64/16 KB/provenance verification, then a 0.5.87 APK package and a physical-device retest are required. The expected native diagnostic marker is `OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape`.
+
+
+## 2026-12-21 — first 0.5.87 regression gate failure and repair
+
+The first dedicated FTEQW build attempt is [workflow #50751350018](https://github.com/Lacee5210/OAgin/actions/runs/50751350018), build job [156609054914](https://github.com/Lacee5210/OAgin/actions/runs/50751350018/job/156609054914). Checkout, Git LFS materialization, builder inspection, JDK setup and Python/CMake environment preparation all succeeded. The job stopped at the clean-source Python regression gate before the NDK-install or native-compilation steps.
+
+The runner executed 536 tests (2 skipped) and reported five failures:
+- two legacy FTEQW source-patcher tests did not create the newly required engine/common/fs.c fixture; the fail-closed test therefore saw a missing-file error instead of its intended unknown-source-anchor error;
+- three unrelated app-version contract tests still expected the already superseded versionCode 94 / versionName 0.5.86.
+
+The tests have been updated to provide the minimum complete FTEQW source layout, exercise the new post-config parser and command-buffer execution, and expect versionCode 95 / versionName 0.5.87. The native compiler did not run in the failed workflow and no Core artifact was produced by that attempt.
+
+The corrected isolated workflow must now repeat the test gate. Only after it passes may the FTEQW builder run with NDK 28.2.13676358. The other engine artifacts remain untouched. This entry is a CI handoff record, not a claim that the 0.5.87 native Core or APK has been released or that the device orientation is fixed.
