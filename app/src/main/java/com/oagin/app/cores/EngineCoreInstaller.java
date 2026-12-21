@@ -684,6 +684,7 @@ public final class EngineCoreInstaller {
                 List<long[]> loadSegments = new ArrayList<>();
                 long dynamicOffset = -1;
                 long dynamicSize = -1;
+                boolean hasDynamicSegment = false;
                 for (int i = 0; i < phnum; i++) {
                     input.seek(phoff + (long) i * phentsize);
                     long type = readIntLE(input);
@@ -700,18 +701,21 @@ public final class EngineCoreInstaller {
                         }
                         loadSegments.add(new long[]{offset, vaddr, filesz});
                     } else if (type == PT_DYNAMIC) {
+                        hasDynamicSegment = true;
                         dynamicOffset = offset;
                         dynamicSize = filesz;
                     }
                 }
 
-                // Preserve support for dependency-free shared objects without PT_DYNAMIC.
-                if (dynamicOffset < 0 && dynamicSize <= 0) return Collections.emptySet();
-                if (dynamicOffset < 0 || dynamicSize <= 0 || dynamicSize > 4 * 1024 * 1024
+                // Preserve support for dependency-free shared objects without PT_DYNAMIC,
+                // but never confuse a malformed PT_DYNAMIC header with an absent segment.
+                if (!hasDynamicSegment) return Collections.emptySet();
+                if (dynamicOffset < 0 || dynamicSize < 0 || dynamicSize > 4 * 1024 * 1024
                         || dynamicOffset > input.length() || dynamicSize > input.length() - dynamicOffset
                         || dynamicSize % 16 != 0) {
                     throw new IOException("ELF PT_DYNAMIC segment is truncated or malformed.");
                 }
+                if (dynamicSize == 0) return Collections.emptySet();
 
                 long strtabVaddr = -1;
                 long strtabSize = -1;
