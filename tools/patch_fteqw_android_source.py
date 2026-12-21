@@ -168,8 +168,8 @@ def main() -> int:
 
     replace_once(
         android_sw_rast,
-        "\t\textern cvar_t gl_screenangle;\n\t\textern cvar_t gl_mindist;",
-        "\t\textern float Oagin_FTE_ScreenAngle(void);\n\t\textern cvar_t gl_mindist;",
+        "\textern cvar_t gl_screenangle;\n\textern cvar_t gl_mindist;",
+        "\textern float Oagin_FTE_ScreenAngle(void);\n\textern cvar_t gl_mindist;",
         "route software world camera through effective screen angle",
     )
     replace_once(
@@ -180,7 +180,7 @@ def main() -> int:
     )
     replace_once(
         android_sw_rast,
-        "\t\textern cvar_t gl_screenangle;\n\tfloat w = vid.width, h = vid.height;",
+        "\textern cvar_t gl_screenangle;\n\tfloat w = vid.width, h = vid.height;",
         "\tfloat w = vid.width, h = vid.height;",
         "remove unused direct software renderer CVar dependency",
     )
