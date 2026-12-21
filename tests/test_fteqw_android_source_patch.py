@@ -7,27 +7,42 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class FteqwAndroidSourcePatchTests(unittest.TestCase):
-    def test_patch_is_idempotent_and_updates_android_gl_and_vulkan(self):
+    def _create_supported_source(self, source: pathlib.Path) -> None:
+        (source / "engine/gl").mkdir(parents=True)
+        (source / "engine/common").mkdir(parents=True)
+        (source / "CMakeLists.txt").write_text(
+            "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
+            "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n"
+            "IF(ANDROID)\n"
+            "\t\tADD_LIBRARY(ftedroid MODULE\n"
+            "\t\t\t${FTE_ARCH_FILES}\n"
+            "\t\t\t${FTE_COMMON_FILES}\n"
+            "\t\t\t${FTE_CLIENT_FILES}\n"
+            "\t\t)\nENDIF()\n",
+            encoding="utf-8",
+        )
+        (source / "engine/gl/gl_viddroid.c").write_text(
+            "ANativeWindow *sys_nativewindow;\n"
+            "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);\n"
+            "void GLVID_SetCaption(const const char *caption)\n",
+            encoding="utf-8",
+        )
+        (source / "engine/common/fs.c").write_text(
+            r'''
+	else if (!Q_strcasecmp(cmd, "bind") || !Q_strcasecmp(cmd, "set") || !Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || !Q_strncasecmp(cmd, "+", 1))
+	{
+		Z_StrCat(&man->defaultoverrides, va("%s %s\n", Cmd_Argv(0), Cmd_Args()));
+	}
+					CL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);
+					vidrestart = false;
+''',
+            encoding="utf-8",
+        )
+
+    def test_patch_is_idempotent_and_updates_android_gl_vulkan_and_manifest_phases(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = pathlib.Path(temporary)
-            (source / "engine/gl").mkdir(parents=True)
-            (source / "CMakeLists.txt").write_text(
-                "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
-                "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n"
-                "IF(ANDROID)\n"
-                "\t\tADD_LIBRARY(ftedroid MODULE\n"
-                "\t\t\t${FTE_ARCH_FILES}\n"
-                "\t\t\t${FTE_COMMON_FILES}\n"
-                "\t\t\t${FTE_CLIENT_FILES}\n"
-                "\t\t)\nENDIF()\n",
-                encoding="utf-8",
-            )
-            (source / "engine/gl/gl_viddroid.c").write_text(
-                "ANativeWindow *sys_nativewindow;\n"
-                "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);\n"
-                "void GLVID_SetCaption(const const char *caption)\n",
-                encoding="utf-8",
-            )
+            self._create_supported_source(source)
             patcher = ROOT / "tools/patch_fteqw_android_source.py"
             for _ in range(2):
                 result = subprocess.run(
@@ -37,19 +52,34 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             cmake = (source / "CMakeLists.txt").read_text(encoding="utf-8")
             gl = (source / "engine/gl/gl_viddroid.c").read_text(encoding="utf-8")
-            self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
-            self.assertIn("NO_GNUTLS", cmake)
-            android_target = cmake.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
-            self.assertIn("${FTE_SERVER_FILES}", android_target)
-            self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
-            declarations = [
-                line.strip() for line in gl.splitlines()
-                if line.strip().endswith("ANativeWindow *sys_nativewindow;")
-            ]
-            self.assertEqual(declarations, ["extern ANativeWindow *sys_nativewindow;"])
-            self.assertIn("void GLVID_SetCaption(const char *caption)", gl)
-            self.assertNotIn("return VK_Init(info, extnames, VKVID_CreateSurface, NULL);", gl)
+            fs = (source / "engine/common/fs.c").read_text(encoding="utf-8")
 
+        self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
+        self.assertIn("NO_GNUTLS", cmake)
+        android_target = cmake.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
+        self.assertIn("${FTE_SERVER_FILES}", android_target)
+        self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
+        declarations = [
+            line.strip() for line in gl.splitlines()
+            if line.strip().endswith("ANativeWindow *sys_nativewindow;")
+        ]
+        self.assertEqual(declarations, ["extern ANativeWindow *sys_nativewindow;"])
+        self.assertIn("void GLVID_SetCaption(const char *caption)", gl)
+        self.assertNotIn("return VK_Init(info, extnames, VKVID_CreateSurface, NULL);", gl)
+
+        self.assertIn("const char *overridecmd = Cmd_Argv(0);", fs)
+        self.assertIn("if (*overridecmd == '+')", fs)
+        self.assertIn("overridecmd++;", fs)
+        self.assertIn('va("%s %s\\n", overridecmd, Cmd_Args())', fs)
+        self.assertNotIn('va("%s %s\\n", Cmd_Argv(0), Cmd_Args())', fs)
+        self.assertEqual(fs.count("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);"), 1)
+        config_index = fs.index("CL_ExecInitialConfigs(")
+        override_index = fs.index("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);")
+        execute_index = fs.index("Cbuf_Execute();", override_index)
+        self.assertLess(config_index, override_index)
+        self.assertLess(override_index, execute_index)
+        self.assertIn('Cvar_VariableString("gl_screenangle")', fs)
+        self.assertIn('Cvar_VariableString("sys_orientation")', fs)
 
     def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
         verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")
@@ -61,8 +91,16 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             source = pathlib.Path(temporary)
             (source / "engine/gl").mkdir(parents=True)
-            (source / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8")
-            (source / "engine/gl/gl_viddroid.c").write_text("/* unknown upstream source */\n", encoding="utf-8")
+            (source / "engine/common").mkdir(parents=True)
+            (source / "CMakeLists.txt").write_text(
+                "cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8"
+            )
+            (source / "engine/gl/gl_viddroid.c").write_text(
+                "/* unknown upstream source */\n", encoding="utf-8"
+            )
+            (source / "engine/common/fs.c").write_text(
+                "/* unknown upstream source */\n", encoding="utf-8"
+            )
             result = subprocess.run(
                 ["python3", str(ROOT / "tools/patch_fteqw_android_source.py"), str(source)],
                 capture_output=True, text=True, check=False,
