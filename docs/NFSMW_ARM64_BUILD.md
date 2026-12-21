@@ -137,10 +137,22 @@ The private PC ARM64 native build is orchestrated by Lacee5210/Reverse_enginerin
 The feature branch is intentionally removed from OAgin's per-engine push selector because the private NFSMW build is orchestrated from Reverse_enginering. Regression tests now assert this branch is excluded from OAgin build triggers while retaining the isolated LFS preparation and full source audit coverage. Reverse_enginering checks out the latest feature branch and runs the full regression suite before the private game-input restore, Ghidra analysis and native build.
 
 
-## 2026-12-21 — TXT v2 upload manifest support and missing NFSMW archive
+## 2026-12-21 — current per-file TXT v2 restore implementation
 
-The Reverse_enginering uploader's primary merge manifest is RE_UPLOAD_MANIFEST.txt v2. It encodes file and chunk paths in Base64 and records a FILE declaration, ordered PART declarations, and END_FILE. The restore script now parses that format first and retains JSON v1 as a fallback; every parsed entry then passes the same strict size, SHA-256, part-order and safe-path validation.
+The actual Reverse_enginering main-branch manifest contains ten individual NFSMW FILE entries (47 ordered chunks, 1,934,045,680 bytes total). It does not contain a Black Edition ZIP record. The PC restore tool was therefore changed from ZIP reconstruction to the actual per-file model.
 
-The latest Reverse_enginering repository tree and both current manifests were inspected. The repository currently lists only Outlast.zip (112 chunks); it does not contain the expected need-for-speed-most-wanted-black-edition.zip entry or any other NFSMW archive. The private restore step therefore correctly refuses to continue. No game input was extracted, Ghidra was not launched and no native build occurred.
+Current private input contract:
+- ten chunked large files are reconstructed individually and checked by declared length and SHA-256;
+- the tracked PC `speed.exe` is read from its pinned Git blob (SHA-1 `6818660308b1a0da4174bc118e11f77f203407b3`, size 6,029,312 bytes) and checked against SHA-256 `80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c`;
+- all 301 tracked `SOUND/**/*.abk` AEMS sound banks are restored as Git blobs and recorded in an input marker;
+- `server.dll` is not restored or compiled for the first single-player target.
 
-Before retrying, upload the exact 2,440,785,637-byte Black Edition archive with SHA-256 697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87 to Reverse_enginering. Confirm RE_UPLOAD_MANIFEST.txt has a FILE entry for need-for-speed-most-wanted-black-edition.zip. Then run the Reverse repository workflow again.
+The owner-supplied game data, executables, Ghidra projects, generated code and private build logs remain on the Reverse_enginering self-hosted Linux/X64 runner. The OAgin feature branch contains only the restore/analysis/build tooling and tests, not the commercial game inputs.
+
+### Ghidra and D3DX input state
+
+The Ghidra step now analyses Speed.exe even when the separate D3DX input is absent. If the owner provides a valid x86 PE32 `d3dx9_26.dll` later, the same analysis script will add it as a separate Ghidra target and bind the two summaries into a new input-keyed report cache.
+
+**Current blocker:** the Reverse_enginering repository tree and TXT v2 manifest contain no `d3dx9_26.dll`. The PC ARM64 native builder checks this before Android SDK/NDK validation, source checkout or code generation and stops with a clear BLOCKED result. The file must be supplied from the owner's legitimate game/developer environment and pass PE32/I386 DLL validation. `d3d9.dll` is not a substitute and must not be renamed to bypass this gate.
+
+The NFS single-player restore and Speed.exe Ghidra baseline can proceed without that DLL; the native PC build cannot. No PC ARM64 native compile or Android device validation is claimed by this restore update.
