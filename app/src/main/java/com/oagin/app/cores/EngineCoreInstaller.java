@@ -151,7 +151,7 @@ public final class EngineCoreInstaller {
             active.put("buildNumber", release.buildNumber);
             writeAtomically(new File(engineRoot, ACTIVE_FILE), active.toString());
 
-            cleanupOldVersions(engineRoot, release.version());
+            cleanupOldVersions(engineRoot, release.version(), EngineCoreLoader.loadedVersion(release.engineId));
             InstalledCore installed = readInstalled(context, release.engineId);
             if (installed == null) throw new IOException("Installed Core could not be reopened after activation.");
             CoreGameDirectoryProvisioner.Result directories =
@@ -163,6 +163,114 @@ public final class EngineCoreInstaller {
             deleteTree(staging);
             throw failure;
         }
+    }
+
+
+    /**
+     * Removes inactive Core versions and abandoned installer staging directories.
+     * The active version and a native version already mapped in this process are preserved.
+     * Run this on a worker during application startup.
+     */
+    public static int cleanupObsoleteInstallations(Context context) {
+        if (context == null) return 0;
+        int removed = 0;
+        try {
+            File rawRoot = new File(context.getFilesDir(), "oagin/engine-cores");
+            if (Files.isSymbolicLink(rawRoot.toPath())) return 0;
+            File root = rawRoot.getCanonicalFile();
+            if (!root.isDirectory()) return 0;
+            File[] engines = root.listFiles();
+            if (engines == null) return 0;
+            for (File engineRoot : engines) {
+                if (Files.isSymbolicLink(engineRoot.toPath()) || !engineRoot.isDirectory()
+                        || !engineRoot.getName().matches("[a-z0-9][a-z0-9-]{0,79}")) continue;
+                File canonical = engineRoot.getCanonicalFile();
+                if (!canonical.getPath().startsWith(root.getPath() + File.separator)) continue;
+
+                // Do not guess which version is active when its pointer or manifest is invalid.
+                InstalledCore active = readInstalled(context, engineRoot.getName());
+                if (active == null) continue;
+                removed += cleanupOldVersions(engineRoot, active.version,
+                        EngineCoreLoader.loadedVersion(engineRoot.getName()));
+
+                File[] children = engineRoot.listFiles();
+                if (children == null) continue;
+                for (File child : children) {
+                    if (child.getName().matches("\\.installing-[0-9]{1,20}")
+                            && !Files.isSymbolicLink(child.toPath())) {
+                        boolean existed = child.exists();
+                        deleteTree(child);
+                        if (existed && !child.exists()) removed++;
+                    }
+                }
+            }
+        } catch (IOException failure) {
+            // Cleanup is best-effort. The verified active Core remains authoritative.
+        }
+        return removed;
+    }
+
+    /** Removes one installed Core package; game files, profiles and saves are outside this tree. */
+    public static boolean remove(Context context, String engineId) throws IOException {
+        if (context == null || engineId == null || !engineId.matches("[a-z0-9-]{1,80}")) {
+            throw new IOException("Invalid engine Core removal request.");
+        }
+        if (readInstalled(context, engineId) == null) return false;
+        String loadedVersion = EngineCoreLoader.loadedVersion(engineId);
+        if (loadedVersion != null) {
+            throw new IOException("This Core is loaded in the current process. Restart OAgin before removing it.");
+        }
+        File rawRoot = new File(context.getFilesDir(), "oagin/engine-cores");
+        if (Files.isSymbolicLink(rawRoot.toPath())) {
+            throw new IOException("Refusing a symbolic link as the Core storage root.");
+        }
+        return removeCoreDirectory(rawRoot.getCanonicalFile(), engineId, loadedVersion);
+    }
+
+    static boolean removeCoreDirectory(File coreRoot, String engineId, String loadedVersion)
+            throws IOException {
+        if (engineId == null || !engineId.matches("[a-z0-9-]{1,80}")) {
+            throw new IOException("Invalid engine Core identifier.");
+        }
+        if (loadedVersion != null && !loadedVersion.isEmpty()) {
+            throw new IOException("A Core loaded in this process cannot be removed until OAgin is restarted.");
+        }
+        if (coreRoot == null || Files.isSymbolicLink(coreRoot.toPath()) || !coreRoot.isDirectory()) return false;
+        File root = coreRoot.getCanonicalFile();
+        File engineRoot = new File(root, engineId);
+        if (!engineRoot.exists()) return false;
+        if (Files.isSymbolicLink(engineRoot.toPath())) {
+            throw new IOException("Refusing to follow a symbolic link while removing an engine Core.");
+        }
+        File canonicalEngine = engineRoot.getCanonicalFile();
+        if (!canonicalEngine.getPath().startsWith(root.getPath() + File.separator)) {
+            throw new IOException("Engine Core removal path escaped the Core storage root.");
+        }
+        if (!deleteTreeSafely(canonicalEngine, root)) {
+            throw new IOException("Could not completely remove the engine Core files.");
+        }
+        return true;
+    }
+
+    private static boolean deleteTreeSafely(File target, File allowedRoot) throws IOException {
+        if (Files.isSymbolicLink(target.toPath())) {
+            if (!target.delete()) throw new IOException("Could not remove a symbolic link in the Core directory.");
+            return true;
+        }
+        File canonical = target.getCanonicalFile();
+        String rootPath = allowedRoot.getCanonicalPath() + File.separator;
+        if (!canonical.getPath().startsWith(rootPath)) {
+            throw new IOException("Core cleanup encountered a path outside the Core storage root.");
+        }
+        if (canonical.isDirectory()) {
+            File[] children = canonical.listFiles();
+            if (children == null) throw new IOException("Could not list an engine Core directory during removal.");
+            for (File child : children) deleteTreeSafely(child, allowedRoot);
+        }
+        if (canonical.exists() && !canonical.delete()) {
+            throw new IOException("Could not delete Core storage entry: " + canonical.getName());
+        }
+        return !canonical.exists();
     }
 
     /** Lists all currently active, structurally readable Core installations. */
@@ -486,17 +594,21 @@ public final class EngineCoreInstaller {
         }
     }
 
-    private static void cleanupOldVersions(File engineRoot, String activeVersion) {
+    static int cleanupOldVersions(File engineRoot, String activeVersion, String loadedVersion) {
+        if (engineRoot == null || activeVersion == null || !activeVersion.matches("[0-9]{1,20}")) return 0;
         File[] children = engineRoot.listFiles();
-        if (children == null) return;
-        List<File> versions = new ArrayList<>();
+        if (children == null) return 0;
+        int removed = 0;
         for (File child : children) {
-            if (child.isDirectory() && child.getName().matches("[0-9]{1,20}") && !activeVersion.equals(child.getName())) {
-                versions.add(child);
-            }
+            String version = child.getName();
+            if (!version.matches("[0-9]{1,20}") || activeVersion.equals(version)
+                    || (loadedVersion != null && loadedVersion.equals(version))
+                    || Files.isSymbolicLink(child.toPath()) || !child.isDirectory()) continue;
+            boolean existed = child.exists();
+            deleteTree(child);
+            if (existed && !child.exists()) removed++;
         }
-        versions.sort(Comparator.comparingLong(File::lastModified).reversed());
-        for (int i = 1; i < versions.size(); i++) deleteTree(versions.get(i));
+        return removed;
     }
 
     private static void deleteTree(File file) {

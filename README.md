@@ -5,7 +5,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 ## What OAgin offers
 
 - **One library for multiple game engines:** manage supported classic game profiles from a single Android application.
-- **OASYS Terminal interface:** near-black surfaces, amber-orange headings and primary actions, cyan uplink accents, monospaced labels and chamfered panels/buttons across the Library, Cores, Mods, Settings and launch-progress screens.
+- **OASYS interface:** near-black surfaces, amber-orange headings and primary actions, cyan secondary actions, monospaced labels and chamfered panels/buttons across the Library, Cores, Mods, Settings and launch-progress screens. The header shows only the OAgin name and app version.
 - **Game-data import:** add game files that you legally own. OAgin checks expected files and archive structures before preparing a profile.
 - **Separate game profiles:** keep each game's imported data, configuration and saved state organized in app-private storage.
 - **Touchscreen controls:** use on-screen controls alongside compatible device input.
@@ -14,7 +14,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Shared launch-stage cache:** unchanged game archives and mod files are reused from the private per-profile staging directory instead of being copied again on every launch.
 - **Every-Core launch progress:** all 16 launchable built-in and ABI v1 Core paths show a full-screen preparation indicator; cache misses report the file currently being copied, while unchanged staged data is reused on later launches.
 - **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
-- **In-app application updates:** check the latest stable OAgin APK release, download it through the launcher and verify its SHA-256, package identity and signing certificate before handing installation to Android.
+- **In-app application updates:** check the latest stable OAgin APK release, download it through the launcher and verify its SHA-256, package identity and signing certificate before handing installation to Android. Obsolete private APK downloads are removed automatically on the next app start.
 
 ## Integrated engine families
 

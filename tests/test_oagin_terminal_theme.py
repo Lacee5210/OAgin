@@ -34,8 +34,10 @@ class OaginTerminalThemeTests(unittest.TestCase):
         self.assertNotIn("0xFF42E8F5", self.main)
 
     def test_terminal_header_and_shared_text_use_monospaced_type(self) -> None:
-        self.assertIn('text("OAGIN_TERMINAL_V" + BuildConfig.VERSION_NAME', self.main)
-        self.assertIn('text("CORE_UPLINK_PROTOCOL  /  GAME_LIBRARY"', self.main)
+        self.assertIn('text("OAgin", 20, ORANGE, true)', self.main)
+        self.assertIn('text("v" + BuildConfig.VERSION_NAME, 10, CYAN, true)', self.main)
+        self.assertNotIn('text("OAGIN_TERMINAL_V" + BuildConfig.VERSION_NAME', self.main)
+        self.assertNotIn('text("CORE_UPLINK_PROTOCOL  /  GAME_LIBRARY"', self.main)
         self.assertIn("t.setTypeface(Typeface.MONOSPACE, bold ? Typeface.BOLD : Typeface.NORMAL)", self.main)
         self.assertIn('<item name="android:fontFamily">monospace</item>', self.styles)
         self.assertIn('<item name="android:statusBarColor">#FF030303</item>', self.styles)
@@ -56,7 +58,7 @@ class OaginTerminalThemeTests(unittest.TestCase):
         end = self.main.index("private void updateLaunchLoadingStatus(", start)
         loading = self.main[start:end]
         self.assertIn("angularBackground(PANEL, PANEL_EDGE", loading)
-        self.assertIn('"OAGIN_TERMINAL  /  CORE_UPLINK"', loading)
+        self.assertIn('text("OAgin", 10, ORANGE, true)', loading)
         self.assertIn("text(gameTitle == null ? \"STARTING_GAME\" : gameTitle, 22, ORANGE, true)", loading)
         self.assertIn("ColorStateList.valueOf(CYAN)", loading)
 
@@ -65,8 +67,8 @@ class OaginTerminalThemeTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", self.gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertEqual("98", code.group(1))
-        self.assertEqual("0.5.90", name.group(1))
+        self.assertEqual("99", code.group(1))
+        self.assertEqual("0.5.91", name.group(1))
 
 
 if __name__ == "__main__":

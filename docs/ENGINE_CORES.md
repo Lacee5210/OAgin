@@ -250,3 +250,10 @@ The Core installer derives native library load order from ELF64 `DT_NEEDED` entr
 The reader now validates the full `DT_STRTAB`/`DT_STRSZ` mapping and bounds every dependency offset against the actual string-table size. It also requires a complete `PT_DYNAMIC` table with a `DT_NULL` terminator and a NUL-terminated dependency name no longer than 256 bytes. All existing ELF64/AArch64, library inventory, hash, 16 KB alignment, archive safety and atomic activation checks remain in force.
 
 This is an APK-owned Java installer correction. The already verified Quake 4 Core from [oagin-engine-quake4-50600816569](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-50600816569) and all other native engine artifacts are reused; no native engine is rebuilt. See [Quake 4 Core installation validation](VALIDATION_QUAKE4_CORE_INSTALL.md).
+
+
+## Core storage cleanup and manual removal
+
+After a verified Core update is activated, OAgin deletes every superseded version except a version whose native libraries are already loaded in the current process. On the next cold application start, the old process has released those libraries and startup cleanup removes the remaining inactive version directories and abandoned `.installing-<build>` staging directories. A corrupt or missing active pointer is treated conservatively: automatic cleanup skips that engine rather than guessing which files are safe to delete.
+
+The Core Store also exposes **REMOVE CORE** for an installed package. Removal is blocked while that engine's native libraries are mapped in the current process; restart OAgin and retry. The operation removes only `files/oagin/engine-cores/<engine-id>` and does not delete `OAgin/Games`, private game profiles, settings, mods, configuration or saved games. The user must confirm the operation.

@@ -230,6 +230,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         OAginLogger.initialize(this);
+        scheduleStorageCleanup();
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -267,6 +268,28 @@ public class MainActivity extends Activity {
         loadCachedLibraryOrScan(false, false);
         requestRuntimeStatusRefresh(false);
         checkForAppUpdates(false);
+    }
+
+    private void scheduleStorageCleanup() {
+        coreExecutor.execute(() -> {
+            int removed = EngineCoreInstaller.cleanupObsoleteInstallations(getApplicationContext());
+            if (removed > 0) {
+                OAginLogger.info("ENGINE_CORE_STORAGE_CLEANUP",
+                        "removedObsoleteDirectories=" + removed);
+            }
+        });
+        // Run before the automatic release check on the same single-thread executor.
+        appUpdateExecutor.execute(() -> {
+            try {
+                int removed = AppUpdateRepository.cleanupDownloadedApks(getApplicationContext());
+                if (removed > 0) {
+                    OAginLogger.info("APP_UPDATE_STORAGE_CLEANUP",
+                            "removedObsoleteApkDownloads=" + removed);
+                }
+            } catch (IOException failure) {
+                OAginLogger.warn("APP_UPDATE_STORAGE_CLEANUP_FAILED", safeError(failure.getMessage()));
+            }
+        });
     }
 
     @Override protected void onResume() {
@@ -368,19 +391,13 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setOrientation(LinearLayout.HORIZONTAL);
-        TextView brand = text("OAGIN_TERMINAL_V" + BuildConfig.VERSION_NAME, 18, ORANGE, true);
+        TextView brand = text("OAgin", 20, ORANGE, true);
         brand.setLetterSpacing(0.055f);
         header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView version = text("ARM64", 9, CYAN, true);
-        version.setLetterSpacing(0.08f);
+        TextView version = text("v" + BuildConfig.VERSION_NAME, 10, CYAN, true);
+        version.setLetterSpacing(0.06f);
         header.addView(version);
         root.addView(header);
-
-        TextView tagline = text("CORE_UPLINK_PROTOCOL  /  GAME_LIBRARY", 9, MUTED, true);
-        tagline.setLetterSpacing(0.07f);
-        LinearLayout.LayoutParams tagLp = new LinearLayout.LayoutParams(-1, -2);
-        tagLp.topMargin = dp(3);
-        root.addView(tagline, tagLp);
         View accentRule = new View(this);
         accentRule.setBackground(round(ORANGE, 1));
         LinearLayout.LayoutParams accentLp = new LinearLayout.LayoutParams(-1, dp(2));
@@ -3402,6 +3419,20 @@ public class MainActivity extends Activity {
             installLp.topMargin = dp(9);
             item.addView(install, installLp);
 
+            if (installed != null) {
+                Button remove = button(loaded ? "RESTART TO REMOVE CORE" : "REMOVE CORE", false);
+                remove.setEnabled(!loaded && (installMessage == null
+                        || (!installMessage.startsWith("Installing") && !installMessage.startsWith("Removing"))));
+                remove.setOnClickListener(v -> confirmCoreRemoval(release));
+                LinearLayout.LayoutParams removeLp = new LinearLayout.LayoutParams(-1, dp(40));
+                removeLp.topMargin = dp(6);
+                item.addView(remove, removeLp);
+                if (loaded) {
+                    item.addView(text("This Core is loaded by the running process. Restart OAgin before removing it.",
+                            10, MUTED, false));
+                }
+            }
+
             item.addView(text(hostRegistered
                             ? "Registered automatically through OAgin Core Host ABI v1. New engine updates can be delivered as Core-only Releases."
                             : "After download, a Core declaring oaginCorePlugin Host ABI v1 registers its engine and games automatically. Legacy Core packages without that descriptor still require their existing APK adapter.",
@@ -3415,6 +3446,59 @@ public class MainActivity extends Activity {
                 if ("cores".equals(currentTab) && !coreCatalogChecked && !coreCatalogLoading) checkForCoreUpdates();
             });
         }
+    }
+
+    private void confirmCoreRemoval(CoreRelease release) {
+        if (release == null) return;
+        if (EngineCoreLoader.isLoaded(release.engineId)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Restart required")
+                    .setMessage("The " + release.displayName()
+                            + " Core is loaded in the current process. Restart OAgin before removing it. No files have been changed.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Remove " + release.displayName() + " Core?")
+                .setMessage("This removes only the downloaded engine Core package from OAgin's private storage. Your imported game files, profiles, configuration and saved games will be kept.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("REMOVE CORE", (dialog, which) -> removeCoreRelease(release))
+                .show();
+    }
+
+    private void removeCoreRelease(CoreRelease release) {
+        if (release == null || EngineCoreLoader.isLoaded(release.engineId)) return;
+        coreInstallMessages.put(release.engineId, "Removing Core package…");
+        renderTab();
+        coreExecutor.execute(() -> {
+            try {
+                boolean removed = EngineCoreInstaller.remove(getApplicationContext(), release.engineId);
+                if (!removed) throw new IOException("No verified installed Core was found to remove.");
+                runOnUiThread(() -> {
+                    OAginLogger.info("ENGINE_CORE_REMOVED", "engineId=" + release.engineId);
+                    CorePluginRegistry.refresh(getApplicationContext());
+                    invalidateRuntimeStatusAfterCoreInstall(release.engineId);
+                    loadCachedLibraryOrScan(true, false);
+                    coreInstallMessages.put(release.engineId,
+                            "Core removed. Game data, profiles and saves were preserved.");
+                    coreStoreMessage = release.displayName()
+                            + " Core was removed. Your game data and saved games remain available.";
+                    renderTab();
+                    toast(release.displayName() + " Core removed.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    OAginLogger.warn("ENGINE_CORE_REMOVE_FAILED",
+                            "engineId=" + release.engineId + " message=" + safeError(failure.getMessage()));
+                    coreInstallMessages.put(release.engineId,
+                            "Core removal failed: " + safeError(failure.getMessage()));
+                    coreStoreMessage = "Core removal failed. The installed package was not intentionally changed.";
+                    renderTab();
+                    toast("Core removal failed: " + safeError(failure.getMessage()));
+                });
+            }
+        });
     }
 
     private void checkForCoreUpdates() {
@@ -4923,7 +5007,7 @@ public class MainActivity extends Activity {
             panel.setPadding(dp(26), dp(30), dp(26), dp(28));
             panel.setBackground(angularBackground(PANEL, PANEL_EDGE, 1.2f, 20.0f));
 
-            TextView eyebrow = text("OAGIN_TERMINAL  /  CORE_UPLINK", 10, ORANGE, true);
+            TextView eyebrow = text("OAgin", 10, ORANGE, true);
             eyebrow.setGravity(Gravity.CENTER);
             eyebrow.setLetterSpacing(0.16f);
             panel.addView(eyebrow, new LinearLayout.LayoutParams(-1, -2));

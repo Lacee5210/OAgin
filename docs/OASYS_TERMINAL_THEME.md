@@ -2,7 +2,7 @@
 
 ## Intent
 
-The OAgin launcher uses the uploaded OASYS Terminal V9.0 screen as the visual reference. The application keeps its OAgin identity and existing navigation/engine behavior while adopting the reference's near-black, amber and cyan visual language.
+The OAgin launcher uses the uploaded OASYS V9.0 screen as the visual reference. The application keeps its OAgin identity and existing navigation/engine behavior while adopting the reference's near-black, amber and cyan visual language. The application header is intentionally minimal: it displays only the OAgin wordmark and current version.
 
 ## Palette
 
@@ -33,3 +33,8 @@ This is a presentation-only change. It does not modify game detection, Core inst
 ## Validation
 
 The `tests/test_oagin_terminal_theme.py` regression suite checks the palette, typography, chamfered drawable, navigation/button usage, launch-progress surface and app version. The Android JVM suite must compile the new drawable and launcher. Visual spacing and readability must still be checked on a physical Android device; automated compilation does not establish a pixel-perfect match on every screen density.
+
+
+## Minimal application header
+
+The main application header contains only **OAgin** and the current version label. Architecture labels, terminal/protocol identifiers and the secondary game-library tagline are not displayed above the main content. The launch-preparation overlay uses the same simple OAgin wordmark.

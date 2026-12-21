@@ -32,6 +32,30 @@ public final class AppUpdateRepositoryTest {
                 .put("assets", assets);
     }
 
+
+    @Test
+    public void cleanupRemovesOnlyOaginVersionedApkAndPartialFiles() throws Exception {
+        java.io.File files = java.nio.file.Files.createTempDirectory("oagin-updates-").toFile();
+        java.io.File updateDir = new java.io.File(files, "app-updates");
+        assertTrue(updateDir.mkdirs());
+        java.io.File staleApk = new java.io.File(updateDir, "OAgin-v0.5.80-Android-ARM64-debug.apk");
+        java.io.File partial = new java.io.File(updateDir, "OAgin-v0.5.81-Android-ARM64-debug.apk.part");
+        java.io.File unrelated = new java.io.File(updateDir, "notes.txt");
+        assertTrue(staleApk.createNewFile());
+        assertTrue(partial.createNewFile());
+        assertTrue(unrelated.createNewFile());
+        try {
+            assertEquals(2, AppUpdateRepository.cleanupDownloadedApks(files));
+            assertFalse(staleApk.exists());
+            assertFalse(partial.exists());
+            assertTrue(unrelated.exists());
+        } finally {
+            unrelated.delete();
+            updateDir.delete();
+            files.delete();
+        }
+    }
+
     @Test
     public void parsesLatestStableArm64ApkAndChecksumAssets() throws Exception {
         AppUpdateRelease parsed = AppUpdateRepository.parseLatestRelease(

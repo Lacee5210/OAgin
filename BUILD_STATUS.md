@@ -1,3 +1,14 @@
+## 2026-12-21 — OAgin 0.5.91 storage lifecycle and minimal header (application-only)
+
+- Added startup cleanup for obsolete downloaded OAgin ARM64 APKs and abandoned partial downloads. Cleanup is confined to the app-private `files/app-updates` directory and only removes files matching OAgin's versioned APK naming contract.
+- Core update cleanup now deletes all inactive version directories after activation except a native Core version already mapped into the running process. A cold-start sweep removes that last old version and abandoned `.installing-<build>` staging directories after the process has released its libraries. A missing/corrupt active pointer fails closed.
+- Added user-confirmed **REMOVE CORE** action. Removal is blocked while the Core is loaded and must be retried after restarting OAgin. The removal target is only the private engine-Core directory; game data, profiles, mods, settings and saves are preserved.
+- Replaced the application header with only the OAgin wordmark and version label; removed ARM64 and protocol/game-library banner text. The launch overlay also uses the simple OAgin wordmark.
+- Bumped the APK to 0.5.91 / versionCode 99. Added Python and Android JVM regression coverage for header and storage lifecycle behavior.
+- **Build mode: package-only.** `.oagin-build-engine-matrix` remains `engine=package`; all pinned native Core run IDs are unchanged. No native engine/Core is selected for recompilation. APK assembly, JVM tests, provenance checks, 16 KB alignment and release publication remain CI gates.
+
+---
+
 ## 2026-12-21 — FTEQW Quake 1 native renderer orientation correction (FTEQW-only build)
 
 - The new target-device screenshot still shows the Quake 1 menu/world rendered sideways. The uploaded 0.5.89 `oagin.log` confirms `gameId=quake1`, successful `libftedroid.so` load/native startup, `requestedOrientation=0`, `configOrientation=2`, and a stable `2388x1080` landscape Surface. This rules out a portrait Activity or portrait EGL Surface as the immediate cause.

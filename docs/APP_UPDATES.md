@@ -36,3 +36,7 @@ OAgin does not silently install, downgrade, install a different package, bypass 
 The release pipeline must upload the debug ARM64 APK and its SHA-256 sidecar under the exact names above. The APK must retain the same application ID/build variant and signing certificate as the installed distribution. OAgin rejects a release built with a different package ID or signing key rather than risking a failed update or a different app being installed.
 
 The updater itself is part of the application APK. Updating it does not rebuild or replace any separately published ARM64 Engine Core. The existing Core packages remain installed across an app-only update.
+
+## Automatic removal of obsolete APK downloads
+
+On application startup, OAgin scans only its private `files/app-updates` directory and deletes obsolete files matching its own versioned ARM64 APK filename contract, including abandoned `.part` downloads. Unrelated files and all shared-storage content are left untouched. This removes a downloaded installer after the new OAgin version has been installed and started; it does not attempt to remove the currently installed application.

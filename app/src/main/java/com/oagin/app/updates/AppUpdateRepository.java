@@ -45,6 +45,46 @@ public final class AppUpdateRepository {
         void onProgress(long downloadedBytes, long totalBytes);
     }
 
+
+    /**
+     * Clears obsolete APK downloads from OAgin's private update directory.
+     * Only files matching OAgin's own versioned APK naming contract are removed.
+     */
+    public static int cleanupDownloadedApks(Context context) throws IOException {
+        if (context == null) return 0;
+        return cleanupDownloadedApks(context.getFilesDir());
+    }
+
+    static int cleanupDownloadedApks(File filesDirectory) throws IOException {
+        if (filesDirectory == null) return 0;
+        File privateFiles = filesDirectory.getCanonicalFile();
+        if (Files.isSymbolicLink(privateFiles.toPath()) || !privateFiles.isDirectory()) {
+            throw new IOException("OAgin private files directory is not safe for update cleanup.");
+        }
+        File updateRoot = new File(privateFiles, "app-updates");
+        if (Files.isSymbolicLink(updateRoot.toPath())) {
+            throw new IOException("Refusing a symbolic link in the OAgin app-update directory.");
+        }
+        if (!updateRoot.exists()) return 0;
+        File canonicalUpdateRoot = updateRoot.getCanonicalFile();
+        if (!canonicalUpdateRoot.getPath().startsWith(privateFiles.getPath() + File.separator)
+                || !canonicalUpdateRoot.isDirectory()) {
+            throw new IOException("OAgin app-update directory escaped private storage.");
+        }
+        File[] entries = canonicalUpdateRoot.listFiles();
+        if (entries == null) throw new IOException("Could not list OAgin's app-update directory.");
+        Pattern ownedDownload = Pattern.compile(
+                "^OAgin-v[0-9]+\\.[0-9]+\\.[0-9]+-Android-ARM64-debug\\.apk(?:\\.part)?$");
+        int removed = 0;
+        for (File entry : entries) {
+            if (!ownedDownload.matcher(entry.getName()).matches()) continue;
+            if (entry.isDirectory() && !Files.isSymbolicLink(entry.toPath())) continue;
+            if (!entry.delete()) throw new IOException("Could not remove an obsolete OAgin APK download.");
+            removed++;
+        }
+        return removed;
+    }
+
     public static AppUpdateRelease fetchLatestRelease(String repository) throws IOException {
         String repo = GitHubCoreRepository.validateRepository(repository);
         AppUpdateRelease latest = null;
