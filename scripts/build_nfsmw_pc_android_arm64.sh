@@ -51,7 +51,7 @@ ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ "$ACTUAL_EXE_SHA" == "$PC_EXE_SHA256" ]] || fail "Unsupported Speed.exe build. Expected SHA-256 $PC_EXE_SHA256; found $ACTUAL_EXE_SHA."
 
 [[ -s "$D3D9_INPUT" ]] || D3D9_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3d9.dll)"
-[[ -n "$D3D9_INPUT" && -f "$D3D9_INPUT" ]] || blocked "the tracked NFSMW d3d9.dll game dependency was not restored."
+[[ -n "$D3D9_INPUT" && -f "$D3D9_INPUT" ]] || blocked "the tracked NFSMW d3d9.dll Mod Loader proxy was not restored."
 [[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
 python3 - "$PRIVATE_INPUT_MARKER" "$D3D9_INPUT" "$D3D9_GIT_BLOB" "$D3D9_SIZE" <<'PY'
 import hashlib
@@ -81,7 +81,7 @@ characteristics = struct.unpack_from("<H", data, offset + 22)[0]
 magic = struct.unpack_from("<H", data, offset + 24)[0]
 if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
     raise SystemExit("Tracked d3d9.dll must be an x86 PE32 DLL.")
-print("PASS: tracked Direct3D 9 runtime DLL verified: " + digest)
+print("PASS: tracked NFSMW D3D9 Mod Loader proxy verified: " + digest)
 PY
 ACTUAL_D3D9_SHA="$(sha256sum "$D3D9_INPUT" | awk '{print tolower($1)}')"
 
@@ -108,7 +108,7 @@ if marker.get("dinput8DllArchitecture") != "PE32/I386":
 if len(data) < 0x40 or data[:2] != b"MZ":
     raise SystemExit("dinput8.dll does not have a DOS/PE header.")
 offset = struct.unpack_from("<I", data, 0x3c)[0]
-if offset + 26 > len(data) or data[offset:offset+4] != b"PE\\0\\0":
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\0\0":
     raise SystemExit("dinput8.dll PE header is truncated.")
 machine = struct.unpack_from("<H", data, offset + 4)[0]
 characteristics = struct.unpack_from("<H", data, offset + 22)[0]
