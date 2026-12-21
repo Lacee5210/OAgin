@@ -178,3 +178,15 @@ The pinned owner-supplied Speed.exe was inspected as a PE32/I386 binary. Its imp
 The complete current NFSMW Git game tree does contain d3d9.dll (86,016 bytes, Git blob SHA-1 048bf53b756968ce0fda8352fdb304b133fc326b). This is a valid, tracked part of the game installation; it is not missing from restore. Speed.exe independently imports d3dx9_26.dll as well, and that second module is absent from both the current private tree and the TXT v2 chunk manifest.
 
 The PC builder's d3dx9_26.dll check is specifically for the static-recomp D3DX analysis/code-lift path. It must not be relaxed by renaming d3d9.dll, because the two imports have different module identities. The final ARM64 Core must replace the Windows Direct3D/D3DX dependency path and must not require original Windows DLLs at runtime.
+
+## 2026-12-21 — include the tracked D3D9 module in restore provenance and Ghidra
+
+The tracked private game tree contains the actual d3d9.dll required by Speed.exe's import table. It is now a first-class restore input rather than merely an incidental game-tree file:
+- exact Git blob identity: 048bf53b756968ce0fda8352fdb304b133fc326b;
+- exact file size: 86,016 bytes;
+- required format: PE32/I386 DLL;
+- private restore marker fields: d3d9DllPath, d3d9DllGitBlobSha, d3d9DllSizeBytes, d3d9DllSha256, and d3d9DllArchitecture.
+
+The NFSMW Ghidra analysis now validates and analyses speed.exe and the tracked d3d9.dll as two separate PE targets. If the separately supplied d3dx9_26.dll becomes available and passes provenance/PE checks, it is analysed as a third target. The cache key includes all available target hashes so a change to any input invalidates the combined analysis receipt.
+
+The private ARM64 builder independently validates the marker's D3D9 SHA-256 and x86 PE32 DLL headers before checking its distinct D3DX requirement. The final Core must implement the Windows D3D9/D3DX calls through its native Android graphics backend; neither original DLL should remain a runtime file requirement on the device.
