@@ -4,7 +4,7 @@
 - Rebuilds only the FTEQW ARM64 native runtime with Android NDK 28.2.13676358. Previously verified Core artifacts for all other engines are reused.
 - Includes the FTEQW runtime in the versioned ARM64 APK so the installed package uses the corrected `libftedroid.so`.
 - App versionCode: 96. App versionName: 0.5.88.
-- CI, ELF/AArch64, Android dependency, 16 KB alignment, provenance and APK verification are required before publication.
+- FTEQW Core Release [oagin-engine-fteqw-50855475550](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50855475550) is published. Its 8,740,474-byte ARM64 archive and SHA-256 sidecar passed the publisher's integrity check. The combined 0.5.88 APK package-only verification is still pending.
 - Physical-device acceptance remains pending until classic Quake and a Quake I mission pack both display the menu, HUD and in-game view upright in landscape. A successful CI build is not a substitute for this device test.
 
 Technical root-cause and acceptance details: [FTEQW orientation validation](docs/VALIDATION_FTEQW_ORIENTATION.md).
