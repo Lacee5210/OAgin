@@ -736,7 +736,7 @@ def main() -> int:
         print("d3dx9_26.dll SHA-256: " + str(details["d3dx9_26DllSha256"]))
     else:
         print("BLOCKED: d3dx9_26.dll is not present in the current repository upload; PC static-recomp build cannot start.")
-    print("server.dll: intentionally not restored; not required for the initial single-player target.")
+    print("server.dll: retained in the private full game-data tree; not used or compiled by the initial single-player target.")
     print("Private input directory: " + str(args.input_dir.resolve()))
     if (repo_cache / ".git").is_dir():
         shutil.rmtree(repo_cache)
