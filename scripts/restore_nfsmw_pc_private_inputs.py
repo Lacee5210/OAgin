@@ -575,14 +575,6 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
                         d3dx_path: Path | None = None) -> dict[str, object]:
     chunk_entries = validate_nfsmw_manifest(manifest)
     input_root.parent.mkdir(parents=True, exist_ok=True)
-    sound_banks = list_sound_bank_blobs(repo_cache, commit, env)
-    total_expected = EXPECTED_DIRECT_TREE_BYTES + sum(entry[1] for entry in chunk_entries)
-    if d3dx_path and d3dx_path.is_file():
-        total_expected += d3dx_path.stat().st_size
-    required_space = total_expected * 2 + 1024 * 1024 * 1024
-    free = shutil.disk_usage(input_root.parent).free
-    if free < required_space:
-        raise RestoreError("Insufficient private runner space: need %d bytes, have %d." % (required_space, free))
 
     if input_root.exists():
         marker = input_root / ".oagin-private-inputs.json"
@@ -594,6 +586,15 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             raise RestoreError("Existing NFSMW ownership marker is unreadable.") from exc
         if not isinstance(previous, dict) or previous.get("sourceRepository") != REPOSITORY:
             raise RestoreError("Existing NFSMW input directory belongs to a different repository.")
+
+    sound_banks = list_sound_bank_blobs(repo_cache, commit, env)
+    total_expected = EXPECTED_DIRECT_TREE_BYTES + sum(entry[1] for entry in chunk_entries)
+    if d3dx_path and d3dx_path.is_file():
+        total_expected += d3dx_path.stat().st_size
+    required_space = total_expected * 2 + 1024 * 1024 * 1024
+    free = shutil.disk_usage(input_root.parent).free
+    if free < required_space:
+        raise RestoreError("Insufficient private runner space: need %d bytes, have %d." % (required_space, free))
 
     staging = input_root.with_name(input_root.name + ".oagin-staging")
     if staging.exists():
