@@ -82,7 +82,6 @@ class NfsmwManifestV2Tests(unittest.TestCase):
     def test_v2_parser_accepts_base64_and_validates_chunk_lengths(self) -> None:
         parsed = restore.parse_text_upload_manifest(build_current_manifest())
         self.assertEqual("ReverseEngineeringChunkUpload", parsed["Format"])
-        self.assertEqual(2_733_??, 0) if False else None
         self.assertEqual(restore.CHUNK_SIZE, parsed["ChunkSizeBytes"])
 
     def test_manifest_rejects_wrong_repository(self) -> None:
