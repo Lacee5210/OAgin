@@ -67,7 +67,7 @@ if marker.get("d3d9DllArchitecture") != "PE32/I386":
 if len(data) < 0x40 or data[:2] != b"MZ":
     raise SystemExit("d3d9.dll does not have a DOS/PE header.")
 offset = struct.unpack_from("<I", data, 0x3c)[0]
-if offset + 26 > len(data) or data[offset:offset+4] != b"PE\\0\\0":
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\0\0":
     raise SystemExit("d3d9.dll PE header is truncated.")
 machine = struct.unpack_from("<H", data, offset + 4)[0]
 characteristics = struct.unpack_from("<H", data, offset + 22)[0]
