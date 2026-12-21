@@ -27,7 +27,7 @@ PC build-time inputs:
 Optional overrides:
 - OAGIN_PRIVATE_ENGINE_CACHE_ROOT
 - OAGIN_NFSMW_XBOX_INPUT_DIR, OAGIN_NFSMW_XBOX_DEFAULT_XBE
-- OAGIN_NFSMW_PC_INPUT_DIR, OAGIN_NFSMW_PC_SPEED_EXE, OAGIN_NFSMW_PC_D3D9_DLL, OAGIN_NFSMW_PC_SERVER_DLL, OAGIN_NFSMW_PC_D3DX_DLL
+- OAGIN_NFSMW_PC_INPUT_DIR, OAGIN_NFSMW_PC_SPEED_EXE, OAGIN_NFSMW_PC_D3D9_DLL, OAGIN_NFSMW_PC_DINPUT8_DLL, OAGIN_NFSMW_PC_SERVER_DLL, OAGIN_NFSMW_PC_D3DX_DLL
 - OAGIN_BUILD_JOBS (defaults to 2)
 
 The files must be supplied by the owner from a legally acquired copy. The build will stop before compilation if a required input is missing or does not match the selected version. Do not commit them, store them in Git LFS, include them in an OAgin source archive, or upload them to a public Actions artifact/Release.
@@ -173,7 +173,7 @@ No native NFSMW compile is claimed. The PC builder must keep the missing/unverif
 
 ## 2026-12-21 — Speed.exe DirectX import-table verification
 
-The pinned owner-supplied Speed.exe was inspected as a PE32/I386 binary. Its import table contains two distinct DLL modules: d3d9.dll and d3dx9_26.dll.
+The pinned owner-supplied Speed.exe was inspected as a PE32/I386 binary. Its import table separately contains d3d9.dll, d3dx9_26.dll and DINPUT8.dll.
 
 The complete current NFSMW Git game tree does contain d3d9.dll (86,016 bytes, Git blob SHA-1 048bf53b756968ce0fda8352fdb304b133fc326b). This is a valid, tracked part of the game installation; it is not missing from restore. Speed.exe independently imports d3dx9_26.dll as well, and that second module is absent from both the current private tree and the TXT v2 chunk manifest.
 
