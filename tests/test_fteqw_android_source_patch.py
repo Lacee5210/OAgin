@@ -53,46 +53,46 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         )
         (source / "engine/common/fs.c").write_text(fs_fixture, encoding="utf-8")
         (source / "engine/client/r_2d.c").write_text(
-            "// console size manipulation callbacks\\n"
-            "void R2D_Console_Resize(void)\\n{\\n"
-            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
-            "}\\n",
+            "// console size manipulation callbacks\n"
+            "void R2D_Console_Resize(void)\n{\n"
+            "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+            "}\n",
             encoding="utf-8",
         )
         (source / "engine/gl/gl_draw.c").write_text(
-            "void GL_Set2D(void)\\n{\\n"
-            "\\textern cvar_t gl_screenangle;\\n"
-            "\\tfloat rad, ang;\\n"
-            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
-            "}\\n",
+            "void GL_Set2D(void)\n{\n"
+            "\textern cvar_t gl_screenangle;\n"
+            "\tfloat rad, ang;\n"
+            "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+            "}\n",
             encoding="utf-8",
         )
         (source / "engine/gl/gl_rmain.c").write_text(
-            "extern cvar_t\\tgl_screenangle;\\n"
-            "void R_SetupGL(void)\\n{\\n"
-            "\\t\\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\\n"
-            "}\\n"
-            "if (gl_screenangle.value)\\n\\t\\tGL_Set2D (false);\\n",
+            "extern cvar_t\tgl_screenangle;\n"
+            "void R_SetupGL(void)\n{\n"
+            "\t\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\n"
+            "}\n"
+            "if (gl_screenangle.value)\n\t\tGL_Set2D (false);\n",
             encoding="utf-8",
         )
         (source / "engine/sw/sw_backend.c").write_text(
-            "void SWBE_Set2D(void)\\n{\\n"
-            "\\textern cvar_t gl_screenangle;\\n"
-            "\\tfloat ang, rad, w, h;\\n"
-            "\\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\\n"
-            "}\\n",
+            "void SWBE_Set2D(void)\n{\n"
+            "\textern cvar_t gl_screenangle;\n"
+            "\tfloat ang, rad, w, h;\n"
+            "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+            "}\n",
             encoding="utf-8",
         )
         (source / "engine/sw/sw_rast.c").write_text(
-            "void SW_R_RenderView(void)\\n{\\n"
-            "\\textern cvar_t gl_screenangle;\\n"
-            "\\textern cvar_t gl_mindist;\\n"
-            "\\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\\n"
-            "}\\n"
-            "qboolean SW_SCR_UpdateScreen(void)\\n{\\n"
-            "\\textern cvar_t gl_screenangle;\\n"
-            "\\tfloat w = vid.width, h = vid.height;\\n"
-            "}\\n",
+            "void SW_R_RenderView(void)\n{\n"
+            "\textern cvar_t gl_screenangle;\n"
+            "\textern cvar_t gl_mindist;\n"
+            "\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\n"
+            "}\n"
+            "qboolean SW_SCR_UpdateScreen(void)\n{\n"
+            "\textern cvar_t gl_screenangle;\n"
+            "\tfloat w = vid.width, h = vid.height;\n"
+            "}\n",
             encoding="utf-8",
         )
 
@@ -182,7 +182,7 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
                 "engine/client/r_2d.c", "engine/gl/gl_draw.c", "engine/gl/gl_rmain.c",
                 "engine/sw/sw_backend.c", "engine/sw/sw_rast.c",
             ):
-                (source / relative).write_text("/* unknown upstream source */\\n", encoding="utf-8")
+                (source / relative).write_text("/* unknown upstream source */\n", encoding="utf-8")
             (source / "CMakeLists.txt").write_text(
                 "cmake_minimum_required(VERSION 3.22)\n", encoding="utf-8"
             )
