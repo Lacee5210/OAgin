@@ -120,7 +120,7 @@ def main() -> int:
         '\t\t\t{\n'
         '\t\t\t\tCbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);\n'
         '\t\t\t\tCbuf_Execute();\n'
-        '\t\t\t\tCon_Printf("OAgin FTE post-config overrides: gl_screenangle=%s sys_orientation=%s\\\\n",\n'
+        '\t\t\t\tCon_Printf("OAgin FTE post-config overrides: gl_screenangle=%s sys_orientation=%s\\n",\n'
         '\t\t\t\t\tCvar_VariableString("gl_screenangle"), Cvar_VariableString("sys_orientation"));\n'
         '\t\t\t}',
         "execute post-config manifest overrides after every allowed config/profile reload",
