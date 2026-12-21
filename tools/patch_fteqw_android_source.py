@@ -101,7 +101,7 @@ def main() -> int:
         "\tstatic qboolean reported;\n"
         "\tif (!reported)\n"
         "\t{\n"
-        "\t\tSys_Printf(\"OAgin Android landscape renderer: forcing gl_screenangle=0 (configured=%s)\\n\", gl_screenangle.string);\n"
+        "\t\tSys_Printf(\"OAgin Android landscape renderer: effective gl_screenangle=0; user CVar is ignored.\\n\");\n"
         "\t\treported = true;\n"
         "\t}\n"
         "\treturn 0.0f;\n"
