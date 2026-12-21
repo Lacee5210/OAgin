@@ -29,6 +29,9 @@ SPEED_PATH = GAME_PREFIX + "speed.exe"
 SPEED_GIT_BLOB = "6818660308b1a0da4174bc118e11f77f203407b3"
 SPEED_SIZE = 6_029_312
 SPEED_EXE_SHA256 = "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
+D3D9_PATH = GAME_PREFIX + "d3d9.dll"
+D3D9_GIT_BLOB = "048bf53b756968ce0fda8352fdb304b133fc326b"
+D3D9_SIZE = 86_016
 CHUNK_SIZE = 45 * 1024 * 1024
 MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024
 
@@ -633,6 +636,24 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             repo_cache, commit, SPEED_PATH, staging / "speed.exe", SPEED_SIZE, env, SPEED_EXE_SHA256
         )
 
+        # The original PC installation tracks d3d9.dll separately from the
+        # D3DX9_26 developer module. Preserve and validate the actual Direct3D
+        # runtime file from the game tree; never confuse it with D3DX.
+        d3d9_blob = run_git(repo_cache, ["rev-parse", commit + ":" + D3D9_PATH], env).lower()
+        if d3d9_blob != D3D9_GIT_BLOB:
+            raise RestoreError("Tracked NFSMW d3d9.dll Git blob identity changed: " + d3d9_blob)
+        d3d9_size = int(run_git(repo_cache, ["cat-file", "-s", commit + ":" + D3D9_PATH], env))
+        if d3d9_size != D3D9_SIZE:
+            raise RestoreError("Tracked NFSMW d3d9.dll size differs from the reviewed game tree.")
+        d3d9_file = staging / "d3d9.dll"
+        if not d3d9_file.is_file() or d3d9_file.stat().st_size != D3D9_SIZE:
+            raise RestoreError("The complete tracked NFSMW game tree did not restore d3d9.dll.")
+        with d3d9_file.open("rb") as stream:
+            d3d9_prefix = stream.read(4096)
+        if not is_pe32_x86_dll(d3d9_prefix):
+            raise RestoreError("The tracked NFSMW d3d9.dll is not a valid x86 PE32 DLL.")
+        d3d9_sha = sha256_file(d3d9_file)
+
         abk_tree_sha = tracked_tree["soundBankTreeSha256"]
         if tracked_tree["soundBankCount"] != len(sound_banks):
             raise RestoreError("Restored AEMS sound-bank count differs from the direct Git tree listing.")
@@ -677,6 +698,11 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             "speedExePath": "speed.exe",
             "speedExeGitBlobSha": speed_blob,
             "speedExeSha256": speed_sha,
+            "d3d9DllPath": "d3d9.dll",
+            "d3d9DllGitBlobSha": d3d9_blob,
+            "d3d9DllSizeBytes": d3d9_size,
+            "d3d9DllSha256": d3d9_sha,
+            "d3d9DllArchitecture": "PE32/I386",
             "d3dx9_26DllSha256": d3dx_sha,
             "soundBankCount": tracked_tree["soundBankCount"],
             "soundBankBytes": tracked_tree["soundBankBytes"],
