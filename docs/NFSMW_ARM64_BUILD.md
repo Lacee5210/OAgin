@@ -191,3 +191,14 @@ The NFSMW Ghidra analysis now validates and analyses speed.exe and the tracked d
 
 The private ARM64 builder independently validates the marker's D3D9 SHA-256 and x86 PE32 DLL headers before checking its distinct D3DX requirement. The final Core must implement the Windows D3D9/D3DX calls through its native Android graphics backend; neither original DLL should remain a runtime file requirement on the device.
 The verified D3D9 SHA-256 and pinned Git blob identity are also included in the PC code-generation cache key and in the private native bundle provenance manifest. If the restored D3D9 module changes, the analysis/codegen receipt is invalidated rather than reusing a cache generated from another game DLL.
+## 2026-12-21 — tracked d3d9.dll and dinput8.dll are distinct game proxies
+
+The tracked PC installation includes two additional x86 PE32 DLLs imported by Speed.exe:
+- d3d9.dll — 86,016 bytes, Git blob SHA-1 048bf53b756968ce0fda8352fdb304b133fc326b. Its strings include MW Mod Loader and mwd3dloader.pdb, and it exports Direct3DCreate9. This is the game's Mod Loader graphics proxy, not the stock Microsoft Direct3D 9 runtime.
+- dinput8.dll — 2,208,256 bytes, Git blob SHA-1 484d558f7be31ae0bbac91c61e8ee533487d6752. It exports DirectInput8Create and further Direct3D-related exports, and imports d3d9.dll. Treat it as a separate input/graphics proxy candidate pending complete Ghidra behavioural analysis.
+
+The restore marker stores both files' Git blob identities, sizes, PE32/I386 classification and SHA-256. The Ghidra baseline analyses speed.exe, d3d9.dll and dinput8.dll as separate PE targets; its input key includes all three hashes. A separate verified d3dx9_26.dll input can become a fourth target.
+
+Do not rename d3d9.dll or dinput8.dll to satisfy d3dx9_26.dll. The latter remains a third, independent Speed.exe import and is not present in the current uploaded game tree or TXT v2 manifest. The final Android Core must implement the needed behaviour through native Android graphics/input code and must not require these Windows proxy DLLs at runtime.
+
+The optional build-time path override is OAGIN_NFSMW_PC_DINPUT8_DLL. The private Reverse_enginering workflow and the OAgin per-engine workflow both pass the restored dinput8.dll explicitly.
