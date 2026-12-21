@@ -39,8 +39,8 @@ def main() -> int:
     # declarations and exposes GL_Init/GL_ForgetPointers.
     replace_once(
         cmake,
-        "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};GLQUAKE)",
-        "IF(OpenGL_FOUND OR ANDROID)\n\tSET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};GLQUAKE)\nIF(ANDROID)\n\tSET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};NO_GNUTLS)\nENDIF()",
+        "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)",
+        "IF(OpenGL_FOUND OR ANDROID)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\nIF(ANDROID)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)\nENDIF()",
         "enable GLQUAKE for Android GLES",
     )
 
@@ -48,8 +48,8 @@ def main() -> int:
     # Android ftedroid omitted FTE_SERVER_FILES, leaving local-server symbols unresolved.
     replace_once(
         cmake,
-        "\t\tADD_LIBRARY(ftedroid MODULE\n\t\t\t\${FTE_ARCH_FILES}\n\t\t\t\${FTE_COMMON_FILES}\n\t\t\t\${FTE_CLIENT_FILES}\n\t\t)",
-        "\t\tADD_LIBRARY(ftedroid MODULE\n\t\t\t\${FTE_ARCH_FILES}\n\t\t\t\${FTE_COMMON_FILES}\n\t\t\t\${FTE_CLIENT_FILES}\n\t\t\t\${FTE_SERVER_FILES}\n\t\t)",
+        "\t\tADD_LIBRARY(ftedroid MODULE\n\t\t\t${FTE_ARCH_FILES}\n\t\t\t${FTE_COMMON_FILES}\n\t\t\t${FTE_CLIENT_FILES}\n\t\t)",
+        "\t\tADD_LIBRARY(ftedroid MODULE\n\t\t\t${FTE_ARCH_FILES}\n\t\t\t${FTE_COMMON_FILES}\n\t\t\t${FTE_CLIENT_FILES}\n\t\t\t${FTE_SERVER_FILES}\n\t\t)",
         "include integrated FTEQW server sources in Android shared engine",
     )
 
@@ -120,10 +120,10 @@ def main() -> int:
     fs_text = android_fs.read_text(encoding="utf-8")
     if "IF(OpenGL_FOUND OR ANDROID)" not in cmake_text:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
-    if "SET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};NO_GNUTLS)" not in cmake_text:
+    if "SET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)" not in cmake_text:
         raise SystemExit("FTEQW Android NO_GNUTLS definition is missing.")
     android_target = cmake_text.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
-    if "\${FTE_SERVER_FILES}" not in android_target:
+    if "${FTE_SERVER_FILES}" not in android_target:
         raise SystemExit("FTEQW Android target still omits FTE_SERVER_FILES.")
     if "return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);" not in gl_text:
         raise SystemExit("FTEQW Android Vulkan extension-count patch did not persist.")
