@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Build only the PC NFS Most Wanted ARM64 runtime. Never builds the original-Xbox port.
+# All private-input gates run before SDK/NDK setup, source cloning or native compilation.
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "$BASH_SOURCE")/.." && pwd)"
+ROOT="$(cd "$(dirname "$BASH_SOURCE[0]")/.." && pwd)"
 RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"; [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
 CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"; [[ -n "$CACHE_ROOT" ]] || CACHE_ROOT="$RUNNER_ROOT/oagin-private-engine-cache"
-INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc"
+INPUT_ROOT="$(printenv OAGIN_NFSMW_PC_INPUT_DIR || true)"; [[ -n "$INPUT_ROOT" ]] || INPUT_ROOT="$RUNNER_ROOT/oagin-private-game-data/nfsmw-pc-reverse-repo"
 D3DX_INPUT="$(printenv OAGIN_NFSMW_PC_D3DX_DLL || true)"; [[ -n "$D3DX_INPUT" ]] || D3DX_INPUT="$INPUT_ROOT/d3dx9_26.dll"
 PC_COMMIT="df00a1abce60b791db8209984b44007905cd6d2a"
 NFSU2_COMMIT="71d6c7f8ce08b7797ad09ab1071a3b6073756bc6"
@@ -15,9 +16,6 @@ PC_EXE_SHA256="80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
 PRIVATE_INPUT_MARKER="$INPUT_ROOT/.oagin-private-inputs.json"
 NDK_VERSION="28.2.13676358"
 GHIDRA_REPORT_SHA256="$(printenv OAGIN_NFSMW_GHIDRA_REPORT_SHA256 || true)"
-SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
-NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$(printenv ANDROID_NDK_ROOT || true)"
-[[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
 
 CACHE="$CACHE_ROOT/nfsmw-pc"
 PC_SOURCE="$CACHE/nfsmwpc-recompiled"
@@ -33,31 +31,30 @@ VENV="$CACHE/venv"
 PATCH_MARKER="$PCRECOMP/.oagin-pcrecomp-patches-0001-0014"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
-[[ -d "$SDK" ]] || fail "Android SDK is missing. Set ANDROID_SDK_ROOT."
-[[ -f "$NDK/source.properties" ]] || fail "Android NDK r28c is missing: $NDK"
-[[ "$GHIDRA_REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]] || fail "Ghidra analysis summary SHA-256 is missing; run scripts/analyze_nfsmw_pc_with_ghidra.sh before the PC native build."
-source "$ROOT/scripts/android_ndk_host.sh"
-oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
-READELF="$OAGIN_NDK_READELF"
-for tool in git cmake ninja java python3 sha256sum tar; do
-  command -v "$tool" >/dev/null 2>&1 || fail "Required tool is missing: $tool"
-done
-for tool in glslangValidator spirv-val; do
-  command -v "$tool" >/dev/null 2>&1 || fail "PC DXVK build requires $tool (glslang-tools and spirv-tools)."
-done
+blocked() { echo "BLOCKED: $*" >&2; exit 2; }
 
 find_case_insensitive() {
   local base="$1" wanted="$2"
-  find "$base" -maxdepth 3 -type f -iname "$wanted" -print -quit 2>/dev/null || true
+  find "$base" -maxdepth 5 -type f -iname "$wanted" -print -quit 2>/dev/null || true
 }
-SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"; [[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_case_insensitive "$INPUT_ROOT" speed.exe)"
-[[ -n "$SPEED_EXE" && -f "$SPEED_EXE" ]] || fail "PC Speed.exe is missing under $INPUT_ROOT."
-[[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
-[[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || fail "d3dx9_26.dll is missing; place it in the game input folder or set OAGIN_NFSMW_PC_D3DX_DLL."
+
+SPEED_EXE="$(printenv OAGIN_NFSMW_PC_SPEED_EXE || true)"
+[[ -n "$SPEED_EXE" ]] || SPEED_EXE="$(find_case_insensitive "$INPUT_ROOT" speed.exe)"
+[[ -n "$SPEED_EXE" && -f "$SPEED_EXE" ]] || blocked "the current Reverse_enginering upload does not provide the tracked PC speed.exe input."
 ACTUAL_EXE_SHA="$(sha256sum "$SPEED_EXE" | awk '{print tolower($1)}')"
 [[ "$ACTUAL_EXE_SHA" == "$PC_EXE_SHA256" ]] || fail "Unsupported Speed.exe build. Expected SHA-256 $PC_EXE_SHA256; found $ACTUAL_EXE_SHA."
+
+[[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
+[[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || blocked "d3dx9_26.dll is absent from the current upload. The pinned PC static-recomp generator requires a separate x86 PE32 D3DX9 DLL developer input; d3d9.dll is not a substitute. No native build or source clone has been started."
+
 [[ -s "$PRIVATE_INPUT_MARKER" ]] || fail "Private restore provenance marker is missing: $PRIVATE_INPUT_MARKER"
-python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" <<'PY'
+SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 5 -type d -iname SOUND -print -quit)"
+[[ -n "$SOUND_DIR" ]] || fail "The restored PC game SOUND folder is missing under $INPUT_ROOT."
+ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
+[[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
+ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+
+python3 - "$PRIVATE_INPUT_MARKER" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" "$ABK_COUNT" <<'PY'
 import hashlib, json, pathlib, sys
 marker_path = pathlib.Path(sys.argv[1])
 data = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -69,7 +66,7 @@ def digest(path):
     return h.hexdigest()
 expected = {
     "sourceRepository": "Lacee5210/Reverse_enginering",
-    "sourceArchiveSha256": "697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87",
+    "sourceManifestFormat": "ReverseEngineeringChunkUpload v2",
     "speedExeSha256": sys.argv[2],
     "d3dx9_26DllSha256": digest(sys.argv[3]),
     "commercialGameDataBundledInBuild": False,
@@ -77,15 +74,51 @@ expected = {
 for key, value in expected.items():
     if data.get(key) != value:
         raise SystemExit("Private NFSMW input provenance mismatch for " + key)
-if not isinstance(data.get("soundBankCount"), int) or data["soundBankCount"] < 1:
-    raise SystemExit("Private NFSMW input manifest contains no AEMS sound banks")
-print("PASS: the private game input manifest matches the Speed.exe and D3DX reference hashes.")
+if data.get("sourceManifestFileCount") != 10 or data.get("sourceManifestChunkCount") != 47:
+    raise SystemExit("Private NFSMW manifest provenance does not match the reviewed 10-file/47-chunk upload.")
+if not isinstance(data.get("sourceManifestGitBlobSha"), str) or len(data["sourceManifestGitBlobSha"]) != 40:
+    raise SystemExit("Private NFSMW TXT v2 manifest Git blob identity is missing.")
+if data.get("soundBankCount") != int(sys.argv[4]):
+    raise SystemExit("Restored AEMS .abk inventory differs from the private input marker.")
+if data.get("serverDllRequiredForSinglePlayer") is not False:
+    raise SystemExit("The initial single-player target must not require the original LAN server DLL.")
+if "d3dx9_26.dll" in data.get("missingBuildInputs", []):
+    raise SystemExit("The private input marker still records the required D3DX DLL as missing.")
+print("PASS: NFSMW per-file manifest, Speed.exe, D3DX and AEMS sound-bank provenance verified.")
 PY
-SOUND_DIR="$(find "$INPUT_ROOT" -maxdepth 2 -type d -iname SOUND -print -quit)"
-[[ -n "$SOUND_DIR" ]] || fail "The PC game SOUND folder is missing under $INPUT_ROOT."
-ABK_COUNT="$(find "$SOUND_DIR" -type f -iname '*.abk' | wc -l)"
-[[ "$ABK_COUNT" -gt 0 ]] || fail "No EA AEMS .abk sound banks found under $SOUND_DIR."
-ABK_TREE_SHA="$(find "$SOUND_DIR" -type f -iname '*.abk' -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
+
+# Check D3DX PE architecture before Android toolchain validation or source checkout.
+python3 - "$D3DX_INPUT" <<'PY'
+import pathlib, struct, sys
+data = pathlib.Path(sys.argv[1]).read_bytes()[:4096]
+if len(data) < 0x40 or data[:2] != b"MZ":
+    raise SystemExit("d3dx9_26.dll does not have a DOS/PE header.")
+offset = struct.unpack_from("<I", data, 0x3c)[0]
+if offset + 26 > len(data) or data[offset:offset+4] != b"PE\0\0":
+    raise SystemExit("d3dx9_26.dll PE header is truncated.")
+machine = struct.unpack_from("<H", data, offset + 4)[0]
+characteristics = struct.unpack_from("<H", data, offset + 22)[0]
+magic = struct.unpack_from("<H", data, offset + 24)[0]
+if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
+    raise SystemExit("d3dx9_26.dll must be an x86 PE32 DLL. d3d9.dll is not a substitute.")
+print("PASS: d3dx9_26.dll is a valid x86 PE32 developer reference.")
+PY
+
+[[ "$GHIDRA_REPORT_SHA256" =~ ^[0-9a-f]{64}$ ]] || fail "Ghidra analysis summary SHA-256 is missing; run scripts/analyze_nfsmw_pc_with_ghidra.sh before the PC native build."
+SDK="$(printenv ANDROID_SDK_ROOT || true)"; [[ -n "$SDK" ]] || SDK="$(printenv ANDROID_HOME || true)"
+[[ -n "$SDK" ]] || fail "Android SDK is missing. Set ANDROID_SDK_ROOT."
+NDK="$(printenv ANDROID_NDK_HOME || true)"; [[ -n "$NDK" ]] || NDK="$(printenv ANDROID_NDK_ROOT || true)"
+[[ -n "$NDK" ]] || NDK="$SDK/ndk/$NDK_VERSION"
+[[ -f "$NDK/source.properties" ]] || fail "Android NDK r28c is missing: $NDK"
+source "$ROOT/scripts/android_ndk_host.sh"
+oagin_ndk_init "$NDK" || fail "Could not initialize the selected NDK host tools."
+READELF="$OAGIN_NDK_READELF"
+for tool in git cmake ninja java python3 sha256sum tar; do
+  command -v "$tool" >/dev/null 2>&1 || fail "Required tool is missing: $tool"
+done
+for tool in glslangValidator spirv-val; do
+  command -v "$tool" >/dev/null 2>&1 || fail "PC DXVK build requires $tool (glslang-tools and spirv-tools)."
+done
 
 mkdir -p "$CACHE_ROOT" "$WORK"
 JOBS="$(printenv OAGIN_BUILD_JOBS || true)"; [[ -n "$JOBS" ]] || JOBS=2
