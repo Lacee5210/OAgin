@@ -137,21 +137,25 @@ The private PC ARM64 native build is orchestrated by Lacee5210/Reverse_enginerin
 The feature branch is intentionally removed from OAgin's per-engine push selector because the private NFSMW build is orchestrated from Reverse_enginering. Regression tests now assert this branch is excluded from OAgin build triggers while retaining the isolated LFS preparation and full source audit coverage. Reverse_enginering checks out the latest feature branch and runs the full regression suite before the private game-input restore, Ghidra analysis and native build.
 
 
-## 2026-12-21 — current per-file TXT v2 restore implementation
+## 2026-12-21 — complete game-tree and per-file TXT v2 restore
 
-The actual Reverse_enginering main-branch manifest contains ten individual NFSMW FILE entries (47 ordered chunks, 1,934,045,680 bytes total). It does not contain a Black Edition ZIP record. The PC restore tool was therefore changed from ZIP reconstruction to the actual per-file model.
+The actual Reverse_enginering main-branch manifest contains ten individual NFSMW FILE entries (47 ordered chunks, 1,934,045,680 bytes total). It does not contain a Black Edition ZIP record. The PC restore tool follows that actual per-file model.
 
-Current private input contract:
-- ten chunked large files are reconstructed individually and checked by declared length and SHA-256;
-- the tracked PC `speed.exe` is read from its pinned Git blob (SHA-1 `6818660308b1a0da4174bc118e11f77f203407b3`, size 6,029,312 bytes) and checked against SHA-256 `80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c`;
-- all 301 tracked `SOUND/**/*.abk` AEMS sound banks are restored as Git blobs and recorded in an input marker;
-- `server.dll` is not restored or compiled for the first single-player target.
+The complete private game-data root is assembled from two non-overlapping sources:
+- all 3,433 directly tracked files under `need-for-speed-most-wanted-black-edition/` (1,449,111,529 bytes), materialised from a pinned Git archive stream and checked by file-count, byte-count and aggregate inventory SHA-256;
+- the ten TXT v2 chunked files reconstructed individually and checked against each declared length and SHA-256.
+
+The direct tree contains:
+- the tracked PC `speed.exe` (6,029,312 bytes; Git blob SHA-1 `6818660308b1a0da4174bc118e11f77f203407b3`, SHA-256 `80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c`);
+- all 301 `SOUND/**/*.abk` AEMS sound banks (27,316,016 bytes), separately inventory-checked by path and content hash;
+- the remaining vehicles, tracks, frontend, NIS, video, audio and game data;
+- `server.dll` as part of the user's complete private installation tree. The first single-player builder does not consume, embed or compile this DLL; LAN hosting remains outside the initial target.
 
 The owner-supplied game data, executables, Ghidra projects, generated code and private build logs remain on the Reverse_enginering self-hosted Linux/X64 runner. The OAgin feature branch contains only the restore/analysis/build tooling and tests, not the commercial game inputs.
 
 ### Ghidra and D3DX input state
 
-The Ghidra step now analyses Speed.exe even when the separate D3DX input is absent. If the owner provides a valid x86 PE32 `d3dx9_26.dll` later, the same analysis script will add it as a separate Ghidra target and bind the two summaries into a new input-keyed report cache.
+The Ghidra step analyses Speed.exe even when the separate D3DX input is absent. If the owner provides a valid x86 PE32 `d3dx9_26.dll` later, the same analysis script will add it as a separate Ghidra target and bind the two summaries into a new input-keyed report cache.
 
 **Current blocker:** the Reverse_enginering repository tree and TXT v2 manifest contain no `d3dx9_26.dll`. The PC ARM64 native builder checks this before Android SDK/NDK validation, source checkout or code generation and stops with a clear BLOCKED result. The file must be supplied from the owner's legitimate game/developer environment and pass PE32/I386 DLL validation. `d3d9.dll` is not a substitute and must not be renamed to bypass this gate.
 
