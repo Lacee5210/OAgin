@@ -1,0 +1,95 @@
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class FteqwPostConfigManifestPatchTests(unittest.TestCase):
+    def test_android_source_patch_applies_manifest_overrides_after_user_configs(self):
+        patcher = ROOT / "tools/patch_fteqw_android_source.py"
+        with tempfile.TemporaryDirectory() as temp:
+            source = pathlib.Path(temp)
+            (source / "engine/gl").mkdir(parents=True)
+            (source / "engine/common").mkdir(parents=True)
+
+            (source / "CMakeLists.txt").write_text(
+                "IF(OpenGL_FOUND)\n"
+                "\tSET(FTE_LIB_DEFINES \${FTE_LIB_DEFINES};GLQUAKE)\n"
+                "\t\tADD_LIBRARY(ftedroid MODULE\n"
+                "\t\t\t\${FTE_ARCH_FILES}\n"
+                "\t\t\t\${FTE_COMMON_FILES}\n"
+                "\t\t\t\${FTE_CLIENT_FILES}\n"
+                "\t\t)\n",
+                encoding="utf-8",
+            )
+            (source / "engine/gl/gl_viddroid.c").write_text(
+                "ANativeWindow *sys_nativewindow;\n"
+                "return VK_Init(info, extnames, VKVID_CreateSurface, NULL);\n"
+                "void GLVID_SetCaption(const const char *caption)\n",
+                encoding="utf-8",
+            )
+            (source / "engine/common/fs.c").write_text(
+                '\telse if (!Q_strcasecmp(cmd, "bind") || !Q_strcasecmp(cmd, "set") || '
+                '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
+                '!Q_strncasecmp(cmd, "+", 1))\n'
+                '\t{\n'
+                '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\\\n", Cmd_Argv(0), Cmd_Args()));\n'
+                '\t}\n'
+                '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
+                '\t\t\t\t\tvidrestart = false;\n',
+                encoding="utf-8",
+            )
+
+            for _ in range(2):
+                result = subprocess.run(
+                    ["python3", str(patcher), str(source)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            fs_source = (source / "engine/common/fs.c").read_text(encoding="utf-8")
+
+        self.assertIn("const char *overridecmd = Cmd_Argv(0);", fs_source)
+        self.assertIn("if (*overridecmd == '+')", fs_source)
+        self.assertIn("overridecmd++;", fs_source)
+        self.assertNotIn(
+            'va("%s %s\\\\n", Cmd_Argv(0), Cmd_Args())',
+            fs_source,
+        )
+        self.assertEqual(
+            fs_source.count("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);"),
+            1,
+        )
+        config_index = fs_source.index("CL_ExecInitialConfigs(")
+        override_index = fs_source.index("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);")
+        execute_index = fs_source.index("Cbuf_Execute();", override_index)
+        self.assertLess(config_index, override_index)
+        self.assertLess(override_index, execute_index)
+        self.assertIn('Cvar_VariableString("gl_screenangle")', fs_source)
+        self.assertIn('Cvar_VariableString("sys_orientation")', fs_source)
+
+    def test_source_drift_fails_closed_instead_of_silently_skipping_fix(self):
+        patcher = ROOT / "tools/patch_fteqw_android_source.py"
+        with tempfile.TemporaryDirectory() as temp:
+            source = pathlib.Path(temp)
+            (source / "engine/gl").mkdir(parents=True)
+            (source / "engine/common").mkdir(parents=True)
+            (source / "CMakeLists.txt").write_text("unrecognized cmake source\n", encoding="utf-8")
+            (source / "engine/gl/gl_viddroid.c").write_text("", encoding="utf-8")
+            (source / "engine/common/fs.c").write_text("", encoding="utf-8")
+            result = subprocess.run(
+                ["python3", str(patcher), str(source)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("patch anchor not found", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
