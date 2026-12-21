@@ -91,7 +91,7 @@ if marker.get("dinput8DllSha256") != dinput8_sha or marker.get("dinput8DllArchit
 if len(dinput8_bytes) < 0x40 or dinput8_bytes[:2] != b"MZ":
     raise SystemExit("dinput8.dll does not have a DOS/PE header.")
 dinput8_offset = struct.unpack_from("<I", dinput8_bytes, 0x3c)[0]
-if dinput8_offset + 26 > len(dinput8_bytes) or dinput8_bytes[dinput8_offset:dinput8_offset+4] != b"PE\\0\\0":
+if dinput8_offset + 26 > len(dinput8_bytes) or dinput8_bytes[dinput8_offset:dinput8_offset+4] != b"PE\0\0":
     raise SystemExit("dinput8.dll PE header is truncated.")
 dinput8_machine = struct.unpack_from("<H", dinput8_bytes, dinput8_offset + 4)[0]
 dinput8_characteristics = struct.unpack_from("<H", dinput8_bytes, dinput8_offset + 22)[0]
@@ -128,7 +128,7 @@ if marker.get("d3dx9_26DllSha256") != digest:
 PY
 else
   D3DX_DLL=""
-  echo "INFO: no d3dx9_26.dll is present in the current repository upload; continuing with Speed.exe-only Ghidra baseline."
+  echo "INFO: no d3dx9_26.dll is present in the current repository upload; continuing with the Speed.exe + d3d9.dll + dinput8.dll Ghidra baseline."
 fi
 
 ANALYZE_HEADLESS="$(printenv GHIDRA_ANALYZE_HEADLESS || true)"
