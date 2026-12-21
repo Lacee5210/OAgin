@@ -13,7 +13,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 - **Runtime-aware launching:** OAgin checks whether the selected engine and its required files are available before offering a game launch.
 - **Shared launch-stage cache:** unchanged game archives and mod files are reused from the private per-profile staging directory instead of being copied again on every launch.
 - **Every-Core launch progress:** all 16 launchable built-in and ABI v1 Core paths show a full-screen preparation indicator; cache misses report the file currently being copied, while unchanged staged data is reused on later launches.
-- **Engine Core Store:** discover, download and update independently published ARM64 engine packages from the public OAgin GitHub Releases feed.
+- **Engine Core Store:** discover, download, update and remove independently published ARM64 engine packages from the public OAgin GitHub Releases feed. Inactive old Core versions are cleaned automatically on a safe startup.
 - **In-app application updates:** check the latest stable OAgin APK release, download it through the launcher and verify its SHA-256, package identity and signing certificate before handing installation to Android. Obsolete private APK downloads are removed automatically on the next app start.
 
 ## Integrated engine families
