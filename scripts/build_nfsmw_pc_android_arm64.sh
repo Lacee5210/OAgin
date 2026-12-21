@@ -80,6 +80,7 @@ if (machine, magic) != (0x014c, 0x010b) or not (characteristics & 0x2000):
     raise SystemExit("Tracked d3d9.dll must be an x86 PE32 DLL.")
 print("PASS: tracked Direct3D 9 runtime DLL verified: " + digest)
 PY
+ACTUAL_D3D9_SHA="$(sha256sum "$D3D9_INPUT" | awk '{print tolower($1)}')"
 
 [[ -f "$D3DX_INPUT" ]] || D3DX_INPUT="$(find_case_insensitive "$INPUT_ROOT" d3dx9_26.dll)"
 [[ -n "$D3DX_INPUT" && -f "$D3DX_INPUT" ]] || blocked "d3dx9_26.dll is absent from the current upload. The pinned PC static-recomp generator requires a separate x86 PE32 D3DX9 DLL developer input; d3d9.dll is not a substitute. No native build or source clone has been started."
@@ -222,7 +223,7 @@ find "$SOUND_DIR" -type f -iname '*.abk' -print0 | while IFS= read -r -d '' item
 done
 
 CODEGEN_STAMP="$WORK/codegen-inputs.json"
-python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
+python3 - "$CODEGEN_STAMP" "$ACTUAL_EXE_SHA" "$ACTUAL_D3D9_SHA" "$D3DX_INPUT" "$ABK_TREE_SHA" "$PCRECOMP_BASE" "$PC_COMMIT" "$NFSU2_COMMIT" "$GHIDRA_REPORT_SHA256" <<'PY'
 import hashlib, json, pathlib, sys
 target = pathlib.Path(sys.argv[1])
 def digest(path):
@@ -233,12 +234,13 @@ def digest(path):
     return h.hexdigest()
 data = {
     "speedExeSha256": sys.argv[2],
-    "d3dxSha256": digest(sys.argv[3]),
-    "soundBankTreeSha256": sys.argv[4],
-    "pcrecompBase": sys.argv[5],
-    "pcSourceCommit": sys.argv[6],
-    "nfsu2SourceCommit": sys.argv[7],
-    "ghidraAnalysisSummarySha256": sys.argv[8],
+    "d3d9Sha256": sys.argv[3],
+    "d3dxSha256": digest(sys.argv[4]),
+    "soundBankTreeSha256": sys.argv[5],
+    "pcrecompBase": sys.argv[6],
+    "pcSourceCommit": sys.argv[7],
+    "nfsu2SourceCommit": sys.argv[8],
+    "ghidraAnalysisSummarySha256": sys.argv[9],
 }
 target.write_text(json.dumps(data, sort_keys=True) + "\n", encoding="utf-8")
 PY
@@ -294,6 +296,8 @@ python3 "$ROOT/scripts/verify_nfsmw_arm64_bundle.py" \
   --engine pc --native-dir "$LIBS" --manifest "$MANIFEST" \
   --ndk-version "$NDK_VERSION" --source-commit "$PC_COMMIT" \
   --input "speed.exe.sha256=$ACTUAL_EXE_SHA" \
+  --input "d3d9.dll.sha256=$ACTUAL_D3D9_SHA" \
+  --input "d3d9.dll.gitblob=$D3D9_GIT_BLOB" \
   --input "d3dx9_26.dll.sha256=$(sha256sum "$D3DX_INPUT" | awk '{print $1}')" \
   --input "sound-bank-count.sha256=$(printf '%s' "$ABK_COUNT" | sha256sum | awk '{print $1}')" \
   --input "sound-bank-tree.sha256=$ABK_TREE_SHA" \
