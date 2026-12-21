@@ -206,3 +206,14 @@ The corrected isolated build [#50754540083](https://github.com/Lacee5210/OAgin/a
 The separate FTEQW ARM64 Core is published at [oagin-engine-fteqw-50754540083](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50754540083). Its archive is 8,740,081 bytes and the matching SHA-256 sidecar is included. This run compiled only FTEQW; all other engine Core artifacts remain unchanged.
 
 The 0.5.87 APK package workflow is the next gate. It must restore this Core and reuse every other existing verified Core. No physical-device smoke test is claimed yet; after installing 0.5.87, confirm the native log marker OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape and verify the Quake menu/HUD/world view on the actual device.
+
+
+## 0.5.87 follow-up — run manifest orientation overrides when configs are unchanged
+
+The latest 2026-12-21 device log confirms that both classic Quake (`quake1`) and the Quake I mission pack (`quake1-hipnotic`) reach FTEQW native-ready on a 2388 × 1080 Surface. Android reports landscape configuration and the Activity's locked-landscape constant. This moves the remaining investigation beyond the Java Activity/Surface startup path. The file log does not include FTE's effective renderer CVars, so native output is required to verify the applied angle.
+
+Source review found that the first 0.5.87 correction placed manifest `defaultoverrides` inside FTE's nested `if (reloadconfigs)` block. FTE can process an allowed game-manifest/profile change without reloading user configuration when the config search paths are unchanged. In that case the post-config orientation commands were skipped.
+
+The Android source patch now queues and executes `defaultoverrides` after any pending `fs_loadedcommand`, but outside the nested `reloadconfigs` branch and still inside `allowreloadconfigs`. This ensures the manifest's `+set gl_screenangle 0` and `+set sys_orientation landscape` take effect even when the profile switch does not reload the saved configuration. The patcher and regression tests assert this exact block ordering and remain idempotent/fail-closed.
+
+Only the FTEQW ARM64 Core is selected for recompilation with NDK 28.2.13676358. Other verified engine Cores are reused. The device acceptance requirement remains unchanged: the Quake menu, HUD and in-game view must be confirmed upright on the physical device, and native output must report the expected effective CVar values. See [the dedicated orientation validation record](VALIDATION_FTEQW_ORIENTATION.md).
