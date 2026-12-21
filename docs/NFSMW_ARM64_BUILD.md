@@ -125,3 +125,8 @@ The isolated NFSMW workflow also restores only the pinned third_party/sources/* 
 ## 2026-12-21 — first PC-only workflow and regression fixture fix
 
 The isolated workflow selected only nfsmw-pc and restored the test-required source archives (17/17; 332 MB). It stopped in the compileall stage before Python unit tests, host dependency installation, private game-data restore, Ghidra or compilation because tests/test_nfsmw_private_input_restore.py had an unmatched try block around a TemporaryDirectory fixture. The unnecessary try block has been removed. The next nfsmw-pc-only run must pass all regression tests before native compilation.
+
+
+## 2026-12-21 — build runner ownership handoff
+
+The private PC ARM64 native build is orchestrated by Lacee5210/Reverse_enginering on that repository's self-hosted Linux/X64 runner, not by the OAgin repository runner. Its workflow checks out the selected OAgin feature branch and runs the full regression suite before restoring the private owner-supplied game references, using Ghidra, or compiling the PC target. The OAgin per-engine workflow no longer listens to pushes on this private NFSMW feature branch, avoiding duplicate build requests on the separate OAgin runner.

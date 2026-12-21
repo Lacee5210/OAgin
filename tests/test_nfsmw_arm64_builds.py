@@ -197,7 +197,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         self.assertIn("Private NFSMW input provenance mismatch", pc)
         self.assertIn("OAGIN_NFSMW_PC_SPEED_EXE", workflow)
         self.assertIn("OAGIN_NFSMW_PC_D3DX_DLL", workflow)
-        self.assertIn('verify_nfsmw_private_arm64_archive.py --archive "$PRIVATE_ARCHIVE"', pc)
+        self.assertIn('python3 "$ROOT/scripts/verify_nfsmw_private_arm64_archive.py" --archive "$PRIVATE_ARCHIVE"', pc)
         self.assertIn('"$PRIVATE_LOG" 2>&1', workflow)
         self.assertIn('"publicRedistributionAllowed": False', verifier)
         self.assertIn('"androidDeviceSmokeTested": False', verifier)

@@ -26,7 +26,7 @@ on:
           - nfsmw-xbox
           - nfsmw-pc
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/nfsmw-pc-private-core-ghidra-2026-12-20]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-build-engine-matrix'
 

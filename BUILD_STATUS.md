@@ -961,3 +961,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The clean-source gate then stopped in python3 -m compileall before unit-test execution. tests/test_nfsmw_private_input_restore.py contained a try block wrapping a TemporaryDirectory fixture with no matching except or finally. This was a Python syntax error in the test fixture, not a game-data or compiler failure.
 - Removed the unnecessary try wrapper and dedented the fixture body. TemporaryDirectory continues to provide guaranteed cleanup. The failed run did not install the NFSMW-specific dependencies, restore private game inputs, invoke Ghidra, or compile any native target.
 - Re-run only nfsmw-pc after this test correction. The full regression gate must pass before private input restore and ARM64 compilation begin.
+
+
+## 2026-12-21 — Reverse_enginering runner handoff and regression correction
+
+- The private NFSMW PC build has moved to Lacee5210/Reverse_enginering workflow .github/workflows/oagin-nfsmw-pc-arm64.yml, which successfully allocates that repository's own self-hosted Linux/X64 runner. The OAgin runner queue is no longer the native build path.
+- Reverse workflow run #5 (50778309842) checked out the OAgin feature branch and started the complete Python regression suite. The previous run #3 (50777843784) reached the same suite and found one assertion-only contract failure: the test expected the archive verifier path without its correctly quoted $ROOT/scripts/ prefix.
+- Corrected tests/test_nfsmw_arm64_builds.py to assert the exact quoted builder command. Removed the NFSMW feature branch from the OAgin per-engine push trigger, since Reverse_enginering now owns the private PC build orchestration. The OAgin PR remains the source of truth for engine code and tests.
+- The Reverse workflow has one native nfsmw-pc build step and one private bundle verification step. No Xbox or other OAgin engine is selected.
