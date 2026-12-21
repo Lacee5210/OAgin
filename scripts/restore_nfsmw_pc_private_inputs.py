@@ -32,6 +32,9 @@ SPEED_EXE_SHA256 = "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d
 D3D9_PATH = GAME_PREFIX + "d3d9.dll"
 D3D9_GIT_BLOB = "048bf53b756968ce0fda8352fdb304b133fc326b"
 D3D9_SIZE = 86_016
+DINPUT8_PATH = GAME_PREFIX + "dinput8.dll"
+DINPUT8_GIT_BLOB = "484d558f7be31ae0bbac91c61e8ee533487d6752"
+DINPUT8_SIZE = 2_208_256
 CHUNK_SIZE = 45 * 1024 * 1024
 MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024
 
@@ -654,6 +657,21 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             raise RestoreError("The tracked NFSMW d3d9.dll is not a valid x86 PE32 DLL.")
         d3d9_sha = sha256_file(d3d9_file)
 
+        dinput8_blob = run_git(repo_cache, ["rev-parse", commit + ":" + DINPUT8_PATH], env).lower()
+        if dinput8_blob != DINPUT8_GIT_BLOB:
+            raise RestoreError("Tracked NFSMW dinput8.dll Git blob identity changed: " + dinput8_blob)
+        dinput8_size = int(run_git(repo_cache, ["cat-file", "-s", commit + ":" + DINPUT8_PATH], env))
+        if dinput8_size != DINPUT8_SIZE:
+            raise RestoreError("Tracked NFSMW dinput8.dll size differs from the reviewed game tree.")
+        dinput8_file = staging / "dinput8.dll"
+        if not dinput8_file.is_file() or dinput8_file.stat().st_size != DINPUT8_SIZE:
+            raise RestoreError("The complete tracked NFSMW game tree did not restore dinput8.dll.")
+        with dinput8_file.open("rb") as stream:
+            dinput8_prefix = stream.read(4096)
+        if not is_pe32_x86_dll(dinput8_prefix):
+            raise RestoreError("The tracked NFSMW dinput8.dll is not a valid x86 PE32 DLL.")
+        dinput8_sha = sha256_file(dinput8_file)
+
         abk_tree_sha = tracked_tree["soundBankTreeSha256"]
         if tracked_tree["soundBankCount"] != len(sound_banks):
             raise RestoreError("Restored AEMS sound-bank count differs from the direct Git tree listing.")
@@ -703,6 +721,11 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             "d3d9DllSizeBytes": d3d9_size,
             "d3d9DllSha256": d3d9_sha,
             "d3d9DllArchitecture": "PE32/I386",
+            "dinput8DllPath": "dinput8.dll",
+            "dinput8DllGitBlobSha": dinput8_blob,
+            "dinput8DllSizeBytes": dinput8_size,
+            "dinput8DllSha256": dinput8_sha,
+            "dinput8DllArchitecture": "PE32/I386",
             "d3dx9_26DllSha256": d3dx_sha,
             "soundBankCount": tracked_tree["soundBankCount"],
             "soundBankBytes": tracked_tree["soundBankBytes"],
