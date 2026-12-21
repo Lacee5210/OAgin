@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**Current OAgin update:** 0.5.86 (FTEQW post-config landscape renderer override)  
+**Current OAgin update:** 0.5.87 (execute FTE manifest post-config overrides)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -53,14 +53,14 @@ The staging source root can include files from several recognized game folders; 
 
 ## Native build and verification
 
-Prerequisites: JDK 17, Android SDK Platform 36, Android Gradle Plugin/Gradle versions declared by the project, and Android NDK r27 or newer. Build output is restricted to ARM64 and Android API 29.
+Prerequisites: JDK 17, Android SDK Platform 36, Android Gradle Plugin/Gradle versions declared by the project, and Android NDK r27 or newer. The isolated per-engine workflow pins FTEQW to NDK 28.2.13676358. Build output is restricted to ARM64 and Android API 29.
 
 ```bash
 # Import upstream Android Activity/resources from the retained archive.
 ./scripts/import_fteqw_runtime.sh
 
 # Build libftedroid.so with CMake / NDK. PK3 support requires usable NDK zlib.
-ANDROID_NDK_HOME=/path/to/android-ndk-r27 ./scripts/build_fteqw_native.sh
+ANDROID_NDK_HOME=/path/to/android-ndk-28.2.13676358 ./scripts/build_fteqw_native.sh
 
 # Unit tests and APK assembly.
 ./gradlew :app:testDebugUnitTest
@@ -158,15 +158,29 @@ The 2026-12-20 HONOR CRT-NX1 / Android 15 device screenshot shows the Quake menu
 
 The [upstream FTEQW manifest documentation](https://github.com/fte-team/fteqw/blob/master/fteqw_readme.txt) explicitly defines `-` commands as running before the game config and `+` commands as running afterwards. In the upstream [OpenGL 2D renderer](https://github.com/fte-team/fteqw/blob/master/engine/gl/gl_draw.c), `GL_Set2D()` reads `gl_screenangle` and uses it to rotate the 2D projection. OAgin already emitted `-set gl_screenangle 0` in the generated `default.fmf`, but FTE manifest command prefixes are phase-sensitive: `-set` is evaluated before the saved game configuration is loaded. A retained `config.cfg` can therefore restore an old `gl_screenangle 90` after OAgin's early override, which explains why the earlier landscape and Surface fixes did not correct the menu.
 
-OAgin 0.5.86 changes the generated manifest to retain `-set vid_fullscreen 1` and append these late overrides:
+OAgin 0.5.86 changed the generated manifest to retain `-set vid_fullscreen 1` and append these post-config directives:
 
 ```text
 +set gl_screenangle 0
 +set sys_orientation landscape
 ```
 
-The `+` phase runs after the game configuration, so the renderer's 2D overlay angle and the FTE orientation CVar are forced back to landscape on every launch, even when an older saved config contains portrait/90-degree values. The Android Activity landscape lock and the 0.5.82 stable-landscape-Surface startup gate remain in place.
-
-This is an APK/launch-manifest correction only. Reuse the already verified FTEQW ARM64 Core #49090407738; do not invoke the FTEQW native builder or rebuild any other engine. The package-only workflow restores the existing immutable Core Releases and verifies their hashes/ELF alignment before assembling the new APK.
+That change was necessary but not sufficient. The Android FTEQW source parser stored these lines in `defaultoverrides`, while `FS_ChangeGame()` forwarded only `defaultexec` to `CL_ExecInitialConfigs()`. The post-config list was therefore never executed. The 0.5.87 correction is documented below and includes the required FTEQW native Core rebuild.
 
 **Enhanced-data identification note:** the supplied 2026-12-20 log records `gameId=quake1`, `autoEnhanced=false`, primary file `id1/pak0.pak` and no basedir support files. That launch is routed through the classic Quake profile; it does not prove that the KEX/Quake Enhanced data layout was selected. For a Quake Enhanced retest, import the complete rerelease layout containing `rerelease/id1/pak0.pak` and its matching `rerelease/QuakeEX.kpf`. OAgin should then report `gameId=quake1-enhanced` and stage the KPF as the FTE basedir support file.
+
+
+## 0.5.87 — execute FTE manifest post-config overrides
+
+The 2026-12-20 and 2026-12-21 HONOR CRT-NX1 device logs confirm that FTEQW starts successfully on the final 2388 × 1080 landscape Surface. Android reports the expected landscape configuration and the Activity locks the orientation correctly, but the Quake 2D menu remains rotated. The Java-side log does not include the native renderer CVar values, so it cannot independently prove which angle the renderer applied.
+
+Source inspection identified the missing FTE manifest phase. The manifest parser stores commands intended for the post-config phase in `ftemanifest_t::defaultoverrides`. The old Android startup path called `CL_ExecInitialConfigs(man->defaultexec, ...)`, which loads and executes the game's `quake.rc`, `default.cfg`, `config.cfg` and `autoexec.cfg`, but it never executed `defaultoverrides`. It also retained the leading `+` in the stored command token, although the manifest serializer adds the phase marker when writing the manifest back out.
+
+The OAgin FTEQW source patch now:
+- removes one leading `+` from the command name when storing a post-config override, keeping the in-memory command executable and allowing the serializer to add the marker exactly once;
+- queues and executes `defaultoverrides` immediately after `CL_ExecInitialConfigs()` has drained the game configuration commands;
+- prints the effective `gl_screenangle` and `sys_orientation` values to the native diagnostic output.
+
+The existing launch manifest continues to request `gl_screenangle 0` and `sys_orientation landscape`. Those settings now run after any retained Quake configuration, which is the intended FTE manifest behavior. The Android Activity landscape lock and the stable-landscape-Surface startup gate remain unchanged.
+
+This is a native FTEQW source correction. Only the FTEQW ARM64 Core is rebuilt, using the workflow's pinned Android NDK 28.2.13676358. All other engine Core artifacts are reused unchanged. The new Core still needs to pass ELF/AArch64/16 KB/provenance verification, then a 0.5.87 APK package and a physical-device retest are required. The expected native diagnostic marker is `OAgin FTE post-config overrides: gl_screenangle=0 sys_orientation=landscape`.
