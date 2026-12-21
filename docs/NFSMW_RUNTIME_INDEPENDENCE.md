@@ -162,3 +162,10 @@ The upstream CMake patch now replaces the server source list with an explicitly 
 ## 2026-12-21 — private input test fixture syntax correction
 
 The first isolated PC workflow after source/LFS hardening (#50766001541) restored the 17 required retained source archives and reached python3 -m compileall. It stopped because a test used an unmatched try block around a TemporaryDirectory fixture. The unnecessary wrapper is removed; TemporaryDirectory itself owns cleanup. No private game data was restored, no Ghidra analysis was run, and no native build started during this failed gate.
+
+
+## 2026-12-21 — primary chunk manifest compatibility and input availability
+
+The private restore path now reads Reverse_enginering's primary TXT v2 manifest, including Base64 paths, FILE/PART/END_FILE records, and falls back to the legacy JSON v1 manifest only when the text manifest is absent. It keeps strict archive identity, SHA-256, chunk ordering and safe relative-path checks.
+
+The current Reverse_enginering repository still contains only Outlast.zip in its upload manifests. It does not contain the NFSMW Black Edition archive. This is intentionally a fail-closed state: the native builder must not use a different game image or continue with missing Speed.exe, D3DX reference or AEMS sound banks. The owner-supplied NFSMW ZIP must be uploaded and hash-verified before private extraction and Ghidra analysis.
