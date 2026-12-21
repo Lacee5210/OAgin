@@ -244,7 +244,8 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 SPEED_EXE_SHA256=speed_sha,
             ):
                 marker = restore.restore_game_inputs(
-                    root / "repo", commit, manifest, root / "input", os.environ.copy(), "a" * 40
+                    root / "repo", commit, manifest, root / "input", os.environ.copy(), "a" * 40,
+                    root / "private-dev-inputs/d3dx9_26.dll",
                 )
             self.assertEqual(1, marker["sourceManifestFileCount"])
             self.assertEqual(3, marker["trackedGameTreeFileCount"])
