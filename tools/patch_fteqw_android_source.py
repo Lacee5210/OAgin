@@ -96,23 +96,34 @@ def main() -> int:
         "store post-config manifest command without its '+' phase marker",
     )
 
-    # CL_ExecInitialConfigs runs quake.rc/default.cfg/config.cfg/autoexec.cfg
-    # and drains that command buffer. The manifest's post-config commands must
-    # be queued only after it returns, otherwise saved cvars can override them.
+    # FTE reloads user configs only when reloadconfigs is true. Manifest
+    # post-config directives must also run when switching between profiles that
+    # reuse the same config search paths. Apply them after config loading and any
+    # queued fs_loadedcommand, before FS_ChangeGame returns to the renderer.
     replace_once(
         android_fs,
-        '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
-        '\t\t\t\t\tvidrestart = false;',
-        '\t\t\t\t\tCL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);\n'
-        '\t\t\t\t\tif (man->defaultoverrides && *man->defaultoverrides)\n'
-        '\t\t\t\t\t{\n'
-        '\t\t\t\t\t\tCbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);\n'
-        '\t\t\t\t\t\tCbuf_Execute();\n'
-        '\t\t\t\t\t\tCon_Printf("OAgin FTE post-config overrides: gl_screenangle=%s sys_orientation=%s\\n",\n'
-        '\t\t\t\t\t\t\tCvar_VariableString("gl_screenangle"), Cvar_VariableString("sys_orientation"));\n'
-        '\t\t\t\t\t}\n'
-        '\t\t\t\t\tvidrestart = false;',
-        "execute post-config manifest overrides after all game configs",
+        '\t\t\tif (fs_loadedcommand)\n'
+        '\t\t\t{\n'
+        '\t\t\t\tCbuf_AddText(fs_loadedcommand, RESTRICT_INSECURE);\n'
+        '\t\t\t\tZ_Free(fs_loadedcommand);\n'
+        '\t\t\t\tfs_loadedcommand = NULL;\n'
+        '\t\t\t}',
+        '\t\t\tif (fs_loadedcommand)\n'
+        '\t\t\t{\n'
+        '\t\t\t\tCbuf_AddText(fs_loadedcommand, RESTRICT_INSECURE);\n'
+        '\t\t\t\tZ_Free(fs_loadedcommand);\n'
+        '\t\t\t\tfs_loadedcommand = NULL;\n'
+        '\t\t\t}\n'
+        '\n'
+        '\t\t\t// Run manifest post-config directives even when config paths did not change.\n'
+        '\t\t\tif (man->defaultoverrides && *man->defaultoverrides)\n'
+        '\t\t\t{\n'
+        '\t\t\t\tCbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);\n'
+        '\t\t\t\tCbuf_Execute();\n'
+        '\t\t\t\tCon_Printf("OAgin FTE post-config overrides: gl_screenangle=%s sys_orientation=%s\\\\n",\n'
+        '\t\t\t\t\tCvar_VariableString("gl_screenangle"), Cvar_VariableString("sys_orientation"));\n'
+        '\t\t\t}',
+        "execute post-config manifest overrides after every allowed config/profile reload",
     )
 
     cmake_text = cmake.read_text(encoding="utf-8")
@@ -140,10 +151,17 @@ def main() -> int:
     if fs_text.count("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);") != 1:
         raise SystemExit("FTEQW post-config manifest overrides are missing or duplicated.")
     config_exec = fs_text.index('CL_ExecInitialConfigs(man->defaultexec?man->defaultexec:"", vidrestart==2);')
+    queued_command = fs_text.index("if (fs_loadedcommand)", config_exec)
     override_exec = fs_text.index("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);")
-    if override_exec <= config_exec or fs_text.index("Cbuf_Execute();", override_exec) <= override_exec:
-        raise SystemExit("FTEQW post-config manifest overrides are not executed after game configuration.")
-    if 'Cvar_VariableString("gl_screenangle")' not in fs_text:
+    execute_index = fs_text.index("Cbuf_Execute();", override_exec)
+    diagnostic_index = fs_text.index('Cvar_VariableString("gl_screenangle")', execute_index)
+    if not (config_exec < queued_command < override_exec < execute_index < diagnostic_index):
+        raise SystemExit("FTEQW post-config overrides are not executed after config and queued startup commands.")
+    allow_reload = fs_text.rfind("if (allowreloadconfigs)", 0, queued_command)
+    reload_configs = fs_text.find("if (reloadconfigs)", allow_reload, queued_command)
+    if allow_reload < 0 or reload_configs < 0:
+        raise SystemExit("FTEQW post-config override block is not inside the allowed manifest reload path.")
+    if 'Con_Printf("OAgin FTE post-config overrides:' not in fs_text:
         raise SystemExit("FTEQW renderer orientation diagnostic is missing.")
     print("PASS: FTEQW Android GLES/Vulkan patches and post-config manifest overrides verified.")
     return 0
