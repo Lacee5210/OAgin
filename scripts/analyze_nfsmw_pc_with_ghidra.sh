@@ -5,6 +5,8 @@
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+D3D9_GIT_BLOB="048bf53b756968ce0fda8352fdb304b133fc326b"
+D3D9_SIZE=86016
 RUNNER_ROOT="$(printenv RUNNER_WORKSPACE || true)"
 [[ -n "$RUNNER_ROOT" ]] || RUNNER_ROOT="$HOME"
 CACHE_ROOT="$(printenv OAGIN_PRIVATE_ENGINE_CACHE_ROOT || true)"
@@ -55,6 +57,8 @@ if marker.get("speedExeSha256") != speed_sha or speed_sha != "80774c2e5d619b4f12
     raise SystemExit("Restored speed.exe SHA-256 differs from the supported game input.")
 if marker.get("d3d9DllPath") != "d3d9.dll" or marker.get("d3d9DllSizeBytes") != d3d9.stat().st_size:
     raise SystemExit("Tracked d3d9.dll path/size differs from the private restore marker.")
+if marker.get("d3d9DllGitBlobSha") != "048bf53b756968ce0fda8352fdb304b133fc326b" or d3d9.stat().st_size != 86016:
+    raise SystemExit("Tracked d3d9.dll does not match the reviewed private game build.")
 if marker.get("d3d9DllSha256") != sha256(d3d9):
     raise SystemExit("Tracked d3d9.dll SHA-256 differs from the private restore marker.")
 if marker.get("d3d9DllArchitecture") != "PE32/I386":
