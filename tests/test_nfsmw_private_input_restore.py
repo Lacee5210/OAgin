@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import struct
@@ -60,6 +61,47 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
             }],
         }
 
+    def make_text_upload_manifest(self):
+        manifest = self.make_upload_manifest()
+        lines = [
+            "# Reverse Engineering large-file merge manifest",
+            "FORMAT|ReverseEngineeringChunkUpload",
+            "VERSION|2",
+            "REPOSITORY|" + restore.REPOSITORY,
+            "SOURCE_FOLDER_B64|" + base64.b64encode(b"UPLOAD").decode("ascii"),
+            "CHUNK_SIZE_BYTES|" + str(restore.UPLOAD_CHUNK_SIZE),
+        ]
+        for item in manifest["Files"]:
+            encoded_path = base64.b64encode(item["Path"].encode("utf-8")).decode("ascii")
+            lines.append(
+                "FILE|%s|%d|%s|%d" % (
+                    encoded_path, item["Length"], item["Sha256"], len(item["Parts"])
+                )
+            )
+            for part in item["Parts"]:
+                encoded_part = base64.b64encode(part["Path"].encode("utf-8")).decode("ascii")
+                lines.append("PART|%s|%d" % (encoded_part, part["Length"]))
+            lines.append("END_FILE")
+        return "\n".join(lines) + "\n"
+
+    def test_text_v2_manifest_accepts_base64_paths_and_exact_archive(self):
+        parsed = restore.parse_text_upload_manifest(self.make_text_upload_manifest())
+        path, length, sha, chunks = restore.validate_upload_manifest(parsed)
+        self.assertEqual(path, restore.UPLOAD_ARCHIVE_PATH)
+        self.assertEqual(length, restore.UPLOAD_ARCHIVE_LENGTH)
+        self.assertEqual(sha, restore.UPLOAD_ARCHIVE_SHA256)
+        self.assertEqual(len(chunks), 52)
+        self.assertEqual(chunks[-1][1], 34_303_717)
+
+    def test_text_v2_manifest_rejects_bad_base64_and_part_count(self):
+        valid = self.make_text_upload_manifest()
+        broken_path = valid.replace("FILE|", "FILE|not-base64!|", 1)
+        with self.assertRaisesRegex(restore.RestoreError, "Base64/UTF-8"):
+            restore.parse_text_upload_manifest(broken_path)
+        wrong_count = valid.replace("|52\nPART|", "|51\nPART|", 1)
+        with self.assertRaisesRegex(restore.RestoreError, "part count"):
+            restore.parse_text_upload_manifest(wrong_count)
+
     def test_private_upload_manifest_accepts_exact_52_chunk_archive(self):
         path, length, sha, chunks = restore.validate_upload_manifest(self.make_upload_manifest())
         self.assertEqual(path, restore.UPLOAD_ARCHIVE_PATH)
@@ -87,6 +129,17 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
         manifest = self.make_upload_manifest()
         manifest["Files"][0]["Sha256"] = "0" * 64
         with self.assertRaises(restore.RestoreError):
+            restore.validate_upload_manifest(manifest)
+
+    def test_private_upload_manifest_reports_available_files_when_nfsmw_is_missing(self):
+        manifest = {
+            "Format": "ReverseEngineeringChunkUpload",
+            "FormatVersion": 1,
+            "Repository": restore.REPOSITORY,
+            "ChunkSizeBytes": restore.UPLOAD_CHUNK_SIZE,
+            "Files": [{"Path": "Outlast.zip"}],
+        }
+        with self.assertRaisesRegex(restore.RestoreError, "Outlast.zip"):
             restore.validate_upload_manifest(manifest)
 
     def test_pe32_detector_accepts_only_x86_pe32(self):
