@@ -169,3 +169,12 @@ Latest orchestration check:
 - Earlier NFSMW runs `50905958857` and `50906052635` remain queued.
 
 No native NFSMW compile is claimed. The PC builder must keep the missing/unverified D3DX gate before SDK/NDK installation, source cloning and native code generation.
+
+
+## 2026-12-21 — Speed.exe DirectX import-table verification
+
+The pinned owner-supplied Speed.exe was inspected as a PE32/I386 binary. Its import table contains two distinct DLL modules: d3d9.dll and d3dx9_26.dll.
+
+The complete current NFSMW Git game tree does contain d3d9.dll (86,016 bytes, Git blob SHA-1 048bf53b756968ce0fda8352fdb304b133fc326b). This is a valid, tracked part of the game installation; it is not missing from restore. Speed.exe independently imports d3dx9_26.dll as well, and that second module is absent from both the current private tree and the TXT v2 chunk manifest.
+
+The PC builder's d3dx9_26.dll check is specifically for the static-recomp D3DX analysis/code-lift path. It must not be relaxed by renaming d3d9.dll, because the two imports have different module identities. The final ARM64 Core must replace the Windows Direct3D/D3DX dependency path and must not require original Windows DLLs at runtime.
