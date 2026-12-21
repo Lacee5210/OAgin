@@ -1,7 +1,7 @@
 # FTEQW Android landscape rendering — native renderer correction
 
 Date: 2026-12-21  
-Installed app at time of evidence: OAgin 0.5.89-debug / versionCode 97  
+Installed app at time of evidence: OAgin 0.5.89-debug / versionCode 97 (the renderer correction is packaged in 0.5.90 / versionCode 98)  
 Affected game profiles: classic Quake (`quake1`) and Quake I mission packs  
 Engine: FTEQW ARM64 / `libftedroid.so`  
 Native build toolchain: Android NDK 28.2.13676358
@@ -89,6 +89,14 @@ The full Python suite is run before native compilation by the isolated-engine wo
 Only the FTEQW ARM64 runtime is selected for recompilation, using Android NDK 28.2.13676358 on the repository's Linux self-hosted runner. The build must pass the pinned-source verifier, exact `libftedroid.so` inventory, ELF64/AArch64, Android dependency closure, 16 KB `PT_LOAD` alignment and native manifest provenance checks before publication.
 
 Quake 4, DOOM 3 BFG, GZDoom and every other engine artifact remain unchanged. The APK packaging step after the isolated FTEQW build must restore the new FTEQW artifact and the already verified prior artifacts; it must not invoke any other native engine builder.
+
+## Native build result
+
+Isolated FTEQW-only workflow [#50886566739](https://github.com/Lacee5210/OAgin/actions/runs/50886566739) completed successfully on the self-hosted Linux runner. The clean-source suite passed **537 tests (2 skipped)**. The workflow selected only `Build fteqw (ARM64)`, using Android NDK 28.2.13676358.
+
+The native build linked `libftedroid.so` successfully. The runtime verifier reported ELF64/AArch64, 16 KB `PT_LOAD` alignment and the Android dependency set `libEGL.so, libandroid.so, libc.so, libdl.so, liblog.so, libm.so, libz.so`. The updated FTEQW Core was published as [oagin-engine-fteqw-50886566739](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50886566739): archive size 8,738,985 bytes; SHA-256 `d412fd2ed6152996fb64308b16fb08726d655e51c4343bd0fdf3835114c38b26`.
+
+The application version is bumped to OAgin 0.5.90 / versionCode 98. The package-only manifest now points to FTEQW #50886566739; all other engine run IDs are unchanged. The APK package workflow must pass Android JVM tests, all thirteen Core/runtime checks, APK native-library hashes and APK 16 KB ZIP alignment before it is considered releasable.
 
 ## Device acceptance
 
