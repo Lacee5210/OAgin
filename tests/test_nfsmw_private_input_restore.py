@@ -234,10 +234,6 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.D3D9_PATH],
                 text=True,
             ).strip()
-            d3d9_blob = subprocess.check_output(
-                ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.D3D9_PATH],
-                text=True,
-            ).strip()
             with patch.multiple(
                 restore,
                 EXPECTED_NFSMW_FILES={
@@ -263,7 +259,7 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
             self.assertEqual(4, marker["trackedGameTreeFileCount"])
             self.assertEqual(4, marker["restoredDirectFileCount"])
             self.assertEqual(hashlib.sha256(d3d9).hexdigest(), marker["d3d9DllSha256"])
-            self.assertEqual(restore.D3D9_GIT_BLOB if restore.D3D9_GIT_BLOB != d3d9_blob else d3d9_blob, marker["d3d9DllGitBlobSha"])
+            self.assertEqual(d3d9_blob, marker["d3d9DllGitBlobSha"])
             self.assertEqual(1, marker["soundBankCount"])
             self.assertEqual(["d3dx9_26.dll"], marker["missingBuildInputs"])
             self.assertFalse(marker["serverDllRequiredForSinglePlayer"])
@@ -312,6 +308,10 @@ class NfsmwPrivateRestoreTests(unittest.TestCase):
             })
             speed_blob = subprocess.check_output(
                 ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.SPEED_PATH],
+                text=True,
+            ).strip()
+            d3d9_blob = subprocess.check_output(
+                ["git", "-C", str(root / "repo"), "rev-parse", commit + ":" + restore.D3D9_PATH],
                 text=True,
             ).strip()
             with patch.multiple(
