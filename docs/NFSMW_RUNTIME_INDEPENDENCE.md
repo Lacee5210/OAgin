@@ -157,3 +157,8 @@ The test suite still includes the full retained-source archive SHA-256/size audi
 ## 2026-12-21 — single-player server-source fail-closed hardening
 
 The upstream CMake patch now replaces the server source list with an explicitly empty SERVER_GEN_SOURCES variable after the upstream glob. This means the Core cannot acquire server.dll-derived recompilation C sources from a stale runner cache and cannot set the NFS_SERVER_DLL compile definition. The build script's pre-CMake deletion of the private gen_server directory remains in place. LAN hosting stays disabled for the initial single-player target; it is not merely made optional.
+
+
+## 2026-12-21 — private input test fixture syntax correction
+
+The first isolated PC workflow after source/LFS hardening (#50766001541) restored the 17 required retained source archives and reached python3 -m compileall. It stopped because a test used an unmatched try block around a TemporaryDirectory fixture. The unnecessary wrapper is removed; TemporaryDirectory itself owns cleanup. No private game data was restored, no Ghidra analysis was run, and no native build started during this failed gate.
