@@ -13,6 +13,8 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
             source = pathlib.Path(temp)
             (source / "engine/gl").mkdir(parents=True)
             (source / "engine/common").mkdir(parents=True)
+            (source / "engine/client").mkdir(parents=True)
+            (source / "engine/sw").mkdir(parents=True)
 
             (source / "CMakeLists.txt").write_text(
                 "IF(OpenGL_FOUND)\n"
@@ -30,6 +32,50 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
                 "void GLVID_SetCaption(const const char *caption)\n",
                 encoding="utf-8",
             )
+            (source / "engine/client/r_2d.c").write_text(
+                "// console size manipulation callbacks\n"
+                "void R2D_Console_Resize(void)\n{\n"
+                "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (source / "engine/gl/gl_draw.c").write_text(
+                "void GL_Set2D(void)\n{\n"
+                "\textern cvar_t gl_screenangle;\n"
+                "\tfloat rad, ang;\n"
+                "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (source / "engine/gl/gl_rmain.c").write_text(
+                "extern cvar_t\tgl_screenangle;\n"
+                "void R_SetupGL(void)\n{\n"
+                "\t\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\n"
+                "}\n"
+                "if (gl_screenangle.value)\n\t\tGL_Set2D (false);\n",
+                encoding="utf-8",
+            )
+            (source / "engine/sw/sw_backend.c").write_text(
+                "void SWBE_Set2D(void)\n{\n"
+                "\textern cvar_t gl_screenangle;\n"
+                "\tfloat ang, rad, w, h;\n"
+                "\tang = (gl_screenangle.value>0?(gl_screenangle.value+45):(gl_screenangle.value-45))/90;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (source / "engine/sw/sw_rast.c").write_text(
+                "void SW_R_RenderView(void)\n{\n"
+                "\textern cvar_t gl_screenangle;\n"
+                "\textern cvar_t gl_mindist;\n"
+                "\tnewa[2] = r_refdef.viewangles[2] + gl_screenangle.value;\n"
+                "}\n"
+                "qboolean SW_SCR_UpdateScreen(void)\n{\n"
+                "\textern cvar_t gl_screenangle;\n"
+                "\tfloat w = vid.width, h = vid.height;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+
             (source / "engine/common/fs.c").write_text(
                 '\telse if (!Q_strcasecmp(cmd, "bind") || !Q_strcasecmp(cmd, "set") || '
                 '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
@@ -98,6 +144,13 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
             source = pathlib.Path(temp)
             (source / "engine/gl").mkdir(parents=True)
             (source / "engine/common").mkdir(parents=True)
+            (source / "engine/client").mkdir(parents=True)
+            (source / "engine/sw").mkdir(parents=True)
+            for relative in (
+                "engine/client/r_2d.c", "engine/gl/gl_draw.c", "engine/gl/gl_rmain.c",
+                "engine/sw/sw_backend.c", "engine/sw/sw_rast.c",
+            ):
+                (source / relative).write_text("/* unknown upstream source */\\n", encoding="utf-8")
             (source / "CMakeLists.txt").write_text("unrecognized cmake source\n", encoding="utf-8")
             (source / "engine/gl/gl_viddroid.c").write_text("", encoding="utf-8")
             (source / "engine/common/fs.c").write_text("", encoding="utf-8")
