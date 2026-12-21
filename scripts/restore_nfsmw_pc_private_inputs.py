@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Restore only the owner-supplied NFSMW PC build inputs from the private upload repository.
+"""Restore NFSMW PC build inputs from the actual private per-file v2 upload manifest.
 
-The multi-gigabyte game archive and all extracted commercial files stay on the
-self-hosted runner. This script never writes game data into the OAgin checkout,
-Git LFS, Actions artifacts, or public Releases.
+The upload contains ten large files as ordered Git chunks, while Speed.exe and
+SOUND/**/*.abk are ordinary tracked Git blobs. No ZIP archive is assumed.
+The PC builder still requires a separately supplied x86 d3dx9_26.dll reference;
+that input is optional for restore/Ghidra but is a hard pre-compilation gate.
 """
 from __future__ import annotations
 
@@ -18,32 +19,251 @@ import shutil
 import struct
 import subprocess
 import sys
-import zipfile
 
 REPOSITORY = "Lacee5210/Reverse_enginering"
-UPLOAD_ARCHIVE_PATH = "need-for-speed-most-wanted-black-edition.zip"
-UPLOAD_ARCHIVE_LENGTH = 2_440_785_637
-UPLOAD_ARCHIVE_SHA256 = "697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87"
-UPLOAD_CHUNK_SIZE = 45 * 1024 * 1024
+MANIFEST_PATH = "RE_UPLOAD_MANIFEST.txt"
+GAME_PREFIX = "need-for-speed-most-wanted-black-edition/"
+SOUND_PREFIX = GAME_PREFIX + "SOUND/"
+SPEED_PATH = GAME_PREFIX + "speed.exe"
+SPEED_GIT_BLOB = "6818660308b1a0da4174bc118e11f77f203407b3"
+SPEED_SIZE = 6_029_312
 SPEED_EXE_SHA256 = "80774c2e5d619b4f120b48d4462896fd504c263399d203a238769cffde1d253c"
-MAX_REQUIRED_MEMBER_BYTES = 512 * 1024 * 1024
+CHUNK_SIZE = 45 * 1024 * 1024
+MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024
+
+# Exact reviewed identity for the ten large NFSMW files in the current v2 manifest.
+EXPECTED_NFSMW_FILES: dict[str, tuple[int, str, int]] = {
+    GAME_PREFIX + "MOVIES/storyfmv_bus12_english_ntsc.vp6": (101_812_552, "f64e6bcaeed5c5a3e80c6e7c9b1961ba1f87ccbf4a1ef0c8b7b117404785d6b4", 3),
+    GAME_PREFIX + "MOVIES/storyfmv_cro06_coh06a_english_ntsc.vp6": (121_615_116, "3a9df19c7e9f5fc4f2c6382be0a4f6b6c8c0f1a9f0e2e4c47cf9cbf69a7fc83d", 3),
+    GAME_PREFIX + "MOVIES/storyfmv_her136_english_ntsc.vp6": (61_727_620, "f33e82f1e4db6bfbfbbd4b48155f5128e0d90df2e8a872b8edb50456f930a1d3", 2),
+    GAME_PREFIX + "MOVIES/storyfmv_raz08_english_ntsc.vp6": (85_207_528, "f26d9266e5bcf6a0aebc673e4ba76477a9d8b8b2c38cf2fdc94e8c0ce590f8a9", 2),
+    GAME_PREFIX + "MOVIES/storyfmv_roc02_english_ntsc.vp6": (56_605_804, "b24a38694eaf183488a1979da9bf63c51c07271ee2c18855d2d4907c27eaaa2d", 2),
+    GAME_PREFIX + "SOUND/PFData/MW_Music.mus": (533_877_888, "bb191d34c4c3ac3b5bd33a9e02049a08df13014e4fb5c8d7d07320abae1c5811", 12),
+    GAME_PREFIX + "SOUND/Speech/copspeech.big": (192_753_408, "15e44320183035e38dd7732afd1c6d62ed9a1b3ad466856f45d72b4c7fb1acb6", 5),
+    GAME_PREFIX + "SOUND/Streams/NISAudio.big": (184_221_440, "01c6839b59222cb8539ed696c42db541d1b49a5f3b14f8d5d6f26005249674ad", 4),
+    GAME_PREFIX + "TRACKS/L2RA/TrackMaps.bin": (63_560_768, "50102cb41245b41d48b0ca3d7c62286afbffa1482579166466f7f05002b7d4a9", 2),
+    GAME_PREFIX + "TRACKS/STREAML2RA.BUN": (532_663_556, "0fb369d58b681568897188752bc47df5d93a193317996af377f13c7df5ad806b", 12),
+}
+EXPECTED_TOTAL_BYTES = 1_934_045_680
+EXPECTED_TOTAL_PARTS = 47
 
 
 class RestoreError(RuntimeError):
-    pass
+    """Raised when a private input cannot be safely restored or verified."""
 
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
     return digest.hexdigest()
 
 
-def git_environment(token: str) -> dict[str, str]:
-    import base64
+def safe_relative_path(value: str) -> PurePosixPath:
+    if "\\" in value or "\x00" in value or ":" in value:
+        raise RestoreError("Unsafe path in private upload manifest: " + value)
+    path = PurePosixPath(value)
+    if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
+        raise RestoreError("Unsafe path in private upload manifest: " + value)
+    return path
 
+
+def decode_text_manifest_path(encoded: str, line_number: int) -> str:
+    try:
+        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
+        raise RestoreError("Invalid Base64/UTF-8 path in TXT manifest at line %d." % line_number) from exc
+    if not decoded or "\x00" in decoded:
+        raise RestoreError("Empty or invalid path in TXT manifest at line %d." % line_number)
+    return decoded
+
+
+def parse_text_upload_manifest(text: str) -> dict[str, object]:
+    headers: dict[str, str] = {}
+    files: list[dict[str, object]] = []
+    current: dict[str, object] | None = None
+    expected_part_count = 0
+    allowed_headers = {"FORMAT", "VERSION", "REPOSITORY", "SOURCE_FOLDER_B64", "CHUNK_SIZE_BYTES"}
+
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("|")
+        kind = fields[0]
+        if kind in allowed_headers:
+            if current is not None or len(fields) != 2 or kind in headers:
+                raise RestoreError("Malformed or duplicate TXT manifest header at line %d." % line_number)
+            headers[kind] = fields[1]
+        elif kind == "FILE":
+            if current is not None or len(fields) != 5:
+                raise RestoreError("Malformed/nested FILE record at line %d." % line_number)
+            try:
+                length, expected_part_count = int(fields[2], 10), int(fields[4], 10)
+            except ValueError as exc:
+                raise RestoreError("Invalid FILE length/part count at line %d." % line_number) from exc
+            if length <= 0 or expected_part_count <= 0 or len(fields[3]) != 64:
+                raise RestoreError("Invalid FILE identity at line %d." % line_number)
+            try:
+                int(fields[3], 16)
+            except ValueError as exc:
+                raise RestoreError("Invalid FILE SHA-256 at line %d." % line_number) from exc
+            current = {
+                "Path": decode_text_manifest_path(fields[1], line_number),
+                "Length": length,
+                "Sha256": fields[3].lower(),
+                "Parts": [],
+            }
+        elif kind == "PART":
+            if current is None or len(fields) != 3:
+                raise RestoreError("PART record appears outside FILE at line %d." % line_number)
+            try:
+                size = int(fields[2], 10)
+            except ValueError as exc:
+                raise RestoreError("Invalid PART length at line %d." % line_number) from exc
+            if size <= 0:
+                raise RestoreError("Non-positive PART length at line %d." % line_number)
+            current["Parts"].append({
+                "Path": decode_text_manifest_path(fields[1], line_number),
+                "Length": size,
+            })
+        elif kind == "END_FILE":
+            if current is None or len(fields) != 1:
+                raise RestoreError("Unexpected END_FILE at line %d." % line_number)
+            if len(current["Parts"]) != expected_part_count:
+                raise RestoreError("PART records differ from FILE declaration at line %d." % line_number)
+            files.append(current)
+            current = None
+            expected_part_count = 0
+        else:
+            raise RestoreError("Unsupported manifest record %r at line %d." % (kind, line_number))
+
+    if current is not None:
+        raise RestoreError("TXT manifest ended before END_FILE.")
+    required = ("FORMAT", "VERSION", "REPOSITORY", "CHUNK_SIZE_BYTES")
+    missing = [key for key in required if key not in headers]
+    if missing:
+        raise RestoreError("TXT manifest is missing headers: " + ", ".join(missing))
+    if headers["FORMAT"] != "ReverseEngineeringChunkUpload" or headers["VERSION"] != "2":
+        raise RestoreError("Unsupported private TXT manifest format/version.")
+    if headers["REPOSITORY"] != REPOSITORY:
+        raise RestoreError("TXT manifest repository identity does not match.")
+    try:
+        chunk_size = int(headers["CHUNK_SIZE_BYTES"], 10)
+    except ValueError as exc:
+        raise RestoreError("Invalid CHUNK_SIZE_BYTES in TXT manifest.") from exc
+    if chunk_size != CHUNK_SIZE:
+        raise RestoreError("TXT manifest chunk size differs from the uploader's 45 MiB format.")
+    if "SOURCE_FOLDER_B64" in headers:
+        safe_relative_path(decode_text_manifest_path(headers["SOURCE_FOLDER_B64"], 0))
+    if not files:
+        raise RestoreError("TXT manifest contains no FILE records.")
+    return {
+        "Format": "ReverseEngineeringChunkUpload",
+        "FormatVersion": 1,
+        "Repository": headers["REPOSITORY"],
+        "ChunkSizeBytes": chunk_size,
+        "Files": files,
+    }
+
+
+def load_upload_manifest_from_git(repo_cache: Path, commit: str, env: dict[str, str]) -> tuple[dict[str, object], str]:
+    text_ref = commit + ":" + MANIFEST_PATH
+    try:
+        blob_sha = run_git(repo_cache, ["rev-parse", text_ref], env).lower()
+        raw = subprocess.check_output(
+            ["git", "-C", str(repo_cache), "show", text_ref],
+            stderr=subprocess.PIPE,
+            env=env,
+        )
+        return parse_text_upload_manifest(raw.decode("utf-8-sig")), blob_sha
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as exc:
+        raise RestoreError("Could not read the v2 TXT upload manifest from the private repository.") from exc
+
+
+def validate_file_record(item: object) -> tuple[str, int, str, list[tuple[str, int]]]:
+    if not isinstance(item, dict):
+        raise RestoreError("Malformed manifest FILE record.")
+    path, length, digest, parts = item.get("Path"), item.get("Length"), item.get("Sha256"), item.get("Parts")
+    if not isinstance(path, str):
+        raise RestoreError("FILE path is missing or invalid.")
+    safe_relative_path(path)
+    if not isinstance(length, int) or isinstance(length, bool) or length <= 0 or length > MAX_FILE_SIZE:
+        raise RestoreError("FILE length is outside the permitted size range: " + path)
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise RestoreError("FILE SHA-256 is missing: " + path)
+    try:
+        int(digest, 16)
+    except ValueError as exc:
+        raise RestoreError("FILE SHA-256 is malformed: " + path) from exc
+    if not isinstance(parts, list) or not parts:
+        raise RestoreError("FILE has no PART records: " + path)
+
+    checked: list[tuple[str, int]] = []
+    total = 0
+    for index, part in enumerate(parts, start=1):
+        if not isinstance(part, dict):
+            raise RestoreError("Malformed PART in FILE: " + path)
+        part_path, part_length = part.get("Path"), part.get("Length")
+        if not isinstance(part_path, str) or not isinstance(part_length, int) or isinstance(part_length, bool):
+            raise RestoreError("Malformed PART path/length in FILE: " + path)
+        rel = safe_relative_path(part_path)
+        if len(rel.parts) != 4 or rel.parts[0] != "RE_UPLOAD_PARTS" or rel.parts[2] != digest.lower():
+            raise RestoreError("PART path is outside the expected upload layout: " + part_path)
+        if rel.name != "part-%06d.bin" % index:
+            raise RestoreError("PART ordering differs from the declared file: " + part_path)
+        expected = min(CHUNK_SIZE, length - total)
+        if part_length != expected:
+            raise RestoreError("PART %d has an unexpected length for %s." % (index, path))
+        total += part_length
+        checked.append((part_path, part_length))
+    if total != length:
+        raise RestoreError("PART lengths do not reconstruct FILE length: " + path)
+    return path, length, digest.lower(), checked
+
+
+def validate_nfsmw_manifest(manifest: object) -> list[tuple[str, int, str, list[tuple[str, int]]]]:
+    if not isinstance(manifest, dict) or manifest.get("Format") != "ReverseEngineeringChunkUpload":
+        raise RestoreError("Unsupported private upload manifest object.")
+    if manifest.get("FormatVersion") != 1 or manifest.get("Repository") != REPOSITORY:
+        raise RestoreError("Manifest repository or version does not match.")
+    if manifest.get("ChunkSizeBytes") != CHUNK_SIZE:
+        raise RestoreError("Manifest chunk size differs from the uploader's 45 MiB format.")
+    files = manifest.get("Files")
+    if not isinstance(files, list):
+        raise RestoreError("Manifest FILE list is missing.")
+
+    by_path: dict[str, object] = {}
+    for item in files:
+        if isinstance(item, dict) and isinstance(item.get("Path"), str) and item["Path"].startswith(GAME_PREFIX):
+            if item["Path"] in by_path:
+                raise RestoreError("Duplicate NFSMW FILE record: " + item["Path"])
+            by_path[item["Path"]] = item
+    if set(by_path) != set(EXPECTED_NFSMW_FILES):
+        missing = sorted(set(EXPECTED_NFSMW_FILES) - set(by_path))
+        extra = sorted(set(by_path) - set(EXPECTED_NFSMW_FILES))
+        raise RestoreError(
+            "NFSMW manifest inventory mismatch. Missing: %s; unexpected: %s."
+            % (", ".join(missing) or "<none>", ", ".join(extra) or "<none>")
+        )
+
+    validated = []
+    total_bytes = total_parts = 0
+    for path in sorted(EXPECTED_NFSMW_FILES):
+        expected_length, expected_sha, expected_parts = EXPECTED_NFSMW_FILES[path]
+        entry_path, length, digest, parts = validate_file_record(by_path[path])
+        if (length, digest, len(parts)) != (expected_length, expected_sha, expected_parts):
+            raise RestoreError("NFSMW file size/SHA-256/chunk-count differs from reviewed upload: " + path)
+        validated.append((entry_path, length, digest, parts))
+        total_bytes += length
+        total_parts += len(parts)
+    if total_bytes != EXPECTED_TOTAL_BYTES or total_parts != EXPECTED_TOTAL_PARTS:
+        raise RestoreError("NFSMW manifest total size/chunk count differs from the reviewed upload.")
+    return validated
+
+
+def git_environment(token: str) -> dict[str, str]:
     encoded = base64.b64encode(("x-access-token:" + token).encode("utf-8")).decode("ascii")
     env = os.environ.copy()
     env.update({
@@ -55,462 +275,283 @@ def git_environment(token: str) -> dict[str, str]:
     return env
 
 
-def run_git(repo_cache: Path, args: list[str], env: dict[str, str], *, capture: bool = True) -> str:
+def run_git(repo_cache: Path, args: list[str], env: dict[str, str]) -> str:
     try:
         result = subprocess.run(
             ["git", "-C", str(repo_cache), *args],
             check=True,
-            stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             env=env,
         )
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise RestoreError("Git access to the private Reverse_enginering repository failed; "
-                           "check the private-repository read token and runner network access.") from exc
-    return result.stdout.strip() if capture else ""
+        raise RestoreError("Git access to the private Reverse_enginering repository failed.") from exc
+    return result.stdout.strip()
 
 
-def decode_text_manifest_path(encoded: str, line_number: int) -> str:
+def stream_git_object(repo_cache: Path, commit: str, repo_path: str, destination: Path,
+                      expected_length: int, env: dict[str, str],
+                      expected_sha256: str | None = None) -> str:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".partial")
+    temporary.unlink(missing_ok=True)
+    digest = hashlib.sha256()
+    written = 0
     try:
-        decoded = base64.b64decode(encoded, validate=True).decode("utf-8")
-    except (binascii.Error, UnicodeDecodeError, ValueError) as exc:
-        raise RestoreError("Invalid Base64/UTF-8 path in text upload manifest at line %d." % line_number) from exc
-    if not decoded or "\x00" in decoded:
-        raise RestoreError("Empty or invalid path in text upload manifest at line %d." % line_number)
-    return decoded
-
-
-def parse_text_upload_manifest(text: str) -> dict[str, object]:
-    headers: dict[str, str] = {}
-    files: list[dict[str, object]] = []
-    current: dict[str, object] | None = None
-    expected_part_count = 0
-
-    allowed_headers = {"FORMAT", "VERSION", "REPOSITORY", "SOURCE_FOLDER_B64", "CHUNK_SIZE_BYTES"}
-    for line_number, raw_line in enumerate(text.splitlines(), start=1):
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
-            continue
-        fields = line.split("|")
-        record = fields[0]
-
-        if record in allowed_headers:
-            if current is not None or len(fields) != 2 or record in headers:
-                raise RestoreError("Malformed or duplicate text manifest header at line %d." % line_number)
-            headers[record] = fields[1]
-        elif record == "FILE":
-            if current is not None or len(fields) != 5:
-                raise RestoreError("Malformed/nested FILE record in text manifest at line %d." % line_number)
-            try:
-                file_length = int(fields[2], 10)
-                expected_part_count = int(fields[4], 10)
-            except ValueError as exc:
-                raise RestoreError("Invalid file length or part count in text manifest at line %d." % line_number) from exc
-            if file_length <= 0 or expected_part_count <= 0:
-                raise RestoreError("Non-positive file length or part count in text manifest at line %d." % line_number)
-            current = {
-                "Path": decode_text_manifest_path(fields[1], line_number),
-                "Length": file_length,
-                "Sha256": fields[3].lower(),
-                "Parts": [],
-            }
-        elif record == "PART":
-            if current is None or len(fields) != 3:
-                raise RestoreError("PART record appears outside a FILE record at line %d." % line_number)
-            try:
-                part_length = int(fields[2], 10)
-            except ValueError as exc:
-                raise RestoreError("Invalid part length in text manifest at line %d." % line_number) from exc
-            if part_length <= 0:
-                raise RestoreError("Non-positive part length in text manifest at line %d." % line_number)
-            parts = current["Parts"]
-            assert isinstance(parts, list)
-            parts.append({
-                "Path": decode_text_manifest_path(fields[1], line_number),
-                "Length": part_length,
-            })
-        elif record == "END_FILE":
-            if current is None or len(fields) != 1:
-                raise RestoreError("Unexpected END_FILE record in text manifest at line %d." % line_number)
-            parts = current["Parts"]
-            assert isinstance(parts, list)
-            if len(parts) != expected_part_count:
-                raise RestoreError("Text manifest part count does not match FILE declaration at line %d." % line_number)
-            files.append(current)
-            current = None
-            expected_part_count = 0
-        else:
-            raise RestoreError("Unsupported text upload manifest record %r at line %d." % (record, line_number))
-
-    if current is not None:
-        raise RestoreError("Text upload manifest ended before END_FILE.")
-    required = ("FORMAT", "VERSION", "REPOSITORY", "CHUNK_SIZE_BYTES")
-    missing = [key for key in required if key not in headers]
-    if missing:
-        raise RestoreError("Text upload manifest is missing headers: " + ", ".join(missing))
-    if headers["FORMAT"] != "ReverseEngineeringChunkUpload" or headers["VERSION"] != "2":
-        raise RestoreError("Unsupported text upload manifest format/version.")
-    if headers["REPOSITORY"] != REPOSITORY:
-        raise RestoreError("Text upload manifest repository identity does not match.")
-    try:
-        chunk_size = int(headers["CHUNK_SIZE_BYTES"], 10)
-    except ValueError as exc:
-        raise RestoreError("Invalid CHUNK_SIZE_BYTES in text upload manifest.") from exc
-    if chunk_size != UPLOAD_CHUNK_SIZE:
-        raise RestoreError("Text upload chunk size differs from the reviewed upload layout.")
-    if "SOURCE_FOLDER_B64" in headers:
-        source_folder = decode_text_manifest_path(headers["SOURCE_FOLDER_B64"], 0)
-        source_parts = PurePosixPath(source_folder)
-        if source_parts.is_absolute() or ".." in source_parts.parts:
-            raise RestoreError("Unsafe SOURCE_FOLDER_B64 in text upload manifest.")
-    if not files:
-        raise RestoreError("Text upload manifest contains no FILE records.")
-
-    # Normalize TXT v2 into the already-reviewed internal schema so all existing
-    # archive size, SHA-256, chunk ordering and safe-path checks remain shared.
-    return {
-        "Format": "ReverseEngineeringChunkUpload",
-        "FormatVersion": 1,
-        "Repository": headers["REPOSITORY"],
-        "ChunkSizeBytes": chunk_size,
-        "Files": files,
-    }
-
-
-def load_upload_manifest_from_git(repo_cache: Path, commit: str, env: dict[str, str]) -> object:
-    text_ref = commit + ":RE_UPLOAD_MANIFEST.txt"
-    probe = subprocess.run(
-        ["git", "-C", str(repo_cache), "cat-file", "-e", text_ref],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        env=env,
-        check=False,
-    )
-    if probe.returncode == 0:
-        return parse_text_upload_manifest(run_git(repo_cache, ["show", text_ref], env))
-
-    json_ref = commit + ":RE_UPLOAD_MANIFEST.json"
-    try:
-        raw = subprocess.check_output(
-            ["git", "-C", str(repo_cache), "show", json_ref],
-            stderr=subprocess.DEVNULL,
-            env=env,
+        process = subprocess.Popen(
+            ["git", "-C", str(repo_cache), "cat-file", "blob", commit + ":" + repo_path],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
         )
-        return json.loads(raw.decode("utf-8-sig"))
-    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RestoreError("Could not read the primary text or fallback JSON upload manifest from the private repository.") from exc
-
-
-def validate_upload_manifest(manifest: object) -> tuple[str, int, str, list[tuple[str, int]]]:
-    if not isinstance(manifest, dict):
-        raise RestoreError("Private upload manifest is not a JSON object.")
-    if manifest.get("Format") != "ReverseEngineeringChunkUpload" or manifest.get("FormatVersion") != 1:
-        raise RestoreError("Unsupported private upload manifest format.")
-    if manifest.get("Repository") != REPOSITORY:
-        raise RestoreError("Private upload manifest repository identity does not match.")
-    if manifest.get("ChunkSizeBytes") != UPLOAD_CHUNK_SIZE:
-        raise RestoreError("Private upload chunk size differs from the reviewed upload layout.")
-
-    files = manifest.get("Files")
-    if not isinstance(files, list):
-        raise RestoreError("Private upload manifest has no file list.")
-    candidates = [item for item in files if isinstance(item, dict)
-                  and item.get("Path") == UPLOAD_ARCHIVE_PATH]
-    if len(candidates) != 1:
-        available = [str(entry.get("Path")) for entry in files if isinstance(entry, dict) and isinstance(entry.get("Path"), str)]
-        listed = ", ".join(available[:12]) if available else "<none>"
-        raise RestoreError(
-            "The expected NFSMW Black Edition PC archive is not present exactly once in the private upload manifest. "
-            "Currently listed files: " + listed + ". Upload the verified need-for-speed-most-wanted-black-edition.zip first."
-        )
-    item = candidates[0]
-    length = item.get("Length")
-    digest = item.get("Sha256")
-    parts = item.get("Parts")
-    if length != UPLOAD_ARCHIVE_LENGTH or digest != UPLOAD_ARCHIVE_SHA256:
-        raise RestoreError("The private upload archive size/SHA-256 differs from the reviewed Black Edition image.")
-    if not isinstance(parts, list) or not parts:
-        raise RestoreError("The private upload archive has no chunks.")
-
-    checked: list[tuple[str, int]] = []
-    total = 0
-    for index, part in enumerate(parts, start=1):
-        if not isinstance(part, dict):
-            raise RestoreError("Malformed private upload chunk record.")
-        path = part.get("Path")
-        size = part.get("Length")
-        if not isinstance(path, str) or not isinstance(size, int) or isinstance(size, bool) or size <= 0:
-            raise RestoreError("Malformed private upload chunk path or length.")
-        rel = PurePosixPath(path)
-        if rel.is_absolute() or ".." in rel.parts or rel.parts[:1] != ("RE_UPLOAD_PARTS",):
-            raise RestoreError("Unsafe path in private upload manifest.")
-        expected_name = "part-%06d.bin" % index
-        if rel.name != expected_name:
-            raise RestoreError("Private upload chunks are not in the expected ordered sequence.")
-        expected_size = min(UPLOAD_CHUNK_SIZE, UPLOAD_ARCHIVE_LENGTH - total)
-        if size != expected_size:
-            raise RestoreError("A private upload chunk has an unexpected size.")
-        total += size
-        checked.append((path, size))
-    if total != length:
-        raise RestoreError("Private upload chunk lengths do not reconstruct the declared archive size.")
-    return UPLOAD_ARCHIVE_PATH, length, digest, checked
-
-
-def restore_archive_from_git(repo_cache: Path, archive_path: Path, token: str) -> str:
-    repo_cache.parent.mkdir(parents=True, exist_ok=True)
-    env = git_environment(token)
-    remote_url = "https://github.com/" + REPOSITORY + ".git"
-
-    if repo_cache.exists():
-        if not (repo_cache / ".git").is_dir():
-            raise RestoreError("The private source cache exists but is not a Git repository; refusing to overwrite it.")
-        configured = run_git(repo_cache, ["remote", "get-url", "origin"], env)
-        if configured.rstrip("/") != remote_url.rstrip("/"):
-            raise RestoreError("The existing private source cache points to a different repository.")
-    else:
+    except OSError as exc:
+        raise RestoreError("Could not start Git object streaming for " + repo_path) from exc
+    try:
+        assert process.stdout is not None
+        with temporary.open("xb") as target:
+            for block in iter(lambda: process.stdout.read(1024 * 1024), b""):
+                written += len(block)
+                if written > expected_length:
+                    raise RestoreError("Git object exceeds its expected length: " + repo_path)
+                digest.update(block)
+                target.write(block)
+        process.stdout.close()
+        if process.wait() != 0:
+            raise RestoreError("Git object is missing from the pinned source commit: " + repo_path)
+        actual_sha = digest.hexdigest()
+        if written != expected_length:
+            raise RestoreError("Git object length differs from its expected value: " + repo_path)
+        if expected_sha256 and actual_sha != expected_sha256:
+            raise RestoreError("Git object SHA-256 differs from its expected value: " + repo_path)
+        os.replace(temporary, destination)
+        return actual_sha
+    except Exception:
         try:
-            subprocess.run(
-                ["git", "clone", "--filter=blob:none", "--no-checkout", "--depth=1",
-                 "--single-branch", "--branch", "main", remote_url, str(repo_cache)],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
-            )
-        except (OSError, subprocess.CalledProcessError) as exc:
-            raise RestoreError("Could not clone the private Reverse_enginering repository; "
-                               "check that the configured token has Contents: read access.") from exc
+            process.kill()
+        except OSError:
+            pass
+        temporary.unlink(missing_ok=True)
+        raise
 
-    run_git(repo_cache, ["fetch", "--filter=blob:none", "--depth=1", "origin", "main"], env,
-            capture=False)
-    commit = run_git(repo_cache, ["rev-parse", "FETCH_HEAD"], env)
-    manifest = load_upload_manifest_from_git(repo_cache, commit, env)
 
-    _, expected_length, expected_sha, chunks = validate_upload_manifest(manifest)
-    archive_path.parent.mkdir(parents=True, exist_ok=True)
-    # The partial Git clone holds all 45 MiB chunk blobs while the reconstructed ZIP
-    # is written. Fail before downloading anything if both copies cannot fit safely.
-    minimum_free = expected_length * 2 + 1024 * 1024 * 1024
-    free_bytes = shutil.disk_usage(archive_path.parent).free
-    if free_bytes < minimum_free:
-        raise RestoreError(
-            "Insufficient free space on the private runner for the chunk store and reconstructed ZIP "
-            "(need at least %d bytes, have %d)." % (minimum_free, free_bytes)
-        )
-    temporary = archive_path.with_name(archive_path.name + ".partial")
+def restore_manifest_file(repo_cache: Path, commit: str,
+                          entry: tuple[str, int, str, list[tuple[str, int]]],
+                          input_root: Path, env: dict[str, str]) -> dict[str, object]:
+    repo_path, expected_length, expected_sha, chunks = entry
+    relative = PurePosixPath(repo_path).relative_to(GAME_PREFIX.rstrip("/"))
+    destination = input_root.joinpath(*relative.parts)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".partial")
     temporary.unlink(missing_ok=True)
     digest = hashlib.sha256()
     written = 0
     try:
         with temporary.open("xb") as target:
-            for part_path, expected_part_size in chunks:
-                object_spec = commit + ":" + part_path
-                try:
-                    process = subprocess.Popen(
-                        ["git", "-C", str(repo_cache), "cat-file", "blob", object_spec],
-                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
-                    )
-                except OSError as exc:
-                    raise RestoreError("Could not start Git object streaming for the private upload.") from exc
-                part_written = 0
+            for index, (chunk_path, expected_chunk_size) in enumerate(chunks, start=1):
+                process = subprocess.Popen(
+                    ["git", "-C", str(repo_cache), "cat-file", "blob", commit + ":" + chunk_path],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+                )
                 assert process.stdout is not None
-                for chunk in iter(lambda: process.stdout.read(1024 * 1024), b""):
-                    target.write(chunk)
-                    digest.update(chunk)
-                    part_written += len(chunk)
-                    written += len(chunk)
+                chunk_written = 0
+                for block in iter(lambda: process.stdout.read(1024 * 1024), b""):
+                    chunk_written += len(block)
+                    written += len(block)
+                    if chunk_written > expected_chunk_size or written > expected_length:
+                        raise RestoreError("Manifest chunk stream exceeds its declared length: " + repo_path)
+                    digest.update(block)
+                    target.write(block)
                 process.stdout.close()
                 if process.wait() != 0:
-                    raise RestoreError("A private upload chunk could not be streamed from Git.")
-                if part_written != expected_part_size:
-                    raise RestoreError("A private upload chunk failed its declared-length check.")
-        if written != expected_length or digest.hexdigest() != expected_sha:
-            raise RestoreError("The reconstructed Black Edition ZIP failed its size/SHA-256 verification.")
-        os.replace(temporary, archive_path)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
-    return commit
-
-
-def safe_zip_parts(name: str) -> tuple[str, ...] | None:
-    normalized = name.replace("\\", "/")
-    path = PurePosixPath(normalized)
-    if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
-        return None
-    if any(":" in part or "\x00" in part for part in path.parts):
-        return None
-    return path.parts
-
-
-def is_pe32_x86(prefix: bytes) -> bool:
-    if len(prefix) < 0x40 or prefix[:2] != b"MZ":
-        return False
-    pe_offset = struct.unpack_from("<I", prefix, 0x3C)[0]
-    if pe_offset + 26 > len(prefix) or prefix[pe_offset:pe_offset + 4] != b"PE\x00\x00":
-        return False
-    machine = struct.unpack_from("<H", prefix, pe_offset + 4)[0]
-    optional_magic = struct.unpack_from("<H", prefix, pe_offset + 24)[0]
-    return machine == 0x014C and optional_magic == 0x010B
-
-
-def hash_zip_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
-    digest = hashlib.sha256()
-    with archive.open(info, "r") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def common_prefix_score(left: tuple[str, ...], right: tuple[str, ...]) -> int:
-    score = 0
-    for a, b in zip(left[:-1], right[:-1]):
-        if a.casefold() != b.casefold():
-            break
-        score += 1
-    return score
-
-
-def extract_zip_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, destination: Path) -> str:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".partial")
-    temporary.unlink(missing_ok=True)
-    digest = hashlib.sha256()
-    count = 0
-    try:
-        with archive.open(info, "r") as source, temporary.open("xb") as target:
-            for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                count += len(chunk)
-                if count > MAX_REQUIRED_MEMBER_BYTES:
-                    raise RestoreError("A required PC build input exceeds the safe extraction limit.")
-                target.write(chunk)
-                digest.update(chunk)
-        if count != info.file_size:
-            raise RestoreError("A required PC build input failed its ZIP length check.")
+                    raise RestoreError("Missing Git chunk for " + repo_path + ": " + chunk_path)
+                if chunk_written != expected_chunk_size:
+                    raise RestoreError("Git chunk length differs from the manifest: " + chunk_path)
+        actual_sha = digest.hexdigest()
+        if written != expected_length or actual_sha != expected_sha:
+            raise RestoreError("Reconstructed NFSMW file failed length/SHA-256 verification: " + repo_path)
         os.replace(temporary, destination)
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
-    return digest.hexdigest()
+    return {"repositoryPath": repo_path, "path": relative.as_posix(),
+            "sizeBytes": written, "sha256": actual_sha, "chunkCount": len(chunks)}
 
 
-def prepare_input_directory(input_root: Path) -> Path:
+def list_sound_bank_blobs(repo_cache: Path, commit: str, env: dict[str, str]) -> list[tuple[str, str, int]]:
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(repo_cache), "ls-tree", "-r", "-z", commit, "--", SOUND_PREFIX],
+            stderr=subprocess.PIPE, env=env,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RestoreError("Could not list the uploaded NFSMW SOUND files from the pinned Git tree.") from exc
+
+    result = []
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        try:
+            metadata, raw_path = record.split(b"\t", 1)
+            mode, kind, object_sha = metadata.decode("ascii").split(" ", 2)
+            repo_path = raw_path.decode("utf-8")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise RestoreError("Malformed Git tree entry under NFSMW SOUND/.") from exc
+        if not repo_path.casefold().endswith(".abk"):
+            continue
+        rel = safe_relative_path(repo_path)
+        if not repo_path.startswith(SOUND_PREFIX) or kind != "blob" or mode not in ("100644", "100755"):
+            raise RestoreError("AEMS sound-bank entry is not a regular Git file: " + repo_path)
+        if len(object_sha) != 40:
+            raise RestoreError("Malformed Git blob identity for sound bank: " + repo_path)
+        size_text = run_git(repo_cache, ["cat-file", "-s", commit + ":" + repo_path], env)
+        try:
+            size = int(size_text, 10)
+        except ValueError as exc:
+            raise RestoreError("Invalid sound-bank Git object size: " + repo_path) from exc
+        if size <= 0 or size > MAX_FILE_SIZE:
+            raise RestoreError("Sound-bank length is outside the permitted range: " + repo_path)
+        result.append((repo_path, object_sha, size))
+    result.sort(key=lambda item: item[0].casefold())
+    if not result:
+        raise RestoreError("The private Git tree contains no SOUND/**/*.abk files.")
+    return result
+
+
+def is_pe32_x86_dll(prefix: bytes) -> bool:
+    if len(prefix) < 0x40 or prefix[:2] != b"MZ":
+        return False
+    offset = struct.unpack_from("<I", prefix, 0x3C)[0]
+    if offset + 26 > len(prefix) or prefix[offset:offset + 4] != b"PE\x00\x00":
+        return False
+    machine = struct.unpack_from("<H", prefix, offset + 4)[0]
+    magic = struct.unpack_from("<H", prefix, offset + 24)[0]
+    characteristics = struct.unpack_from("<H", prefix, offset + 22)[0]
+    return machine == 0x014C and magic == 0x010B and bool(characteristics & 0x2000)
+
+
+def clone_repository(repo_cache: Path, token: str) -> tuple[str, dict[str, str]]:
+    repo_cache.parent.mkdir(parents=True, exist_ok=True)
+    env = git_environment(token)
+    remote_url = "https://github.com/" + REPOSITORY + ".git"
+    if repo_cache.exists():
+        if not (repo_cache / ".git").is_dir():
+            raise RestoreError("Private source cache exists but is not a Git repository; refusing overwrite.")
+        if run_git(repo_cache, ["remote", "get-url", "origin"], env).rstrip("/") != remote_url.rstrip("/"):
+            raise RestoreError("Existing private source cache points to a different repository.")
+    else:
+        try:
+            subprocess.run(
+                ["git", "clone", "--filter=blob:none", "--no-checkout", "--depth=1",
+                 "--single-branch", "--branch", "main", remote_url, str(repo_cache)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise RestoreError("Could not clone the private Reverse_enginering repository; check Contents: read access.") from exc
+    run_git(repo_cache, ["fetch", "--filter=blob:none", "--depth=1", "origin", "main"], env)
+    return run_git(repo_cache, ["rev-parse", "FETCH_HEAD"], env), env
+
+
+def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, object],
+                        input_root: Path, env: dict[str, str], manifest_blob_sha: str,
+                        d3dx_path: Path | None = None) -> dict[str, object]:
+    chunk_entries = validate_nfsmw_manifest(manifest)
     input_root.parent.mkdir(parents=True, exist_ok=True)
+    sound_banks = list_sound_bank_blobs(repo_cache, commit, env)
+    total_expected = sum(entry[1] for entry in chunk_entries) + SPEED_SIZE + sum(item[2] for item in sound_banks)
+    if d3dx_path and d3dx_path.is_file():
+        total_expected += d3dx_path.stat().st_size
+    required_space = total_expected * 2 + 1024 * 1024 * 1024
+    free = shutil.disk_usage(input_root.parent).free
+    if free < required_space:
+        raise RestoreError("Insufficient private runner space: need %d bytes, have %d." % (required_space, free))
+
+    if input_root.exists():
+        marker = input_root / ".oagin-private-inputs.json"
+        if not marker.is_file():
+            raise RestoreError("Private NFSMW input directory contains unowned files; refusing overwrite.")
+        try:
+            previous = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise RestoreError("Existing NFSMW ownership marker is unreadable.") from exc
+        if not isinstance(previous, dict) or previous.get("sourceRepository") != REPOSITORY:
+            raise RestoreError("Existing NFSMW input directory belongs to a different repository.")
+
     staging = input_root.with_name(input_root.name + ".oagin-staging")
     if staging.exists():
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
-    return staging
-
-
-def extract_game_inputs(archive_path: Path, input_root: Path, archive_commit: str) -> dict[str, object]:
-    if not archive_path.is_file() or archive_path.stat().st_size != UPLOAD_ARCHIVE_LENGTH:
-        raise RestoreError("The verified private Black Edition ZIP is not available on the runner.")
-    if sha256_file(archive_path) != UPLOAD_ARCHIVE_SHA256:
-        raise RestoreError("The private Black Edition ZIP changed after reconstruction.")
-
-    staging = prepare_input_directory(input_root)
     try:
-        with zipfile.ZipFile(archive_path, "r") as archive:
-            infos = [info for info in archive.infolist() if not info.is_dir()]
-            safe_infos: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
-            for info in infos:
-                parts = safe_zip_parts(info.filename)
-                if parts is None:
-                    # Reject traversal entries outright rather than ignoring a suspicious archive member.
-                    raise RestoreError("The private game ZIP contains an unsafe archive path.")
-                mode = (info.external_attr >> 16) & 0xFFFF
-                if (mode & 0o170000) == 0o120000:
-                    raise RestoreError("The private game ZIP contains an unexpected symbolic link.")
-                safe_infos.append((info, parts))
+        restored_chunked = []
+        for index, entry in enumerate(chunk_entries, start=1):
+            restored_chunked.append(restore_manifest_file(repo_cache, commit, entry, staging, env))
+            print("Restored NFSMW manifest file %d/%d." % (index, len(chunk_entries)), flush=True)
 
-            speed_matches: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
-            d3dx_candidates: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
-            abk_candidates: list[tuple[zipfile.ZipInfo, tuple[str, ...]]] = []
-            for info, parts in safe_infos:
-                if info.file_size > MAX_REQUIRED_MEMBER_BYTES:
-                    continue
-                basename = parts[-1].casefold()
-                if basename == "speed.exe":
-                    if hash_zip_member(archive, info) == SPEED_EXE_SHA256:
-                        speed_matches.append((info, parts))
-                elif basename == "d3dx9_26.dll":
-                    with archive.open(info, "r") as stream:
-                        if is_pe32_x86(stream.read(4096)):
-                            d3dx_candidates.append((info, parts))
-                elif basename.endswith(".abk") and any(part.casefold() == "sound" for part in parts[:-1]):
-                    abk_candidates.append((info, parts))
+        speed_blob = run_git(repo_cache, ["rev-parse", commit + ":" + SPEED_PATH], env).lower()
+        if speed_blob != SPEED_GIT_BLOB:
+            raise RestoreError("Tracked NFSMW speed.exe Git blob identity changed: " + speed_blob)
+        speed_size = int(run_git(repo_cache, ["cat-file", "-s", commit + ":" + SPEED_PATH], env))
+        if speed_size != SPEED_SIZE:
+            raise RestoreError("Tracked NFSMW speed.exe size differs from the reviewed file tree.")
+        speed_sha = stream_git_object(
+            repo_cache, commit, SPEED_PATH, staging / "speed.exe", SPEED_SIZE, env, SPEED_EXE_SHA256
+        )
 
-            if not speed_matches:
-                raise RestoreError("The ZIP does not contain the supported PC Speed.exe build.")
-            if not d3dx_candidates:
-                raise RestoreError("The ZIP does not contain a valid x86 d3dx9_26.dll. d3d9.dll is not a substitute.")
-            if not abk_candidates:
-                raise RestoreError("The ZIP does not contain EA AEMS .abk sound banks under SOUND/.")
+        abk_rows = []
+        for index, (repo_path, blob_sha, size) in enumerate(sound_banks, start=1):
+            relative = PurePosixPath(repo_path).relative_to(SOUND_PREFIX.rstrip("/"))
+            destination = staging / "SOUND" / Path(*relative.parts)
+            actual_sha = stream_git_object(repo_cache, commit, repo_path, destination, size, env)
+            if run_git(repo_cache, ["rev-parse", commit + ":" + repo_path], env).lower() != blob_sha:
+                raise RestoreError("Sound-bank Git object identity changed: " + repo_path)
+            abk_rows.append((relative.as_posix(), actual_sha))
+            if index % 40 == 0 or index == len(sound_banks):
+                print("Restored %d/%d NFSMW AEMS sound banks." % (index, len(sound_banks)), flush=True)
 
-            speed_info, speed_parts = sorted(speed_matches, key=lambda x: x[1])[0]
-            d3dx_info, d3dx_parts = sorted(
-                d3dx_candidates, key=lambda x: (-common_prefix_score(speed_parts, x[1]), x[1])
-            )[0]
+        d3dx_sha = None
+        if d3dx_path is not None:
+            source = d3dx_path.resolve()
+            if not source.is_file():
+                raise RestoreError("Configured d3dx9_26.dll path does not exist: " + str(source))
+            with source.open("rb") as stream:
+                prefix = stream.read(4096)
+            if not is_pe32_x86_dll(prefix):
+                raise RestoreError("The optional d3dx9_26.dll must be an x86 PE32 DLL; d3d9.dll is not a substitute.")
+            if source != (staging / "d3dx9_26.dll").resolve():
+                shutil.copyfile(source, staging / "d3dx9_26.dll")
+            d3dx_sha = sha256_file(staging / "d3dx9_26.dll")
 
-            speed_hash = extract_zip_member(archive, speed_info, staging / "Speed.exe")
-            d3dx_hash = extract_zip_member(archive, d3dx_info, staging / "d3dx9_26.dll")
-
-            abk_hashes: dict[str, str] = {}
-            for info, parts in sorted(abk_candidates, key=lambda x: x[1]):
-                sound_index = next(i for i, part in enumerate(parts) if part.casefold() == "sound")
-                rel_parts = parts[sound_index + 1:]
-                if not rel_parts:
-                    continue
-                relative = PurePosixPath(*rel_parts)
-                destination = staging / "SOUND" / Path(*relative.parts)
-                key = relative.as_posix().casefold()
-                member_hash = hash_zip_member(archive, info)
-                if key in abk_hashes:
-                    if abk_hashes[key] != member_hash:
-                        raise RestoreError("The ZIP contains conflicting duplicate AEMS sound-bank paths.")
-                    continue
-                extract_zip_member(archive, info, destination)
-                abk_hashes[key] = member_hash
-
-        if speed_hash != SPEED_EXE_SHA256:
-            raise RestoreError("The extracted PC executable identity check failed.")
-        if not abk_hashes:
-            raise RestoreError("No sound banks were extracted from the private game ZIP.")
         abk_tree = hashlib.sha256()
-        for relative, digest in sorted(abk_hashes.items()):
+        for relative, digest in sorted(abk_rows):
             abk_tree.update((relative + "\0" + digest + "\n").encode("utf-8"))
-
+        missing = [] if d3dx_sha else ["d3dx9_26.dll"]
         details = {
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "sourceRepository": REPOSITORY,
-            "sourceArchive": UPLOAD_ARCHIVE_PATH,
-            "sourceArchiveSha256": UPLOAD_ARCHIVE_SHA256,
-            "sourceRepositoryCommit": archive_commit,
-            "speedExeSha256": speed_hash,
-            "d3dx9_26DllSha256": d3dx_hash,
-            "soundBankCount": len(abk_hashes),
+            "sourceRepositoryCommit": commit,
+            "sourceManifestPath": MANIFEST_PATH,
+            "sourceManifestGitBlobSha": manifest_blob_sha,
+            "sourceManifestFormat": "ReverseEngineeringChunkUpload v2",
+            "sourceManifestFileCount": len(chunk_entries),
+            "sourceManifestChunkCount": sum(item["chunkCount"] for item in restored_chunked),
+            "sourceManifestBytes": sum(item["sizeBytes"] for item in restored_chunked),
+            "chunkedFiles": restored_chunked,
+            "speedExePath": "speed.exe",
+            "speedExeGitBlobSha": speed_blob,
+            "speedExeSha256": speed_sha,
+            "d3dx9_26DllSha256": d3dx_sha,
+            "soundBankCount": len(abk_rows),
             "soundBankTreeSha256": abk_tree.hexdigest(),
+            "missingBuildInputs": missing,
+            "serverDllRequiredForSinglePlayer": False,
+            "serverDllRestored": False,
             "commercialGameDataBundledInBuild": False,
         }
         (staging / ".oagin-private-inputs.json").write_text(
             json.dumps(details, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
-
         backup = input_root.with_name(input_root.name + ".oagin-old")
+        if backup.exists():
+            shutil.rmtree(backup)
         if input_root.exists():
-            marker = input_root / ".oagin-private-inputs.json"
-            if not marker.is_file():
-                raise RestoreError("The target private input directory already contains unowned files; refusing to overwrite it.")
-            try:
-                existing_details = json.loads(marker.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise RestoreError("The existing private input directory has an unreadable ownership marker.") from exc
-            if (not isinstance(existing_details, dict)
-                    or existing_details.get("sourceArchiveSha256") != UPLOAD_ARCHIVE_SHA256
-                    or existing_details.get("sourceRepository") != REPOSITORY):
-                raise RestoreError("The existing private input directory belongs to a different source archive; refusing to replace it.")
-            if backup.exists():
-                shutil.rmtree(backup)
             os.replace(input_root, backup)
         try:
             os.replace(staging, input_root)
@@ -532,49 +573,34 @@ def parse_args() -> argparse.Namespace:
     cache_root = Path(os.environ.get("OAGIN_PRIVATE_ENGINE_CACHE_ROOT") or runner_root / "oagin-private-engine-cache")
     game_root = Path(os.environ.get("OAGIN_PRIVATE_GAME_DATA_ROOT") or runner_root / "oagin-private-game-data")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo-cache", type=Path, default=cache_root / "reverse-enginering-source")
-    parser.add_argument("--archive", type=Path, default=game_root / "nfsmw-pc-private" / UPLOAD_ARCHIVE_PATH)
+    parser.add_argument("--repo-cache", type=Path, default=cache_root / "nfsmw-pc" / "reverse-enginering-source")
     parser.add_argument("--input-dir", type=Path, default=game_root / "nfsmw-pc-reverse-repo")
+    parser.add_argument("--d3dx", type=Path, default=Path(os.environ["OAGIN_NFSMW_PC_D3DX_DLL"]) if os.environ.get("OAGIN_NFSMW_PC_D3DX_DLL") else None)
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
-    archive = args.archive.resolve()
-    repo_cache = args.repo_cache.resolve()
-    commit_file = archive.with_name(archive.name + ".source-commit")
     token = os.environ.get("OAGIN_REVERSE_REPO_TOKEN", "").strip()
-
-    archive_ok = archive.is_file() and archive.stat().st_size == UPLOAD_ARCHIVE_LENGTH
-    if archive_ok:
-        archive_ok = sha256_file(archive) == UPLOAD_ARCHIVE_SHA256
-    commit = ""
-    if archive_ok and commit_file.is_file():
-        candidate = commit_file.read_text(encoding="ascii").strip()
-        if len(candidate) == 40 and all(ch in "0123456789abcdef" for ch in candidate):
-            commit = candidate
-    if not archive_ok or not commit:
-        if not token:
-            raise RestoreError("OAGIN_REVERSE_REPO_TOKEN is missing; the runner needs read access to the private Reverse_enginering repository.")
-        archive.unlink(missing_ok=True)
-        commit_file.unlink(missing_ok=True)
-        commit = restore_archive_from_git(repo_cache, archive, token)
-        temporary_commit = commit_file.with_name(commit_file.name + ".partial")
-        temporary_commit.write_text(commit + "\n", encoding="ascii")
-        os.replace(temporary_commit, commit_file)
-        # The verified ZIP is cached separately; remove the partial Git object store to
-        # avoid keeping another multi-gigabyte copy of the owner's upload on the runner.
-        if (repo_cache / ".git").is_dir():
-            shutil.rmtree(repo_cache)
-        print("PASS: private upload archive reconstructed and SHA-256 verified.")
-    else:
-        print("PASS: verified private Black Edition ZIP cache reused.")
-
-    details = extract_game_inputs(archive, args.input_dir.resolve(), commit)
-    print("PASS: owner-supplied NFSMW PC build inputs extracted privately.")
+    if not token:
+        raise RestoreError("OAGIN_REVERSE_REPO_TOKEN is missing; private repository read access is required.")
+    repo_cache = args.repo_cache.resolve()
+    commit, env = clone_repository(repo_cache, token)
+    manifest, manifest_blob_sha = load_upload_manifest_from_git(repo_cache, commit, env)
+    details = restore_game_inputs(
+        repo_cache, commit, manifest, args.input_dir.resolve(), env, manifest_blob_sha, args.d3dx
+    )
+    print("PASS: NFSMW v2 per-file upload assets, direct Speed.exe and AEMS sound banks restored privately.")
+    print("Repository commit: " + commit)
+    print("Chunked manifest files/chunks/bytes: %d / %d / %d" % (
+        details["sourceManifestFileCount"], details["sourceManifestChunkCount"], details["sourceManifestBytes"]))
     print("Speed.exe SHA-256: " + str(details["speedExeSha256"]))
-    print("d3dx9_26.dll SHA-256: " + str(details["d3dx9_26DllSha256"]))
-    print("EA AEMS sound banks: " + str(details["soundBankCount"]))
+    print("AEMS sound banks restored: " + str(details["soundBankCount"]))
+    if details["d3dx9_26DllSha256"]:
+        print("d3dx9_26.dll SHA-256: " + str(details["d3dx9_26DllSha256"]))
+    else:
+        print("BLOCKED: d3dx9_26.dll is not present in the current repository upload; PC static-recomp build cannot start.")
+    print("server.dll: intentionally not restored; not required for the initial single-player target.")
     print("Private input directory: " + str(args.input_dir.resolve()))
     return 0
 
