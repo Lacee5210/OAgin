@@ -118,6 +118,20 @@ class ModularEngineCoresTests(unittest.TestCase):
         self.assertIn('commercialDataFlag instanceof Boolean', source)
         self.assertIn('archive.length() != release.archiveSizeBytes', source)
 
+    def test_core_elf_dependency_offsets_are_bounded_by_dt_strsz(self):
+        source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
+        fixture = self.read("app/src/test/java/com/oagin/app/cores/EngineCoreInstallerElfDependenciesTest.java")
+        self.assertIn("DT_STRSZ = 10", source)
+        self.assertIn("offset >= strtabSize", source)
+        self.assertNotIn("offset > 1024 * 1024", source)
+        self.assertIn("strtabSize <= fileSize - delta", source)
+        self.assertIn("dynamicSize > input.length() - dynamicOffset", source)
+        self.assertIn("ELF PT_DYNAMIC has no DT_NULL terminator", source)
+        self.assertIn("readsNeededLibraryWhenStringOffsetExceedsOneMiB", fixture)
+        self.assertIn("(1L << 20) + 128", fixture)
+        self.assertIn("rejectsNeededOffsetAtEndOfDynamicStringTable", fixture)
+        self.assertIn("rejectsNeededNameWithoutTerminatorInsideDynamicStringTable", fixture)
+
     def test_core_tar_extractor_rejects_traversal_links_devices_and_excessive_sizes(self):
         source = self.read("app/src/main/java/com/oagin/app/cores/EngineCoreInstaller.java")
         self.assertIn('name.startsWith("/")', source)
