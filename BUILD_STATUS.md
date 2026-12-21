@@ -1,3 +1,15 @@
+## 2026-12-21 — OAgin 0.5.89 Quake 4 Core installation parser correction (package-only)
+
+- The supplied screenshot and `oagin.log` show Quake 4 Core build `50600816569` rejected during installation with `Invalid DT_NEEDED string offset`. The failure occurs in the APK-owned `EngineCoreInstaller.ElfDependencies` reader before the Quake 4 Activity/native launch path.
+- Root cause: the ELF dependency reader enforced a fixed 1 MiB maximum for `DT_NEEDED` string offsets but did not read the ELF dynamic string-table size (`DT_STRSZ`). A valid large ELF string table can place a dependency name after that fixed threshold.
+- Corrected the parser to read `DT_STRSZ`, require the entire string table to fit inside a file-backed `PT_LOAD` segment and the file, validate offsets against the actual table size, require a `DT_NULL` terminator and a NUL-terminated dependency name within the 256-byte filename limit. The strict ELF64/AArch64, manifest, archive, hash, 16 KB and atomic-activation gates remain fail-closed.
+- Added JVM regression tests for a valid dependency string after 1 MiB, an offset exactly at the end of `DT_STRSZ`, and an unterminated dependency name. Added a Python source-contract regression. The JVM tests are wired into the package workflow's existing `:app:testDebugUnitTest` step.
+- Quake 4's original seven-library ARM64 build in workflow [#49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681) passed ELF64/AArch64, SONAME, dependency-closure, SDL entry-point and 16 KB checks. Core Release [oagin-engine-quake4-50600816569](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-50600816569) is a packaging-only replacement of those already verified libraries. No Quake 4 or other native engine needs rebuilding for this APK parser fix.
+- App version bumped to `0.5.89` / versionCode `97`. Package-only CI and physical-device Core installation retest are pending. Do not mark the installation as fixed until CI succeeds, OAgin 0.5.89 is installed and the Quake 4 Core reaches the installed/active state on the target device.
+- Full root-cause and acceptance record: [docs/VALIDATION_QUAKE4_CORE_INSTALL.md](docs/VALIDATION_QUAKE4_CORE_INSTALL.md).
+
+---
+
 ## 2026-12-21 — OAgin 0.5.88 FTEQW orientation override correction (isolated Core build pending)
 
 - The latest supplied device log shows both classic Quake (`quake1`) and Scourge of Armagon (`quake1-hipnotic`) reaching FTEQW native-ready with a 2388 × 1080 Surface. Android reports the locked landscape orientation; the Java file log does not expose the effective native renderer CVars.
