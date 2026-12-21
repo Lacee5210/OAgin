@@ -1,3 +1,3 @@
-engine=fteqw
-reason=quake1-native-landscape-renderer-lock
-revision=40
+engine=package
+reason=oagin-0.5.90-fteqw-landscape-renderer-lock
+revision=41
