@@ -26,7 +26,7 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         self.assertIn("public static boolean remove(Context context, String engineId)", source)
         self.assertIn("EngineCoreLoader.loadedVersion(engineId)", source)
         self.assertIn("hasAuxiliaryEngineProcess(context)", source)
-        self.assertIn("removeCoreDirectory(root.getCanonicalFile(), engineId, loadedVersion)", source)
+        self.assertIn("removeCoreDirectory(rawRoot.getCanonicalFile(), engineId, loadedVersion)", source)
         self.assertIn("private static boolean deleteTreeSafely", source)
         main = MAIN.read_text(encoding="utf-8")
         self.assertIn('button(loaded ? "RESTART TO REMOVE CORE" : "REMOVE CORE", false)', main)

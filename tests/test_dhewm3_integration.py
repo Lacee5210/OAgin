@@ -42,7 +42,7 @@ class Dhewm3IntegrationTests(unittest.TestCase):
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
         self.assertIn("Dhewm3RuntimeAdapter.initialize(getApplicationContext())", activity)
         self.assertIn("launchDhewm3Profile", activity)
-        self.assertIn('OAGIN_TERMINAL_V" + BuildConfig.VERSION_NAME', activity)
+        self.assertIn('text("v" + BuildConfig.VERSION_NAME, 10, CYAN, true)', activity)
 
     def test_launch_contract_contains_exact_pk4_inventory_and_offline_arguments(self):
         spec = self.read("app/src/main/java/com/oagin/app/engine/dhewm3/Dhewm3RuntimeSpec.java")
