@@ -21,7 +21,7 @@ By default, the self-hosted Linux runner reads inputs outside the OAgin checkout
 PC build-time inputs:
 - Speed.exe — the exact SHA-256 above (case-insensitive filename discovery).
 - `server.dll` — not restored or compiled by the new single-player Core target. LAN hosting is disabled for this first build, so this developer/game folder file is not required.
-- d3dx9_26.dll — the local DirectX 9 runtime module; the builder verifies x86 PE32 before the pinned relocation and code-lifting step. Set OAGIN_NFSMW_PC_D3DX_DLL when it is stored outside the game folder.
+- d3dx9_26.dll — a separate D3DX9 helper module imported by Speed.exe and required as a developer input by the current D3DX code-lift stage. It is not the d3d9.dll game proxy; the builder verifies the x86 PE32 DLL and its restore-marker SHA-256. Set OAGIN_NFSMW_PC_D3DX_DLL when stored outside the game folder.
 - SOUND/**/*.abk — EA AEMS sound banks used to generate the guest callback module.
 
 Optional overrides:
