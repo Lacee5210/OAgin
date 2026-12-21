@@ -935,3 +935,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The same log confirms DOOM 3 BFG Core #50529736283 installed successfully at 20:51:20. Two launches at 20:53:19 and 20:55:39 were rejected with the explicit message that the new Core must be activated after restarting OAgin. Both attempts still pointed to cached Core #50504228365 and do not test the new build.
 - Updated .oagin-engine-artifact-runs.json to doom3bfg=50529736283. The build marker selects engine=package, so the next CI run restores the already-built Core archives and packages the app without rebuilding FTEQW, BFG or other motors.
 - OAgin app package version is 0.5.82 / versionCode 90. Device confirmation remains pending until this APK is installed, OAgin is fully stopped/restarted after Core installation, Quake renders upright, and BFG reaches its title/menu.
+
+
+## 2026-12-21 — NFSMW PR #41 regression workflow checkout timeout correction
+
+- The PR's repeated OAgin Python regression suite runs #1157–#1166 were cancelled before test execution; they were not evidence of Python assertion failures or a native NFSMW compiler failure.
+- The latest run #1166 log shows a full-history clone taking approximately 15 minutes 38 seconds, followed by a fetch of every Git LFS object. The job reached its 20-minute timeout while LFS materialization was still running. In addition, cancel-in-progress: true meant a later PR synchronize event could cancel an already-running regression job.
+- The regression workflow now uses a depth-1, blob:none clone/fetch, materializes only third_party/sources/* LFS archives (the set required by the source-archive provenance tests), and has a 45-minute safety timeout. cancel-in-progress is false so a new commit does not terminate the active test job; GitHub may retain only the newest pending run for that concurrency group.
+- The full source archive audit remains enabled. This is not a test skip: tests/test_arm64_readiness_audit.py still verifies the recorded SHA-256 and size for all retained source archives.
+- The PR's native NFSMW builder has not yet been run. After this regression job passes, the isolated workflow must be dispatched with only nfsmw-pc selected. The build remains private to the self-hosted runner; no other engine is to be rebuilt.

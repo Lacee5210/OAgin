@@ -29,7 +29,7 @@ permissions:
 
 concurrency:
   group: oagin-python-regressions-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   regression-tests:
@@ -41,7 +41,7 @@ jobs:
     if: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
     name: Python and packaging regression tests
     runs-on: [self-hosted, Linux, X64]
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
@@ -67,7 +67,7 @@ jobs:
               exit 2
             fi
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic_auth" \
-              clone --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
+              clone --filter=blob:none --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY.git" .
           fi
 
           git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
@@ -80,13 +80,13 @@ jobs:
               exit 2
             }
             fetch_ref="refs/remotes/origin/pr/$PR_NUMBER"
-            git fetch --prune --no-tags origin "+refs/pull/$PR_NUMBER/merge:$fetch_ref"
+            git fetch --prune --filter=blob:none --depth 1 --no-tags origin "+refs/pull/$PR_NUMBER/merge:$fetch_ref"
           else
             case "$GITHUB_REF" in
               refs/heads/*) fetch_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
               *) echo "Unsupported workflow ref: $GITHUB_REF" >&2; exit 2 ;;
             esac
-            git fetch --prune --no-tags origin "+$GITHUB_REF:$fetch_ref"
+            git fetch --prune --filter=blob:none --depth 1 --no-tags origin "+$GITHUB_REF:$fetch_ref"
           fi
 
           git sparse-checkout disable >/dev/null 2>&1 || true
@@ -96,11 +96,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git reset --hard "$GITHUB_SHA"
           git lfs install --local
-          git lfs fetch origin "$fetch_ref"
-          git lfs checkout
+          git lfs fetch --include="third_party/sources/*" origin "$fetch_ref"
+          git lfs checkout third_party/sources
           test -s tests/test_engine_artifact_downloader.py
           test -s third_party/SOURCE_ARCHIVE_MANIFEST.json
-          echo "Checked out exact source commit $GITHUB_SHA and materialized its LFS inputs."
+          echo "Checked out exact source commit $GITHUB_SHA with a shallow blob-filtered fetch; materialized only test-required third_party/sources LFS archives."
 
       - name: Validate self-hosted system Python
         shell: bash

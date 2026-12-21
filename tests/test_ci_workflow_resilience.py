@@ -7,13 +7,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SelfHostedWorkflowResilienceTests(unittest.TestCase):
-    def test_python_regression_workflow_uses_direct_git_and_lfs_checkout(self) -> None:
+    def test_python_regression_workflow_uses_shallow_git_and_scoped_lfs_checkout(self) -> None:
         workflow = (ROOT / ".github/workflows/python-regressions.yml").read_text(encoding="utf-8")
         self.assertIn("runs-on: [self-hosted, Linux, X64]", workflow)
         self.assertNotIn("actions/checkout@", workflow)
         self.assertNotIn("actions/setup-java@", workflow)
-        self.assertIn("git fetch --prune --no-tags origin", workflow)
-        self.assertIn('git lfs fetch origin "$fetch_ref"', workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("timeout-minutes: 45", workflow)
+        self.assertIn("clone --filter=blob:none --depth 1 --no-checkout", workflow)
+        self.assertIn("git fetch --prune --filter=blob:none --depth 1 --no-tags origin", workflow)
+        self.assertIn('git lfs fetch --include="third_party/sources/*" origin "$fetch_ref"', workflow)
+        self.assertIn("git lfs checkout third_party/sources", workflow)
+        self.assertNotIn('git lfs fetch origin "$fetch_ref"', workflow)
         self.assertIn('git checkout --force --detach "$GITHUB_SHA"', workflow)
 
     def test_python_regression_workflow_uses_cached_jdk_and_keeps_real_test_gates(self) -> None:

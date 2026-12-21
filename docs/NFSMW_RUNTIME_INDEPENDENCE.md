@@ -140,3 +140,15 @@ Ez az út **statikus újrafordítás**: a fejlesztés során az eredeti x86 PE-k
 A generált recompilation forrás, a PE-adatképek és a kereskedelmi játékfájlok magán build/cache területen maradnak, amíg azok licencelési/terjesztési státusza nincs külön ellenőrizve. A nyilvános Engine Core Release nem kapcsolható be pusztán a sikeres ARM64 fordítás miatt.
 
 Ha a cél az is, hogy **a build folyamata se igényeljen soha PE binárisokat**, az már clean-room motor-újraírás lenne: a grafika, hang, fájlformátumok, fizika, AI, játékmenet, mentés és minden platform API új implementálását igényelné. Ez külön, lényegesen nagyobb projekt, és nem azonos a build-time static recompilation megoldással.
+
+
+## 2026-12-21 — PR regression workflow diagnosis
+
+The repeated PR workflow runs shown in the Actions page were cancelled before Python tests began. The latest run #1166 (job 156391973514) confirms the cause: the workflow cloned the repository's full Git history for about 15 minutes 38 seconds, then began downloading every Git LFS object. It reached the 20-minute job limit during that LFS fetch. The old concurrency setting also used cancel-in-progress, so rapid PR synchronize events could cancel earlier runs.
+
+The regression workflow is now optimized without dropping its source-provenance coverage:
+- Git uses a depth-1, blob-filtered checkout of the exact PR merge commit.
+- Only third_party/sources/* LFS files are fetched and checked out. These are the large source snapshots used by the source-archive audit; the unrelated Gradle distribution LFS archive is not needed by the Python suite.
+- The timeout is 45 minutes and active runs are not cancelled by later pushes.
+
+The test suite still includes the full retained-source archive SHA-256/size audit. The NFSMW ARM64 native build was not started by the cancelled Python-only workflow and has not yet been validated.
