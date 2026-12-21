@@ -135,3 +135,12 @@ The private PC ARM64 native build is orchestrated by Lacee5210/Reverse_enginerin
 ## 2026-12-21 — workflow ownership test contract
 
 The feature branch is intentionally removed from OAgin's per-engine push selector because the private NFSMW build is orchestrated from Reverse_enginering. Regression tests now assert this branch is excluded from OAgin build triggers while retaining the isolated LFS preparation and full source audit coverage. Reverse_enginering checks out the latest feature branch and runs the full regression suite before the private game-input restore, Ghidra analysis and native build.
+
+
+## 2026-12-21 — TXT v2 upload manifest support and missing NFSMW archive
+
+The Reverse_enginering uploader's primary merge manifest is RE_UPLOAD_MANIFEST.txt v2. It encodes file and chunk paths in Base64 and records a FILE declaration, ordered PART declarations, and END_FILE. The restore script now parses that format first and retains JSON v1 as a fallback; every parsed entry then passes the same strict size, SHA-256, part-order and safe-path validation.
+
+The latest Reverse_enginering repository tree and both current manifests were inspected. The repository currently lists only Outlast.zip (112 chunks); it does not contain the expected need-for-speed-most-wanted-black-edition.zip entry or any other NFSMW archive. The private restore step therefore correctly refuses to continue. No game input was extracted, Ghidra was not launched and no native build occurred.
+
+Before retrying, upload the exact 2,440,785,637-byte Black Edition archive with SHA-256 697afeae80e3d15ec70a541dc0f0810731476cc6e5a137b76b9f4505fd98ec87 to Reverse_enginering. Confirm RE_UPLOAD_MANIFEST.txt has a FILE entry for need-for-speed-most-wanted-black-edition.zip. Then run the Reverse repository workflow again.
