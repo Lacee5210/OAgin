@@ -650,27 +650,40 @@ public final class EngineCoreInstaller {
         }
     }
 
-    private static final class ElfDependencies {
+    // Package-private for the focused JVM regression tests in this package.
+    static final class ElfDependencies {
         private static final long PT_LOAD = 1;
         private static final long PT_DYNAMIC = 2;
         private static final long DT_NULL = 0;
         private static final long DT_NEEDED = 1;
         private static final long DT_STRTAB = 5;
+        private static final long DT_STRSZ = 10;
+        private static final int MAX_NEEDED_NAME_BYTES = 256;
 
         static Set<String> read(File file) throws IOException {
             try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+                if (input.length() < 64) throw new IOException("ELF file is shorter than its ELF64 header.");
                 byte[] ident = new byte[16];
                 input.readFully(ident);
                 if (ident[0] != 0x7f || ident[1] != 'E' || ident[2] != 'L' || ident[3] != 'F'
-                        || ident[4] != 2 || ident[5] != 1) throw new IOException("Invalid ELF64 header in " + file.getName());
+                        || ident[4] != 2 || ident[5] != 1) {
+                    throw new IOException("Invalid ELF64 header in " + file.getName());
+                }
+
                 input.seek(32);
                 long phoff = readLongLE(input);
                 input.seek(54);
                 int phentsize = readShortLE(input);
                 int phnum = readShortLE(input);
-                if (phentsize < 56 || phnum > 4096) throw new IOException("Invalid ELF program-header table.");
+                if (phentsize < 56 || phnum <= 0 || phnum > 4096
+                        || phoff < 64 || phoff > input.length()
+                        || (long) phnum * phentsize > input.length() - phoff) {
+                    throw new IOException("Invalid ELF program-header table.");
+                }
+
                 List<long[]> loadSegments = new ArrayList<>();
-                long dynamicOffset = -1, dynamicSize = -1;
+                long dynamicOffset = -1;
+                long dynamicSize = -1;
                 for (int i = 0; i < phnum; i++) {
                     input.seek(phoff + (long) i * phentsize);
                     long type = readIntLE(input);
@@ -687,47 +700,85 @@ public final class EngineCoreInstaller {
                         }
                         loadSegments.add(new long[]{offset, vaddr, filesz});
                     } else if (type == PT_DYNAMIC) {
-                        dynamicOffset = offset; dynamicSize = filesz;
+                        dynamicOffset = offset;
+                        dynamicSize = filesz;
                     }
                 }
-                if (dynamicOffset < 0 || dynamicSize <= 0 || dynamicSize > 4 * 1024 * 1024) return Collections.emptySet();
+
+                if (dynamicOffset < 0 || dynamicSize <= 0 || dynamicSize > 4 * 1024 * 1024
+                        || dynamicOffset > input.length() || dynamicSize > input.length() - dynamicOffset
+                        || dynamicSize % 16 != 0) {
+                    throw new IOException("ELF PT_DYNAMIC segment is missing, truncated or malformed.");
+                }
+
                 long strtabVaddr = -1;
+                long strtabSize = -1;
                 List<Long> neededOffsets = new ArrayList<>();
+                boolean dynamicTerminated = false;
                 input.seek(dynamicOffset);
                 long entries = dynamicSize / 16;
                 for (long i = 0; i < entries; i++) {
                     long tag = readLongLE(input);
                     long value = readLongLE(input);
-                    if (tag == DT_NULL) break;
+                    if (tag == DT_NULL) {
+                        dynamicTerminated = true;
+                        break;
+                    }
                     if (tag == DT_STRTAB) strtabVaddr = value;
+                    else if (tag == DT_STRSZ) strtabSize = value;
                     else if (tag == DT_NEEDED) neededOffsets.add(value);
                 }
+                if (!dynamicTerminated) throw new IOException("ELF PT_DYNAMIC has no DT_NULL terminator.");
                 if (neededOffsets.isEmpty()) return Collections.emptySet();
+                if (strtabVaddr < 0 || strtabSize <= 0) {
+                    throw new IOException("ELF dynamic string table is missing DT_STRTAB or DT_STRSZ.");
+                }
+
+                // DT_NEEDED values are offsets into DT_STRTAB. Their valid range is
+                // defined by DT_STRSZ, not by an arbitrary global size limit.
                 long strtabOffset = -1;
                 for (long[] segment : loadSegments) {
                     long fileOffset = segment[0];
                     long virtualAddress = segment[1];
                     long fileSize = segment[2];
-                    if (strtabVaddr >= virtualAddress && strtabVaddr - virtualAddress < fileSize) {
-                        strtabOffset = fileOffset + (strtabVaddr - virtualAddress);
-                        break;
+                    if (strtabVaddr < virtualAddress) continue;
+                    long delta = strtabVaddr - virtualAddress;
+                    if (delta <= fileSize && strtabSize <= fileSize - delta) {
+                        if (fileOffset > input.length() || delta > input.length() - fileOffset) continue;
+                        long candidate = fileOffset + delta;
+                        if (candidate <= input.length() && strtabSize <= input.length() - candidate) {
+                            strtabOffset = candidate;
+                            break;
+                        }
                     }
                 }
-                if (strtabOffset < 0 || strtabOffset >= input.length()) {
-                    throw new IOException("ELF string table is outside all file-backed PT_LOAD segments.");
+                if (strtabOffset < 0) {
+                    throw new IOException("ELF DT_STRTAB/DT_STRSZ is outside all file-backed PT_LOAD segments.");
                 }
+
                 Set<String> result = new HashSet<>();
                 for (Long offset : neededOffsets) {
-                    if (offset < 0 || offset > 1024 * 1024) throw new IOException("Invalid DT_NEEDED string offset.");
+                    if (offset == null || offset < 0 || offset >= strtabSize) {
+                        throw new IOException("Invalid DT_NEEDED string offset.");
+                    }
                     input.seek(strtabOffset + offset);
                     StringBuilder name = new StringBuilder();
-                    for (int i = 0; i < 256; i++) {
+                    long remaining = strtabSize - offset;
+                    int limit = (int) Math.min((long) MAX_NEEDED_NAME_BYTES, remaining);
+                    boolean terminated = false;
+                    for (int i = 0; i < limit; i++) {
                         int c = input.read();
                         if (c < 0) throw new IOException("Truncated ELF string table.");
-                        if (c == 0) break;
+                        if (c == 0) {
+                            terminated = true;
+                            break;
+                        }
                         name.append((char) c);
                     }
-                    if (name.length() == 0 || name.indexOf("/") >= 0) throw new IOException("Invalid ELF DT_NEEDED entry.");
+                    if (!terminated) throw new IOException("Unterminated or overlong ELF DT_NEEDED entry.");
+                    if (name.length() == 0 || name.indexOf("/") >= 0) {
+                        throw new IOException("Invalid ELF DT_NEEDED entry.");
+                    }
                     result.add(name.toString());
                 }
                 return result;
@@ -737,10 +788,12 @@ public final class EngineCoreInstaller {
         private static int readShortLE(RandomAccessFile input) throws IOException {
             return input.readUnsignedByte() | (input.readUnsignedByte() << 8);
         }
+
         private static long readIntLE(RandomAccessFile input) throws IOException {
-            return (input.readUnsignedByte()) | ((long) input.readUnsignedByte() << 8)
+            return input.readUnsignedByte() | ((long) input.readUnsignedByte() << 8)
                     | ((long) input.readUnsignedByte() << 16) | ((long) input.readUnsignedByte() << 24);
         }
+
         private static long readLongLE(RandomAccessFile input) throws IOException {
             long value = 0;
             for (int i = 0; i < 8; i++) value |= (long) input.readUnsignedByte() << (8 * i);
