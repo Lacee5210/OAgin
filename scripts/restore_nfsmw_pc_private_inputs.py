@@ -638,15 +638,21 @@ def restore_game_inputs(repo_cache: Path, commit: str, manifest: dict[str, objec
             raise RestoreError("Restored AEMS sound-bank count differs from the direct Git tree listing.")
 
         d3dx_sha = None
+        staged_d3dx = staging / "d3dx9_26.dll"
         if d3dx_path is not None and d3dx_path.expanduser().is_file():
-            source = d3dx_path.expanduser().resolve()
-            with source.open("rb") as stream:
+            d3dx_source = d3dx_path.expanduser().resolve()
+        elif staged_d3dx.is_file():
+            d3dx_source = staged_d3dx.resolve()
+        else:
+            d3dx_source = None
+        if d3dx_source is not None:
+            with d3dx_source.open("rb") as stream:
                 prefix = stream.read(4096)
             if not is_pe32_x86_dll(prefix):
                 raise RestoreError("The optional d3dx9_26.dll must be an x86 PE32 DLL; d3d9.dll is not a substitute.")
-            if source != (staging / "d3dx9_26.dll").resolve():
-                shutil.copyfile(source, staging / "d3dx9_26.dll")
-            d3dx_sha = sha256_file(staging / "d3dx9_26.dll")
+            if d3dx_source != staged_d3dx.resolve():
+                shutil.copyfile(d3dx_source, staged_d3dx)
+            d3dx_sha = sha256_file(staged_d3dx)
         elif d3dx_path is not None:
             print("INFO: configured d3dx9_26.dll developer input is not present: %s" %
                   d3dx_path.expanduser(), flush=True)
