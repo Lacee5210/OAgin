@@ -106,34 +106,33 @@ class NfsmwPrivateInputRestoreTests(unittest.TestCase):
     def test_extracts_only_the_four_required_input_categories(self):
         speed = b"verified Speed.exe test fixture"
         d3dx = fake_pe32_x86()
-        try:
-            with tempfile.TemporaryDirectory() as temp:
-                root = Path(temp)
-                archive_path = root / "owned-game.zip"
-                with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                    archive.writestr("Black Edition/speed.exe", speed)
-                    archive.writestr("Black Edition/d3dx9_26.dll", d3dx)
-                    archive.writestr("Black Edition/SOUND/FE/FEABK001.abk", b"sound bank one")
-                    archive.writestr("Black Edition/SOUND/VO/VOABK001.abk", b"sound bank two")
-                    archive.writestr("Black Edition/FRONTEND/FRONTEND.BUN", b"commercial game content")
-                archive_bytes = archive_path.read_bytes()
-                with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(archive_bytes)), \
-                     patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(archive_bytes)), \
-                     patch.object(restore, "SPEED_EXE_SHA256", digest(speed)):
-                    input_root = root / "private-game-inputs"
-                    report = restore.extract_game_inputs(archive_path, input_root, "a" * 40)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive_path = root / "owned-game.zip"
+            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("Black Edition/speed.exe", speed)
+                archive.writestr("Black Edition/d3dx9_26.dll", d3dx)
+                archive.writestr("Black Edition/SOUND/FE/FEABK001.abk", b"sound bank one")
+                archive.writestr("Black Edition/SOUND/VO/VOABK001.abk", b"sound bank two")
+                archive.writestr("Black Edition/FRONTEND/FRONTEND.BUN", b"commercial game content")
+            archive_bytes = archive_path.read_bytes()
+            with patch.object(restore, "UPLOAD_ARCHIVE_LENGTH", len(archive_bytes)), \
+                 patch.object(restore, "UPLOAD_ARCHIVE_SHA256", digest(archive_bytes)), \
+                 patch.object(restore, "SPEED_EXE_SHA256", digest(speed)):
+                input_root = root / "private-game-inputs"
+                report = restore.extract_game_inputs(archive_path, input_root, "a" * 40)
 
-                self.assertEqual(report["soundBankCount"], 2)
-                self.assertFalse(report["commercialGameDataBundledInBuild"])
-                self.assertEqual((input_root / "Speed.exe").read_bytes(), speed)
-                self.assertFalse((input_root / "server.dll").exists())
-                self.assertEqual((input_root / "d3dx9_26.dll").read_bytes(), d3dx)
-                self.assertTrue((input_root / "SOUND/FE/FEABK001.abk").is_file())
-                self.assertTrue((input_root / "SOUND/VO/VOABK001.abk").is_file())
-                self.assertFalse((input_root / "FRONTEND/FRONTEND.BUN").exists())
-                marker = json.loads((input_root / ".oagin-private-inputs.json").read_text(encoding="utf-8"))
-                self.assertEqual(marker["sourceRepository"], restore.REPOSITORY)
-                self.assertEqual(marker["sourceRepositoryCommit"], "a" * 40)
+            self.assertEqual(report["soundBankCount"], 2)
+            self.assertFalse(report["commercialGameDataBundledInBuild"])
+            self.assertEqual((input_root / "Speed.exe").read_bytes(), speed)
+            self.assertFalse((input_root / "server.dll").exists())
+            self.assertEqual((input_root / "d3dx9_26.dll").read_bytes(), d3dx)
+            self.assertTrue((input_root / "SOUND/FE/FEABK001.abk").is_file())
+            self.assertTrue((input_root / "SOUND/VO/VOABK001.abk").is_file())
+            self.assertFalse((input_root / "FRONTEND/FRONTEND.BUN").exists())
+            marker = json.loads((input_root / ".oagin-private-inputs.json").read_text(encoding="utf-8"))
+            self.assertEqual(marker["sourceRepository"], restore.REPOSITORY)
+            self.assertEqual(marker["sourceRepositoryCommit"], "a" * 40)
 
     def test_extraction_rejects_unsafe_zip_member_paths(self):
         with tempfile.TemporaryDirectory() as temp:
