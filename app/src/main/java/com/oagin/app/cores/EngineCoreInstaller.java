@@ -1,5 +1,6 @@
 package com.oagin.app.cores;
 
+import android.app.ActivityManager;
 import android.content.Context;
 
 import org.json.JSONArray;
@@ -151,7 +152,8 @@ public final class EngineCoreInstaller {
             active.put("buildNumber", release.buildNumber);
             writeAtomically(new File(engineRoot, ACTIVE_FILE), active.toString());
 
-            cleanupOldVersions(engineRoot, release.version(), EngineCoreLoader.loadedVersion(release.engineId));
+            // Keep the previous version until a later cold start: legacy engines may still
+            // have that version mapped in a dedicated Android process.
             InstalledCore installed = readInstalled(context, release.engineId);
             if (installed == null) throw new IOException("Installed Core could not be reopened after activation.");
             CoreGameDirectoryProvisioner.Result directories =
@@ -167,12 +169,35 @@ public final class EngineCoreInstaller {
 
 
     /**
+     * Checks every OAgin secondary process. Legacy engine hosts load native libraries
+     * outside this process, so EngineCoreLoader's in-process map is not sufficient.
+     */
+    public static boolean hasAuxiliaryEngineProcess(Context context) {
+        if (context == null) return true;
+        try {
+            ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (manager == null) return true;
+            List<ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
+            if (processes == null) return true;
+            String prefix = context.getPackageName() + ":";
+            for (ActivityManager.RunningAppProcessInfo process : processes) {
+                if (process != null && process.processName != null
+                        && process.processName.startsWith(prefix)) return true;
+            }
+            return false;
+        } catch (RuntimeException failure) {
+            // If Android cannot report process state, do not delete executable Core files.
+            return true;
+        }
+    }
+
+    /**
      * Removes inactive Core versions and abandoned installer staging directories.
      * The active version and a native version already mapped in this process are preserved.
      * Run this on a worker during application startup.
      */
     public static int cleanupObsoleteInstallations(Context context) {
-        if (context == null) return 0;
+        if (context == null || hasAuxiliaryEngineProcess(context)) return 0;
         int removed = 0;
         try {
             File rawRoot = new File(context.getFilesDir(), "oagin/engine-cores");
@@ -216,6 +241,9 @@ public final class EngineCoreInstaller {
             throw new IOException("Invalid engine Core removal request.");
         }
         if (readInstalled(context, engineId) == null) return false;
+        if (hasAuxiliaryEngineProcess(context)) {
+            throw new IOException("An isolated OAgin engine process is still running. Close the game before removing its Core.");
+        }
         String loadedVersion = EngineCoreLoader.loadedVersion(engineId);
         if (loadedVersion != null) {
             throw new IOException("This Core is loaded in the current process. Restart OAgin before removing it.");

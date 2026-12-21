@@ -3381,7 +3381,8 @@ public class MainActivity extends Activity {
         for (CoreRelease release : coreReleases) {
             EngineCoreInstaller.InstalledCore installed = EngineCoreInstaller.readInstalled(this, release.engineId);
             boolean current = installed != null && installed.buildNumber >= release.buildNumber;
-            boolean loaded = EngineCoreLoader.isLoaded(release.engineId);
+            boolean loaded = EngineCoreLoader.isLoaded(release.engineId)
+                    || EngineCoreInstaller.hasAuxiliaryEngineProcess(this);
             boolean hostRegistered = CorePluginRegistry.isRegistered(release.engineId);
             LinearLayout item = card();
             LinearLayout top = new LinearLayout(this);
@@ -3450,11 +3451,11 @@ public class MainActivity extends Activity {
 
     private void confirmCoreRemoval(CoreRelease release) {
         if (release == null) return;
-        if (EngineCoreLoader.isLoaded(release.engineId)) {
+        if (EngineCoreLoader.isLoaded(release.engineId)
+                || EngineCoreInstaller.hasAuxiliaryEngineProcess(this)) {
             new AlertDialog.Builder(this)
                     .setTitle("Restart required")
-                    .setMessage("The " + release.displayName()
-                            + " Core is loaded in the current process. Restart OAgin before removing it. No files have been changed.")
+                    .setMessage("An OAgin engine process is still running or has loaded native Core files. Close the game completely and retry after its process exits. No files have been changed.")
                     .setPositiveButton("OK", null)
                     .show();
             return;
@@ -3468,7 +3469,8 @@ public class MainActivity extends Activity {
     }
 
     private void removeCoreRelease(CoreRelease release) {
-        if (release == null || EngineCoreLoader.isLoaded(release.engineId)) return;
+        if (release == null || EngineCoreLoader.isLoaded(release.engineId)
+                || EngineCoreInstaller.hasAuxiliaryEngineProcess(this)) return;
         coreInstallMessages.put(release.engineId, "Removing Core package…");
         renderTab();
         coreExecutor.execute(() -> {

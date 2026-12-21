@@ -14,7 +14,9 @@ MATRIX = ROOT / ".oagin-build-engine-matrix"
 class OaginStorageLifecycleTests(unittest.TestCase):
     def test_core_cleanup_preserves_active_and_loaded_versions(self) -> None:
         source = INSTALLER.read_text(encoding="utf-8")
-        self.assertIn("cleanupOldVersions(engineRoot, release.version(), EngineCoreLoader.loadedVersion(release.engineId))", source)
+        self.assertIn("removed += cleanupOldVersions(engineRoot, active.version", source)
+        self.assertNotIn("cleanupOldVersions(engineRoot, release.version()", source)
+        self.assertIn("hasAuxiliaryEngineProcess(context)", source)
         self.assertIn("activeVersion.equals(version)", source)
         self.assertIn("loadedVersion.equals(version)", source)
         self.assertIn("cleanupObsoleteInstallations(Context context)", source)
@@ -23,6 +25,7 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         source = INSTALLER.read_text(encoding="utf-8")
         self.assertIn("public static boolean remove(Context context, String engineId)", source)
         self.assertIn("EngineCoreLoader.loadedVersion(engineId)", source)
+        self.assertIn("hasAuxiliaryEngineProcess(context)", source)
         self.assertIn("removeCoreDirectory(root.getCanonicalFile(), engineId, loadedVersion)", source)
         self.assertIn("private static boolean deleteTreeSafely", source)
         main = MAIN.read_text(encoding="utf-8")
