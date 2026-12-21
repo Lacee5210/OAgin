@@ -113,7 +113,7 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
 
     def test_private_nfsmw_build_materializes_scoped_lfs_before_regression_gate(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
-        self.assertIn("feature/nfsmw-pc-private-core-ghidra-2026-12-20", workflow)
+        self.assertNotIn("feature/nfsmw-pc-private-core-ghidra-2026-12-20", workflow)
         self.assertIn("paths:\n      - '.oagin-build-engine-matrix'", workflow)
         source_lfs = workflow.split(
             "name: Materialize regression-required source archives for private NFSMW build", 1

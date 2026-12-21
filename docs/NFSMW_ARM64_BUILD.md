@@ -130,3 +130,8 @@ The isolated workflow selected only nfsmw-pc and restored the test-required sour
 ## 2026-12-21 — build runner ownership handoff
 
 The private PC ARM64 native build is orchestrated by Lacee5210/Reverse_enginering on that repository's self-hosted Linux/X64 runner, not by the OAgin repository runner. Its workflow checks out the selected OAgin feature branch and runs the full regression suite before restoring the private owner-supplied game references, using Ghidra, or compiling the PC target. The OAgin per-engine workflow no longer listens to pushes on this private NFSMW feature branch, avoiding duplicate build requests on the separate OAgin runner.
+
+
+## 2026-12-21 — workflow ownership test contract
+
+The feature branch is intentionally removed from OAgin's per-engine push selector because the private NFSMW build is orchestrated from Reverse_enginering. Regression tests now assert this branch is excluded from OAgin build triggers while retaining the isolated LFS preparation and full source audit coverage. Reverse_enginering checks out the latest feature branch and runs the full regression suite before the private game-input restore, Ghidra analysis and native build.

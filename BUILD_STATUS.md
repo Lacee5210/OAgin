@@ -969,3 +969,10 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Reverse workflow run #5 (50778309842) checked out the OAgin feature branch and started the complete Python regression suite. The previous run #3 (50777843784) reached the same suite and found one assertion-only contract failure: the test expected the archive verifier path without its correctly quoted $ROOT/scripts/ prefix.
 - Corrected tests/test_nfsmw_arm64_builds.py to assert the exact quoted builder command. Removed the NFSMW feature branch from the OAgin per-engine push trigger, since Reverse_enginering now owns the private PC build orchestration. The OAgin PR remains the source of truth for engine code and tests.
 - The Reverse workflow has one native nfsmw-pc build step and one private bundle verification step. No Xbox or other OAgin engine is selected.
+
+
+## 2026-12-21 — external runner handoff regression contract
+
+- Reverse workflow run #7 (50778996770) executed on the Reverse_enginering runner, restored the OAgin source/LFS inputs, and ran all 554 Python tests. The single remaining failure was a stale CI resilience assertion expecting the OAgin per-engine workflow to listen to the private NFSMW feature branch.
+- Updated that assertion to require the feature branch to be excluded from OAgin's own per-engine push triggers. The private NFSMW build is now intentionally started by Reverse_enginering's workflow only; OAgin remains the source/test repository.
+- Run #7 did not restore game inputs, invoke Ghidra, or compile native code because the full regression gate failed. The next Reverse workflow run must use the updated feature branch and pass the same full suite before proceeding.
