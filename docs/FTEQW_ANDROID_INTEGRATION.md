@@ -217,3 +217,16 @@ Source review found that the first 0.5.87 correction placed manifest `defaultove
 The Android source patch now queues and executes `defaultoverrides` after any pending `fs_loadedcommand`, but outside the nested `reloadconfigs` branch and still inside `allowreloadconfigs`. This ensures the manifest's `+set gl_screenangle 0` and `+set sys_orientation landscape` take effect even when the profile switch does not reload the saved configuration. The patcher and regression tests assert this exact block ordering and remain idempotent/fail-closed.
 
 Only the FTEQW ARM64 Core is selected for recompilation with NDK 28.2.13676358. Other verified engine Cores are reused. The device acceptance requirement remains unchanged: the Quake menu, HUD and in-game view must be confirmed upright on the physical device, and native output must report the expected effective CVar values. See [the dedicated orientation validation record](VALIDATION_FTEQW_ORIENTATION.md).
+
+
+## 2026-12-21 — native renderer lock for Android landscape (Quake 1 orientation follow-up)
+
+The 0.5.87/0.5.88 manifest post-config changes were not sufficient on the target device. The new 0.5.89 device log still records a correctly sized `2388x1080` landscape Surface and successful `libftedroid.so` startup, while the screenshot shows the game image itself rotated. The problem is therefore in FTEQW's renderer coordinate system, not the Android Activity or EGL Surface.
+
+Source inspection found `gl_screenangle.value` in the OpenGL 2D projection, OpenGL 3D camera matrix, software 2D projection, software 3D camera matrix and console/HUD virtual-resolution calculation. A manifest command alone cannot protect those independent render paths from a retained or later-applied user CVar.
+
+The Android source patch now provides `Oagin_FTE_ScreenAngle()` in `engine/client/r_2d.c`. It returns 0 degrees under `ANDROID` and preserves the original CVar on other platforms. Every renderer path listed above now uses this helper; the Android display is landscape-only, so the engine is no longer allowed to rotate its coordinate system independently of the physical Surface. A one-time native diagnostic records that effective policy. The CVar remains available for non-Android builds.
+
+The source patcher remains temporary-tree-only, idempotent and fail-closed. Regression tests assert that every GL/software 2D/3D path and the console/HUD geometry use the shared helper and that no renderer file reads `gl_screenangle.value` directly.
+
+**Build requirement:** rebuild FTEQW ARM64 only with NDK 28.2.13676358 on the self-hosted Linux runner. After that isolated Core Release succeeds, update only the `fteqw` run ID and perform package-only APK assembly with the other engine artifacts unchanged. The target-device rendering test is still required. See [FTEQW Android display-rotation validation](VALIDATION_FTEQW_ANDROID_DISPLAY_ROTATION.md).
