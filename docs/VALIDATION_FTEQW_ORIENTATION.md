@@ -42,7 +42,7 @@ The source patcher remains fail-closed and idempotent. Its validation and regres
 
 ## Build isolation
 
-Only the FTEQW ARM64 Core is selected for recompilation, using NDK 28.2.13676358. No other engine Core is selected or rebuilt. The build gate must pass the complete Python regression suite before invoking the FTEQW compiler; the resulting library must then pass ELF64/AArch64, Android dependency closure, 16 KB `PT_LOAD` alignment, native SHA-256 and source/support-asset provenance checks.
+Only the FTEQW ARM64 Core is selected for recompilation, using NDK 28.2.13676358. No other engine Core is selected or rebuilt. Isolated workflow [#50855475550](https://github.com/Lacee5210/OAgin/actions/runs/50855475550) passed 536 Python tests (2 skipped), compiled only FTEQW ARM64 with NDK 28.2.13676358, and passed ELF64/AArch64, Android dependency closure, 16 KB `PT_LOAD` alignment and source/support-asset provenance checks. The Core Release [oagin-engine-fteqw-50855475550](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-50855475550) contains the 8,740,474-byte archive plus its SHA-256 sidecar. Combined APK package-only verification is tracked in [workflow #50857278209](https://github.com/Lacee5210/OAgin/actions/runs/50857278209).
 
 ## Device acceptance still required
 
