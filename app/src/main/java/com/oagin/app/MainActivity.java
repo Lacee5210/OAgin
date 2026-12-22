@@ -2148,19 +2148,14 @@ public class MainActivity extends Activity {
                 session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
                         this, "rtcw", game.id, profileId);
                 java.io.File gameRoot = new java.io.File(session, "game-incoming");
-                boolean existingValid = false;
-                try {
-                    com.oagin.rtcw.RtcwGameDataValidator.validate(gameRoot);
-                    existingValid = true;
-                } catch (IOException ignored) { }
-                if (!existingValid) {
-                    if (stageFailure != null) throw new IOException(stageFailure);
-                    if (stageEntries.size() != 5) throw new IOException("RTCW staging must contain exactly five campaign PK3 files.");
-                    com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
-                            com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
-                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES,
-                            launchStageProgressListener(), "game-incoming");
-                }
+                if (stageFailure != null) throw new IOException(stageFailure);
+                if (stageEntries.size() != 5) throw new IOException("RTCW staging must contain exactly five campaign PK3 files.");
+                com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                        com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES,
+                        launchStageProgressListener(), "game-incoming");
+                // Revalidate after cache hit/miss; source changes invalidate the cache fingerprint.
+                com.oagin.rtcw.RtcwGameDataValidator.validate(gameRoot);
                 java.io.File primary = new java.io.File(gameRoot, "main/pak0.pk3");
                 EngineLaunchRequest request = new EngineLaunchRequest("rtcw", game.id, gameRoot,
                         primary, Collections.emptyList(), profile.optString("name", "Default"));
