@@ -90,31 +90,45 @@ def patch_cmake(source_root: Path) -> None:
 
 
 def patch_android_paths(source_root: Path) -> None:
+    """Require the validated OAgin private base/home paths before iortcw initializes."""
     sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
     text = sys_main.read_text(encoding="utf-8")
     marker = "OAGIN_RTCW_PRIVATE_PATHS"
     if marker not in text:
-        anchor = "// Game files live in Android/data/"
-        pos = text.find(anchor)
-        if pos < 0:
-            raise SystemExit(f"RTCW Android external-path block was not found: {sys_main}")
-        start = text.rfind("#ifdef __ANDROID__", 0, pos)
-        end = text.find("#endif", pos)
-        if start < 0 or end < 0:
-            raise SystemExit("Could not isolate the RTCW Android external-path block safely.")
-        end += len("#endif")
+        anchor = "\tCON_Init( );\n\tCom_Init( commandLine );"
+        if text.count(anchor) != 1:
+            raise SystemExit(
+                f"RTCW command-line initialization anchor is not unique in {sys_main}."
+            )
         replacement = (
             "#ifdef __ANDROID__\n"
-            "\t/* OAGIN_RTCW_PRIVATE_PATHS: fs_basepath/fs_homepath arrive as validated argv. */\n"
-            "\tQ_strcat( commandLine, sizeof( commandLine ),\n"
-            "\t\t\"+set r_fullscreen 1 +set r_mode -2 +set s_useOpenAL 0 +set in_joystick 1 \" );\n"
-            "#endif"
+            "\t/* OAGIN_RTCW_PRIVATE_PATHS: RtcwLaunchPlan passes canonical private fs paths in argv. */\n"
+            "\tif ( !strstr( commandLine, \"+set fs_basepath \" ) ||\n"
+            "\t\t !strstr( commandLine, \"+set fs_homepath \" ) )\n"
+            "\t{\n"
+            "\t\tfprintf( stderr, \"RTCW requires OAgin private fs_basepath and fs_homepath arguments.\\n\" );\n"
+            "\t\treturn 1;\n"
+            "\t}\n"
+            "#endif\n" + anchor
         )
-        text = text[:start] + replacement + text[end:]
+        text = text.replace(anchor, replacement, 1)
         sys_main.write_text(text, encoding="utf-8")
+
     updated = sys_main.read_text(encoding="utf-8")
-    if "SDL_AndroidGetExternalStoragePath" in updated or marker not in updated:
-        raise SystemExit("RTCW private-path patch left an external-storage dependency in sys_main.c.")
+    required = (
+        marker,
+        'strstr( commandLine, "+set fs_basepath " )',
+        'strstr( commandLine, "+set fs_homepath " )',
+        "return 1;",
+    )
+    missing = [value for value in required if value not in updated]
+    if missing:
+        raise SystemExit(
+            "RTCW private-path launch guard is incomplete: " + ", ".join(missing)
+        )
+    if "SDL_AndroidGetExternalStoragePath" in updated:
+        raise SystemExit("RTCW private-path launch guard left an SDL external-storage dependency in sys_main.c.")
+
 
 
 
