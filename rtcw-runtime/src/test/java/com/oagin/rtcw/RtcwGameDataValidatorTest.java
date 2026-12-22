@@ -72,7 +72,7 @@ public class RtcwGameDataValidatorTest {
     @Test public void rejectsCaseCollidingPk3Entries() throws Exception {
         File archive = temporary.newFile("duplicate.pk3");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
-            put(zip, "maps/escape1.bsp");
+            put(zip, "maps/assault.bsp");
             put(zip, "MAPS/ASSAULT.BSP");
         }
         try {
