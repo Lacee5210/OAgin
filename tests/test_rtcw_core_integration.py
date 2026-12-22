@@ -203,7 +203,13 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertIn("SDL_GameControllerOpen(joyIndex)", second)
             self.assertIn("SDL_IsTextInputActive( )", second)
             self.assertIn("KEYCATCH_CONSOLE | KEYCATCH_MESSAGE", second)
-            self.assertIn("#ifndef __ANDROID__", second)
+            frame = second[second.index("void IN_Frame"):second.index("void IN_Init")]
+            init = second[second.index("void IN_Init"):]
+            self.assertIn("SDL_StartTextInput( );", frame)
+            self.assertIn("#ifndef __ANDROID__", init)
+            self.assertIn("SDL_StartTextInput( );", init)
+            self.assertEqual(frame.count("SDL_StartTextInput( );"), 1)
+            self.assertEqual(init.count("SDL_StartTextInput( );"), 1)
 
     def test_native_vm_loader_adds_strict_core_sonames_without_upstream_patch(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
