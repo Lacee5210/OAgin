@@ -553,6 +553,11 @@ def main() -> int:
     parser.add_argument("--source-root", type=Path, default=ROOT / ".cache/rtcw/3drtcw")
     parser.add_argument("--generated-java", type=Path, default=ROOT / "rtcw-runtime/build/generated/rtcw-sdl-java")
     parser.add_argument("--generated-res", type=Path, default=ROOT / "rtcw-runtime/build/generated/rtcw-sdl-res")
+    parser.add_argument(
+        "--apply-gamepad-input-only",
+        action="store_true",
+        help="Apply only the OAgin Android gamepad/text-input hunk before upstream gamepad-menu patches.",
+    )
     args = parser.parse_args()
     source_root = args.source_root.resolve()
     if run("git", "-C", str(source_root), "rev-parse", "HEAD") != RTCW_COMMIT:
@@ -564,6 +569,11 @@ def main() -> int:
     for path, commit in expected:
         if run("git", "-C", str(path), "rev-parse", "HEAD") != commit:
             raise SystemExit(f"Pinned RTCW dependency revision mismatch: {path.name}")
+
+    if args.apply_gamepad_input_only:
+        patch_android_gamepad_input(source_root)
+        print("PASS: OAgin Android gamepad selection and console/chat input prepared before upstream gamepad-menu patch.")
+        return 0
 
     patch_cmake(source_root)
     patch_android_runtime_hunks(source_root)
