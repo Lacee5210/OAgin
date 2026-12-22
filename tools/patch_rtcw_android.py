@@ -17,7 +17,7 @@ def replace_once(path: Path, old: str, new: str, marker: str) -> None:
         return
     if old not in text:
         raise SystemExit(f"Expected iortcw Android patch anchor is missing ({marker}): {path}")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    path.write_text(text.replace(old, f"/* {marker} */\\n{new}", 1), encoding="utf-8")
 
 
 def main() -> int:
