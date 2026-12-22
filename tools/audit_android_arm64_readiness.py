@@ -30,6 +30,7 @@ NDK_REQUIREMENTS = {
     "ioquake3-runtime": "28.2.13676358",
     "dhewm3-runtime": "28.2.13676358",
     "yamagi-runtime": "28.2.13676358",
+    "rtcw-runtime": "28.2.13676358",
     "quake4-runtime": "30.0.16248370",
 }
 
@@ -43,8 +44,8 @@ CANDIDATES = [
     },
     {
         "name": "Return to Castle Wolfenstein / iortcw",
-        "state": "source-only",
-        "detail": "The iortcw source ZIP is retained, but no OAgin Android Activity/JNI/native Android port module or ARM64 ELF output is present.",
+        "state": "android-integration-in-progress",
+        "detail": "OAgin has a dedicated single-player Android runtime module, private PK3 staging/validation, a pinned 3DRTCW/iortcw/SDL2/GL4ES preparation path, unique SDL/JNI names and an isolated ARM64 builder. Native build attestation and physical-device gameplay tests are still required.",
     },
     {
         "name": "The Dark Mod",
