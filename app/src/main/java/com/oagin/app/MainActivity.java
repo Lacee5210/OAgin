@@ -88,6 +88,7 @@ import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
+import com.oagin.app.engine.rtcw.RtcwRuntimeAdapter;
 import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
 import com.oagin.app.engine.outlast.OutlastDataCompatibility;
 import com.oagin.app.engine.outlast.OutlastGameDataInspector;
@@ -258,6 +259,7 @@ public class MainActivity extends Activity {
         Quake4RuntimeAdapter.initialize(getApplicationContext());
         Doom3BfgRuntimeAdapter.initialize(getApplicationContext());
         OutlastRuntimeAdapter.initialize(getApplicationContext());
+        RtcwRuntimeAdapter.initialize(getApplicationContext());
         // Installed Core Host ABI v1 plugins register without adding Java/Gradle modules to this APK.
         CorePluginRegistry.refresh(getApplicationContext());
         storage = new StorageRepository(this);
