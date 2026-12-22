@@ -411,6 +411,18 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertNotIn(":rtcw-runtime:testReleaseUnitTest", rtcw_build)
         self.assertIn("Cvar_VariableString", source_patcher)
         self.assertIn("oagin_core_dir", source_patcher)
+        apk_verifier = (ROOT / "scripts/verify_oagin_arm64_apk.py").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        self.assertIn('NATIVE_LIBRARY_DIRS["Return to Castle Wolfenstein"] = ".cache/rtcw/native-output/arm64-v8a"', apk_verifier)
+        self.assertIn('"Return to Castle Wolfenstein",', apk_verifier)
+        self.assertIn("if engine not in CORE_ONLY_NATIVE_ENGINES:", apk_verifier)
+        self.assertIn('name.startswith("assets/rtcw/")', apk_verifier)
+        self.assertIn("RTCW native libraries and provenance assets are excluded from the APK", apk_verifier)
+        self.assertIn("-POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true", workflow)
+        self.assertIn("-x :openjk-runtime:bootstrapOpenJkAndroidDependencies", workflow)
+        self.assertIn("-x :openjk-runtime:externalNativeBuildDebug", workflow)
+        self.assertIn(":app:assembleDebug", workflow)
+        self.assertIn('scripts/verify_oagin_arm64_apk.py "$APK" --require-core-host', workflow)
 
     def test_rtcw_checkout_uses_shallow_oagin_history_only_for_rtcw(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
