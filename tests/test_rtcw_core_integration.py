@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 import tarfile
@@ -13,6 +14,12 @@ SPEC = importlib.util.spec_from_file_location("package_rtcw_core", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
+
+SOURCE_SCRIPT = ROOT / "scripts/package_rtcw_source_bundle.py"
+SOURCE_SPEC = importlib.util.spec_from_file_location("package_rtcw_source_bundle", SOURCE_SCRIPT)
+assert SOURCE_SPEC is not None and SOURCE_SPEC.loader is not None
+SOURCE_PACKAGE = importlib.util.module_from_spec(SOURCE_SPEC)
+SOURCE_SPEC.loader.exec_module(SOURCE_PACKAGE)
 
 
 class RtcwCorePackageTests(unittest.TestCase):
@@ -72,6 +79,36 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertTrue(result["nativeCorePackage"])
         self.assertFalse(result["nativeCorePackageIncludesGameData"])
         self.assertEqual(result["coreBuildNumber"], 123456789)
+
+    def test_source_bundle_dereferences_internal_symlinks_for_ustar(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            (source / "target.txt").write_text("upstream target", encoding="utf-8")
+            (source / "link.txt").symlink_to("target.txt")
+            destination = root / "copied"
+            SOURCE_PACKAGE.copy_tree(source, destination)
+
+            self.assertFalse((destination / "link.txt").is_symlink())
+            self.assertEqual((destination / "link.txt").read_text(encoding="utf-8"), "upstream target")
+            archive = root / "source.tar.gz"
+            SOURCE_PACKAGE.write_ustar(archive, destination)
+            with tarfile.open(archive, "r:gz") as bundle:
+                member = bundle.getmember("rtcw-source/link.txt")
+                self.assertTrue(member.isfile())
+                self.assertEqual(bundle.extractfile(member).read(), b"upstream target")
+
+    def test_source_bundle_rejects_symlink_outside_upstream_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            outside = root / "outside.txt"
+            outside.write_text("not part of source", encoding="utf-8")
+            (source / "escape.txt").symlink_to(outside)
+            with self.assertRaises(SystemExit):
+                SOURCE_PACKAGE.copy_tree(source, root / "copied")
 
     def test_manifest_validation_rejects_an_unpinned_dependency(self) -> None:
         manifest = {
