@@ -124,11 +124,20 @@ if rtcw_dependencies_are_pinned; then
         continue
         ;;
       0007-gamepad-menu.patch)
-        # The upstream menu-navigation hunk expects the Android soft-input wrapper
-        # introduced by the OAgin 0005 replacement. Apply that input patch now, before 0007.
+        # This patch shares sdl_input.c with OAgin's 0005/0006 adaptations. A previous
+        # interrupted run may have left only some 0007 hunks in the persistent cache.
+        # Reconstruct this one tracked file from the pinned iortcw commit, then replay
+        # the required OAgin input changes followed by the complete upstream 0007 patch.
+        IORTCW_DIR="$SOURCE_ROOT/engine/iortcw"
+        IORTCW_INPUT="SP/code/sdl/sdl_input.c"
+        git -C "$IORTCW_DIR" checkout "$IORTCW_COMMIT" -- "$IORTCW_INPUT"
+        EXPECTED_INPUT_BLOB="$(git -C "$IORTCW_DIR" rev-parse "$IORTCW_COMMIT:$IORTCW_INPUT")"
+        ACTUAL_INPUT_BLOB="$(git -C "$IORTCW_DIR" hash-object "$IORTCW_DIR/$IORTCW_INPUT")"
+        [[ "$EXPECTED_INPUT_BLOB" == "$ACTUAL_INPUT_BLOB" ]] \
+          || fail "Could not restore the pinned iortcw SDL input source before 0007."
         python3 "$ROOT/tools/prepare_rtcw_android.py" \
           --source-root "$SOURCE_ROOT" --apply-gamepad-input-only
-        apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
+        apply_patch_idempotently "$IORTCW_DIR" "$patch_file"
         continue
         ;;
     esac
