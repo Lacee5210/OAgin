@@ -16,8 +16,8 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 99
-        versionName '0.5.91'
+        versionCode 100
+        versionName '0.5.92'
 
         externalNativeBuild {
             cmake {
@@ -93,6 +93,8 @@ dependencies {
     implementation project(':doom3bfg-runtime')
     // Q2REPRO Android host and its version-matched SDL3 3.4.14 Java bridge.
     implementation project(':q2repro-runtime')
+    // Isolated iortcw single-player SDL2/GL4ES runtime.
+    implementation project(':rtcw-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
