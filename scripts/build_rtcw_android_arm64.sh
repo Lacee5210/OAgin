@@ -56,7 +56,7 @@ cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \
   -DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY="$OUTPUT"
 cmake --build "$BUILD_DIR" --parallel "$JOBS"
 
-for library in "\${LIBRARIES[@]}"; do
+for library in "${LIBRARIES[@]}"; do
   [[ -s "$OUTPUT/$library" ]] || fail "RTCW CMake output is missing $library in $OUTPUT."
 done
 
