@@ -347,7 +347,7 @@ def patch_android_gamepad_input(source_root: Path) -> None:
     # Restrict this final hunk to IN_Init() so it cannot match the runtime call.
     init_signature = "void IN_Init( void *windowData )"
     init_start = text.find(init_signature)
-    init_end = text.find("\\n}", init_start)
+    init_end = text.find("\n}", init_start)
     if init_start < 0 or init_end < 0:
         raise SystemExit(f"RTCW IN_Init function boundaries changed in {input_file}.")
     init_block = text[init_start:init_end]
