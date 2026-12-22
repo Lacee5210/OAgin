@@ -23,6 +23,7 @@ case "$ENGINE" in
   uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|openjk|doom3bfg|nfsmw-xbox|nfsmw-pc) EXPECTED_NDK="28.2.13676358" ;;
   quake4) EXPECTED_NDK="30.0.16248370" ;;
   outlast) EXPECTED_NDK="27.3.13750724" ;;
+  rtcw) EXPECTED_NDK="28.2.13676358" ;;
   *) fail "Unknown or not-yet-enabled engine: $ENGINE" ;;
 esac
 ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
@@ -124,6 +125,9 @@ PY
     ;;
   outlast)
     bash "$ROOT/scripts/build_outlast_android_arm64.sh"
+    ;;
+  rtcw)
+    bash "$ROOT/scripts/build_rtcw_android_arm64.sh"
     ;;
   nfsmw-xbox)
     bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"
