@@ -133,7 +133,7 @@ grep -Fq 'com.oagin.rtcw.RtcwLaunchActivity' "$MERGED_MANIFEST" || fail "RTCW la
 grep -Fq 'com.oagin.rtcw.RtcwSdlActivity' "$MERGED_MANIFEST" || fail "RTCW SDL Activity is missing from the merged APK manifest."
 grep -Fq ':rtcw' "$MERGED_MANIFEST" || fail "RTCW isolated Android process is missing from the merged APK manifest."
 unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/liboagin_core_host.so' || fail "APK is missing the OAgin Core Host JNI library."
-if unzip -Z1 "$APK" | grep -Eq '^lib/arm64-v8a/libRTCW(SL|GL|Main|CG|QG|UI)\.so; then
+if unzip -Z1 "$APK" | grep -Eq '^lib/arm64-v8a/libRTCW(SL|GL|Main|CG|QG|UI)\.so$'; then
   fail "RTCW engine libraries must stay outside the base APK and inside the independent Engine Core."
 fi
 if unzip -Z1 "$APK" | grep -Eq '^assets/rtcw/'; then
