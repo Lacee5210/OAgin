@@ -13,6 +13,7 @@ target_compile_options(outlast_lzokay PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(outlast_ue3 STATIC
     src/ue3/package_reader.cpp
+    src/ue3/object_graph.cpp
 )
 target_include_directories(outlast_ue3 PUBLIC include)
 target_compile_features(outlast_ue3 PUBLIC cxx_std_17)
