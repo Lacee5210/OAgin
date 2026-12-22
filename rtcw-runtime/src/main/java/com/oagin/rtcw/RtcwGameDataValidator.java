@@ -72,7 +72,7 @@ public final class RtcwGameDataValidator {
 
     public static boolean isSafeEntryPath(String path) {
         if (path == null || path.isEmpty() || path.startsWith("/") || path.startsWith("\\\\")
-                || path.indexOf('\\\\') >= 0 || path.indexOf(':') >= 0 || path.indexOf('\\0') >= 0) return false;
+                || path.indexOf((char) 92) >= 0 || path.indexOf(':') >= 0 || path.indexOf((char) 0) >= 0) return false;
         String normalized = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
         if (normalized.isEmpty()) return false;
         String[] parts = normalized.split("/", -1);
