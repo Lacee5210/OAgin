@@ -1,6 +1,6 @@
 # Return to Castle Wolfenstein — Android ARM64 Engine Core
 
-**Status (2026-12-22):** The OAgin Android host, game-data validator, independent Core loader, private VM-module loader patch, native build script and Core/source packaging pipeline are integrated. The six RTCW native libraries were compiled and structurally verified on the Linux self-hosted runner in the earlier isolated build. That run stopped during Gradle host packaging because the upstream source setup attempted to replay an already-applied patch. The bootstrap is now idempotent and the Core/APK separation is corrected. A new isolated build and Release publication are still required; no physical-device gameplay test has been completed.
+**Status (2026-12-22):** The RTCW ARM64 Engine Core, APK-owned Android host, app adapter and separate GPL corresponding-source package have passed the isolated OAgin Linux self-hosted build and were published successfully. Run [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562) completed the RTCW-only matrix job; the native NDK build, ELF/SONAME/dependency and 16 KB checks, 14 Python integration tests, 7 Android host JUnit tests, app Java compilation, AAR inspection, Core packaging and source packaging all passed. The Core Release is [oagin-engine-rtcw-51050588562](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51050588562). **Physical Android-device installation, first gameplay launch, graphics, audio, touch/controller input and lifecycle testing remain pending**, so RTCW is not yet marked device-verified or playable.
 
 ## Pinned upstream inputs
 
@@ -56,24 +56,33 @@ The RTCW build script:
 - configures CMake for \`arm64-v8a\`, Android API 29, and the pinned NDK;
 - writes the seven native libraries and a generated manifest into \`.cache/rtcw/native-output/arm64-v8a\`;
 - verifies each ELF's SONAME, dependency closure, SHA-256 and 16 KB alignment;
-- builds only \`:rtcw-runtime:testReleaseUnitTest\` and \`:rtcw-runtime:assembleRelease\`;
+- runs \`:rtcw-runtime:testDebugUnitTest\` and separately builds the release host AAR with \`:rtcw-runtime:assembleRelease\` (the Android library module has no \`:testReleaseUnitTest\` task);
 - rejects any native payload inside the host AAR and records host/API attestations only after AAR class and packaging checks pass.
 
 After that, \`scripts/package_rtcw_core.py\` creates the independent USTAR runtime Core and SHA-256 sidecar. \`scripts/package_rtcw_source_bundle.py\` creates a separate GPL corresponding-source archive and checksum. Both are published on the RTCW Core Release. A packaging-only or Release failure can rerun those steps without recompiling RTCW. Other engines are not selected or rebuilt.
 
-## Verification gates
+## CI verification and published Core (2026-12-22)
 
-The previous runner log showed that all six RTCW engine libraries and \`libc++_shared.so\` had compiled and passed ELF64/AArch64, SONAME/dependency, 16 KB alignment and SHA-256 checks. The prior build stopped when Gradle's RTCW source bootstrap replayed an upstream patch against a tree already modified by OAgin. The current bootstrap recognizes the completed pinned preparation and skips that second upstream patch application.
+The final isolated RTCW-only workflow [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562) completed successfully on `Ghostware-laptop`. Only `rtcw` was selected; no other Engine Core was rebuilt.
 
-The following gates must pass on the new isolated run:
-- Python RTCW Core packaging/source regression tests and shell syntax checks.
-- Android host AAR compilation, runtime unit tests, exact host class inventory and no-embedded-native check.
-- Exact seven-library inventory, all ELF/SONAME/DT_NEEDED checks, hashes and 16 KB alignment.
-- Strict POSIX USTAR archive validation, no links/devices/traversal, one runtime manifest, exact license notices, and no commercial game data.
-- App-side adapter Java compilation and publication of both Core and source assets.
-- Core Store installation on an ARM64 Android device, successful game-data detection, first launch, rendering, sound, touch/controller input, resume/suspend and clean exit.
+Verified CI gates:
+- 14 RTCW Python integration/regression tests and shell syntax checks passed.
+- The complete pinned Android/iortcw/SDL2/GL4ES source preparation and upstream patch sequence 0001–0017 passed.
+- The NDK 28.2.13676358 ARM64 build completed all 100 Ninja compile/link actions.
+- The seven-library inventory, AArch64 ELF identity, SONAMEs, DT_NEEDED closure, SHA-256 provenance and 16 KB `PT_LOAD` alignment passed.
+- All 7 `:rtcw-runtime` Android host JUnit tests passed; the release AAR was built and checked for the expected SDL/RTCW Java classes and absence of embedded native libraries.
+- The OAgin app-side RTCW adapter passed `:app:compileDebugJavaWithJavac`.
+- The independent Core USTAR package and the GPL corresponding-source archive were built, checked and uploaded with SHA-256 sidecars.
 
-A native compile or CI package success is not proof that RTCW is playable. The physical-device acceptance gate remains open until the game reaches an interactive scene on the Android device.
+Published assets:
+- Core Release: [`oagin-engine-rtcw-51050588562`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51050588562).
+- Native Core archive: `OAgin-ARM64-rtcw-51050588562.tar.gz` (10,935,023 bytes), SHA-256 `2705fa9de96f8e0518bfc72474a446a014223d1b76a74f492132092d5e1c1011`.
+- GPL source archive: `OAgin-RTCW-Source-51050588562.tar.gz` (83,568,098 bytes), SHA-256 `a5599e22fec2e1bcd6230d02cfec0452fc5be3c73d482bf501eab6a77ecc2b68`.
+- Each archive has a matching `.sha256` sidecar. The Core Store release tag and archive naming follow the existing `GitHubCoreRepository` discovery contract; prerelease Core Releases are included because discovery excludes drafts, not prereleases.
+
+The Core contains seven ARM64 libraries, the generated runtime manifest and five upstream license notices. It contains no commercial PK3/PAK/EXE game data. The separate source asset contains corresponding pinned source, OAgin Android/Core patches, build scripts and license notices, but no native binaries or commercial game data.
+
+**Still pending:** install this Release through the OAgin Core Store on a physical ARM64 Android device, import the user's single-player PK3 files, and verify first launch to an interactive scene, rendering, audio, touch/gamepad input, pause/resume and clean exit. CI compilation and packaging success alone do not prove gameplay compatibility.
 
 ## License and attribution
 
