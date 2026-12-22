@@ -74,7 +74,8 @@ struct Fixture {
     Bytes virtual_payload;
 };
 
-Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = false) {
+Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = false,
+                               std::size_t extra_payload_bytes = 0u) {
     const std::array<std::string, 3> names{"None", "Class", "Core"};
     Bytes name_table;
     for (const auto& name : names) {
@@ -93,28 +94,42 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
 
     Bytes virtual_payload = name_table;
     virtual_payload.insert(virtual_payload.end(), imports.begin(), imports.end());
+    virtual_payload.insert(virtual_payload.end(), extra_payload_bytes, 0x5Au);
     const std::uint32_t name_offset = 129u;
     const std::uint32_t import_offset =
         name_offset + static_cast<std::uint32_t>(name_table.size());
     const std::uint32_t export_offset =
         import_offset + static_cast<std::uint32_t>(imports.size());
 
-    Bytes compressed;
-    if (use_lzo) {
-        compressed.resize(lzokay::compress_worst_size(virtual_payload.size()));
-        std::size_t compressed_size = compressed.size();
-        lzokay::Dict<> dictionary;
-        const auto result = lzokay::compress(
-            virtual_payload.data(), virtual_payload.size(),
-            compressed.data(), compressed.size(), compressed_size, dictionary);
-        require(result == lzokay::EResult::Success, "LZO fixture compression failed");
-        compressed.resize(compressed_size);
-    } else {
-        compressed = zlib_compress(virtual_payload);
+    constexpr std::uint32_t block_size = 4096u;
+    std::vector<Bytes> compressed_blocks;
+    std::uint64_t compressed_total = 0u;
+    for (std::size_t offset = 0u; offset < virtual_payload.size(); offset += block_size) {
+        const auto amount = std::min<std::size_t>(
+            block_size, virtual_payload.size() - offset);
+        Bytes input(virtual_payload.begin() + static_cast<std::ptrdiff_t>(offset),
+                    virtual_payload.begin() + static_cast<std::ptrdiff_t>(offset + amount));
+        Bytes compressed;
+        if (use_lzo) {
+            compressed.resize(lzokay::compress_worst_size(input.size()));
+            std::size_t compressed_size = compressed.size();
+            lzokay::Dict<> dictionary;
+            const auto result = lzokay::compress(
+                input.data(), input.size(),
+                compressed.data(), compressed.size(), compressed_size, dictionary);
+            require(result == lzokay::EResult::Success, "LZO fixture compression failed");
+            compressed.resize(compressed_size);
+        } else {
+            compressed = zlib_compress(input);
+        }
+        compressed_total += compressed.size();
+        compressed_blocks.push_back(std::move(compressed));
     }
+    const auto block_count = static_cast<std::uint32_t>(compressed_blocks.size());
+    const auto compressed_total_u32 = static_cast<std::uint32_t>(compressed_total);
     constexpr std::uint32_t physical_chunk_offset = 145u;
     const std::uint32_t chunk_physical_size =
-        16u + 8u + static_cast<std::uint32_t>(compressed.size());
+        16u + block_count * 8u + compressed_total_u32;
 
     Bytes prefix(physical_chunk_offset, 0u);
     write_u32(prefix, 0u, 0x9E2A83C1u);
@@ -128,7 +143,7 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
 
     put(129u);                     // HeadersSize
     put(5u);                        // FString length including ANSI terminator
-    std::copy_n("None\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
+    std::copy_n("None\\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
     cursor += 5u;
     put(0u);                        // PackageFlags
     put(static_cast<std::uint32_t>(names.size()));
@@ -162,12 +177,19 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
 
     Bytes file = prefix;
     append_u32(file, 0x9E2A83C1u);   // compressed chunk tag
-    append_u32(file, 4096u);         // one block
-    append_u32(file, static_cast<std::uint32_t>(compressed.size()));
+    append_u32(file, block_size);
+    append_u32(file, compressed_total_u32);
     append_u32(file, static_cast<std::uint32_t>(virtual_payload.size()));
-    append_u32(file, static_cast<std::uint32_t>(compressed.size()));
-    append_u32(file, static_cast<std::uint32_t>(virtual_payload.size()));
-    file.insert(file.end(), compressed.begin(), compressed.end());
+    for (std::size_t index = 0u; index < compressed_blocks.size(); ++index) {
+        const auto offset = index * block_size;
+        const auto amount = std::min<std::size_t>(
+            block_size, virtual_payload.size() - offset);
+        append_u32(file, static_cast<std::uint32_t>(compressed_blocks[index].size()));
+        append_u32(file, static_cast<std::uint32_t>(amount));
+    }
+    for (const auto& block : compressed_blocks) {
+        file.insert(file.end(), block.begin(), block.end());
+    }
     require(file.size() == prefix.size() + chunk_physical_size,
             "synthetic compressed chunk size mismatch");
     return {std::move(file), std::move(virtual_payload)};
@@ -417,6 +439,25 @@ void test_lzo_package_summary_and_tables() {
             "LZO import table parsing failed");
 }
 
+void test_lzo_full_multiblock_verification() {
+    const auto fixture = build_zlib_fixture(false, true, 10'000u);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+
+    require(reader.summary().chunks.size() == 1u, "multi-block LZO fixture has wrong chunk count");
+    require(reader.summary().chunks.front().blocks.size() > 1u,
+            "multi-block LZO fixture did not create multiple blocks");
+    const auto verification = reader.verify_all_blocks();
+    require(verification.verified_block_count == reader.summary().chunks.front().blocks.size(),
+            "full-block verifier skipped an LZO block");
+    require(verification.verified_uncompressed_bytes == fixture.virtual_payload.size(),
+            "multi-block LZO verification byte count differs from the fixture");
+
+    const auto decoded = reader.read_at(129u, fixture.virtual_payload.size());
+    require(decoded == fixture.virtual_payload,
+            "logical read across multiple independently compressed LZO blocks failed");
+}
+
 void test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data() {
     const auto fixture = build_outlast_lzo_metadata_fixture();
     TemporaryPackage file(fixture.file);
@@ -548,6 +589,7 @@ int main() {
     try {
         test_zlib_package_summary_and_tables();
         test_lzo_package_summary_and_tables();
+        test_lzo_full_multiblock_verification();
         test_ue3_export_records_and_serial_data();
         test_rejects_bad_dependency_package_reference();
         test_rejects_bad_export_object_reference();
