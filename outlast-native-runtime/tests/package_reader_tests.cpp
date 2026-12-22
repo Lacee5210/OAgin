@@ -109,8 +109,9 @@ Fixture build_zlib_fixture(bool invalid_import_name = false) {
     };
 
     put(129u);                     // HeadersSize
-    append_fstring(prefix, "None");
-    cursor += 9u;                   // FString added after the fixed cursor
+    put(5u);                        // FString length including ANSI terminator
+    std::copy_n("None\\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
+    cursor += 5u;
     put(0u);                        // PackageFlags
     put(static_cast<std::uint32_t>(names.size()));
     put(name_offset);
@@ -165,8 +166,9 @@ Fixture build_outlast_lzo_metadata_fixture() {
     };
 
     put(131051u);
-    append_fstring(prefix, "None");
-    cursor += 9u;
+    put(5u);
+    std::copy_n("None\\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
+    cursor += 5u;
     put(0x62A80008u);  // PackageFlags observed in the supplied Core.upk
     put(821u);         // NameCount
     put(129u);         // NameOffset
@@ -193,7 +195,7 @@ Fixture build_outlast_lzo_metadata_fixture() {
     put(219916u);
     put(145u);
     put(59106u);
-    require(cursor == 141u, "Outlast Core.upk summary fields are not aligned as expected");
+    require(cursor == 133u, "Outlast Core.upk summary fields are not aligned as expected");
 
     Bytes file = prefix;
     append_u32(file, 0x9E2A83C1u);
