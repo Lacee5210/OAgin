@@ -123,6 +123,14 @@ if rtcw_dependencies_are_pinned; then
         done
         continue
         ;;
+      0007-gamepad-menu.patch)
+        # The upstream menu-navigation hunk expects the Android soft-input wrapper
+        # introduced by the OAgin 0005 replacement. Apply that input patch now, before 0007.
+        python3 "$ROOT/tools/prepare_rtcw_android.py" \
+          --source-root "$SOURCE_ROOT" --apply-gamepad-input-only
+        apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
+        continue
+        ;;
     esac
     apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
   done
