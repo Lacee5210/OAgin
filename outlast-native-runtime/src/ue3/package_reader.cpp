@@ -743,11 +743,11 @@ std::vector<ExportEntry> PackageReader::read_export_table(
         const auto object_flags = u32_at(object_flags_bytes, 0u);
         cursor += 4u;
 
-        std::uint64_t object_flags2 = 0u;
+        std::uint32_t object_flags2 = 0u;
         if (summary_.file_version >= 195u) {
-            const auto bytes = read_at(cursor, 8u);
-            object_flags2 = u64_at(bytes, 0u);
-            cursor += 8u;
+            const auto bytes = read_at(cursor, 4u);
+            object_flags2 = u32_at(bytes, 0u);
+            cursor += 4u;
         }
 
         const auto serial_size_bytes = read_at(cursor, 4u);
