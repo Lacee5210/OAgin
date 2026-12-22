@@ -18,6 +18,7 @@ import com.oagin.app.engine.q2repro.Q2ReproRuntimeAdapter;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
+import com.oagin.app.engine.rtcw.RtcwRuntimeAdapter;
 
 /** Single source of truth for engine metadata and their package-format capabilities. */
 public final class EngineRegistry {
@@ -44,6 +45,7 @@ public final class EngineRegistry {
         add(map, new Quake4RuntimeAdapter());
         add(map, new Doom3BfgRuntimeAdapter());
         add(map, new OutlastRuntimeAdapter());
+        add(map, new RtcwRuntimeAdapter());
         add(map, new UHexen2RuntimeAdapter());
         add(map, new SeriousSamRuntimeAdapter());
         add(map, new OpenJkRuntimeAdapter());
