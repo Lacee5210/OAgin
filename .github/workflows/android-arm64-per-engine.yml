@@ -362,7 +362,7 @@ jobs:
           bash ./gradlew --no-daemon --max-workers=2 :app:compileDebugJavaWithJavac
 
       - name: Assemble and verify OAgin debug APK with RTCW host, without rebuilding other engine cores
-        if: matrix.id == 'rtcw'
+        if: ${{ matrix.id == 'rtcw' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -395,6 +395,7 @@ jobs:
           fi
           python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-core-host
           echo "PASS: OAgin APK contains the RTCW Java host and Core Host JNI, not RTCW Engine Core libraries."
+
       - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
         shell: bash
