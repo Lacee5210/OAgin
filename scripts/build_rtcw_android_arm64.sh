@@ -55,8 +55,11 @@ LIBCXX="$(find "$NDK/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
 install -m 0644 "$LIBCXX" "$LIB_OUT/libc++_shared.so"
 
-READELF="$(find "$NDK/toolchains/llvm/prebuilt" -type f -name llvm-readelf -print -quit)"
-[[ -x "$READELF" ]] || fail "NDK llvm-readelf is missing."
+READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+if [[ ! -x "$READELF" ]]; then
+  READELF="$(command -v llvm-readelf || true)"
+fi
+[[ -n "$READELF" && -x "$READELF" ]] || fail "NDK llvm-readelf is missing (checked the NDK toolchain bin directory and PATH)."
 python3 "$ROOT/tools/verify_rtcw_native.py" --library-dir "$LIB_OUT" \
   --manifest "$ROOT/rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json" \
   --readelf "$READELF" --ndk-version "$ACTUAL_NDK"
