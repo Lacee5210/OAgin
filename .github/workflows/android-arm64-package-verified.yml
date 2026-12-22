@@ -21,6 +21,10 @@ on:
       - 'scripts/bootstrap_openjk_android_dependencies.sh'
       - 'scripts/prepare_ioquake3_source.py'
       - 'scripts/download_engine_release_artifact.py'
+      - 'scripts/verify_arm64_runtime_matrix.py'
+      - 'scripts/attest_arm64_native_hashes.py'
+      - 'tools/unify_android_cxx_runtime.py'
+      - 'rtcw-runtime/**'
       - 'tests/**'
       - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
@@ -86,7 +90,7 @@ jobs:
           echo "OAGIN_ARTIFACT_MANIFEST=$manifest_root/.oagin-engine-artifact-runs.json" >> "$GITHUB_ENV"
           echo "OAGIN_ENGINE_MATRIX_MARKER=$manifest_root/.oagin-build-engine-matrix" >> "$GITHUB_ENV"
 
-      - name: Validate twelve successful isolated engine run IDs
+      - name: Validate thirteen successful isolated engine run IDs
         id: read
         shell: bash
         run: |
@@ -147,6 +151,7 @@ jobs:
               "openjk": "openjk",
               "quake4": "quake4",
               "doom3bfg": "doom3bfg",
+              "rtcw": "rtcw",
           }
           repo = os.environ["GITHUB_REPOSITORY"]
           token = os.environ["GH_TOKEN"]
@@ -449,7 +454,7 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
-      - name: Restore twelve independently built ARM64 engine artifacts
+      - name: Restore thirteen independently built ARM64 engine artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -476,6 +481,7 @@ jobs:
               "openjk": "openjk",
               "quake4": "quake4",
               "doom3bfg": "doom3bfg",
+              "rtcw": "rtcw",
           }
           for engine, key in engines.items():
               run_id = runs.get(key)
@@ -527,7 +533,14 @@ jobs:
             dhewm3-runtime/src/main/jniLibs/arm64-v8a/libD3SL.so \
             doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libRBDoom3BFG.so \
             doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libq3eloader.so \
-            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so; do
+            doom3bfg-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWSL.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWGL.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWMain.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWCG.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWQG.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWUI.so \
+            rtcw-runtime/src/main/jniLibs/arm64-v8a/libc++_shared.so; do
             test -s "$path" || { echo "Missing native runtime: $path" >&2; exit 1; }
           done
 
@@ -584,7 +597,7 @@ jobs:
           print("PASS: preserved native build attestation while restoring current OpenArena support-pack metadata.")
           PY
 
-      - name: Unify libc++ and verify full thirteen-engine matrix
+      - name: Unify libc++ and verify full fourteen-engine matrix
         shell: bash
         run: |
           set -euo pipefail
@@ -600,6 +613,21 @@ jobs:
       - name: Attest complete ARM64 native-library SHA-256 inventories
         shell: bash
         run: python3 scripts/attest_arm64_native_hashes.py
+
+      - name: Refresh RTCW Core audit mirror after C++ unification and hash attestation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="rtcw-runtime/src/main/jniLibs/arm64-v8a"
+          SOURCE_MANIFEST="rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"
+          CACHE_DIR=".cache/rtcw/native-output/arm64-v8a"
+          test -s "$SOURCE_MANIFEST"
+          mkdir -p "$CACHE_DIR"
+          rm -f "$CACHE_DIR"/*.so "$CACHE_DIR/oagin-rtcw-runtime.json"
+          cp "$SOURCE_DIR"/*.so "$CACHE_DIR/"
+          cp "$SOURCE_MANIFEST" "$CACHE_DIR/oagin-rtcw-runtime.json"
+          test "$(find "$CACHE_DIR" -maxdepth 1 -type f -name '*.so' | wc -l)" -eq 7
+          echo "PASS: refreshed the verifier-only RTCW Core mirror; Gradle host source sets remain empty."
 
 
       - name: Re-verify pinned GZDoom engine-only assets after native build

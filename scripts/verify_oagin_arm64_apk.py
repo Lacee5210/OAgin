@@ -101,10 +101,10 @@ def select_runtime_manifests(
 
     RTCW's Java/SDL host is part of every combined APK, but its seven native libraries
     are an independently installed Engine Core. The package-verified workflow restores
-    other engine artifacts but deliberately does not restore RTCW's Core archive.
-    A successful RTCW-only build may leave its verified native manifest in .cache/rtcw;
-    when present, validate that provenance too, without adding the Core libraries to
-    the APK inventory.
+    the immutable RTCW Core Release into host-module verification paths and mirrors its
+    manifest/native inventory into .cache/rtcw for this exclusion audit. The RTCW
+    Gradle source sets remain empty for jniLibs/assets, so this staging must never add
+    the separately downloadable Core payload to the APK inventory.
     """
     manifests = dict(MANIFESTS)
 

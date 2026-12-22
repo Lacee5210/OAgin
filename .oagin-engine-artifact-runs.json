@@ -6,11 +6,12 @@
   "yamagi": 48358104203,
   "serioussam": 48358104203,
   "dhewm3": 48358104203,
-  "revision": 39,
-  "package_request": "2026-12-21-oagin-0.5.90-fteqw-landscape-renderer-lock-50886566739",
+  "revision": 40,
+  "package_request": "2026-12-22-oagin-0.5.92-rtcw-core-store-host-integration",
   "fteqw": 50886566739,
   "openjk": 49140667702,
   "gzdoom": 49753493713,
   "quake4": 49219816681,
-  "doom3bfg": 50660928840
+  "doom3bfg": 50660928840,
+  "rtcw": 51050588562
 }

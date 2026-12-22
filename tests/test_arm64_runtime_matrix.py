@@ -84,7 +84,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
     def test_all_integrated_runtime_modules_are_arm64_restricted(self):
         app = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("abiFilters 'arm64-v8a'", app)
-        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime', 'doom3bfg-runtime')
+        modules = ('gzdoom-runtime', 'fteqw-runtime', 'xash3d-runtime', 'openjk-runtime', 'chocolate-doom-runtime', 'uhexen2-runtime', 'serioussam-runtime', 'quakespasm-runtime', 'ioquake3-runtime', 'dhewm3-runtime', 'yamagi-runtime', 'doom3bfg-runtime', 'rtcw-runtime')
         for module in modules:
             with self.subTest(module=module):
                 gradle = (ROOT / module / 'build.gradle').read_text()
@@ -104,6 +104,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
             'dhewm3-runtime/src/main/assets/dhewm3/oagin-dhewm3-runtime.json',
             'yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json',
             'doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json',
+            'rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json',
         )
         for relative in manifests:
             with self.subTest(manifest=relative):
@@ -165,7 +166,10 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
                     self.assertNotIn(f'restore_previous_runtime {module} ', source)
                 self.assertIn('scripts/download_engine_release_artifact.py', source)
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text(encoding='utf-8')
-        self.assertIn('Restore twelve independently built ARM64 engine artifacts', package_workflow)
+        self.assertIn('Restore thirteen independently built ARM64 engine artifacts', package_workflow)
+        self.assertIn('Validate thirteen successful isolated engine run IDs', package_workflow)
+        self.assertIn('"rtcw": "rtcw"', package_workflow)
+        self.assertIn('Refresh RTCW Core audit mirror after C++ unification and hash attestation', package_workflow)
         self.assertIn('Save current ioquake3 OpenArena support-pack provenance', package_workflow)
         self.assertIn('Restore checked-out OpenArena support metadata after native artifact extraction', package_workflow)
         self.assertIn('androidSupportPackSha256', package_workflow)
@@ -208,7 +212,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         self.assertIn('if len(hashes) == 1:', source)
         self.assertIn('"libstdc++.so"', source)
 
-    def test_strict_matrix_audit_requires_all_twelve_engines(self):
+    def test_strict_matrix_audit_requires_all_fourteen_runtimes(self):
         result = subprocess.run(
             [sys.executable, str(ROOT / 'scripts/verify_arm64_runtime_matrix.py'), '--require-all'],
             cwd=ROOT, text=True, capture_output=True,
@@ -220,7 +224,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         expected_verified = 13 if require_native and quake4_built and bfg_built else 12 if require_native and quake4_built else 11 if require_native else 0
         expected_code = 0 if require_native and quake4_built and bfg_built else 1
         self.assertEqual(result.returncode, expected_code, result.stdout + result.stderr)
-        self.assertIn('Runtime matrix: {}/13'.format(expected_verified), result.stdout)
+        self.assertIn('Runtime matrix: {}/14'.format(expected_verified), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_all_runtime_build_flow_fails_before_package_on_missing_dependencies(self):

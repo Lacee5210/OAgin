@@ -42,8 +42,8 @@ class OaginStorageLifecycleTests(unittest.TestCase):
     def test_application_update_does_not_select_native_engine_builds(self) -> None:
         self.assertIn("engine=package", MATRIX.read_text(encoding="utf-8"))
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 99", gradle)
-        self.assertIn("versionName '0.5.91'", gradle)
+        self.assertIn("versionCode 100", gradle)
+        self.assertIn("versionName '0.5.92'", gradle)
 
 
 if __name__ == "__main__":

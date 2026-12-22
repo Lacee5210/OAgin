@@ -517,5 +517,26 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("assets.srcDirs = []", gradle)
 
 
+    def test_published_rtcw_core_is_in_the_package_only_handoff_without_rebuilding_engines(self) -> None:
+        runs = json.loads((ROOT / ".oagin-engine-artifact-runs.json").read_text(encoding="utf-8"))
+        marker = (ROOT / ".oagin-build-engine-matrix").read_text(encoding="utf-8")
+        package_workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        downloader = (ROOT / "scripts/download_engine_release_artifact.py").read_text(encoding="utf-8")
+        cxx = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
+        attest = (ROOT / "scripts/attest_arm64_native_hashes.py").read_text(encoding="utf-8")
+
+        self.assertEqual(51050588562, runs["rtcw"])
+        self.assertIn("engine=package", marker)
+        self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)
+        self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
+        self.assertEqual(2, package_workflow.count('"rtcw": "rtcw"'))
+        self.assertIn("rtcw-runtime/src/main/jniLibs/arm64-v8a/libRTCWSL.so", package_workflow)
+        self.assertIn('"rtcw": (', downloader)
+        self.assertIn('rtcw/arm64-v8a/', downloader)
+        self.assertIn("RTCW_CACHE_DIRECTORY", downloader)
+        self.assertIn('"Return to Castle Wolfenstein": ("rtcw-runtime"', cxx)
+        self.assertIn('"Return to Castle Wolfenstein": ("rtcw-runtime"', attest)
+
+
 if __name__ == "__main__":
     unittest.main()

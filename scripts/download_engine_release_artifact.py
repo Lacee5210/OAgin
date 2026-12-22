@@ -76,7 +76,30 @@ ENGINES: dict[str, tuple[str, str]] = {
         "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
         "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
     ),
+    "rtcw": (
+        "rtcw-runtime/src/main/jniLibs/arm64-v8a",
+        "rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json",
+    ),
 }
+
+RTCW_LIBRARIES = (
+    "libRTCWSL.so", "libRTCWGL.so", "libRTCWMain.so",
+    "libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so",
+    "libc++_shared.so",
+)
+RTCW_LICENSES = (
+    "3DRTCW-GPL-3.0.txt", "3DRTCW-NOTICE.txt",
+    "iortcw-COPYING.txt", "SDL-LICENSE.txt", "GL4ES-LICENSE.txt",
+)
+RTCW_SOURCE_PINS = {
+    "upstreamCommit": "a96888bbd3c1ac42e7300d2526c4f71194371ed2",
+    "iortcwCommit": "438e7d413b5f7277187c35b032eb0ef9093ae778",
+    "sdlCommit": "0aef2c3612294b8ed4fb9626b8426f4c9c835c6d",
+    "gl4esCommit": "a025615bc79ac43ec911dced8fe5b8eb45a0b72d",
+    "sourceRevision": "3drtcw:a96888bbd3c1ac42e7300d2526c4f71194371ed2",
+}
+RTCW_CACHE_DIRECTORY = ".cache/rtcw/native-output/arm64-v8a"
+
 
 
 def fail(message: str) -> "NoReturn":
@@ -214,7 +237,91 @@ def write_member(root: Path, relative: PurePosixPath, payload: bytes) -> None:
     target.write_bytes(payload)
 
 
+def extract_rtcw_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
+    """Map the published RTCW Core USTAR layout into host-only verification paths."""
+    expected_libraries = set(RTCW_LIBRARIES)
+    expected_licenses = set(RTCW_LICENSES)
+    found_libraries: set[str] = set()
+    found_licenses: set[str] = set()
+    seen: set[str] = set()
+    manifest_found = False
+    written: set[str] = set()
+    allowed_directories = {"rtcw", "rtcw/arm64-v8a", "rtcw/licenses"}
+    library_prefix = "rtcw/arm64-v8a/"
+    license_prefix = "rtcw/licenses/"
+    count = 0
+
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
+        for member in archive.getmembers():
+            relative = safe_relative(member.name)
+            name = relative.as_posix()
+            if name in seen:
+                fail(f"RTCW Core archive contains a duplicate path: {member.name}")
+            seen.add(name)
+            if member.pax_headers:
+                fail(f"RTCW Core must use strict USTAR entries without PAX headers: {member.name}")
+            if member.isdir():
+                if name not in allowed_directories:
+                    fail(f"Unexpected directory in RTCW Core archive: {member.name}")
+                continue
+            if not member.isfile() or member.issym() or member.islnk() or member.isdev() or member.isfifo():
+                fail(f"RTCW Core contains a link or unsupported file type: {member.name}")
+            if member.size <= 0:
+                fail(f"RTCW Core contains an empty file: {member.name}")
+
+            if name.startswith(library_prefix):
+                library = name[len(library_prefix):]
+                if "/" in library or library not in expected_libraries:
+                    fail(f"Unexpected RTCW native library path: {member.name}")
+                target = PurePosixPath(native_dir) / library
+                found_libraries.add(library)
+                count += 1
+            elif name == "rtcw/oagin-rtcw-runtime.json":
+                if manifest_found:
+                    fail("RTCW Core contains more than one runtime manifest.")
+                manifest_found = True
+                target = PurePosixPath(manifest)
+            elif name.startswith(license_prefix):
+                license_name = name[len(license_prefix):]
+                if "/" in license_name or license_name not in expected_licenses:
+                    fail(f"Unexpected RTCW license/notice path: {member.name}")
+                found_licenses.add(license_name)
+                target = PurePosixPath("rtcw-runtime/src/main/assets/rtcw/licenses") / license_name
+            else:
+                fail(f"Unexpected file in RTCW Core archive: {member.name}")
+
+            target_name = target.as_posix()
+            if target_name in written:
+                fail(f"RTCW Core archive contains a duplicate target path: {target_name}")
+            written.add(target_name)
+            stream = archive.extractfile(member)
+            if stream is None:
+                fail(f"Unable to read RTCW Core archive member: {member.name}")
+            payload = stream.read(member.size + 1)
+            if len(payload) != member.size:
+                fail(f"Truncated or oversized RTCW Core archive member: {member.name}")
+            write_member(root, target, payload)
+
+    if found_libraries != expected_libraries:
+        fail(
+            "RTCW Core native inventory is incomplete: "
+            f"missing={sorted(expected_libraries - found_libraries)}, "
+            f"extra={sorted(found_libraries - expected_libraries)}"
+        )
+    if found_licenses != expected_licenses:
+        fail(
+            "RTCW Core license/notice inventory is incomplete: "
+            f"missing={sorted(expected_licenses - found_licenses)}, "
+            f"extra={sorted(found_licenses - expected_licenses)}"
+        )
+    if not manifest_found:
+        fail("RTCW Core runtime manifest is missing.")
+    return count
+
+
 def extract_tar(raw: bytes, root: Path, native_dir: str, manifest: str) -> int:
+    if native_dir == ENGINES["rtcw"][0]:
+        return extract_rtcw_tar(raw, root, native_dir, manifest)
     count = 0
     extracted_regular_files: set[str] = set()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
@@ -342,6 +449,68 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         fail(f"Native provenance manifest is invalid: {exc}")
     if not isinstance(metadata, dict):
         fail("Native provenance manifest must be a JSON object.")
+    if native_dir.startswith("rtcw-runtime/"):
+        expected = set(RTCW_LIBRARIES)
+        actual = {item.name for item in libraries}
+        if actual != expected or count != len(expected):
+            fail(
+                "RTCW native inventory mismatch: "
+                f"missing={sorted(expected - actual)}, extra={sorted(actual - expected)}"
+            )
+        if any(item.is_symlink() for item in libraries):
+            fail("RTCW native payload must not contain symbolic links.")
+        for key, value in RTCW_SOURCE_PINS.items():
+            if metadata.get(key) != value:
+                fail(f"RTCW runtime manifest has an unexpected {key}.")
+        required_true = (
+            "nativeBuildCompleted", "native16kAligned", "androidApi29BuildVerified",
+            "androidActivityImported", "androidSdlHostVerified",
+            "nativeLibrariesPackagedVerified", "nativeCorePackage",
+            "nativeCorePackageIncludesLicenses",
+        )
+        for key in required_true:
+            if metadata.get(key) is not True:
+                fail(f"RTCW Core manifest does not attest {key}=true.")
+        for key in ("commercialGameDataBundled", "nativeCorePackageIncludesGameData"):
+            if metadata.get(key) is not False:
+                fail(f"RTCW Core manifest must attest {key}=false.")
+        if (
+            metadata.get("schemaVersion") != 1
+            or metadata.get("engineId") != "rtcw"
+            or metadata.get("nativeBuildAbi") != "arm64-v8a"
+            or metadata.get("nativeBuildNdkVersion") != "28.2.13676358"
+            or metadata.get("nativeBuildNdkVersionRequired") != "28.2.13676358"
+            or metadata.get("nativeCorePackageFormat") != "POSIX-USTAR"
+            or not isinstance(metadata.get("coreBuildNumber"), int)
+            or metadata.get("coreBuildNumber", 0) <= 0
+        ):
+            fail("RTCW Core source/build/package provenance is incomplete.")
+        if (
+            metadata.get("sdlSoname") != "libRTCWSL.so"
+            or metadata.get("sdlLoadLibraryName") != "RTCWSL"
+            or metadata.get("sdlJavaPackage") != "com.oagin.rtcw.sdl"
+            or metadata.get("androidSdlJavaPackageVerified") != "com.oagin.rtcw.sdl"
+        ):
+            fail("RTCW Core SDL2/JNI namespace attestation is incorrect.")
+
+        expected_list = set(metadata.get("nativeLibrariesExpected", []))
+        packaged_list = set(metadata.get("nativeLibrariesPackaged", []))
+        if expected_list != expected or packaged_list != expected:
+            fail("RTCW Core manifest native-library inventory is incomplete or unexpected.")
+        hashes = metadata.get("nativeLibrarySha256")
+        if not isinstance(hashes, dict) or set(hashes) != expected:
+            fail("RTCW Core native-library SHA-256 manifest is incomplete.")
+        for item in libraries:
+            digest = hashlib.sha256(item.read_bytes()).hexdigest()
+            if hashes.get(item.name) != digest:
+                fail(f"RTCW native library SHA-256 mismatch: {item.name}")
+        license_dir = root / "rtcw-runtime/src/main/assets/rtcw/licenses"
+        for name in RTCW_LICENSES:
+            notice = license_dir / name
+            if not notice.is_file() or notice.is_symlink() or notice.stat().st_size <= 0:
+                fail(f"RTCW Core license/notice is missing or unsafe: {name}")
+        print("PASS: restored seven RTCW ARM64 Core libraries, pinned provenance and five notices.")
+        return
     if native_dir.startswith("quake4-runtime/"):
         expected = {
             "libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so",
@@ -392,6 +561,23 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         if metadata.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or metadata.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
             fail("Quake 4 SDL3 Java/JNI namespace attestation is incorrect.")
     print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
+
+
+def mirror_rtcw_cache_artifact(root: Path, native_dir: str, manifest: str) -> None:
+    """Mirror verified Core metadata/libraries for the APK Core-exclusion audit only."""
+    cache_dir = root / RTCW_CACHE_DIRECTORY
+    clear_native_output(root, RTCW_CACHE_DIRECTORY)
+    source_dir = root / native_dir
+    for library in RTCW_LIBRARIES:
+        shutil.copy2(source_dir / library, cache_dir / library)
+    shutil.copy2(root / manifest, cache_dir / Path(manifest).name)
+    print("PASS: mirrored the verified RTCW Core into .cache for APK-exclusion checks only.")
+
+
+def finalize_restored_engine(root: Path, native_dir: str, manifest: str, count: int) -> None:
+    verify_restored(root, native_dir, manifest, count)
+    if native_dir == ENGINES["rtcw"][0]:
+        mirror_rtcw_cache_artifact(root, native_dir, manifest)
 
 
 def download_release(repo: str, engine: str, run_id: int, token: str) -> bytes | None:
@@ -460,21 +646,21 @@ def restore_engine_artifact(
         archive = download_actions_artifact(repo, engine, run_id, token)
         clear_native_output(root, native_dir)
         count = extract_actions_zip(archive, root, native_dir, manifest)
-        verify_restored(root, native_dir, manifest, count)
+        finalize_restored_engine(root, native_dir, manifest, count)
         return
 
     archive = download_release(repo, engine, run_id, token)
     if archive is not None:
         clear_native_output(root, native_dir)
         count = extract_tar(archive, root, native_dir, manifest)
-        verify_restored(root, native_dir, manifest, count)
+        finalize_restored_engine(root, native_dir, manifest, count)
         return
 
     print(f"Release asset was not found for {engine}/{run_id}; trying the matching Actions artifact.")
     archive = download_actions_artifact(repo, engine, run_id, token)
     clear_native_output(root, native_dir)
     count = extract_actions_zip(archive, root, native_dir, manifest)
-    verify_restored(root, native_dir, manifest, count)
+    finalize_restored_engine(root, native_dir, manifest, count)
 
 def main() -> None:
     arguments = list(sys.argv[1:])

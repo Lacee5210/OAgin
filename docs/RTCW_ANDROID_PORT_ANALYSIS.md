@@ -1,5 +1,14 @@
 # Return to Castle Wolfenstein — Android ARM64 Engine Core
 
+## 2026-12-22 — Published Core and package-only restore path
+
+The isolated native build and host compile completed successfully in workflow [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562). The immutable Core Release is [oagin-engine-rtcw-51050588562](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51050588562); its seven-library archive SHA-256 is `2705fa9de96f8e0518bfc72474a446a014223d1b76a74f492132092d5e1c1011`. The separate GPL corresponding-source archive SHA-256 is `a5599e22fec2e1bcd6230d02cfec0452fc5be3c73d482bf501eab6a77ecc2b68`.
+
+The package-only APK workflow consumes that immutable Release by run ID. The downloader maps the Core's `rtcw/arm64-v8a/` USTAR entries into the module's verifier-only native directory, checks pinned source revisions, exact seven-library inventory, SHA-256 values, five license notices and Core-package flags, then mirrors the inventory into `.cache/rtcw` for the APK Core-exclusion check. This mirror is build-time verification staging only: `:rtcw-runtime` still has empty `jniLibs` and `assets` source sets, and the base APK must not contain RTCW native libraries or Core manifest assets.
+
+The artifact-run manifest pins `rtcw=51050588562`; the engine selector is `engine=package`. Existing engine run IDs are unchanged, and no engine recompilation is part of this handoff. The combined OAgin `0.5.92` APK must still pass CI before it can be treated as delivered. Physical-device Core installation, first interactive scene, rendering, audio, touch/gamepad and lifecycle remain device-side acceptance tests.
+
+
 **Status (2026-12-22):** The RTCW ARM64 Engine Core, APK-owned Android host, app adapter and separate GPL corresponding-source package have passed the isolated OAgin Linux self-hosted build and were published successfully. Run [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562) completed the RTCW-only matrix job; the native NDK build, ELF/SONAME/dependency and 16 KB checks, 14 Python integration tests, 7 Android host JUnit tests, app Java compilation, AAR inspection, Core packaging and source packaging all passed. The Core Release is [oagin-engine-rtcw-51050588562](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51050588562). **Physical Android-device installation, first gameplay launch, graphics, audio, touch/controller input and lifecycle testing remain pending**, so RTCW is not yet marked device-verified or playable.
 
 ## Pinned upstream inputs

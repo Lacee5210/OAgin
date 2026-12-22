@@ -1,3 +1,15 @@
+## 2026-12-22 — RTCW Core published; package-only OAgin 0.5.92 handoff
+
+- The isolated Return to Castle Wolfenstein ARM64 build completed successfully in workflow [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562). It compiled only the RTCW engine, compiled and checked the APK-owned SDL/Android host, passed the 14 RTCW integration tests and 7 host JVM tests, and verified the exact seven-library ARM64 inventory, pinned source provenance, SHA-256 values, dependency closure and 16 KB ELF load-segment alignment.
+- Published immutable Core Release [oagin-engine-rtcw-51050588562](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51050588562). Core archive size: 10,935,023 bytes; SHA-256: `2705fa9de96f8e0518bfc72474a446a014223d1b76a74f492132092d5e1c1011`. The matching GPL corresponding-source archive is 83,568,098 bytes; SHA-256: `a5599e22fec2e1bcd6230d02cfec0452fc5be3c73d482bf501eab6a77ecc2b68`. Both releases include SHA-256 sidecars.
+- Added the successful RTCW run ID to `.oagin-engine-artifact-runs.json` without changing any other engine run ID. Changed `.oagin-build-engine-matrix` to `engine=package` so the next workflow restores RTCW from its immutable Release and does not compile RTCW or any other engine.
+- Extended the package-only artifact downloader to understand the published Core's `rtcw/arm64-v8a/` USTAR layout, map its payload/manifest/license notices into isolated host-module verification paths, verify exact inventory and hashes, and mirror the verified payload into `.cache/rtcw` only for the APK verifier's Core-exclusion audit. The RTCW Gradle host continues to declare empty `jniLibs` and `assets` source sets; the seven Core libraries and provenance are not embedded in the base APK.
+- Added RTCW to common `libc++_shared.so` unification, native hash-attestation and 14-runtime matrix checks. Expanded downloader, archive safety, package-handoff and source-contract tests. Aligned version tests with the already selected OAgin `0.5.92` / versionCode `100`.
+- **CI gate:** the package-only APK workflow must pass the complete Python/JVM regression suite, restore all thirteen independent Core Releases, verify the full fourteen-runtime ARM64/16 KB matrix, assemble and inspect the combined APK, and publish `v0.5.92`. No native engine rebuild is selected by this handoff.
+- **Device gate remains separate:** RTCW Core installation through OAgin on a physical Android device, first interactive scene, rendering, audio, touch/gamepad, pause/resume and repeated launch have not yet been demonstrated. Do not mark RTCW gameplay as device-verified or playable until those tests are complete.
+
+---
+
 ## 2026-12-21 — 0.5.91 package regression corrections after run #933
 
 - Run [#933](https://github.com/Lacee5210/OAgin/actions/runs/50895127858) passed source checkout and source syntax checks, then failed in the clean-source Python regression gate before SDK setup or APK assembly.

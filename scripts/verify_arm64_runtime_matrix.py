@@ -185,7 +185,7 @@ def main() -> int:
         print("FAIL app: arm64-v8a ABI filter missing")
         return 2
     # The new Quake 4 runtime is optional during source-only regression checks.
-    # Release packaging uses --require-all, which keeps all twelve runtimes mandatory.
+    # Release packaging uses --require-all, which keeps all fourteen runtimes mandatory.
     runtime_specs = dict(ENGINES)
     quake4_manifest = ROOT / ENGINES["Quake 4"]["module"] / ENGINES["Quake 4"]["manifest"]
     if not args.require_all and not quake4_manifest.is_file():

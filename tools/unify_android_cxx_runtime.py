@@ -32,6 +32,7 @@ MODULES = {
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
     "DOOM 3 BFG (native bundle only)": ("doom3bfg-runtime", "src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"),
+    "Return to Castle Wolfenstein": ("rtcw-runtime", "src/main/assets/rtcw/oagin-rtcw-runtime.json"),
 }
 CXX_SYMBOL_PREFIXES = (
     "_ZNSt3__1", "_ZNKSt3__1", "_ZTVNSt3__1", "_ZTINSt3__1", "_ZTSNSt3__1", "_ZTTNSt3__1",

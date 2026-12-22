@@ -27,6 +27,7 @@ ENGINES = {
     "dhewm3": ("dhewm3-runtime", "src/main/assets/dhewm3/oagin-dhewm3-runtime.json"),
     "Yamagi Quake II": ("yamagi-runtime", "src/main/assets/yamagi/oagin-yamagi-runtime.json"),
     "DOOM 3 BFG (native bundle only)": ("doom3bfg-runtime", "src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json"),
+    "Return to Castle Wolfenstein": ("rtcw-runtime", "src/main/assets/rtcw/oagin-rtcw-runtime.json"),
 }
 
 
@@ -115,7 +116,7 @@ def main() -> int:
             print(f"FAIL {engine}: {exc}")
             return 1
         print(f"PASS {engine}: SHA-256 attested for {len(hashes)} ARM64 native libraries")
-    print("PASS: all thirteen native runtime manifests contain complete, exact native SHA-256 inventories.")
+    print("PASS: all fourteen native runtime manifests contain complete, exact native SHA-256 inventories.")
     return 0
 
 
