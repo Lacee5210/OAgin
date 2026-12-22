@@ -153,6 +153,39 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
+    def test_private_paths_are_required_from_validated_oagin_launch_arguments(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_root = Path(temporary)
+            sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+            sys_main.parent.mkdir(parents=True)
+            sys_main.write_text(
+                "int main( int argc, char **argv )\\n"
+                "{\\n"
+                "\\tchar commandLine[ MAX_STRING_CHARS ] = { 0 };\\n"
+                "\\t/* argv is concatenated above this point. */\\n"
+                "\\tCON_Init( );\\n"
+                "\\tCom_Init( commandLine );\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            PREPARE.patch_android_paths(source_root)
+            first = sys_main.read_text(encoding="utf-8")
+            PREPARE.patch_android_paths(source_root)
+            second = sys_main.read_text(encoding="utf-8")
+
+            self.assertEqual(first, second)
+            self.assertEqual(second.count("OAGIN_RTCW_PRIVATE_PATHS"), 1)
+            self.assertIn('strstr( commandLine, "+set fs_basepath " )', second)
+            self.assertIn('strstr( commandLine, "+set fs_homepath " )', second)
+            self.assertIn("return 1;", second)
+            self.assertNotIn("SDL_AndroidGetExternalStoragePath", second)
+
+        launch_plan = (
+            ROOT / "app/src/main/java/com/oagin/app/engine/rtcw/RtcwLaunchPlan.java"
+        ).read_text(encoding="utf-8")
+        self.assertIn('"fs_basepath", root.getAbsolutePath()', launch_plan)
+        self.assertIn('"fs_homepath", home.getAbsolutePath()', launch_plan)
+
     def test_android_gamepad_patch_is_idempotent_and_keeps_chat_text_input(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source_root = Path(temporary)
