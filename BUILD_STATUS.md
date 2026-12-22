@@ -1007,3 +1007,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Added independent Core and GPL corresponding-source package builders, strict POSIX USTAR checks, SHA-256 sidecars and targeted regression tests. Updated the existing per-engine workflow so selecting `rtcw` does not rebuild or retest unrelated native engines and publishes the Core/source assets separately.
 - Previous isolated runner output compiled all six RTCW engine libraries and `libc++_shared.so` and passed ELF64/AArch64, SONAME/dependency, SHA-256 and 16 KB alignment checks. That attempt stopped before finishing Gradle host packaging when the upstream patch series was replayed. The new isolated build must be rerun to validate the corrected end-to-end pipeline.
 - The Core Release, Core Store installation and physical Android gameplay test are still pending. Do not mark RTCW as playable until it reaches an interactive scene and passes graphics, audio, touch/controller and lifecycle checks. No other engine was selected or rebuilt as part of this RTCW work.
+
+
+## 2026-12-22 — RTCW-only retry analysis and cache-preserving correction
+
+- The RTCW-only workflow selected exactly one native job on the dedicated Linux runner. All source preparation, targeted RTCW Python regression tests, shell syntax checks, JDK setup, and RTCW SDK/NDK installation passed.
+- The second isolated build reached the end of Ninja's 813 build actions and linked all six RTCW native libraries. The shell check then failed because the library-array reference had been written as the literal `@{LIBRARIES[@]}`; the native compiler and linker did not report an error.
+- Corrected the Bash array expansion to `${LIBRARIES[@]}`. The RTCW workflow now checks out with `clean: false`, and the RTCW build script preserves its own `.cache/rtcw` CMake/Ninja outputs and runs an incremental build. The next retry should revalidate and reuse the already-built objects, recompiling only changed files; it does not rebuild any other engine.
+- The separate GPL source packager now dereferences the two symlinks present in the pinned SDL2 source only when their targets remain inside that same upstream source tree. Escaping links and cycles are rejected. Added regression tests for safe dereferencing, strict USTAR output, and outside-tree link rejection.
+- A fresh RTCW-only retry is required to validate the corrected native inventory check, Gradle host AAR, Core archive, corresponding-source archive and Release publication. Android-device gameplay/render/audio/input/lifecycle testing remains pending.
