@@ -21,6 +21,12 @@ assert SOURCE_SPEC is not None and SOURCE_SPEC.loader is not None
 SOURCE_PACKAGE = importlib.util.module_from_spec(SOURCE_SPEC)
 SOURCE_SPEC.loader.exec_module(SOURCE_PACKAGE)
 
+PREPARE_SCRIPT = ROOT / "tools/prepare_rtcw_android.py"
+PREPARE_SPEC = importlib.util.spec_from_file_location("prepare_rtcw_android", PREPARE_SCRIPT)
+assert PREPARE_SPEC is not None and PREPARE_SPEC.loader is not None
+PREPARE = importlib.util.module_from_spec(PREPARE_SPEC)
+PREPARE_SPEC.loader.exec_module(PREPARE)
+
 
 class RtcwCorePackageTests(unittest.TestCase):
     def test_core_archive_is_strict_ustar_and_preserves_explicit_names(self) -> None:
@@ -113,6 +119,39 @@ class RtcwCorePackageTests(unittest.TestCase):
             (source / "escape.txt").symlink_to(outside)
             with self.assertRaises(SystemExit):
                 SOURCE_PACKAGE.copy_tree(source, root / "copied")
+
+    def test_upstream_android_0002_non_conflicting_hunks_are_idempotent(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_root = Path(temporary)
+            sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+            sys_main.parent.mkdir(parents=True)
+            sys_main.write_text(
+                '#include "sys_local.h"\\n'
+                '/* OAGIN_RTCW_PRIVATE_PATHS */\\n'
+                'void Sys_Print( const char *msg )\\n'
+                '{\\n'
+                '\\tCON_LogWrite( msg );\\n'
+                '\\tCON_Print( msg );\\n'
+                '}\\n'
+                'void Sys_InitSignals( void )\\n'
+                '{\\n'
+                '\\tsignal( SIGILL, Sys_SigHandler );\\n'
+                '\\tsignal( SIGFPE, Sys_SigHandler );\\n'
+                '\\tsignal( SIGSEGV, Sys_SigHandler );\\n'
+                '\\tsignal( SIGTERM, Sys_SigHandler );\\n'
+                '}\\n',
+                encoding="utf-8",
+            )
+            PREPARE.patch_android_runtime_hunks(source_root)
+            first = sys_main.read_text(encoding="utf-8")
+            PREPARE.patch_android_runtime_hunks(source_root)
+            second = sys_main.read_text(encoding="utf-8")
+
+            self.assertEqual(first, second)
+            self.assertEqual(second.count("#include <android/log.h>"), 1)
+            self.assertEqual(second.count("__android_log_write( ANDROID_LOG_INFO, \\"rtcw\\", msg );"), 1)
+            self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
+            self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
     def test_manifest_validation_rejects_an_unpinned_dependency(self) -> None:
         manifest = {
