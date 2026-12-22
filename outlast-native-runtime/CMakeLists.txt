@@ -38,6 +38,11 @@ if(NOT ANDROID)
     target_link_libraries(outlast_ue3_inspect PRIVATE outlast_ue3)
     target_compile_features(outlast_ue3_inspect PRIVATE cxx_std_17)
     target_compile_options(outlast_ue3_inspect PRIVATE -Wall -Wextra -Wpedantic)
+
+    add_executable(outlast_catalog_inspect tools/package_catalog_inspect.cpp)
+    target_link_libraries(outlast_catalog_inspect PRIVATE outlast_ue3)
+    target_compile_features(outlast_catalog_inspect PRIVATE cxx_std_17)
+    target_compile_options(outlast_catalog_inspect PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 if(OUTLAST_BUILD_TESTS AND NOT ANDROID)
