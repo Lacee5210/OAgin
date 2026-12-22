@@ -1,0 +1,100 @@
+name: RTCW — isolated Android ARM64 build
+
+on:
+  push:
+    branches:
+      - feature/rtcw-android-arm64-integration
+    paths:
+      - '.github/workflows/rtcw-android-arm64.yml'
+      - 'rtcw-runtime/**'
+      - 'app/src/main/java/com/oagin/app/engine/rtcw/**'
+      - 'app/src/main/java/com/oagin/app/engine/EngineRegistry.java'
+      - 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java'
+      - 'settings.gradle'
+      - 'app/build.gradle'
+      - 'scripts/build_one_android_arm64.sh'
+      - 'scripts/build_rtcw_android_arm64.sh'
+      - 'scripts/bootstrap_rtcw_android_dependencies.sh'
+      - 'tools/*rtcw*'
+      - 'tests/test_rtcw_integration.py'
+      - 'app/src/test/java/com/oagin/app/engine/rtcw/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-rtcw-arm64-only
+  cancel-in-progress: false
+
+jobs:
+  build-rtcw:
+    name: Build and verify Return to Castle Wolfenstein only
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 240
+    env:
+      OAGIN_BUILD_JOBS: 2
+      OAGIN_GRADLE_MAX_WORKERS: 2
+    steps:
+      - name: Checkout the selected OAgin branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Configure JDK 17 for the Android library build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install only the required Android SDK and NDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK"
+          export ANDROID_SDK_ROOT="$SDK" ANDROID_HOME="$SDK"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          fi
+          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358'
+          printf 'ANDROID_NDK_HOME=%s/ndk/28.2.13676358\n' "$SDK" >> "$GITHUB_ENV"
+          printf 'ANDROID_NDK_ROOT=%s/ndk/28.2.13676358\n' "$SDK" >> "$GITHUB_ENV"
+          printf '%s/cmake/3.22.1/bin\n' "$SDK" >> "$GITHUB_PATH"
+
+      - name: Inspect isolated RTCW build prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -a
+          java -version
+          cmake --version
+          ninja --version
+          python3 --version
+          git --version
+          test -s "$ANDROID_NDK_HOME/source.properties"
+          grep -F 'Pkg.Revision = 28.2.13676358' "$ANDROID_NDK_HOME/source.properties"
+
+      - name: Build only the RTCW ARM64 runtime
+        shell: bash
+        run: bash scripts/build_one_android_arm64.sh rtcw
+
+      - name: Run RTCW-specific integration regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/patch_rtcw_android.py tools/import_rtcw_sdl_java.py tools/patch_rtcw_sdl_jni.py tools/verify_rtcw_native.py
+          python3 -m unittest discover -s tests -p 'test_rtcw_integration.py' -v
+          python3 -m json.tool rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json >/dev/null
+
+      - name: Verify the assembled Android library archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAR='rtcw-runtime/build/outputs/aar/rtcw-runtime-debug.aar'
+          test -s "$AAR"
+          unzip -l "$AAR" | grep -E 'jni/arm64-v8a/libRTCW(Main|GL|SL|CG|QG|UI)\\.so|jni/arm64-v8a/libc\\+\\+_shared\\.so'
+          echo 'PASS: only the RTCW runtime module was built; no other engine target was invoked.'
