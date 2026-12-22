@@ -149,3 +149,6 @@ The RTCW-only run after the upstream `0007-gamepad-menu.patch` staging reached t
 ## Gamepad input preparer reconstruction and cache-marker guard (2026-12-22)
 
 The first run after adding the legacy-cache regression fixture exposed a malformed source edit in `patch_android_gamepad_input()` before any native build began. The complete preparer was restored from the previously tested implementation, then the marker-adoption logic was reintroduced as one bounded block before the file write. The adoption path accepts only the full, already-present gamepad-selection code and the complete console/chat text-input state machine; it inserts the missing OAgin markers at their intended locations without replaying the patch. The RTCW test now removes the whole marker lines (including indentation) from a patched fixture, reruns the preparer, and checks that each marker and each functional block occurs exactly once. The RTCW-only build was not considered successful during the syntax-error run.
+
+
+The first run with the reconstructed preparer passed Python compilation but the legacy-cache regression test exposed one incorrect literal in the recognition contract: the test code had interpreted the C diagnostic string's `\\n` escape as a real newline. The contract now matches the two-character C escape exactly; it does not change the engine source or runtime diagnostics.
