@@ -47,24 +47,49 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install only the required Android SDK and NDK components
+      - name: Discover the persistent Android SDK and install only missing RTCW components
         shell: bash
         run: |
           set -euo pipefail
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          test -n "$SDK"
-          export ANDROID_SDK_ROOT="$SDK" ANDROID_HOME="$SDK"
-          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          SDK=""
+          for candidate in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" "$HOME/Android/Sdk" "/usr/local/lib/android/sdk" "/opt/android-sdk" "/usr/lib/android-sdk"; do
+            [[ -n "$candidate" && -d "$candidate" ]] || continue
+            if [[ -d "$candidate/platforms" || -d "$candidate/ndk" || -d "$candidate/cmdline-tools" ]]; then SDK="$candidate"; break; fi
+          done
+          if [[ -z "$SDK" ]]; then
+            echo "ERROR: Android SDK not found in configured variables or standard Linux SDK locations." >&2
+            exit 2
           fi
-          test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" --install 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358'
+          SDK="$(cd "$SDK" && pwd -P)"
+          echo "Using persistent Android SDK: $SDK"
+          printf 'ANDROID_SDK_ROOT=%s\n' "$SDK" >> "$GITHUB_ENV"
+          printf 'ANDROID_HOME=%s\n' "$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          REQUIRED=(
+            "$SDK/platforms/android-36/android.jar"
+            "$SDK/build-tools/36.0.0/aapt2"
+            "$SDK/cmake/3.22.1/bin/cmake"
+            "$SDK/ndk/28.2.13676358/source.properties"
+          )
+          missing=()
+          for item in "${REQUIRED[@]}"; do [[ -s "$item" ]] || missing+=("$item"); done
+          if [[ -n "$SDKMANAGER" && -x "$SDKMANAGER" ]]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" --sdk_root="$SDK" --install 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;28.2.13676358'
+          elif ((${#missing[@]} > 0)); then
+            printf 'ERROR: sdkmanager is unavailable and required RTCW SDK components are missing:\n' >&2
+            printf '  - %s\n' "${missing[@]}" >&2
+            exit 3
+          else
+            echo "sdkmanager is not installed; all required Android SDK/NDK components are already present."
+          fi
+          test -s "$SDK/ndk/28.2.13676358/source.properties"
+          grep -F 'Pkg.Revision = 28.2.13676358' "$SDK/ndk/28.2.13676358/source.properties"
           printf 'ANDROID_NDK_HOME=%s/ndk/28.2.13676358\n' "$SDK" >> "$GITHUB_ENV"
           printf 'ANDROID_NDK_ROOT=%s/ndk/28.2.13676358\n' "$SDK" >> "$GITHUB_ENV"
           printf '%s/cmake/3.22.1/bin\n' "$SDK" >> "$GITHUB_PATH"
-
       - name: Inspect isolated RTCW build prerequisites
         shell: bash
         run: |
