@@ -1,102 +1,81 @@
-# Return to Castle Wolfenstein — Android ARM64 port analysis
+# Return to Castle Wolfenstein — OAgin Android ARM64 integration
 
-**Status: research and integration plan only. The RTCW runtime is not yet registered in OAgin and is not playable from OAgin.**
+**Current state: Android module and OAgin adapter integrated on `feature/rtcw-android-arm64-integration`; first isolated native build is pending. No verified ARM64 libraries, merged APK or device-confirmed launch yet.**
 
-## Recommended source baseline
+## Selected engine and upstream pins
 
-Use the single-player implementation from [iortcw](https://github.com/iortcw/iortcw), pinned to commit
-438e7d413b5f7277187c35b032eb0ef9093ae778. For the Android platform layer, use the public
-[3DRTCW reference port](https://github.com/Noneawe/3DsbsRTCW), reviewed at commit
-a96888bbd3c1ac42e7300d2526c4f71194371ed2. Its setup script pins:
+The implementation uses the iortcw single-player tree and the independently maintained 3DRTCW Android SDL2/GL4ES port. The port source is pinned to `Noneawe/3DsbsRTCW` commit `a96888bbd3c1ac42e7300d2526c4f71194371ed2`. Its setup script fetches:
 
-- iortcw: 438e7d413b5f7277187c35b032eb0ef9093ae778
-- GL4ES: a025615bc79ac43ec911dced8fe5b8eb45a0b72d
-- SDL: 0aef2c3612294b8ed4fb9626b8426f4c9c835c6d
-
-The 3DRTCW Android build is a useful implementation reference, not a drop-in OAgin module. It carries an SDL Activity,
-a first-run PK3 checker, a dedicated CMake build, and engine patches for the Android entrypoint and native game modules.
-It targets arm64, uses GL4ES over SDL's GLES context, and links a fixed-function OpenGL renderer. Its documented
-feature scope is single-player first; multiplayer and Ogg music are not built in that reference port.
-
-## OAgin-specific compatibility work
-
-The reference build's default native names and Java package cannot be copied unchanged into the combined OAgin APK.
-OAgin packages twelve runtimes (after integration) side by side under the same ABI directory. The RTCW build must have
-its own SONAMEs, Java/JNI namespace and native entrypoint names; Gradle pickFirst rules must not be used to conceal collisions.
-
-Proposed OAgin namespace and native naming:
-
-| Component | OAgin name | Purpose |
+| Component | Repository | Pinned commit |
 |---|---|---|
-| SDL shared library | libRTCWSL.so / loader token RTCWSL | Unique SDL SONAME |
-| GL4ES shared library | libRTCWGL.so | Unique GL4ES SONAME |
-| Engine entrypoint | libRTCWMain.so | Single-player iortcw client |
-| cgame module | libRTCWCG.so | Native client game module |
-| qagame module | libRTCWQG.so | Native server/game module used by SP |
-| UI module | libRTCWUI.so | Native user-interface module |
-| SDL Java/JNI package | com.oagin.rtcw.sdl | Isolated Java package and JNI prefix |
-| Android process | :iortcw | Isolates SDL/native global state |
+| iortcw SP | `iortcw/iortcw` | `438e7d413b5f7277187c35b032eb0ef9093ae778` |
+| SDL2 | `libsdl-org/SDL` | `0aef2c3612294b8ed4fb9626b8426f4c9c835c6d` |
+| GL4ES | `ptitSeb/gl4es` | `a025615bc79ac43ec911dced8fe5b8eb45a0b72d` |
 
-These are proposed names, not built outputs. The CMake target output names, ELF DT_SONAME, every DT_NEEDED
-reference, dlopen names, SDL Java loader token and SDL_JAVA_PREFIX must all be updated together. The final
-verifier must inspect the actual ARM64 ELF files rather than trusting filenames or Gradle ABI filters.
+The pinned 3DRTCW setup applies its upstream Android platform and GL4ES patches before OAgin's own source changes. The upstream implementation is a reference baseline, not a byte-for-byte OAgin module.
 
-The existing OAgin native C++ runtime unifier may provide the one common libc++_shared.so, but only after verifying
-that the selected NDK runtime exports every required ABI symbol. Other cross-engine native basename collisions must
-remain fatal.
+## OAgin integration
 
-## Data handling and launch contract
+- Gradle library module: `:rtcw-runtime`.
+- Engine ID and game ID: `rtcw`.
+- Adapter: `RtcwRuntimeAdapter`, registered in `EngineRegistry`.
+- Catalogue entry: `Return to Castle Wolfenstein`, requiring a user-provided `main/pak0.pk3` signature.
+- Android gate and SDL host: `RtcwActivity` and `RtcwSdlActivity`, both non-exported and isolated in process `:rtcw`.
+- SDL Java/JNI namespace: `com.oagin.rtcw.sdl` / `com_oagin_rtcw_sdl`.
+- OAgin-private native SONAMEs: `libRTCWSL.so`, `libRTCWGL.so`, `libRTCWMain.so`, `libRTCWCG.so`, `libRTCWQG.so`, `libRTCWUI.so` plus the pinned NDK `libc++_shared.so`.
+- Native entrypoint, cgame, qagame and UI module names are remapped together so `System.loadLibrary` and iortcw `dlopen` use the same unique names. This avoids collisions with other SDL/id Tech 3 runtimes in the APK.
+- iortcw's Android game-data root is redirected from shared external storage to SDL's app-private internal storage. The adapter supplies the OAgin private staged game directory and per-profile `rtcw-home` save/config path.
 
-Keep the first integration single-player only. The reference Android port expects the user's own RTCW game data in a
-main/ directory and does not bundle commercial PK3 files. Its README lists pak0.pk3 and the single-player
-sp_pak*.pk3 archives. Before implementing the final installer, verify the exact required archive set against the
-pinned iortcw source and supported retail data versions; do not hard-code a requirement based solely on a launcher
-README.
+The first adapter is a legacy Activity/JNI integration, not yet an `oaginCorePlugin` ABI v1 native-only Core. A future ABI migration can remove the additional Java Activity only after the runtime has a suitable generic Surface/input contract.
 
-OAgin should import selected game files through its existing Storage Access Framework workflow, validate PK3 ZIP
-structure and path safety, then stage the data into OAgin-private profile storage. The runtime must not extract
-untrusted archive paths to shared storage. Reject malformed central directories, path traversal, absolute paths,
-case-colliding entries, symlinks, oversized metadata and incomplete required game data. Do not include game data,
-patch data or user mods in the APK.
+## Game-data contract
 
-A game launch plan should pass an argv array with validated arguments, not a shell command string. The engine adapter
-must fail closed unless the native manifest is verified and the game profile contains all required data.
+The initial target is single-player only. The launch gate requires a complete user-owned installation beneath `game-incoming/main/`:
 
-## Integration sequence
+- `pak0.pk3`
+- `sp_pak1.pk3`
+- `sp_pak2.pk3`
+- `sp_pak3.pk3`
+- `sp_pak4.pk3`
 
-1. Add :rtcw-runtime as an Android library module with an isolated manifest, process and SDL Java package.
-2. Port the SDL host and first-run game-data flow from the reference project into an OAgin runtime Activity. Do not
-   add a second launcher icon or standalone app entrypoint.
-3. Add RtcwRuntimeAdapter, RtcwRuntimeStatus, RtcwLaunchPlan and a private-data installer following the
-   existing ioquake3 / dhewm3 adapter contracts.
-4. Register the RTCW game profile and the iortcw engine in GameCatalog and EngineRegistry.
-5. Add a reproducible source preparation script, pinned source/dependency hashes, NDK CMake build script, native
-   provenance manifest and strict ELF/SONAME/dependency/16 KB verifier.
-6. Extend the eleven-engine matrix, the per-engine build workflow, the native collision audit, the APK verifier and
-   the combined packaging workflow. Make the full matrix fail if any RTCW library or attestation is missing.
-7. Add JVM launch-plan and hostile-PK3 tests. Then test install, graphics, audio, touch, controller input, resume,
-   suspend and quit on a physical ARM64 Android device.
+Each PK3 is checked as a ZIP central directory. The validator rejects absolute paths, `..` and `.` segments, backslashes, drive-like paths, control characters, case-insensitive duplicate entries, excessive entry counts and oversized entries. The adapter also checks canonical path containment. The native engine remains responsible for retail-version and game-content compatibility.
 
-## Acceptance gates
+Commercial game data is never included in the repository runtime assets, source checkout or Android library archive. Multiplayer and user mods are deliberately disabled until separate native modules, data contracts, profile handling and input/network lifecycle are implemented and verified.
 
-- A clean checkout can fetch the pinned sources, apply all patches and reproduce the native build.
-- Every shipped RTCW library is ELF64, little-endian AArch64, ET_DYN, has a unique expected SONAME and 16 KB
-  PT_LOAD alignment.
-- All non-system DT_NEEDED dependencies resolve inside the package; SDL JNI symbols and Java package agree.
-- The manifest contains the exact expected inventory and SHA-256 for each library.
-- The merged APK has no native basename conflict and passes the global 16 KB APK check.
-- Launch-plan, malformed-archive and path-containment tests pass.
-- A physical-device smoke test passes before the runtime is described as playable.
+## Reproducible preparation and build
+
+Run from the repository root on Linux with Android SDK and NDK 28.2.13676358 available:
+
+```bash
+bash scripts/bootstrap_rtcw_android_dependencies.sh
+bash scripts/build_one_android_arm64.sh rtcw
+```
+
+The bootstrap stores the source checkout under `.cache/rtcw-android/3DsbsRTCW`, checks all pinned Git commits, applies OAgin's SDL/JNI/data-path changes, imports the SDL2 Java bridge to its private package, and copies upstream license/NOTICE texts into `rtcw-runtime/src/main/assets/rtcw/licenses/`.
+
+The ARM64 build output is isolated under `.cache/rtcw-build/arm64-v8a/28.2.13676358`. It compiles only the RTCW CMake target set, copies only its seven required libraries to `rtcw-runtime/src/main/jniLibs/arm64-v8a`, and runs `tools/verify_rtcw_native.py`. The verifier checks ELF64, little-endian AArch64 ET_DYN, 16 KB PT_LOAD alignment, SONAMEs, DT_NEEDED closure, `SDL_main` and SHA-256 provenance.
+
+Dedicated CI: [.github/workflows/rtcw-android-arm64.yml](../.github/workflows/rtcw-android-arm64.yml). It builds only `rtcw-runtime`; it does not call the multi-engine matrix, the base APK task or another engine's builder. The module's Gradle `preBuild` gate refuses to package libraries until the native verification manifest is complete.
+
+## Test coverage
+
+- `tests/test_rtcw_integration.py`: idempotent native-source patching, SDL Java namespace relocation, CMake/source isolation, shell syntax and provenance boundary.
+- `app/src/test/java/com/oagin/app/engine/rtcw/RtcwLaunchPlanTest.java`: catalogue registration, valid five-PK3 launch plan, missing package rejection, hostile archive path rejection and mod rejection.
+- The ARM64 verifier checks the actual output files, not only CMake targets or manifest claims.
+
+Java adapter tests in `app/src/test` require the app's Android/JUnit test environment and are intentionally not run by the engine-only native workflow, because assembling the full app would also build all runtime modules.
 
 ## License and attribution
 
-The reference port identifies itself as GPL-3.0 and lists iortcw (GPLv3 and GPLv2 portions), SDL2 (zlib) and GL4ES
-(MIT) as dependencies. Preserve upstream copyright and license notices, retain the exact source and OAgin patches
-needed to satisfy applicable source-distribution obligations, and review the combined distribution before shipping.
-Game assets remain the user's responsibility and are not licensed by the engine repositories.
+iortcw contains GPL-3.0 and GPL-2.0 components; the Android port and its patches are GPL-3.0; SDL2 is zlib-licensed; GL4ES is MIT-licensed. Bootstrap copies the exact pinned upstream `LICENCE.md`, `LICENSE.txt`, GL4ES `LICENSE`, 3DRTCW `LICENSE` and `NOTICE` files into the runtime asset license directory. Distribution of the Android module requires compliance with the applicable GPL source and notice obligations. The game data is not licensed by these engine projects and remains user-provided.
 
-## Current OAgin status
+## Acceptance gates and current blockers
 
-This document records a candidate implementation path only. No rtcw-runtime Gradle module, RTCW Android JNI
-Activity, native ARM64 libraries, provenance manifest, game-catalog entry or verified APK payload has been added yet.
-Do not mark RTCW as supported or playable until all acceptance gates pass.
+1. Pinned source bootstrap passes on the OAgin Linux runner.
+2. CMake successfully builds the six RTCW/SDL/GL4ES engine libraries; NDK libc++ is collected.
+3. The exact native library inventory, AArch64 ELF headers, 16 KB program segments, SONAMEs, dependency closure and SHA-256 manifest pass.
+4. `:rtcw-runtime:assembleDebug` creates an AAR containing only the expected RTCW runtime libraries, Activity manifest and SDL Java bridge.
+5. The combined OAgin APK packages RTCW without native basename/JNI/manifest conflicts. This must be checked separately and must not trigger other engines' native rebuilds as part of the RTCW-only build.
+6. Physical ARM64 device smoke test: first launch, menu/map load, rendering, sound, touch/controller input, pause/resume, quit and save/config persistence.
+
+At the time this document was last updated, the first CI run failed before CMake because the self-hosted runner did not export `ANDROID_SDK_ROOT` or `ANDROID_HOME`. The workflow is being changed to discover the already-installed SDK in standard Linux locations and verify existing NDK/CMake packages before attempting the RTCW build. No native build success or playable status is claimed until those gates pass.
