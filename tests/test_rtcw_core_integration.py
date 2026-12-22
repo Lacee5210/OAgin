@@ -260,6 +260,10 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("if rtcw_dependencies_are_pinned; then", bootstrap)
         self.assertIn("0002-android-main.patch", bootstrap)
         self.assertIn("0003-native-game-modules.patch", bootstrap)
+        self.assertIn("0005-pick-game-controller.patch", bootstrap)
+        self.assertIn("0006-touch.patch", bootstrap)
+        self.assertIn("apply_patch_file_idempotently", bootstrap)
+        self.assertIn("SP/code/client/cl_touch.c", bootstrap)
         self.assertNotIn("rtcW_dependencies_are_pinned", bootstrap)
 
     def test_manifest_validation_rejects_an_unpinned_dependency(self) -> None:
