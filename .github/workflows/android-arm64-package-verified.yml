@@ -621,7 +621,9 @@ jobs:
         shell: bash
         run: |
           bash ./gradlew --no-daemon --no-build-cache --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
+            -x :openjk-runtime:bootstrapOpenJkAndroidDependencies \
             :app:testDebugUnitTest \
+            :rtcw-runtime:testDebugUnitTest \
             :app:assembleDebug
 
       - name: Compile and verify Core Host SDK ABI v1 example
