@@ -152,3 +152,8 @@ The first run after adding the legacy-cache regression fixture exposed a malform
 
 
 The first run with the reconstructed preparer passed Python compilation but the legacy-cache regression test exposed one incorrect literal in the recognition contract: the test code had interpreted the C diagnostic string's `\\n` escape as a real newline. The contract now matches the two-character C escape exactly; it does not change the engine source or runtime diagnostics.
+
+
+## Deterministic recovery of the upstream 0007 gamepad-menu patch (2026-12-22)
+
+The 62nd RTCW-only run passed all 13 targeted regression tests and source checks, then stopped because the pinned `0007-gamepad-menu.patch` was only partially present in the persistent nested iortcw cache. It modifies only `SP/code/sdl/sdl_input.c`, which also receives OAgin's gamepad and touch input adaptations. The bootstrap now restores that one tracked file from the exact pinned iortcw commit before processing 0007, verifies the restored blob against `git rev-parse <pinned-commit>:SP/code/sdl/sdl_input.c`, applies the OAgin Android gamepad/soft-input preparation, and finally applies the complete pinned upstream 0007 patch. The full RTCW preparer then re-applies the SDL touch-event integration idempotently after the upstream patch series. No other iortcw file, engine cache, or Engine Core is reset.
