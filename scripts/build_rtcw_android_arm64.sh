@@ -8,6 +8,7 @@ NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
 SOURCE_ROOT="$ROOT/.cache/rtcw/3drtcw"
 OUTPUT="$ROOT/.cache/rtcw/native-output/arm64-v8a"
+BUILD_DIR="$ROOT/.cache/rtcw/build/arm64-v8a"
 NATIVE_DIR="$ROOT/rtcw-runtime/src/main/jniLibs/arm64-v8a"
 MANIFEST="$ROOT/rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"
 EXPECTED_NDK="28.2.13676358"
@@ -40,9 +41,16 @@ mkdir -p "$(dirname "$NATIVE_DIR")"
 rm -rf "$NATIVE_DIR"
 mkdir -p "$NATIVE_DIR"
 
-echo "[RTCW] Build only :rtcw-runtime native targets with NDK $ACTUAL_NDK."
-cd "$ROOT"
-bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:externalNativeBuildRelease
+echo "[RTCW] Configure and build only RTCW ARM64 native targets with NDK $ACTUAL_NDK."
+cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \\
+  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \\
+  -DANDROID_ABI=arm64-v8a \\
+  -DANDROID_PLATFORM=android-29 \\
+  -DANDROID_STL=c++_shared \\
+  -DCMAKE_BUILD_TYPE=Release \\
+  -DOAGIN_RTCW_SOURCE_ROOT="$SOURCE_ROOT" \\
+  -DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY="$OUTPUT"
+cmake --build "$BUILD_DIR" --parallel "$JOBS"
 
 for library in "${LIBRARIES[@]}"; do
   [[ -s "$OUTPUT/$library" ]] || fail "RTCW CMake output is missing $library in $OUTPUT."
