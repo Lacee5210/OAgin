@@ -108,6 +108,29 @@ struct BlockVerification {
     std::uint64_t verified_uncompressed_bytes{};
 };
 
+struct TaggedProperty {
+    std::string name;
+    std::int32_t name_number{};
+    std::string type;
+    std::int32_t type_number{};
+    std::int32_t data_size{};
+    std::int32_t array_index{};
+    std::string struct_name;
+    std::int32_t struct_name_number{};
+    std::string enum_name;
+    std::int32_t enum_name_number{};
+    bool has_bool_value{};
+    std::uint32_t bool_value{};
+    std::vector<std::uint8_t> value_bytes;
+};
+
+struct TaggedPropertyBlock {
+    std::vector<TaggedProperty> properties;
+    std::uint32_t bytes_consumed{};
+    std::vector<std::uint8_t> trailing_native_bytes;
+};
+
+
 class PackageReader final {
 public:
     explicit PackageReader(std::filesystem::path path);
@@ -125,6 +148,9 @@ public:
     std::vector<ExportEntry> read_export_table(
         const std::vector<NameEntry>& names) const;
     DependencyTable read_dependency_table() const;
+    TaggedPropertyBlock read_tagged_properties(
+        const ExportEntry& export_entry,
+        const std::vector<NameEntry>& names) const;
     BlockVerification verify_all_blocks() const;
 
 private:
