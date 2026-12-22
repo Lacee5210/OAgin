@@ -385,7 +385,17 @@ jobs:
           grep -Fq ':rtcw' "$MERGED_MANIFEST"
 
           unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/liboagin_core_host.so'
-          if unzip -Z1 "$APK" | grep -Eq '^lib/[^/]+/libRTCW(SL|GL|Main|CG|QG|UI)\\.so      - name: Report private NFS native build outputs (no public Release upload)
+          if unzip -Z1 "$APK" | grep -Eq '^lib/arm64-v8a/libRTCW(SL|GL|Main|CG|QG|UI)\.so$'; then
+            echo "ERROR: RTCW native Core libraries must stay outside the base APK." >&2
+            exit 1
+          fi
+          if unzip -Z1 "$APK" | grep -Eq '^assets/rtcw/'; then
+            echo "ERROR: RTCW Core provenance assets must stay in the separately installed Core." >&2
+            exit 1
+          fi
+          python3 scripts/verify_oagin_arm64_apk.py "$APK" --require-core-host
+          echo "PASS: OAgin APK contains the RTCW Java host and Core Host JNI, not RTCW Engine Core libraries."
+      - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
         shell: bash
         env:
