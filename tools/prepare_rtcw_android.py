@@ -117,6 +117,58 @@ def patch_android_paths(source_root: Path) -> None:
         raise SystemExit("RTCW private-path patch left an external-storage dependency in sys_main.c.")
 
 
+
+def patch_core_native_module_directory(source_root: Path) -> None:
+    """Load the Android VM game modules only from the verified app-private Core directory."""
+    sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+    text = sys_main.read_text(encoding="utf-8")
+    marker = "OAGIN_RTCW_CORE_DIRECTORY"
+    if marker not in text:
+        start = text.find("void *Sys_LoadGameDll(")
+        end = text.find("\n}", start)
+        if start < 0 or end < 0:
+            raise SystemExit(f"RTCW native module loader function was not found: {sys_main}")
+        block = text[start:end]
+        old = "\tlibHandle = Sys_LoadLibrary(name);"
+        replacement = (
+            "#ifdef __ANDROID__\n"
+            "\t/* OAGIN_RTCW_CORE_DIRECTORY: load VM modules from the installed, verified Core. */\n"
+            "\t{\n"
+            "\t\tconst char *coreDirectory = Cvar_VariableString(\"oagin_core_dir\");\n"
+            "\t\tchar coreLibrary[MAX_OSPATH];\n"
+            "\t\tint pathLength;\n"
+            "\t\tif(!coreDirectory || !coreDirectory[0]\n"
+            "\t\t\t\t|| (Q_stricmp(name, \"libRTCWCG.so\")\n"
+            "\t\t\t\t\t&& Q_stricmp(name, \"libRTCWQG.so\")\n"
+            "\t\t\t\t\t&& Q_stricmp(name, \"libRTCWUI.so\")))\n"
+            "\t\t{\n"
+            "\t\t\tCom_Printf(\"Refusing to load an unknown RTCW Core module: %s\\n\", name);\n"
+            "\t\t\treturn NULL;\n"
+            "\t\t}\n"
+            "\t\tpathLength = Com_sprintf(coreLibrary, sizeof(coreLibrary), \"%s/%s\", coreDirectory, name);\n"
+            "\t\tif(pathLength <= 0 || pathLength >= (int)sizeof(coreLibrary))\n"
+            "\t\t{\n"
+            "\t\t\tCom_Printf(\"RTCW Core module path is invalid or too long.\\n\");\n"
+            "\t\t\treturn NULL;\n"
+            "\t\t}\n"
+            "\t\tlibHandle = Sys_LoadLibrary(coreLibrary);\n"
+            "\t}\n"
+            "#else\n"
+            "\tlibHandle = Sys_LoadLibrary(name);\n"
+            "#endif"
+        )
+        if block.count(old) != 1:
+            raise SystemExit(f"Expected one Sys_LoadLibrary(name) call in Sys_LoadGameDll: {sys_main}")
+        block = block.replace(old, replacement, 1)
+        text = text[:start] + block + text[end:]
+        sys_main.write_text(text, encoding="utf-8")
+    updated = sys_main.read_text(encoding="utf-8")
+    for required in (marker, "oagin_core_dir", "libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so"):
+        if required not in updated:
+            raise SystemExit(f"RTCW Core native module directory patch is incomplete: {required}")
+
+
+
 def patch_native_module_names(source_root: Path) -> None:
     vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
     text = vm.read_text(encoding="utf-8")
@@ -186,6 +238,7 @@ def main() -> int:
 
     patch_cmake(source_root)
     patch_android_paths(source_root)
+    patch_core_native_module_directory(source_root)
     patch_native_module_names(source_root)
 
     copy_tree(source_root / "app/app/src/main/java", args.generated_java)
