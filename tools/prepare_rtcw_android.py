@@ -402,7 +402,7 @@ def patch_android_gamepad_menu(source_root: Path) -> None:
             )
         text = text.replace(old, new, 1)
 
-    helper_anchor = "static qboolean KeyToAxisAndSign(int keynum, int *outAxis, int *outSign)\\n{"
+    helper_anchor = "static qboolean KeyToAxisAndSign(int keynum, int *outAxis, int *outSign)\n{"
     helper = r"""// OAGIN_RTCW_ANDROID_GAMEPAD_MENU: route physical pad keys to the active UI.
  // While a menu is open the UI receives keyboard keys; key-up uses the key sent on key-down.
 static cvar_t *in_joystickCurve;
@@ -463,8 +463,8 @@ static void IN_PadKey( int key, qboolean down )
         text = text.replace(helper_anchor, helper + helper_anchor, 1)
 
     replace_once(
-        "\tif (!keynum)\\n\t\treturn qfalse;",
-        "\tif (!keynum || IN_PadInMenu( ))\\n\t\treturn qfalse;",
+        "\tif (!keynum)\n\t\treturn qfalse;",
+        "\tif (!keynum || IN_PadInMenu( ))\n\t\treturn qfalse;",
         "disable analog binding translation while menus are open",
         "if (!keynum || IN_PadInMenu( ))",
     )
@@ -485,8 +485,8 @@ static void IN_PadKey( int key, qboolean down )
         replace_once(old, new, description, new)
 
     replace_once(
-        "\t\tif (f < 0.0f)\\n\t\t\tf = 0.0f;",
-        "\t\tif (f < 0.0f)\\n\t\t\tf = 0.0f;\\n\t\telse if (in_joystickCurve->value != 1.0f)\\n\t\t\tf = powf(f, in_joystickCurve->value);",
+        "\t\tif (f < 0.0f)\n\t\t\tf = 0.0f;",
+        "\t\tif (f < 0.0f)\n\t\t\tf = 0.0f;\n\t\telse if (in_joystickCurve->value != 1.0f)\n\t\t\tf = powf(f, in_joystickCurve->value);",
         "configurable gamepad analog response curve",
         "powf(f, in_joystickCurve->value)",
     )
@@ -507,7 +507,7 @@ static void IN_PadKey( int key, qboolean down )
     curve_cvar = 'in_joystickCurve = Cvar_Get( "joy_curve", "1.5", CVAR_ARCHIVE );'
     replace_once(
         'in_joystickThreshold = Cvar_Get( "joy_threshold", "0.15", CVAR_ARCHIVE );',
-        'in_joystickThreshold = Cvar_Get( "joy_threshold", "0.15", CVAR_ARCHIVE );\\n'
+        'in_joystickThreshold = Cvar_Get( "joy_threshold", "0.15", CVAR_ARCHIVE );\n'
         + '\t' + curve_cvar,
         "joy_curve cvar registration",
         curve_cvar,
@@ -516,7 +516,7 @@ static void IN_PadKey( int key, qboolean down )
     if "#include <math.h>" not in text:
         replace_once(
             "#include <stdlib.h>",
-            "#include <stdlib.h>\\n#include <math.h>",
+            "#include <stdlib.h>\n#include <math.h>",
             "explicit declaration for powf",
         )
 
