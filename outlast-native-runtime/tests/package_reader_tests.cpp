@@ -99,7 +99,29 @@ Bytes build_tagged_property_payload() {
     append_i32(payload, 0);    // ArrayIndex
     append_fname(payload, 12); // EMode
     payload.push_back(2u);
-
+    // Speed: FloatProperty (IEEE-754 binary32, 1.5).
+    append_fname(payload, 13); append_fname(payload, 14);
+    append_i32(payload, 4); append_i32(payload, 0); append_u32(payload, 0x3FC00000u);
+    // Target: ObjectProperty containing a signed import package index.
+    append_fname(payload, 15); append_fname(payload, 16);
+    append_i32(payload, 4); append_i32(payload, 0); append_i32(payload, -1);
+    // StateName: FName value.
+    append_fname(payload, 17); append_fname(payload, 18);
+    append_i32(payload, 8); append_i32(payload, 0); append_fname(payload, 12);
+    // Description: FString value.
+    Bytes text_value; append_fstring(text_value, "Fixture value");
+    append_fname(payload, 19); append_fname(payload, 20);
+    append_i32(payload, static_cast<std::int32_t>(text_value.size())); append_i32(payload, 0);
+    payload.insert(payload.end(), text_value.begin(), text_value.end());
+    // Elapsed: signed 64-bit value.
+    append_fname(payload, 21); append_fname(payload, 22);
+    append_i32(payload, 8); append_i32(payload, 0); append_u64(payload, 0x0102030405060708ull);
+    // HighScore: unsigned 64-bit value.
+    append_fname(payload, 23); append_fname(payload, 24);
+    append_i32(payload, 8); append_i32(payload, 0); append_u64(payload, 0xA1B2C3D4E5F60718ull);
+    // Gamma: IEEE-754 binary64, 3.25.
+    append_fname(payload, 25); append_fname(payload, 26);
+    append_i32(payload, 8); append_i32(payload, 0); append_u64(payload, 0x400A000000000000ull);
     append_fname(payload, 0);  // None terminator
     payload.insert(payload.end(), {'N', 'A', 'T', 'V'}); // Unparsed native tail.
     return payload;
@@ -622,7 +644,10 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     const std::vector<std::string> names{
         "None", "Class", "Core", "Health", "IntProperty", "bAlive",
         "BoolProperty", "Tint", "StructProperty", "Vector", "Mode",
-        "ByteProperty", "EMode"};
+        "ByteProperty", "EMode", "Speed", "FloatProperty", "Target",
+        "ObjectProperty", "StateName", "NameProperty", "Description",
+        "StrProperty", "Elapsed", "Int64Property", "HighScore",
+        "QWordProperty", "Gamma", "DoubleProperty"};
     const auto serial = build_tagged_property_payload();
     const auto fixture = build_zlib_export_fixture(
         -1, -1, 868u, 3u, names, serial);
@@ -632,18 +657,20 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     const auto exports = reader.read_export_table(name_table);
     const auto block = reader.read_tagged_properties(exports.front(), name_table);
 
-    require(block.properties.size() == 4u,
+    require(block.properties.size() == 11u,
             "tagged-property parser returned the wrong property count");
     require(block.properties[0].name == "Health" &&
             block.properties[0].type == "IntProperty" &&
             block.properties[0].data_size == 4 &&
-            block.properties[0].value_bytes == Bytes({100u, 0u, 0u, 0u}),
-            "IntProperty metadata/value bytes were not preserved");
+            block.properties[0].value_bytes == Bytes({100u, 0u, 0u, 0u}) &&
+            std::get<std::int32_t>(block.properties[0].decoded_value) == 100,
+            "IntProperty metadata/raw bytes/decoded value were not preserved");
 
     require(block.properties[1].name == "bAlive" &&
             block.properties[1].type == "BoolProperty" &&
             block.properties[1].has_bool_value &&
             block.properties[1].bool_value == 1u &&
+            std::get<bool>(block.properties[1].decoded_value) &&
             block.properties[1].value_bytes.empty(),
             "BoolProperty header value was not decoded");
 
@@ -657,8 +684,29 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     require(block.properties[3].name == "Mode" &&
             block.properties[3].type == "ByteProperty" &&
             block.properties[3].enum_name == "EMode" &&
-            block.properties[3].value_bytes == Bytes({2u}),
-            "ByteProperty enum metadata/value bytes were not preserved");
+            block.properties[3].value_bytes == Bytes({2u}) &&
+            std::get<std::uint8_t>(block.properties[3].decoded_value) == 2u,
+            "ByteProperty enum metadata/raw bytes/decoded value were not preserved");
+    require(std::get<float>(block.properties[4].decoded_value) == 1.5f,
+            "FloatProperty binary32 value was not decoded");
+    require(std::get<outlast::ue3::PropertyObjectReference>(
+                block.properties[5].decoded_value).package_index == -1,
+            "ObjectProperty signed import reference was not decoded");
+    const auto name_value = std::get<outlast::ue3::PropertyNameValue>(
+        block.properties[6].decoded_value);
+    require(name_value.index == 12u && name_value.number == 0,
+            "NameProperty FName value was not decoded");
+    require(std::get<std::string>(block.properties[7].decoded_value) == "Fixture value",
+            "StrProperty FString value was not decoded");
+    require(std::get<std::int64_t>(block.properties[8].decoded_value) == 0x0102030405060708ll,
+            "Int64Property value was not decoded");
+    require(std::get<std::uint64_t>(block.properties[9].decoded_value) == 0xA1B2C3D4E5F60718ull,
+            "QWordProperty value was not decoded");
+    require(block.properties[10].type == "DoubleProperty" &&
+            std::get<double>(block.properties[10].decoded_value) == 3.25,
+            "DoubleProperty value was not decoded");
+    require(std::holds_alternative<std::monostate>(block.properties[2].decoded_value),
+            "StructProperty must remain opaque until its class-specific layout is known");
 
     require(block.bytes_consumed + block.trailing_native_bytes.size() == serial.size(),
             "tagged-property block byte accounting is not exact");
@@ -672,14 +720,19 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     const auto exports_860_2 = reader_860_2.read_export_table(names_860_2);
     const auto block_860_2 = reader_860_2.read_tagged_properties(
         exports_860_2.front(), names_860_2);
-    require(block_860_2.properties.size() == 4u &&
+    require(block_860_2.properties.size() == 11u &&
             block_860_2.properties[1].has_bool_value &&
-            block_860_2.properties[1].bool_value == 1u &&
+            std::get<float>(block_860_2.properties[4].decoded_value) == 1.5f &&
+            std::get<outlast::ue3::PropertyObjectReference>(
+                block_860_2.properties[5].decoded_value).package_index == -1 &&
+            std::get<std::string>(block_860_2.properties[7].decoded_value) == "Fixture value" &&
             block_860_2.properties[2].struct_name == "Vector" &&
             block_860_2.properties[3].enum_name == "EMode",
             "UE3 860/2 tagged-property dialect parsing failed");
     require(block_860_2.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
             "UE3 860/2 parser did not preserve the native data tail");
+    require(std::holds_alternative<std::monostate>(block_860_2.properties[2].decoded_value),
+            "UE3 860/2 StructProperty must remain opaque");
 }
 
 void test_tagged_property_parser_rejects_malformed_serial_data() {
@@ -739,6 +792,50 @@ void test_tagged_property_parser_rejects_malformed_serial_data() {
         rejected_terminator = true;
     }
     require(rejected_terminator, "tagged-property parser accepted a missing None terminator");
+}
+
+void test_typed_property_values_reject_invalid_widths_and_references() {
+    const auto rejects = [](const std::vector<std::string>& names, Bytes serial) {
+        const auto fixture = build_zlib_export_fixture(-1, -1, 868u, 3u, names, std::move(serial));
+        TemporaryPackage file(fixture.file);
+        outlast::ue3::PackageReader reader(file.path());
+        const auto name_table = reader.read_name_table();
+        const auto exports = reader.read_export_table(name_table);
+        try {
+            (void)reader.read_tagged_properties(exports.front(), name_table);
+        } catch (const outlast::ue3::PackageError&) {
+            return true;
+        }
+        return false;
+    };
+    {
+        const std::vector<std::string> names{"None", "Class", "Core", "Value", "IntProperty"};
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, 3); append_i32(serial, 0); serial.insert(serial.end(), {1u, 2u, 3u});
+        append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "IntProperty accepted the wrong byte width");
+    }
+    {
+        const std::vector<std::string> names{"None", "Class", "Core", "Target", "ObjectProperty"};
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, 4); append_i32(serial, 0); append_i32(serial, -2);
+        append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "ObjectProperty accepted an invalid package index");
+    }
+    {
+        const std::vector<std::string> names{"None", "Class", "Core", "State", "NameProperty"};
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, 8); append_i32(serial, 0); append_fname(serial, 99); append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "NameProperty accepted an invalid FName index");
+    }
+    {
+        const std::vector<std::string> names{"None", "Class", "Core", "Description", "StrProperty"};
+        Bytes value; append_fstring(value, "fixture"); value.push_back(0x7Fu);
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, static_cast<std::int32_t>(value.size())); append_i32(serial, 0);
+        serial.insert(serial.end(), value.begin(), value.end()); append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "StrProperty accepted bytes after its FString terminator");
+    }
 }
 
 void test_package_object_graph_and_signed_package_indices() {
@@ -1195,6 +1292,7 @@ int main() {
         test_outlast_860_2_export_and_dependency_tables();
         test_ue3_tagged_property_headers_and_native_tail();
         test_tagged_property_parser_rejects_malformed_serial_data();
+        test_typed_property_values_reject_invalid_widths_and_references();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_cross_package_import_resolution_by_outer_path();

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <deque>
 #include <fstream>
 #include <limits>
@@ -1032,6 +1033,66 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
 
         property.value_bytes = cursor.take(
             static_cast<std::size_t>(data_size), "Property.Value");
+        // Decode only stable primitive UE3 encodings. Structs, arrays, delegates
+        // and class-specific values remain opaque until their exact layout is
+        // verified against real Outlast payloads.
+        const auto& value = property.value_bytes;
+        if (property_type_text == "BoolProperty") {
+            property.decoded_value = property.bool_value != 0u;
+        } else if (property_type_text == "IntProperty") {
+            if (value.size() != 4u) throw PackageError("UE3 IntProperty does not have a four-byte value.");
+            property.decoded_value = i32_at(value, 0u);
+        } else if (property_type_text == "FloatProperty") {
+            if (value.size() != 4u) throw PackageError("UE3 FloatProperty does not have a four-byte value.");
+            const auto bits = u32_at(value, 0u);
+            float decoded{};
+            static_assert(sizeof(decoded) == sizeof(bits), "UE3 FloatProperty requires binary32 storage.");
+            static_assert(std::numeric_limits<float>::is_iec559, "UE3 FloatProperty requires IEEE-754 binary32.");
+            std::memcpy(&decoded, &bits, sizeof(decoded));
+            property.decoded_value = decoded;
+        } else if (property_type_text == "Int64Property") {
+            if (value.size() != 8u) throw PackageError("UE3 Int64Property does not have an eight-byte value.");
+            const auto bits = u64_at(value, 0u);
+            std::int64_t decoded{};
+            static_assert(sizeof(decoded) == sizeof(bits), "UE3 Int64Property requires a 64-bit integer type.");
+            std::memcpy(&decoded, &bits, sizeof(decoded));
+            property.decoded_value = decoded;
+        } else if (property_type_text == "QWordProperty") {
+            if (value.size() != 8u) throw PackageError("UE3 QWordProperty does not have an eight-byte value.");
+            property.decoded_value = u64_at(value, 0u);
+        } else if (property_type_text == "DoubleProperty") {
+            if (value.size() != 8u) throw PackageError("UE3 DoubleProperty does not have an eight-byte value.");
+            const auto bits = u64_at(value, 0u);
+            double decoded{};
+            static_assert(sizeof(decoded) == sizeof(bits), "UE3 DoubleProperty requires binary64 storage.");
+            static_assert(std::numeric_limits<double>::is_iec559, "UE3 DoubleProperty requires IEEE-754 binary64.");
+            std::memcpy(&decoded, &bits, sizeof(decoded));
+            property.decoded_value = decoded;
+        } else if (property_type_text == "ByteProperty") {
+            if (value.size() != 1u) throw PackageError("UE3 ByteProperty does not have a one-byte value.");
+            property.decoded_value = value.front();
+        } else if (property_type_text == "NameProperty") {
+            if (value.size() != 8u) throw PackageError("UE3 NameProperty does not have an eight-byte FName value.");
+            const auto index = i32_at(value, 0u);
+            const auto number = i32_at(value, 4u);
+            if (index < 0 || static_cast<std::size_t>(index) >= names.size() || number < 0) {
+                throw PackageError("UE3 NameProperty contains an invalid FName reference.");
+            }
+            property.decoded_value = PropertyNameValue{static_cast<std::uint32_t>(index), number};
+        } else if (property_type_text == "ObjectProperty") {
+            if (value.size() != 4u) throw PackageError("UE3 ObjectProperty does not have a four-byte package index.");
+            const auto package_index = i32_at(value, 0u);
+            validate_object_reference(package_index, summary_.import_count,
+                                      summary_.export_count, "ObjectProperty.Value");
+            property.decoded_value = PropertyObjectReference{package_index};
+        } else if (property_type_text == "StrProperty") {
+            Cursor string_cursor(value, 0u);
+            const auto decoded = string_cursor.fstring("StrProperty.Value");
+            if (string_cursor.offset() != value.size()) {
+                throw PackageError("UE3 StrProperty has trailing bytes after its FString value.");
+            }
+            property.decoded_value = decoded;
+        }
         result.properties.push_back(std::move(property));
     }
 

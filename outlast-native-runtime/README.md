@@ -27,7 +27,9 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   measured dialects. It reads property/type FNames, DataSize and ArrayIndex,
   StructProperty names, version-gated BoolProperty values and ByteProperty enum
   names, then preserves opaque value bytes and any post-None native-data tail.
-  It does not infer unknown property types or decode class-specific payloads.
+- Strict typed decoding for common primitives (Int/Float/Int64/QWord/Double,
+  Byte, Name, Object and FString properties), while preserving original bytes.
+  Unknown compound and class-specific properties remain opaque and are never guessed.
 - Synthetic tests cover tagged-property records and package catalog resolution
   across nested imports, including malformed, missing and cyclic references.
 - A package-local object-reference graph that resolves signed UE3 package indices

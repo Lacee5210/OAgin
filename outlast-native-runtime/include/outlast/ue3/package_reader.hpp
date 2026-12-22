@@ -7,6 +7,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace outlast::ue3 {
@@ -108,6 +109,13 @@ struct BlockVerification {
     std::uint64_t verified_uncompressed_bytes{};
 };
 
+struct PropertyNameValue { std::uint32_t index{}; std::int32_t number{}; };
+struct PropertyObjectReference { std::int32_t package_index{}; };
+using TaggedPropertyValue = std::variant<
+    std::monostate, bool, std::int32_t, std::uint32_t, std::int64_t,
+    std::uint64_t, float, double, std::uint8_t, PropertyNameValue,
+    PropertyObjectReference, std::string>;
+
 struct TaggedProperty {
     std::string name;
     std::int32_t name_number{};
@@ -121,6 +129,9 @@ struct TaggedProperty {
     std::int32_t enum_name_number{};
     bool has_bool_value{};
     std::uint32_t bool_value{};
+    // Known primitives are decoded without discarding the original bytes.
+    // Unknown/compound types remain std::monostate and keep value_bytes intact.
+    TaggedPropertyValue decoded_value;
     std::vector<std::uint8_t> value_bytes;
 };
 
