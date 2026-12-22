@@ -29,9 +29,11 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
-  boundaries, dependency arrays, a multi-block LZO round-trip/read test and a
-  metadata fixture matching the supplied Outlast Core.upk chunk map. The
-  multi-block test exercises independent LZO block decoding and cross-block reads.
+  boundaries, dependency arrays, multi-block LZO round-trip/cross-block reads and
+  package-local graph construction. Graph fixtures cover both positive export
+  and negative import indices across multiple exports, plus out-of-range and
+  INT32_MIN rejection. A metadata fixture matches the supplied Outlast Core.upk
+  chunk map without embedding any real compressed game bytes.
 - outlast_ue3_inspect, a host-side summary/table inspector for a locally
   restored package. Its optional --verify-all-blocks mode forces decompression
   of every compressed block and reports verified block/byte totals without
@@ -51,10 +53,13 @@ blocks (219,916 uncompressed bytes total) to decode, then checks the exact
 summary/table counts and DependsMap accounting (1,530 entries, 6,120 bytes,
 zero references and zero trailing header bytes).
 
-At the latest status check on 2026-12-22, private run 50992594188 was pending
-without a runner-assigned job. The actual private payload and tables are
-therefore not yet validated by this C++ implementation. Detailed output and
-all game data remain private.
+At the latest status check on 2026-12-22, private run 50998285831 was
+pending without a runner-assigned job. GitHub returned an empty job list for
+that run. The actual private payload and tables are therefore not yet validated
+by this C++ implementation. The workflow now also verifies the package-local
+graph's 18 import nodes and 1,530 export nodes, and checks that its edge count
+is within the mathematically valid bound for the measured package. Detailed
+output and all game data remain private.
 
 ## Important limits
 
