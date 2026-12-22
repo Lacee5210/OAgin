@@ -1,3 +1,13 @@
+## 2026-12-22 — RTCW launch-progress callback count correction
+
+- Package workflow [#1058](https://github.com/Lacee5210/OAgin/actions/runs/51072014258) passed checkout, source syntax checks, artifact selection and all 13 immutable Core run-ID validations. The clean-source suite ran 563 tests: 562 passed, 2 were skipped and one source-count assertion failed.
+- The only remaining failure was in `test_common_cache_and_special_core_reuse_paths_all_report_progress`: RTCW added one launch route and its staging callback, so `MainActivity.java` contains 17 callback call sites plus the listener method declaration (18 textual matches), while the test expected 17.
+- Updated only the test expectation to 18. No application source, engine source, native artifact, Core Release, run ID or package manifest entry changed.
+- The same log confirms the RTCW DEX host hierarchy, native Core exclusion from the APK and native hash checks passed in their fixture/verifier output. APK assembly was not reached because the regression gate is fail-fast.
+- **Next gate:** package-only CI must pass all clean-source tests, restore the same 13 Core artifacts, verify the 14-runtime ARM64/16 KB matrix, compile the Android host, assemble and verify the combined APK. Physical-device RTCW launch is still pending.
+ 
+---
+
 ## 2026-12-22 — RTCW package-only regression suite alignment
 
 - Package workflow [#1057](https://github.com/Lacee5210/OAgin/actions/runs/51068262686) stopped at the clean-source Python regression gate before Android SDK setup, Gradle compilation, APK assembly or release publication. The run executed 563 tests and reported 8 failures plus 6 errors.

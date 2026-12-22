@@ -13,6 +13,7 @@ This is downstream of the already successful isolated RTCW Core build [#51065013
 3. **Package workflow step labels were stale.** The restore workflow now validates/restores thirteen independently published Core artifacts. Tests now reference the actual thirteen-artifact step labels and fourteen-runtime matrix step.
 4. **Launch-route assertions were stale.** The new RTCW route adds one cached staging path and one launch-loading path. Updated the expected source counts without changing launch or cache implementation.
 5. **RTCW workspace-preservation expectation was stale.** The isolated-engine checkout deliberately avoids cleaning the RTCW persistent source/cache workspace and uses the RTCW-specific shallow fetch rule. Updated the assertion to protect that behavior.
+6. **Launch-progress callback count was stale by one.** The RTCW route added a progress-listener call site. The source has 17 call sites plus its method declaration, so the exact textual count is 18; the assertion now checks 18 without touching `MainActivity.java`.
 
 ## Preserved build boundaries
 

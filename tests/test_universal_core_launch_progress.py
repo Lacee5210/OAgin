@@ -81,7 +81,7 @@ class UniversalCoreLaunchProgressTests(unittest.TestCase):
             "                                com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES, launchStageProgressListener());",
             self.activity,
         )
-        self.assertEqual(17, self.activity.count("launchStageProgressListener()"))
+        self.assertEqual(18, self.activity.count("launchStageProgressListener()"))
 
     def test_loading_screen_is_fullscreen_non_cancelable_and_auditable(self) -> None:
         for contract in (
