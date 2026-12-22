@@ -118,6 +118,70 @@ def patch_android_paths(source_root: Path) -> None:
 
 
 
+def patch_android_runtime_hunks(source_root: Path) -> None:
+    """Apply the non-conflicting 0002 Android log/signal hunks around OAgin's private-path override."""
+    sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+    text = sys_main.read_text(encoding="utf-8")
+
+    if "#include <android/log.h>" not in text:
+        anchor = '#include "sys_local.h"\n'
+        if text.count(anchor) != 1:
+            raise SystemExit(f"RTCW Android system include anchor changed: {sys_main}")
+        text = text.replace(
+            anchor,
+            anchor + "#ifdef __ANDROID__\n#\tinclude <android/log.h>\n#\tinclude <unistd.h>\n#endif\n",
+            1,
+        )
+    elif "#include <unistd.h>" not in text:
+        anchor = "#\tinclude <android/log.h>\n"
+        if text.count(anchor) != 1:
+            raise SystemExit(f"RTCW Android POSIX include anchor changed: {sys_main}")
+        text = text.replace(anchor, anchor + "#\tinclude <unistd.h>\n", 1)
+
+    if "__android_log_write( ANDROID_LOG_INFO, \"rtcw\", msg );" not in text:
+        anchor = "\tCON_LogWrite( msg );"
+        if text.count(anchor) != 1:
+            raise SystemExit(f"RTCW Sys_Print Android log anchor changed: {sys_main}")
+        text = text.replace(
+            anchor,
+            "#ifdef __ANDROID__\n"
+            "\t__android_log_write( ANDROID_LOG_INFO, \"rtcw\", msg );\n"
+            "#endif\n" + anchor,
+            1,
+        )
+
+    signal_block = (
+        "\tsignal( SIGILL, Sys_SigHandler );\n"
+        "\tsignal( SIGFPE, Sys_SigHandler );\n"
+        "\tsignal( SIGSEGV, Sys_SigHandler );"
+    )
+    guarded_signal_block = (
+        "#ifndef __ANDROID__\n"
+        "\t// on Android keep the default handlers so crashes produce a tombstone with a backtrace\n"
+        + signal_block + "\n"
+        "#endif"
+    )
+    if guarded_signal_block not in text:
+        count = text.count(signal_block)
+        if count == 1:
+            text = text.replace(signal_block, guarded_signal_block, 1)
+        elif count != 0:
+            raise SystemExit(f"RTCW signal-handler block is ambiguous: {sys_main}")
+
+    sys_main.write_text(text, encoding="utf-8")
+    updated = sys_main.read_text(encoding="utf-8")
+    required = (
+        "#include <android/log.h>",
+        "#include <unistd.h>",
+        "__android_log_write( ANDROID_LOG_INFO, \"rtcw\", msg );",
+        "#ifndef __ANDROID__",
+        "OAGIN_RTCW_PRIVATE_PATHS",
+    )
+    missing = [value for value in required if value not in updated]
+    if missing:
+        raise SystemExit("RTCW Android host compatibility patches are incomplete: " + ", ".join(missing))
+
+
 def patch_core_native_module_directory(source_root: Path) -> None:
     """Load the Android VM game modules only from the verified app-private Core directory."""
     sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
@@ -237,6 +301,7 @@ def main() -> int:
             raise SystemExit(f"Pinned RTCW dependency revision mismatch: {path.name}")
 
     patch_cmake(source_root)
+    patch_android_runtime_hunks(source_root)
     patch_android_paths(source_root)
     patch_core_native_module_directory(source_root)
     patch_native_module_names(source_root)
