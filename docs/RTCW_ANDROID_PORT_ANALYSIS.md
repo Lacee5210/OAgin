@@ -173,3 +173,8 @@ The first run with the new private-path launch-guard test reached 14 RTCW tests;
 
 
 The 66th RTCW-only run passed the 14-test source suite after the private-path guard was introduced, but the subsequent bootstrap called `patch_android_runtime_hunks()` before `patch_android_paths()`. The former correctly required the OAgin private-path marker, which had not yet been inserted on the freshly reset iortcw source. The preparer now establishes the private argv guard first, then applies the remaining 0002 Android logging/signal compatibility hunks. The regression test explicitly checks this order. The existing test fixture was also corrected to use actual source line endings and tabs matching the pinned iortcw `main()` block.
+
+
+## Strict Android VM module mapping at the initial VM_Create assignment (2026-12-22)
+
+The 67th RTCW-only run passed all 14 targeted tests and all 17 upstream 3DRTCW patch applications, then stopped while inserting OAgin's strict Core SONAME loader in `SP/code/qcommon/vm.c`. The pinned iortcw `VM_Create()` function contains two identical `Q_strncpyz(vm->name, module, sizeof(vm->name))` assignments: the first initializes the VM before the load loop; the second restores the name after a failed QVM attempt. The previous fallback searched the entire file and correctly refused to choose between them. The preparer now locates the actual `VM_Create()` function definition, isolates the function body, and inserts the Android Core loader only after the unique first assignment before the `do` load loop. The later QVM retry assignment remains untouched. The regression fixture now includes both identical copies and verifies the loader's placement between them.
