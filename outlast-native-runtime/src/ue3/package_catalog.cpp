@@ -1,0 +1,265 @@
+#include "outlast/ue3/package_catalog.hpp"
+
+#include "outlast/ue3/package_reader.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <limits>
+#include <unordered_set>
+#include <utility>
+
+namespace outlast::ue3 {
+namespace {
+
+std::string canonical_name(const std::string& value) {
+    std::string result;
+    result.reserve(value.size());
+    for (const unsigned char character : value) {
+        result.push_back(static_cast<char>(
+            character >= 'A' && character <= 'Z' ? character + ('a' - 'A') : character));
+    }
+    return result;
+}
+
+bool same_segment(const ObjectPathSegment& left,
+                  const ObjectPathSegment& right) {
+    return canonical_name(left.name) == canonical_name(right.name) &&
+           left.name_number == right.name_number;
+}
+
+bool same_path(const std::vector<ObjectPathSegment>& left,
+               const std::vector<ObjectPathSegment>& right) {
+    if (left.size() != right.size()) {
+        return false;
+    }
+    for (std::size_t index = 0u; index < left.size(); ++index) {
+        if (!same_segment(left[index], right[index])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool build_export_path(const PackageSnapshot& package,
+                       std::uint32_t export_index,
+                       std::vector<ObjectPathSegment>& result) {
+    result.clear();
+    std::unordered_set<std::uint32_t> visited;
+    std::uint32_t current = export_index;
+
+    for (std::size_t depth = 0u; depth <= package.exports.size(); ++depth) {
+        if (current >= package.exports.size() || !visited.insert(current).second) {
+            return false;
+        }
+        const auto& item = package.exports[current];
+        result.push_back(ObjectPathSegment{item.object_name, item.object_name_number});
+
+        if (item.package_index == 0) {
+            std::reverse(result.begin(), result.end());
+            return true;
+        }
+        if (item.package_index < 0) {
+            // An export nested under an external import requires resolving that
+            // import first. Do not silently flatten it into the target package.
+            return false;
+        }
+
+        const auto outer = static_cast<std::uint64_t>(item.package_index - 1);
+        if (outer >= package.exports.size()) {
+            return false;
+        }
+        current = static_cast<std::uint32_t>(outer);
+    }
+    return false;
+}
+
+ImportResolutionStatus build_import_path(
+    const PackageSnapshot& source,
+    std::uint32_t import_index,
+    std::string& root_package_name,
+    std::vector<ObjectPathSegment>& object_path) {
+    object_path.clear();
+    root_package_name.clear();
+
+    if (import_index >= source.imports.size()) {
+        return ImportResolutionStatus::InvalidOuterChain;
+    }
+
+    std::unordered_set<std::uint32_t> visited;
+    std::uint32_t current = import_index;
+    std::vector<ObjectPathSegment> reversed_path;
+
+    for (std::size_t depth = 0u; depth <= source.imports.size(); ++depth) {
+        if (current >= source.imports.size() || !visited.insert(current).second) {
+            return ImportResolutionStatus::InvalidOuterChain;
+        }
+        const auto& item = source.imports[current];
+        reversed_path.push_back(ObjectPathSegment{
+            item.object_name, item.object_name_number});
+
+        if (item.package_index == 0) {
+            root_package_name = item.object_name;
+            reversed_path.pop_back();
+            std::reverse(reversed_path.begin(), reversed_path.end());
+            object_path = std::move(reversed_path);
+            return ImportResolutionStatus::ResolvedExport;
+        }
+        if (item.package_index > 0) {
+            // Positive import outer indices point into this package's export
+            // table. This case is retained explicitly until package-local outer
+            // objects can be joined to an imported package path.
+            return ImportResolutionStatus::UnsupportedOuterReference;
+        }
+
+        const auto outer = static_cast<std::uint64_t>(
+            -static_cast<std::int64_t>(item.package_index) - 1);
+        if (outer >= source.imports.size()) {
+            return ImportResolutionStatus::InvalidOuterChain;
+        }
+        current = static_cast<std::uint32_t>(outer);
+    }
+
+    return ImportResolutionStatus::InvalidOuterChain;
+}
+
+}  // namespace
+
+PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path) {
+    const auto package_id = package_path.stem().string();
+    if (package_id.empty()) {
+        throw PackageError("Package catalog requires a non-empty package file stem.");
+    }
+
+    PackageReader reader(package_path);
+    PackageSnapshot snapshot;
+    snapshot.package_id = package_id;
+    snapshot.summary = reader.summary();
+    snapshot.names = reader.read_name_table();
+    snapshot.imports = reader.read_import_table(snapshot.names);
+    snapshot.exports = reader.read_export_table(snapshot.names);
+    snapshot.dependencies = reader.read_dependency_table();
+    (void)build_package_object_graph(
+        snapshot.summary, snapshot.imports, snapshot.exports, snapshot.dependencies);
+    return snapshot;
+}
+
+void PackageCatalog::add_package(PackageSnapshot package) {
+    if (package.package_id.empty()) {
+        throw PackageError("Cannot register a package with an empty package ID.");
+    }
+    const auto key = canonical_name(package.package_id);
+    if (find_package(package.package_id) != nullptr) {
+        throw PackageError("Package catalog contains a duplicate package ID.");
+    }
+    (void)key;
+
+    if (package.names.size() != package.summary.name_count ||
+        package.imports.size() != package.summary.import_count ||
+        package.exports.size() != package.summary.export_count ||
+        package.dependencies.entries.size() != package.summary.export_count) {
+        throw PackageError("Package snapshot table counts do not match its summary.");
+    }
+    for (std::uint32_t index = 0u; index < package.imports.size(); ++index) {
+        if (package.imports[index].index != index) {
+            throw PackageError("Package snapshot import indices are not contiguous.");
+        }
+        (void)resolve_package_index(
+            package.imports[index].package_index,
+            package.summary.import_count,
+            package.summary.export_count);
+    }
+    for (std::uint32_t index = 0u; index < package.exports.size(); ++index) {
+        if (package.exports[index].index != index) {
+            throw PackageError("Package snapshot export indices are not contiguous.");
+        }
+    }
+    packages_.push_back(std::move(package));
+}
+
+const PackageSnapshot* PackageCatalog::find_package(
+    const std::string& package_id) const noexcept {
+    const auto wanted = canonical_name(package_id);
+    const auto found = std::find_if(
+        packages_.begin(), packages_.end(),
+        [&wanted](const PackageSnapshot& package) {
+            return canonical_name(package.package_id) == wanted;
+        });
+    return found == packages_.end() ? nullptr : &*found;
+}
+
+std::vector<ImportResolution> PackageCatalog::resolve_imports(
+    const std::string& source_package_id) const {
+    const auto* source = find_package(source_package_id);
+    if (source == nullptr) {
+        throw PackageError("Source package is not registered in the package catalog.");
+    }
+
+    std::vector<ImportResolution> resolutions;
+    resolutions.reserve(source->imports.size());
+
+    for (std::uint32_t import_index = 0u;
+         import_index < source->imports.size(); ++import_index) {
+        ImportResolution resolution;
+        resolution.import_index = import_index;
+
+        std::string root_package_name;
+        std::vector<ObjectPathSegment> object_path;
+        const auto path_status = build_import_path(
+            *source, import_index, root_package_name, object_path);
+        if (path_status != ImportResolutionStatus::ResolvedExport) {
+            resolution.status = path_status;
+            resolutions.push_back(std::move(resolution));
+            continue;
+        }
+
+        resolution.object_path = object_path;
+        const auto* target = find_package(root_package_name);
+        if (target == nullptr) {
+            resolution.status = ImportResolutionStatus::MissingPackage;
+            resolution.target_package_id = root_package_name;
+            resolutions.push_back(std::move(resolution));
+            continue;
+        }
+
+        resolution.target_package_id = target->package_id;
+        if (object_path.empty()) {
+            resolution.status = ImportResolutionStatus::PackageRoot;
+            resolutions.push_back(std::move(resolution));
+            continue;
+        }
+
+        std::int32_t match = -1;
+        bool ambiguous = false;
+        std::vector<ObjectPathSegment> export_path;
+        for (std::uint32_t export_index = 0u;
+             export_index < target->exports.size(); ++export_index) {
+            if (!build_export_path(*target, export_index, export_path) ||
+                !same_path(export_path, object_path)) {
+                continue;
+            }
+            if (match >= 0) {
+                ambiguous = true;
+                break;
+            }
+            if (export_index > static_cast<std::uint32_t>(
+                    std::numeric_limits<std::int32_t>::max())) {
+                throw PackageError("Resolved export index exceeds the catalog result range.");
+            }
+            match = static_cast<std::int32_t>(export_index);
+        }
+
+        if (ambiguous) {
+            resolution.status = ImportResolutionStatus::AmbiguousExport;
+        } else if (match < 0) {
+            resolution.status = ImportResolutionStatus::MissingExport;
+        } else {
+            resolution.status = ImportResolutionStatus::ResolvedExport;
+            resolution.target_export_index = match;
+        }
+        resolutions.push_back(std::move(resolution));
+    }
+
+    return resolutions;
+}
+
+}  // namespace outlast::ue3
