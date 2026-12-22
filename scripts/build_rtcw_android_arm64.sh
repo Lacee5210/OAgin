@@ -113,6 +113,9 @@ manifest["commercialGameDataBundled"] = False
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
+echo "[RTCW] Verify and unify the shared APK-side libc++ runtime without rebuilding engines."
+python3 "$ROOT/tools/unify_android_cxx_runtime.py" --ndk "$NDK" --readelf "$OAGIN_NDK_READELF"
+
 echo "[RTCW] Assemble the combined OAgin debug APK while reusing verified engine JNI payloads."
 # The APK's only native build here is app/src/main/cpp/oagin_core_host_jni.cpp.
 # OpenJK uses its already checked-in, hash-attested JNI set; do not run its CMake or bootstrap.
