@@ -646,8 +646,10 @@ def main() -> int:
         return 0
 
     patch_cmake(source_root)
-    patch_android_runtime_hunks(source_root)
+    # The 0002 logging/signal compatibility pass verifies the OAgin private-path marker.
+    # Establish the fail-closed private argv guard first on the pristine pinned iortcw source.
     patch_android_paths(source_root)
+    patch_android_runtime_hunks(source_root)
     patch_android_gamepad_input(source_root)
     patch_android_touch_input(source_root)
     patch_core_native_module_directory(source_root)
