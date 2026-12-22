@@ -977,7 +977,7 @@ public class MainActivity extends Activity {
         EngineAdapter profileEngine = EngineRegistry.get(selectedEngineId);
         profileCard.addView(text(activeGame.title + "  ·  " + (profileEngine == null ? selectedEngineId : profileEngine.displayName())
                 + "  ·  " + (profileMods == null ? 0 : profileMods.length()) + " mod(s)", 11, MUTED, false));
-        if (!(profileEngine instanceof Q2ReproRuntimeAdapter)) {
+        if (!(profileEngine instanceof Q2ReproRuntimeAdapter) && !(profileEngine instanceof RtcwRuntimeAdapter)) {
             Button addMods = button("ADD MOD FILES", true);
             addMods.setOnClickListener(v -> chooseModFiles(selectedProfileId));
             LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(-1, dp(44));
@@ -1053,6 +1053,21 @@ public class MainActivity extends Activity {
                 profileCard.addView(text("Quake 4 runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
             }
             profileCard.addView(text("External profile mods are disabled until openQ4 Android search-path and multiplayer compatibility are device-verified.", 10, MUTED, false));
+        } else if (profileEngine instanceof RtcwRuntimeAdapter) {
+            RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
+            if (runtimeStatus != null && runtimeStatus.ready) {
+                Button launchGame = button("LAUNCH RTCW SINGLE PLAYER", true);
+                String launchProfileId = selectedProfileId;
+                String launchGameId = activeGame.id;
+                launchGame.setOnClickListener(v -> launchRtcwProfile(launchGameId, launchProfileId));
+                LinearLayout.LayoutParams launchLp = new LinearLayout.LayoutParams(-1, dp(48));
+                launchLp.topMargin = dp(8);
+                profileCard.addView(launchGame, launchLp);
+                profileCard.addView(text("iortcw Android single-player runtime is installed and structurally verified. The five original campaign PK3 archives are staged privately.", 10, GREEN, false));
+            } else {
+                profileCard.addView(text("RTCW runtime not ready: " + (runtimeStatus == null ? "Checking runtime in the background." : runtimeStatus.summary), 10, ORANGE, false));
+            }
+            profileCard.addView(text("Single-player only. Requires your own main/pak0.pk3 and sp_pak1.pk3 through sp_pak4.pk3. Multiplayer, music and external mods are not included in this port.", 10, MUTED, false));
         } else if (profileEngine instanceof OutlastRuntimeAdapter) {
             RuntimeUiStatus runtimeStatus = cachedRuntimeStatus(profileEngine);
             if (runtimeStatus != null && runtimeStatus.ready) {
@@ -2055,7 +2070,121 @@ public class MainActivity extends Activity {
         });
     }
 
-        private static String xashGameDirectoryName(String gameId) {
+        private void launchRtcwProfile(String gameId, String profileId) {
+        GameDefinition game = GameCatalog.byId(gameId);
+        JSONObject profile = mods.profile(profileId);
+        if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
+            toast("The selected Return to Castle Wolfenstein profile is no longer available.");
+            return;
+        }
+        EngineAdapter adapter = EngineRegistry.get(profile.optString("engineId", ""));
+        if (!(adapter instanceof RtcwRuntimeAdapter)) {
+            toast("This profile is not assigned to the RTCW single-player runtime.");
+            return;
+        }
+        RtcwRuntimeStatus runtimeStatus = ((RtcwRuntimeAdapter) adapter).status();
+        if (!runtimeStatus.ready) {
+            toast("RTCW ARM64 runtime is not installed or verified: " + runtimeStatus.summary());
+            return;
+        }
+        JSONArray profileMods = profile.optJSONArray("mods");
+        if (profileMods != null) {
+            for (int i = 0; i < profileMods.length(); i++) {
+                JSONObject mod = profileMods.optJSONObject(i);
+                if (mod != null && mod.optBoolean("enabled", true)) {
+                    toast("RTCW external mods are disabled in this single-player integration.");
+                    return;
+                }
+            }
+        }
+
+        GameDetectionResult detection = detectionResults.get(game.id);
+        if (detection == null || !detection.isDetected() || detection.matchedFiles.isEmpty()) {
+            toast("The complete RTCW single-player data set was not detected. Import the original game folder and scan again.");
+            return;
+        }
+        StorageRepository.FileEntry marker = null;
+        for (String matched : detection.matchedFiles) {
+            if (matched == null || !matched.replace('\\\\', '/').toLowerCase(Locale.ROOT).endsWith("main/pak0.pk3")) continue;
+            for (StorageRepository.FileEntry entry : scannedFiles) {
+                if (entry == null || entry.directory || entry.uri == null) continue;
+                String candidate = entry.relativePath == null || entry.relativePath.isEmpty() ? entry.name : entry.relativePath;
+                if (candidate != null && candidate.equalsIgnoreCase(matched)) { marker = entry; break; }
+            }
+            if (marker != null) break;
+        }
+        if (marker == null || marker.uri == null) {
+            toast("The detected RTCW main/pak0.pk3 cannot be opened. Re-select the full game installation folder.");
+            return;
+        }
+
+        String sourcePath = normalizeGamePath(marker.relativePath, marker.name);
+        List<RtcwGameDataStager.SourceFile<StorageRepository.FileEntry>> sourceFiles = new ArrayList<>();
+        for (StorageRepository.FileEntry entry : scannedFiles) {
+            if (entry == null || entry.directory || entry.uri == null) continue;
+            sourceFiles.add(new RtcwGameDataStager.SourceFile<>(entry.name, entry.relativePath, entry));
+        }
+        final List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
+        final String stageFailure;
+        try {
+            List<RtcwGameDataStager.StagedFile<StorageRepository.FileEntry>> selected =
+                    RtcwGameDataStager.selectFiles(sourcePath, sourceFiles);
+            for (RtcwGameDataStager.StagedFile<StorageRepository.FileEntry> file : selected) {
+                StorageRepository.FileEntry source = file.source;
+                stageEntries.add(new StorageRepository.FileEntry(source.name, file.stagedRelativePath, source.uri, false));
+            }
+            stageFailure = null;
+        } catch (IOException failure) {
+            stageFailure = safeError(failure.getMessage());
+        }
+
+        showLaunchLoadingScreen(game.title, adapter.displayName());
+        executor.execute(() -> {
+            String failure = null;
+            java.io.File session = null;
+            try {
+                session = com.oagin.app.storage.FileStager.getOrCreatePersistentSessionDirectory(
+                        this, "rtcw", game.id, profileId);
+                java.io.File gameRoot = new java.io.File(session, "game-incoming");
+                boolean existingValid = false;
+                try {
+                    com.oagin.rtcw.RtcwGameDataValidator.validate(gameRoot);
+                    existingValid = true;
+                } catch (IOException ignored) { }
+                if (!existingValid) {
+                    if (stageFailure != null) throw new IOException(stageFailure);
+                    if (stageEntries.size() != 5) throw new IOException("RTCW staging must contain exactly five campaign PK3 files.");
+                    com.oagin.app.storage.FileStager.stageEntriesCached(this, stageEntries, session,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_FILE_BYTES,
+                            com.oagin.app.storage.FileStager.DEFAULT_MAX_TOTAL_BYTES,
+                            launchStageProgressListener(), "game-incoming");
+                }
+                java.io.File primary = new java.io.File(gameRoot, "main/pak0.pk3");
+                EngineLaunchRequest request = new EngineLaunchRequest("rtcw", game.id, gameRoot,
+                        primary, Collections.emptyList(), profile.optString("name", "Default"));
+                updateLaunchLoadingStatus("RTCW campaign files are ready. Starting the isolated SDL2 engine…");
+                adapter.launch(request);
+                OAginLogger.info("ENGINE_ACTIVITY_HANDOFF",
+                        "engineId=" + request.engineId + " gameId=" + request.gameId
+                                + " profile=" + request.profileName + " data=private-five-pk3");
+            } catch (Exception error) {
+                Log.e("OAgin.Launch", "RTCW private data staging or Android Activity hand-off failed for " + gameId, error);
+                failure = safeError(error.getMessage());
+            }
+            final String launchFailure = failure;
+            runOnUiThread(() -> {
+                dismissLaunchLoadingScreen();
+                if (launchFailure == null) {
+                    Log.i("OAgin.Launch", "RTCW Android Activity request returned; native gameplay is not yet confirmed.");
+                    toast("RTCW launch request accepted by Android; native gameplay has not yet been confirmed.");
+                } else {
+                    showLaunchFailureDialog("Return to Castle Wolfenstein", launchFailure);
+                }
+            });
+        });
+    }
+
+    private static String xashGameDirectoryName(String gameId) {
         if ("half-life".equals(gameId)) return "valve";
         if ("half-life-opfor".equals(gameId)) return "gearbox";
         if ("half-life-blueshift".equals(gameId)) return "bshift";
@@ -4883,6 +5012,7 @@ public class MainActivity extends Activity {
         else if (engine instanceof Q2ReproRuntimeAdapter) launchQ2ReproProfile(game.id, profileId);
         else if (engine instanceof Quake4RuntimeAdapter) launchQuake4Profile(game.id, profileId, false);
         else if (engine instanceof OutlastRuntimeAdapter) launchOutlastProfile(game.id, profileId);
+        else if (engine instanceof RtcwRuntimeAdapter) launchRtcwProfile(game.id, profileId);
         else if (engine instanceof Doom3BfgRuntimeAdapter) launchDoom3BfgProfile(game.id, profileId);
         else if (engine instanceof CorePluginEngineAdapter) launchCorePluginProfile(game.id, profileId);
         else toast("Direct launch is not implemented for this engine yet.");
