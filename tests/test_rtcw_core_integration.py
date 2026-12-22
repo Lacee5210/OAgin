@@ -229,6 +229,24 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertIn('SDL_SetHint( SDL_HINT_TOUCH_MOUSE_EVENTS, "0" );', init)
             self.assertIn("OAGIN_RTCW_ANDROID_TOUCH_INPUT", init)
 
+            # Simulate the persistent runner cache after an earlier patch run:
+            # the functional changes exist, but the newer OAgin markers do not.
+            legacy = second.replace(
+                "/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\\n", ""
+            ).replace(
+                "/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\\n", ""
+            )
+            self.assertNotIn("OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION", legacy)
+            self.assertNotIn("OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT", legacy)
+            input_file.write_text(legacy, encoding="utf-8")
+            PREPARE.patch_android_gamepad_input(source_root)
+            adopted = input_file.read_text(encoding="utf-8")
+            self.assertEqual(adopted.count("OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION"), 1)
+            self.assertEqual(adopted.count("OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT"), 1)
+            self.assertEqual(adopted.count("joyIndex = in_joystickNo->integer;"), 1)
+            self.assertEqual(adopted.count("qboolean wantText ="), 1)
+            self.assertEqual(adopted.count("SDL_StartTextInput( );"), 2)
+
     def test_native_vm_loader_adds_strict_core_sonames_without_upstream_patch(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source_root = Path(temporary)
