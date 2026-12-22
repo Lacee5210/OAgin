@@ -70,8 +70,9 @@ class RtcwIntegrationToolTests(unittest.TestCase):
         self.assertIn(".cache/rtcw-build/arm64-v8a", builder)
         self.assertIn("scripts/bootstrap_rtcw_android_dependencies.sh", builder)
         bootstrap = (ROOT / "scripts/bootstrap_rtcw_android_dependencies.sh").read_text(encoding="utf-8")
-        self.assertIn("json.dumps(data, indent=2) + '\n'", bootstrap)
-        self.assertNotIn("json.dumps(data, indent=2) + '\\n'", bootstrap)
+        manifest_line = next(line for line in bootstrap.splitlines() if "manifest_path.write_text" in line)
+        self.assertIn("+ '" + chr(92) + "n'", manifest_line)
+        self.assertNotIn("+ '" + chr(92) * 2 + "n'", manifest_line)
         self.assertNotIn("build_one_android_arm64.sh all-pending", builder)
 
     def test_android_shell_scripts_have_valid_syntax(self) -> None:
