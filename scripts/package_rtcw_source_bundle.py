@@ -170,15 +170,18 @@ def main() -> int:
             "rtcw-runtime/src/main/jni/CMakeLists.txt",
             "rtcw-runtime/src/main/AndroidManifest.xml",
             "rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json",
-            "rtcw-runtime/src/main/java/com/oagin/rtcw/RtcwCoreLoader.java",
-            "rtcw-runtime/src/main/java/com/oagin/rtcw/RtcwSdlActivity.java",
-            "app/src/main/java/com/oagin/app/engine/rtcw/RtcwRuntimeAdapter.java",
-            "app/src/main/java/com/oagin/app/engine/rtcw/RtcwRuntimeStatus.java",
-            "app/src/main/java/com/oagin/app/engine/rtcw/RtcwRuntimeSpec.java",
             "docs/RTCW_ANDROID_PORT_ANALYSIS.md",
             "tests/test_rtcw_core_integration.py",
         ):
             copy_file(ROOT / relative, app_sources / relative)
+
+        copy_tree(ROOT / "rtcw-runtime/src/main/java", app_sources / "rtcw-runtime/src/main/java")
+        copy_tree(ROOT / "app/src/main/java/com/oagin/app/engine/rtcw",
+                  app_sources / "app/src/main/java/com/oagin/app/engine/rtcw")
+        copy_tree(ROOT / "app/src/test/java/com/oagin/app/engine/rtcw",
+                  app_sources / "app/src/test/java/com/oagin/app/engine/rtcw")
+        copy_tree(ROOT / "rtcw-runtime/src/test/java/com/oagin/rtcw",
+                  app_sources / "rtcw-runtime/src/test/java/com/oagin/rtcw")
 
         for name in REQUIRED_LICENSES:
             copy_file(licenses / name, stage / "licenses" / name)
