@@ -124,6 +124,11 @@ if rtcw_dependencies_are_pinned; then
         continue
         ;;
       0007-gamepad-menu.patch)
+        # Its SDL key-routing and joystick-curve hunks overlap OAgin's gamepad and
+        # touch input edits; the source preparer applies each semantic change once.
+        continue
+        ;;
+      0007-gamepad-menu.patch)
         # The upstream menu-navigation hunk expects the Android soft-input wrapper
         # introduced by the OAgin 0005 replacement. Apply that input patch now, before 0007.
         python3 "$ROOT/tools/prepare_rtcw_android.py" \
