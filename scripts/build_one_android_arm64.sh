@@ -10,7 +10,7 @@ NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-2}"
 
 fail() { echo "ERROR: $*" >&2; exit 2; }
-[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|gzdoom|openjk|quake4|doom3bfg|nfsmw-xbox|nfsmw-pc|outlast>"
+[[ -n "$ENGINE" ]] || fail "Usage: $0 <chocolate-doom|uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|gzdoom|openjk|quake4|doom3bfg|nfsmw-xbox|nfsmw-pc|outlast|rtcw>"
 [[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT must point to the installed Android SDK."
 [[ -n "$NDK" && -f "$NDK/source.properties" ]] || fail "ANDROID_NDK_HOME must point to the selected Android NDK."
 command -v cmake >/dev/null 2>&1 || fail "CMake is required."
@@ -23,6 +23,7 @@ case "$ENGINE" in
   uhexen2|serioussam|quakespasm|ioquake3|dhewm3|yamagi|fteqw|openjk|doom3bfg|nfsmw-xbox|nfsmw-pc) EXPECTED_NDK="28.2.13676358" ;;
   quake4) EXPECTED_NDK="30.0.16248370" ;;
   outlast) EXPECTED_NDK="27.3.13750724" ;;
+  rtcw) EXPECTED_NDK="28.2.13676358" ;;
   *) fail "Unknown or not-yet-enabled engine: $ENGINE" ;;
 esac
 ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
@@ -124,6 +125,9 @@ PY
     ;;
   outlast)
     bash "$ROOT/scripts/build_outlast_android_arm64.sh"
+    ;;
+  rtcw)
+    bash "$ROOT/scripts/build_rtcw_android_arm64.sh"
     ;;
   nfsmw-xbox)
     bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"
