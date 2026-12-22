@@ -197,7 +197,10 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
     return {std::move(file), std::move(virtual_payload)};
 }
 
-Fixture build_zlib_export_fixture(std::int32_t class_index = -1, std::int32_t dependency_index = -1) {
+Fixture build_zlib_export_fixture(std::int32_t class_index = -1,
+                                     std::int32_t dependency_index = -1,
+                                     std::uint16_t file_version = 868u,
+                                     std::uint16_t licensee_version = 3u) {
     const std::array<std::string, 3> names{"None", "Class", "Core"};
     Bytes name_table;
     for (const auto& name : names) {
@@ -260,8 +263,8 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1, std::int32_t de
 
     Bytes prefix(physical_chunk_offset, 0u);
     write_u32(prefix, 0u, 0x9E2A83C1u);
-    write_u16(prefix, 4u, 868u);
-    write_u16(prefix, 6u, 3u);
+    write_u16(prefix, 4u, file_version);
+    write_u16(prefix, 6u, licensee_version);
     std::size_t cursor = 8u;
     auto put = [&](std::uint32_t value) {
         write_u32(prefix, cursor, value);
@@ -527,6 +530,47 @@ void test_ue3_export_records_and_serial_data() {
 }
 
 
+void test_outlast_860_2_export_and_dependency_tables() {
+    const auto fixture = build_zlib_export_fixture(-1, -1, 860u, 2u);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+
+    require(reader.summary().file_version == 860u,
+            "860/2 fixture file version was not preserved");
+    require(reader.summary().licensee_version == 2u,
+            "860/2 fixture licensee version was not preserved");
+
+    const auto names = reader.read_name_table();
+    const auto imports = reader.read_import_table(names);
+    const auto exports = reader.read_export_table(names);
+    const auto dependencies = reader.read_dependency_table();
+    const auto graph = outlast::ue3::build_package_object_graph(
+        reader.summary(), imports, exports, dependencies);
+
+    require(names.size() == 3u && names[2].value == "Core",
+            "860/2 FName table parsing failed");
+    require(imports.size() == 1u && imports[0].class_package == "Core",
+            "860/2 import table parsing failed");
+    require(exports.size() == 1u && exports[0].object_name == "Core",
+            "860/2 export table parsing failed");
+    require(exports[0].object_flags == 0x11u &&
+            exports[0].object_flags2 == 0x55667788u,
+            "860/2 split object flags were not preserved");
+    require(exports[0].serial_size == 4 && exports[0].export_flags == 1u,
+            "860/2 serial/export metadata was not parsed");
+    require(exports[0].u3_unk6c == 0x1234,
+            "860/2 trailing export field was not parsed");
+    require(dependencies.entries.size() == 1u &&
+            dependencies.entries[0].package_indices == std::vector<std::int32_t>{-1},
+            "860/2 DependsMap table parsing failed");
+    require(dependencies.bytes_consumed == 8u &&
+            dependencies.trailing_header_bytes == 0u,
+            "860/2 DependsMap byte accounting is incorrect");
+    require(graph.import_node_count == 1u && graph.export_node_count == 1u &&
+            graph.edges.size() == 2u,
+            "860/2 package-local object graph construction failed");
+}
+
 void test_package_object_graph_and_signed_package_indices() {
     const auto fixture = build_zlib_export_fixture();
     TemporaryPackage file(fixture.file);
@@ -712,6 +756,7 @@ int main() {
         test_lzo_package_summary_and_tables();
         test_lzo_full_multiblock_verification();
         test_ue3_export_records_and_serial_data();
+        test_outlast_860_2_export_and_dependency_tables();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_object_graph_rejects_invalid_package_index();
