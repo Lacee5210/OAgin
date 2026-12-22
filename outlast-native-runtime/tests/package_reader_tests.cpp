@@ -46,6 +46,11 @@ void append_i32(Bytes& bytes, std::int32_t value) {
     append_u32(bytes, static_cast<std::uint32_t>(value));
 }
 
+void append_u64(Bytes& bytes, std::uint64_t value) {
+    append_u32(bytes, static_cast<std::uint32_t>(value));
+    append_u32(bytes, static_cast<std::uint32_t>(value >> 32u));
+}
+
 void append_fstring(Bytes& bytes, const std::string& value) {
     append_i32(bytes, static_cast<std::int32_t>(value.size() + 1u));
     bytes.insert(bytes.end(), value.begin(), value.end());
@@ -167,6 +172,120 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
             "synthetic compressed chunk size mismatch");
     return {std::move(file), std::move(virtual_payload)};
 }
+
+Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
+    const std::array<std::string, 3> names{"None", "Class", "Core"};
+    Bytes name_table;
+    for (const auto& name : names) {
+        append_fstring(name_table, name);
+        append_u64(name_table, 0u);
+    }
+
+    Bytes imports;
+    append_i32(imports, 2);
+    append_i32(imports, 0);
+    append_i32(imports, 1);
+    append_i32(imports, 0);
+    append_i32(imports, 0);
+    append_i32(imports, 0);
+    append_i32(imports, 0);
+
+    const std::uint32_t name_offset = 129u;
+    const std::uint32_t import_offset =
+        name_offset + static_cast<std::uint32_t>(name_table.size());
+    const std::uint32_t export_offset =
+        import_offset + static_cast<std::uint32_t>(imports.size());
+    constexpr std::uint32_t export_record_size = 72u;
+    const std::uint32_t depends_offset = export_offset + export_record_size;
+    const std::uint32_t serial_offset = depends_offset + 4u;
+    constexpr std::array<std::uint8_t, 4> serial_data{'D', 'A', 'T', 'A'};
+
+    Bytes export_record;
+    append_i32(export_record, class_index);
+    append_i32(export_record, 0);   // SuperIndex
+    append_i32(export_record, 0);   // PackageIndex
+    append_i32(export_record, 2);   // ObjectName FName index
+    append_i32(export_record, 0);   // ObjectName FName number
+    append_i32(export_record, 0);   // Archetype
+    append_u32(export_record, 0x11u); // ObjectFlags
+    append_u64(export_record, 0x1122334455667788ull); // ObjectFlags2 (64-bit)
+    append_i32(export_record, static_cast<std::int32_t>(serial_data.size()));
+    append_i32(export_record, static_cast<std::int32_t>(serial_offset));
+    append_u32(export_record, 1u);  // ExportFlags
+    append_i32(export_record, 0);   // NetObjectCount length
+    for (std::uint8_t value = 0u; value < 16u; ++value) {
+        export_record.push_back(value);
+    }
+    append_i32(export_record, 0x1234); // U3unk6C
+    require(export_record.size() == export_record_size,
+            "synthetic FObjectExport size mismatch");
+
+    Bytes depends_data;
+    append_i32(depends_data, 0);
+    Bytes virtual_payload = name_table;
+    virtual_payload.insert(virtual_payload.end(), imports.begin(), imports.end());
+    virtual_payload.insert(virtual_payload.end(), export_record.begin(), export_record.end());
+    virtual_payload.insert(virtual_payload.end(), depends_data.begin(), depends_data.end());
+    virtual_payload.insert(virtual_payload.end(), serial_data.begin(), serial_data.end());
+
+    const Bytes compressed = zlib_compress(virtual_payload);
+    constexpr std::uint32_t physical_chunk_offset = 145u;
+    const std::uint32_t chunk_physical_size =
+        24u + static_cast<std::uint32_t>(compressed.size());
+
+    Bytes prefix(physical_chunk_offset, 0u);
+    write_u32(prefix, 0u, 0x9E2A83C1u);
+    write_u16(prefix, 4u, 868u);
+    write_u16(prefix, 6u, 3u);
+    std::size_t cursor = 8u;
+    auto put = [&](std::uint32_t value) {
+        write_u32(prefix, cursor, value);
+        cursor += 4u;
+    };
+
+    put(serial_offset + static_cast<std::uint32_t>(serial_data.size())); // HeadersSize
+    put(5u); // PackageGroup FString length
+    std::copy_n("None\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
+    cursor += 5u;
+    put(0u); // PackageFlags
+    put(static_cast<std::uint32_t>(names.size()));
+    put(name_offset);
+    put(1u); // ExportCount
+    put(export_offset);
+    put(1u); // ImportCount
+    put(import_offset);
+    put(depends_offset);
+    put(0u); // ImportExportGuidsOffset
+    put(0u); // ImportGuidsCount
+    put(0u); // ExportGuidsCount
+    put(0u); // ThumbnailTableOffset
+    cursor += 16u; // PackageGuid
+    put(1u); // GenerationCount
+    put(1u); // Generation export count
+    put(static_cast<std::uint32_t>(names.size()));
+    put(0u); // Generation NetObjectCount
+    put(12046u); // EngineVersion
+    put(136u); // CookerVersion
+    put(1u); // CompressionFlags: zlib
+    put(1u); // CompressedChunksCount
+    put(name_offset);
+    put(static_cast<std::uint32_t>(virtual_payload.size()));
+    put(physical_chunk_offset);
+    put(chunk_physical_size);
+    put(0u); // U3unk60
+    require(cursor <= prefix.size(), "export fixture summary exceeds physical prefix");
+
+    Bytes file = prefix;
+    append_u32(file, 0x9E2A83C1u);
+    append_u32(file, 4096u);
+    append_u32(file, static_cast<std::uint32_t>(compressed.size()));
+    append_u32(file, static_cast<std::uint32_t>(virtual_payload.size()));
+    append_u32(file, static_cast<std::uint32_t>(compressed.size()));
+    append_u32(file, static_cast<std::uint32_t>(virtual_payload.size()));
+    file.insert(file.end(), compressed.begin(), compressed.end());
+    return {std::move(file), std::move(virtual_payload)};
+}
+
 
 Fixture build_outlast_lzo_metadata_fixture() {
     Bytes prefix(145u, 0u);
@@ -319,6 +438,50 @@ void test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data() {
     require(lzo_reported, "native reader did not fail clearly for unsupported LZO1X");
 }
 
+
+void test_ue3_export_records_and_serial_data() {
+    const auto fixture = build_zlib_export_fixture();
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto names = reader.read_name_table();
+    const auto imports = reader.read_import_table(names);
+    const auto exports = reader.read_export_table(names);
+
+    require(imports.size() == 1u, "wrong import count in export fixture");
+    require(exports.size() == 1u, "wrong export count");
+    const auto& item = exports.front();
+    require(item.class_index == -1, "wrong export ClassIndex");
+    require(item.object_name == "Core", "wrong export object name");
+    require(item.object_flags == 0x11u, "wrong export ObjectFlags");
+    require(item.object_flags2 == 0x1122334455667788ull,
+            "ObjectFlags2 must be parsed as a 64-bit value");
+    require(item.serial_size == 4, "wrong export SerialSize");
+    const auto serial = reader.read_at(static_cast<std::uint32_t>(item.serial_offset),
+                                       static_cast<std::size_t>(item.serial_size));
+    require(serial == Bytes({'D', 'A', 'T', 'A'}), "wrong export serial payload");
+    require(item.export_flags == 1u, "wrong export flags");
+    require(item.net_object_counts.empty(), "unexpected NetObjectCount entries");
+    for (std::uint8_t value = 0u; value < 16u; ++value) {
+        require(item.package_guid[value] == value, "wrong export package GUID");
+    }
+    require(item.u3_unk6c == 0x1234, "wrong UE3 export trailing field");
+}
+
+void test_rejects_bad_export_object_reference() {
+    const auto fixture = build_zlib_export_fixture(2);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto names = reader.read_name_table();
+
+    bool rejected = false;
+    try {
+        (void)reader.read_export_table(names);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected = true;
+    }
+    require(rejected, "invalid export object reference was accepted");
+}
+
 void test_rejects_bad_import_name_index() {
     const auto fixture = build_zlib_fixture(true);
     TemporaryPackage file(fixture.file);
@@ -354,6 +517,8 @@ int main() {
     try {
         test_zlib_package_summary_and_tables();
         test_lzo_package_summary_and_tables();
+        test_ue3_export_records_and_serial_data();
+        test_rejects_bad_export_object_reference();
         test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data();
         test_rejects_bad_import_name_index();
         test_rejects_out_of_bounds_read();
