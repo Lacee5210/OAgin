@@ -127,25 +127,25 @@ def patch_native_module_names(source_root: Path) -> None:
         if len(matches) != 1:
             raise SystemExit(f"Expected one patched native VM loader block in {vm}, found {len(matches)}.")
         replacement = (
-            "#ifdef __ANDROID__\n"
-            "\t/* OAGIN_RTCW_NATIVE_MODULE_NAMES: no generic libcgame/libqagame/libui SONAMEs. */\n"
-            "\tif( interpret == VMI_NATIVE )\n"
-            "\t{\n"
-            "\t\tif( !Q_stricmp( module, \\"cgame\\" ) )\n"
-            "\t\t\tQ_strncpyz( filename, \\"libRTCWCG.so\\", sizeof( filename ) );\n"
-            "\t\telse if( !Q_stricmp( module, \\"qagame\\" ) )\n"
-            "\t\t\tQ_strncpyz( filename, \\"libRTCWQG.so\\", sizeof( filename ) );\n"
-            "\t\telse if( !Q_stricmp( module, \\"ui\\" ) )\n"
-            "\t\t\tQ_strncpyz( filename, \\"libRTCWUI.so\\", sizeof( filename ) );\n"
-            "\t\telse\n"
-            "\t\t\tCom_Error( ERR_FATAL, \\"VM_Create: unknown Android module %s\\", module );\n"
-            "\t\tvm->dllHandle = Sys_LoadGameDll( filename, &vm->entryPoint, VM_DllSyscall );\n"
-            "\t\tif( !vm->dllHandle )\n"
-            "\t\t\tCom_Error( ERR_FATAL, \\"VM_Create: cannot load %s\\", filename );\n"
-            "\t\tvm->systemCall = systemCalls;\n"
-            "\t\treturn vm;\n"
-            "\t}\n"
-            "#endif"
+            '#ifdef __ANDROID__\n'
+            '\t/* OAGIN_RTCW_NATIVE_MODULE_NAMES: no generic libcgame/libqagame/libui SONAMEs. */\n'
+            '\tif( interpret == VMI_NATIVE )\n'
+            '\t{\n'
+            '\t\tif( !Q_stricmp( module, "cgame" ) )\n'
+            '\t\t\tQ_strncpyz( filename, "libRTCWCG.so", sizeof( filename ) );\n'
+            '\t\telse if( !Q_stricmp( module, "qagame" ) )\n'
+            '\t\t\tQ_strncpyz( filename, "libRTCWQG.so", sizeof( filename ) );\n'
+            '\t\telse if( !Q_stricmp( module, "ui" ) )\n'
+            '\t\t\tQ_strncpyz( filename, "libRTCWUI.so", sizeof( filename ) );\n'
+            '\t\telse\n'
+            '\t\t\tCom_Error( ERR_FATAL, "VM_Create: unknown Android module %s", module );\n'
+            '\t\tvm->dllHandle = Sys_LoadGameDll( filename, &vm->entryPoint, VM_DllSyscall );\n'
+            '\t\tif( !vm->dllHandle )\n'
+            '\t\t\tCom_Error( ERR_FATAL, "VM_Create: cannot load %s", filename );\n'
+            '\t\tvm->systemCall = systemCalls;\n'
+            '\t\treturn vm;\n'
+            '\t}\n'
+            '#endif'
         )
         text = text[:matches[0].start()] + replacement + text[matches[0].end():]
         vm.write_text(text, encoding="utf-8")
