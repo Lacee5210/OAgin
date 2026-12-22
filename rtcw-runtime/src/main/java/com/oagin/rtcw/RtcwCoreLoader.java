@@ -175,6 +175,9 @@ public final class RtcwCoreLoader {
                 || !manifest.optBoolean("nativeBuildCompleted", false)
                 || !manifest.optBoolean("native16kAligned", false)
                 || !manifest.optBoolean("nativeLibrariesPackagedVerified", false)
+                || !manifest.optBoolean("nativeCorePackage", false)
+                || !"POSIX-USTAR".equals(manifest.optString("nativeCorePackageFormat", ""))
+                || manifest.optBoolean("nativeCorePackageIncludesGameData", true)
                 || !manifest.optBoolean("androidApi29BuildVerified", false)
                 || manifest.optBoolean("commercialGameDataBundled", true)) {
             throw new IOException("RTCW Core ARM64/NDK/16 KB build provenance is incomplete or unsafe.");
