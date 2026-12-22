@@ -31,9 +31,17 @@ for item in "iortcw:$IORTCW_COMMIT" "gl4es:$GL4ES_COMMIT" "SDL:$SDL_COMMIT"; do
   actual="$(git -C "$PORT/engine/$name" rev-parse HEAD)"
   [[ "$actual" == "$expected" ]] || { echo "ERROR: pinned $name commit mismatch: $actual" >&2; exit 4; }
 done
-[[ -s "$PORT/engine/iortcw/LICENSE" || -s "$PORT/engine/iortcw/COPYING" ]] || { echo "ERROR: iortcw license file is missing." >&2; exit 5; }
-[[ -s "$PORT/engine/SDL/COPYING.txt" || -s "$PORT/engine/SDL/LICENSE.txt" ]] || { echo "ERROR: SDL2 license file is missing." >&2; exit 5; }
+[[ -s "$PORT/engine/iortcw/LICENCE.md" ]] || { echo "ERROR: pinned iortcw LICENCE.md is missing." >&2; exit 5; }
+[[ -s "$PORT/engine/SDL/LICENSE.txt" ]] || { echo "ERROR: pinned SDL2 LICENSE.txt is missing." >&2; exit 5; }
 [[ -s "$PORT/engine/gl4es/LICENSE" ]] || { echo "ERROR: GL4ES MIT license file is missing." >&2; exit 5; }
+[[ -s "$PORT/LICENSE" && -s "$PORT/NOTICE" ]] || { echo "ERROR: 3DRTCW GPL license/NOTICE files are missing." >&2; exit 5; }
+LICENSE_DIR="$ROOT/rtcw-runtime/src/main/assets/rtcw/licenses"
+mkdir -p "$LICENSE_DIR"
+install -m 0644 "$PORT/LICENSE" "$LICENSE_DIR/3DRTCW-GPL-3.0.txt"
+install -m 0644 "$PORT/NOTICE" "$LICENSE_DIR/3DRTCW-NOTICE.txt"
+install -m 0644 "$PORT/engine/iortcw/LICENCE.md" "$LICENSE_DIR/iortcw-LICENCE.md"
+install -m 0644 "$PORT/engine/SDL/LICENSE.txt" "$LICENSE_DIR/SDL2-LICENSE.txt"
+install -m 0644 "$PORT/engine/gl4es/LICENSE" "$LICENSE_DIR/GL4ES-MIT-LICENSE.txt"
 
 python3 "$ROOT/tools/patch_rtcw_android.py" --source "$PORT/engine/iortcw"
 python3 "$ROOT/tools/patch_rtcw_sdl_jni.py" \
