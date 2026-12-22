@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import tarfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/package_rtcw_core.py"
@@ -469,6 +470,32 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("Lcom/oagin/rtcw/sdl/SDLActivity;", verifier)
         self.assertIn('name.startswith("assets/rtcw/")', verifier)
         self.assertIn("RTCW_CORE_ONLY_LIBRARIES", verifier)
+
+    def test_rtcw_dex_hierarchy_verifier_accepts_only_the_namespaced_sdl_host(self) -> None:
+        launch = "Lcom/oagin/rtcw/RtcwLaunchActivity;"
+        activity = "Lcom/oagin/rtcw/RtcwSdlActivity;"
+        sdl = "Lcom/oagin/rtcw/sdl/SDLActivity;"
+        classes = {
+            launch: "Landroid/app/Activity;",
+            activity: sdl,
+            sdl: "Landroid/app/Activity;",
+        }
+        with mock.patch.object(
+            APK_VERIFIER,
+            "parse_dex_class_hierarchy",
+            return_value=(classes, set(), set()),
+        ):
+            APK_VERIFIER.verify_rtcw_dex_hierarchy([("classes.dex", b"fixture")])
+
+        invalid = dict(classes)
+        invalid[activity] = "Lorg/libsdl/app/SDLActivity;"
+        with mock.patch.object(
+            APK_VERIFIER,
+            "parse_dex_class_hierarchy",
+            return_value=(invalid, set(), set()),
+        ):
+            with self.assertRaises(SystemExit):
+                APK_VERIFIER.verify_rtcw_dex_hierarchy([("classes.dex", b"fixture")])
 
     def test_rtcw_native_and_combined_apk_builds_remain_separate(self) -> None:
         build = (ROOT / "scripts/build_rtcw_android_arm64.sh").read_text(encoding="utf-8")
