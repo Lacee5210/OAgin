@@ -203,8 +203,11 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertIn("SDL_GameControllerOpen(joyIndex)", second)
             self.assertIn("SDL_IsTextInputActive( )", second)
             self.assertIn("KEYCATCH_CONSOLE | KEYCATCH_MESSAGE", second)
-            frame = second[second.index("void IN_Frame"):second.index("void IN_Init")]
-            init = second[second.index("void IN_Init"):]
+            frame_start = second.index("void IN_Frame( void )")
+            init_start = second.index("void IN_Init( void *windowData )")
+            self.assertLess(frame_start, init_start)
+            frame = second[frame_start:init_start]
+            init = second[init_start:]
             self.assertIn("SDL_StartTextInput( );", frame)
             self.assertIn("#ifndef __ANDROID__", init)
             self.assertIn("SDL_StartTextInput( );", init)
