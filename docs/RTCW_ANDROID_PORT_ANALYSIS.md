@@ -88,3 +88,8 @@ The pinned SDL2 source tree includes two legacy Android Ant-project symlinks. Th
 
 
 The corresponding-source asset includes the complete pinned 3DRTCW reference project, including its Gradle wrapper/build metadata and all nested engine/dependency source trees, rather than only selected native-source folders. VCS metadata and prebuilt binary/game-data suffixes are pruned and the staging directory is checked again before archiving.
+
+
+## Partial upstream Android patch reconciliation
+
+The retry after the native-array correction stopped in source bootstrap, before CMake, because upstream `0002-android-main.patch` includes the Android external-storage block that OAgin deliberately replaces with private, validated game paths. Git's all-or-nothing reverse patch check could not classify that partially overridden patch as already applied. The bootstrap now applies each other pinned upstream patch independently, recognizes fully applied patches, and skips only the overlapping `0002` patch. The OAgin source preparer applies its remaining Android logging and signal-handler changes idempotently while retaining the private game-path implementation. A regression test runs this patcher twice and asserts identical resulting source.
