@@ -103,6 +103,11 @@ struct DependencyTable {
     std::uint32_t trailing_header_bytes{};
 };
 
+struct BlockVerification {
+    std::uint32_t verified_block_count{};
+    std::uint64_t verified_uncompressed_bytes{};
+};
+
 class PackageReader final {
 public:
     explicit PackageReader(std::filesystem::path path);
@@ -120,6 +125,7 @@ public:
     std::vector<ExportEntry> read_export_table(
         const std::vector<NameEntry>& names) const;
     DependencyTable read_dependency_table() const;
+    BlockVerification verify_all_blocks() const;
 
 private:
     struct FileState;
