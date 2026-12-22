@@ -2,6 +2,7 @@
 
 #include "outlast/ue3/object_graph.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -48,7 +49,7 @@ PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path)
 class PackageCatalog final {
 public:
     void add_package(PackageSnapshot package);
-    const PackageSnapshot* find_package(const std::string& package_id) const noexcept;
+    const PackageSnapshot* find_package(const std::string& package_id) const;
 
     // Resolves each import's outer chain against packages already registered.
     // Package-root imports resolve to PackageRoot; child imports resolve to a
