@@ -9,8 +9,9 @@ JOBS="${OAGIN_BUILD_JOBS:-2}"
 SOURCE_ROOT="$ROOT/.cache/rtcw/3drtcw"
 OUTPUT="$ROOT/.cache/rtcw/native-output/arm64-v8a"
 BUILD_DIR="$ROOT/.cache/rtcw/build/arm64-v8a"
-NATIVE_DIR="$ROOT/rtcw-runtime/src/main/jniLibs/arm64-v8a"
-MANIFEST="$ROOT/rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"
+NATIVE_DIR="$OUTPUT"
+MANIFEST="$OUTPUT/oagin-rtcw-runtime.json"
+BASE_MANIFEST="$ROOT/rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"
 EXPECTED_NDK="28.2.13676358"
 LIBRARIES=(libRTCWSL.so libRTCWGL.so libRTCWMain.so libRTCWCG.so libRTCWQG.so libRTCWUI.so)
 
@@ -36,10 +37,10 @@ echo "[RTCW] Prepare pinned single-player Android source and isolated SDL/JNI na
 bash "$ROOT/scripts/bootstrap_rtcw_android_dependencies.sh"
 
 mkdir -p "$OUTPUT"
-rm -f "$OUTPUT"/*.so
-mkdir -p "$(dirname "$NATIVE_DIR")"
-rm -rf "$NATIVE_DIR"
-mkdir -p "$NATIVE_DIR"
+rm -f "$OUTPUT"/*.so "$MANIFEST"
+cp "$BASE_MANIFEST" "$MANIFEST"
+# Remove any output from the earlier APK-bundled prototype. The AAR must remain host-only.
+rm -rf "$ROOT/rtcw-runtime/src/main/jniLibs"
 
 echo "[RTCW] Configure and build only RTCW ARM64 native targets with NDK $ACTUAL_NDK."
 cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \
@@ -54,39 +55,38 @@ cmake --build "$BUILD_DIR" --parallel "$JOBS"
 
 for library in "${LIBRARIES[@]}"; do
   [[ -s "$OUTPUT/$library" ]] || fail "RTCW CMake output is missing $library in $OUTPUT."
-  cp --preserve=mode,timestamps "$OUTPUT/$library" "$NATIVE_DIR/$library"
 done
 
-LIBCXX="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+LIBCXX="$OAGIN_NDK_CXX_RUNTIME"
 [[ -s "$LIBCXX" ]] || fail "Pinned NDK libc++_shared.so is missing: $LIBCXX"
-cp --preserve=mode,timestamps "$LIBCXX" "$NATIVE_DIR/libc++_shared.so"
+cp --preserve=mode,timestamps "$LIBCXX" "$OUTPUT/libc++_shared.so"
 
 echo "[RTCW] Verify exact ARM64 ELF inventory, DT_SONAME, DT_NEEDED closure, SHA-256 and 16 KB PT_LOAD alignment."
 python3 "$ROOT/tools/verify_rtcw_native.py" \
-  --directory "$NATIVE_DIR" \
+  --directory "$OUTPUT" \
   --manifest "$MANIFEST" \
   --ndk "$NDK" \
   --readelf "$OAGIN_NDK_READELF" \
   --generated-java "$ROOT/rtcw-runtime/build/generated/rtcw-sdl-java" \
   --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
 
-echo "[RTCW] Assemble only the runtime AAR to verify Java/resources/JNI packaging."
-echo "[RTCW] Run targeted RTCW PK3 validator unit tests."
-bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest
-bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:assembleRelease
+echo "[RTCW] Assemble only the host AAR; native libraries stay in the separately versioned Core."
+echo "[RTCW] Run targeted RTCW PK3 validator tests and compile the Android host."
+bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest :rtcw-runtime:assembleRelease
 AAR="$ROOT/rtcw-runtime/build/outputs/aar/rtcw-runtime-release.aar"
 [[ -s "$AAR" ]] || fail "RTCW runtime AAR was not produced."
-for library in "${LIBRARIES[@]}" libc++_shared.so; do
 unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
+if unzip -Z1 "$AAR" | grep -Eq '^jni/arm64-v8a/.*\.so; then
+  fail "RTCW host AAR must not embed native Engine Core libraries."
+fi
 TEMP_CLASSES="$ROOT/.cache/rtcw/aar-classes.jar"
 mkdir -p "$(dirname "$TEMP_CLASSES")"
 unzip -p "$AAR" classes.jar > "$TEMP_CLASSES"
-unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/sdl/SDLActivity.class" || fail "RTCW AAR is missing the relocated SDLActivity class."
-unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwSdlActivity.class" || fail "RTCW AAR is missing the OAgin SDL host Activity class."
-unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwLaunchActivity.class" || fail "RTCW AAR is missing the fail-closed launch gate class."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/sdl/SDLActivity.class" || fail "RTCW AAR is missing relocated SDLActivity."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwSdlActivity.class" || fail "RTCW AAR is missing the OAgin SDL host Activity."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwLaunchActivity.class" || fail "RTCW AAR is missing the fail-closed launch gate."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwCoreLoader.class" || fail "RTCW AAR is missing its app-private Core loader."
 rm -f "$TEMP_CLASSES"
-done
-unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
 
-echo "PASS: RTCW only — ARM64 native build, per-library verifier and isolated Android library packaging completed."
-echo "PENDING: physical-device launch, graphics, audio, touch/controller and lifecycle smoke tests."
+echo "PASS: RTCW only — native ARM64 payload verified; host AAR contains Java/resources only."
+echo "PENDING: Core archive publication and physical-device launch/graphics/audio/input/lifecycle smoke tests."
