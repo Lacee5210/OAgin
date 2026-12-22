@@ -112,8 +112,8 @@ public final class RtcwLaunchPlan {
     }
 
     private static boolean isSafeArchivePath(String name) {
-        if (name == null || name.isEmpty() || name.startsWith("/") || name.startsWith("\\\\")
-                || name.indexOf('\\\\') >= 0 || name.indexOf(':') >= 0 || name.indexOf('\\0') >= 0) return false;
+        if (name == null || name.isEmpty() || name.startsWith("/") || name.startsWith("\\")
+                || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0 || name.indexOf('\0') >= 0) return false;
         String normalized = name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
         if (normalized.isEmpty()) return false;
         for (String component : normalized.split("/", -1)) {
@@ -125,7 +125,6 @@ public final class RtcwLaunchPlan {
         }
         return true;
     }
-
     private static void requireInside(File child, File parent, String label) throws IOException {
         String parentPath = parent.getCanonicalPath();
         if (!child.getCanonicalPath().startsWith(parentPath + File.separator)) {
