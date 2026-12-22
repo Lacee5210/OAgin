@@ -1,0 +1,65 @@
+#pragma once
+
+#include "outlast/ue3/object_graph.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace outlast::ue3 {
+
+struct ObjectPathSegment {
+    std::string name;
+    std::int32_t name_number{};
+};
+
+struct PackageSnapshot {
+    std::string package_id;
+    PackageSummary summary;
+    std::vector<NameEntry> names;
+    std::vector<ImportEntry> imports;
+    std::vector<ExportEntry> exports;
+    DependencyTable dependencies;
+};
+
+enum class ImportResolutionStatus : std::uint8_t {
+    PackageRoot,
+    ResolvedExport,
+    MissingPackage,
+    MissingExport,
+    InvalidOuterChain,
+    UnsupportedOuterReference,
+    AmbiguousExport
+};
+
+struct ImportResolution {
+    std::uint32_t import_index{};
+    ImportResolutionStatus status{ImportResolutionStatus::InvalidOuterChain};
+    std::string target_package_id;
+    std::int32_t target_export_index{-1};
+    std::vector<ObjectPathSegment> object_path;
+};
+
+// Reads only package metadata/tables and builds the package-local graph.
+// Export serial payloads are not read by this factory.
+PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path);
+
+class PackageCatalog final {
+public:
+    void add_package(PackageSnapshot package);
+    const PackageSnapshot* find_package(const std::string& package_id) const noexcept;
+
+    // Resolves each import's outer chain against packages already registered.
+    // Package-root imports resolve to PackageRoot; child imports resolve to a
+    // target export only when the complete outer/name path is unique.
+    std::vector<ImportResolution> resolve_imports(
+        const std::string& source_package_id) const;
+
+    std::size_t size() const noexcept { return packages_.size(); }
+
+private:
+    std::vector<PackageSnapshot> packages_;
+};
+
+}  // namespace outlast::ue3
