@@ -185,6 +185,10 @@ class RtcwCorePackageTests(unittest.TestCase):
                 + tab + 'Com_DPrintf( "Use Analog: %s\\n", in_joystickUseAnalog->integer ? "Yes" : "No" );\n'
                 + tab + 'Com_DPrintf( "Is gamepad: %s\\n", gamepad ? "Yes" : "No" );\n'
                 + "}\n"
+                + "switch (event.type) {\n"
+                + tab + "case SDL_MOUSEBUTTONDOWN:\n"
+                + tab + tab + "break;\n"
+                + "}\n"
                 + "void IN_Frame( void )\n{\n"
                 + tab + "IN_ActivateMouse( cls.glconfig.isFullscreen );\n"
                 + tab + "IN_ProcessEvents( );\n}\n"
@@ -193,8 +197,10 @@ class RtcwCorePackageTests(unittest.TestCase):
             )
             input_file.write_text(content, encoding="utf-8")
             PREPARE.patch_android_gamepad_input(source_root)
+            PREPARE.patch_android_touch_input(source_root)
             first = input_file.read_text(encoding="utf-8")
             PREPARE.patch_android_gamepad_input(source_root)
+            PREPARE.patch_android_touch_input(source_root)
             second = input_file.read_text(encoding="utf-8")
 
             self.assertEqual(first, second)
@@ -213,6 +219,14 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertIn("SDL_StartTextInput( );", init)
             self.assertEqual(frame.count("SDL_StartTextInput( );"), 1)
             self.assertEqual(init.count("SDL_StartTextInput( );"), 1)
+            self.assertIn("SDL_FINGERDOWN", second)
+            self.assertIn("SDL_FINGERMOTION", second)
+            self.assertIn("SDL_FINGERUP", second)
+            self.assertIn("CL_TouchEvent(", second)
+            self.assertIn("cl_gamepadPresent = ( gamepad != NULL );", frame)
+            self.assertIn("CL_TouchFrame( );", frame)
+            self.assertIn('SDL_SetHint( SDL_HINT_TOUCH_MOUSE_EVENTS, "0" );', init)
+            self.assertIn("OAGIN_RTCW_ANDROID_TOUCH_INPUT", init)
 
     def test_native_vm_loader_adds_strict_core_sonames_without_upstream_patch(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
