@@ -122,7 +122,7 @@ def patch_native_module_names(source_root: Path) -> None:
     text = vm.read_text(encoding="utf-8")
     marker = "OAGIN_RTCW_NATIVE_MODULE_NAMES"
     if marker not in text:
-        pattern = re.compile(r"#ifdef __ANDROID__\\s*// Game code is native only.*?#endif", re.DOTALL)
+        pattern = re.compile(r"#ifdef __ANDROID__\s*// Game code is native only.*?#endif", re.DOTALL)
         matches = list(pattern.finditer(text))
         if len(matches) != 1:
             raise SystemExit(f"Expected one patched native VM loader block in {vm}, found {len(matches)}.")
@@ -232,7 +232,7 @@ def main() -> int:
     }
     report = ROOT / ".cache/rtcw/preparation.json"
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(json.dumps(provenance, indent=2) + "\\n", encoding="utf-8")
+    report.write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     print("PASS: pinned RTCW/iortcw/SDL2/GL4ES source prepared, private fs paths enforced, and SDL JNI namespace relocated.")
     return 0
 
