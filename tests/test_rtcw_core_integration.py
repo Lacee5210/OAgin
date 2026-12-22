@@ -153,10 +153,35 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
+    def test_native_vm_loader_adds_strict_core_sonames_without_upstream_patch(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_root = Path(temporary)
+            vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
+            vm.parent.mkdir(parents=True)
+            vm.write_text(
+                "void VM_Create(void) {\\n"
+                "\\tQ_strncpyz(vm->name, module, sizeof(vm->name));\\n"
+                "\\tdo {\\n\\t\\tbreak;\\n\\t} while (0);\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            PREPARE.patch_native_module_names(source_root)
+            first = vm.read_text(encoding="utf-8")
+            PREPARE.patch_native_module_names(source_root)
+            second = vm.read_text(encoding="utf-8")
+
+            self.assertEqual(first, second)
+            self.assertIn("OAGIN_RTCW_NATIVE_MODULE_NAMES", second)
+            for soname in ("libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so"):
+                self.assertIn(soname, second)
+            self.assertNotIn('"lib%s.so"', second)
+
     def test_bootstrap_calls_the_exact_pinned_source_guard(self) -> None:
         bootstrap = (ROOT / "scripts/bootstrap_rtcw_android_dependencies.sh").read_text(encoding="utf-8")
         self.assertIn("rtcw_dependencies_are_pinned() {", bootstrap)
         self.assertIn("if rtcw_dependencies_are_pinned; then", bootstrap)
+        self.assertIn("0002-android-main.patch", bootstrap)
+        self.assertIn("0003-native-game-modules.patch", bootstrap)
         self.assertNotIn("rtcW_dependencies_are_pinned", bootstrap)
 
     def test_manifest_validation_rejects_an_unpinned_dependency(self) -> None:
