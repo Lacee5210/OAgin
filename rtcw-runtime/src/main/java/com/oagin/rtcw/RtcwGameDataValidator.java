@@ -12,6 +12,9 @@ import java.util.zip.ZipFile;
 
 /** Read-only validation of the user's RTCW single-player PK3 set. No archive is extracted here. */
 public final class RtcwGameDataValidator {
+    private static final long MAX_ENTRY_BYTES = 2L * 1024L * 1024L * 1024L;
+    private static final long MAX_TOTAL_UNCOMPRESSED_BYTES = 4L * 1024L * 1024L * 1024L;
+
     public static final String[] REQUIRED_PACKAGES = {
             "pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3", "sp_pak3.pk3", "sp_pak4.pk3"
     };
@@ -31,15 +34,15 @@ public final class RtcwGameDataValidator {
             if (!isInside(archive, main) || !archive.isFile() || !archive.canRead() || archive.length() < 22) {
                 throw new IOException("Required RTCW single-player package is missing or unreadable: main/" + name);
             }
-            validatePk3(archive, "pak0.pk3".equals(name));
+            validatePk3(archive);
         }
         return main;
     }
 
-    public static void validatePk3(File archive, boolean requireCampaignMarker) throws IOException {
+    public static void validatePk3(File archive) throws IOException {
         Set<String> names = new HashSet<>();
         int files = 0;
-        boolean campaignMarker = false;
+        long totalUncompressedBytes = 0L;
         try (ZipFile zip = new ZipFile(archive)) {
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
@@ -53,21 +56,29 @@ public final class RtcwGameDataValidator {
                 }
                 if (!entry.isDirectory()) {
                     files++;
-                    if ("maps/assault.bsp".equalsIgnoreCase(name)) campaignMarker = true;
+                    long uncompressed = entry.getSize();
+                    long compressed = entry.getCompressedSize();
+                    if (uncompressed < 0L || compressed < 0L) {
+                        throw new IOException("RTCW PK3 contains an entry with unknown ZIP size metadata: " + shortName(name));
+                    }
+                    if (uncompressed > MAX_ENTRY_BYTES) {
+                        throw new IOException("RTCW PK3 contains an oversized file entry: " + shortName(name));
+                    }
+                    if (Long.MAX_VALUE - totalUncompressedBytes < uncompressed) {
+                        throw new IOException("RTCW PK3 uncompressed size metadata overflows.");
+                    }
+                    totalUncompressedBytes += uncompressed;
+                    if (totalUncompressedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        throw new IOException("RTCW PK3 exceeds the total uncompressed-size limit.");
+                    }
                 }
                 if (names.size() > 200000) throw new IOException("RTCW PK3 contains too many entries.");
-                long uncompressed = entry.getSize();
-                if (uncompressed > 8L * 1024L * 1024L * 1024L) {
-                    throw new IOException("RTCW PK3 contains an oversized file entry: " + shortName(name));
-                }
+                if (names.size() > 200000) throw new IOException("RTCW PK3 contains too many entries.");
             }
         } catch (ZipException error) {
             throw new IOException("RTCW package is not a valid PK3/ZIP archive: " + archive.getName(), error);
         }
         if (files == 0) throw new IOException("RTCW PK3 archive is empty: " + archive.getName());
-        if (requireCampaignMarker && !campaignMarker) {
-            throw new IOException("RTCW pak0.pk3 does not contain the expected maps/assault.bsp campaign marker.");
-        }
     }
 
     public static boolean isSafeEntryPath(String path) {
