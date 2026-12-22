@@ -57,23 +57,31 @@ apply_patch_file_idempotently() {
   local repository="$1"
   local patch_file="$2"
   local relative_path="$3"
+  local target="$repository/$relative_path"
 
-  # cl_touch.c is a new, untracked source file in upstream patch 0006.
-  # A previous interrupted runner attempt can leave a partial/stale copy in the
-  # persistent .cache tree. Accept the exact upstream blob; otherwise recreate
-  # only this untracked generated file from the pinned patch.
-  if [[ "$relative_path" == "SP/code/client/cl_touch.c" && -e "$repository/$relative_path" ]]; then
+  # cl_touch.c is a new, untracked source file from upstream 0006-touch.patch.
+  # A previous interrupted runner attempt can leave a stale or partial copy in
+  # the persistent .cache tree. Trust only the exact pinned Git blob.
+  if [[ "$relative_path" == "SP/code/client/cl_touch.c" && -e "$target" ]]; then
     if git -C "$repository" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1; then
       fail "Pinned iortcw unexpectedly tracks the 3DRTCW touch source: $relative_path"
     fi
+    if [[ -L "$target" || ! -f "$target" ]]; then
+      fail "Pinned RTCW touch source cache is not a regular file: $target"
+    fi
     local actual_blob
-    actual_blob="$(git -C "$repository" hash-object "$repository/$relative_path")"
-    if [[ "$actual_blob" == "fc4d70f" ]]; then
-      echo "already applied $(basename "$patch_file"):$relative_path (exact upstream blob)"
+    actual_blob="$(git -C "$repository" hash-object "$target")"
+    if [[ "$actual_blob" == fc4d70f* ]]; then
+      echo "already applied $(basename "$patch_file"):$relative_path (exact pinned blob)"
       return 0
     fi
-    echo "WARN: replacing stale untracked RTCW touch source left by an interrupted preparation."
-    rm -f -- "$repository/$relative_path"
+    if grep -Fq "Copyright (C) 2026 3DRTCW contributors" "$target" \
+        && grep -Fq "Touch controls (Android port)" "$target"; then
+      echo "WARN: replacing stale untracked RTCW touch source from an interrupted preparation."
+      rm -f -- "$target"
+    else
+      fail "Refusing to replace unrecognized untracked RTCW touch source: $target"
+    fi
   fi
 
   if git -C "$repository" apply --check --include="$relative_path" "$patch_file" 2>/dev/null; then
@@ -86,32 +94,6 @@ apply_patch_file_idempotently() {
   fi
 }
 
-# cl_touch.c is a new file from the pinned 3DRTCW patch, not part of the iortcw
-# commit. A previous interrupted bootstrap can leave an untracked stale copy.
-# Replace only that exact generated path, and only when its source identity is clear.
-apply_pinned_touch_source_idempotently() {
-  local repository="$1"
-  local patch_file="$2"
-  local relative_path="SP/code/client/cl_touch.c"
-  local target="$repository/$relative_path"
-
-  if git -C "$repository" apply --check --include="$relative_path" "$patch_file" 2>/dev/null; then
-    git -C "$repository" apply --include="$relative_path" "$patch_file"
-    echo "applied $(basename "$patch_file"):$relative_path"
-  elif git -C "$repository" apply -R --check --include="$relative_path" "$patch_file" 2>/dev/null; then
-    echo "already applied $(basename "$patch_file"):$relative_path"
-  elif [[ -f "$target" && ! -L "$target" ]] \
-      && ! git -C "$repository" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1 \
-      && grep -Fq "Copyright (C) 2026 3DRTCW contributors" "$target" \
-      && grep -Fq "Touch controls (Android port)" "$target"; then
-    rm -f -- "$target"
-    git -C "$repository" apply --include="$relative_path" "$patch_file" \
-      || fail "Could not restore the pinned 3DRTCW touch source at $target"
-    echo "replaced stale untracked 3DRTCW touch source with pinned $(basename "$patch_file") content"
-  else
-    fail "Pinned RTCW touch source conflicts with a tracked, linked or unrecognized file: $target"
-  fi
-}
 
 if rtcw_dependencies_are_pinned; then
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
@@ -136,9 +118,9 @@ if rtcw_dependencies_are_pinned; then
         # Preserve the upstream touch renderer, button declarations and full touch engine.
         # The SDL input hunks overlap OAgin's gamepad/keyboard modifications and are applied
         # separately by patch_android_touch_input().
-        apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" SP/code/client/cl_scrn.c
-        apply_pinned_touch_source_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
-        apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" SP/code/client/client.h
+        for relative_path in SP/code/client/cl_scrn.c SP/code/client/cl_touch.c SP/code/client/client.h; do
+          apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" "$relative_path"
+        done
         continue
         ;;
     esac
