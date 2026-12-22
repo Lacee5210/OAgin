@@ -59,6 +59,51 @@ void append_fstring(Bytes& bytes, const std::string& value) {
     bytes.push_back(0u);
 }
 
+void append_fname(Bytes& bytes, std::int32_t index, std::int32_t number = 0) {
+    append_i32(bytes, index);
+    append_i32(bytes, number);
+}
+
+Bytes build_tagged_property_payload() {
+    Bytes payload;
+
+    // Health: IntProperty, 4-byte opaque value.
+    append_fname(payload, 3);  // Health
+    append_fname(payload, 4);  // IntProperty
+    append_i32(payload, 4);    // DataSize
+    append_i32(payload, 0);    // ArrayIndex
+    append_i32(payload, 100);
+
+    // bAlive: BoolProperty value is stored in the tag header for UE3 >= 673.
+    append_fname(payload, 5);  // bAlive
+    append_fname(payload, 6);  // BoolProperty
+    append_i32(payload, 0);    // DataSize
+    append_i32(payload, 0);    // ArrayIndex
+    payload.push_back(1u);     // BoolValue
+
+    // Tint: StructProperty with a Vector struct name and opaque 12-byte data.
+    append_fname(payload, 7);  // Tint
+    append_fname(payload, 8);  // StructProperty
+    append_i32(payload, 12);   // DataSize
+    append_i32(payload, 0);    // ArrayIndex
+    append_fname(payload, 9);  // Vector
+    for (std::uint8_t value = 1u; value <= 12u; ++value) {
+        payload.push_back(value);
+    }
+
+    // Mode: ByteProperty with the optional enum FName.
+    append_fname(payload, 10); // Mode
+    append_fname(payload, 11); // ByteProperty
+    append_i32(payload, 1);    // DataSize
+    append_i32(payload, 0);    // ArrayIndex
+    append_fname(payload, 12); // EMode
+    payload.push_back(2u);
+
+    append_fname(payload, 0);  // None terminator
+    payload.insert(payload.end(), {'N', 'A', 'T', 'V'}); // Unparsed native tail.
+    return payload;
+}
+
 Bytes zlib_compress(const Bytes& input) {
     uLongf output_size = compressBound(static_cast<uLong>(input.size()));
     Bytes compressed(static_cast<std::size_t>(output_size));
@@ -197,11 +242,13 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
     return {std::move(file), std::move(virtual_payload)};
 }
 
-Fixture build_zlib_export_fixture(std::int32_t class_index = -1,
-                                     std::int32_t dependency_index = -1,
-                                     std::uint16_t file_version = 868u,
-                                     std::uint16_t licensee_version = 3u) {
-    const std::array<std::string, 3> names{"None", "Class", "Core"};
+Fixture build_zlib_export_fixture(
+    std::int32_t class_index = -1,
+    std::int32_t dependency_index = -1,
+    std::uint16_t file_version = 868u,
+    std::uint16_t licensee_version = 3u,
+    std::vector<std::string> names = {"None", "Class", "Core"},
+    Bytes serial_data = {'D', 'A', 'T', 'A'}) {
     Bytes name_table;
     for (const auto& name : names) {
         append_fstring(name_table, name);
@@ -225,7 +272,6 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1,
     constexpr std::uint32_t export_record_size = 68u;
     const std::uint32_t depends_offset = export_offset + export_record_size;
     const std::uint32_t serial_offset = depends_offset + 8u;
-    constexpr std::array<std::uint8_t, 4> serial_data{'D', 'A', 'T', 'A'};
 
     Bytes export_record;
     append_i32(export_record, class_index);
@@ -571,6 +617,113 @@ void test_outlast_860_2_export_and_dependency_tables() {
             "860/2 package-local object graph construction failed");
 }
 
+void test_ue3_tagged_property_headers_and_native_tail() {
+    const std::vector<std::string> names{
+        "None", "Class", "Core", "Health", "IntProperty", "bAlive",
+        "BoolProperty", "Tint", "StructProperty", "Vector", "Mode",
+        "ByteProperty", "EMode"};
+    const auto serial = build_tagged_property_payload();
+    const auto fixture = build_zlib_export_fixture(
+        -1, -1, 868u, 3u, names, serial);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto name_table = reader.read_name_table();
+    const auto exports = reader.read_export_table(name_table);
+    const auto block = reader.read_tagged_properties(exports.front(), name_table);
+
+    require(block.properties.size() == 4u,
+            "tagged-property parser returned the wrong property count");
+    require(block.properties[0].name == "Health" &&
+            block.properties[0].type == "IntProperty" &&
+            block.properties[0].data_size == 4 &&
+            block.properties[0].value_bytes == Bytes({100u, 0u, 0u, 0u}),
+            "IntProperty metadata/value bytes were not preserved");
+
+    require(block.properties[1].name == "bAlive" &&
+            block.properties[1].type == "BoolProperty" &&
+            block.properties[1].has_bool_value &&
+            block.properties[1].bool_value == 1u &&
+            block.properties[1].value_bytes.empty(),
+            "BoolProperty header value was not decoded");
+
+    require(block.properties[2].name == "Tint" &&
+            block.properties[2].type == "StructProperty" &&
+            block.properties[2].struct_name == "Vector" &&
+            block.properties[2].value_bytes ==
+                Bytes({1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u}),
+            "StructProperty metadata/value bytes were not preserved");
+
+    require(block.properties[3].name == "Mode" &&
+            block.properties[3].type == "ByteProperty" &&
+            block.properties[3].enum_name == "EMode" &&
+            block.properties[3].value_bytes == Bytes({2u}),
+            "ByteProperty enum metadata/value bytes were not preserved");
+
+    require(block.bytes_consumed + block.trailing_native_bytes.size() == serial.size(),
+            "tagged-property block byte accounting is not exact");
+    require(block.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
+            "tagged-property parser did not preserve the trailing native data");
+}
+
+void test_tagged_property_parser_rejects_malformed_serial_data() {
+    const std::vector<std::string> names{
+        "None", "Class", "Core", "Health", "IntProperty"};
+    const auto parse = [&](Bytes serial) {
+        const auto fixture = build_zlib_export_fixture(
+            -1, -1, 868u, 3u, names, std::move(serial));
+        TemporaryPackage file(fixture.file);
+        outlast::ue3::PackageReader reader(file.path());
+        const auto name_table = reader.read_name_table();
+        const auto exports = reader.read_export_table(name_table);
+        (void)reader.read_tagged_properties(exports.front(), name_table);
+    };
+
+    Bytes invalid_name;
+    append_fname(invalid_name, 99);
+    append_fname(invalid_name, 0);
+    append_i32(invalid_name, 0);
+    append_i32(invalid_name, 0);
+    invalid_name.push_back(0u);
+    append_fname(invalid_name, 0);
+
+    bool rejected_name = false;
+    try {
+        parse(invalid_name);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_name = true;
+    }
+    require(rejected_name, "tagged-property parser accepted an invalid property FName");
+
+    Bytes negative_size;
+    append_fname(negative_size, 3);
+    append_fname(negative_size, 4);
+    append_i32(negative_size, -1);
+    append_i32(negative_size, 0);
+    append_fname(negative_size, 0);
+
+    bool rejected_size = false;
+    try {
+        parse(negative_size);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_size = true;
+    }
+    require(rejected_size, "tagged-property parser accepted a negative DataSize");
+
+    Bytes missing_terminator;
+    append_fname(missing_terminator, 3);
+    append_fname(missing_terminator, 4);
+    append_i32(missing_terminator, 0);
+    append_i32(missing_terminator, 0);
+
+    bool rejected_terminator = false;
+    try {
+        parse(missing_terminator);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_terminator = true;
+    }
+    require(rejected_terminator, "tagged-property parser accepted a missing None terminator");
+}
+
 void test_package_object_graph_and_signed_package_indices() {
     const auto fixture = build_zlib_export_fixture();
     TemporaryPackage file(fixture.file);
@@ -757,6 +910,8 @@ int main() {
         test_lzo_full_multiblock_verification();
         test_ue3_export_records_and_serial_data();
         test_outlast_860_2_export_and_dependency_tables();
+        test_ue3_tagged_property_headers_and_native_tail();
+        test_tagged_property_parser_rejects_malformed_serial_data();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_object_graph_rejects_invalid_package_index();
