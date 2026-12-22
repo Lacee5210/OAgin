@@ -31,6 +31,7 @@ NDK_REQUIREMENTS = {
     "dhewm3-runtime": "28.2.13676358",
     "yamagi-runtime": "28.2.13676358",
     "quake4-runtime": "30.0.16248370",
+    "rtcw-runtime": "28.2.13676358",
 }
 
 # The additional uploaded sources below are not integrated Android runtimes.
@@ -43,8 +44,8 @@ CANDIDATES = [
     },
     {
         "name": "Return to Castle Wolfenstein / iortcw",
-        "state": "source-only",
-        "detail": "The iortcw source ZIP is retained, but no OAgin Android Activity/JNI/native Android port module or ARM64 ELF output is present.",
+        "state": "android-module-native-build-pending",
+        "detail": "A dedicated rtcw-runtime Android module, isolated SDL2 Java/JNI namespace, single-player data gate, pinned iortcw/SDL2/GL4ES bootstrap and RTCW-only ARM64 workflow are integrated on the RTCW feature branch. Native ELF verification and device launch remain pending.",
     },
     {
         "name": "The Dark Mod",
