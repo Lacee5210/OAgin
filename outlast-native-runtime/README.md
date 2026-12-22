@@ -49,6 +49,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   restored package. Its optional --verify-all-blocks mode forces decompression
   of every compressed block and reports verified block/byte totals without
   printing game payloads or asset names.
+- outlast_catalog_inspect, a host-only multi-package tool that builds a shared
+  read-only package catalog and reports only aggregate package/import counts
+  and cross-package resolution statuses. Its full JSON output is designed to
+  remain in the private runner cache; it does not print object paths or values.
 
 ## Real package validation status
 
@@ -68,15 +72,18 @@ on its private self-hosted runner and invokes outlast_ue3_inspect with
 
 The workflow checks each package's summary/table counts, full block decode,
 DependsMap byte accounting and package-local graph node counts. The second
-package's 1,996-byte DependsMap region matches 499 32-bit per-export
-count fields if every list is empty; this is a header-derived hypothesis. The
-private C++ workflow checks whether the real table confirms zero references
-and zero trailing bytes.
+package's 1,996-byte DependsMap region matches 499 32-bit per-export count
+fields if every list is empty; this is a header-derived hypothesis. The private
+C++ workflow checks whether the real table confirms zero references and zero
+trailing bytes. It then loads both snapshots into one package catalog and
+accounts for all 86 import entries by resolution status. Detailed import paths
+and the complete catalog JSON remain in the private runner cache.
 
-At the latest status check on 2026-12-22, the newest private validation
-run was still pending and GitHub had not assigned it a runner job. Therefore
-neither real package's LZO stream and tables have yet been validated by the
-public C++ implementation. Detailed output and all game data remain private.
+At the latest status check on 2026-12-22, private validation run 51003154554
+was still pending and GitHub had not assigned it a runner job. Therefore
+neither real package's LZO stream/tables nor their actual cross-package imports
+have been validated by the public C++ implementation. Detailed output and all
+game data remain private.
 
 ## Important limits
 
@@ -85,6 +92,7 @@ public C++ implementation. Detailed output and all game data remain private.
 - Package-catalog resolution is implemented for standard import-root and
   nested import paths, but it has not yet been validated against actual Outlast
   package imports; positive export-outer imports are reported as unsupported.
+  The real two-package catalog job is pending runner assignment.
 - Tagged-property framing is implemented for synthetic 868/3 and 860/2 fixtures,
   but actual private export serial payloads have not yet been validated and
   class-specific property values are not interpreted.
