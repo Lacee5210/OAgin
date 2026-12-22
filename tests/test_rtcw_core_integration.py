@@ -309,6 +309,14 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("Cvar_VariableString", source_patcher)
         self.assertIn("oagin_core_dir", source_patcher)
 
+    def test_rtcw_checkout_uses_shallow_oagin_history_only_for_rtcw(self) -> None:
+        workflow = (ROOT / ".github/workflows/android-arm64-per-engine.yml").read_text(encoding="utf-8")
+        self.assertIn("fetch-depth: ${{ matrix.id == 'rtcw' && 1 || 0 }}", workflow)
+        self.assertIn("lfs: false", workflow)
+        rtcw_build = (ROOT / "scripts/build_rtcw_android_arm64.sh").read_text(encoding="utf-8")
+        self.assertNotIn("git describe", rtcw_build)
+        self.assertNotIn("git log", rtcw_build)
+
     def test_runtime_manifest_is_not_bundled_in_the_host_module(self) -> None:
         gradle = (ROOT / "rtcw-runtime/build.gradle").read_text(encoding="utf-8")
         manifest = (ROOT / "rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json")
