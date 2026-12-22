@@ -123,7 +123,7 @@ def patch_android_runtime_hunks(source_root: Path) -> None:
     sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
     text = sys_main.read_text(encoding="utf-8")
 
-    if "#include <android/log.h>" not in text:
+    if "#\tinclude <android/log.h>" not in text:
         anchor = '#include "sys_local.h"\n'
         if text.count(anchor) != 1:
             raise SystemExit(f"RTCW Android system include anchor changed: {sys_main}")
@@ -132,7 +132,7 @@ def patch_android_runtime_hunks(source_root: Path) -> None:
             anchor + "#ifdef __ANDROID__\n#\tinclude <android/log.h>\n#\tinclude <unistd.h>\n#endif\n",
             1,
         )
-    elif "#include <unistd.h>" not in text:
+    elif "#\tinclude <unistd.h>" not in text:
         anchor = "#\tinclude <android/log.h>\n"
         if text.count(anchor) != 1:
             raise SystemExit(f"RTCW Android POSIX include anchor changed: {sys_main}")
@@ -171,8 +171,8 @@ def patch_android_runtime_hunks(source_root: Path) -> None:
     sys_main.write_text(text, encoding="utf-8")
     updated = sys_main.read_text(encoding="utf-8")
     required = (
-        "#include <android/log.h>",
-        "#include <unistd.h>",
+        "#\tinclude <android/log.h>",
+        "#\tinclude <unistd.h>",
         "__android_log_write( ANDROID_LOG_INFO, \"rtcw\", msg );",
         "#ifndef __ANDROID__",
         "OAGIN_RTCW_PRIVATE_PATHS",
