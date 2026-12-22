@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 package metadata parser and Android ARM64 static foundation build verified; not launchable
+**Status:** UE3 package metadata/tables parser and Android ARM64 static foundation build verified; real private Core.upk validation is still queued; not launchable
 
 ## Purpose and separation
 
@@ -12,7 +12,7 @@ Binaries/Linux/OLGame.x86_64. It remains unchanged.
 The new project targets a different contract: run the user's legally owned cooked
 Outlast game data without launching OLGame.exe, OLGame_R.exe or OLGame.x86_64.
 It therefore needs a UE3 compatibility runtime and an Outlast-specific game layer,
-not a wrapper around a game executable or an unrelated engine.
+not a wrapper around the original executable or an unrelated engine.
 
 The public implementation lives in outlast-native-runtime/. Private game files,
 Ghidra projects, decompiler results and per-file metadata stay in the private
@@ -29,8 +29,9 @@ The current C++ library implements:
 5. FString/FName name-table parsing.
 6. 28-byte import-table parsing and signed UObject package-reference validation.
 7. Variable-length UE3 868/3 FObjectExport parsing through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
-8. Bounded decompressed-block caching for repeated name/import/export reads.
-9. Host-side synthetic package tests, including malformed references and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
+9. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
+10. Host-side synthetic package tests, including malformed references and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -44,13 +45,34 @@ The supplied Core.upk metadata used to create the regression fixture is:
 | LZO block size | 131,072 |
 | LZO block count | 2 |
 | Compressed payload bytes | 59,074 |
+| Name / import / export entries | 821 / 18 / 1,530 |
 
-The metadata fixture reproduces these header values and block-size records, but uses
-placeholder compressed bytes. It proves map recognition only, not the contents
-or successful decoding of the private game data. A separate LZO test creates a
-synthetic package with the MIT decoder and verifies a complete round-trip read.
-The real private Core.upk is scheduled for a read-only validation run in the
-Reverse_enginering runner; its game-derived report is not public.
+The header/table metadata fixture reproduces these structural values but uses
+placeholder compressed bytes. It proves summary/chunk-map recognition only, not
+successful decoding of the private game's LZO stream. A separate synthetic LZO
+package test creates its own compressed data with the MIT decoder and verifies
+a complete round-trip read. Synthetic export/dependency fixtures also verify
+the version-868/3 record and per-export DependsMap layouts.
+
+## Real private Core.upk validation gate
+
+The private Reverse_enginering workflow
+.github/workflows/outlast-native-package-validation.yml restores the owner-supplied
+game files locally and builds the public outlast_ue3_inspect tool against the
+actual OLGame/CookedPCConsole/Core.upk. It keeps the detailed JSON output and
+all game-derived data in the private runner cache.
+
+At the latest status check on 2026-12-22, validation run 50991146909 was
+still pending, and GitHub returned no runner-assigned job for that run.
+Therefore the actual Core.upk LZO blocks, FName/import/export records and
+DependsMap have **not** yet been confirmed by the public C++ reader. The
+metadata-only fixture and synthetic LZO tests are not substitutes for this gate.
+
+The expected package metadata is version 868/licensee 3, compression flag 2,
+one chunk with two blocks, 821 names, 18 imports, 1,530 exports and 1,530
+per-export dependency entries. The workflow verifies these counts and the
+reader's successful completion. The full private report stays private; only
+non-sensitive counts and validation outcomes are written to the Actions summary.
 
 ## Third-party LZO license decision
 
@@ -69,16 +91,40 @@ or from Ghidra output are involved.
 - Build script: scripts/build_outlast_native_android_arm64.sh.
 - CI: .github/workflows/outlast-native-foundation.yml.
 - The produced output is two static archives (UE3 parser and LZO decoder). They are not a Core Release and are not registered in the existing all-engine build matrix.
-- Private validation of the real Core.upk remains a separate gate; no commercial data is used by this public workflow.
+- The build does not create an APK, Core archive or playable engine, and does not invoke another engine's build.
 
-A failure of this target cannot run or rebuild another engine. It does not invoke
-the Android Gradle project or produce an APK.
+A failure of this target cannot run or rebuild another engine. It does not
+invoke the Android Gradle project or produce an APK.
+
+## First-game-launch path
+
+The first actual Outlast launch is a separate acceptance milestone, not a
+consequence of successfully parsing Core.upk. Its dependency order is:
+
+1. Pass the real private Core.upk LZO/table validation gate above.
+2. Validate the same reader against at least one additional cooked Outlast
+   package, then resolve the measured import/export/dependency references into
+   a package graph.
+3. Implement bounded UE3 tagged-property and UObject/class deserialization,
+   with synthetic fixtures and private package validation.
+4. Load the first cooked map's world/level and essential objects, including
+   names, references, transforms and asset links.
+5. Implement a minimal visible renderer and input path sufficient to enter a
+   representative game scene; then add the required material, texture, mesh,
+   animation and streaming support.
+6. Add Outlast-specific player/camera, interaction, audio, game-state and
+   checkpoint behavior, then integrate the runtime with OAgin Core Host API v1.
+
+The first-launch target is a real interactive scene loaded from user-provided
+Outlast data, without launching or depending on any original game executable.
+A diagnostic CLI run, package-inspector success, static-library build or splash
+screen alone does not count as a game launch.
 
 ## Not yet implemented
 
-- Dependency-table parsing and import/export/package reference graph construction.
+- Full package-level object dependency graph resolution.
 - FObjectExport serial payload and UObject/property deserialization.
-- Package-level object graph, class metadata and reflection lifecycle.
+- Tagged properties, class metadata and reflection/object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.
 - UnrealScript bytecode decoding and a bounded VM.
