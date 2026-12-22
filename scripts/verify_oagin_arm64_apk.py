@@ -54,7 +54,6 @@ RTCW_CORE_ONLY_LIBRARIES = {
     "libRTCWCG.so",
     "libRTCWQG.so",
     "libRTCWUI.so",
-    "libc++_shared.so",
 }
 CORE_ONLY_NATIVE_ENGINES = {
     "DOOM 3 BFG (native bundle only)",
