@@ -79,8 +79,8 @@ private workflow invokes that mode before parsing package tables, so it must
 successfully decode both physical LZO blocks rather than infer success from
 table reads that may touch only the first block.
 
-At the latest status check on 2026-12-22, validation run 50999265779 was
-still pending, and GitHub returned no runner-assigned job for it. Therefore
+At the latest status check on 2026-12-22, the newest private validation
+run was still pending, and GitHub had not assigned it a runner job. Therefore
 the actual Core.upk and AdminBlock_Persistent.upk LZO blocks, FName/import/export
 records and DependsMap tables have **not** yet been confirmed by the public C++
 reader. The metadata-only fixture and synthetic LZO tests are not substitutes
