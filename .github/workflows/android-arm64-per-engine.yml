@@ -30,6 +30,16 @@ on:
     branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-build-engine-matrix'
+      - 'rtcw-runtime/**'
+      - 'scripts/build_rtcw_android_arm64.sh'
+      - 'scripts/bootstrap_rtcw_android_dependencies.sh'
+      - 'scripts/package_rtcw_core.py'
+      - 'scripts/package_rtcw_source_bundle.py'
+      - 'tools/prepare_rtcw_android.py'
+      - 'tools/verify_rtcw_native.py'
+      - 'tests/test_rtcw_core_integration.py'
+      - 'app/src/main/java/com/oagin/app/engine/rtcw/**'
+      - 'app/src/main/java/com/oagin/app/MainActivity.java'
 
 permissions:
   contents: write
