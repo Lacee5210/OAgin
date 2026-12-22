@@ -1,4 +1,5 @@
 #include "outlast/ue3/package_reader.hpp"
+#include "outlast/ue3/object_graph.hpp"
 
 #include <exception>
 #include <iostream>
@@ -23,6 +24,8 @@ int main(int argc, char** argv) {
         const auto imports = reader.read_import_table(names);
         const auto exports = reader.read_export_table(names);
         const auto dependencies = reader.read_dependency_table();
+        const auto object_graph = outlast::ue3::build_package_object_graph(
+            summary, imports, exports, dependencies);
         std::size_t dependency_references = 0u;
         for (const auto& entry : dependencies.entries) {
             dependency_references += entry.package_indices.size();
@@ -60,6 +63,9 @@ int main(int argc, char** argv) {
                   << "  \"dependencyTableBytes\": " << dependencies.bytes_consumed << ",\n"
                   << "  \"dependencyTrailingHeaderBytes\": "
                   << dependencies.trailing_header_bytes << ",\n"
+                  << "  \"objectGraphImportNodeCount\": " << object_graph.import_node_count << ",\n"
+                  << "  \"objectGraphExportNodeCount\": " << object_graph.export_node_count << ",\n"
+                  << "  \"objectGraphEdgeCount\": " << object_graph.edges.size() << ",\n"
                   << "  \"exportTableParsed\": true,\n"
                   << "  \"dependencyTableParsed\": true\n"
                   << "}\n";
