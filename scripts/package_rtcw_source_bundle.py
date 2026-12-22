@@ -88,8 +88,9 @@ def copy_tree(source: Path, destination: Path) -> None:
     shutil.copytree(
         source, destination, symlinks=False,
         ignore=shutil.ignore_patterns(
-            ".git", ".gradle", "build", "release", "__pycache__", "*.pyc",
-            "*.dll", "*.a", "*.so", "*.exe", "*.pk3", "*.pak", "*.obj", "*.o", "*.lib", "*.pdb",
+            ".git", ".gradle", "__pycache__", "*.pyc",
+            "*.dll", "*.a", "*.so", "*.dylib", "*.exe", "*.pk3", "*.pak",
+            "*.obj", "*.o", "*.lib", "*.pdb",
         ),
     )
     for path in destination.rglob("*"):
