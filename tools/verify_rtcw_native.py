@@ -71,6 +71,8 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--readelf", required=True)
     parser.add_argument("--ndk", type=Path, required=True)
+    parser.add_argument("--generated-java", type=Path, required=True)
+    parser.add_argument("--native-sdl-source", type=Path, required=True)
     args = parser.parse_args()
     directory = args.directory.resolve()
     manifest_path = args.manifest.resolve()
@@ -83,6 +85,24 @@ def main() -> int:
     match = re.search(r"^Pkg\.Revision\s*=\s*(.+)$", ndk_text, re.MULTILINE)
     if not match or match.group(1).strip() != "28.2.13676358":
         raise SystemExit("RTCW requires Android NDK 28.2.13676358.")
+
+    generated_java = args.generated_java.resolve()
+    native_sdl_source = args.native_sdl_source.resolve()
+    activity = generated_java / "com/oagin/rtcw/sdl/SDLActivity.java"
+    if not activity.is_file():
+        raise SystemExit("RTCW relocated SDLActivity.java is missing.")
+    java_sources = list((generated_java / "com/oagin/rtcw/sdl").rglob("*.java"))
+    native_sources = list(native_sdl_source.rglob("*.c")) + list(native_sdl_source.rglob("*.h"))
+    if not java_sources or not native_sources:
+        raise SystemExit("RTCW generated SDL Java or JNI source inventory is empty.")
+    stale_tokens = ("org.libsdl.app", "org/libsdl/app", "Java_org_libsdl_app", "org_libsdl_app")
+    for source in java_sources + native_sources:
+        try:
+            text = source.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if any(token in text for token in stale_tokens):
+            raise SystemExit(f"RTCW SDL source still contains the upstream JNI namespace: {source}")
 
     actual = sorted(path.name for path in directory.glob("*.so"))
     if actual != sorted(EXPECTED):
@@ -122,6 +142,9 @@ def main() -> int:
         "native16kAligned": True,
         "androidActivityImported": True,
         "androidSdlHostVerified": True,
+        "androidSdlJavaPackageVerified": "com.oagin.rtcw.sdl",
+        "androidSdlJavaSourceCount": len(java_sources),
+        "androidSdlNativeSourceCount": len(native_sources),
         "commercialGameDataBundled": False,
         "nativeDeviceSmokeTested": False,
         "nativeLibrariesExpected": list(EXPECTED),
