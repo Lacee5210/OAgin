@@ -390,11 +390,6 @@ def patch_android_gamepad_input(source_root: Path) -> None:
             "\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\n" + selection_line,
             1,
         )
-        text = text.replace(
-            selection_line,
-            "\\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\\n" + selection_line,
-            1,
-        )
 
     text_input_marker = "OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT"
     if text_input_marker not in text:
