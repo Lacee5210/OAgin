@@ -67,6 +67,11 @@ if rtcw_dependencies_are_pinned; then
         # The preparer inserts that full block when the upstream hunk is not present.
         continue
         ;;
+      0005-pick-game-controller.patch)
+        # Apply its Android game-controller selection and text-input hunks individually;
+        # OAgin's preparer handles partially-applied files without replaying the patch.
+        continue
+        ;;
     esac
     apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
   done
