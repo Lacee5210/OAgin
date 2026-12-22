@@ -87,7 +87,10 @@ def copy_tree(source: Path, destination: Path) -> None:
                 fail(f"RTCW source symlink has an unsupported target: {candidate}")
     shutil.copytree(
         source, destination, symlinks=False,
-        ignore=shutil.ignore_patterns(".git", ".gradle", "build", "release", "__pycache__", "*.pyc"),
+        ignore=shutil.ignore_patterns(
+            ".git", ".gradle", "build", "release", "__pycache__", "*.pyc",
+            "*.dll", "*.a", "*.so", "*.exe", "*.pk3", "*.pak", "*.obj", "*.o", "*.lib", "*.pdb",
+        ),
     )
     for path in destination.rglob("*"):
         if path.is_symlink():
@@ -163,15 +166,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix=".rtcw-source-stage-", dir=args.output_dir) as temporary:
         stage = Path(temporary) / "rtcw-source"
         upstream = stage / "upstream/3drtcw"
-        copy_tree(SOURCE_ROOT / "engine/iortcw", upstream / "engine/iortcw")
-        copy_tree(SOURCE_ROOT / "engine/SDL", upstream / "engine/SDL")
-        copy_tree(SOURCE_ROOT / "engine/gl4es", upstream / "engine/gl4es")
-        copy_tree(SOURCE_ROOT / "engine/patches", upstream / "engine/patches")
-        copy_tree(SOURCE_ROOT / "app/app/jni", upstream / "app/app/jni")
-        copy_tree(SOURCE_ROOT / "app/app/src/main/java", upstream / "app/app/src/main/java")
-        copy_tree(SOURCE_ROOT / "app/app/src/main/res", upstream / "app/app/src/main/res")
-        for name in ("scripts/setup.sh", "LICENSE", "NOTICE"):
-            copy_file(SOURCE_ROOT / name, upstream / name)
+        # Include the complete pinned reference project and all nested engine sources,
+        # while pruning VCS metadata, generated output and prebuilt binary dependencies.
+        copy_tree(SOURCE_ROOT, upstream)
 
         app_sources = stage / "oagin"
         for relative in (
@@ -201,6 +198,18 @@ def main() -> int:
 
         for name in REQUIRED_LICENSES:
             copy_file(licenses / name, stage / "licenses" / name)
+
+        forbidden_suffixes = {
+            ".dll", ".a", ".so", ".exe", ".pk3", ".pak", ".obj", ".o", ".lib", ".pdb"
+        }
+        forbidden_files = [
+            path.relative_to(stage).as_posix()
+            for path in stage.rglob("*")
+            if path.is_file() and path.suffix.lower() in forbidden_suffixes
+        ]
+        if forbidden_files:
+            fail("RTCW corresponding-source archive contains compiled binaries or game data: "
+                 + ", ".join(forbidden_files[:20]))
 
         provenance = {
             "schemaVersion": 1,
