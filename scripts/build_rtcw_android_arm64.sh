@@ -55,8 +55,8 @@ verify_native_output() {
 
 REUSE_NATIVE=0
 if [[ -s "$BUILD_DIR/CMakeCache.txt" ]] \
-    && grep -Fq "ANDROID_ABI:STRING=arm64-v8a" "$BUILD_DIR/CMakeCache.txt" \
-    && grep -Fq "ANDROID_PLATFORM:STRING=android-29" "$BUILD_DIR/CMakeCache.txt" \
+    && grep -Eq "^ANDROID_ABI:[A-Z]+=arm64-v8a$" "$BUILD_DIR/CMakeCache.txt" \
+    && grep -Eq "^ANDROID_PLATFORM:[A-Z]+=android-29$" "$BUILD_DIR/CMakeCache.txt" \
     && [[ "$(find "$OUTPUT" -maxdepth 1 -type f -name '*.so' | wc -l)" -eq 6 ]]; then
   COMPLETE=1
   for library in "${LIBRARIES[@]}"; do
