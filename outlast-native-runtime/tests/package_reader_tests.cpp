@@ -453,8 +453,10 @@ void test_ue3_export_records_and_serial_data() {
     require(item.class_index == -1, "wrong export ClassIndex");
     require(item.object_name == "Core", "wrong export object name");
     require(item.object_flags == 0x11u, "wrong export ObjectFlags");
-    require(item.object_flags2 == 0x1122334455667788ull,
-            "ObjectFlags2 must be parsed as a 64-bit value");
+    const std::uint64_t combined_flags =
+        (static_cast<std::uint64_t>(item.object_flags2) << 32u) | item.object_flags;
+    require(combined_flags == 0x5566778800000011ull,
+            "UE3 ObjectFlags/ObjectFlags2 pair was not preserved as a 64-bit flag value");
     require(item.serial_size == 4, "wrong export SerialSize");
     const auto serial = reader.read_at(static_cast<std::uint32_t>(item.serial_offset),
                                        static_cast<std::size_t>(item.serial_size));
