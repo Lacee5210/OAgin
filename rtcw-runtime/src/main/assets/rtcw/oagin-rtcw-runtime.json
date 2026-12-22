@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "runtime": "Return to Castle Wolfenstein Android single-player runtime",
+  "engineId": "rtcw",
+  "upstreamRepository": "https://github.com/Noneawe/3DsbsRTCW",
+  "upstreamCommit": "a96888bbd3c1ac42e7300d2526c4f71194371ed2",
+  "iortcwRepository": "https://github.com/iortcw/iortcw",
+  "iortcwCommit": "438e7d413b5f7277187c35b032eb0ef9093ae778",
+  "sdlRepository": "https://github.com/libsdl-org/SDL",
+  "sdlCommit": "0aef2c3612294b8ed4fb9626b8426f4c9c835c6d",
+  "gl4esRepository": "https://github.com/ptitSeb/gl4es",
+  "gl4esCommit": "a025615bc79ac43ec911dced8fe5b8eb45a0b72d",
+  "license": "GPL-3.0",
+  "minAndroidApi": 29,
+  "supportedGames": [
+    "rtcw-sp"
+  ],
+  "androidActivityImported": false,
+  "androidSdlHostVerified": false,
+  "commercialGameDataBundled": false,
+  "nativeBuildCompleted": false,
+  "nativeBuildAbi": "",
+  "nativeBuildNdkVersionRequired": "28.2.13676358",
+  "nativeBuildNdkVersion": "",
+  "native16kAligned": false,
+  "nativeDeviceSmokeTested": false,
+  "sdlSoname": "libRTCWSL.so",
+  "sdlLoadLibraryName": "RTCWSL",
+  "sdlJavaPackage": "com.oagin.rtcw.sdl",
+  "engineSonames": [
+    "libRTCWMain.so",
+    "libRTCWCG.so",
+    "libRTCWQG.so",
+    "libRTCWUI.so"
+  ],
+  "nativeLibrariesExpected": [
+    "libRTCWSL.so",
+    "libRTCWGL.so",
+    "libRTCWCG.so",
+    "libRTCWQG.so",
+    "libRTCWUI.so",
+    "libRTCWMain.so",
+    "libc++_shared.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "sourceRevision": "3drtcw:a96888bbd3c1ac42e7300d2526c4f71194371ed2"
+}
