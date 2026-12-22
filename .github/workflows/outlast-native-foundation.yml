@@ -130,5 +130,5 @@ jobs:
             echo "- Output: static outlast_ue3 parser/runtime foundation only."
             echo "- No APK, Engine Core archive, game data or other engine was built."
             echo "- LZO1X decoder source: MIT-licensed AxioDL/lzokay, pinned commit 3827d2139dae9c962fec388ba6bb64fc3d263169."
-            echo "- The native export/object/UnrealScript/gameplay/rendering systems remain incomplete; this is not a playable Core."
+            echo "- UE3 868/3 summary, names, imports and export metadata are parsed; object payloads, dependencies, UnrealScript, gameplay and rendering remain incomplete. This is not a playable Core."
           } >> "$GITHUB_STEP_SUMMARY"
