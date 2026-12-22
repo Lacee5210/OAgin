@@ -1022,3 +1022,5 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 
 
 - Retry 43 stopped before CMake because upstream Android patch 0002 overlaps OAgin's previously applied private game-path override. The new bootstrap applies every non-conflicting pinned patch individually (accepting already-applied patches by reverse-check), skips the overlapping upstream hunk, and the OAgin preparer now applies the remaining Android log and signal-handler hunks idempotently without restoring external-storage paths. Added a unit test that applies these Android hunks twice and checks byte-for-byte idempotency.
+
+- The first partial-patch retry revealed that the bootstrap guard function was defined as `rtcw_dependencies_are_pinned` but called with a different case, causing Bash to fall back to the upstream setup script. The call now matches exactly, and a regression test asserts the definition and invocation remain identical.
