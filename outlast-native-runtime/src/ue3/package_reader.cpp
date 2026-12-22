@@ -573,6 +573,26 @@ std::vector<std::uint8_t> PackageReader::read_at(
     return result;
 }
 
+BlockVerification PackageReader::verify_all_blocks() const {
+    BlockVerification result;
+    for (const auto& chunk : summary_.chunks) {
+        for (const auto& block : chunk.blocks) {
+            const auto decoded = read_block(chunk, block);
+            if (decoded.size() != block.uncompressed_size) {
+                throw PackageError("UE3 compressed block verification returned an unexpected length.");
+            }
+            if (result.verified_block_count == std::numeric_limits<std::uint32_t>::max() ||
+                result.verified_uncompressed_bytes >
+                    std::numeric_limits<std::uint64_t>::max() - decoded.size()) {
+                throw PackageError("UE3 compressed block verification counters overflow.");
+            }
+            ++result.verified_block_count;
+            result.verified_uncompressed_bytes += decoded.size();
+        }
+    }
+    return result;
+}
+
 std::vector<NameEntry> PackageReader::read_name_table() const {
     if (summary_.name_count == 0u) {
         return {};
