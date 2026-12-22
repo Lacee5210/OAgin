@@ -9,7 +9,7 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 ## Current implementation
 
 - Strict UE3 package signature, version and FPackageFileSummary parsing for the
-  measured Outlast UE3 868 / licensee 3 package dialect.
+  two measured Outlast dialects: UE3 868/licensee 3 and UE3 860/licensee 2.
 - Compressed-chunk metadata validation, including physical/virtual ranges,
   per-block sizes, overlap, truncation and aggregate compressed/decompressed sizes.
 - Logical package reads across the raw package summary and decompressed chunks.
@@ -17,9 +17,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   implementation; the GPL-licensed liblzo2 is deliberately not included.
 - FString/FName name-table parsing and the 28-byte UE3 import table, including
   signed package references and FName bounds validation.
-- Version-868/3 variable-length FObjectExport parsing, bounded by DependsOffset,
-  including serial-data ranges, object references, the split 64-bit object flags,
-  export flags, NetObjectCount, GUID and U3unk6C.
+- Version-gated variable-length FObjectExport parsing for the measured 868/3 and
+  860/2 dialects, bounded by DependsOffset, including serial-data ranges, object
+  references, split 64-bit object flags, export flags, NetObjectCount, GUID and
+  U3unk6C.
 - Per-export DependsMap arrays from DependsOffset to HeaderSize, with bounded
   counts, signed package-reference checks and consumed/trailing-byte accounting.
 - A package-local object-reference graph that resolves signed UE3 package indices
@@ -29,11 +30,11 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
-  boundaries, dependency arrays, multi-block LZO round-trip/cross-block reads and
-  package-local graph construction. Graph fixtures cover both positive export
-  and negative import indices across multiple exports, plus out-of-range and
-  INT32_MIN rejection. A metadata fixture matches the supplied Outlast Core.upk
-  chunk map without embedding any real compressed game bytes.
+  boundaries, dependency arrays, multi-block LZO round-trip/cross-block reads,
+  package-local graph construction and the Outlast 860/2 export/DependsMap
+  dialect. Graph fixtures cover positive export and negative import indices,
+  out-of-range references and INT32_MIN. The Core.upk metadata fixture contains
+  no real compressed game bytes.
 - outlast_ue3_inspect, a host-side summary/table inspector for a locally
   restored package. Its optional --verify-all-blocks mode forces decompression
   of every compressed block and reports verified block/byte totals without
@@ -46,20 +47,25 @@ recognizes the observed Core.upk summary/chunk map but does not prove that the
 private game's LZO stream can be decoded. Separate synthetic LZO tests prove
 only the decoder's round-trip behavior on generated data.
 
-The private Reverse_enginering workflow restores the owner-supplied Core.upk on
-its private self-hosted runner and invokes outlast_ue3_inspect with
---verify-all-blocks from this branch. The workflow requires both observed LZO
-blocks (219,916 uncompressed bytes total) to decode, then checks the exact
-summary/table counts and DependsMap accounting (1,530 entries, 6,120 bytes,
-zero references and zero trailing header bytes).
+The private Reverse_enginering workflow restores two owner-supplied packages
+on its private self-hosted runner and invokes outlast_ue3_inspect with
+--verify-all-blocks from this branch:
 
-At the latest status check on 2026-12-22, private run 50998285831 was
-pending without a runner-assigned job. GitHub returned an empty job list for
-that run. The actual private payload and tables are therefore not yet validated
-by this C++ implementation. The workflow now also verifies the package-local
-graph's 18 import nodes and 1,530 export nodes, and checks that its edge count
-is within the mathematically valid bound for the measured package. Detailed
-output and all game data remain private.
+- Core.upk: UE3 868/licensee 3, 821 names, 18 imports, 1,530 exports and two
+  LZO blocks (219,916 uncompressed bytes).
+- AdminBlock_Persistent.upk: UE3 860/licensee 2, 442 names, 68 imports,
+  499 exports and five LZO blocks (553,526 uncompressed bytes).
+
+The workflow checks each package's summary/table counts, full block decode,
+DependsMap byte accounting and package-local graph node counts. The second
+package's 1,996-byte DependsMap region is exactly 499 count fields, with no
+reference payload or trailing header bytes.
+
+At the latest status check on 2026-12-22, private run 50999265779 was
+pending without a runner-assigned job; GitHub returned an empty job list.
+Therefore neither real package's LZO stream and tables have yet been validated
+by the public C++ implementation. Detailed output and all game data remain
+private.
 
 ## Important limits
 
