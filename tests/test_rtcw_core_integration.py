@@ -294,6 +294,7 @@ class RtcwCorePackageTests(unittest.TestCase):
                 """void VM_Create(void) {
     Q_strncpyz(vm->name, module, sizeof(vm->name));
     do {
+        Q_strncpyz(vm->name, module, sizeof(vm->name));
         break;
     } while (0);
 }
@@ -310,6 +311,17 @@ class RtcwCorePackageTests(unittest.TestCase):
             for soname in ("libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so"):
                 self.assertIn(soname, second)
             self.assertNotIn('"lib%s.so"', second)
+            self.assertEqual(second.count("Q_strncpyz(vm->name, module, sizeof(vm->name));"), 2)
+            initial_assignment = second.index("Q_strncpyz(vm->name, module, sizeof(vm->name));")
+            android_loader = second.index("OAGIN_RTCW_NATIVE_MODULE_NAMES")
+            load_loop = second.index("do {")
+            second_assignment = second.index(
+                "Q_strncpyz(vm->name, module, sizeof(vm->name));",
+                initial_assignment + 1,
+            )
+            self.assertLess(initial_assignment, android_loader)
+            self.assertLess(android_loader, load_loop)
+            self.assertLess(load_loop, second_assignment)
 
     def test_bootstrap_calls_the_exact_pinned_source_guard(self) -> None:
         bootstrap = (ROOT / "scripts/bootstrap_rtcw_android_dependencies.sh").read_text(encoding="utf-8")
