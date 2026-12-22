@@ -41,6 +41,7 @@ public final class RtcwRuntimeStatus {
         if (!arm64) blockers.add("RTCW is built for arm64-v8a only.");
         checkActivity(RtcwRuntimeSpec.GAME_ACTIVITY, blockers);
         checkActivity(RtcwRuntimeSpec.SDL_ACTIVITY_CLASS, blockers);
+        checkActivity("com.oagin.rtcw.sdl.SDLActivity", blockers);
 
         JSONObject manifest = readManifest(context);
         if (manifest == null) {
@@ -62,8 +63,10 @@ public final class RtcwRuntimeStatus {
         if (!manifest.optBoolean("nativeBuildCompleted", false)) blockers.add("RTCW ARM64 native build is not attested.");
         if (!manifest.optBoolean("native16kAligned", false)) blockers.add("RTCW native libraries have not passed 16 KB ELF alignment.");
         if (!manifest.optBoolean("androidActivityImported", false)
-                || !manifest.optBoolean("androidSdlHostVerified", false)) {
+                || !manifest.optBoolean("androidSdlHostVerified", false)
+                || !"com.oagin.rtcw.sdl".equals(manifest.optString("androidSdlJavaPackageVerified", ""))) {
             blockers.add("RTCW Android SDL Activity/JNI integration has not been verified.");
+        }
         }
         if (manifest.optBoolean("commercialGameDataBundled", true)) {
             blockers.add("RTCW manifest must not claim commercial game data is bundled.");
