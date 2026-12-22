@@ -162,7 +162,7 @@ jobs:
           clean: ${{ matrix.id != 'doom3bfg' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
-        if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'
+        if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' && matrix.id != 'rtcw'
         shell: bash
         run: |
           set -euo pipefail
@@ -200,6 +200,16 @@ jobs:
               raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
           print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
           PY
+
+      - name: Confirm RTCW has no repository LFS prerequisites
+        if: matrix.id == 'rtcw'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "RTCW source is fetched by the pinned Core bootstrap; unrelated engine/source LFS archives are not materialized."
+          test -s scripts/bootstrap_rtcw_android_dependencies.sh
+          test -s scripts/package_rtcw_core.py
+          test -s scripts/package_rtcw_source_bundle.py
 
       - name: Inspect persistent self-hosted build host (do not delete SDK or caches)
         shell: bash
