@@ -1,3 +1,14 @@
+## 2026-12-22 — RTCW first-checkout private-storage bootstrap correction
+
+- Package workflow #1059 passed the clean-source regression gate: 563 tests, 2 skipped. The artifact selector validated all 13 immutable Core run IDs; the package job restored the same 13 Core payloads, verified the complete 14/14 ARM64/16 KB runtime matrix, and completed native SHA-256 attestation.
+- Gradle then failed in :rtcw-runtime:bootstrapRtcwAndroidSources. On a fresh .cache/rtcw/3drtcw checkout, upstream setup.sh applies the complete 0002-android-main.patch; its legacy SDL_AndroidGetExternalStoragePath() block remained in sys_main.c, despite OAgin's private-path guard.
+- Corrected tools/prepare_rtcw_android.py to identify and remove only the fully recognized upstream Android external-storage block, then place the OAgin private fs_basepath/fs_homepath guard after argv concatenation. The preparer fails closed if the API call is not inside the expected Android guard or the block does not match the reviewed upstream hunk.
+- Added regression coverage for removal/idempotence and for rejecting an unknown external-storage block. RtcwLaunchPlan continues to supply the canonical private paths and renderer/input defaults; no application launch behavior was relaxed.
+- No native engine source, native library, Core Release, run ID, NDK setting or other engine's build cache was changed. The package retry remains engine=package; it must reuse the 13 immutable Core artifacts and must not invoke a native motor build.
+- Pending: rerun the source tests, RTCW Android host bootstrap/JVM compile, combined APK assembly, DEX/native exclusion verification, 16 KB APK alignment and release publication. Physical-device RTCW first launch and gameplay remain a separate pending gate.
+
+---
+
 ## 2026-12-22 — RTCW launch-progress callback count correction
 
 - Package workflow [#1058](https://github.com/Lacee5210/OAgin/actions/runs/51072014258) passed checkout, source syntax checks, artifact selection and all 13 immutable Core run-ID validations. The clean-source suite ran 563 tests: 562 passed, 2 were skipped and one source-count assertion failed.

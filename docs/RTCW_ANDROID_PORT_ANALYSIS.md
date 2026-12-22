@@ -11,6 +11,14 @@ The artifact-run manifest pins `rtcw=51065013897`; the engine selector is `engin
 
 **Status (2026-12-22):** The RTCW ARM64 Engine Core, APK-owned Android host, app adapter and separate GPL corresponding-source package have passed the isolated OAgin Linux self-hosted build and were published successfully. Run [#51065013897](https://github.com/Lacee5210/OAgin/actions/runs/51065013897) completed the RTCW-only matrix job; the native NDK build, ELF/SONAME/dependency and 16 KB checks, 14 Python integration tests, 7 Android host JUnit tests, app Java compilation, AAR inspection, Core packaging and source packaging all passed. The Core Release is [oagin-engine-rtcw-51065013897](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51065013897). **Physical Android-device installation, first gameplay launch, graphics, audio, touch/controller input and lifecycle testing remain pending**, so RTCW is not yet marked device-verified or playable.
 
+## 2026-12-22 — First-checkout Android path correction
+
+The package-only run #1059 passed all 563 Python regression tests (2 skipped), restored all thirteen immutable Core artifacts, verified the full 14/14 ARM64 matrix and completed native SHA-256 attestation. Gradle then exposed a first-checkout-only bootstrap defect: when the persistent RTCW source checkout did not yet exist, the upstream setup.sh applied the complete 3DRTCW 0002-android-main.patch, including its legacy SDL_AndroidGetExternalStoragePath() directory creation and fs_basepath/fs_homepath defaults.
+
+tools/prepare_rtcw_android.py previously inserted the OAgin private-path guard after argument construction but left that legacy Android block in place. The source preparer now finds the exact #ifdef __ANDROID__ block enclosing that call, verifies the reviewed upstream hunk markers, removes that entire legacy block, and then installs the fail-closed OAgin guard immediately before Com_Init. Unknown or structurally changed blocks are rejected rather than broadly deleted.
+
+RtcwLaunchPlan already supplies canonical private fs_basepath and fs_homepath plus the fullscreen, renderer and joystick defaults as individual launch arguments. The Android engine therefore no longer needs to create an external-storage game directory. The patch remains idempotent on a persistent checkout and does not alter native Core libraries or any other engine.
+
 ## Pinned upstream inputs
 
 | Component | Repository | Commit |

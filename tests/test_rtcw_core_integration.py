@@ -198,6 +198,26 @@ class RtcwCorePackageTests(unittest.TestCase):
             preparer.index("patch_android_runtime_hunks(source_root)"),
         )
 
+    def test_unrecognized_android_external_storage_block_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_root = Path(temporary)
+            sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+            sys_main.parent.mkdir(parents=True)
+            original = (
+                "#ifdef __ANDROID__\n"
+                "\tconst char *path = SDL_AndroidGetExternalStoragePath( );\n"
+                "#endif\n"
+                "\tCON_Init( );\n"
+                "\tCom_Init( commandLine );\n"
+            )
+            sys_main.write_text(original, encoding="utf-8")
+
+            with self.assertRaises(SystemExit) as error:
+                PREPARE.patch_android_paths(source_root)
+
+            self.assertIn("does not match the reviewed 3DRTCW 0002 hunk", str(error.exception))
+            self.assertEqual(original, sys_main.read_text(encoding="utf-8"))
+
     def test_android_gamepad_patch_is_idempotent_and_keeps_chat_text_input(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source_root = Path(temporary)

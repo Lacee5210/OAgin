@@ -23,11 +23,20 @@ This is downstream of the already successful isolated RTCW Core build [#51065013
 - The combined APK verifier continues to reject all six RTCW-specific Core libraries and any `assets/rtcw/` content from the APK.
 - No native engine source, binary, NDK configuration or build script is changed by this correction.
 
+
+## #1059 result — exact Gradle bootstrap failure and correction
+
+Package run #1059 passed the clean-source suite (563 tests, 2 skipped), selected and validated all thirteen immutable engine run IDs, restored the thirteen Core packages, passed the full 14/14 ARM64 runtime matrix, and completed native SHA-256 attestation. GZDoom support assets and the verifier-only RTCW Core mirror also passed their checks.
+
+The only failure was Gradle task :rtcw-runtime:bootstrapRtcwAndroidSources. The packaging workspace had no existing RTCW source checkout, so bootstrap_rtcw_android_dependencies.sh took its first-setup fallback and called the pinned upstream setup.sh. That script applied the entire upstream 0002-android-main.patch, including the legacy Android SDL_AndroidGetExternalStoragePath() block that creates an external-storage main directory. The prior OAgin preparer inserted a private-path validation guard but did not replace that old block.
+
+The correction now removes only the complete, structurally recognized upstream Android block after validating its expected comments and fs_basepath/fs_homepath anchors. It then checks OAgin's private fs_basepath and fs_homepath arguments after argv construction and before Com_Init. An unknown or malformed block is rejected without changing the source. Renderer and joystick defaults are already passed by RtcwLaunchPlan; the Core loader and separate native Core packaging remain unchanged.
+
 ## Acceptance gates
 
-- **Pending:** clean-source Python regression suite on the corrected commit.
-- **Pending:** thirteen immutable Core restores and complete fourteen-runtime ARM64/16 KB/hash verification.
-- **Pending:** RTCW host JVM tests, app Java/Gradle compilation, combined APK assembly, DEX hierarchy and native-Core exclusion checks.
+- **Passed in #1059:** clean-source Python regression suite (563 tests, 2 skipped).
+- **Passed in #1059:** thirteen immutable Core restores, complete fourteen-runtime ARM64/16 KB matrix and native SHA-256 attestation.
+- **Pending after the private-path bootstrap correction:** RTCW host JVM tests, app Java/Gradle compilation, combined APK assembly, DEX hierarchy and native-Core exclusion checks.
 - **Pending:** release publication.
 - **Pending:** installation from Core Store and physical Android-device first launch/gameplay, graphics, audio, input and pause/resume validation.
 

@@ -89,10 +89,86 @@ def patch_cmake(source_root: Path) -> None:
         raise SystemExit("RTCW CMake namespace preflight failed: " + ", ".join(missing))
 
 
+def _strip_legacy_android_external_storage_block(text: str, sys_main: Path) -> str:
+    """Remove 3DRTCW 0002's external-storage bootstrap block from Android sys_main.c.
+
+    OAgin owns the staged game profile and save/config directory. RtcwLaunchPlan
+    supplies canonical fs_basepath/fs_homepath and renderer/input defaults as
+    argv entries; iortcw must not create or select an Android external-storage
+    directory before those validated arguments reach Com_Init.
+    """
+    token = "SDL_AndroidGetExternalStoragePath"
+    occurrences = text.count(token)
+    if occurrences == 0:
+        return text
+    if occurrences != 1:
+        raise SystemExit(
+            f"RTCW has an unexpected number of SDL external-storage calls in {sys_main}: {occurrences}"
+        )
+
+    lines = text.splitlines(keepends=True)
+    api_line = next(index for index, line in enumerate(lines) if token in line)
+    directive_stack: list[tuple[int, str, str]] = []
+    target_open: int | None = None
+    target_close: int | None = None
+
+    for index, line in enumerate(lines):
+        if index == api_line:
+            android_guards = [
+                entry for entry in directive_stack
+                if entry[1] == "ifdef" and entry[2] == "__ANDROID__"
+            ]
+            if not android_guards:
+                raise SystemExit(
+                    f"RTCW SDL external-storage call is not enclosed by the expected __ANDROID__ guard: {sys_main}"
+                )
+            target_open = android_guards[-1][0]
+
+        directive = re.match(r"^\s*#\s*(if|ifdef|ifndef|endif)\b(.*)$", line)
+        if not directive:
+            continue
+        kind = directive.group(1)
+        if kind == "endif":
+            if not directive_stack:
+                raise SystemExit(f"RTCW preprocessor guard structure is malformed in {sys_main}")
+            opener = directive_stack.pop()
+            if target_open is not None and opener[0] == target_open:
+                target_close = index
+                break
+        else:
+            directive_stack.append((index, kind, directive.group(2).strip()))
+
+    if target_open is None or target_close is None:
+        raise SystemExit(
+            f"Could not isolate the complete RTCW Android external-storage guard in {sys_main}"
+        )
+
+    legacy_block = "".join(lines[target_open:target_close + 1])
+    required_legacy_markers = (
+        "Game files live in Android/data/",
+        "SDL_AndroidGetExternalStoragePath",
+        "+set fs_basepath",
+        "+set fs_homepath",
+    )
+    missing = [marker for marker in required_legacy_markers if marker not in legacy_block]
+    if missing:
+        raise SystemExit(
+            "RTCW external-storage code does not match the reviewed 3DRTCW 0002 hunk: "
+            + ", ".join(missing)
+        )
+
+    # The entire old block is deliberately removed. OAgin passes all required
+    # filesystem and display/input defaults in validated argv; retaining any
+    # part of the old block would reintroduce a second, externally-owned path.
+    return "".join(lines[:target_open] + lines[target_close + 1:])
+
+
 def patch_android_paths(source_root: Path) -> None:
     """Require the validated OAgin private base/home paths before iortcw initializes."""
     sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
-    text = sys_main.read_text(encoding="utf-8")
+    text = _strip_legacy_android_external_storage_block(
+        sys_main.read_text(encoding="utf-8"), sys_main
+    )
     marker = "OAGIN_RTCW_PRIVATE_PATHS"
     if marker not in text:
         anchor = "\tCON_Init( );\n\tCom_Init( commandLine );"
@@ -112,8 +188,8 @@ def patch_android_paths(source_root: Path) -> None:
             "#endif\n" + anchor
         )
         text = text.replace(anchor, replacement, 1)
-        sys_main.write_text(text, encoding="utf-8")
 
+    sys_main.write_text(text, encoding="utf-8")
     updated = sys_main.read_text(encoding="utf-8")
     required = (
         marker,
@@ -128,8 +204,6 @@ def patch_android_paths(source_root: Path) -> None:
         )
     if "SDL_AndroidGetExternalStoragePath" in updated:
         raise SystemExit("RTCW private-path launch guard left an SDL external-storage dependency in sys_main.c.")
-
-
 
 
 def patch_android_runtime_hunks(source_root: Path) -> None:
