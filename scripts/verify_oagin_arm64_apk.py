@@ -47,6 +47,20 @@ YAMAGI_CORE_ONLY_LIBRARIES = {
     "libref_gles3.so",
     "libgame.so",
 }
+RTCW_CORE_ONLY_LIBRARIES = {
+    "libRTCWSL.so",
+    "libRTCWGL.so",
+    "libRTCWMain.so",
+    "libRTCWCG.so",
+    "libRTCWQG.so",
+    "libRTCWUI.so",
+    "libc++_shared.so",
+}
+CORE_ONLY_NATIVE_ENGINES = {
+    "DOOM 3 BFG (native bundle only)",
+    "Yamagi Quake II",
+    "Return to Castle Wolfenstein",
+}
 
 LIBRARY_DIRS = {
     "GZDoom": "gzdoom-runtime/src/main/jniLibs/arm64-v8a",
@@ -64,6 +78,10 @@ LIBRARY_DIRS = {
     "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
     "Return to Castle Wolfenstein": "rtcw-runtime/src/main/jniLibs/arm64-v8a",
 }
+
+# The RTCW payload is built into its isolated cache and never copied into the APK host.
+NATIVE_LIBRARY_DIRS = dict(LIBRARY_DIRS)
+NATIVE_LIBRARY_DIRS["Return to Castle Wolfenstein"] = ".cache/rtcw/native-output/arm64-v8a"
 
 
 def fail(message: str) -> None:
@@ -351,7 +369,7 @@ def main() -> int:
             if not isinstance(name, str) or not re.fullmatch(r"lib[A-Za-z0-9_+.-]+\.so", name):
                 fail(f"{engine} manifest contains an invalid native filename: {name!r}")
             digest_value = hashes.get(name, "") if isinstance(hashes, dict) else ""
-            source_library = ROOT / LIBRARY_DIRS[engine] / name
+            source_library = ROOT / NATIVE_LIBRARY_DIRS[engine] / name
             if not source_library.is_file():
                 fail(f"{engine} source native library is missing: {name}")
             source_digest = digest(source_library.read_bytes())
@@ -362,7 +380,7 @@ def main() -> int:
             # BFG's checked native files are the separately downloadable Core payload.
             # Verify their provenance in the build workspace, but never add them to
             # the base APK's expected native-library inventory.
-            if engine not in ("DOOM 3 BFG (native bundle only)", "Yamagi Quake II"):
+            if engine not in CORE_ONLY_NATIVE_ENGINES:
                 previous = expected_files.get(name)
                 if previous and previous != source_digest:
                     fail(f"Two runtimes declare different contents for the same native SONAME: {name}")
@@ -473,6 +491,19 @@ def main() -> int:
                 "Yamagi native libraries and provenance manifest must be supplied by the Engine Core, not the APK: "
                 + ", ".join(forbidden_yamagi_payload[:20])
             )
+
+        forbidden_rtcw_native = {
+            "lib/arm64-v8a/" + library for library in RTCW_CORE_ONLY_LIBRARIES
+        }
+        forbidden_rtcw_payload = sorted(
+            name for name in names
+            if name in forbidden_rtcw_native or name.startswith("assets/rtcw/")
+        )
+        if forbidden_rtcw_payload:
+            fail(
+                "RTCW native libraries and provenance manifest must be supplied by the Engine Core, not the APK: "
+                + ", ".join(forbidden_rtcw_payload[:20])
+            )
         dex_files = sorted(name for name in names if re.fullmatch(r"classes(?:\d+)?\.dex", name))
         if not dex_files:
             fail("APK contains no DEX bytecode; Android runtime Activities cannot be loaded.")
@@ -524,6 +555,7 @@ def main() -> int:
     print("PASS: Quake 4 redistributable overlay assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: DOOM 3 BFG engine libraries and provenance assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: Yamagi Quake II's four native libraries are excluded from the APK and supplied by its installed Core.")
+    print("PASS: RTCW native libraries and provenance assets are excluded from the APK and supplied by its installed Core.")
     print("PASS: native library names and attested checksums match the runtime manifests.")
     print("PASS: no non-ARM64 .so payloads or undeclared native files were packaged.")
     return 0
