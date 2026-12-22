@@ -404,6 +404,11 @@ void test_lzo_package_summary_and_tables() {
     require(reader.summary().compression_flags == 2u, "wrong LZO compression flags");
     const auto decoded = reader.read_at(129u, fixture.virtual_payload.size());
     require(decoded == fixture.virtual_payload, "native LZO read returned different bytes");
+    const auto verification = reader.verify_all_blocks();
+    require(verification.verified_block_count == 1u,
+            "full LZO verification did not visit the package block");
+    require(verification.verified_uncompressed_bytes == fixture.virtual_payload.size(),
+            "full LZO verification byte count differs from the fixture");
 
     const auto names = reader.read_name_table();
     const auto imports = reader.read_import_table(names);
@@ -432,11 +437,12 @@ void test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data() {
 
     bool lzo_reported = false;
     try {
-        (void)reader.read_at(129u, 1u);
+        (void)reader.verify_all_blocks();
     } catch (const outlast::ue3::PackageError& error) {
         lzo_reported = std::string(error.what()).find("LZO1X") != std::string::npos;
     }
-    require(lzo_reported, "native reader did not fail clearly for unsupported LZO1X");
+    require(lzo_reported,
+            "full-block verification did not attempt to decode the placeholder LZO payload");
 }
 
 
