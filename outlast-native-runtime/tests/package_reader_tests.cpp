@@ -195,7 +195,7 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
         name_offset + static_cast<std::uint32_t>(name_table.size());
     const std::uint32_t export_offset =
         import_offset + static_cast<std::uint32_t>(imports.size());
-    constexpr std::uint32_t export_record_size = 72u;
+    constexpr std::uint32_t export_record_size = 68u;
     const std::uint32_t depends_offset = export_offset + export_record_size;
     const std::uint32_t serial_offset = depends_offset + 4u;
     constexpr std::array<std::uint8_t, 4> serial_data{'D', 'A', 'T', 'A'};
@@ -208,7 +208,7 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
     append_i32(export_record, 0);   // ObjectName FName number
     append_i32(export_record, 0);   // Archetype
     append_u32(export_record, 0x11u); // ObjectFlags
-    append_u64(export_record, 0x1122334455667788ull); // ObjectFlags2 (64-bit)
+    append_u32(export_record, 0x55667788u); // ObjectFlags2 (upper DWORD of 64-bit flags)
     append_i32(export_record, static_cast<std::int32_t>(serial_data.size()));
     append_i32(export_record, static_cast<std::int32_t>(serial_offset));
     append_u32(export_record, 1u);  // ExportFlags
