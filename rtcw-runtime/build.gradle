@@ -50,4 +50,5 @@ android {
 
 dependencies {
     implementation project(':oagin-touchcontrols')
+    testImplementation 'junit:junit:4.13.2'
 }
