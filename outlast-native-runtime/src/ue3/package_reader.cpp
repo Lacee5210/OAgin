@@ -191,7 +191,7 @@ private:
     std::size_t offset_{};
 };
 
-std::uint32_t virtual_size(const PackageSummary& summary) {
+std::uint64_t virtual_size(const PackageSummary& summary) {
     std::uint64_t result = 0u;
     for (const auto& chunk : summary.chunks) {
         result = std::max(result,
@@ -201,7 +201,7 @@ std::uint32_t virtual_size(const PackageSummary& summary) {
     if (result > kMaxVirtualSize) {
         throw PackageError("UE3 virtual package exceeds the configured size limit.");
     }
-    return static_cast<std::uint32_t>(result);
+    return result;
 }
 
 void validate_object_reference(std::int32_t value, std::uint32_t import_count,
