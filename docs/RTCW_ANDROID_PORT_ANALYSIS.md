@@ -93,3 +93,7 @@ The corresponding-source asset includes the complete pinned 3DRTCW reference pro
 ## Partial upstream Android patch reconciliation
 
 The retry after the native-array correction stopped in source bootstrap, before CMake, because upstream `0002-android-main.patch` includes the Android external-storage block that OAgin deliberately replaces with private, validated game paths. Git's all-or-nothing reverse patch check could not classify that partially overridden patch as already applied. The bootstrap now applies each other pinned upstream patch independently, recognizes fully applied patches, and skips only the overlapping `0002` patch. The OAgin source preparer applies its remaining Android logging and signal-handler changes idempotently while retaining the private game-path implementation. A regression test runs this patcher twice and asserts identical resulting source.
+
+## Android controller and soft-keyboard patch (2026-12-22)
+
+The pinned 3DRTCW patch `0005-pick-game-controller.patch` is not discarded. It addresses Android devices that enumerate virtual uinput/accelerometer joystick devices before physical controllers, and changes SDL text input so the soft keyboard appears only while the console or chat catcher is active. The OAgin preparer reproduces these changes hunk-by-hunk with stable markers and idempotent recognition; a unit test applies the preparation twice and asserts identical source. The upstream patch is skipped by the generic patch loop only because its hunks are now applied by this explicit, testable preparer.
