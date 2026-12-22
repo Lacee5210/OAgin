@@ -158,7 +158,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: false
-          fetch-depth: 0
+          # RTCW uses pinned external source commits and does not require OAgin history.
+          # Retain full history for every other engine.
+          fetch-depth: ${{ matrix.id == 'rtcw' && 1 || 0 }}
           clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
