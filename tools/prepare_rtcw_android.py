@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Prepare the pinned 3DRTCW/iortcw Android single-player source for OAgin."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RTCW_COMMIT = "a96888bbd3c1ac42e7300d2526c4f71194371ed2"
+IORTCW_COMMIT = "438e7d413b5f7277187c35b032eb0ef9093ae778"
+SDL_COMMIT = "0aef2c3612294b8ed4fb9626b8426f4c9c835c6d"
+GL4ES_COMMIT = "a025615bc79ac43ec911dced8fe5b8eb45a0b72d"
+MARKER = "OAGIN_RTCW_TARGET_NAMES"
+
+
+def run(*args: str, cwd: Path | None = None) -> str:
+    result = subprocess.run(args, cwd=cwd, check=True, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    return result.stdout.strip()
+
+
+def replace_once(path: Path, old: str, new: str, marker: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if marker in text:
+        return
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"Expected exactly one {marker} anchor in {path}, found {count}.")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def patch_cmake(source_root: Path) -> None:
+    cmake = source_root / "app/app/jni/CMakeLists.txt"
+    text = cmake.read_text(encoding="utf-8")
+    if MARKER not in text:
+        old = 'add_subdirectory(${ROOT}/engine/gl4es ${CMAKE_BINARY_DIR}/gl4es)\n\n'
+        new = (
+            'add_subdirectory(${ROOT}/engine/gl4es ${CMAKE_BINARY_DIR}/gl4es)\n'
+            '# OAGIN_RTCW_TARGET_NAMES\n'
+            'set(APK_LIBDIR "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")\n'
+            'if(NOT APK_LIBDIR)\n'
+            '  set(APK_LIBDIR "${CMAKE_BINARY_DIR}/oagin-native-libs")\n'
+            '  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${APK_LIBDIR}")\n'
+            'endif()\n'
+            'set_target_properties(SDL2 PROPERTIES OUTPUT_NAME RTCWSL PREFIX "lib" SUFFIX ".so" LIBRARY_OUTPUT_DIRECTORY "${APK_LIBDIR}")\n'
+            'set_target_properties(GL PROPERTIES OUTPUT_NAME RTCWGL PREFIX "lib" SUFFIX ".so" VERSION "" SOVERSION "" LIBRARY_OUTPUT_DIRECTORY "${APK_LIBDIR}")\n\n'
+        )
+        if text.count(old) != 1:
+            raise SystemExit(f"RTCW CMake GL4ES anchor changed: {cmake}")
+        text = text.replace(old, new, 1)
+
+        old = 'target_compile_definitions(main PRIVATE\n'
+        new = (
+            'set_target_properties(main PROPERTIES OUTPUT_NAME RTCWMain PREFIX "lib" SUFFIX ".so" LIBRARY_OUTPUT_DIRECTORY "${APK_LIBDIR}")\n'
+            'target_compile_definitions(main PRIVATE\n'
+        )
+        if text.count(old) != 1:
+            raise SystemExit(f"RTCW main target anchor changed: {cmake}")
+        text = text.replace(old, new, 1)
+
+        old = '    add_library(${name} SHARED ${SRC} ${RT}/qcommon/q_math.c ${RT}/qcommon/q_shared.c)\n'
+        new = (
+            old +
+            '    if("${name}" STREQUAL "cgame")\n'
+            '        set(_oagin_module_name RTCWCG)\n'
+            '    elseif("${name}" STREQUAL "qagame")\n'
+            '        set(_oagin_module_name RTCWQG)\n'
+            '    elseif("${name}" STREQUAL "ui")\n'
+            '        set(_oagin_module_name RTCWUI)\n'
+            '    else()\n'
+            '        message(FATAL_ERROR "Unexpected RTCW native game module: ${name}")\n'
+            '    endif()\n'
+            '    set_target_properties(${name} PROPERTIES OUTPUT_NAME "${_oagin_module_name}" PREFIX "lib" SUFFIX ".so" LIBRARY_OUTPUT_DIRECTORY "${APK_LIBDIR}")\n'
+        )
+        if text.count(old) != 1:
+            raise SystemExit(f"RTCW game-module target anchor changed: {cmake}")
+        text = text.replace(old, new, 1)
+        cmake.write_text(text, encoding="utf-8")
+
+    check = cmake.read_text(encoding="utf-8")
+    required = ("OUTPUT_NAME RTCWSL", "OUTPUT_NAME RTCWGL", "OUTPUT_NAME RTCWMain",
+                "RTCWCG", "RTCWQG", "RTCWUI", "LIBRARY_OUTPUT_DIRECTORY")
+    missing = [value for value in required if value not in check]
+    if missing:
+        raise SystemExit("RTCW CMake namespace preflight failed: " + ", ".join(missing))
+
+
+def patch_android_paths(source_root: Path) -> None:
+    sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
+    text = sys_main.read_text(encoding="utf-8")
+    marker = "OAGIN_RTCW_PRIVATE_PATHS"
+    if marker not in text:
+        anchor = "// Game files live in Android/data/"
+        pos = text.find(anchor)
+        if pos < 0:
+            raise SystemExit(f"RTCW Android external-path block was not found: {sys_main}")
+        start = text.rfind("#ifdef __ANDROID__", 0, pos)
+        end = text.find("#endif", pos)
+        if start < 0 or end < 0:
+            raise SystemExit("Could not isolate the RTCW Android external-path block safely.")
+        end += len("#endif")
+        replacement = (
+            "#ifdef __ANDROID__\n"
+            "\t/* OAGIN_RTCW_PRIVATE_PATHS: fs_basepath/fs_homepath arrive as validated argv. */\n"
+            "\tQ_strcat( commandLine, sizeof( commandLine ),\n"
+            "\t\t\"+set r_fullscreen 1 +set r_mode -2 +set s_useOpenAL 0 +set in_joystick 1 \" );\n"
+            "#endif"
+        )
+        text = text[:start] + replacement + text[end:]
+        sys_main.write_text(text, encoding="utf-8")
+    updated = sys_main.read_text(encoding="utf-8")
+    if "SDL_AndroidGetExternalStoragePath" in updated or marker not in updated:
+        raise SystemExit("RTCW private-path patch left an external-storage dependency in sys_main.c.")
+
+
+def patch_native_module_names(source_root: Path) -> None:
+    vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
+    text = vm.read_text(encoding="utf-8")
+    marker = "OAGIN_RTCW_NATIVE_MODULE_NAMES"
+    if marker not in text:
+        pattern = re.compile(r"#ifdef __ANDROID__\\s*// Game code is native only.*?#endif", re.DOTALL)
+        matches = list(pattern.finditer(text))
+        if len(matches) != 1:
+            raise SystemExit(f"Expected one patched native VM loader block in {vm}, found {len(matches)}.")
+        replacement = (
+            "#ifdef __ANDROID__\n"
+            "\t/* OAGIN_RTCW_NATIVE_MODULE_NAMES: no generic libcgame/libqagame/libui SONAMEs. */\n"
+            "\tif( interpret == VMI_NATIVE )\n"
+            "\t{\n"
+            "\t\tif( !Q_stricmp( module, \\"cgame\\" ) )\n"
+            "\t\t\tQ_strncpyz( filename, \\"libRTCWCG.so\\", sizeof( filename ) );\n"
+            "\t\telse if( !Q_stricmp( module, \\"qagame\\" ) )\n"
+            "\t\t\tQ_strncpyz( filename, \\"libRTCWQG.so\\", sizeof( filename ) );\n"
+            "\t\telse if( !Q_stricmp( module, \\"ui\\" ) )\n"
+            "\t\t\tQ_strncpyz( filename, \\"libRTCWUI.so\\", sizeof( filename ) );\n"
+            "\t\telse\n"
+            "\t\t\tCom_Error( ERR_FATAL, \\"VM_Create: unknown Android module %s\\", module );\n"
+            "\t\tvm->dllHandle = Sys_LoadGameDll( filename, &vm->entryPoint, VM_DllSyscall );\n"
+            "\t\tif( !vm->dllHandle )\n"
+            "\t\t\tCom_Error( ERR_FATAL, \\"VM_Create: cannot load %s\\", filename );\n"
+            "\t\tvm->systemCall = systemCalls;\n"
+            "\t\treturn vm;\n"
+            "\t}\n"
+            "#endif"
+        )
+        text = text[:matches[0].start()] + replacement + text[matches[0].end():]
+        vm.write_text(text, encoding="utf-8")
+    updated = vm.read_text(encoding="utf-8")
+    for required in ("libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so", marker):
+        if required not in updated:
+            raise SystemExit(f"RTCW VM SONAME mapping is incomplete: {required}")
+    for forbidden in ('"lib%s.so"', '"libcgame.so"', '"libqagame.so"', '"libui.so"'):
+        if forbidden in updated:
+            raise SystemExit(f"Generic RTCW Android VM module name remains: {forbidden}")
+
+
+def copy_tree(source: Path, destination: Path) -> None:
+    if not source.is_dir():
+        raise SystemExit(f"Required RTCW Android source tree is missing: {source}")
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, destination)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=ROOT / ".cache/rtcw/3drtcw")
+    parser.add_argument("--generated-java", type=Path, default=ROOT / "rtcw-runtime/build/generated/rtcw-sdl-java")
+    parser.add_argument("--generated-res", type=Path, default=ROOT / "rtcw-runtime/build/generated/rtcw-sdl-res")
+    args = parser.parse_args()
+    source_root = args.source_root.resolve()
+    if run("git", "-C", str(source_root), "rev-parse", "HEAD") != RTCW_COMMIT:
+        raise SystemExit("3DRTCW checkout does not match the reviewed pinned commit.")
+    engine = source_root / "engine/iortcw"
+    sdl = source_root / "engine/SDL"
+    gl4es = source_root / "engine/gl4es"
+    expected = ((engine, IORTCW_COMMIT), (sdl, SDL_COMMIT), (gl4es, GL4ES_COMMIT))
+    for path, commit in expected:
+        if run("git", "-C", str(path), "rev-parse", "HEAD") != commit:
+            raise SystemExit(f"Pinned RTCW dependency revision mismatch: {path.name}")
+
+    patch_cmake(source_root)
+    patch_android_paths(source_root)
+    patch_native_module_names(source_root)
+
+    copy_tree(source_root / "app/app/src/main/java", args.generated_java)
+    (args.generated_java / "org/libsdl/app/PakCheckActivity.java").unlink(missing_ok=True)
+    copy_tree(source_root / "app/app/src/main/res", args.generated_res)
+    run("python3", str(ROOT / "tools/relocate_sdl_java_package.py"),
+        "--java-root", str(args.generated_java),
+        "--native-root", str(sdl / "src"),
+        "--from-package", "org.libsdl.app",
+        "--to-package", "com.oagin.rtcw.sdl")
+
+    java_files = list((args.generated_java / "com/oagin/rtcw/sdl").rglob("*.java"))
+    if not java_files or not (args.generated_java / "com/oagin/rtcw/sdl/SDLActivity.java").is_file():
+        raise SystemExit("RTCW SDL Java relocation did not produce the isolated SDLActivity class.")
+    for path in [*args.generated_java.rglob("*.java"), *sdl.rglob("*.c"), *sdl.rglob("*.h")]:
+        try:
+            data = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if "org.libsdl.app" in data or "org/libsdl/app" in data or "Java_org_libsdl_app" in data or "org_libsdl_app" in data:
+            raise SystemExit(f"RTCW SDL old Java/JNI namespace remains in {path}")
+
+    licenses = ROOT / "rtcw-runtime/src/main/assets/rtcw/licenses"
+    licenses.mkdir(parents=True, exist_ok=True)
+    sources = {
+        "3DRTCW-GPL-3.0.txt": source_root / "LICENSE",
+        "3DRTCW-NOTICE.txt": source_root / "NOTICE",
+        "iortcw-COPYING.txt": engine / "COPYING",
+        "SDL-LICENSE.txt": sdl / "LICENSE.txt",
+        "GL4ES-LICENSE.txt": gl4es / "LICENSE",
+    }
+    for name, path in sources.items():
+        if path.is_file():
+            shutil.copy2(path, licenses / name)
+    provenance = {
+        "referenceCommit": RTCW_COMMIT,
+        "iortcwCommit": IORTCW_COMMIT,
+        "sdlCommit": SDL_COMMIT,
+        "gl4esCommit": GL4ES_COMMIT,
+        "javaPackage": "com.oagin.rtcw.sdl",
+        "sdlSoname": "libRTCWSL.so",
+        "nativeGameModules": {"cgame": "libRTCWCG.so", "qagame": "libRTCWQG.so", "ui": "libRTCWUI.so"},
+        "commercialGameDataBundled": False,
+    }
+    report = ROOT / ".cache/rtcw/preparation.json"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(json.dumps(provenance, indent=2) + "\\n", encoding="utf-8")
+    print("PASS: pinned RTCW/iortcw/SDL2/GL4ES source prepared, private fs paths enforced, and SDL JNI namespace relocated.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
