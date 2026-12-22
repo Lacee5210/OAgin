@@ -159,13 +159,13 @@ class RtcwCorePackageTests(unittest.TestCase):
             sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
             sys_main.parent.mkdir(parents=True)
             sys_main.write_text(
-                "int main( int argc, char **argv )\\n"
-                "{\\n"
-                "\\tchar commandLine[ MAX_STRING_CHARS ] = { 0 };\\n"
-                "\\t/* argv is concatenated above this point. */\\n"
-                "\\tCON_Init( );\\n"
-                "\\tCom_Init( commandLine );\\n"
-                "}\\n",
+                "int main( int argc, char **argv )\n"
+                "{\n"
+                "\tchar commandLine[ MAX_STRING_CHARS ] = { 0 };\n"
+                "\t/* argv is concatenated above this point. */\n"
+                "\tCON_Init( );\n"
+                "\tCom_Init( commandLine );\n"
+                "}\n",
                 encoding="utf-8",
             )
             PREPARE.patch_android_paths(source_root)
