@@ -153,6 +153,12 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
+    def test_bootstrap_calls_the_exact_pinned_source_guard(self) -> None:
+        bootstrap = (ROOT / "scripts/bootstrap_rtcw_android_dependencies.sh").read_text(encoding="utf-8")
+        self.assertIn("rtcw_dependencies_are_pinned() {", bootstrap)
+        self.assertIn("if rtcw_dependencies_are_pinned; then", bootstrap)
+        self.assertNotIn("rtcW_dependencies_are_pinned", bootstrap)
+
     def test_manifest_validation_rejects_an_unpinned_dependency(self) -> None:
         manifest = {
             "schemaVersion": 1,
