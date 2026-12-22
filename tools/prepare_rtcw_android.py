@@ -357,7 +357,9 @@ def patch_android_gamepad_input(source_root: Path) -> None:
 #else
 	// on Android the soft keyboard is only wanted for the console / chat (see IN_Frame)
 #endif"""
-    if new_init not in init_block:
+    # The touch patcher deliberately expands this block after the soft-keyboard patch.
+    # Its stable marker also proves that the original IN_Init() wrapper is already present.
+    if new_init not in init_block and "OAGIN_RTCW_ANDROID_TOUCH_INPUT" not in init_block:
         count = init_block.count(old_init)
         if count != 1:
             raise SystemExit(
