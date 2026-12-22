@@ -143,7 +143,7 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
 
     put(129u);                     // HeadersSize
     put(5u);                        // FString length including ANSI terminator
-    std::copy_n("None\\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
+    std::copy_n("None\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
     cursor += 5u;
     put(0u);                        // PackageFlags
     put(static_cast<std::uint32_t>(names.size()));
