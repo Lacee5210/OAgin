@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -52,6 +53,7 @@ struct PackageSummary {
     std::uint32_t compression_flags{};
     std::uint32_t engine_version{};
     std::uint32_t cooker_version{};
+    std::uint32_t u3_unk60{};
     std::vector<CompressedChunk> chunks;
 };
 
@@ -72,6 +74,24 @@ struct ImportEntry {
     std::int32_t object_name_number{};
 };
 
+struct ExportEntry {
+    std::uint32_t index{};
+    std::int32_t class_index{};
+    std::int32_t super_index{};
+    std::int32_t package_index{};
+    std::string object_name;
+    std::int32_t object_name_number{};
+    std::int32_t archetype{};
+    std::uint32_t object_flags{};
+    std::uint64_t object_flags2{};
+    std::int32_t serial_size{};
+    std::int32_t serial_offset{};
+    std::uint32_t export_flags{};
+    std::vector<std::int32_t> net_object_counts;
+    std::array<std::uint8_t, 16> package_guid{};
+    std::int32_t u3_unk6c{};
+};
+
 class PackageReader final {
 public:
     explicit PackageReader(std::filesystem::path path);
@@ -85,6 +105,8 @@ public:
 
     std::vector<NameEntry> read_name_table() const;
     std::vector<ImportEntry> read_import_table(
+        const std::vector<NameEntry>& names) const;
+    std::vector<ExportEntry> read_export_table(
         const std::vector<NameEntry>& names) const;
 
 private:
