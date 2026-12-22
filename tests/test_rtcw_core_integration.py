@@ -87,10 +87,14 @@ class RtcwCorePackageTests(unittest.TestCase):
             source.mkdir()
             (source / "target.txt").write_text("upstream target", encoding="utf-8")
             (source / "link.txt").symlink_to("target.txt")
+            (source / "prebuilt.dll").write_bytes(b"binary")
+            (source / "prebuilt.a").write_bytes(b"archive")
             destination = root / "copied"
             SOURCE_PACKAGE.copy_tree(source, destination)
 
             self.assertFalse((destination / "link.txt").is_symlink())
+            self.assertFalse((destination / "prebuilt.dll").exists())
+            self.assertFalse((destination / "prebuilt.a").exists())
             self.assertEqual((destination / "link.txt").read_text(encoding="utf-8"), "upstream target")
             archive = root / "source.tar.gz"
             SOURCE_PACKAGE.write_ustar(archive, destination)
