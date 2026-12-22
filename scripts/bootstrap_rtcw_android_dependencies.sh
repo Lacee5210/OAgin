@@ -41,6 +41,7 @@ rtcW_source_is_prepared() {
   [[ "$(git -C "$gl4es" rev-parse HEAD 2>/dev/null || true)" == "$GL4ES_COMMIT" ]] || return 1
   grep -Fq "OAGIN_RTCW_TARGET_NAMES" "$SOURCE_ROOT/app/app/jni/CMakeLists.txt" || return 1
   grep -Fq "OAGIN_RTCW_PRIVATE_PATHS" "$engine/SP/code/sys/sys_main.c" || return 1
+  grep -Fq "OAGIN_RTCW_CORE_DIRECTORY" "$engine/SP/code/sys/sys_main.c" || return 1
   grep -Fq "OAGIN_RTCW_NATIVE_MODULE_NAMES" "$engine/SP/code/qcommon/vm.c" || return 1
   return 0
 }
