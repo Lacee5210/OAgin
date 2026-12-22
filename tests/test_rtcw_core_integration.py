@@ -27,6 +27,12 @@ assert PREPARE_SPEC is not None and PREPARE_SPEC.loader is not None
 PREPARE = importlib.util.module_from_spec(PREPARE_SPEC)
 PREPARE_SPEC.loader.exec_module(PREPARE)
 
+APK_VERIFIER_SCRIPT = ROOT / "scripts/verify_oagin_arm64_apk.py"
+APK_VERIFIER_SPEC = importlib.util.spec_from_file_location("verify_oagin_arm64_apk", APK_VERIFIER_SCRIPT)
+assert APK_VERIFIER_SPEC is not None and APK_VERIFIER_SPEC.loader is not None
+APK_VERIFIER = importlib.util.module_from_spec(APK_VERIFIER_SPEC)
+APK_VERIFIER_SPEC.loader.exec_module(APK_VERIFIER)
+
 
 class RtcwCorePackageTests(unittest.TestCase):
     def test_core_archive_is_strict_ustar_and_preserves_explicit_names(self) -> None:
@@ -433,6 +439,48 @@ class RtcwCorePackageTests(unittest.TestCase):
         rtcw_build = (ROOT / "scripts/build_rtcw_android_arm64.sh").read_text(encoding="utf-8")
         self.assertNotIn("git describe", rtcw_build)
         self.assertNotIn("git log", rtcw_build)
+
+    def test_combined_apk_verifier_keeps_rtcw_core_optional_but_checks_it_when_built(self) -> None:
+        relative = APK_VERIFIER.MANIFESTS["Return to Castle Wolfenstein"]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            selected = APK_VERIFIER.select_runtime_manifests(root)
+            self.assertNotIn("Return to Castle Wolfenstein", selected)
+
+            manifest_path = root / relative
+            manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            manifest_path.write_text(json.dumps({
+                "nativeBuildCompleted": False,
+            }), encoding="utf-8")
+            selected = APK_VERIFIER.select_runtime_manifests(root)
+            self.assertNotIn("Return to Castle Wolfenstein", selected)
+
+            manifest_path.write_text(json.dumps({
+                "nativeBuildCompleted": True,
+            }), encoding="utf-8")
+            selected = APK_VERIFIER.select_runtime_manifests(root)
+            self.assertIn("Return to Castle Wolfenstein", selected)
+
+    def test_combined_apk_verifier_requires_rtcw_java_host_and_core_exclusion(self) -> None:
+        verifier = APK_VERIFIER_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("def verify_rtcw_dex_hierarchy", verifier)
+        self.assertIn("verify_rtcw_dex_hierarchy(dex_blobs)", verifier)
+        self.assertIn("Lcom/oagin/rtcw/RtcwLaunchActivity;", verifier)
+        self.assertIn("Lcom/oagin/rtcw/RtcwSdlActivity;", verifier)
+        self.assertIn("Lcom/oagin/rtcw/sdl/SDLActivity;", verifier)
+        self.assertIn('name.startswith("assets/rtcw/")', verifier)
+        self.assertIn("RTCW_CORE_ONLY_LIBRARIES", verifier)
+
+    def test_rtcw_native_and_combined_apk_builds_remain_separate(self) -> None:
+        build = (ROOT / "scripts/build_rtcw_android_arm64.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
+        self.assertIn(":rtcw-runtime:testDebugUnitTest", build)
+        self.assertIn(":rtcw-runtime:assembleRelease", build)
+        self.assertNotIn(":app:assembleDebug", build)
+        self.assertNotIn("unify_android_cxx_runtime.py", build)
+        self.assertEqual(workflow.count("q2repro-runtime rtcw-runtime"), 2)
+        self.assertIn("Assemble combined ARM64 debug APK", workflow)
+        self.assertIn('scripts/verify_oagin_arm64_apk.py "$APK" --require-quake4 --require-doom3bfg --require-core-host', workflow)
 
     def test_runtime_manifest_is_not_bundled_in_the_host_module(self) -> None:
         gradle = (ROOT / "rtcw-runtime/build.gradle").read_text(encoding="utf-8")
