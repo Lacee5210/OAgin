@@ -173,7 +173,7 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
     return {std::move(file), std::move(virtual_payload)};
 }
 
-Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
+Fixture build_zlib_export_fixture(std::int32_t class_index = -1, std::int32_t dependency_index = -1) {
     const std::array<std::string, 3> names{"None", "Class", "Core"};
     Bytes name_table;
     for (const auto& name : names) {
@@ -197,7 +197,7 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
         import_offset + static_cast<std::uint32_t>(imports.size());
     constexpr std::uint32_t export_record_size = 68u;
     const std::uint32_t depends_offset = export_offset + export_record_size;
-    const std::uint32_t serial_offset = depends_offset + 4u;
+    const std::uint32_t serial_offset = depends_offset + 8u;
     constexpr std::array<std::uint8_t, 4> serial_data{'D', 'A', 'T', 'A'};
 
     Bytes export_record;
@@ -221,7 +221,8 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
             "synthetic FObjectExport size mismatch");
 
     Bytes depends_data;
-    append_i32(depends_data, 0);
+    append_i32(depends_data, 1);
+    append_i32(depends_data, dependency_index);
     Bytes virtual_payload = name_table;
     virtual_payload.insert(virtual_payload.end(), imports.begin(), imports.end());
     virtual_payload.insert(virtual_payload.end(), export_record.begin(), export_record.end());
@@ -243,7 +244,7 @@ Fixture build_zlib_export_fixture(std::int32_t class_index = -1) {
         cursor += 4u;
     };
 
-    put(serial_offset + static_cast<std::uint32_t>(serial_data.size())); // HeadersSize
+    put(serial_offset); // HeadersSize: end of the dependency table
     put(5u); // PackageGroup FString length
     std::copy_n("None\0", 5u, prefix.begin() + static_cast<std::ptrdiff_t>(cursor));
     cursor += 5u;
@@ -446,6 +447,7 @@ void test_ue3_export_records_and_serial_data() {
     const auto names = reader.read_name_table();
     const auto imports = reader.read_import_table(names);
     const auto exports = reader.read_export_table(names);
+    const auto dependencies = reader.read_dependency_table();
 
     require(imports.size() == 1u, "wrong import count in export fixture");
     require(exports.size() == 1u, "wrong export count");
@@ -467,6 +469,27 @@ void test_ue3_export_records_and_serial_data() {
         require(item.package_guid[value] == value, "wrong export package GUID");
     }
     require(item.u3_unk6c == 0x1234, "wrong UE3 export trailing field");
+    require(dependencies.entries.size() == 1u, "wrong dependency entry count");
+    require(dependencies.entries[0].export_index == 0u, "wrong dependency export index");
+    require(dependencies.entries[0].package_indices == std::vector<std::int32_t>{-1},
+            "wrong dependency package reference");
+    require(dependencies.bytes_consumed == 8u, "wrong dependency table byte count");
+    require(dependencies.trailing_header_bytes == 0u, "unexpected trailing dependency header bytes");
+}
+
+
+void test_rejects_bad_dependency_package_reference() {
+    const auto fixture = build_zlib_export_fixture(-1, -2);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+
+    bool rejected = false;
+    try {
+        (void)reader.read_dependency_table();
+    } catch (const outlast::ue3::PackageError&) {
+        rejected = true;
+    }
+    require(rejected, "invalid dependency package reference was accepted");
 }
 
 void test_rejects_bad_export_object_reference() {
@@ -520,6 +543,7 @@ int main() {
         test_zlib_package_summary_and_tables();
         test_lzo_package_summary_and_tables();
         test_ue3_export_records_and_serial_data();
+        test_rejects_bad_dependency_package_reference();
         test_rejects_bad_export_object_reference();
         test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data();
         test_rejects_bad_import_name_index();
