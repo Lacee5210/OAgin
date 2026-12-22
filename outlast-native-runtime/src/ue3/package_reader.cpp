@@ -857,4 +857,78 @@ std::vector<ExportEntry> PackageReader::read_export_table(
     return exports;
 }
 
+
+DependencyTable PackageReader::read_dependency_table() const {
+    DependencyTable result;
+    if (summary_.export_count == 0u) {
+        return result;
+    }
+    if (summary_.file_version != kOutlastPackageVersion ||
+        summary_.licensee_version != kOutlastLicenseeVersion) {
+        throw PackageError("Dependency table parsing is only enabled for the measured Outlast 868/3 dialect.");
+    }
+    if (summary_.depends_offset == 0u ||
+        summary_.header_size < summary_.depends_offset ||
+        summary_.header_size > virtual_size(summary_)) {
+        throw PackageError("UE3 dependency table does not have a valid HeaderSize/DependsOffset range.");
+    }
+
+    constexpr std::uint32_t kMaxDependenciesPerExport = 65'536u;
+    constexpr std::uint64_t kMaxTotalDependencies = 1'000'000u;
+    const std::uint64_t table_begin = summary_.depends_offset;
+    const std::uint64_t table_end = summary_.header_size;
+    std::uint64_t cursor = table_begin;
+    std::uint64_t total_dependencies = 0u;
+    result.entries.reserve(summary_.export_count);
+
+    for (std::uint32_t export_index = 0u;
+         export_index < summary_.export_count; ++export_index) {
+        if (cursor > table_end || 4u > table_end - cursor) {
+            throw PackageError("UE3 dependency table is truncated before an export entry.");
+        }
+        const auto count_bytes = read_at(cursor, 4u);
+        const auto count = i32_at(count_bytes, 0u);
+        cursor += 4u;
+        if (count < 0 ||
+            static_cast<std::uint32_t>(count) > kMaxDependenciesPerExport) {
+            throw PackageError("UE3 dependency array count is negative or exceeds the safety limit.");
+        }
+        const std::uint64_t array_size =
+            static_cast<std::uint64_t>(static_cast<std::uint32_t>(count)) * 4u;
+        if (cursor > table_end || array_size > table_end - cursor) {
+            throw PackageError("UE3 dependency array extends beyond HeaderSize.");
+        }
+        total_dependencies += static_cast<std::uint32_t>(count);
+        if (total_dependencies > kMaxTotalDependencies) {
+            throw PackageError("UE3 package dependency count exceeds the global safety limit.");
+        }
+
+        DependencyEntry entry;
+        entry.export_index = export_index;
+        entry.package_indices.reserve(static_cast<std::size_t>(count));
+        if (count > 0) {
+            const auto bytes = read_at(cursor, static_cast<std::size_t>(array_size));
+            for (std::int32_t item = 0; item < count; ++item) {
+                const auto reference = i32_at(bytes, static_cast<std::size_t>(item) * 4u);
+                validate_object_reference(reference, summary_.import_count,
+                                          summary_.export_count,
+                                          "DependsMap.PackageIndex");
+                entry.package_indices.push_back(reference);
+            }
+            cursor += array_size;
+        }
+        result.entries.push_back(std::move(entry));
+    }
+
+    const std::uint64_t consumed = cursor - table_begin;
+    const std::uint64_t trailing = table_end - cursor;
+    if (consumed > std::numeric_limits<std::uint32_t>::max() ||
+        trailing > std::numeric_limits<std::uint32_t>::max()) {
+        throw PackageError("UE3 dependency table accounting exceeds the supported range.");
+    }
+    result.bytes_consumed = static_cast<std::uint32_t>(consumed);
+    result.trailing_header_bytes = static_cast<std::uint32_t>(trailing);
+    return result;
+}
+
 }  // namespace outlast::ue3
