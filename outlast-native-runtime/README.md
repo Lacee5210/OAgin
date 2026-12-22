@@ -79,7 +79,7 @@ trailing bytes. It then loads both snapshots into one package catalog and
 accounts for all 86 import entries by resolution status. Detailed import paths
 and the complete catalog JSON remain in the private runner cache.
 
-At the latest status check on 2026-12-22, private validation run 51003154554
+At the latest status check on 2026-12-22, the newest private validation run
 was still pending and GitHub had not assigned it a runner job. Therefore
 neither real package's LZO stream/tables nor their actual cross-package imports
 have been validated by the public C++ implementation. Detailed output and all
