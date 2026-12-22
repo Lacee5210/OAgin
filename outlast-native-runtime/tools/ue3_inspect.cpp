@@ -15,6 +15,11 @@ int main(int argc, char** argv) {
         const auto names = reader.read_name_table();
         const auto imports = reader.read_import_table(names);
         const auto exports = reader.read_export_table(names);
+        const auto dependencies = reader.read_dependency_table();
+        std::size_t dependency_references = 0u;
+        for (const auto& entry : dependencies.entries) {
+            dependency_references += entry.package_indices.size();
+        }
 
         std::size_t blocks = 0u;
         for (const auto& chunk : summary.chunks) {
@@ -30,8 +35,13 @@ int main(int argc, char** argv) {
                   << "  \"nameCount\": " << names.size() << ",\n"
                   << "  \"importCount\": " << imports.size() << ",\n"
                   << "  \"exportCount\": " << exports.size() << ",\n"
+                  << "  \"dependencyEntryCount\": " << dependencies.entries.size() << ",\n"
+                  << "  \"dependencyReferenceCount\": " << dependency_references << ",\n"
+                  << "  \"dependencyTableBytes\": " << dependencies.bytes_consumed << ",\n"
+                  << "  \"dependencyTrailingHeaderBytes\": " << dependencies.trailing_header_bytes << ",\n"
                   << "  \"u3Unk60\": " << summary.u3_unk60 << ",\n"
-                  << "  \"exportTableParsed\": true\n"
+                  << "  \"exportTableParsed\": true,\n"
+                  << "  \"dependencyTableParsed\": true\n"
                   << "}\n";
         return 0;
     } catch (const std::exception& error) {
