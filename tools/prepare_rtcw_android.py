@@ -233,6 +233,137 @@ def patch_core_native_module_directory(source_root: Path) -> None:
 
 
 
+def patch_android_gamepad_input(source_root: Path) -> None:
+    """Apply the Android game-controller selection and text-input hunks independently."""
+    input_file = source_root / "engine/iortcw/SP/code/sdl/sdl_input.c"
+    text = input_file.read_text(encoding="utf-8")
+
+    def replace_hunk(old: str, new: str, description: str) -> None:
+        nonlocal text
+        if new in text:
+            return
+        count = text.count(old)
+        if count != 1:
+            raise SystemExit(
+                f"RTCW Android input hunk {description!r} is neither original nor fully applied "
+                f"in {input_file} (matches={count})."
+            )
+        text = text.replace(old, new, 1)
+
+    replace_hunk(
+        r"""	int total = 0;
+	char buf[16384] = "";""",
+        r"""	int total = 0;
+	int joyIndex;
+	char buf[16384] = "";""",
+        "game-controller index",
+    )
+    replace_hunk(
+        r"""		Q_strcat(buf, sizeof(buf), SDL_JoystickNameForIndex(i));
+		Q_strcat(buf, sizeof(buf), "\n");""",
+        r"""		Q_strcat(buf, sizeof(buf), SDL_JoystickNameForIndex(i));
+		Q_strcat(buf, sizeof(buf), "\n");
+		Com_Printf("Joystick %d: %s%s\n", i, SDL_JoystickNameForIndex(i), SDL_IsGameController(i) ? " (game controller)" : "");""",
+        "joystick inventory logging",
+    )
+    old_open = r"""	stick = SDL_JoystickOpen( in_joystickNo->integer );
+
+	if (stick == NULL) {
+		Com_DPrintf( "No joystick opened: %s\n", SDL_GetError() );
+		return;
+	}
+
+	if (SDL_IsGameController(in_joystickNo->integer))
+		gamepad = SDL_GameControllerOpen(in_joystickNo->integer);
+
+	Com_DPrintf( "Joystick %d opened\n", in_joystickNo->integer );
+	Com_DPrintf( "Name:       %s\n", SDL_JoystickNameForIndex(in_joystickNo->integer) );
+	Com_DPrintf( "Axes:       %d\n", SDL_JoystickNumAxes(stick) );
+	Com_DPrintf( "Hats:       %d\n", SDL_JoystickNumHats(stick) );
+	Com_DPrintf( "Buttons:    %d\n", SDL_JoystickNumButtons(stick) );
+	Com_DPrintf( "Balls:      %d\n", SDL_JoystickNumBalls(stick) );
+	Com_DPrintf( "Use Analog: %s\n", in_joystickUseAnalog->integer ? "Yes" : "No" );
+	Com_DPrintf( "Is gamepad: %s\n", gamepad ? "Yes" : "No" );"""
+    new_open = r"""	/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */
+	// Android lists virtual devices (vendor uinput, accelerometer) before real pads: unless the selected
+	// device is a game controller, use the first one that is
+	joyIndex = in_joystickNo->integer;
+	if (!SDL_IsGameController(joyIndex))
+	{
+		for (i = 0; i < total; i++)
+		{
+			if (SDL_IsGameController(i))
+			{
+				joyIndex = i;
+				break;
+			}
+		}
+	}
+
+	stick = SDL_JoystickOpen( joyIndex );
+
+	if (stick == NULL) {
+		Com_DPrintf( "No joystick opened: %s\n", SDL_GetError() );
+		return;
+	}
+
+	if (SDL_IsGameController(joyIndex))
+		gamepad = SDL_GameControllerOpen(joyIndex);
+
+	Com_Printf( "Joystick %d opened\n", joyIndex );
+	Com_Printf( "Name:       %s\n", SDL_JoystickNameForIndex(joyIndex) );
+	Com_Printf( "Axes:       %d\n", SDL_JoystickNumAxes(stick) );
+	Com_Printf( "Hats:       %d\n", SDL_JoystickNumHats(stick) );
+	Com_Printf( "Buttons:    %d\n", SDL_JoystickNumButtons(stick) );
+	Com_Printf( "Balls:      %d\n", SDL_JoystickNumBalls(stick) );
+	Com_Printf( "Use Analog: %s\n", in_joystickUseAnalog->integer ? "Yes" : "No" );
+	Com_Printf( "Is gamepad: %s\n", gamepad ? "Yes" : "No" );"""
+    replace_hunk(old_open, new_open, "virtual-joystick-safe gamepad selection")
+
+    replace_hunk(
+        r"""	IN_ProcessEvents( );""",
+        r"""#ifdef __ANDROID__
+	/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */
+	{
+		qboolean wantText = ( Key_GetCatcher( ) & ( KEYCATCH_CONSOLE | KEYCATCH_MESSAGE ) ) != 0;
+		if( wantText != ( SDL_IsTextInputActive( ) != SDL_FALSE ) )
+		{
+			if( wantText )
+				SDL_StartTextInput( );
+			else
+				SDL_StopTextInput( );
+		}
+	}
+#endif
+
+	IN_ProcessEvents( );""",
+        "console/chat-only soft keyboard",
+    )
+    replace_hunk(
+        r"""	SDL_StartTextInput( );""",
+        r"""#ifndef __ANDROID__
+	SDL_StartTextInput( );
+#else
+	// on Android the soft keyboard is only wanted for the console / chat (see IN_Frame)
+#endif""",
+        "Android soft keyboard initialization",
+    )
+
+    input_file.write_text(text, encoding="utf-8")
+    updated = input_file.read_text(encoding="utf-8")
+    required = (
+        "OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION",
+        "OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT",
+        "SDL_IsGameController(joyIndex)",
+        "SDL_GameControllerOpen(joyIndex)",
+        "SDL_IsTextInputActive( )",
+        "KEYCATCH_CONSOLE | KEYCATCH_MESSAGE",
+    )
+    missing = [value for value in required if value not in updated]
+    if missing:
+        raise SystemExit("RTCW Android input compatibility patch is incomplete: " + ", ".join(missing))
+
+
 def patch_native_module_names(source_root: Path) -> None:
     vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
     text = vm.read_text(encoding="utf-8")
@@ -317,6 +448,7 @@ def main() -> int:
     patch_cmake(source_root)
     patch_android_runtime_hunks(source_root)
     patch_android_paths(source_root)
+    patch_android_gamepad_input(source_root)
     patch_core_native_module_directory(source_root)
     patch_native_module_names(source_root)
 
