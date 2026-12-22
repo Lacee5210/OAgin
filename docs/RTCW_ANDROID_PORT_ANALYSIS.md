@@ -122,3 +122,8 @@ The next RTCW-only run found that the touch preparer extends the `IN_Init()` sof
 ## Combined gamepad and touch patch idempotency correction (2026-12-22)
 
 The latest RTCW-only run passed the archive/source tests but found a cross-patcher ordering defect in the final input test. The touch preparer expands the Android `IN_Init()` text-input branch after the gamepad preparer has inserted its console/chat logic. The second full preparation must recognize the touch marker and preserve the already-expanded block. The gamepad preparer now treats `OAGIN_RTCW_ANDROID_TOUCH_INPUT` as proof that the shared initialization wrapper is present. The regression test continues to run both patchers twice and requires byte-for-byte identical output, exactly one initialization wrapper, and the separate runtime console/chat text-input path.
+
+
+## Stale generated touch-source cache repair (2026-12-22)
+
+The RTCW-only retry passed source/regression tests but the bootstrap could not classify `SP/code/client/cl_touch.c` as either the original or the exactly-applied new-file hunk. The pinned iortcw commit does not contain this path; it is created only by 3DRTCW's pinned `0006-touch.patch`. The bootstrap now repairs this one file only when it is a regular, untracked file and carries the expected 3DRTCW touch-source identity markers. It replaces that stale cache copy with the exact source from the pinned patch. Tracked files, symlinks, directories and unrecognized content remain fail-closed. The static regression guard covers the selective helper and its tracked-file check. No other engine source/cache is touched.
