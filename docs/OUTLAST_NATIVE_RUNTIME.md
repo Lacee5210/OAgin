@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 package metadata/tables parser and Android ARM64 static foundation build verified; real private Core.upk validation is still queued; not launchable
+**Status:** UE3 868/3 and 860/2 package-table parsers plus Android ARM64 static foundation build verified; real private package validation is still queued; not launchable
 
 ## Purpose and separation
 
@@ -22,13 +22,13 @@ Reverse_enginering repository and its self-hosted runner cache.
 
 The current C++ library implements:
 
-1. UE3 868 / licensee 3 package-summary parsing.
+1. UE3 package-summary parsing for the two measured Outlast dialects: 868/3 and 860/2.
 2. Compressed chunk and block-map validation with strict bounds.
 3. Logical reads from uncompressed summary bytes and chunk blocks.
 4. zlib and LZO1X block decoding.
 5. FString/FName name-table parsing.
 6. 28-byte import-table parsing and signed UObject package-reference validation.
-7. Variable-length UE3 868/3 FObjectExport parsing through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
+7. Version-gated variable-length FObjectExport parsing for measured 868/3 and 860/2 packages through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
 8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
 9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges. Cross-package import resolution remains future work.
 10. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
@@ -48,6 +48,16 @@ The supplied Core.upk metadata used to create the regression fixture is:
 | LZO block count | 2 |
 | Compressed payload bytes | 59,074 |
 | Name / import / export entries | 821 / 18 / 1,530 |
+
+A second owner-supplied package, `AdminBlock_Persistent.upk`, has also been
+header-inspected privately. It uses UE3 860/licensee 2 and LZO1X (flag 2), with
+one compressed chunk containing five blocks. Its summary reports 442 names,
+68 imports, 499 exports, `ImportOffset=13814`, `ExportOffset=15718`,
+`DependsOffset=49674` and `HeaderSize=51670`. The table arithmetic is
+consistent: 68 fixed 28-byte imports end exactly at ExportOffset, and the
+1,996-byte DependsMap region equals 499 per-export count fields. This is
+header/table metadata only; the five real LZO blocks and tables have not yet
+been decoded by the public C++ reader.
 
 The header/table metadata fixture reproduces these structural values but uses
 placeholder compressed bytes. It proves summary/chunk-map recognition only, not
@@ -69,23 +79,28 @@ private workflow invokes that mode before parsing package tables, so it must
 successfully decode both physical LZO blocks rather than infer success from
 table reads that may touch only the first block.
 
-At the latest status check on 2026-12-22, validation run 50998285831 was
+At the latest status check on 2026-12-22, validation run 50999265779 was
 still pending, and GitHub returned no runner-assigned job for it. Therefore
-the actual Core.upk LZO blocks, FName/import/export records and DependsMap have
-**not** yet been confirmed by the public C++ reader. The metadata-only fixture
-and synthetic LZO tests are not substitutes for this gate.
+the actual Core.upk and AdminBlock_Persistent.upk LZO blocks, FName/import/export
+records and DependsMap tables have **not** yet been confirmed by the public C++
+reader. The metadata-only fixture and synthetic LZO tests are not substitutes
+for this gate.
 
-The private workflow additionally invokes the package-local object graph
-builder and verifies its 18 import nodes and 1,530 export nodes. It validates
-the graph edge count against the safe maximum implied by the measured table
-counts, but does not publish any package names or object payload metadata.
+The private workflow now invokes the package-local object graph builder for
+both packages. It checks the graph node counts and bounds the edge count without
+publishing package names or object payload metadata.
 
-The expected package metadata is version 868/licensee 3, compression flag 2,
-one chunk with two blocks, 219,916 uncompressed bytes, 821 names, 18 imports,
-1,530 exports and 1,530 per-export dependency entries. The workflow also checks
-the observed DependsMap accounting: 6,120 consumed bytes, zero references and
-zero trailing header bytes. The full private report stays private; only
-non-sensitive counts and validation outcomes are written to the Actions summary.
+For Core.upk the expected metadata is version 868/licensee 3, compression flag
+2, one chunk with two blocks, 219,916 uncompressed bytes, 821 names, 18 imports,
+1,530 exports and 1,530 per-export dependency entries. It also checks 6,120
+DependsMap bytes, zero references and zero trailing header bytes.
+
+For AdminBlock_Persistent.upk the expected metadata is version 860/licensee 2,
+compression flag 2, one chunk with five blocks, 553,526 uncompressed bytes,
+442 names, 68 imports, 499 exports and 499 per-export dependency entries.
+It also checks 1,996 DependsMap bytes, zero references and zero trailing
+header bytes. Full private reports stay in the runner cache; only non-sensitive
+counts and validation outcomes are written to the Actions summary.
 
 ## Third-party LZO license decision
 
