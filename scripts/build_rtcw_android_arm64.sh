@@ -9,7 +9,6 @@ JOBS="${OAGIN_BUILD_JOBS:-2}"
 SOURCE_ROOT="$ROOT/.cache/rtcw/3drtcw"
 OUTPUT="$ROOT/.cache/rtcw/native-output/arm64-v8a"
 BUILD_DIR="$ROOT/.cache/rtcw/build/arm64-v8a"
-NATIVE_DIR="$OUTPUT"
 MANIFEST="$OUTPUT/oagin-rtcw-runtime.json"
 BASE_MANIFEST="$ROOT/rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"
 EXPECTED_NDK="28.2.13676358"
@@ -76,7 +75,39 @@ bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest :rt
 AAR="$ROOT/rtcw-runtime/build/outputs/aar/rtcw-runtime-release.aar"
 [[ -s "$AAR" ]] || fail "RTCW runtime AAR was not produced."
 unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
-if unzip -Z1 "$AAR" | grep -Eq '^jni/arm64-v8a/.*\.so; then
+if unzip -Z1 "$AAR" | grep -Eq '^jni/arm64-v8a/.*\.so
+  fail "RTCW host AAR must not embed native Engine Core libraries."
+fi
+TEMP_CLASSES="$ROOT/.cache/rtcw/aar-classes.jar"
+mkdir -p "$(dirname "$TEMP_CLASSES")"
+unzip -p "$AAR" classes.jar > "$TEMP_CLASSES"
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/sdl/SDLActivity.class" || fail "RTCW AAR is missing relocated SDLActivity."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwSdlActivity.class" || fail "RTCW AAR is missing the OAgin SDL host Activity."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwLaunchActivity.class" || fail "RTCW AAR is missing the fail-closed launch gate."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwCoreLoader.class" || fail "RTCW AAR is missing its app-private Core loader."
+rm -f "$TEMP_CLASSES"
+
+# These flags are written only after Gradle compiled the host module and the AAR
+# was inspected for the exact SDL/RTCW host classes and absence of native payloads.
+python3 - "$MANIFEST" <<'PY'
+import json
+import pathlib
+import sys
+
+manifest_path = pathlib.Path(sys.argv[1])
+manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+manifest["androidActivityImported"] = True
+manifest["androidSdlHostVerified"] = True
+manifest["androidSdlJavaPackageVerified"] = "com.oagin.rtcw.sdl"
+manifest["androidApi29BuildVerified"] = True
+manifest["nativeLibrariesPackagedVerified"] = False
+manifest["nativeCorePackage"] = False
+manifest["commercialGameDataBundled"] = False
+manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+PY
+
+echo "PASS: RTCW only — native ARM64 payload verified; host AAR contains Java/resources only."
+echo "PENDING: Core archive publication and physical-device launch/graphics/audio/input/lifecycle smoke tests."; then
   fail "RTCW host AAR must not embed native Engine Core libraries."
 fi
 TEMP_CLASSES="$ROOT/.cache/rtcw/aar-classes.jar"
