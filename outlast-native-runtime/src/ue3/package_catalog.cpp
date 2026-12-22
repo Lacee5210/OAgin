@@ -44,6 +44,12 @@ bool same_path(const std::vector<ObjectPathSegment>& left,
     return true;
 }
 
+// Resolving an imported object requires both sides of the outer chain:
+// imports in the source package and exports in the target package. A target
+// export with a negative outer is nested under a target-package import, so the
+// catalog must keep that path unresolved until a recursive package catalog is
+// available. Likewise, a positive source-import outer belongs to the source
+// package's export namespace. Neither case is equivalent to a missing object.
 ImportResolutionStatus build_export_path(
     const PackageSnapshot& package,
     std::uint32_t export_index,
