@@ -240,8 +240,6 @@ def patch_native_module_names(source_root: Path) -> None:
     if marker not in text:
         pattern = re.compile(r"#ifdef __ANDROID__\s*// Game code is native only.*?#endif", re.DOTALL)
         matches = list(pattern.finditer(text))
-        if len(matches) != 1:
-            raise SystemExit(f"Expected one patched native VM loader block in {vm}, found {len(matches)}.")
         replacement = (
             '#ifdef __ANDROID__\n'
             '\t/* OAGIN_RTCW_NATIVE_MODULE_NAMES: no generic libcgame/libqagame/libui SONAMEs. */\n'
@@ -263,7 +261,23 @@ def patch_native_module_names(source_root: Path) -> None:
             '\t}\n'
             '#endif'
         )
-        text = text[:matches[0].start()] + replacement + text[matches[0].end():]
+        if len(matches) == 1:
+            text = text[:matches[0].start()] + replacement + text[matches[0].end():]
+        elif len(matches) == 0:
+            # The upstream 0003 hunk is intentionally skipped because its generic
+            # lib<module>.so rule is replaced by this strict Core SONAME mapping.
+            anchor = "\tQ_strncpyz(vm->name, module, sizeof(vm->name));"
+            alternatives = (
+                "\tQ_strncpyz(vm->name, module, sizeof(vm->name));",
+                "\tQ_strncpyz( vm->name, module, sizeof( vm->name ) );",
+            )
+            found = [value for value in alternatives if text.count(value) == 1]
+            if len(found) != 1:
+                raise SystemExit(f"Expected the original VM_Create module-name anchor in {vm}.")
+            anchor = found[0]
+            text = text.replace(anchor, anchor + "\n\n" + replacement, 1)
+        else:
+            raise SystemExit(f"Expected at most one native VM loader block in {vm}, found {len(matches)}.")
         vm.write_text(text, encoding="utf-8")
     updated = vm.read_text(encoding="utf-8")
     for required in ("libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so", marker):
