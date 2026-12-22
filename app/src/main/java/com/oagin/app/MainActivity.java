@@ -4622,6 +4622,10 @@ public class MainActivity extends Activity {
             OutlastRuntimeStatus s = ((OutlastRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
         }
+        if (engine instanceof RtcwRuntimeAdapter) {
+            RtcwRuntimeStatus s = ((RtcwRuntimeAdapter) engine).status();
+            return new RuntimeUiStatus(s.ready, s.summary());
+        }
         if (engine instanceof Doom3BfgRuntimeAdapter) {
             Doom3BfgRuntimeStatus s = ((Doom3BfgRuntimeAdapter) engine).status();
             return new RuntimeUiStatus(s.ready, s.summary());
@@ -4656,6 +4660,10 @@ public class MainActivity extends Activity {
             warnings = status.warnings;
         } else if (engine instanceof Quake4RuntimeAdapter) {
             Quake4RuntimeStatus status = ((Quake4RuntimeAdapter) engine).status();
+            blockers = status.blockers;
+            warnings = status.warnings;
+        } else if (engine instanceof RtcwRuntimeAdapter) {
+            RtcwRuntimeStatus status = ((RtcwRuntimeAdapter) engine).status();
             blockers = status.blockers;
             warnings = status.warnings;
         }
