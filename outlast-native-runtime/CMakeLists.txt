@@ -15,7 +15,7 @@ target_compile_options(outlast_ue3 PRIVATE
 
 if(ANDROID)
     find_library(OUTLAST_ZLIB_LIBRARY z REQUIRED)
-    target_link_libraries(outlast_ue3 PUBLIC \${OUTLAST_ZLIB_LIBRARY})
+    target_link_libraries(outlast_ue3 PUBLIC ${OUTLAST_ZLIB_LIBRARY})
 else()
     find_package(ZLIB REQUIRED)
     target_link_libraries(outlast_ue3 PUBLIC ZLIB::ZLIB)
