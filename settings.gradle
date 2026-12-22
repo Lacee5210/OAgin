@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'OAgin'
-include ':app', ':gzdoom-runtime', ':gzdoom-touchcontrols', ':fteqw-runtime', ':xash3d-runtime', ':openjk-runtime', ':chocolate-doom-runtime', ':uhexen2-runtime', ':serioussam-runtime', ':quakespasm-runtime', ':ioquake3-runtime', ':dhewm3-runtime', ':yamagi-runtime', ':quake4-runtime', ':doom3bfg-runtime', ':oagin-touchcontrols', ':q2repro-runtime'
+include ':app', ':gzdoom-runtime', ':gzdoom-touchcontrols', ':fteqw-runtime', ':xash3d-runtime', ':openjk-runtime', ':chocolate-doom-runtime', ':uhexen2-runtime', ':serioussam-runtime', ':quakespasm-runtime', ':ioquake3-runtime', ':dhewm3-runtime', ':yamagi-runtime', ':quake4-runtime', ':doom3bfg-runtime', ':oagin-touchcontrols', ':q2repro-runtime', ':rtcw-runtime'
