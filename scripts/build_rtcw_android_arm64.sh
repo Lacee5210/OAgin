@@ -42,13 +42,13 @@ rm -rf "$NATIVE_DIR"
 mkdir -p "$NATIVE_DIR"
 
 echo "[RTCW] Configure and build only RTCW ARM64 native targets with NDK $ACTUAL_NDK."
-cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \\
-  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \\
-  -DANDROID_ABI=arm64-v8a \\
-  -DANDROID_PLATFORM=android-29 \\
-  -DANDROID_STL=c++_shared \\
-  -DCMAKE_BUILD_TYPE=Release \\
-  -DOAGIN_RTCW_SOURCE_ROOT="$SOURCE_ROOT" \\
+cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a \
+  -DANDROID_PLATFORM=android-29 \
+  -DANDROID_STL=c++_shared \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DOAGIN_RTCW_SOURCE_ROOT="$SOURCE_ROOT" \
   -DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY="$OUTPUT"
 cmake --build "$BUILD_DIR" --parallel "$JOBS"
 
@@ -66,14 +66,23 @@ python3 "$ROOT/tools/verify_rtcw_native.py" \
   --directory "$NATIVE_DIR" \
   --manifest "$MANIFEST" \
   --ndk "$NDK" \
-  --readelf "$OAGIN_NDK_READELF"
+  --readelf "$OAGIN_NDK_READELF" \
+  --generated-java "$ROOT/rtcw-runtime/build/generated/rtcw-sdl-java" \
+  --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
 
 echo "[RTCW] Assemble only the runtime AAR to verify Java/resources/JNI packaging."
 bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:assembleRelease
 AAR="$ROOT/rtcw-runtime/build/outputs/aar/rtcw-runtime-release.aar"
 [[ -s "$AAR" ]] || fail "RTCW runtime AAR was not produced."
 for library in "${LIBRARIES[@]}" libc++_shared.so; do
-  unzip -Z1 "$AAR" | grep -Fxq "jni/arm64-v8a/$library" || fail "RTCW AAR is missing jni/arm64-v8a/$library."
+unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
+TEMP_CLASSES="$ROOT/.cache/rtcw/aar-classes.jar"
+mkdir -p "$(dirname "$TEMP_CLASSES")"
+unzip -p "$AAR" classes.jar > "$TEMP_CLASSES"
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/sdl/SDLActivity.class" || fail "RTCW AAR is missing the relocated SDLActivity class."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwSdlActivity.class" || fail "RTCW AAR is missing the OAgin SDL host Activity class."
+unzip -Z1 "$TEMP_CLASSES" | grep -Fxq "com/oagin/rtcw/RtcwLaunchActivity.class" || fail "RTCW AAR is missing the fail-closed launch gate class."
+rm -f "$TEMP_CLASSES"
 done
 unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
 
