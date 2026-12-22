@@ -39,7 +39,7 @@ set_target_properties(SDL2 PROPERTIES OUTPUT_NAME RTCWSL PREFIX "lib" SUFFIX ".s
 set(NOEGL ON CACHE BOOL "" FORCE)
 set(USE_ANDROID_LOG ON CACHE BOOL "" FORCE)
 set(NO_INIT_CONSTRUCTOR ON CACHE BOOL "" FORCE)
-add_subdirectory("${OAGIN_RTCW_GL4ES_SOURCE}" "${CMAKE_BINARY_DIR}/rtcwg l4es")
+add_subdirectory("${OAGIN_RTCW_GL4ES_SOURCE}" "${CMAKE_BINARY_DIR}/rtcwgl4es")
 if(NOT TARGET GL)
   message(FATAL_ERROR "Pinned GL4ES did not define the GL target.")
 endif()
