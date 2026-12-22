@@ -57,6 +57,25 @@ apply_patch_file_idempotently() {
   local repository="$1"
   local patch_file="$2"
   local relative_path="$3"
+
+  # cl_touch.c is a new, untracked source file in upstream patch 0006.
+  # A previous interrupted runner attempt can leave a partial/stale copy in the
+  # persistent .cache tree. Accept the exact upstream blob; otherwise recreate
+  # only this untracked generated file from the pinned patch.
+  if [[ "$relative_path" == "SP/code/client/cl_touch.c" && -e "$repository/$relative_path" ]]; then
+    if git -C "$repository" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1; then
+      fail "Pinned iortcw unexpectedly tracks the 3DRTCW touch source: $relative_path"
+    fi
+    local actual_blob
+    actual_blob="$(git -C "$repository" hash-object "$repository/$relative_path")"
+    if [[ "$actual_blob" == "fc4d70f" ]]; then
+      echo "already applied $(basename "$patch_file"):$relative_path (exact upstream blob)"
+      return 0
+    fi
+    echo "WARN: replacing stale untracked RTCW touch source left by an interrupted preparation."
+    rm -f -- "$repository/$relative_path"
+  fi
+
   if git -C "$repository" apply --check --include="$relative_path" "$patch_file" 2>/dev/null; then
     git -C "$repository" apply --include="$relative_path" "$patch_file"
     echo "applied $(basename "$patch_file"):$relative_path"
