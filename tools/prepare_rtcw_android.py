@@ -284,7 +284,7 @@ def patch_android_gamepad_input(source_root: Path) -> None:
 	Com_DPrintf( "Balls:      %d\n", SDL_JoystickNumBalls(stick) );
 	Com_DPrintf( "Use Analog: %s\n", in_joystickUseAnalog->integer ? "Yes" : "No" );
 	Com_DPrintf( "Is gamepad: %s\n", gamepad ? "Yes" : "No" );"""
-            "\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\n" + selection_line,
+    new_open = r"""	/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */
 	// Android lists virtual devices (vendor uinput, accelerometer) before real pads: unless the selected
 	// device is a game controller, use the first one that is
 	joyIndex = in_joystickNo->integer;
