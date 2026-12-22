@@ -67,7 +67,7 @@ public final class RtcwGameDataStager {
         for (String required : REQUIRED) {
             SourceFile<T> source = selected.get(required);
             if (source == null) throw new IOException("Required RTCW single-player package is missing from source: main/" + required);
-            result.add(new StagedFile<>(source, DESTINATION_ROOT + required));
+            result.add(new StagedFile<>(source.source, DESTINATION_ROOT + required));
         }
         return Collections.unmodifiableList(result);
     }
