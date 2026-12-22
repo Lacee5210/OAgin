@@ -369,6 +369,42 @@ def patch_android_gamepad_input(source_root: Path) -> None:
         init_block = init_block.replace(old_init, new_init, 1)
         text = text[:init_start] + init_block + text[init_end:]
 
+    # A previous bootstrap may have applied the exact OAgin hunks before these
+    # stable comments were introduced. Adopt those known code blocks by adding
+    # the markers in-place instead of replaying or duplicating the modifications.
+    selection_marker = "OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION"
+    selection_line = "\\tjoyIndex = in_joystickNo->integer;"
+    if selection_marker not in text:
+        if text.count(selection_line) != 1:
+            raise SystemExit(
+                f"RTCW pre-applied gamepad selection is ambiguous in {input_file}."
+            )
+        text = text.replace(
+            selection_line,
+            "\\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\\n" + selection_line,
+            1,
+        )
+
+    text_input_marker = "OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT"
+    if text_input_marker not in text:
+        frame_signature = "void IN_Frame( void )"
+        frame_start = text.find(frame_signature)
+        frame_end = text.find("\\n}", frame_start)
+        if frame_start < 0 or frame_end < 0:
+            raise SystemExit(f"RTCW IN_Frame boundaries changed in {input_file}.")
+        frame_block = text[frame_start:frame_end]
+        android_anchor = "#ifdef __ANDROID__\\n"
+        if frame_block.count(android_anchor) != 1 or "SDL_IsTextInputActive( )" not in frame_block:
+            raise SystemExit(
+                f"RTCW pre-applied console/chat text-input block is ambiguous in {input_file}."
+            )
+        frame_block = frame_block.replace(
+            android_anchor,
+            android_anchor + "\\t/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\\n",
+            1,
+        )
+        text = text[:frame_start] + frame_block + text[frame_end:]
+
     input_file.write_text(text, encoding="utf-8")
     updated = input_file.read_text(encoding="utf-8")
     required = (
