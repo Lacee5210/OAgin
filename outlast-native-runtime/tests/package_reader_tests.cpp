@@ -990,6 +990,73 @@ void test_cross_package_import_resolution_reports_missing_and_unsupported_paths(
             "positive import outer reference was not marked as unsupported");
 }
 
+void test_cross_package_import_resolution_reports_unresolved_export_outers() {
+    outlast::ue3::ExportEntry external_outer;
+    external_outer.index = 0u;
+    external_outer.object_name = "ExternalOuter";
+    external_outer.package_index = 0; // Target package root.
+
+    outlast::ue3::ExportEntry nested_under_import;
+    nested_under_import.index = 1u;
+    nested_under_import.object_name = "NestedObject";
+    nested_under_import.package_index = -1; // Outer comes from an import in Core.
+
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry nested;
+    nested.index = 1u;
+    nested.object_name = "NestedObject";
+    nested.package_index = -1;
+
+    auto core = make_catalog_package(
+        "Core", 1u, {root}, {external_outer, nested_under_import});
+    auto source = make_catalog_package("Game", 2u, {root, nested}, {});
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(source));
+
+    const auto resolutions = catalog.resolve_imports("Game");
+    require(resolutions[1].status ==
+                outlast::ue3::ImportResolutionStatus::UnsupportedOuterReference,
+            "export whose outer is imported from another package was misreported");
+}
+
+void test_cross_package_import_resolution_reports_invalid_target_export_chains() {
+    outlast::ue3::ExportEntry cyclic_a;
+    cyclic_a.index = 0u;
+    cyclic_a.object_name = "CycleA";
+    cyclic_a.package_index = 2;
+
+    outlast::ue3::ExportEntry cyclic_b;
+    cyclic_b.index = 1u;
+    cyclic_b.object_name = "CycleB";
+    cyclic_b.package_index = 1;
+
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry missing;
+    missing.index = 1u;
+    missing.object_name = "Missing";
+    missing.package_index = -1;
+
+    auto core = make_catalog_package("Core", 0u, {}, {cyclic_a, cyclic_b});
+    auto source = make_catalog_package("Game", 2u, {root, missing}, {});
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(source));
+
+    const auto resolutions = catalog.resolve_imports("Game");
+    require(resolutions[1].status ==
+                outlast::ue3::ImportResolutionStatus::InvalidOuterChain,
+            "cyclic target export outer chain was misreported as a missing export");
+}
+
 void test_cross_package_import_resolution_rejects_outer_cycles() {
     outlast::ue3::ImportEntry root;
     root.index = 0u;
@@ -1133,6 +1200,8 @@ int main() {
         test_cross_package_import_resolution_by_outer_path();
         test_cross_package_import_resolution_reports_ambiguous_exports();
         test_cross_package_import_resolution_reports_missing_and_unsupported_paths();
+        test_cross_package_import_resolution_reports_unresolved_export_outers();
+        test_cross_package_import_resolution_reports_invalid_target_export_chains();
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();
         test_object_graph_rejects_invalid_package_index();
