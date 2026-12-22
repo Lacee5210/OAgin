@@ -323,3 +323,12 @@ For a new engine to be added without an OAgin APK update, it must implement a st
 - No FTEQW native engine rebuild: verified Core #49090407738 is reused.
 - DOOM 3 BFG Core #50529736283 has been built and installed, but the latest device log's two BFG launch attempts occurred before restarting OAgin's main process. The Core loader correctly rejected activation of the newer native library inside a process that had already loaded #50504228365. These attempts do not test the current Core.
 - The app-only package pins BFG Core #50529736283 and reuses every other verified ARM64 engine artifact. Device testing remains required; CI is not gameplay certification.
+
+
+## 2026-12-22 — RTCW standalone Engine Core integration
+
+- The RTCW runtime is now split between an APK-owned Android/SDL host and a separately downloadable ARM64 Core. The host AAR is compiled without native libraries; the Core Store installs the seven pinned native libraries and their verified manifest into OAgin-private storage.
+- Added strict Core loading and app-private VM module lookup for the cgame/qagame/UI modules, an idempotent source bootstrap, a standalone POSIX USTAR Core packager, a separate GPL corresponding-source asset and targeted per-engine checks.
+- Updated the existing isolated ARM64 engine workflow to build/publish only RTCW when selected; other engine artifacts and their source/build jobs are not selected.
+- Earlier runner output had already built and verified the native RTCW libraries, but failed at Gradle host packaging due to repeating an upstream patch. The corrected flow still needs a fresh runner build and Core Release publication. Physical-device launch, graphics, audio, touch/controller and lifecycle verification remains pending; RTCW is not yet claimed playable.
+- Details and acceptance gates: [docs/RTCW_ANDROID_PORT_ANALYSIS.md](docs/RTCW_ANDROID_PORT_ANALYSIS.md).
