@@ -28,8 +28,20 @@ android {
     sourceSets {
         main {
             java.srcDirs = ['src/main/java', generatedSdlJava.get().asFile]
+            res.srcDirs = ['src/main/res', layout.buildDirectory.dir('generated/rtcw-sdl-res').get().asFile]
             assets.srcDirs = ['src/main/assets']
             jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('src/main/jni/CMakeLists.txt')
+            version '3.22.1'
+            arguments "-DANDROID_PLATFORM=android-29",
+                    "-DOAGIN_RTCW_SOURCE_ROOT=${rootProject.file('.cache/rtcw/3drtcw').absolutePath}",
+                    "-DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY=${rootProject.file('.cache/rtcw/native-output/arm64-v8a').absolutePath}"
+            cppFlags '-std=c++17'
         }
     }
 
