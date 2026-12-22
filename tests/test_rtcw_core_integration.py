@@ -186,8 +186,8 @@ class RtcwCorePackageTests(unittest.TestCase):
                 + tab + 'Com_DPrintf( "Is gamepad: %s\\n", gamepad ? "Yes" : "No" );\n'
                 + "}\n"
                 + "switch (event.type) {\n"
-                + tab + "case SDL_MOUSEBUTTONDOWN:\n"
-                + tab + tab + "break;\n"
+                + tab * 3 + "case SDL_MOUSEBUTTONDOWN:\n"
+                + tab * 4 + "break;\n"
                 + "}\n"
                 + "void IN_Frame( void )\n{\n"
                 + tab + "IN_ActivateMouse( cls.glconfig.isFullscreen );\n"
