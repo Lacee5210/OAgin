@@ -27,8 +27,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - Host-side synthetic package tests, including malformed references, export
   boundaries, dependency arrays and a metadata fixture matching the supplied
   Outlast Core.upk chunk map.
-- outlast_ue3_inspect, a host-side metadata-only validation tool for a locally
-  restored package. It reports counts and codec/version information, not game assets.
+- outlast_ue3_inspect, a host-side summary/table inspector for a locally
+  restored package. Its optional --verify-all-blocks mode forces decompression
+  of every compressed block and reports verified block/byte totals without
+  printing game payloads or asset names.
 
 ## Real package validation status
 
@@ -38,11 +40,16 @@ private game's LZO stream can be decoded. Separate synthetic LZO tests prove
 only the decoder's round-trip behavior on generated data.
 
 The private Reverse_enginering workflow restores the owner-supplied Core.upk on
-its private self-hosted runner and invokes outlast_ue3_inspect from this branch.
-At the latest status check on 2026-12-22, run 50991146909 was pending with no
-runner-assigned job. The actual private payload and tables are therefore not yet
-validated by this C++ implementation. Detailed output and all game data remain
-private.
+its private self-hosted runner and invokes outlast_ue3_inspect with
+--verify-all-blocks from this branch. The workflow requires both observed LZO
+blocks (219,916 uncompressed bytes total) to decode, then checks the exact
+summary/table counts and DependsMap accounting (1,530 entries, 6,120 bytes,
+zero references and zero trailing header bytes).
+
+At the latest status check on 2026-12-22, private run 50992594188 was pending
+without a runner-assigned job. The actual private payload and tables are
+therefore not yet validated by this C++ implementation. Detailed output and
+all game data remain private.
 
 ## Important limits
 
