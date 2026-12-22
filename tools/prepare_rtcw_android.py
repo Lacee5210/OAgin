@@ -267,15 +267,15 @@ def patch_native_module_names(source_root: Path) -> None:
             # The upstream 0003 hunk is intentionally skipped because its generic
             # lib<module>.so rule is replaced by this strict Core SONAME mapping.
             anchor_pattern = re.compile(
-                r"^[ \\t]*Q_strncpyz\\s*\\(\\s*vm->name\\s*,\\s*module\\s*,"
-                r"\\s*sizeof\\(\\s*vm->name\\s*\\)\\s*\\)\\s*;\\s*$",
+                r"^[ \t]*Q_strncpyz\s*\(\s*vm->name\s*,\s*module\s*,"
+                r"\s*sizeof\(\s*vm->name\s*\)\s*\)\s*;\s*$",
                 re.MULTILINE,
             )
             matches_for_anchor = list(anchor_pattern.finditer(text))
             if len(matches_for_anchor) != 1:
                 raise SystemExit(f"Expected one original VM_Create module-name anchor in {vm}, found {len(matches_for_anchor)}.")
             match = matches_for_anchor[0]
-            text = text[:match.end()] + "\\n\\n" + replacement + text[match.end():]
+            text = text[:match.end()] + "\n\n" + replacement + text[match.end():]
         else:
             raise SystemExit(f"Expected at most one native VM loader block in {vm}, found {len(matches)}.")
         vm.write_text(text, encoding="utf-8")
