@@ -17,14 +17,20 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   implementation; the GPL-licensed liblzo2 is deliberately not included.
 - FString/FName name-table parsing and the 28-byte UE3 import table, including
   signed package references and FName bounds validation.
-- Host-side synthetic package tests, including malformed references and a
-  metadata fixture matching the supplied Outlast Core.upk chunk map.
+- Version-868/3 variable-length FObjectExport parsing, bounded by DependsOffset,
+  including serial-data ranges, object references, the split 64-bit object flags,
+  export flags, NetObjectCount, GUID and U3unk6C.
+- A small decompressed-block cache so name/import/export scans do not repeatedly
+  decompress the same LZO/zlib block.
+- Host-side synthetic package tests, including malformed references, export
+  boundaries and a metadata fixture matching the supplied Outlast Core.upk chunk map.
 - outlast_ue3_inspect, a host-side metadata-only validation tool for a locally
   restored package. It prints counts and codec/version information, not game assets.
 
 ## Important limits
 
-- Export records are not yet parsed by the C++ runtime.
+- The depends table and package-level object reference graph are not yet parsed.
+- Export serial payloads are not yet deserialized into UObject/class/property data.
 - Tagged properties, UObject/class deserialization, package dependency resolution,
   TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not
   implemented.
@@ -47,8 +53,20 @@ The isolated Android ARM64 source build is:
     bash scripts/build_outlast_native_android_arm64.sh
 
 It requires Android NDK 27.3.13750724, CMake 3.22+, Ninja and an installed
-Android SDK. It builds only the static outlast_ue3 library. It does not build
+Android SDK. It builds only the static outlast_ue3 and outlast_lzokay libraries. It does not build
 the APK, create a Core package or modify the existing Linux Outlast Core.
+
+## Serialization reference
+
+The UE3 version-gated export record order and field thresholds were checked against
+public UEViewer format documentation, then implemented independently with bounded
+reads and synthetic fixtures:
+
+- https://github.com/gildor2/UEViewer/blob/master/Unreal/UnrealPackage/UnPackage3.cpp
+- https://github.com/gildor2/UEViewer/blob/master/Unreal/UnrealPackage/UnPackage.h
+
+The public reference is used to establish the binary field order only; its source
+implementation is not copied into this project.
 
 ## Compression dependency provenance
 
