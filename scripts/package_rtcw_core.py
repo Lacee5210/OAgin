@@ -12,14 +12,15 @@ import json
 from pathlib import Path
 import re
 import tarfile
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_RELATIVE = Path(".cache/rtcw/native-output/arm64-v8a")
 MANIFEST_NAME = "oagin-rtcw-runtime.json"
 LICENSE_RELATIVE = Path("rtcw-runtime/src/main/assets/rtcw/licenses")
 EXPECTED = (
-    "libRTCWSL.so", "libRTCWGL.so", "libRTCWCG.so",
-    "libRTCWQG.so", "libRTCWUI.so", "libRTCWMain.so",
+    "libRTCWSL.so", "libRTCWGL.so", "libRTCWMain.so",
+    "libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so",
     "libc++_shared.so",
 )
 LICENSES = (
@@ -162,7 +163,6 @@ def load_and_validate_manifest(manifest_path: Path, build_number: int) -> dict:
     manifest["nativeCorePackageIncludesGameData"] = False
     manifest["nativeCorePackageIncludesLicenses"] = True
     manifest["coreArchiveSchema"] = 1
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return manifest
 
 
@@ -196,20 +196,29 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     archive_name = f"OAgin-ARM64-rtcw-{args.build_number}.tar.gz"
     archive_path = args.output_dir / archive_name
-    write_core_archive(archive_path, [
-        (native_dir, "rtcw/arm64-v8a"),
-        (manifest_path, f"rtcw/{MANIFEST_NAME}"),
-        (license_dir, "rtcw/licenses"),
-    ])
+    # Build into a temporary copy so a failed archive write cannot leave a false
+    # nativeLibrariesPackagedVerified attestation in the native build output.
+    with tempfile.TemporaryDirectory(prefix=".rtcw-core-stage-", dir=args.output_dir) as temporary:
+        staged_manifest = Path(temporary) / MANIFEST_NAME
+        staged_manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        sources = [(native_dir / name, f"rtcw/arm64-v8a/{name}") for name in EXPECTED]
+        sources.extend([
+            (staged_manifest, f"rtcw/{MANIFEST_NAME}"),
+            (license_dir, "rtcw/licenses"),
+        ])
+        write_core_archive(archive_path, sources)
 
     # Check the completed archive independently, including its exact library and notice set.
     with tarfile.open(archive_path, "r:gz") as archive:
-        names = {member.name for member in archive.getmembers() if member.isfile()}
+        members = archive.getmembers()
+        names = {member.name for member in members if member.isfile()}
+        runtime_manifests = [name for name in names if Path(name).name.startswith("oagin-")
+                             and name.endswith("-runtime.json")]
+        if runtime_manifests != [f"rtcw/{MANIFEST_NAME}"]:
+            fail(f"RTCW Core must contain exactly one runtime manifest: {runtime_manifests}")
         for name in EXPECTED:
             if f"rtcw/arm64-v8a/{name}" not in names:
                 fail(f"RTCW Core archive omitted {name}.")
-        if f"rtcw/{MANIFEST_NAME}" not in names:
-            fail("RTCW Core archive omitted its runtime manifest.")
         for name in LICENSES:
             if f"rtcw/licenses/{name}" not in names:
                 fail(f"RTCW Core archive omitted upstream notice {name}.")
