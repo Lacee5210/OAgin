@@ -153,6 +153,58 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
+    def test_android_gamepad_patch_is_idempotent_and_keeps_chat_text_input(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source_root = Path(temporary)
+            input_file = source_root / "engine/iortcw/SP/code/sdl/sdl_input.c"
+            input_file.parent.mkdir(parents=True)
+            tab = "\t"
+            nl = "\n"
+            content = (
+                "static void IN_InitJoystick( void )\n{\n"
+                + tab + "int i = 0;\n"
+                + tab + "int total = 0;\n"
+                + tab + 'char buf[16384] = "";\n'
+                + "    for (i = 0; i < total; i++)\n    {\n"
+                + tab + tab + "Q_strcat(buf, sizeof(buf), SDL_JoystickNameForIndex(i));\n"
+                + tab + tab + 'Q_strcat(buf, sizeof(buf), "\\n");\n'
+                + "    }\n"
+                + tab + "stick = SDL_JoystickOpen( in_joystickNo->integer );\n\n"
+                + tab + "if (stick == NULL) {\n"
+                + tab + tab + 'Com_DPrintf( "No joystick opened: %s\\n", SDL_GetError() );\n'
+                + tab + tab + "return;\n"
+                + tab + "}\n\n"
+                + tab + "if (SDL_IsGameController(in_joystickNo->integer))\n"
+                + tab + tab + "gamepad = SDL_GameControllerOpen(in_joystickNo->integer);\n\n"
+                + tab + 'Com_DPrintf( "Joystick %d opened\\n", in_joystickNo->integer );\n'
+                + tab + 'Com_DPrintf( "Name:       %s\\n", SDL_JoystickNameForIndex(in_joystickNo->integer) );\n'
+                + tab + 'Com_DPrintf( "Axes:       %d\\n", SDL_JoystickNumAxes(stick) );\n'
+                + tab + 'Com_DPrintf( "Hats:       %d\\n", SDL_JoystickNumHats(stick) );\n'
+                + tab + 'Com_DPrintf( "Buttons:    %d\\n", SDL_JoystickNumButtons(stick) );\n'
+                + tab + 'Com_DPrintf( "Balls:      %d\\n", SDL_JoystickNumBalls(stick) );\n'
+                + tab + 'Com_DPrintf( "Use Analog: %s\\n", in_joystickUseAnalog->integer ? "Yes" : "No" );\n'
+                + tab + 'Com_DPrintf( "Is gamepad: %s\\n", gamepad ? "Yes" : "No" );\n'
+                + "}\n"
+                + "void IN_Frame( void )\n{\n"
+                + tab + "IN_ActivateMouse( cls.glconfig.isFullscreen );\n"
+                + tab + "IN_ProcessEvents( );\n}\n"
+                + "void IN_Init( void *windowData )\n{\n"
+                + tab + "SDL_StartTextInput( );\n}\n"
+            )
+            input_file.write_text(content, encoding="utf-8")
+            PREPARE.patch_android_gamepad_input(source_root)
+            first = input_file.read_text(encoding="utf-8")
+            PREPARE.patch_android_gamepad_input(source_root)
+            second = input_file.read_text(encoding="utf-8")
+
+            self.assertEqual(first, second)
+            self.assertIn("OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION", second)
+            self.assertIn("SDL_IsGameController(joyIndex)", second)
+            self.assertIn("SDL_GameControllerOpen(joyIndex)", second)
+            self.assertIn("SDL_IsTextInputActive( )", second)
+            self.assertIn("KEYCATCH_CONSOLE | KEYCATCH_MESSAGE", second)
+            self.assertIn("#ifndef __ANDROID__", second)
+
     def test_native_vm_loader_adds_strict_core_sonames_without_upstream_patch(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source_root = Path(temporary)
