@@ -67,6 +67,33 @@ apply_patch_file_idempotently() {
   fi
 }
 
+# cl_touch.c is a new file from the pinned 3DRTCW patch, not part of the iortcw
+# commit. A previous interrupted bootstrap can leave an untracked stale copy.
+# Replace only that exact generated path, and only when its source identity is clear.
+apply_pinned_touch_source_idempotently() {
+  local repository="$1"
+  local patch_file="$2"
+  local relative_path="SP/code/client/cl_touch.c"
+  local target="$repository/$relative_path"
+
+  if git -C "$repository" apply --check --include="$relative_path" "$patch_file" 2>/dev/null; then
+    git -C "$repository" apply --include="$relative_path" "$patch_file"
+    echo "applied $(basename "$patch_file"):$relative_path"
+  elif git -C "$repository" apply -R --check --include="$relative_path" "$patch_file" 2>/dev/null; then
+    echo "already applied $(basename "$patch_file"):$relative_path"
+  elif [[ -f "$target" && ! -L "$target" ]] \
+      && ! git -C "$repository" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1 \
+      && grep -Fq "Copyright (C) 2026 3DRTCW contributors" "$target" \
+      && grep -Fq "Touch controls (Android port)" "$target"; then
+    rm -f -- "$target"
+    git -C "$repository" apply --include="$relative_path" "$patch_file" \
+      || fail "Could not restore the pinned 3DRTCW touch source at $target"
+    echo "replaced stale untracked 3DRTCW touch source with pinned $(basename "$patch_file") content"
+  else
+    fail "Pinned RTCW touch source conflicts with a tracked, linked or unrecognized file: $target"
+  fi
+}
+
 if rtcw_dependencies_are_pinned; then
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
     [[ -e "$patch_file" ]] || continue
@@ -90,9 +117,9 @@ if rtcw_dependencies_are_pinned; then
         # Preserve the upstream touch renderer, button declarations and full touch engine.
         # The SDL input hunks overlap OAgin's gamepad/keyboard modifications and are applied
         # separately by patch_android_touch_input().
-        for relative_path in SP/code/client/cl_scrn.c SP/code/client/cl_touch.c SP/code/client/client.h; do
-          apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" "$relative_path"
-        done
+        apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" SP/code/client/cl_scrn.c
+        apply_pinned_touch_source_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
+        apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" SP/code/client/client.h
         continue
         ;;
     esac
