@@ -378,7 +378,7 @@ def patch_android_gamepad_input(source_root: Path) -> None:
         selection_contract = (
             "SDL_IsGameController(joyIndex)",
             "SDL_GameControllerOpen(joyIndex)",
-            'Com_Printf( "Joystick %d opened\n", joyIndex );',
+            'Com_Printf( "Joystick %d opened\\n", joyIndex );',
             "joyIndex = in_joystickNo->integer;",
         )
         if text.count(selection_line) != 1 or not all(item in text for item in selection_contract):
