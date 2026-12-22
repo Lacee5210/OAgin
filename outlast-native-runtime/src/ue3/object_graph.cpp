@@ -1,9 +1,5 @@
 #include "outlast/ue3/object_graph.hpp"
 
-#include <limits>
-#include <sstream>
-#include <string>
-
 namespace outlast::ue3 {
 
 PackageObjectReference resolve_package_index(
