@@ -2127,7 +2127,7 @@ public class MainActivity extends Activity {
             sourceFiles.add(new RtcwGameDataStager.SourceFile<>(entry.name, entry.relativePath, entry));
         }
         final List<StorageRepository.FileEntry> stageEntries = new ArrayList<>();
-        final String stageFailure;
+        String stageFailureValue;
         try {
             List<RtcwGameDataStager.StagedFile<StorageRepository.FileEntry>> selected =
                     RtcwGameDataStager.selectFiles(sourcePath, sourceFiles);
@@ -2135,10 +2135,11 @@ public class MainActivity extends Activity {
                 StorageRepository.FileEntry source = file.source;
                 stageEntries.add(new StorageRepository.FileEntry(source.name, file.stagedRelativePath, source.uri, false));
             }
-            stageFailure = null;
+            stageFailureValue = null;
         } catch (IOException failure) {
-            stageFailure = safeError(failure.getMessage());
+            stageFailureValue = safeError(failure.getMessage());
         }
+        final String stageFailure = stageFailureValue;
 
         showLaunchLoadingScreen(game.title, adapter.displayName());
         executor.execute(() -> {
