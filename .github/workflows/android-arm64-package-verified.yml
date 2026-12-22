@@ -42,6 +42,7 @@ on:
       - 'scripts/publish_github_release.py'
       - 'gzdoom-runtime/**'
       - 'doom3bfg-runtime/**'
+      - 'rtcw-runtime/**'
       - 'scripts/verify_doom3bfg_native.py'
       - 'scripts/prepare_doom3bfg_runtime_manifest.py'
       - 'docs/DOOM3_BFG_ANDROID_RUNTIME.md'
