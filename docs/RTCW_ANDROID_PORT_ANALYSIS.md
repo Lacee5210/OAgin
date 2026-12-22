@@ -61,6 +61,16 @@ The RTCW build script:
 
 After that, \`scripts/package_rtcw_core.py\` creates the independent USTAR runtime Core and SHA-256 sidecar. \`scripts/package_rtcw_source_bundle.py\` creates a separate GPL corresponding-source archive and checksum. Both are published on the RTCW Core Release. A packaging-only or Release failure can rerun those steps without recompiling RTCW. Other engines are not selected or rebuilt.
 
+## Combined APK packaging boundary (2026-12-22)
+
+The per-engine RTCW job is deliberately limited to the RTCW native Core, its APK-owned host AAR, Java adapter compilation and the independent Core/source Release. It does **not** assemble the complete OAgin APK or restore/build any other engine. This keeps the one-engine-at-a-time build guarantee intact.
+
+The combined APK is assembled by `.github/workflows/android-arm64-package-verified.yml` after that workflow has restored the twelve previously successful engine artifacts and their matching provenance manifests. The workflow's two sparse-checkout declarations explicitly include `rtcw-runtime`, so Gradle can compile the RTCW Java/SDL host. It runs `:rtcw-runtime:testDebugUnitTest` alongside the app unit tests and then assembles `:app:assembleDebug`. OpenJK uses its already prepared, verified JNI payload; its bootstrap task is excluded from the final Gradle invocation and its native CMake tasks remain disabled by `OAGIN_USE_VERIFIED_OPENJK_JNILIBS=true`.
+
+The combined APK verifier always requires the RTCW launch and SDL Activities in DEX, verifies their Activity inheritance and unique SDL namespace, and rejects all six RTCW-specific native engine libraries plus any `assets/rtcw/` Core manifest from the APK. The shared APK's `libc++_shared.so` may remain for other engines; RTCW's own pinned C++ runtime remains inside its separately installed Core. RTCW native build provenance is checked only when the isolated RTCW build cache is available; a clean package-only checkout does not need to download or restore the RTCW native Core merely to package its Java host.
+
+The 72nd isolated RTCW-only run confirmed that the combined debug APK itself assembled successfully and OpenJK native CMake tasks were skipped. Its first attempt then ran the combined multi-engine APK verifier inside the isolated RTCW job and correctly failed closed because the job had not restored GZDoom's previously verified native manifest. That APK step was removed from the RTCW-only build script and moved to the artifact-restoring package workflow described above. No other engine was rebuilt to address that packaging-boundary issue.
+
 ## CI verification and published Core (2026-12-22)
 
 The final isolated RTCW-only workflow [#51050588562](https://github.com/Lacee5210/OAgin/actions/runs/51050588562) completed successfully on `Ghostware-laptop`. Only `rtcw` was selected; no other Engine Core was rebuilt.
