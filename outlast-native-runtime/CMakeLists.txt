@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.22)
+project(outlast_native_runtime VERSION 0.1.0 LANGUAGES CXX)
+
+option(OUTLAST_BUILD_TESTS "Build host-side UE3 package parser tests" ON)
+
+add_library(outlast_ue3 STATIC
+    src/ue3/package_reader.cpp
+)
+target_include_directories(outlast_ue3 PUBLIC include)
+target_compile_features(outlast_ue3 PUBLIC cxx_std_17)
+target_compile_options(outlast_ue3 PRIVATE
+    -Wall -Wextra -Wpedantic
+    -Wconversion -Wsign-conversion
+)
+
+if(ANDROID)
+    find_library(OUTLAST_ZLIB_LIBRARY z REQUIRED)
+    target_link_libraries(outlast_ue3 PUBLIC \${OUTLAST_ZLIB_LIBRARY})
+else()
+    find_package(ZLIB REQUIRED)
+    target_link_libraries(outlast_ue3 PUBLIC ZLIB::ZLIB)
+endif()
+
+if(OUTLAST_BUILD_TESTS AND NOT ANDROID)
+    enable_testing()
+    add_executable(outlast_ue3_tests
+        tests/package_reader_tests.cpp
+    )
+    target_link_libraries(outlast_ue3_tests PRIVATE outlast_ue3)
+    target_compile_features(outlast_ue3_tests PRIVATE cxx_std_17)
+    target_compile_options(outlast_ue3_tests PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME outlast_ue3_tests COMMAND outlast_ue3_tests)
+endif()
