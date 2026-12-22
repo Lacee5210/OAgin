@@ -89,10 +89,10 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         restore = workflow.split(
-            "name: Restore twelve independently built ARM64 engine artifacts", 1
+            "name: Restore thirteen independently built ARM64 engine artifacts", 1
         )[1].split("\n      - name:", 1)[0]
         selector = workflow.split(
-            "name: Validate twelve successful isolated engine run IDs", 1
+            "name: Validate thirteen successful isolated engine run IDs", 1
         )[1].split("\n\n  package-arm64-apk:", 1)[0]
         self.assertIn("scripts/download_engine_release_artifact.py", restore)
         self.assertIn("for engine, key in engines.items()", restore)

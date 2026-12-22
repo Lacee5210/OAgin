@@ -36,7 +36,7 @@ class LaunchStageCacheTests(unittest.TestCase):
 
     def test_launch_paths_use_common_cache_without_disabling_final_adapter_launch(self) -> None:
         activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
-        self.assertEqual(14, activity.count("FileStager.stageEntriesCached(this, stageEntries, session,"))
+        self.assertEqual(15, activity.count("FileStager.stageEntriesCached(this, stageEntries, session,"))
         # OpenJK keeps its existing one-time base-directory import; Outlast keeps its
         # whole-tree validation/reuse path. Every other persistent stage path is shared.
         self.assertEqual(1, activity.count("FileStager.stageEntries(this, stageEntries, session,"))

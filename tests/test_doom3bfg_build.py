@@ -137,7 +137,8 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         )[1].split("\n      - name:", 1)[0]
         self.assertIn("clean: false", selector)
         self.assertIn("Keep ignored per-engine CMake/Ninja caches", selector)
-        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' }}", engine)
+        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}", engine)
+        self.assertIn("fetch-depth: ${{ matrix.id == 'rtcw' && 1 || 0 }}", engine)
 
     def test_isolated_engine_release_does_not_depend_on_actions_artifact_quota(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")

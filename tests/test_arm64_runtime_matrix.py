@@ -26,10 +26,15 @@ def make_gzdoom_test_dex(
     native = "Lcom/oagin/gzdoom/sdl/NativeLib;"
     yamagi_activity = "Lcom/oagin/yamagi/YamagiActivity;"
     yamagi_sdl = "Lcom/oagin/yamagi/sdl/SDLActivity;"
+    rtcw_launch_activity = "Lcom/oagin/rtcw/RtcwLaunchActivity;"
+    rtcw_sdl_activity = "Lcom/oagin/rtcw/RtcwSdlActivity;"
+    rtcw_sdl = "Lcom/oagin/rtcw/sdl/SDLActivity;"
     activity = "Landroid/app/Activity;"
     object_class = "Ljava/lang/Object;"
     type_descriptors = sorted({
-        game, sdl, native, yamagi_activity, yamagi_sdl, activity, object_class, game_superclass
+        game, sdl, native, yamagi_activity, yamagi_sdl,
+        rtcw_launch_activity, rtcw_sdl_activity, rtcw_sdl,
+        activity, object_class, game_superclass
     })
     strings = sorted(set(type_descriptors).union(extra_strings))
     string_index = {value: i for i, value in enumerate(strings)}
@@ -37,7 +42,7 @@ def make_gzdoom_test_dex(
     string_ids_off = 0x70
     type_ids_off = string_ids_off + len(strings) * 4
     class_defs_off = type_ids_off + len(type_descriptors) * 4
-    data_off = class_defs_off + 5 * 32
+    data_off = class_defs_off + 8 * 32
 
     string_data = bytearray()
     string_offsets = []
@@ -55,7 +60,7 @@ def make_gzdoom_test_dex(
     struct.pack_into("<III", dex, 0x20, len(dex), 0x70, 0x12345678)
     struct.pack_into("<II", dex, 0x38, len(strings), string_ids_off)
     struct.pack_into("<II", dex, 0x40, len(type_descriptors), type_ids_off)
-    struct.pack_into("<II", dex, 0x60, 5, class_defs_off)
+    struct.pack_into("<II", dex, 0x60, 8, class_defs_off)
     struct.pack_into("<II", dex, 0x68, len(string_data), data_off)
 
     for i, offset in enumerate(string_offsets):
@@ -69,6 +74,9 @@ def make_gzdoom_test_dex(
         (native, object_class),
         (yamagi_activity, yamagi_sdl),
         (yamagi_sdl, activity),
+        (rtcw_launch_activity, activity),
+        (rtcw_sdl_activity, rtcw_sdl),
+        (rtcw_sdl, activity),
     ), key=lambda item: type_index[item[0]])
     for i, (class_name, superclass) in enumerate(class_items):
         class_index = type_index[class_name]

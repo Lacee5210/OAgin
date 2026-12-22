@@ -66,7 +66,7 @@ class UniversalCoreLaunchProgressTests(unittest.TestCase):
 
     def test_common_cache_and_special_core_reuse_paths_all_report_progress(self) -> None:
         self.assertEqual(
-            14,
+            15,
             self.activity.count("FileStager.stageEntriesCached(this, stageEntries, session,"),
         )
         self.assertIn(
@@ -107,7 +107,7 @@ class UniversalCoreLaunchProgressTests(unittest.TestCase):
         self.assertIn('descriptor("zandronum"', registry)
         self.assertIn('descriptor("darkplaces"', registry)
         self.assertIn('descriptor("openjk-jko-mp"', registry)
-        self.assertEqual(16, self.activity.count("showLaunchLoadingScreen(game.title, adapter.displayName());"))
+        self.assertEqual(17, self.activity.count("showLaunchLoadingScreen(game.title, adapter.displayName());"))
 
 
 if __name__ == "__main__":

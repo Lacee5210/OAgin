@@ -175,7 +175,7 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
     def test_package_workflow_merges_current_fteqw_asset_metadata_after_core_restore(self):
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         save_marker = "Save current ioquake3 OpenArena support-pack provenance"
-        restore_marker = "Restore twelve independently built ARM64 engine artifacts"
+        restore_marker = "Restore thirteen independently built ARM64 engine artifacts"
         merge_marker = "Restore current FTEQW support-asset metadata over native Core attestation"
         verifier_marker = "Verify APK, engine manifests and 16 KB alignment"
 

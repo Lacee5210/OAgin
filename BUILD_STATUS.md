@@ -1,3 +1,14 @@
+## 2026-12-22 — RTCW package-only regression suite alignment
+
+- Package workflow [#1057](https://github.com/Lacee5210/OAgin/actions/runs/51068262686) stopped at the clean-source Python regression gate before Android SDK setup, Gradle compilation, APK assembly or release publication. The run executed 563 tests and reported 8 failures plus 6 errors.
+- The RTCW Core itself is not implicated: isolated ARM64 build [#51065013897](https://github.com/Lacee5210/OAgin/actions/runs/51065013897) and its immutable Core Release [oagin-engine-rtcw-51065013897](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-rtcw-51065013897) remain the verified inputs.
+- Corrected the package test fixture so its synthetic DEX contains the three required RTCW host classes and verifies the same inheritance contract as a real APK. The production APK verifier remains strict: native RTCW libraries and `assets/rtcw/` provenance data are still forbidden in the base APK.
+- Updated source-contract expectations from the old eleven-runtime count to the current twelve-runtime default audit and from twelve to thirteen independently restored Core artifacts. The full release packaging matrix remains fourteen runtimes.
+- Updated route/cache test counts for the added RTCW launch path, and aligned the checkout-preservation test with the RTCW-specific persistent-source/cache guard. No engine build script, native source, Core artifact, engine run ID or artifact manifest entry was changed by these test corrections.
+- **Next gate:** rerun the package-only workflow. It must pass all clean-source tests, restore the same thirteen immutable Core artifacts, validate the full fourteen-runtime ARM64/16 KB matrix, compile the APK-owned RTCW host, assemble and verify the combined APK. This package retry must not start a native engine build. Stable release publication and physical-device RTCW gameplay validation remain unclaimed until their respective gates pass.
+
+---
+
 ## 2026-12-22 — RTCW Core published; package-only OAgin 0.5.92 handoff
 
 - The latest isolated Return to Castle Wolfenstein ARM64 build (#51065013897) supersedes the earlier immutable RTCW Core build #51050588562; the earlier Release remains available but is no longer selected by the package manifest.

@@ -66,7 +66,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         self.assertIn("BFG license asset SHA-256 mismatch", native_verifier)
         self.assertIn("--require-quake4 --require-doom3bfg", workflow)
         restore = workflow.split(
-            "name: Restore twelve independently built ARM64 engine artifacts", 1
+            "name: Restore thirteen independently built ARM64 engine artifacts", 1
         )[1].split("\n      - name:", 1)[0]
         self.assertNotIn("build_one_android_arm64.sh", restore)
         self.assertNotIn("build_quake4_android_arm64.sh", restore)
