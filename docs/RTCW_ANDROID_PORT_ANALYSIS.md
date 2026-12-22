@@ -170,3 +170,6 @@ After the dependency reset, the full upstream patch series (0001–0017) applied
 
 
 The first run with the new private-path launch-guard test reached 14 RTCW tests; 13 passed and the new test failed because its synthetic `sys_main.c` fixture encoded `\\n` and `\\t` as literal backslash sequences rather than actual source line endings/tabs. The fixture has been corrected to emit the exact pinned iortcw `CON_Init( );` and `Com_Init( commandLine );` lines. The production preparer and native C guard were not changed by this test-only fix.
+
+
+The 66th RTCW-only run passed the 14-test source suite after the private-path guard was introduced, but the subsequent bootstrap called `patch_android_runtime_hunks()` before `patch_android_paths()`. The former correctly required the OAgin private-path marker, which had not yet been inserted on the freshly reset iortcw source. The preparer now establishes the private argv guard first, then applies the remaining 0002 Android logging/signal compatibility hunks. The regression test explicitly checks this order. The existing test fixture was also corrected to use actual source line endings and tabs matching the pinned iortcw `main()` block.
