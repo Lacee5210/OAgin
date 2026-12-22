@@ -28,10 +28,15 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   StructProperty names, version-gated BoolProperty values and ByteProperty enum
   names, then preserves opaque value bytes and any post-None native-data tail.
   It does not infer unknown property types or decode class-specific payloads.
+- Synthetic tests cover tagged-property records and package catalog resolution
+  across nested imports, including malformed, missing and cyclic references.
 - A package-local object-reference graph that resolves signed UE3 package indices
   into zero-based import/export nodes and records import outers, export class,
-  super, outer, archetype and DependsMap edges. It does not yet resolve imports
-  into separate package files or deserialize object payloads.
+  super, outer, archetype and DependsMap edges.
+- A package catalog that builds snapshots from read-only UPK metadata and resolves
+  external import outer/name paths across registered packages. It distinguishes
+  package roots, unique exports, missing package/object, ambiguous paths,
+  invalid cycles and positive import-outer cases that are not yet supported.
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
@@ -77,9 +82,12 @@ public C++ implementation. Detailed output and all game data remain private.
 
 - The parser has not yet been confirmed against the real private Core.upk payload
   or a second independent Outlast package.
-- The package-local reference graph is implemented, but imports have not yet
-  been resolved across separate package files into a complete package dependency graph.
-- Tagged-property framing is implemented for synthetic 868/3 and 860/2 fixtures, but the actual private export serial payloads have not yet been validated and class-specific property values are not interpreted.
+- Package-catalog resolution is implemented for standard import-root and
+  nested import paths, but it has not yet been validated against actual Outlast
+  package imports; positive export-outer imports are reported as unsupported.
+- Tagged-property framing is implemented for synthetic 868/3 and 860/2 fixtures,
+  but actual private export serial payloads have not yet been validated and
+  class-specific property values are not interpreted.
 - UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
@@ -89,12 +97,12 @@ public C++ implementation. Detailed output and all game data remain private.
 
 ## First-game-launch path
 
-1. Pass real private Core.upk LZO, summary, name, import, export and DependsMap
-   validation.
-2. Validate the reader against a second Outlast package and construct a bounded,
-   verified object-reference graph.
-3. Implement tagged-property and UObject/class deserialization with synthetic
-   fixtures and private package tests.
+1. Pass real private Core.upk and AdminBlock_Persistent.upk LZO, table and
+   package-local graph validation.
+2. Load a package set and validate cross-package imports against the actual
+   Outlast package collection.
+3. Validate tagged-property framing on real private export serial payloads,
+   then add class-specific property decoding and UObject/class metadata.
 4. Load a representative cooked map and its essential world/level objects.
 5. Render a visible interactive scene with input, then implement the specific
    assets and Outlast gameplay systems needed for a real first launch.
