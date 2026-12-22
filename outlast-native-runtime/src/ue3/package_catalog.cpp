@@ -147,11 +147,9 @@ void PackageCatalog::add_package(PackageSnapshot package) {
     if (package.package_id.empty()) {
         throw PackageError("Cannot register a package with an empty package ID.");
     }
-    const auto key = canonical_name(package.package_id);
     if (find_package(package.package_id) != nullptr) {
         throw PackageError("Package catalog contains a duplicate package ID.");
     }
-    (void)key;
 
     if (package.names.size() != package.summary.name_count ||
         package.imports.size() != package.summary.import_count ||
@@ -177,7 +175,7 @@ void PackageCatalog::add_package(PackageSnapshot package) {
 }
 
 const PackageSnapshot* PackageCatalog::find_package(
-    const std::string& package_id) const noexcept {
+    const std::string& package_id) const {
     const auto wanted = canonical_name(package_id);
     const auto found = std::find_if(
         packages_.begin(), packages_.end(),
