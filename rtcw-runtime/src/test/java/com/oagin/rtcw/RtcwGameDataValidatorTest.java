@@ -94,7 +94,7 @@ public class RtcwGameDataValidatorTest {
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps/../escape"));
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps\\\\escape"));
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("C:/absolute"));
-        assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps/\u0001bad"));
+        assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps/" + (char) 1 + "bad"));
         assertTrue(RtcwGameDataValidator.isSafeEntryPath("maps/assault.bsp"));
     }
 
