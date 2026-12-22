@@ -3,6 +3,13 @@ project(outlast_native_runtime VERSION 0.1.0 LANGUAGES CXX)
 
 option(OUTLAST_BUILD_TESTS "Build host-side UE3 package parser tests" ON)
 
+add_library(outlast_lzokay STATIC
+    third_party/lzokay/lzokay.cpp
+)
+target_include_directories(outlast_lzokay PUBLIC third_party/lzokay)
+target_compile_features(outlast_lzokay PUBLIC cxx_std_14)
+target_compile_options(outlast_lzokay PRIVATE -Wall -Wextra -Wpedantic)
+
 add_library(outlast_ue3 STATIC
     src/ue3/package_reader.cpp
 )
@@ -12,6 +19,7 @@ target_compile_options(outlast_ue3 PRIVATE
     -Wall -Wextra -Wpedantic
     -Wconversion -Wsign-conversion
 )
+target_link_libraries(outlast_ue3 PUBLIC outlast_lzokay)
 
 if(ANDROID)
     find_library(OUTLAST_ZLIB_LIBRARY z REQUIRED)
