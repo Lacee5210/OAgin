@@ -173,7 +173,7 @@ public final class RtcwRuntimeStatus {
                 || !RtcwRuntimeSpec.IORTCW_COMMIT.equals(manifest.optString("iortcwCommit", ""))
                 || !RtcwRuntimeSpec.SDL_COMMIT.equals(manifest.optString("sdlCommit", ""))
                 || !RtcwRuntimeSpec.GL4ES_COMMIT.equals(manifest.optString("gl4esCommit", ""))
-                || !"3drtcw:" + RtcwRuntimeSpec.SOURCE_COMMIT.equals(manifest.optString("sourceRevision", ""))) {
+                || !("3drtcw:" + RtcwRuntimeSpec.SOURCE_COMMIT).equals(manifest.optString("sourceRevision", ""))) {
             throw new IOException("RTCW pinned source provenance does not match.");
         }
         if (!"arm64-v8a".equals(manifest.optString("nativeBuildAbi", ""))
