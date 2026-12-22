@@ -79,7 +79,7 @@ jobs:
               {"id":"openjk","ndk":"28.2.13676358","native_dir":"openjk-runtime/src/main/jniLibs/arm64-v8a","manifest":"openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"},
               {"id":"quake4","ndk":"30.0.16248370","native_dir":"quake4-runtime/src/main/jniLibs/arm64-v8a","manifest":"quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"},
               {"id":"outlast","ndk":"27.3.13750724","native_dir":"outlast-core/native-libs/arm64-v8a","manifest":"outlast-core/oagin-outlast-runtime.json"},
-              {"id":"rtcw","ndk":"28.2.13676358","native_dir":"rtcw-runtime/src/main/jniLibs/arm64-v8a","manifest":"rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json"}
+              {"id":"rtcw","ndk":"28.2.13676358","native_dir":".cache/rtcw/native-output/arm64-v8a","manifest":".cache/rtcw/native-output/arm64-v8a/oagin-rtcw-runtime.json"}
           ]
           private_nfsmw = [
               {"id":"nfsmw-xbox","ndk":"28.2.13676358",
@@ -230,13 +230,21 @@ jobs:
           "$VENV/bin/python" -m pip install 'cmake==3.31.6' 'meson>=1.10,<2'
           echo "$VENV/bin" >> "$GITHUB_PATH"
 
-      - name: Run project regression suite before native compilation
+      - name: Run source and regression checks before native compilation
         shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
         run: |
           set -euo pipefail
-          python3 -m compileall -q app scripts tools tests
-          python3 -m unittest discover -s tests -v
-          find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          if [[ "$ENGINE_ID" == "rtcw" ]]; then
+            python3 -m compileall -q scripts/build_rtcw_android_arm64.sh scripts/package_rtcw_core.py scripts/package_rtcw_source_bundle.py tools/prepare_rtcw_android.py tools/verify_rtcw_native.py tests/test_rtcw_core_integration.py
+            python3 -m unittest discover -s tests -p 'test_rtcw_core_integration.py' -v
+            bash -n scripts/build_rtcw_android_arm64.sh scripts/bootstrap_rtcw_android_dependencies.sh scripts/build_one_android_arm64.sh
+          else
+            python3 -m compileall -q app scripts tools tests
+            python3 -m unittest discover -s tests -v
+            find scripts tools -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          fi
 
       - name: Install only the selected engine host dependencies
         shell: bash
@@ -334,6 +342,13 @@ jobs:
           set -o pipefail
           bash scripts/build_one_android_arm64.sh "$ENGINE_ID" 2>&1 | tee "engine-$ENGINE_ID-build.log"
 
+      - name: Compile the app-side RTCW adapter against the Core-only host
+        if: matrix.id == 'rtcw'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon --max-workers=2 :app:compileDebugJavaWithJavac
+
       - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
         shell: bash
@@ -388,7 +403,8 @@ jobs:
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" doom3bfg-runtime/src/main/assets/doom3bfg/licenses
           elif [[ "$ENGINE_ID" == "rtcw" ]]; then
-            bash scripts/package_rtcw_source_bundle.sh "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+            python3 scripts/package_rtcw_core.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
+            python3 scripts/package_rtcw_source_bundle.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
           else
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
@@ -396,6 +412,9 @@ jobs:
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           printf '%s\n' "$RUNNER_NAME" > "$ARCHIVE_ROOT/build-runner-name"
           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          if [[ "$ENGINE_ID" == "rtcw" ]]; then
+            echo "source_archive=$ARCHIVE_ROOT/OAgin-RTCW-Source-$GITHUB_RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
           echo "Persisted native runtime on self-hosted runner $RUNNER_NAME at $ARCHIVE_ROOT; Actions artifact quota is not used."
 
   publish-engine-release:
@@ -430,6 +449,10 @@ jobs:
           archive_root="$RUNNER_WORKSPACE/oagin-native-release-assets/$RUN_ID"
           echo "archive=$archive_root/OAgin-ARM64-$ENGINE_ID-$RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
           echo "checksum=$archive_root/OAgin-ARM64-$ENGINE_ID-$RUN_ID.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+          if [[ "$ENGINE_ID" == "rtcw" ]]; then
+            echo "source_archive=$archive_root/OAgin-RTCW-Source-$RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
+            echo "source_checksum=$archive_root/OAgin-RTCW-Source-$RUN_ID.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Verify persisted native engine archive and checksum
         shell: bash
@@ -471,13 +494,27 @@ jobs:
                   raise SystemExit("Native engine archive is empty.")
               for member in members:
                   path = Path(member.name)
-                  if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit(f"Unsafe path inside native engine archive: {member.name}")
+                  if path.is_absolute() or ".." in path.parts or member.issym() or member.islnk() or member.isdev():
+                      raise SystemExit(f"Unsafe path/type inside native engine archive: {member.name}")
+          if os.environ["ENGINE_ID"] == "rtcw":
+              source_name = f"OAgin-RTCW-Source-{os.environ['RUN_ID']}.tar.gz"
+              source_archive = root / source_name
+              source_checksum = root / (source_name + ".sha256")
+              fields = source_checksum.read_text(encoding="utf-8").split()
+              if not source_archive.is_file() or not fields or fields[0].lower() != hashlib.sha256(source_archive.read_bytes()).hexdigest():
+                  raise SystemExit("RTCW GPL source archive/checksum is missing or invalid.")
+              with tarfile.open(source_archive, "r:gz") as source:
+                  source_members = source.getmembers()
+                  if not source_members or any(Path(member.name).is_absolute() or ".." in Path(member.name).parts or member.issym() or member.islnk() or member.isdev() for member in source_members):
+                      raise SystemExit("RTCW GPL source archive contains an unsafe entry.")
+                  if not any(member.name.endswith("source-manifest.json") for member in source_members):
+                      raise SystemExit("RTCW GPL source archive has no source provenance manifest.")
+              print(f"PASS: {source_name} and source SHA-256 verified.")
           print(f"PASS: {name} and SHA-256 verified ({archive.stat().st_size} bytes).")
           PY
 
       - name: Publish independently verifiable native engine Release asset
-        if: ${{ matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main' }}
+        if: ${{ matrix.id != 'rtcw' && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main') }}
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -497,6 +534,32 @@ jobs:
           files: |
             ${{ steps.archive_paths.outputs.archive }}
             ${{ steps.archive_paths.outputs.checksum }}
+
+      - name: Publish RTCW Core and matching GPL source Release assets
+        if: matrix.id == 'rtcw'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-rtcw-${{ github.run_id }}
+          name: OAgin native engine RTCW (build ${{ github.run_id }})
+          body: |
+            Return to Castle Wolfenstein single-player Android ARM64 Engine Core.
+            Pinned source revisions are recorded in the runtime and source manifests.
+            ABI arm64-v8a; Android API 29; NDK 28.2.13676358; SDL2 and GL4ES.
+            Installs independently through OAgin Core Store; engine binaries are not embedded in the APK.
+            Includes the GPL corresponding-source archive and upstream license notices.
+            Commercial game data is not included; import the required single-player PK3 files through OAgin.
+            Physical-device gameplay, graphics, audio and input testing remains pending.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.archive_paths.outputs.archive }}
+            ${{ steps.archive_paths.outputs.checksum }}
+            ${{ steps.archive_paths.outputs.source_archive }}
+            ${{ steps.archive_paths.outputs.source_checksum }}
 
       - name: Remove persistent native archive after successful Release publication
         if: success()
