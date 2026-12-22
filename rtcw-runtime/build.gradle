@@ -1,0 +1,92 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.library'
+}
+
+def rtcwPortRoot = rootProject.file('.cache/rtcw-android/3DsbsRTCW')
+def sdlRes = new File(rtcwPortRoot, 'engine/SDL/android-project/app/src/main/res')
+def bootstrapScript = rootProject.file('scripts/bootstrap_rtcw_android_dependencies.sh')
+def runtimeManifest = new JsonSlurper().parse(file('src/main/assets/rtcw/oagin-rtcw-runtime.json'))
+def expectedLibraries = runtimeManifest.nativeLibrariesExpected.collect { it.toString() }
+
+def getBashExecutable() {
+    if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')) {
+        def candidates = ['C:/Program Files/Git/bin/bash.exe']
+        def path = System.getenv('PATH')
+        if (path != null) path.split(File.pathSeparator).each { candidates << new File(it, 'bash.exe').absolutePath }
+        for (def candidate : candidates) if (new File(candidate).isFile()) return candidate
+    }
+    return 'bash'
+}
+
+def bootstrapRtcw = tasks.register('bootstrapRtcwAndroidDependencies', Exec) {
+    group = 'rtcw'
+    description = 'Fetches pinned iortcw, SDL2 and GL4ES sources and prepares the isolated SDL2 Java/JNI namespace.'
+    workingDir rootProject.projectDir
+    commandLine getBashExecutable(), bootstrapScript.absolutePath
+}
+
+def verifyRtcwNativePayload = tasks.register('verifyRtcwNativePayload') {
+    group = 'verification'
+    description = 'Checks the verified RTCW ARM64 library inventory before it is packaged into OAgin.'
+    dependsOn bootstrapRtcw
+    doLast {
+        def manifestFile = file('src/main/assets/rtcw/oagin-rtcw-runtime.json')
+        def manifest = new JsonSlurper().parse(manifestFile)
+        if (manifest.nativeBuildCompleted != true || manifest.native16kAligned != true || manifest.nativeBuildAbi != 'arm64-v8a') {
+            throw new GradleException('RTCW ARM64 native build is not verified. Run scripts/build_rtcw_android_arm64.sh first.')
+        }
+        if (manifest.androidActivityImported != true || manifest.commercialGameDataBundled != false) {
+            throw new GradleException('RTCW Android Activity provenance or commercial-game-data boundary is invalid.')
+        }
+        def libDir = file('src/main/jniLibs/arm64-v8a')
+        def actual = libDir.exists() ? fileTree(libDir).matching { include '*.so' }.files.collect { it.name }.sort() : []
+        if (actual != expectedLibraries.sort()) {
+            throw new GradleException("RTCW native inventory mismatch. Expected ${expectedLibraries.sort()}, found ${actual}.")
+        }
+        def hashes = manifest.nativeLibrarySha256
+        expectedLibraries.each { name ->
+            def expectedHash = hashes[name]?.toString()
+            if (expectedHash == null || !(expectedHash ==~ /(?i)[0-9a-f]{64}/)) {
+                throw new GradleException("RTCW provenance is missing a SHA-256 for ${name}.")
+            }
+            def actualHash = java.security.MessageDigest.getInstance('SHA-256').digest(new File(libDir, name).bytes).encodeHex().toString()
+            if (!expectedHash.equalsIgnoreCase(actualHash)) {
+                throw new GradleException("RTCW native SHA-256 mismatch: ${name}.")
+            }
+        }
+        println 'PASS: RTCW ARM64 native libraries and provenance are verified.'
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn bootstrapRtcw
+    dependsOn verifyRtcwNativePayload
+}
+
+android {
+    namespace 'com.oagin.rtcw.sdl'
+    compileSdk 36
+    defaultConfig {
+        minSdk 29
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java']
+            res.srcDirs = ['src/main/res', sdlRes]
+            assets.srcDirs = ['src/main/assets']
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+}
