@@ -20,7 +20,7 @@ public class RtcwGameDataValidatorTest {
         File root = temporary.newFolder("game-incoming");
         File main = new File(root, "main");
         assertTrue(main.mkdir());
-        createPk3(new File(main, "pak0.pk3"), "maps/assault.bsp");
+        createPk3(new File(main, "pak0.pk3"), "maps/escape1.bsp");
         for (int i = 1; i <= 4; i++) createPk3(new File(main, "sp_pak" + i + ".pk3"), "maps/sp" + i + ".bsp");
 
         assertEquals(main.getCanonicalFile(), RtcwGameDataValidator.validate(root));
@@ -30,7 +30,7 @@ public class RtcwGameDataValidatorTest {
         File root = temporary.newFolder("game-incoming");
         File main = new File(root, "main");
         assertTrue(main.mkdir());
-        createPk3(new File(main, "pak0.pk3"), "maps/assault.bsp");
+        createPk3(new File(main, "pak0.pk3"), "maps/escape1.bsp");
         createPk3(new File(main, "sp_pak1.pk3"), "maps/sp1.bsp");
         createPk3(new File(main, "sp_pak2.pk3"), "maps/sp2.bsp");
         createPk3(new File(main, "sp_pak3.pk3"), "maps/sp3.bsp");
@@ -43,26 +43,21 @@ public class RtcwGameDataValidatorTest {
         }
     }
 
-    @Test public void rejectsCampaignWithoutPak0Marker() throws Exception {
+    @Test public void doesNotAssumeAnUnverifiedRetailMapName() throws Exception {
         File root = temporary.newFolder("game-incoming");
         File main = new File(root, "main");
         assertTrue(main.mkdir());
-        createPk3(new File(main, "pak0.pk3"), "maps/not-the-campaign.bsp");
+        createPk3(new File(main, "pak0.pk3"), "maps/escape1.bsp");
         for (int i = 1; i <= 4; i++) createPk3(new File(main, "sp_pak" + i + ".pk3"), "maps/sp" + i + ".bsp");
 
-        try {
-            RtcwGameDataValidator.validate(root);
-            fail("pak0.pk3 with no campaign marker must be rejected.");
-        } catch (IOException expected) {
-            assertTrue(expected.getMessage().contains("campaign marker"));
-        }
+        assertEquals(main.getCanonicalFile(), RtcwGameDataValidator.validate(root));
     }
 
     @Test public void rejectsZipPathTraversalInsidePk3() throws Exception {
         File root = temporary.newFolder("game-incoming");
         File main = new File(root, "main");
         assertTrue(main.mkdir());
-        createPk3(new File(main, "pak0.pk3"), "maps/assault.bsp");
+        createPk3(new File(main, "pak0.pk3"), "maps/escape1.bsp");
         createPk3(new File(main, "sp_pak1.pk3"), "../escape.txt");
         for (int i = 2; i <= 4; i++) createPk3(new File(main, "sp_pak" + i + ".pk3"), "maps/sp" + i + ".bsp");
 
@@ -77,11 +72,11 @@ public class RtcwGameDataValidatorTest {
     @Test public void rejectsCaseCollidingPk3Entries() throws Exception {
         File archive = temporary.newFile("duplicate.pk3");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
-            put(zip, "maps/assault.bsp");
+            put(zip, "maps/escape1.bsp");
             put(zip, "MAPS/ASSAULT.BSP");
         }
         try {
-            RtcwGameDataValidator.validatePk3(archive, true);
+            RtcwGameDataValidator.validatePk3(archive);
             fail("Case-colliding ZIP entries must be rejected.");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("duplicate case-insensitive"));
@@ -95,7 +90,7 @@ public class RtcwGameDataValidatorTest {
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps\\\\escape"));
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("C:/absolute"));
         assertFalse(RtcwGameDataValidator.isSafeEntryPath("maps/" + (char) 1 + "bad"));
-        assertTrue(RtcwGameDataValidator.isSafeEntryPath("maps/assault.bsp"));
+        assertTrue(RtcwGameDataValidator.isSafeEntryPath("maps/escape1.bsp"));
     }
 
     @Test public void rejectsTruncatedOrNonZipPk3() throws Exception {
@@ -104,7 +99,7 @@ public class RtcwGameDataValidatorTest {
             stream.write("not a zip archive".getBytes(StandardCharsets.US_ASCII));
         }
         try {
-            RtcwGameDataValidator.validatePk3(archive, false);
+            RtcwGameDataValidator.validatePk3(archive);
             fail("Invalid PK3 archive must be rejected.");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("valid PK3/ZIP"));
