@@ -592,11 +592,31 @@ def patch_native_module_names(source_root: Path) -> None:
                 r"\s*sizeof\(\s*vm->name\s*\)\s*\)\s*;\s*$",
                 re.MULTILINE,
             )
-            matches_for_anchor = list(anchor_pattern.finditer(text))
+            function_match = re.search(
+                r"(?m)^\\s*(?:vm_t|void)\\s*\\*?\\s*VM_Create\\s*\\(",
+                text,
+            )
+            if function_match is None:
+                raise SystemExit(f"VM_Create function definition was not found in {vm}.")
+            body_start = text.find("{", function_match.end())
+            body_end = text.find("\\n}", body_start)
+            if body_start < 0 or body_end < 0:
+                raise SystemExit(f"Could not isolate the VM_Create function body in {vm}.")
+            loop_start = text.find("\\n\\tdo", body_start, body_end)
+            if loop_start < 0:
+                raise SystemExit(f"Could not locate the native/QVM load loop in VM_Create: {vm}.")
+            # VM_Create copies vm->name a second time after a failed QVM load.
+            # Only the first assignment, before the loader loop, is the Android Core insertion point.
+            before_load_loop = text[body_start:loop_start]
+            matches_for_anchor = list(anchor_pattern.finditer(before_load_loop))
             if len(matches_for_anchor) != 1:
-                raise SystemExit(f"Expected one original VM_Create module-name anchor in {vm}, found {len(matches_for_anchor)}.")
+                raise SystemExit(
+                    f"Expected one initial VM_Create module-name anchor before the load loop in {vm}, "
+                    f"found {len(matches_for_anchor)}."
+                )
             match = matches_for_anchor[0]
-            text = text[:match.end()] + "\n\n" + replacement + text[match.end():]
+            insertion = body_start + match.end()
+            text = text[:insertion] + "\\n\\n" + replacement + text[insertion:]
         else:
             raise SystemExit(f"Expected at most one native VM loader block in {vm}, found {len(matches)}.")
         vm.write_text(text, encoding="utf-8")
