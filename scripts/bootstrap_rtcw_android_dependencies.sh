@@ -31,7 +31,7 @@ test -s "$SOURCE_ROOT/app/app/jni/CMakeLists.txt" || fail "Pinned RTCW Android C
 # OAgin's Android/Core patches intentionally edit the same iortcw files after upstream
 # patches are applied. On Gradle preBuild, do not replay the upstream patch set over
 # that already-prepared tree: validate every pinned dependency and OAgin marker instead.
-rtcW_source_is_prepared() {
+rtcw_source_is_prepared() {
   local engine="$SOURCE_ROOT/engine/iortcw"
   local sdl="$SOURCE_ROOT/engine/SDL"
   local gl4es="$SOURCE_ROOT/engine/gl4es"
@@ -46,7 +46,7 @@ rtcW_source_is_prepared() {
   return 0
 }
 
-if rtcW_source_is_prepared; then
+if rtcw_source_is_prepared; then
   echo "PASS: pinned RTCW dependencies and OAgin source patches are already prepared; skipping upstream patch replay."
 else
   bash "$SOURCE_ROOT/scripts/setup.sh"
