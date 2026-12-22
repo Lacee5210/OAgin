@@ -248,6 +248,23 @@ def main() -> int:
                 failures.append(f"native library inventory does not contain engine SDL SONAME {alias}")
             if "libSDL2.so" in expected:
                 failures.append("legacy duplicate libSDL2.so is forbidden; use the engine-specific SDL SONAME")
+        if engine == "Return to Castle Wolfenstein":
+            required_libraries = {
+                "libRTCWSL.so", "libRTCWGL.so", "libRTCWMain.so",
+                "libRTCWCG.so", "libRTCWQG.so", "libRTCWUI.so", "libc++_shared.so",
+            }
+            if set(expected) != required_libraries:
+                failures.append("RTCW native library inventory does not match the isolated SDL2/GL4ES/RTCW module set")
+            if manifest.get("nativeBuildNdkVersionRequired") != "28.2.13676358":
+                failures.append("RTCW must use the isolated NDK r28c toolchain")
+            if completed and manifest.get("nativeBuildNdkVersion") != "28.2.13676358":
+                failures.append("RTCW native library provenance does not attest NDK r28c")
+            if manifest.get("commercialGameDataBundled") is not False:
+                failures.append("RTCW must not bundle commercial game data")
+            if completed and (manifest.get("androidActivityImported") is not True or manifest.get("androidSdlHostVerified") is not True):
+                failures.append("RTCW Android SDL Activity/JNI host has not passed the native build gate")
+            if manifest.get("sourceRevision") != "3drtcw:a96888bbd3c1ac42e7300d2526c4f71194371ed2":
+                failures.append("RTCW source provenance does not match the reviewed 3DRTCW baseline")
         if engine == "DOOM 3 BFG (native bundle only)":
             required_libraries = {"libRBDoom3BFG.so", "libq3eloader.so", "libc++_shared.so"}
             if set(expected) != required_libraries:
