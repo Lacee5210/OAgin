@@ -238,9 +238,9 @@ def patch_android_gamepad_input(source_root: Path) -> None:
     input_file = source_root / "engine/iortcw/SP/code/sdl/sdl_input.c"
     text = input_file.read_text(encoding="utf-8")
 
-    def replace_hunk(old: str, new: str, description: str) -> None:
+    def replace_hunk(old: str, new: str, description: str, already_applied: str = "") -> None:
         nonlocal text
-        if new in text:
+        if new in text or (already_applied and already_applied in text):
             return
         count = text.count(old)
         if count != 1:
@@ -318,7 +318,10 @@ def patch_android_gamepad_input(source_root: Path) -> None:
 	Com_Printf( "Balls:      %d\n", SDL_JoystickNumBalls(stick) );
 	Com_Printf( "Use Analog: %s\n", in_joystickUseAnalog->integer ? "Yes" : "No" );
 	Com_Printf( "Is gamepad: %s\n", gamepad ? "Yes" : "No" );"""
-    replace_hunk(old_open, new_open, "virtual-joystick-safe gamepad selection")
+    replace_hunk(
+        old_open, new_open, "virtual-joystick-safe gamepad selection",
+        "joyIndex = in_joystickNo->integer;",
+    )
 
     replace_hunk(
         r"""	IN_ProcessEvents( );""",
@@ -338,6 +341,7 @@ def patch_android_gamepad_input(source_root: Path) -> None:
 
 	IN_ProcessEvents( );""",
         "console/chat-only soft keyboard",
+        "SDL_IsTextInputActive( )",
     )
     replace_hunk(
         r"""	SDL_StartTextInput( );""",
