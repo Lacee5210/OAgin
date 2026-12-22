@@ -382,6 +382,106 @@ def patch_android_gamepad_input(source_root: Path) -> None:
         raise SystemExit("RTCW Android input compatibility patch is incomplete: " + ", ".join(missing))
 
 
+def patch_android_touch_input(source_root: Path) -> None:
+    """Apply the 3DRTCW touch-event, touch lifecycle and SDL no-mouse-emulation hunks."""
+    input_file = source_root / "engine/iortcw/SP/code/sdl/sdl_input.c"
+    text = input_file.read_text(encoding="utf-8")
+
+    def replace_once(old: str, new: str, description: str, already_applied: str = "") -> None:
+        nonlocal text
+        if new in text or (already_applied and already_applied in text):
+            return
+        count = text.count(old)
+        if count != 1:
+            raise SystemExit(
+                f"RTCW touch hunk {description!r} is neither original nor fully applied "
+                f"in {input_file} (matches={count})."
+            )
+        text = text.replace(old, new, 1)
+
+    finger_cases = r"""			case SDL_FINGERDOWN:
+			case SDL_FINGERMOTION:
+			case SDL_FINGERUP:
+				CL_TouchEvent( e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERMOTION ? 1 : 2,
+					(long long)e.tfinger.fingerId, e.tfinger.x, e.tfinger.y );
+				break;
+
+			case SDL_MOUSEBUTTONDOWN:"""
+    replace_once(
+        "			case SDL_MOUSEBUTTONDOWN:",
+        finger_cases,
+        "SDL finger down/motion/up events",
+        "CL_TouchEvent( e.type == SDL_FINGERDOWN",
+    )
+
+    frame_signature = "void IN_Frame( void )"
+    frame_start = text.find(frame_signature)
+    frame_end = text.find("\n}", frame_start)
+    if frame_start < 0 or frame_end < 0:
+        raise SystemExit(f"RTCW IN_Frame function boundaries changed in {input_file}.")
+    frame_block = text[frame_start:frame_end]
+    old_frame = "	IN_ProcessEvents( );"
+    new_frame = (
+        "	IN_ProcessEvents( );\n"
+        "	cl_gamepadPresent = ( gamepad != NULL );\n"
+        "	CL_TouchFrame( );"
+    )
+    if new_frame not in frame_block and "CL_TouchFrame( );" not in frame_block:
+        count = frame_block.count(old_frame)
+        if count != 1:
+            raise SystemExit(
+                f"RTCW touch frame lifecycle hunk is neither original nor fully applied "
+                f"inside IN_Frame() in {input_file} (matches={count})."
+            )
+        frame_block = frame_block.replace(old_frame, new_frame, 1)
+        text = text[:frame_start] + frame_block + text[frame_end:]
+
+    init_signature = "void IN_Init( void *windowData )"
+    init_start = text.find(init_signature)
+    init_end = text.find("\n}", init_start)
+    if init_start < 0 or init_end < 0:
+        raise SystemExit(f"RTCW IN_Init function boundaries changed in {input_file}.")
+    init_block = text[init_start:init_end]
+    old_init = r"""#ifndef __ANDROID__
+	SDL_StartTextInput( );
+#else
+	// on Android the soft keyboard is only wanted for the console / chat (see IN_Frame)
+#endif"""
+    new_init = r"""#ifndef __ANDROID__
+	SDL_StartTextInput( );
+#else
+	// on Android the soft keyboard is only wanted for the console / chat (see IN_Frame);
+	// touches are handled as fingers (cl_touch.c), not as an emulated mouse
+	/* OAGIN_RTCW_ANDROID_TOUCH_INPUT */
+	SDL_SetHint( SDL_HINT_TOUCH_MOUSE_EVENTS, "0" );
+#endif"""
+    if new_init not in init_block:
+        count = init_block.count(old_init)
+        if count != 1:
+            raise SystemExit(
+                f"RTCW Android touch hint hunk is neither original nor fully applied "
+                f"inside IN_Init() in {input_file} (matches={count})."
+            )
+        init_block = init_block.replace(old_init, new_init, 1)
+        text = text[:init_start] + init_block + text[init_end:]
+
+    input_file.write_text(text, encoding="utf-8")
+    updated = input_file.read_text(encoding="utf-8")
+    required = (
+        "SDL_FINGERDOWN",
+        "SDL_FINGERMOTION",
+        "SDL_FINGERUP",
+        "CL_TouchEvent(",
+        "cl_gamepadPresent = ( gamepad != NULL );",
+        "CL_TouchFrame( );",
+        "OAGIN_RTCW_ANDROID_TOUCH_INPUT",
+        'SDL_SetHint( SDL_HINT_TOUCH_MOUSE_EVENTS, "0" );',
+    )
+    missing = [value for value in required if value not in updated]
+    if missing:
+        raise SystemExit("RTCW Android touch compatibility patch is incomplete: " + ", ".join(missing))
+
+
 def patch_native_module_names(source_root: Path) -> None:
     vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
     text = vm.read_text(encoding="utf-8")
@@ -467,6 +567,7 @@ def main() -> int:
     patch_android_runtime_hunks(source_root)
     patch_android_paths(source_root)
     patch_android_gamepad_input(source_root)
+    patch_android_touch_input(source_root)
     patch_core_native_module_directory(source_root)
     patch_native_module_names(source_root)
 
