@@ -31,7 +31,8 @@ The current C++ library implements:
 7. Variable-length UE3 868/3 FObjectExport parsing through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
 8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
 9. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
-10. Host-side synthetic package tests, including malformed references and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+10. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
+11. Host-side synthetic package tests, including malformed references and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -62,16 +63,22 @@ game files locally and builds the public outlast_ue3_inspect tool against the
 actual OLGame/CookedPCConsole/Core.upk. It keeps the detailed JSON output and
 all game-derived data in the private runner cache.
 
-At the latest status check on 2026-12-22, validation run 50991146909 was
-still pending, and GitHub returned no runner-assigned job for that run.
-Therefore the actual Core.upk LZO blocks, FName/import/export records and
-DependsMap have **not** yet been confirmed by the public C++ reader. The
-metadata-only fixture and synthetic LZO tests are not substitutes for this gate.
+The public inspector now has an explicit --verify-all-blocks mode. The
+private workflow invokes that mode before parsing package tables, so it must
+successfully decode both physical LZO blocks rather than infer success from
+table reads that may touch only the first block.
+
+At the latest status check on 2026-12-22, validation run 50992594188 was still
+pending, and GitHub returned no runner-assigned job for it. Therefore the
+actual Core.upk LZO blocks, FName/import/export records and DependsMap have
+**not** yet been confirmed by the public C++ reader. The metadata-only fixture
+and synthetic LZO tests are not substitutes for this gate.
 
 The expected package metadata is version 868/licensee 3, compression flag 2,
-one chunk with two blocks, 821 names, 18 imports, 1,530 exports and 1,530
-per-export dependency entries. The workflow verifies these counts and the
-reader's successful completion. The full private report stays private; only
+one chunk with two blocks, 219,916 uncompressed bytes, 821 names, 18 imports,
+1,530 exports and 1,530 per-export dependency entries. The workflow also checks
+the observed DependsMap accounting: 6,120 consumed bytes, zero references and
+zero trailing header bytes. The full private report stays private; only
 non-sensitive counts and validation outcomes are written to the Actions summary.
 
 ## Third-party LZO license decision
