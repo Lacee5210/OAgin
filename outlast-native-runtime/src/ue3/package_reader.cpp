@@ -410,6 +410,9 @@ void PackageReader::parse_summary() {
         }
         summary_.chunks.push_back(std::move(chunk));
     }
+    if (summary_.file_version >= 482u) {
+        summary_.u3_unk60 = cursor.u32("U3unk60");
+    }
 
     // The chunk table is part of FPackageFileSummary. A disagreement means the
     // summary cursor/table parser is not aligned with this package version.
@@ -424,6 +427,19 @@ void PackageReader::parse_summary() {
         throw PackageError("UE3 package table count exceeds the safety limit.");
     }
     const auto logical_size = virtual_size(summary_);
+    if (summary_.header_size > logical_size) {
+        throw PackageError("UE3 HeadersSize exceeds the logical package bounds.");
+    }
+    if (summary_.depends_offset > logical_size) {
+        throw PackageError("UE3 DependsOffset exceeds the logical package bounds.");
+    }
+    if (summary_.file_version >= 334u &&
+        summary_.import_count != 0u &&
+        summary_.import_offset + static_cast<std::uint64_t>(summary_.import_count) *
+            kImportEntrySize != summary_.export_offset &&
+        summary_.export_offset > summary_.import_offset) {
+        throw PackageError("Outlast import table does not end at ExportOffset.");
+    }
     for (const auto& item : {
              std::pair<std::uint32_t, std::uint32_t>{summary_.name_count, summary_.name_offset},
              {summary_.import_count, summary_.import_offset},
