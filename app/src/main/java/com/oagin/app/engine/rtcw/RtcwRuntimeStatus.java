@@ -151,14 +151,16 @@ public final class RtcwRuntimeStatus {
     }
 
     private static boolean sameInventory(JSONArray expected, JSONArray packaged) {
-        if (expected == null || packaged == null || expected.length() != packaged.length()) return false;
+        if (expected == null || packaged == null || expected.length() != packaged.length()
+                || expected.length() != RtcwRuntimeSpec.REQUIRED_NATIVE_LIBRARIES.size()) return false;
         java.util.Set<String> values = new java.util.HashSet<>();
         for (int i = 0; i < expected.length(); i++) {
             String name = expected.optString(i, "");
             if (!name.matches("lib[A-Za-z0-9_+.-]+\\.so") || !values.add(name)) return false;
         }
+        if (!values.containsAll(RtcwRuntimeSpec.REQUIRED_NATIVE_LIBRARIES)) return false;
         for (int i = 0; i < packaged.length(); i++) if (!values.remove(packaged.optString(i, ""))) return false;
-        return values.isEmpty() && values.containsAll(RtcwRuntimeSpec.REQUIRED_NATIVE_LIBRARIES);
+        return values.isEmpty();
     }
 
     private static boolean isAarch64LibraryAvailable(Context context, String nativeDir, String name) {
