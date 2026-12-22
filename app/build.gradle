@@ -93,6 +93,8 @@ dependencies {
     implementation project(':doom3bfg-runtime')
     // Q2REPRO Android host and its version-matched SDL3 3.4.14 Java bridge.
     implementation project(':q2repro-runtime')
+    // Return to Castle Wolfenstein single-player: isolated SDL2/GL4ES Activity and ARM64 native host.
+    implementation project(':rtcw-runtime')
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20260814'
 }
