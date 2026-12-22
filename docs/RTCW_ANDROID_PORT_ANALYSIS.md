@@ -134,3 +134,8 @@ The RTCW-only retry passed source/regression tests but the bootstrap could not c
 The first run with the unified touch-source cache repair passed the gamepad/touch idempotence test but the static bootstrap guard test expected the substring `git ls-files --error-unmatch`. The implementation correctly scopes the command to the iortcw checkout as `git -C "$repository" ls-files --error-unmatch`; only the test expectation was too narrow. The assertion now matches the complete scoped command. No bootstrap behavior or native source changed in this correction.
 
 The tracked-source cache-repair regression check now asserts the exact nested-repository command `git -C "$repository" hash-object "$target"`. This keeps the test tied to the correct iortcw Git working tree rather than accepting a command that would inspect the OAgin root repository.
+
+
+## RTCW-only shallow checkout (2026-12-22)
+
+The isolated RTCW builder and bootstrap do not use the OAgin root repository's commit history: the Android engine, iortcw, SDL2 and GL4ES sources are fetched and verified independently at fixed full commit IDs. The per-engine workflow now uses `fetch-depth: 1` only for `matrix.id == 'rtcw'`; all other engine jobs retain their previous full-history checkout. This reduces unnecessary root-history transfer without changing any pinned upstream dependency or persistent build cache. A regression test guards the RTCW-only conditional and confirms the RTCW build script does not invoke `git describe` or `git log`.
