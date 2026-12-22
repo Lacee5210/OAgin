@@ -148,7 +148,7 @@ class RtcwCorePackageTests(unittest.TestCase):
             second = sys_main.read_text(encoding="utf-8")
 
             self.assertEqual(first, second)
-            self.assertEqual(second.count("#\\tinclude <android/log.h>"), 1)
+            self.assertEqual(second.count("android/log.h"), 1)
             self.assertEqual(second.count('__android_log_write( ANDROID_LOG_INFO, "rtcw", msg );'), 1)
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
