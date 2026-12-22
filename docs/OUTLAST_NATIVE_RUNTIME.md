@@ -89,9 +89,9 @@ for all 86 import entries by resolution status and keeps the detailed object
 paths and complete JSON report in the private runner cache. Only aggregate
 status counts are written to the Actions summary.
 
-At the latest status check on 2026-12-22, private validation run 51003154554
-was still pending, and GitHub had not assigned it a runner job. Therefore the
-actual Core.upk and AdminBlock_Persistent.upk LZO blocks, FName/import/export/
+At the latest status check on 2026-12-22, the newest private validation
+run was still pending, and GitHub had not assigned it a runner job. Therefore
+the actual Core.upk and AdminBlock_Persistent.upk LZO blocks, FName/import/export/
 DependsMap records and cross-package import links have **not** yet been
 confirmed by the public C++ reader. The metadata-only fixture and synthetic
 tests are not substitutes for this gate.
