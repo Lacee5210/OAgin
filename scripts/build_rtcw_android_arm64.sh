@@ -38,67 +38,40 @@ echo "[RTCW] Prepare pinned single-player Android source and isolated SDL/JNI na
 bash "$ROOT/scripts/bootstrap_rtcw_android_dependencies.sh"
 
 mkdir -p "$OUTPUT"
+# Preserve this engine's own Ninja object/output cache between isolated RTCW retries.
+# CMake/Ninja recompiles only changed source files; never clean another engine's cache.
+rm -f "$MANIFEST"
+cp "$BASE_MANIFEST" "$MANIFEST"
 # The Android host must remain native-payload-free, including legacy prototype files.
 rm -rf "$ROOT/rtcw-runtime/src/main/jniLibs"
+
+echo "[RTCW] Configure and incrementally build only RTCW ARM64 native targets with NDK $ACTUAL_NDK."
+cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a \
+  -DANDROID_PLATFORM=android-29 \
+  -DANDROID_STL=c++_shared \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DOAGIN_RTCW_SOURCE_ROOT="$SOURCE_ROOT" \
+  -DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY="$OUTPUT"
+cmake --build "$BUILD_DIR" --parallel "$JOBS"
+
+for library in "\${LIBRARIES[@]}"; do
+  [[ -s "$OUTPUT/$library" ]] || fail "RTCW CMake output is missing $library in $OUTPUT."
+done
+
 LIBCXX="$OAGIN_NDK_CXX_RUNTIME"
 [[ -s "$LIBCXX" ]] || fail "Pinned NDK libc++_shared.so is missing: $LIBCXX"
+cp --preserve=mode,timestamps "$LIBCXX" "$OUTPUT/libc++_shared.so"
 
-verify_native_output() {
-  python3 "$ROOT/tools/verify_rtcw_native.py" \
-    --directory "$OUTPUT" \
-    --manifest "$MANIFEST" \
-    --ndk "$NDK" \
-    --readelf "$OAGIN_NDK_READELF" \
-    --generated-java "$ROOT/rtcw-runtime/build/generated/rtcw-sdl-java" \
-    --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
-}
-
-REUSE_NATIVE=0
-if [[ -s "$BUILD_DIR/CMakeCache.txt" ]] \
-    && grep -Eq "^ANDROID_ABI:[A-Z]+=arm64-v8a$" "$BUILD_DIR/CMakeCache.txt" \
-    && grep -Eq "^ANDROID_PLATFORM:[A-Z]+=android-29$" "$BUILD_DIR/CMakeCache.txt" \
-    && [[ "$(find "$OUTPUT" -maxdepth 1 -type f -name '*.so' | wc -l)" -eq 6 ]]; then
-  COMPLETE=1
-  for library in "${LIBRARIES[@]}"; do
-    [[ -s "$OUTPUT/$library" ]] || COMPLETE=0
-  done
-  if [[ "$COMPLETE" -eq 1 ]]; then
-    echo "[RTCW] Reusing the previously compiled RTCW-only ARM64 native outputs."
-    cp --preserve=mode,timestamps "$LIBCXX" "$OUTPUT/libc++_shared.so"
-    cp "$BASE_MANIFEST" "$MANIFEST"
-    if verify_native_output; then
-      REUSE_NATIVE=1
-      echo "PASS: cached RTCW native libraries revalidated; no CMake recompilation required."
-    else
-      echo "WARN: cached RTCW native output failed verification; rebuilding RTCW only." >&2
-      rm -f "$OUTPUT"/*.so "$MANIFEST"
-    fi
-  fi
-fi
-
-if [[ "$REUSE_NATIVE" -ne 1 ]]; then
-  rm -f "$OUTPUT"/*.so "$MANIFEST"
-  cp "$BASE_MANIFEST" "$MANIFEST"
-  echo "[RTCW] Configure and build only RTCW ARM64 native targets with NDK $ACTUAL_NDK."
-  cmake -S "$ROOT/rtcw-runtime/src/main/jni" -B "$BUILD_DIR" -G Ninja \
-    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a \
-    -DANDROID_PLATFORM=android-29 \
-    -DANDROID_STL=c++_shared \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DOAGIN_RTCW_SOURCE_ROOT="$SOURCE_ROOT" \
-    -DOAGIN_RTCW_NATIVE_OUTPUT_DIRECTORY="$OUTPUT"
-  cmake --build "$BUILD_DIR" --parallel "$JOBS"
-
-  for library in "${LIBRARIES[@]}"; do
-    [[ -s "$OUTPUT/$library" ]] || fail "RTCW CMake output is missing $library in $OUTPUT."
-  done
-
-  cp --preserve=mode,timestamps "$LIBCXX" "$OUTPUT/libc++_shared.so"
-  echo "[RTCW] Verify exact ARM64 ELF inventory, DT_SONAME, DT_NEEDED closure, SHA-256 and 16 KB PT_LOAD alignment."
-  verify_native_output
-fi
-
+echo "[RTCW] Verify exact ARM64 ELF inventory, DT_SONAME, DT_NEEDED closure, SHA-256 and 16 KB PT_LOAD alignment."
+python3 "$ROOT/tools/verify_rtcw_native.py" \
+  --directory "$OUTPUT" \
+  --manifest "$MANIFEST" \
+  --ndk "$NDK" \
+  --readelf "$OAGIN_NDK_READELF" \
+  --generated-java "$ROOT/rtcw-runtime/build/generated/rtcw-sdl-java" \
+  --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
 echo "[RTCW] Assemble only the host AAR; native libraries stay in the separately versioned Core."
 echo "[RTCW] Run targeted RTCW PK3 validator tests and compile the Android host."
 bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest :rtcw-runtime:assembleRelease
