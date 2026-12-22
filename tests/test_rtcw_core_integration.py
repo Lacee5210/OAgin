@@ -405,6 +405,10 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("must not embed native Engine Core libraries", build)
         self.assertIn("RtcwCoreLoader.load(getApplicationContext())", activity)
         self.assertIn("OAGIN_RTCW_CORE_DIRECTORY", source_patcher)
+        rtcw_build = (ROOT / "scripts/build_rtcw_android_arm64.sh").read_text(encoding="utf-8")
+        self.assertIn(":rtcw-runtime:testDebugUnitTest", rtcw_build)
+        self.assertIn(":rtcw-runtime:assembleRelease", rtcw_build)
+        self.assertNotIn(":rtcw-runtime:testReleaseUnitTest", rtcw_build)
         self.assertIn("Cvar_VariableString", source_patcher)
         self.assertIn("oagin_core_dir", source_patcher)
 
