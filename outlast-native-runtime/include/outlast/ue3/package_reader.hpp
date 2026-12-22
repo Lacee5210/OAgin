@@ -92,6 +92,17 @@ struct ExportEntry {
     std::int32_t u3_unk6c{};
 };
 
+struct DependencyEntry {
+    std::uint32_t export_index{};
+    std::vector<std::int32_t> package_indices;
+};
+
+struct DependencyTable {
+    std::vector<DependencyEntry> entries;
+    std::uint32_t bytes_consumed{};
+    std::uint32_t trailing_header_bytes{};
+};
+
 class PackageReader final {
 public:
     explicit PackageReader(std::filesystem::path path);
@@ -108,6 +119,7 @@ public:
         const std::vector<NameEntry>& names) const;
     std::vector<ExportEntry> read_export_table(
         const std::vector<NameEntry>& names) const;
+    DependencyTable read_dependency_table() const;
 
 private:
     struct FileState;
