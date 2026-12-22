@@ -232,9 +232,9 @@ class RtcwCorePackageTests(unittest.TestCase):
             # Simulate the persistent runner cache after an earlier patch run:
             # the functional changes exist, but the newer OAgin markers do not.
             legacy = second.replace(
-                "/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\\n", ""
+                "/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\n", ""
             ).replace(
-                "/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\\n", ""
+                "/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\n", ""
             )
             self.assertNotIn("OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION", legacy)
             self.assertNotIn("OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT", legacy)
