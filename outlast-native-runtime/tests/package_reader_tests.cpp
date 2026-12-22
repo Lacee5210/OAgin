@@ -921,6 +921,39 @@ void test_cross_package_import_resolution_by_outer_path() {
             "missing target object was not reported as MissingExport");
 }
 
+void test_cross_package_import_resolution_reports_ambiguous_exports() {
+    outlast::ue3::ExportEntry first;
+    first.index = 0u;
+    first.object_name = "Duplicate";
+    first.package_index = 0;
+
+    outlast::ue3::ExportEntry second;
+    second.index = 1u;
+    second.object_name = "Duplicate";
+    second.package_index = 0;
+
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry child;
+    child.index = 1u;
+    child.object_name = "Duplicate";
+    child.package_index = -1;
+
+    auto core = make_catalog_package("Core", 0u, {}, {first, second});
+    auto source = make_catalog_package("Game", 2u, {root, child}, {});
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(source));
+
+    const auto resolutions = catalog.resolve_imports("Game");
+    require(resolutions[1].status ==
+                outlast::ue3::ImportResolutionStatus::AmbiguousExport,
+            "duplicate export path was not reported as ambiguous");
+}
+
 void test_cross_package_import_resolution_reports_missing_and_unsupported_paths() {
     outlast::ue3::ImportEntry missing_root;
     missing_root.index = 0u;
@@ -1098,6 +1131,7 @@ int main() {
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_cross_package_import_resolution_by_outer_path();
+        test_cross_package_import_resolution_reports_ambiguous_exports();
         test_cross_package_import_resolution_reports_missing_and_unsupported_paths();
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();
