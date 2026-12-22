@@ -185,6 +185,11 @@ class RtcwCorePackageTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn('"fs_basepath", root.getAbsolutePath()', launch_plan)
         self.assertIn('"fs_homepath", home.getAbsolutePath()', launch_plan)
+        preparer = (ROOT / "tools/prepare_rtcw_android.py").read_text(encoding="utf-8")
+        self.assertLess(
+            preparer.index("patch_android_paths(source_root)"),
+            preparer.index("patch_android_runtime_hunks(source_root)"),
+        )
 
     def test_android_gamepad_patch_is_idempotent_and_keeps_chat_text_input(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
