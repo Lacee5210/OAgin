@@ -159,10 +159,13 @@ class RtcwCorePackageTests(unittest.TestCase):
             vm = source_root / "engine/iortcw/SP/code/qcommon/vm.c"
             vm.parent.mkdir(parents=True)
             vm.write_text(
-                "void VM_Create(void) {\\n"
-                "\\tQ_strncpyz(vm->name, module, sizeof(vm->name));\\n"
-                "\\tdo {\\n\\t\\tbreak;\\n\\t} while (0);\\n"
-                "}\\n",
+                """void VM_Create(void) {
+    Q_strncpyz(vm->name, module, sizeof(vm->name));
+    do {
+        break;
+    } while (0);
+}
+""",
                 encoding="utf-8",
             )
             PREPARE.patch_native_module_names(source_root)
