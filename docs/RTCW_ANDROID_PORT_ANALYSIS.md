@@ -97,3 +97,5 @@ The retry after the native-array correction stopped in source bootstrap, before 
 ## Android controller and soft-keyboard patch (2026-12-22)
 
 The pinned 3DRTCW patch `0005-pick-game-controller.patch` is not discarded. It addresses Android devices that enumerate virtual uinput/accelerometer joystick devices before physical controllers, and changes SDL text input so the soft keyboard appears only while the console or chat catcher is active. The OAgin preparer reproduces these changes hunk-by-hunk with stable markers and idempotent recognition; a unit test applies the preparation twice and asserts identical source. The upstream patch is skipped by the generic patch loop only because its hunks are now applied by this explicit, testable preparer.
+
+The first job after adding the gamepad patch test exposed a second matching `SDL_StartTextInput()` call in `IN_Frame()` and `IN_Init()`. The preparer now locates the `IN_Init()` function body and modifies only its initialization call. The test asserts that both functions retain exactly one intended call, while the Android soft keyboard is enabled only by the console/chat state check in `IN_Frame()`.
