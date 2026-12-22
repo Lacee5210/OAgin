@@ -237,7 +237,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$ENGINE_ID" == "rtcw" ]]; then
-            python3 -m compileall -q scripts/build_rtcw_android_arm64.sh scripts/package_rtcw_core.py scripts/package_rtcw_source_bundle.py tools/prepare_rtcw_android.py tools/verify_rtcw_native.py tests/test_rtcw_core_integration.py
+            python3 -m compileall -q scripts/package_rtcw_core.py scripts/package_rtcw_source_bundle.py tools/prepare_rtcw_android.py tools/verify_rtcw_native.py tests/test_rtcw_core_integration.py
             python3 -m unittest discover -s tests -p 'test_rtcw_core_integration.py' -v
             bash -n scripts/build_rtcw_android_arm64.sh scripts/bootstrap_rtcw_android_dependencies.sh scripts/build_one_android_arm64.sh
           else
