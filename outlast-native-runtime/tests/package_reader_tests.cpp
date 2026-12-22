@@ -663,6 +663,22 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             "tagged-property block byte accounting is not exact");
     require(block.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
             "tagged-property parser did not preserve the trailing native data");
+    const auto fixture_860_2 = build_zlib_export_fixture(
+        -1, -1, 860u, 2u, names, serial);
+    TemporaryPackage file_860_2(fixture_860_2.file);
+    outlast::ue3::PackageReader reader_860_2(file_860_2.path());
+    const auto names_860_2 = reader_860_2.read_name_table();
+    const auto exports_860_2 = reader_860_2.read_export_table(names_860_2);
+    const auto block_860_2 = reader_860_2.read_tagged_properties(
+        exports_860_2.front(), names_860_2);
+    require(block_860_2.properties.size() == 4u &&
+            block_860_2.properties[1].has_bool_value &&
+            block_860_2.properties[1].bool_value == 1u &&
+            block_860_2.properties[2].struct_name == "Vector" &&
+            block_860_2.properties[3].enum_name == "EMode",
+            "UE3 860/2 tagged-property dialect parsing failed");
+    require(block_860_2.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
+            "UE3 860/2 parser did not preserve the native data tail");
 }
 
 void test_tagged_property_parser_rejects_malformed_serial_data() {
