@@ -343,15 +343,29 @@ def patch_android_gamepad_input(source_root: Path) -> None:
         "console/chat-only soft keyboard",
         "SDL_IsTextInputActive( )",
     )
-    replace_hunk(
-        r"""	SDL_StartTextInput( );""",
-        r"""#ifndef __ANDROID__
+    # The IN_Frame console/chat block above also contains SDL_StartTextInput().
+    # Restrict this final hunk to IN_Init() so it cannot match the runtime call.
+    init_signature = "void IN_Init( void *windowData )"
+    init_start = text.find(init_signature)
+    init_end = text.find("\\n}", init_start)
+    if init_start < 0 or init_end < 0:
+        raise SystemExit(f"RTCW IN_Init function boundaries changed in {input_file}.")
+    init_block = text[init_start:init_end]
+    old_init = r"""	SDL_StartTextInput( );"""
+    new_init = r"""#ifndef __ANDROID__
 	SDL_StartTextInput( );
 #else
 	// on Android the soft keyboard is only wanted for the console / chat (see IN_Frame)
-#endif""",
-        "Android soft keyboard initialization",
-    )
+#endif"""
+    if new_init not in init_block:
+        count = init_block.count(old_init)
+        if count != 1:
+            raise SystemExit(
+                f"RTCW Android soft-keyboard initialization hunk is neither original nor applied "
+                f"inside IN_Init() in {input_file} (matches={count})."
+            )
+        init_block = init_block.replace(old_init, new_init, 1)
+        text = text[:init_start] + init_block + text[init_end:]
 
     input_file.write_text(text, encoding="utf-8")
     updated = input_file.read_text(encoding="utf-8")
