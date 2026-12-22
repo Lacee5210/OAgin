@@ -33,7 +33,8 @@ The current C++ library implements:
 9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges. Cross-package import resolution remains future work.
 10. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
 11. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
-12. Host-side synthetic package tests, including malformed references, multi-block LZO round trips, signed import/export graph edges and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+12. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; any bytes after the terminator remain an opaque native tail.
+13. Host-side synthetic package tests, including malformed references, multi-block LZO round trips, signed import/export graph edges, tagged-property headers for both measured dialects and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -103,6 +104,15 @@ It also checks 1,996 DependsMap bytes, zero references and zero trailing
 header bytes. Full private reports stay in the runner cache; only non-sensitive
 counts and validation outcomes are written to the Actions summary.
 
+## Tagged-property format reference
+
+The UE3 property-tag framing and version thresholds are cross-checked against
+the public UEViewer format reference at
+https://github.com/gildor2/UEViewer/blob/master/Unreal/UnObject.cpp#L3063-L3155.
+That reference is used only to verify the serialized field order and threshold
+concepts; the OAgin parser is independently authored, bounds every read by the
+export serial range and leaves unknown value payloads opaque.
+
 ## Third-party LZO license decision
 
 The upstream liblzo2 reference implementation is GPL-licensed. It is not
@@ -134,10 +144,11 @@ consequence of successfully parsing Core.upk. Its dependency order is:
 2. Validate the same reader against at least one additional cooked Outlast
    package, then resolve the measured import/export/dependency references into
    a package graph.
-3. Implement bounded UE3 tagged-property and UObject/class deserialization,
-   with synthetic fixtures and private package validation.
-4. Load the first cooked map's world/level and essential objects, including
-   names, references, transforms and asset links.
+3. Validate the new tagged-property reader against private export serial
+   payloads from both package dialects; then add class-specific property-value
+   decoding and UObject/class metadata with private fixtures.
+4. Resolve cross-package imports and load the first cooked map's world/level
+   and essential objects, including names, references, transforms and asset links.
 5. Implement a minimal visible renderer and input path sufficient to enter a
    representative game scene; then add the required material, texture, mesh,
    animation and streaming support.
@@ -152,8 +163,8 @@ screen alone does not count as a game launch.
 ## Not yet implemented
 
 - Cross-package import resolution and complete package dependency graph construction.
-- FObjectExport serial payload and UObject/property deserialization.
-- Tagged properties, class metadata and reflection/object lifecycle.
+- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads; class-specific property-value decoding is not implemented.
+- UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.
 - UnrealScript bytecode decoding and a bounded VM.
