@@ -113,3 +113,8 @@ The upstream `0006-touch.patch` is retained without replaying its overlapping `s
 ## SDL finger-event regression fixture correction (2026-12-22)
 
 The first RTCW-only run after splitting the upstream `0006-touch.patch` reached the targeted test suite but the synthetic `sdl_input.c` fixture used a one-tab `SDL_MOUSEBUTTONDOWN` case label. The pinned upstream `iortcw` input switch uses a three-tab case label, so the touch preparer correctly refused to modify the mismatched fixture. The test fixture now mirrors the upstream indentation and still applies the gamepad and touch preparations twice to verify idempotence. No engine implementation or unrelated Core changed in this test correction.
+
+
+## Gamepad/touch soft-keyboard patch idempotency correction (2026-12-22)
+
+The next RTCW-only run found that the touch preparer extends the `IN_Init()` soft-keyboard comment, so a second invocation of the earlier gamepad preparer no longer matched its original complete block and wrapped it a second time. The gamepad preparer now also recognizes the stable `OAGIN_RTCW_ANDROID_TOUCH_INPUT` marker as proof that the shared Android initialization wrapper is already present. The regression test now explicitly requires exactly one `#ifndef __ANDROID__` wrapper and one `SDL_StartTextInput()` call in `IN_Init()`, while retaining the separate console/chat runtime call in `IN_Frame()`.
