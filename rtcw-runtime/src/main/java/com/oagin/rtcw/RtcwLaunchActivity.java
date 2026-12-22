@@ -60,7 +60,7 @@ public final class RtcwLaunchActivity extends Activity {
             }
             RtcwGameDataValidator.validate(root);
             for (String arg : args) {
-                if (arg == null || arg.indexOf('\\0') >= 0) return "Érvénytelen RTCW indítási argumentum.";
+                if (arg == null || arg.indexOf((char) 0) >= 0) return "Érvénytelen RTCW indítási argumentum.";
             }
         } catch (Exception failure) {
             return safe(failure.getMessage());
