@@ -127,3 +127,8 @@ The latest RTCW-only run passed the archive/source tests but found a cross-patch
 ## Stale generated touch-source cache repair (2026-12-22)
 
 The RTCW-only retry passed source/regression tests but the bootstrap could not classify `SP/code/client/cl_touch.c` as either the original or the exactly-applied new-file hunk. The pinned iortcw commit does not contain this path; it is created only by 3DRTCW's pinned `0006-touch.patch`. The bootstrap now verifies the new-file blob against the pinned `fc4d70f` Git object ID. If it differs, the bootstrap replaces it only when the target is a regular, untracked file carrying the expected 3DRTCW touch-source identity markers. It then applies the file directly from the pinned patch. Tracked files, symlinks, directories and unrecognized content remain fail-closed. The static regression guard covers the blob check and tracked-file protection. No other engine source/cache is touched.
+
+
+## Bootstrap guard assertion spelling correction (2026-12-22)
+
+The first run with the unified touch-source cache repair passed the gamepad/touch idempotence test but the static bootstrap guard test expected the substring `git ls-files --error-unmatch`. The implementation correctly scopes the command to the iortcw checkout as `git -C "$repository" ls-files --error-unmatch`; only the test expectation was too narrow. The assertion now matches the complete scoped command. No bootstrap behavior or native source changed in this correction.
