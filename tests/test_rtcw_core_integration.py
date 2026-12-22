@@ -277,6 +277,27 @@ class RtcwCorePackageTests(unittest.TestCase):
         bootstrap = (ROOT / "scripts/bootstrap_rtcw_android_dependencies.sh").read_text(encoding="utf-8")
         self.assertIn("rtcw_dependencies_are_pinned() {", bootstrap)
         self.assertIn("if rtcw_dependencies_are_pinned; then", bootstrap)
+        pinned_guard = bootstrap.index("if rtcw_dependencies_are_pinned; then")
+        reset_helper = bootstrap.index("reset_pinned_checkout() {")
+        patch_loop = bootstrap.index('for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do')
+        iortcw_reset = bootstrap.index(
+            'reset_pinned_checkout "$SOURCE_ROOT/engine/iortcw" "$IORTCW_COMMIT"'
+        )
+        sdl_reset = bootstrap.index(
+            'reset_pinned_checkout "$SOURCE_ROOT/engine/SDL" "$SDL_COMMIT"'
+        )
+        gl4es_reset = bootstrap.index(
+            'reset_pinned_checkout "$SOURCE_ROOT/engine/gl4es" "$GL4ES_COMMIT"'
+        )
+        self.assertLess(pinned_guard, iortcw_reset)
+        self.assertLess(reset_helper, iortcw_reset)
+        self.assertLess(iortcw_reset, sdl_reset)
+        self.assertLess(sdl_reset, gl4es_reset)
+        self.assertLess(gl4es_reset, patch_loop)
+        self.assertIn('git -C "$repository" reset --hard "$pinned_commit"', bootstrap)
+        self.assertIn('before="$(git -C "$repository" rev-parse HEAD', bootstrap)
+        self.assertIn('after="$(git -C "$repository" rev-parse HEAD)"', bootstrap)
+        self.assertNotIn('git -C "$repository" clean', bootstrap)
         self.assertIn("0002-android-main.patch", bootstrap)
         self.assertIn("0003-native-game-modules.patch", bootstrap)
         self.assertIn("0005-pick-game-controller.patch", bootstrap)
