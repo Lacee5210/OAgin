@@ -1,4 +1,5 @@
 #include "outlast/ue3/package_reader.hpp"
+#include "outlast/ue3/object_graph.hpp"
 #include "lzokay.hpp"
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -525,6 +527,73 @@ void test_ue3_export_records_and_serial_data() {
 }
 
 
+void test_package_object_graph_and_signed_package_indices() {
+    const auto fixture = build_zlib_export_fixture();
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto names = reader.read_name_table();
+    const auto imports = reader.read_import_table(names);
+    const auto exports = reader.read_export_table(names);
+    const auto dependencies = reader.read_dependency_table();
+    const auto graph = outlast::ue3::build_package_object_graph(
+        reader.summary(), imports, exports, dependencies);
+
+    require(graph.import_node_count == 1u, "object graph import node count is wrong");
+    require(graph.export_node_count == 1u, "object graph export node count is wrong");
+    require(graph.edges.size() == 2u, "object graph should contain class and DependsMap edges");
+    require(graph.edges[0].source.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[0].source.index == 0u,
+            "object graph class edge has the wrong source");
+    require(graph.edges[0].relation == outlast::ue3::PackageObjectRelation::ExportClass,
+            "object graph class edge has the wrong relation");
+    require(graph.edges[0].target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges[0].target.index == 0u,
+            "negative UE3 package index did not resolve to import zero");
+    require(graph.edges[1].relation == outlast::ue3::PackageObjectRelation::DependsMap,
+            "object graph dependency edge has the wrong relation");
+    require(graph.edges[1].target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges[1].target.index == 0u,
+            "DependsMap reference did not resolve to import zero");
+
+    const auto null_ref = outlast::ue3::resolve_package_index(0, 1u, 1u);
+    const auto export_ref = outlast::ue3::resolve_package_index(1, 1u, 1u);
+    const auto import_ref = outlast::ue3::resolve_package_index(-1, 1u, 1u);
+    require(null_ref.is_null(), "zero package index must resolve to null");
+    require(export_ref.kind == outlast::ue3::PackageObjectKind::Export &&
+            export_ref.index == 0u,
+            "positive UE3 package index did not resolve to export zero");
+    require(import_ref.kind == outlast::ue3::PackageObjectKind::Import &&
+            import_ref.index == 0u,
+            "negative UE3 package index did not resolve to import zero");
+}
+
+void test_object_graph_rejects_invalid_package_index() {
+    bool rejected_positive = false;
+    try {
+        (void)outlast::ue3::resolve_package_index(2, 1u, 1u);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_positive = true;
+    }
+    require(rejected_positive, "object graph accepted a package index past the export table");
+
+    bool rejected_negative = false;
+    try {
+        (void)outlast::ue3::resolve_package_index(-2, 1u, 1u);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_negative = true;
+    }
+    require(rejected_negative, "object graph accepted a package index past the import table");
+
+    bool rejected_minimum = false;
+    try {
+        (void)outlast::ue3::resolve_package_index(
+            std::numeric_limits<std::int32_t>::min(), 1u, 1u);
+    } catch (const outlast::ue3::PackageError&) {
+        rejected_minimum = true;
+    }
+    require(rejected_minimum, "object graph did not safely reject INT32_MIN");
+}
+
 void test_rejects_bad_dependency_package_reference() {
     const auto fixture = build_zlib_export_fixture(-1, -2);
     TemporaryPackage file(fixture.file);
@@ -591,6 +660,8 @@ int main() {
         test_lzo_package_summary_and_tables();
         test_lzo_full_multiblock_verification();
         test_ue3_export_records_and_serial_data();
+        test_package_object_graph_and_signed_package_indices();
+        test_object_graph_rejects_invalid_package_index();
         test_rejects_bad_dependency_package_reference();
         test_rejects_bad_export_object_reference();
         test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data();
