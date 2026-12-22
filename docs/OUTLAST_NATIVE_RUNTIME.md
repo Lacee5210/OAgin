@@ -54,10 +54,11 @@ header-inspected privately. It uses UE3 860/licensee 2 and LZO1X (flag 2), with
 one compressed chunk containing five blocks. Its summary reports 442 names,
 68 imports, 499 exports, `ImportOffset=13814`, `ExportOffset=15718`,
 `DependsOffset=49674` and `HeaderSize=51670`. The table arithmetic is
-consistent: 68 fixed 28-byte imports end exactly at ExportOffset, and the
-1,996-byte DependsMap region equals 499 per-export count fields. This is
-header/table metadata only; the five real LZO blocks and tables have not yet
-been decoded by the public C++ reader.
+consistent: 68 fixed 28-byte imports end exactly at ExportOffset. The
+1,996-byte DependsMap region matches 499 32-bit count fields if all per-export
+dependency lists are empty; that remains a header-derived hypothesis until the
+public C++ reader confirms the actual references and trailing-byte count. The
+five real LZO blocks and tables have not yet been decoded.
 
 The header/table metadata fixture reproduces these structural values but uses
 placeholder compressed bytes. It proves summary/chunk-map recognition only, not
