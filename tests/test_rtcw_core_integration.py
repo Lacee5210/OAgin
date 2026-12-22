@@ -264,6 +264,9 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("0005-pick-game-controller.patch", bootstrap)
         self.assertIn("0006-touch.patch", bootstrap)
         self.assertIn("apply_patch_file_idempotently", bootstrap)
+        self.assertIn("apply_pinned_touch_source_idempotently", bootstrap)
+        self.assertIn("git ls-files --error-unmatch", bootstrap)
+        self.assertIn("Copyright (C) 2026 3DRTCW contributors", bootstrap)
         self.assertIn("SP/code/client/cl_touch.c", bootstrap)
         self.assertNotIn("rtcW_dependencies_are_pinned", bootstrap)
 
