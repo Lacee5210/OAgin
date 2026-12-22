@@ -48,23 +48,37 @@ cmake -S "$ROOT/outlast-native-runtime" -B "$BUILD_ROOT/android" -G Ninja \
 
 cmake --build "$BUILD_ROOT/android" --target outlast_ue3 --parallel "$JOBS"
 
-ARCHIVE="$BUILD_ROOT/android/liboutlast_ue3.a"
-[[ -s "$ARCHIVE" ]] || fail "Android ARM64 UE3 runtime archive was not produced."
-"$OAGIN_NDK_BIN/llvm-ar" t "$ARCHIVE" > "$BUILD_ROOT/archive-members.txt"
-grep -q 'package_reader' "$BUILD_ROOT/archive-members.txt" || fail "Package reader object is missing from the archive."
-grep -q 'lzokay' "$BUILD_ROOT/archive-members.txt" || fail "Pinned LZO decoder object is missing from the archive."
+UE3_ARCHIVE="$BUILD_ROOT/android/liboutlast_ue3.a"
+LZO_ARCHIVE="$BUILD_ROOT/android/liboutlast_lzokay.a"
+[[ -s "$UE3_ARCHIVE" ]] || fail "Android ARM64 UE3 runtime archive was not produced."
+[[ -s "$LZO_ARCHIVE" ]] || fail "Android ARM64 LZO decoder archive was not produced."
+"$OAGIN_NDK_BIN/llvm-ar" t "$UE3_ARCHIVE" > "$BUILD_ROOT/ue3-archive-members.txt"
+"$OAGIN_NDK_BIN/llvm-ar" t "$LZO_ARCHIVE" > "$BUILD_ROOT/lzo-archive-members.txt"
+grep -q 'package_reader' "$BUILD_ROOT/ue3-archive-members.txt" || fail "Package reader object is missing from its archive."
+grep -q 'lzokay' "$BUILD_ROOT/lzo-archive-members.txt" || fail "Pinned LZO decoder object is missing from its archive."
 
-mkdir -p "$BUILD_ROOT/verify-objects"
+mkdir -p "$BUILD_ROOT/verify-objects/ue3" "$BUILD_ROOT/verify-objects/lzo"
 (
-  cd "$BUILD_ROOT/verify-objects"
-  "$OAGIN_NDK_BIN/llvm-ar" x "$ARCHIVE"
+  cd "$BUILD_ROOT/verify-objects/ue3"
+  "$OAGIN_NDK_BIN/llvm-ar" x "$UE3_ARCHIVE"
   found=0
   for object in *.o; do
     [[ -s "$object" ]] || continue
-    "$OAGIN_NDK_BIN/llvm-readelf" -h "$object" | grep -q 'AArch64' || fail "Non-AArch64 object in Android archive: $object"
+    "$OAGIN_NDK_BIN/llvm-readelf" -h "$object" | grep -q 'AArch64' || fail "Non-AArch64 UE3 object: $object"
     found=$((found + 1))
   done
-  [[ "$found" -ge 2 ]] || fail "Expected at least the package reader and LZO decoder objects."
+  [[ "$found" -ge 1 ]] || fail "No UE3 runtime object was found."
+)
+(
+  cd "$BUILD_ROOT/verify-objects/lzo"
+  "$OAGIN_NDK_BIN/llvm-ar" x "$LZO_ARCHIVE"
+  found=0
+  for object in *.o; do
+    [[ -s "$object" ]] || continue
+    "$OAGIN_NDK_BIN/llvm-readelf" -h "$object" | grep -q 'AArch64' || fail "Non-AArch64 LZO object: $object"
+    found=$((found + 1))
+  done
+  [[ "$found" -ge 1 ]] || fail "No LZO decoder object was found."
 )
 
 echo "PASS: outlast-native UE3 runtime foundation compiled for arm64-v8a."
