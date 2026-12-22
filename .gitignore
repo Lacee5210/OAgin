@@ -22,3 +22,9 @@ doom3bfg-runtime/src/main/jniLibs/arm64-v8a/
 .cache/outlast-android/
 .cache/outlast-build-arm64/
 outlast-core/
+
+# Return to Castle Wolfenstein: generated upstream source checkout, Java bridge and ARM64 build outputs
+.cache/rtcw-android/
+.cache/rtcw-build/
+rtcw-runtime/src/main/java/com/oagin/rtcw/sdl/
+rtcw-runtime/src/main/jniLibs/arm64-v8a/*.so
