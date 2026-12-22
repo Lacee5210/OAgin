@@ -567,6 +567,58 @@ void test_package_object_graph_and_signed_package_indices() {
             "negative UE3 package index did not resolve to import zero");
 }
 
+void test_package_object_graph_resolves_export_targets() {
+    const auto fixture = build_zlib_export_fixture();
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto names = reader.read_name_table();
+    const auto imports = reader.read_import_table(names);
+    auto exports = reader.read_export_table(names);
+    auto dependencies = reader.read_dependency_table();
+    auto summary = reader.summary();
+
+    summary.export_count = 2u;
+    outlast::ue3::ExportEntry second_export;
+    second_export.index = 1u;
+    second_export.class_index = 1;      // Positive package index -> Export[0].
+    second_export.super_index = -1;     // Negative package index -> Import[0].
+    second_export.archetype = 1;        // Positive package index -> Export[0].
+    exports.push_back(second_export);
+
+    outlast::ue3::DependencyEntry second_dependency;
+    second_dependency.export_index = 1u;
+    second_dependency.package_indices.push_back(1);
+    dependencies.entries.push_back(second_dependency);
+
+    const auto graph = outlast::ue3::build_package_object_graph(
+        summary, imports, exports, dependencies);
+    require(graph.export_node_count == 2u, "multi-export graph node count is wrong");
+    require(graph.edges.size() == 6u, "multi-export graph has an unexpected edge count");
+
+    require(graph.edges[2].source.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[2].source.index == 1u,
+            "second export class edge has the wrong source");
+    require(graph.edges[2].relation == outlast::ue3::PackageObjectRelation::ExportClass &&
+            graph.edges[2].target.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[2].target.index == 0u,
+            "positive ClassIndex did not resolve to the first export");
+
+    require(graph.edges[3].relation == outlast::ue3::PackageObjectRelation::ExportSuper &&
+            graph.edges[3].target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges[3].target.index == 0u,
+            "negative SuperIndex did not resolve to the first import");
+
+    require(graph.edges[4].relation == outlast::ue3::PackageObjectRelation::ExportArchetype &&
+            graph.edges[4].target.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[4].target.index == 0u,
+            "positive Archetype did not resolve to the first export");
+
+    require(graph.edges[5].relation == outlast::ue3::PackageObjectRelation::DependsMap &&
+            graph.edges[5].target.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[5].target.index == 0u,
+            "positive DependsMap reference did not resolve to the first export");
+}
+
 void test_object_graph_rejects_invalid_package_index() {
     bool rejected_positive = false;
     try {
@@ -661,6 +713,7 @@ int main() {
         test_lzo_full_multiblock_verification();
         test_ue3_export_records_and_serial_data();
         test_package_object_graph_and_signed_package_indices();
+        test_package_object_graph_resolves_export_targets();
         test_object_graph_rejects_invalid_package_index();
         test_rejects_bad_dependency_package_reference();
         test_rejects_bad_export_object_reference();
