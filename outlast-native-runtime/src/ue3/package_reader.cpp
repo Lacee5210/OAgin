@@ -28,11 +28,15 @@ constexpr std::uint32_t kMaxStringChars = 16'384u;
 constexpr std::uint32_t kMaxNetObjectCounts = 4096u;
 constexpr std::uint16_t kOutlastPackageVersion = 868u;
 constexpr std::uint16_t kOutlastLicenseeVersion = 3u;
+constexpr std::uint16_t kOutlastAdminPackageVersion = 860u;
+constexpr std::uint16_t kOutlastAdminLicenseeVersion = 2u;
 
 bool is_supported_outlast_dialect(std::uint16_t file_version,
                                   std::uint16_t licensee_version) noexcept {
-    return (file_version == 868u && licensee_version == 3u) ||
-           (file_version == 860u && licensee_version == 2u);
+    return (file_version == kOutlastPackageVersion &&
+            licensee_version == kOutlastLicenseeVersion) ||
+           (file_version == kOutlastAdminPackageVersion &&
+            licensee_version == kOutlastAdminLicenseeVersion);
 }
 
 std::uint16_t u16_at(const std::vector<std::uint8_t>& bytes, std::size_t offset) {
