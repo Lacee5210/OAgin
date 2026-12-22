@@ -58,8 +58,10 @@ on its private self-hosted runner and invokes outlast_ue3_inspect with
 
 The workflow checks each package's summary/table counts, full block decode,
 DependsMap byte accounting and package-local graph node counts. The second
-package's 1,996-byte DependsMap region is exactly 499 count fields, with no
-reference payload or trailing header bytes.
+package's 1,996-byte DependsMap region matches 499 32-bit per-export
+count fields if every list is empty; this is a header-derived hypothesis. The
+private C++ workflow checks whether the real table confirms zero references
+and zero trailing bytes.
 
 At the latest status check on 2026-12-22, the newest private validation
 run was still pending and GitHub had not assigned it a runner job. Therefore
