@@ -91,6 +91,47 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def select_runtime_manifests(
+    root: Path,
+    *,
+    require_quake4: bool = False,
+    require_doom3bfg: bool = False,
+) -> dict[str, str]:
+    """Select runtime manifests whose native payloads are present in this APK build workspace.
+
+    RTCW's Java/SDL host is part of every combined APK, but its seven native libraries
+    are an independently installed Engine Core. The package-verified workflow restores
+    other engine artifacts but deliberately does not restore RTCW's Core archive.
+    A successful RTCW-only build may leave its verified native manifest in .cache/rtcw;
+    when present, validate that provenance too, without adding the Core libraries to
+    the APK inventory.
+    """
+    manifests = dict(MANIFESTS)
+
+    quake4_manifest = root / MANIFESTS["Quake 4"]
+    if not quake4_manifest.is_file() and not require_quake4:
+        manifests.pop("Quake 4")
+
+    bfg_manifest_path = root / MANIFESTS["DOOM 3 BFG (native bundle only)"]
+    if not require_doom3bfg:
+        if not bfg_manifest_path.is_file():
+            manifests.pop("DOOM 3 BFG (native bundle only)")
+        else:
+            bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
+            if bfg_status.get("nativeBuildCompleted") is not True:
+                manifests.pop("DOOM 3 BFG (native bundle only)")
+
+    rtcw_manifest_path = root / MANIFESTS["Return to Castle Wolfenstein"]
+    if not rtcw_manifest_path.is_file():
+        manifests.pop("Return to Castle Wolfenstein")
+    else:
+        rtcw_status = json.loads(rtcw_manifest_path.read_text(encoding="utf-8"))
+        if rtcw_status.get("nativeBuildCompleted") is not True:
+            manifests.pop("Return to Castle Wolfenstein")
+
+    return manifests
+
+
 def read_uleb128(data: bytes, offset: int) -> tuple[int, int]:
     value = 0
     shift = 0
@@ -286,6 +327,34 @@ def verify_doom3bfg_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     print("PASS: DOOM 3 BFG Activity/JNI/SDL host classes are present in the OAgin namespace; no stale Q3E DEX classes detected.")
 
 
+def verify_rtcw_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
+    launch_activity = "Lcom/oagin/rtcw/RtcwLaunchActivity;"
+    sdl_activity = "Lcom/oagin/rtcw/RtcwSdlActivity;"
+    namespaced_sdl = "Lcom/oagin/rtcw/sdl/SDLActivity;"
+    all_classes: dict[str, str | None] = {}
+    for name, blob in dex_blobs:
+        try:
+            classes, _, _ = parse_dex_class_hierarchy(blob)
+        except (ValueError, struct.error) as error:
+            fail(f"{name} has malformed DEX class metadata while checking RTCW: {error}")
+        for descriptor, superclass in classes.items():
+            if descriptor in all_classes:
+                fail(f"APK defines a duplicate class while checking RTCW: {descriptor}")
+            all_classes[descriptor] = superclass
+
+    required = (launch_activity, sdl_activity, namespaced_sdl)
+    missing = [descriptor for descriptor in required if descriptor not in all_classes]
+    if missing:
+        fail("APK is missing the RTCW Java/SDL host classes: " + ", ".join(missing))
+    if all_classes[launch_activity] != "Landroid/app/Activity;":
+        fail("RtcwLaunchActivity must directly extend android.app.Activity.")
+    if all_classes[sdl_activity] != namespaced_sdl:
+        fail("RtcwSdlActivity does not extend the isolated OAgin RTCW SDLActivity.")
+    if all_classes[namespaced_sdl] != "Landroid/app/Activity;":
+        fail("RTCW namespaced SDLActivity must directly extend android.app.Activity.")
+    print("PASS: RTCW launch and SDL Java Activities are in the APK; native RTCW remains Core-only.")
+
+
 def verify_yamagi_dex_hierarchy(dex_blobs: list[tuple[str, bytes]]) -> None:
     activity = "Lcom/oagin/yamagi/YamagiActivity;"
     sdl_activity = "Lcom/oagin/yamagi/sdl/SDLActivity;"
@@ -324,18 +393,11 @@ def main() -> int:
 
     expected_files: dict[str, str] = {}
     expected_assets: dict[str, str] = {}
-    manifests = dict(MANIFESTS)
-    quake4_manifest = ROOT / MANIFESTS["Quake 4"]
-    if not quake4_manifest.is_file() and not args.require_quake4:
-        manifests.pop("Quake 4")
-    bfg_manifest_path = ROOT / MANIFESTS["DOOM 3 BFG (native bundle only)"]
-    if not args.require_doom3bfg:
-        if not bfg_manifest_path.is_file():
-            manifests.pop("DOOM 3 BFG (native bundle only)")
-        else:
-            bfg_status = json.loads(bfg_manifest_path.read_text(encoding="utf-8"))
-            if bfg_status.get("nativeBuildCompleted") is not True:
-                manifests.pop("DOOM 3 BFG (native bundle only)")
+    manifests = select_runtime_manifests(
+        ROOT,
+        require_quake4=args.require_quake4,
+        require_doom3bfg=args.require_doom3bfg,
+    )
     for engine, relative in manifests.items():
         path = ROOT / relative
         if not path.is_file():
@@ -509,6 +571,7 @@ def main() -> int:
         dex_blobs = [(name, archive.read(name)) for name in dex_files]
         verify_gzdoom_dex_hierarchy(dex_blobs)
         verify_yamagi_dex_hierarchy(dex_blobs)
+        verify_rtcw_dex_hierarchy(dex_blobs)
         if "Quake 4" in manifests:
             verify_quake4_dex_hierarchy(dex_blobs)
         if args.require_doom3bfg or "DOOM 3 BFG (native bundle only)" in manifests:
