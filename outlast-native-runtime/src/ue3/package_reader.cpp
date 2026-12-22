@@ -3,8 +3,11 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <fstream>
 #include <limits>
+#include <mutex>
+#include <unordered_map>
 #include <sstream>
 #include <utility>
 
@@ -238,6 +241,9 @@ std::pair<std::uint32_t, std::int32_t> read_fname(const PackageReader& reader,
 
 struct PackageReader::FileState {
     std::filesystem::path path;
+    mutable std::mutex cache_mutex;
+    mutable std::unordered_map<std::uint64_t, std::vector<std::uint8_t>> block_cache;
+    mutable std::deque<std::uint64_t> block_cache_order;
 };
 
 PackageReader::PackageReader(std::filesystem::path path)
@@ -338,7 +344,6 @@ void PackageReader::parse_summary() {
         chunk.physical_size = cursor.u32("CompressedChunk.CompressedSize");
 
         if (chunk.uncompressed_size == 0u ||
-            chunk.uncompressed_size > kMaxVirtualSize ||
             chunk.physical_size < 24u ||
             static_cast<std::uint64_t>(chunk.physical_offset) + chunk.physical_size >
                 physical_size_) {
@@ -436,7 +441,8 @@ void PackageReader::parse_summary() {
     if (summary_.depends_offset > logical_size) {
         throw PackageError("UE3 DependsOffset exceeds the logical package bounds.");
     }
-    if (summary_.file_version >= 334u &&
+    if (summary_.file_version == kOutlastPackageVersion &&
+        summary_.licensee_version == kOutlastLicenseeVersion &&
         summary_.import_count != 0u &&
         summary_.import_offset + static_cast<std::uint64_t>(summary_.import_count) *
             kImportEntrySize != summary_.export_offset &&
@@ -455,6 +461,13 @@ void PackageReader::parse_summary() {
 
 std::vector<std::uint8_t> PackageReader::read_block(
     const CompressedChunk& chunk, const CompressedBlock& block) const {
+    {
+        std::lock_guard<std::mutex> lock(file_->cache_mutex);
+        const auto cached = file_->block_cache.find(block.physical_offset);
+        if (cached != file_->block_cache.end()) {
+            return cached->second;
+        }
+    }
     auto compressed = read_file_range(path_, block.physical_offset,
                                       block.compressed_size, "UE3 compressed data block");
     std::vector<std::uint8_t> output(block.uncompressed_size);
@@ -478,6 +491,18 @@ std::vector<std::uint8_t> PackageReader::read_block(
         }
     } else {
         throw PackageError("UE3 package uses LZX compression; LZX decoding is not implemented.");
+    }
+    {
+        std::lock_guard<std::mutex> lock(file_->cache_mutex);
+        constexpr std::size_t kMaxCachedBlocks = 4u;
+        while (file_->block_cache.size() >= kMaxCachedBlocks &&
+               !file_->block_cache_order.empty()) {
+            const auto oldest = file_->block_cache_order.front();
+            file_->block_cache_order.pop_front();
+            file_->block_cache.erase(oldest);
+        }
+        file_->block_cache[block.physical_offset] = output;
+        file_->block_cache_order.push_back(block.physical_offset);
     }
     (void)chunk;
     return output;
@@ -560,7 +585,7 @@ std::vector<NameEntry> PackageReader::read_name_table() const {
     }
 
     std::uint64_t cursor = summary_.name_offset;
-    const std::size_t flag_size = summary_.file_version >= 141u ? 8u : 4u;
+    const std::size_t flag_size = summary_.file_version >= 195u ? 8u : 4u;
     std::vector<NameEntry> names;
     names.reserve(summary_.name_count);
 
