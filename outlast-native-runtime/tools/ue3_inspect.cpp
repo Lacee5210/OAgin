@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
         const auto& summary = reader.summary();
         const auto names = reader.read_name_table();
         const auto imports = reader.read_import_table(names);
+        const auto exports = reader.read_export_table(names);
 
         std::size_t blocks = 0u;
         for (const auto& chunk : summary.chunks) {
@@ -28,8 +29,9 @@ int main(int argc, char** argv) {
                   << "  \"blockCount\": " << blocks << ",\n"
                   << "  \"nameCount\": " << names.size() << ",\n"
                   << "  \"importCount\": " << imports.size() << ",\n"
-                  << "  \"exportCount\": " << summary.export_count << ",\n"
-                  << "  \"exportTableParsed\": false\n"
+                  << "  \"exportCount\": " << exports.size() << ",\n"
+                  << "  \"u3Unk60\": " << summary.u3_unk60 << ",\n"
+                  << "  \"exportTableParsed\": true\n"
                   << "}\n";
         return 0;
     } catch (const std::exception& error) {
