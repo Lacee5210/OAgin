@@ -108,3 +108,8 @@ The follow-up RTCW-only CI run verified that the `IN_Init()` source patch is now
 ## Native touch controls and SDL finger-event routing (2026-12-22)
 
 The upstream `0006-touch.patch` is retained without replaying its overlapping `sdl_input.c` hunks. The bootstrap applies its renderer call (`CL_TouchDraw`), header declarations and complete `cl_touch.c` source separately, each with its own idempotency check. The OAgin SDL preparer adds SDL finger down/motion/up routing to `CL_TouchEvent`, updates gamepad presence and calls `CL_TouchFrame` after event processing, and disables SDL's touch-to-mouse emulation so finger gestures are not double-delivered as mouse clicks. The Android touch hint is applied inside `IN_Init()` without changing the console/chat soft-keyboard state machine. The pinned upstream Android CMake source list already compiles `cl_touch.c`; the RTCW target therefore includes the touch implementation in the main game library. Regression coverage applies both gamepad and touch preparations twice and checks the full event/input contract.
+
+
+## SDL finger-event regression fixture correction (2026-12-22)
+
+The first RTCW-only run after splitting the upstream `0006-touch.patch` reached the targeted test suite but the synthetic `sdl_input.c` fixture used a one-tab `SDL_MOUSEBUTTONDOWN` case label. The pinned upstream `iortcw` input switch uses a three-tab case label, so the touch preparer correctly refused to modify the mismatched fixture. The test fixture now mirrors the upstream indentation and still applies the gamepad and touch preparations twice to verify idempotence. No engine implementation or unrelated Core changed in this test correction.
