@@ -96,12 +96,12 @@ The clean-room route has now been started in a separate branch, without changing
 
 - Branch: `feature/outlast-native-ue3-foundation`.
 - Source: `outlast-native-runtime/`, independent C++17/CMake project.
-- Current parser layers: UE3 868/3 package summary, compressed chunk/block maps, zlib and LZO1X reads, FString/FName name table, 28-byte import table, and variable-length FObjectExport metadata bounded by DependsOffset.
+- Current parser layers: UE3 868/3 package summary, compressed chunk/block maps, zlib and LZO1X reads, FString/FName name table, 28-byte import table, variable-length FObjectExport metadata bounded by DependsOffset, and the per-export dependency arrays starting at DependsOffset.
 - LZO dependency: MIT-licensed AxioDL/lzokay pinned to commit `3827d2139dae9c962fec388ba6bb64fc3d263169`; the GPL-licensed liblzo2 implementation is not vendored.
 - Host-side synthetic regression tests and an isolated Android `arm64-v8a` static-library build have passed on the OAgin self-hosted runner using NDK `27.3.13750724`.
 - The build output is only a static parser/runtime foundation. It is not an Android plugin, Engine Core archive, APK or playable game.
 
-The current validation evidence does not yet include a successful read of the actual private `Core.upk` using the new C++ library. That next check will run in the private Reverse_enginering runner; commercial data and detailed parse output will remain there.
+The current validation evidence does not yet include a successful read of the actual private `Core.upk` using the new C++ library. The private validation workflow is queued for the Reverse_enginering self-hosted runner; commercial data and detailed parse output will remain there.
 
 ## Result of this review
 
