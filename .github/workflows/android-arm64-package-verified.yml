@@ -335,7 +335,7 @@ jobs:
             gzdoom-runtime fteqw-runtime xash3d-runtime openjk-runtime \
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
-            gzdoom-touchcontrols oagin-touchcontrols q2repro-runtime
+            gzdoom-touchcontrols oagin-touchcontrols q2repro-runtime rtcw-runtime
           git lfs checkout
           test -s app/build.gradle
           test -s tests/test_openjk_integration.py
