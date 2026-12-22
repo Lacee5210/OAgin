@@ -30,9 +30,10 @@ The current C++ library implements:
 6. 28-byte import-table parsing and signed UObject package-reference validation.
 7. Variable-length UE3 868/3 FObjectExport parsing through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
 8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
-9. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
-10. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
-11. Host-side synthetic package tests, including malformed references and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges. Cross-package import resolution remains future work.
+10. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
+11. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
+12. Host-side synthetic package tests, including malformed references, multi-block LZO round trips and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -129,7 +130,7 @@ screen alone does not count as a game launch.
 
 ## Not yet implemented
 
-- Full package-level object dependency graph resolution.
+- Cross-package import resolution and complete package dependency graph construction.
 - FObjectExport serial payload and UObject/property deserialization.
 - Tagged properties, class metadata and reflection/object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
