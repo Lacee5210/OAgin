@@ -56,12 +56,18 @@ apply_patch_idempotently() {
 if rtcw_dependencies_are_pinned; then
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
     [[ -e "$patch_file" ]] || continue
-    if [[ "$(basename "$patch_file")" == "0002-android-main.patch" ]]; then
-      # This patch contains the upstream external-storage block which OAgin replaces
-      # with validated private fs_basepath/fs_homepath arguments. Its other Android
-      # logging and signal hunks are applied idempotently by the OAgin source preparer.
-      continue
-    fi
+    case "$(basename "$patch_file")" in
+      0002-android-main.patch)
+        # OAgin replaces the upstream external-storage hunk with private game paths.
+        # The remaining Android logging and signal hunks are reconciled by the preparer.
+        continue
+        ;;
+      0003-native-game-modules.patch)
+        # OAgin replaces the generic lib<module>.so loader with a strict Core SONAME map.
+        # The preparer inserts that full block when the upstream hunk is not present.
+        continue
+        ;;
+    esac
     apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
   done
   for patch_file in "$SOURCE_ROOT"/engine/patches/gl4es/*.patch; do
