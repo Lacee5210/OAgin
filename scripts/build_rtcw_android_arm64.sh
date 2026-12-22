@@ -74,7 +74,7 @@ python3 "$ROOT/tools/verify_rtcw_native.py" \
   --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
 echo "[RTCW] Assemble only the host AAR; native libraries stay in the separately versioned Core."
 echo "[RTCW] Run targeted RTCW PK3 validator tests and compile the Android host."
-bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest :rtcw-runtime:assembleRelease
+bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testDebugUnitTest :rtcw-runtime:assembleRelease
 AAR="$ROOT/rtcw-runtime/build/outputs/aar/rtcw-runtime-release.aar"
 [[ -s "$AAR" ]] || fail "RTCW runtime AAR was not produced."
 unzip -Z1 "$AAR" | grep -Fxq classes.jar || fail "RTCW AAR is missing classes.jar."
