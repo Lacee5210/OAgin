@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -69,13 +70,28 @@ def validate_sources() -> None:
 def copy_tree(source: Path, destination: Path) -> None:
     if not source.is_dir() or source.is_symlink():
         fail(f"RTCW source directory is missing or unsafe: {source}")
+    source_root = source.resolve(strict=True)
+    # The pinned SDL2 snapshot contains two legacy Android Ant-project symlinks.
+    # Dereference only targets that remain inside the selected upstream source tree.
+    for current, directories, files in os.walk(source, followlinks=False):
+        for name in directories + files:
+            candidate = Path(current) / name
+            if not candidate.is_symlink():
+                continue
+            target = candidate.resolve(strict=True)
+            if source_root not in target.parents and target != source_root:
+                fail(f"RTCW source symlink escapes its upstream tree: {candidate} -> {target}")
+            if target.is_dir() and (target == source_root or target in candidate.parents):
+                fail(f"RTCW source symlink would create a directory cycle: {candidate} -> {target}")
+            if not target.is_file() and not target.is_dir():
+                fail(f"RTCW source symlink has an unsupported target: {candidate}")
     shutil.copytree(
-        source, destination, symlinks=True,
+        source, destination, symlinks=False,
         ignore=shutil.ignore_patterns(".git", ".gradle", "build", "release", "__pycache__", "*.pyc"),
     )
     for path in destination.rglob("*"):
         if path.is_symlink():
-            fail(f"RTCW corresponding source contains a symlink: {path}")
+            fail(f"RTCW corresponding source still contains a symlink: {path}")
 
 
 def copy_file(source: Path, destination: Path) -> None:
