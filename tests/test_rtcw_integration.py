@@ -40,11 +40,11 @@ class RtcwIntegrationToolTests(unittest.TestCase):
             source.mkdir(parents=True)
             required = {"SDL.java", "SDLActivity.java", "SDLAudioManager.java", "SDLControllerManager.java", "SDLSurface.java"}
             for name in required:
-                body = "package org.libsdl.app;\\n"
+                body = "package org.libsdl.app;\n"
                 if name == "SDLActivity.java":
-                    body += "public class SDLActivity { nativeSetenv(); onNativeMouse(); getLibraries(); getMainSharedObject(); }\\n"
+                    body += "public class SDLActivity { nativeSetenv(); onNativeMouse(); getLibraries(); getMainSharedObject(); }\n"
                 else:
-                    body += "public class " + name[:-5] + " {}\\n"
+                    body += "public class " + name[:-5] + " {}\n"
                 (source / name).write_text(body, encoding="utf-8")
             (source / "PakCheckActivity.java").write_text("package org.libsdl.app; public class PakCheckActivity {}", encoding="utf-8")
             importer = ROOT / "tools/import_rtcw_sdl_java.py"
