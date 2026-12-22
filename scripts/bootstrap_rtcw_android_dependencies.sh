@@ -53,6 +53,24 @@ apply_patch_idempotently() {
   fi
 }
 
+reset_pinned_checkout() {
+  local repository="$1"
+  local pinned_commit="$2"
+  local before
+  local after
+
+  before="$(git -C "$repository" rev-parse HEAD 2>/dev/null || true)"
+  [[ "$before" == "$pinned_commit" ]] \
+    || fail "Refusing to reset an unpinned RTCW dependency: $repository ($before)"
+  # Reset tracked files only. Do not run git clean: the 0006 cl_touch.c new file
+  # is deliberately retained and validated by apply_patch_file_idempotently().
+  git -C "$repository" reset --hard "$pinned_commit"
+  after="$(git -C "$repository" rev-parse HEAD)"
+  [[ "$after" == "$pinned_commit" ]] \
+    || fail "RTCW dependency reset did not reach its pinned revision: $repository"
+  echo "restored tracked files in $(basename "$repository") to $pinned_commit"
+}
+
 apply_patch_file_idempotently() {
   local repository="$1"
   local patch_file="$2"
@@ -96,6 +114,13 @@ apply_patch_file_idempotently() {
 
 
 if rtcw_dependencies_are_pinned; then
+  # Rebuild the complete pinned patch series from pristine tracked source on every run.
+  # Persistent runner caches can retain half-applied upstream hunks after a failed job.
+  # This is scoped to RTCW's three pinned dependency repositories and never uses git clean.
+  reset_pinned_checkout "$SOURCE_ROOT/engine/iortcw" "$IORTCW_COMMIT"
+  reset_pinned_checkout "$SOURCE_ROOT/engine/SDL" "$SDL_COMMIT"
+  reset_pinned_checkout "$SOURCE_ROOT/engine/gl4es" "$GL4ES_COMMIT"
+
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
     [[ -e "$patch_file" ]] || continue
     case "$(basename "$patch_file")" in
