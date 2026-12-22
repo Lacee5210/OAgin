@@ -118,3 +118,7 @@ The first RTCW-only run after splitting the upstream `0006-touch.patch` reached 
 ## Gamepad/touch soft-keyboard patch idempotency correction (2026-12-22)
 
 The next RTCW-only run found that the touch preparer extends the `IN_Init()` soft-keyboard comment, so a second invocation of the earlier gamepad preparer no longer matched its original complete block and wrapped it a second time. The gamepad preparer now also recognizes the stable `OAGIN_RTCW_ANDROID_TOUCH_INPUT` marker as proof that the shared Android initialization wrapper is already present. The regression test now explicitly requires exactly one `#ifndef __ANDROID__` wrapper and one `SDL_StartTextInput()` call in `IN_Init()`, while retaining the separate console/chat runtime call in `IN_Frame()`.
+
+## Combined gamepad and touch patch idempotency correction (2026-12-22)
+
+The latest RTCW-only run passed the archive/source tests but found a cross-patcher ordering defect in the final input test. The touch preparer expands the Android `IN_Init()` text-input branch after the gamepad preparer has inserted its console/chat logic. The second full preparation must recognize the touch marker and preserve the already-expanded block. The gamepad preparer now treats `OAGIN_RTCW_ANDROID_TOUCH_INPUT` as proof that the shared initialization wrapper is present. The regression test continues to run both patchers twice and requires byte-for-byte identical output, exactly one initialization wrapper, and the separate runtime console/chat text-input path.
