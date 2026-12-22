@@ -30,7 +30,7 @@ test -s "$SOURCE_ROOT/app/app/jni/CMakeLists.txt" || fail "Pinned RTCW Android C
 # Never replay the upstream patch series wholesale onto a tree with OAgin edits.
 # Apply each untouched upstream patch once, accept an exactly-applied patch, and let
 # prepare_rtcw_android.py reconcile the intentionally overlapping 0002 Android hunk.
-rtcW_dependencies_are_pinned() {
+rtcw_dependencies_are_pinned() {
   local engine="$SOURCE_ROOT/engine/iortcw"
   local sdl="$SOURCE_ROOT/engine/SDL"
   local gl4es="$SOURCE_ROOT/engine/gl4es"
