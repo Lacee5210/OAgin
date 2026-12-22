@@ -83,7 +83,7 @@ struct ExportEntry {
     std::int32_t object_name_number{};
     std::int32_t archetype{};
     std::uint32_t object_flags{};
-    std::uint64_t object_flags2{};
+    std::uint32_t object_flags2{};
     std::int32_t serial_size{};
     std::int32_t serial_offset{};
     std::uint32_t export_flags{};
