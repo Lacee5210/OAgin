@@ -89,6 +89,8 @@ import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
 import com.oagin.app.engine.outlast.OutlastRuntimeAdapter;
 import com.oagin.app.engine.rtcw.RtcwRuntimeAdapter;
+import com.oagin.app.engine.rtcw.RtcwGameDataStager;
+import com.oagin.app.engine.rtcw.RtcwRuntimeStatus;
 import com.oagin.app.engine.outlast.OutlastRuntimeStatus;
 import com.oagin.app.engine.outlast.OutlastDataCompatibility;
 import com.oagin.app.engine.outlast.OutlastGameDataInspector;
