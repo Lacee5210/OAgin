@@ -36,7 +36,8 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A package catalog that builds snapshots from read-only UPK metadata and resolves
   external import outer/name paths across registered packages. It distinguishes
   package roots, unique exports, missing package/object, ambiguous paths,
-  invalid cycles and positive import-outer cases that are not yet supported.
+  invalid cycles and unsupported outer paths. It does not yet resolve an
+  import nested under a local export or an export nested under an external import.
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
