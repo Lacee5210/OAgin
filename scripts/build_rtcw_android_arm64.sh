@@ -71,6 +71,8 @@ python3 "$ROOT/tools/verify_rtcw_native.py" \
   --native-sdl-source "$SOURCE_ROOT/engine/SDL/src"
 
 echo "[RTCW] Assemble only the runtime AAR to verify Java/resources/JNI packaging."
+echo "[RTCW] Run targeted RTCW PK3 validator unit tests."
+bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:testReleaseUnitTest
 bash ./gradlew --no-daemon --max-workers=2 :rtcw-runtime:assembleRelease
 AAR="$ROOT/rtcw-runtime/build/outputs/aar/rtcw-runtime-release.aar"
 [[ -s "$AAR" ]] || fail "RTCW runtime AAR was not produced."
