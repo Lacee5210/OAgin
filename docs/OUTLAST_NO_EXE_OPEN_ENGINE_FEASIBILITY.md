@@ -1,6 +1,6 @@
 # Outlast without OLGame.exe — open-source native engine feasibility
 
-**Status: no compatible standalone open-source UE3 replacement identified; no native Core built.** This report records a source and compatibility investigation. It deliberately does not publish an empty/dummy Core or relabel an unrelated engine as Outlast-compatible.
+**Status: no compatible drop-in UE3 engine identified; a separate clean-room Outlast-native source foundation has now been started, but no playable Core exists.** This report records the original source/compatibility investigation and the implementation route chosen from it. It deliberately does not publish an empty/dummy Core or relabel an unrelated engine as Outlast-compatible.
 
 ## User requirement
 
@@ -79,7 +79,7 @@ Building a generic open-source engine for Android would prove only that the engi
 
 1. **Obtain an explicitly licensed UE3/Outlast source tree and Android port permission.** Then build a game-specific UE3 ARM64 runtime. The public UDK package is not sufficient because it lacks the underlying C++ engine source.
 2. **Obtain a truly open-source UE3-compatible runtime** with a documented license and Outlast package/UnrealScript compatibility. No such drop-in project was identified in this review.
-3. **Fund a clean-room reimplementation.** This would be a substantial independent engine/gameplay project: implement the required UE3 package/runtime subset, import legally owned game assets and reimplement Outlast's game classes. It is not achievable by compiling an unrelated engine and is a separate long-term project.
+3. **Fund a clean-room reimplementation.** This is a substantial independent engine/gameplay project: implement the required UE3 package/runtime subset, load legally owned game assets and reimplement Outlast's game classes. It is not achievable by compiling an unrelated engine and remains a long-term project.
 
 ## OAgin integration constraints
 
@@ -90,6 +90,19 @@ Building a generic open-source engine for Android would prove only that the engi
 - Never commit the user's commercial game files, generated game code, keys or proprietary source tree to the public repository.
 - Do not publish native binaries derived from unlicensed third-party code or game source.
 
+## Implementation update — 2026-12-22
+
+The clean-room route has now been started in a separate branch, without changing the existing Linux `outlast` Core:
+
+- Branch: `feature/outlast-native-ue3-foundation`.
+- Source: `outlast-native-runtime/`, independent C++17/CMake project.
+- Current parser layers: UE3 868/3 package summary, compressed chunk/block maps, zlib and LZO1X reads, FString/FName name table, 28-byte import table, and variable-length FObjectExport metadata bounded by DependsOffset.
+- LZO dependency: MIT-licensed AxioDL/lzokay pinned to commit `3827d2139dae9c962fec388ba6bb64fc3d263169`; the GPL-licensed liblzo2 implementation is not vendored.
+- Host-side synthetic regression tests and an isolated Android `arm64-v8a` static-library build have passed on the OAgin self-hosted runner using NDK `27.3.13750724`.
+- The build output is only a static parser/runtime foundation. It is not an Android plugin, Engine Core archive, APK or playable game.
+
+The current validation evidence does not yet include a successful read of the actual private `Core.upk` using the new C++ library. That next check will run in the private Reverse_enginering runner; commercial data and detailed parse output will remain there.
+
 ## Result of this review
 
-No compatible, independently licensed open-source engine source and reproducible Outlast-specific build input were found. **No native Outlast Core build was started**, because there is no technically and legally valid source target to compile for this requirement. The existing Linux Outlast Core and all other engines remain unchanged. The next actionable prerequisite is an explicitly licensed UE3/Outlast source/runtime route or a qualified clean-room reimplementation project, not another Android SDK/NDK build attempt.
+No compatible, independently licensed drop-in UE3 engine source and reproducible Outlast-specific build input were found. A clean-room implementation has begun, but **no playable native Outlast Core has been built or released**. The existing Linux Outlast Core and all other engines remain unchanged. The implementation status and outstanding acceptance gates are tracked in [OUTLAST_NATIVE_RUNTIME.md](OUTLAST_NATIVE_RUNTIME.md).
