@@ -113,5 +113,33 @@ manifest["commercialGameDataBundled"] = False
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
-echo "PASS: RTCW only — native ARM64 payload verified; host AAR contains Java/resources only."
+echo "[RTCW] Assemble the combined OAgin debug APK while reusing verified engine JNI payloads."
+# The APK's only native build here is app/src/main/cpp/oagin_core_host_jni.cpp.
+# OpenJK uses its already checked-in, hash-attested JNI set; do not run its CMake or bootstrap.
+bash ./gradlew --no-daemon --max-workers=2 \
+  -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
+  -x :openjk-runtime:bootstrapOpenJkAndroidDependencies \
+  -x :openjk-runtime:externalNativeBuildDebug \
+  :app:assembleDebug
+
+APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+[[ -s "$APK" ]] || fail "Combined OAgin debug APK was not produced."
+AAPT="$SDK/build-tools/36.0.0/aapt"
+[[ -x "$AAPT" ]] || fail "Android aapt is missing: $AAPT"
+MERGED_MANIFEST="$ROOT/.cache/rtcw/oagin-debug-merged-manifest.txt"
+mkdir -p "$(dirname "$MERGED_MANIFEST")"
+"$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$MERGED_MANIFEST"
+grep -Fq 'com.oagin.rtcw.RtcwLaunchActivity' "$MERGED_MANIFEST" || fail "RTCW launch Activity is missing from the merged APK manifest."
+grep -Fq 'com.oagin.rtcw.RtcwSdlActivity' "$MERGED_MANIFEST" || fail "RTCW SDL Activity is missing from the merged APK manifest."
+grep -Fq ':rtcw' "$MERGED_MANIFEST" || fail "RTCW isolated Android process is missing from the merged APK manifest."
+unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/liboagin_core_host.so' || fail "APK is missing the OAgin Core Host JNI library."
+if unzip -Z1 "$APK" | grep -Eq '^lib/arm64-v8a/libRTCW(SL|GL|Main|CG|QG|UI)\.so; then
+  fail "RTCW engine libraries must stay outside the base APK and inside the independent Engine Core."
+fi
+if unzip -Z1 "$APK" | grep -Eq '^assets/rtcw/'; then
+  fail "RTCW Core provenance assets must stay outside the base APK."
+fi
+python3 "$ROOT/scripts/verify_oagin_arm64_apk.py" "$APK" --require-core-host
+
+echo "PASS: RTCW-only — native Core, isolated AAR and combined OAgin APK are verified."
 echo "PENDING: Core archive publication and physical-device launch/graphics/audio/input/lifecycle smoke tests."
