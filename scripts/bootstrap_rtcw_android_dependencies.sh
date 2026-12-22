@@ -53,6 +53,20 @@ apply_patch_idempotently() {
   fi
 }
 
+apply_patch_file_idempotently() {
+  local repository="$1"
+  local patch_file="$2"
+  local relative_path="$3"
+  if git -C "$repository" apply --check --include="$relative_path" "$patch_file" 2>/dev/null; then
+    git -C "$repository" apply --include="$relative_path" "$patch_file"
+    echo "applied $(basename "$patch_file"):$relative_path"
+  elif git -C "$repository" apply -R --check --include="$relative_path" "$patch_file" 2>/dev/null; then
+    echo "already applied $(basename "$patch_file"):$relative_path"
+  else
+    fail "Pinned RTCW patch hunk conflicts: $(basename "$patch_file"):$relative_path in $repository"
+  fi
+}
+
 if rtcw_dependencies_are_pinned; then
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
     [[ -e "$patch_file" ]] || continue
@@ -70,6 +84,16 @@ if rtcw_dependencies_are_pinned; then
       0005-pick-game-controller.patch)
         # Apply its Android game-controller selection and text-input hunks individually;
         # OAgin's preparer handles partially-applied files without replaying the patch.
+        continue
+        ;;
+      0006-touch.patch)
+        # Preserve the upstream touch renderer, button declarations and full touch engine.
+        # The SDL input hunks overlap OAgin's gamepad/keyboard modifications and are applied
+        # separately by patch_android_touch_input().
+        patch_file="$patch_file"
+        for relative_path in SP/code/client/cl_scrn.c SP/code/client/cl_touch.c SP/code/client/client.h; do
+          apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" "$relative_path"
+        done
         continue
         ;;
     esac
