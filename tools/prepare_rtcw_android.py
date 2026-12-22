@@ -284,7 +284,7 @@ def patch_android_gamepad_input(source_root: Path) -> None:
 	Com_DPrintf( "Balls:      %d\n", SDL_JoystickNumBalls(stick) );
 	Com_DPrintf( "Use Analog: %s\n", in_joystickUseAnalog->integer ? "Yes" : "No" );
 	Com_DPrintf( "Is gamepad: %s\n", gamepad ? "Yes" : "No" );"""
-    new_open = r"""	/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */
+            "\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\n" + selection_line,
 	// Android lists virtual devices (vendor uinput, accelerometer) before real pads: unless the selected
 	// device is a game controller, use the first one that is
 	joyIndex = in_joystickNo->integer;
@@ -373,12 +373,23 @@ def patch_android_gamepad_input(source_root: Path) -> None:
     # stable comments were introduced. Adopt those known code blocks by adding
     # the markers in-place instead of replaying or duplicating the modifications.
     selection_marker = "OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION"
-    selection_line = "\\tjoyIndex = in_joystickNo->integer;"
+    selection_line = "\tjoyIndex = in_joystickNo->integer;"
     if selection_marker not in text:
-        if text.count(selection_line) != 1:
+        selection_contract = (
+            "SDL_IsGameController(joyIndex)",
+            "SDL_GameControllerOpen(joyIndex)",
+            'Com_Printf( "Joystick %d opened\n", joyIndex );',
+            "joyIndex = in_joystickNo->integer;",
+        )
+        if text.count(selection_line) != 1 or not all(item in text for item in selection_contract):
             raise SystemExit(
                 f"RTCW pre-applied gamepad selection is ambiguous in {input_file}."
             )
+        text = text.replace(
+            selection_line,
+            "\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\n" + selection_line,
+            1,
+        )
         text = text.replace(
             selection_line,
             "\\t/* OAGIN_RTCW_ANDROID_GAMEPAD_SELECTION */\\n" + selection_line,
@@ -389,19 +400,33 @@ def patch_android_gamepad_input(source_root: Path) -> None:
     if text_input_marker not in text:
         frame_signature = "void IN_Frame( void )"
         frame_start = text.find(frame_signature)
-        frame_end = text.find("\\n}", frame_start)
+        frame_end = text.find("\n}", frame_start)
         if frame_start < 0 or frame_end < 0:
             raise SystemExit(f"RTCW IN_Frame boundaries changed in {input_file}.")
         frame_block = text[frame_start:frame_end]
-        android_anchor = "#ifdef __ANDROID__\\n"
-        if frame_block.count(android_anchor) != 1 or "SDL_IsTextInputActive( )" not in frame_block:
+        android_anchor = "#ifdef __ANDROID__\n"
+        want_text_line = (
+            "qboolean wantText = ( Key_GetCatcher( ) & "
+            "( KEYCATCH_CONSOLE | KEYCATCH_MESSAGE ) ) != 0;"
+        )
+        if frame_block.count(want_text_line) != 1 or not all(
+            item in frame_block for item in
+            ("SDL_IsTextInputActive( )", "SDL_StartTextInput( );", "SDL_StopTextInput( );")
+        ):
             raise SystemExit(
                 f"RTCW pre-applied console/chat text-input block is ambiguous in {input_file}."
             )
-        frame_block = frame_block.replace(
-            android_anchor,
-            android_anchor + "\\t/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\\n",
-            1,
+        want_text_at = frame_block.index(want_text_line)
+        android_ifdef_at = frame_block.rfind(android_anchor, 0, want_text_at)
+        if android_ifdef_at < 0:
+            raise SystemExit(
+                f"RTCW pre-applied console/chat text-input wrapper is missing in {input_file}."
+            )
+        marker_at = android_ifdef_at + len(android_anchor)
+        frame_block = (
+            frame_block[:marker_at]
+            + "\t/* OAGIN_RTCW_ANDROID_GAMEPAD_TEXT_INPUT */\n"
+            + frame_block[marker_at:]
         )
         text = text[:frame_start] + frame_block + text[frame_end:]
 
