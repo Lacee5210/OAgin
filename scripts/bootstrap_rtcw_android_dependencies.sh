@@ -53,7 +53,7 @@ apply_patch_idempotently() {
   fi
 }
 
-if rtcW_dependencies_are_pinned; then
+if rtcw_dependencies_are_pinned; then
   for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
     [[ -e "$patch_file" ]] || continue
     if [[ "$(basename "$patch_file")" == "0002-android-main.patch" ]]; then
