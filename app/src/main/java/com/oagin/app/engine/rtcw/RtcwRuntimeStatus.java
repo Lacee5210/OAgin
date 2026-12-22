@@ -6,6 +6,7 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -115,11 +116,16 @@ public final class RtcwRuntimeStatus {
     }
 
     private static JSONObject readManifest(Context context) {
-        try (InputStream input = context.getAssets().open(RtcwRuntimeSpec.PROVENANCE_ASSET)) {
-            byte[] data = new byte[16384];
-            int read = input.read(data);
-            if (read <= 0) return null;
-            return new JSONObject(new String(data, 0, read, java.nio.charset.StandardCharsets.UTF_8));
+        try (InputStream input = context.getAssets().open(RtcwRuntimeSpec.PROVENANCE_ASSET);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 65536) return null;
+                output.write(buffer, 0, count);
+            }
+            if (output.size() == 0) return null;
+            return new JSONObject(output.toString(java.nio.charset.StandardCharsets.UTF_8.name()));
         } catch (Exception ignored) {
             return null;
         }
