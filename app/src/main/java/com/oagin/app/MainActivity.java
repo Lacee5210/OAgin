@@ -2070,7 +2070,7 @@ public class MainActivity extends Activity {
         });
     }
 
-        private void launchRtcwProfile(String gameId, String profileId) {
+    private void launchRtcwProfile(String gameId, String profileId) {
         GameDefinition game = GameCatalog.byId(gameId);
         JSONObject profile = mods.profile(profileId);
         if (game == null || profile == null || !game.id.equals(profile.optString("gameId"))) {
@@ -2105,7 +2105,7 @@ public class MainActivity extends Activity {
         }
         StorageRepository.FileEntry marker = null;
         for (String matched : detection.matchedFiles) {
-            if (matched == null || !matched.replace('\\\\', '/').toLowerCase(Locale.ROOT).endsWith("main/pak0.pk3")) continue;
+            if (matched == null || !matched.replace((char) 92, '/').toLowerCase(Locale.ROOT).endsWith("main/pak0.pk3")) continue;
             for (StorageRepository.FileEntry entry : scannedFiles) {
                 if (entry == null || entry.directory || entry.uri == null) continue;
                 String candidate = entry.relativePath == null || entry.relativePath.isEmpty() ? entry.name : entry.relativePath;
