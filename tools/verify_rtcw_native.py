@@ -38,14 +38,14 @@ def sha256(path: Path) -> str:
 
 def inspect(path: Path, readelf: str) -> tuple[str, list[str], list[int]]:
     header = run(readelf, "-h", path=path)
-    for pattern, label in ((r"Class:\\s+ELF64", "ELF64"),
-                           (r"Data:\\s+2's complement, little endian", "little-endian ELF"),
-                           (r"Machine:\\s+AArch64", "AArch64"),
-                           (r"Type:\\s+DYN", "ET_DYN shared object")):
+    for pattern, label in ((r"Class:\s+ELF64", "ELF64"),
+                           (r"Data:\s+2's complement, little endian", "little-endian ELF"),
+                           (r"Machine:\s+AArch64", "AArch64"),
+                           (r"Type:\s+DYN", "ET_DYN shared object")):
         if not re.search(pattern, header):
             raise ValueError(f"{path.name} is not {label}.")
     program = run(readelf, "-lW", path=path)
-    loads = [line for line in program.splitlines() if re.match(r"\\s*LOAD\\s", line)]
+    loads = [line for line in program.splitlines() if re.match(r"\s*LOAD\s", line)]
     if not loads:
         raise ValueError(f"{path.name} has no PT_LOAD segment.")
     alignments: list[int] = []
@@ -58,10 +58,10 @@ def inspect(path: Path, readelf: str) -> tuple[str, list[str], list[int]]:
             raise ValueError(f"{path.name} PT_LOAD alignment {alignment:#x} is not 16 KB aligned.")
         alignments.append(alignment)
     dynamic = run(readelf, "-d", path=path)
-    soname_match = re.search(r"SONAME.*\\[([^]]+)\\]", dynamic)
+    soname_match = re.search(r"SONAME.*\[([^]]+)\]", dynamic)
     if not soname_match:
         raise ValueError(f"{path.name} has no DT_SONAME.")
-    needed = re.findall(r"Shared library: \\[([^]]+)\\]", dynamic)
+    needed = re.findall(r"Shared library: \[([^]]+)\]", dynamic)
     return soname_match.group(1), needed, alignments
 
 
@@ -80,7 +80,7 @@ def main() -> int:
     if not (ndk / "source.properties").is_file():
         raise SystemExit("Android NDK source.properties is missing.")
     ndk_text = (ndk / "source.properties").read_text(encoding="utf-8")
-    match = re.search(r"^Pkg\\.Revision\\s*=\\s*(.+)$", ndk_text, re.MULTILINE)
+    match = re.search(r"^Pkg\.Revision\s*=\s*(.+)$", ndk_text, re.MULTILINE)
     if not match or match.group(1).strip() != "28.2.13676358":
         raise SystemExit("RTCW requires Android NDK 28.2.13676358.")
 
@@ -131,7 +131,7 @@ def main() -> int:
         "nativePtLoadAlignments": all_alignments,
         "nativeBuildNdkVersionRequired": "28.2.13676358",
     })
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print("PASS: RTCW exact ARM64 native inventory, SONAMEs, dependency closure and 16 KB PT_LOAD alignment.")
     print("PASS: SHA-256 provenance written; physical-device gameplay test remains pending.")
     for name in EXPECTED:
