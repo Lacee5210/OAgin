@@ -29,8 +29,9 @@ android {
         main {
             java.srcDirs = ['src/main/java', generatedSdlJava.get().asFile]
             res.srcDirs = ['src/main/res', layout.buildDirectory.dir('generated/rtcw-sdl-res').get().asFile]
-            assets.srcDirs = ['src/main/assets']
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            // RTCW native libraries and provenance are distributed only in the Engine Core archive.
+            assets.srcDirs = []
+            jniLibs.srcDirs = []
         }
     }
 
@@ -40,12 +41,6 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-            keepDebugSymbols += ['**/*.so']
-        }
-    }
 }
 
 dependencies {
