@@ -62,7 +62,7 @@ data['androidPortCommit'] = 'a96888bbd3c1ac42e7300d2526c4f71194371ed2'
 data['sourceCommit'] = '438e7d413b5f7277187c35b032eb0ef9093ae778'
 data['sdlCommit'] = '0aef2c3612294b8ed4fb9626b8426f4c9c835c6d'
 data['gl4esCommit'] = 'a025615bc79ac43ec911dced8fe5b8eb45a0b72d'
-manifest_path.write_text(json.dumps(data, indent=2) + '\\n', encoding='utf-8')
+manifest_path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
 PY
 
 echo "PASS: RTCW Android port and all native source revisions are pinned and prepared."
