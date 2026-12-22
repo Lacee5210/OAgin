@@ -1,0 +1,111 @@
+name: Outlast Native — isolated UE3 runtime foundation
+
+on:
+  push:
+    branches:
+      - feature/outlast-native-ue3-foundation
+    paths:
+      - "outlast-native-runtime/**"
+      - "scripts/build_outlast_native_android_arm64.sh"
+      - ".github/workflows/outlast-native-foundation.yml"
+  pull_request:
+    paths:
+      - "outlast-native-runtime/**"
+      - "scripts/build_outlast_native_android_arm64.sh"
+      - ".github/workflows/outlast-native-foundation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outlast-native-foundation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    name: Test UE3 parser and build Outlast Native ARM64
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
+    env:
+      OAGIN_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+
+    steps:
+      - name: Checkout only source; retain the runner's other engine caches
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Inspect toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --version
+          ninja --version
+          c++ --version
+          python3 --version
+          test -d "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -f "${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}/source.properties"
+
+      - name: Compile host parser and run synthetic regression fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST_BUILD="$RUNNER_TEMP/oagin-outlast-native-host-$GITHUB_RUN_ID"
+          rm -rf "$HOST_BUILD"
+          cmake -S outlast-native-runtime -B "$HOST_BUILD" -G Ninja \
+            -DOUTLAST_BUILD_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=Debug
+          cmake --build "$HOST_BUILD" --parallel "$OAGIN_BUILD_JOBS"
+          ctest --test-dir "$HOST_BUILD" --output-on-failure
+          "$HOST_BUILD/outlast_ue3_tests"
+          if "$HOST_BUILD/outlast_ue3_inspect" >/dev/null 2>&1; then
+            echo "Inspector unexpectedly succeeded without a package path." >&2
+            exit 2
+          else
+            status="$?"
+            test "$status" -eq 2
+          fi
+
+      - name: Verify the isolated Outlast-native build script syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/build_outlast_native_android_arm64.sh
+
+      - name: Build only the Outlast-native UE3 library for Android ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_outlast_native_android_arm64.sh
+
+      - name: Confirm no commercial game data entered the source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find outlast-native-runtime -type f \
+              \( -iname '*.upk' -o -iname '*.umap' -o -iname '*.u' \
+                 -o -iname 'OLGame.exe' -o -iname 'OLGame.x86_64' \
+                 -o -iname '*.bnk' -o -iname '*.tfc' \) \
+              -print -quit | grep -q .; then
+            echo "ERROR: game-derived content must not be committed to the public runtime." >&2
+            exit 2
+          fi
+          echo "PASS: public Outlast-native source contains no commercial game data."
+
+      - name: Record truthful build status
+        shell: bash
+        run: |
+          {
+            echo "## Outlast Native source build"
+            echo ""
+            echo "- Host-side synthetic UE3 package parser tests: passed."
+            echo "- Android target: arm64-v8a, NDK 27.3.13750724."
+            echo "- Output: static outlast_ue3 parser/runtime foundation only."
+            echo "- No APK, Engine Core archive, game data or other engine was built."
+            echo "- LZO1X decoder source: MIT-licensed AxioDL/lzokay, pinned commit 3827d2139dae9c962fec388ba6bb64fc3d263169."
+            echo "- The native export/object/UnrealScript/gameplay/rendering systems remain incomplete; this is not a playable Core."
+          } >> "$GITHUB_STEP_SUMMARY"
