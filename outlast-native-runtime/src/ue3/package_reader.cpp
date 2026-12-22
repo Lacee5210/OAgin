@@ -22,6 +22,9 @@ constexpr std::uint64_t kMaxVirtualSize = 8ull * 1024ull * 1024ull * 1024ull;
 constexpr std::size_t kMaxReadBytes = 64u * 1024u * 1024u;
 constexpr std::uint32_t kImportEntrySize = 28u;
 constexpr std::uint32_t kMaxStringChars = 16'384u;
+constexpr std::uint32_t kMaxNetObjectCounts = 4096u;
+constexpr std::uint16_t kOutlastPackageVersion = 868u;
+constexpr std::uint16_t kOutlastLicenseeVersion = 3u;
 
 std::uint16_t u16_at(const std::vector<std::uint8_t>& bytes, std::size_t offset) {
     if (offset > bytes.size() || bytes.size() - offset < 2u) {
@@ -660,6 +663,173 @@ std::vector<ImportEntry> PackageReader::read_import_table(
         });
     }
     return imports;
+}
+
+
+std::vector<ExportEntry> PackageReader::read_export_table(
+    const std::vector<NameEntry>& names) const {
+    if (summary_.export_count == 0u) {
+        return {};
+    }
+    if (names.size() != summary_.name_count) {
+        throw PackageError("UE3 export table requires the complete name table.");
+    }
+    if (summary_.file_version != kOutlastPackageVersion ||
+        summary_.licensee_version != kOutlastLicenseeVersion) {
+        throw PackageError("UE3 export parser is only enabled for the measured Outlast 868/3 dialect.");
+    }
+    if (summary_.depends_offset <= summary_.export_offset ||
+        summary_.depends_offset > virtual_size(summary_)) {
+        throw PackageError("UE3 export table has no valid DependsOffset boundary.");
+    }
+
+    std::uint64_t cursor = summary_.export_offset;
+    const std::uint64_t table_end = summary_.depends_offset;
+    std::vector<ExportEntry> exports;
+    exports.reserve(summary_.export_count);
+
+    for (std::uint32_t index = 0u; index < summary_.export_count; ++index) {
+        const auto record_start = cursor;
+
+        const auto class_bytes = read_at(cursor, 4u);
+        const auto class_index = i32_at(class_bytes, 0u);
+        cursor += 4u;
+
+        const auto super_bytes = read_at(cursor, 4u);
+        const auto super_index = i32_at(super_bytes, 0u);
+        cursor += 4u;
+
+        const auto package_bytes = read_at(cursor, 4u);
+        const auto package_index = i32_at(package_bytes, 0u);
+        cursor += 4u;
+
+        const auto object_name = read_fname(*this, cursor, summary_.name_count,
+                                            "Export.ObjectName");
+        cursor += 8u;
+
+        std::int32_t archetype = 0;
+        if (summary_.file_version >= 220u) {
+            const auto bytes = read_at(cursor, 4u);
+            archetype = i32_at(bytes, 0u);
+            cursor += 4u;
+        }
+
+        const auto object_flags_bytes = read_at(cursor, 4u);
+        const auto object_flags = u32_at(object_flags_bytes, 0u);
+        cursor += 4u;
+
+        std::uint64_t object_flags2 = 0u;
+        if (summary_.file_version >= 195u) {
+            const auto bytes = read_at(cursor, 8u);
+            object_flags2 = u64_at(bytes, 0u);
+            cursor += 8u;
+        }
+
+        const auto serial_size_bytes = read_at(cursor, 4u);
+        const auto serial_size = i32_at(serial_size_bytes, 0u);
+        cursor += 4u;
+        if (serial_size < 0) {
+            throw PackageError("UE3 export record has a negative SerialSize.");
+        }
+
+        std::int32_t serial_offset = 0;
+        if (serial_size != 0 || summary_.file_version >= 249u) {
+            const auto bytes = read_at(cursor, 4u);
+            serial_offset = i32_at(bytes, 0u);
+            cursor += 4u;
+        }
+        if (serial_size > 0) {
+            if (serial_offset < 0 ||
+                static_cast<std::uint64_t>(serial_offset) +
+                    static_cast<std::uint32_t>(serial_size) > virtual_size(summary_)) {
+                throw PackageError("UE3 export serial data range is outside the logical package.");
+            }
+        }
+
+        std::uint32_t export_flags = 0u;
+        if (summary_.file_version >= 247u) {
+            const auto bytes = read_at(cursor, 4u);
+            export_flags = u32_at(bytes, 0u);
+            cursor += 4u;
+        }
+
+        std::vector<std::int32_t> net_object_counts;
+        std::array<std::uint8_t, 16> package_guid{};
+        if (summary_.file_version >= 322u) {
+            const auto count_bytes = read_at(cursor, 4u);
+            const auto count = i32_at(count_bytes, 0u);
+            cursor += 4u;
+            if (count < 0 || static_cast<std::uint32_t>(count) > kMaxNetObjectCounts) {
+                throw PackageError("UE3 export NetObjectCount array exceeds its safety limit.");
+            }
+            const auto array_bytes = static_cast<std::size_t>(count) * 4u;
+            if (cursor > table_end || array_bytes > table_end - cursor ||
+                16u > table_end - cursor - array_bytes) {
+                throw PackageError("UE3 export NetObjectCount/GUID exceeds DependsOffset.");
+            }
+            net_object_counts.reserve(static_cast<std::size_t>(count));
+            if (count > 0) {
+                const auto bytes = read_at(cursor, array_bytes);
+                for (std::int32_t item = 0; item < count; ++item) {
+                    net_object_counts.push_back(
+                        i32_at(bytes, static_cast<std::size_t>(item) * 4u));
+                }
+                cursor += array_bytes;
+            }
+            const auto guid_bytes = read_at(cursor, package_guid.size());
+            std::copy(guid_bytes.begin(), guid_bytes.end(), package_guid.begin());
+            cursor += package_guid.size();
+        }
+
+        std::int32_t u3_unk6c = 0;
+        if (summary_.file_version >= 475u) {
+            const auto bytes = read_at(cursor, 4u);
+            u3_unk6c = i32_at(bytes, 0u);
+            cursor += 4u;
+        }
+
+        if (cursor > table_end) {
+            throw PackageError("UE3 export record overruns the DependsOffset boundary.");
+        }
+        validate_object_reference(class_index, summary_.import_count,
+                                  summary_.export_count, "Export.ClassIndex");
+        validate_object_reference(super_index, summary_.import_count,
+                                  summary_.export_count, "Export.SuperIndex");
+        validate_object_reference(package_index, summary_.import_count,
+                                  summary_.export_count, "Export.PackageIndex");
+        validate_object_reference(archetype, summary_.import_count,
+                                  summary_.export_count, "Export.Archetype");
+
+        exports.push_back(ExportEntry{
+            index,
+            class_index,
+            super_index,
+            package_index,
+            names[object_name.first].value,
+            object_name.second,
+            archetype,
+            object_flags,
+            object_flags2,
+            serial_size,
+            serial_offset,
+            export_flags,
+            std::move(net_object_counts),
+            package_guid,
+            u3_unk6c
+        });
+
+        if (cursor <= record_start) {
+            throw PackageError("UE3 export parser made no progress.");
+        }
+    }
+
+    if (cursor != table_end) {
+        std::ostringstream message;
+        message << "UE3 export table ended at 0x" << std::hex << cursor
+                << " but DependsOffset is 0x" << table_end << ".";
+        throw PackageError(message.str());
+    }
+    return exports;
 }
 
 }  // namespace outlast::ue3
