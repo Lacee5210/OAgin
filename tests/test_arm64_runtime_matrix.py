@@ -182,13 +182,13 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
-        expected = 11 if require_native else 0
+        expected = 12 if require_native else 0
         self.assertIn(('PASS OpenJK:' if require_native else 'PENDING OpenJK:'), result.stdout)
         status = 'PASS ' if require_native else 'PENDING '
         for engine in ('GZDoom', 'FTEQW', 'Xash3D', 'Chocolate Doom', 'uHexen2',
                        'Serious Sam', 'QuakeSpasm', 'ioquake3', 'dhewm3', 'Yamagi Quake II'):
             self.assertIn(status + engine + ':', result.stdout)
-        self.assertIn('Runtime matrix: {}/11'.format(expected), result.stdout)
+        self.assertIn('Runtime matrix: {}/12'.format(expected), result.stdout)
         self.assertIn('PASS: SDL SONAMEs and Java/JNI packages are unique', result.stdout)
         self.assertNotIn('CONFLICT native SONAME', result.stdout)
     def test_runtime_matrix_checks_manifest_declared_library_name_collisions(self):
@@ -221,7 +221,7 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         quake4_built = (ROOT / 'quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json').is_file()
         bfg_manifest = json.loads((ROOT / 'doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json').read_text())
         bfg_built = bfg_manifest.get('nativeBuildCompleted') is True
-        expected_verified = 13 if require_native and quake4_built and bfg_built else 12 if require_native and quake4_built else 11 if require_native else 0
+        expected_verified = 14 if require_native and quake4_built and bfg_built else 13 if require_native and quake4_built else 12 if require_native else 0
         expected_code = 0 if require_native and quake4_built and bfg_built else 1
         self.assertEqual(result.returncode, expected_code, result.stdout + result.stderr)
         self.assertIn('Runtime matrix: {}/14'.format(expected_verified), result.stdout)
