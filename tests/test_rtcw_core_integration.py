@@ -219,6 +219,7 @@ class RtcwCorePackageTests(unittest.TestCase):
             self.assertIn("SDL_StartTextInput( );", init)
             self.assertEqual(frame.count("SDL_StartTextInput( );"), 1)
             self.assertEqual(init.count("SDL_StartTextInput( );"), 1)
+            self.assertEqual(init.count("#ifndef __ANDROID__"), 1)
             self.assertIn("SDL_FINGERDOWN", second)
             self.assertIn("SDL_FINGERMOTION", second)
             self.assertIn("SDL_FINGERUP", second)
