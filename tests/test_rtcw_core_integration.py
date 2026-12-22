@@ -284,11 +284,21 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("0007-gamepad-menu.patch", bootstrap)
         self.assertIn("--apply-gamepad-input-only", bootstrap)
         menu_case = bootstrap.index("0007-gamepad-menu.patch)")
-        early_prepare = bootstrap.index("--apply-gamepad-input-only", menu_case)
-        menu_patch_apply = bootstrap.index(
-            'apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"',
+        restore_input = bootstrap.index(
+            'git -C "$IORTCW_DIR" checkout "$IORTCW_COMMIT" -- "$IORTCW_INPUT"',
             menu_case,
         )
+        verify_input = bootstrap.index(
+            'git -C "$IORTCW_DIR" rev-parse "$IORTCW_COMMIT:$IORTCW_INPUT"',
+            menu_case,
+        )
+        early_prepare = bootstrap.index("--apply-gamepad-input-only", menu_case)
+        menu_patch_apply = bootstrap.index(
+            'apply_patch_idempotently "$IORTCW_DIR" "$patch_file"',
+            menu_case,
+        )
+        self.assertLess(restore_input, verify_input)
+        self.assertLess(verify_input, early_prepare)
         self.assertLess(early_prepare, menu_patch_apply)
         self.assertIn('parser.add_argument(\n        "--apply-gamepad-input-only"', 
                       (ROOT / "tools/prepare_rtcw_android.py").read_text(encoding="utf-8"))
