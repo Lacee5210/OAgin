@@ -126,20 +126,20 @@ class RtcwCorePackageTests(unittest.TestCase):
             sys_main = source_root / "engine/iortcw/SP/code/sys/sys_main.c"
             sys_main.parent.mkdir(parents=True)
             sys_main.write_text(
-                '#include "sys_local.h"\\n'
-                '/* OAGIN_RTCW_PRIVATE_PATHS */\\n'
-                'void Sys_Print( const char *msg )\\n'
-                '{\\n'
-                '\\tCON_LogWrite( msg );\\n'
-                '\\tCON_Print( msg );\\n'
-                '}\\n'
-                'void Sys_InitSignals( void )\\n'
-                '{\\n'
-                '\\tsignal( SIGILL, Sys_SigHandler );\\n'
-                '\\tsignal( SIGFPE, Sys_SigHandler );\\n'
-                '\\tsignal( SIGSEGV, Sys_SigHandler );\\n'
-                '\\tsignal( SIGTERM, Sys_SigHandler );\\n'
-                '}\\n',
+                '#include "sys_local.h"\n'
+                '/* OAGIN_RTCW_PRIVATE_PATHS */\n'
+                'void Sys_Print( const char *msg )\n'
+                '{\n'
+                '\tCON_LogWrite( msg );\n'
+                '\tCON_Print( msg );\n'
+                '}\n'
+                'void Sys_InitSignals( void )\n'
+                '{\n'
+                '\tsignal( SIGILL, Sys_SigHandler );\n'
+                '\tsignal( SIGFPE, Sys_SigHandler );\n'
+                '\tsignal( SIGSEGV, Sys_SigHandler );\n'
+                '\tsignal( SIGTERM, Sys_SigHandler );\n'
+                '}\n',
                 encoding="utf-8",
             )
             PREPARE.patch_android_runtime_hunks(source_root)
@@ -149,7 +149,7 @@ class RtcwCorePackageTests(unittest.TestCase):
 
             self.assertEqual(first, second)
             self.assertEqual(second.count("#include <android/log.h>"), 1)
-            self.assertEqual(second.count("__android_log_write( ANDROID_LOG_INFO, \\"rtcw\\", msg );"), 1)
+            self.assertEqual(second.count('__android_log_write( ANDROID_LOG_INFO, "rtcw", msg );'), 1)
             self.assertEqual(second.count("#ifndef __ANDROID__"), 1)
             self.assertIn("OAGIN_RTCW_PRIVATE_PATHS", second)
 
