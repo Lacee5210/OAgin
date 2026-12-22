@@ -1,4 +1,5 @@
 #include "outlast/ue3/package_reader.hpp"
+#include "lzokay.hpp"
 
 #include <algorithm>
 #include <array>
@@ -68,7 +69,7 @@ struct Fixture {
     Bytes virtual_payload;
 };
 
-Fixture build_zlib_fixture(bool invalid_import_name = false) {
+Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = false) {
     const std::array<std::string, 3> names{"None", "Class", "Core"};
     Bytes name_table;
     for (const auto& name : names) {
@@ -93,7 +94,19 @@ Fixture build_zlib_fixture(bool invalid_import_name = false) {
     const std::uint32_t export_offset =
         import_offset + static_cast<std::uint32_t>(imports.size());
 
-    const Bytes compressed = zlib_compress(virtual_payload);
+    Bytes compressed;
+    if (use_lzo) {
+        compressed.resize(lzokay::compress_worst_size(virtual_payload.size()));
+        std::size_t compressed_size = compressed.size();
+        lzokay::Dict<> dictionary;
+        const auto result = lzokay::compress(
+            virtual_payload.data(), virtual_payload.size(),
+            compressed.data(), compressed.size(), compressed_size, dictionary);
+        require(result == lzokay::EResult::Success, "LZO fixture compression failed");
+        compressed.resize(compressed_size);
+    } else {
+        compressed = zlib_compress(virtual_payload);
+    }
     constexpr std::uint32_t physical_chunk_offset = 145u;
     const std::uint32_t chunk_physical_size =
         16u + 8u + static_cast<std::uint32_t>(compressed.size());
@@ -131,7 +144,7 @@ Fixture build_zlib_fixture(bool invalid_import_name = false) {
     put(0u);                        // Generation net object count
     put(12046u);                    // EngineVersion
     put(136u);                      // CookerVersion
-    put(1u);                        // CompressionFlags: zlib
+    put(use_lzo ? 2u : 1u);        // CompressionFlags: LZO1X or zlib
     put(1u);                        // CompressedChunksCount
 
     // The UE3 summary stores the physical and virtual range of each compressed chunk.
@@ -261,6 +274,22 @@ void test_zlib_package_summary_and_tables() {
     require(imports[0].package_index == 0, "wrong import package index");
 }
 
+void test_lzo_package_summary_and_tables() {
+    const auto fixture = build_zlib_fixture(false, true);
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+
+    require(reader.summary().compression_flags == 2u, "wrong LZO compression flags");
+    const auto decoded = reader.read_at(129u, fixture.virtual_payload.size());
+    require(decoded == fixture.virtual_payload, "native LZO read returned different bytes");
+
+    const auto names = reader.read_name_table();
+    const auto imports = reader.read_import_table(names);
+    require(names.size() == 3u && names[2].value == "Core", "LZO FName parsing failed");
+    require(imports.size() == 1u && imports[0].class_package == "Core",
+            "LZO import table parsing failed");
+}
+
 void test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data() {
     const auto fixture = build_outlast_lzo_metadata_fixture();
     TemporaryPackage file(fixture.file);
@@ -321,6 +350,7 @@ void test_rejects_out_of_bounds_read() {
 int main() {
     try {
         test_zlib_package_summary_and_tables();
+        test_lzo_package_summary_and_tables();
         test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data();
         test_rejects_bad_import_name_index();
         test_rejects_out_of_bounds_read();
