@@ -266,7 +266,7 @@ def main() -> int:
     sources = {
         "3DRTCW-GPL-3.0.txt": source_root / "LICENSE",
         "3DRTCW-NOTICE.txt": source_root / "NOTICE",
-        "iortcw-COPYING.txt": engine / "COPYING",
+        "iortcw-COPYING.txt": engine / "SP/COPYING.txt",
         "SDL-LICENSE.txt": sdl / "LICENSE.txt",
         "GL4ES-LICENSE.txt": gl4es / "LICENSE",
     }
