@@ -29,6 +29,13 @@ else()
     target_link_libraries(outlast_ue3 PUBLIC ZLIB::ZLIB)
 endif()
 
+if(NOT ANDROID)
+    add_executable(outlast_ue3_inspect tools/ue3_inspect.cpp)
+    target_link_libraries(outlast_ue3_inspect PRIVATE outlast_ue3)
+    target_compile_features(outlast_ue3_inspect PRIVATE cxx_std_17)
+    target_compile_options(outlast_ue3_inspect PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 if(OUTLAST_BUILD_TESTS AND NOT ANDROID)
     enable_testing()
     add_executable(outlast_ue3_tests
