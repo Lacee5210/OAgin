@@ -83,6 +83,11 @@ ENGINES = {
         "manifest": "src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
         "library_dir": "src/main/jniLibs/arm64-v8a",
     },
+    "Return to Castle Wolfenstein": {
+        "module": "rtcw-runtime",
+        "manifest": "src/main/assets/rtcw/oagin-rtcw-runtime.json",
+        "library_dir": "src/main/jniLibs/arm64-v8a",
+    },
 }
 SYSTEM_LIBRARIES = {
     "libandroid.so", "libc.so", "libdl.so", "libm.so", "liblog.so", "libz.so",
@@ -104,6 +109,7 @@ SDL_ALIASES = {
     "ioquake3": ("libQ3SL.so", "Q3SL", "com.oagin.ioquake3.sdl"),
     "dhewm3": ("libD3SL.so", "D3SL", "com.oagin.dhewm3.sdl"),
     "Yamagi Quake II": ("libYQ2S.so", "YQ2S", "com.oagin.yamagi.sdl"),
+    "Return to Castle Wolfenstein": ("libRTCWSL.so", "RTCWSL", "com.oagin.rtcw.sdl"),
 }
 EXTRA_JAVA_PACKAGES = {"Quake 4": "com.oagin.quake4.sdl"}
 
