@@ -152,6 +152,7 @@ Fixture build_zlib_fixture(bool invalid_import_name = false, bool use_lzo = fals
     put(static_cast<std::uint32_t>(virtual_payload.size()));
     put(physical_chunk_offset);
     put(chunk_physical_size);
+    put(0u);                         // U3unk60
     require(cursor <= prefix.size(), "synthetic package summary exceeds prefix");
 
     Bytes file = prefix;
@@ -208,7 +209,8 @@ Fixture build_outlast_lzo_metadata_fixture() {
     put(219916u);
     put(145u);
     put(59106u);
-    require(cursor == 133u, "Outlast Core.upk summary fields are not aligned as expected");
+    put(0xC082C6B6u);               // U3unk60 observed in Core.upk
+    require(cursor == 137u, "Outlast Core.upk summary fields are not aligned as expected");
 
     Bytes file = prefix;
     append_u32(file, 0x9E2A83C1u);
@@ -298,6 +300,7 @@ void test_recognizes_real_outlast_lzo_chunk_map_without_decoding_game_data() {
     require(reader.summary().file_version == 868u, "wrong Core.upk file version");
     require(reader.summary().licensee_version == 3u, "wrong Core.upk licensee version");
     require(reader.summary().compression_flags == 2u, "Core.upk is not marked LZO");
+    require(reader.summary().u3_unk60 == 0xC082C6B6u, "wrong Core.upk trailing summary value");
     require(reader.summary().chunks.size() == 1u, "wrong Core.upk chunk count");
     const auto& chunk = reader.summary().chunks.front();
     require(chunk.uncompressed_offset == 129u, "wrong Core.upk virtual chunk offset");
