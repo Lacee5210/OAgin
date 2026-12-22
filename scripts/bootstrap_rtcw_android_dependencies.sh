@@ -27,11 +27,10 @@ test -s "$SOURCE_ROOT/scripts/setup.sh" || fail "Pinned 3DRTCW setup script is m
 test -s "$SOURCE_ROOT/app/app/jni/CMakeLists.txt" || fail "Pinned RTCW Android CMake source is missing."
 
 # Fetch iortcw, SDL2 and GL4ES at the full commit IDs pinned by the reviewed upstream setup script.
-# The upstream setup script is idempotent only while its patch hunks remain untouched.
-# OAgin's Android/Core patches intentionally edit the same iortcw files after upstream
-# patches are applied. On Gradle preBuild, do not replay the upstream patch set over
-# that already-prepared tree: validate every pinned dependency and OAgin marker instead.
-rtcw_source_is_prepared() {
+# Never replay the upstream patch series wholesale onto a tree with OAgin edits.
+# Apply each untouched upstream patch once, accept an exactly-applied patch, and let
+# prepare_rtcw_android.py reconcile the intentionally overlapping 0002 Android hunk.
+rtcW_dependencies_are_pinned() {
   local engine="$SOURCE_ROOT/engine/iortcw"
   local sdl="$SOURCE_ROOT/engine/SDL"
   local gl4es="$SOURCE_ROOT/engine/gl4es"
@@ -39,15 +38,36 @@ rtcw_source_is_prepared() {
   [[ "$(git -C "$engine" rev-parse HEAD 2>/dev/null || true)" == "$IORTCW_COMMIT" ]] || return 1
   [[ "$(git -C "$sdl" rev-parse HEAD 2>/dev/null || true)" == "$SDL_COMMIT" ]] || return 1
   [[ "$(git -C "$gl4es" rev-parse HEAD 2>/dev/null || true)" == "$GL4ES_COMMIT" ]] || return 1
-  grep -Fq "OAGIN_RTCW_TARGET_NAMES" "$SOURCE_ROOT/app/app/jni/CMakeLists.txt" || return 1
-  grep -Fq "OAGIN_RTCW_PRIVATE_PATHS" "$engine/SP/code/sys/sys_main.c" || return 1
-  grep -Fq "OAGIN_RTCW_CORE_DIRECTORY" "$engine/SP/code/sys/sys_main.c" || return 1
-  grep -Fq "OAGIN_RTCW_NATIVE_MODULE_NAMES" "$engine/SP/code/qcommon/vm.c" || return 1
-  return 0
 }
 
-if rtcw_source_is_prepared; then
-  echo "PASS: pinned RTCW dependencies and OAgin source patches are already prepared; skipping upstream patch replay."
+apply_patch_idempotently() {
+  local repository="$1"
+  local patch_file="$2"
+  if git -C "$repository" apply --check "$patch_file" 2>/dev/null; then
+    git -C "$repository" apply "$patch_file"
+    echo "applied $(basename "$patch_file")"
+  elif git -C "$repository" apply -R --check "$patch_file" 2>/dev/null; then
+    echo "already applied $(basename "$patch_file")"
+  else
+    fail "Pinned RTCW patch conflicts with an unexpected source edit: $(basename "$patch_file") in $repository"
+  fi
+}
+
+if rtcW_dependencies_are_pinned; then
+  for patch_file in "$SOURCE_ROOT"/engine/patches/*.patch; do
+    [[ -e "$patch_file" ]] || continue
+    if [[ "$(basename "$patch_file")" == "0002-android-main.patch" ]]; then
+      # This patch contains the upstream external-storage block which OAgin replaces
+      # with validated private fs_basepath/fs_homepath arguments. Its other Android
+      # logging and signal hunks are applied idempotently by the OAgin source preparer.
+      continue
+    fi
+    apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"
+  done
+  for patch_file in "$SOURCE_ROOT"/engine/patches/gl4es/*.patch; do
+    [[ -e "$patch_file" ]] || continue
+    apply_patch_idempotently "$SOURCE_ROOT/engine/gl4es" "$patch_file"
+  done
 else
   bash "$SOURCE_ROOT/scripts/setup.sh"
 fi
