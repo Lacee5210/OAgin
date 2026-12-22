@@ -29,6 +29,12 @@ constexpr std::uint32_t kMaxNetObjectCounts = 4096u;
 constexpr std::uint16_t kOutlastPackageVersion = 868u;
 constexpr std::uint16_t kOutlastLicenseeVersion = 3u;
 
+bool is_supported_outlast_dialect(std::uint16_t file_version,
+                                  std::uint16_t licensee_version) noexcept {
+    return (file_version == 868u && licensee_version == 3u) ||
+           (file_version == 860u && licensee_version == 2u);
+}
+
 std::uint16_t u16_at(const std::vector<std::uint8_t>& bytes, std::size_t offset) {
     if (offset > bytes.size() || bytes.size() - offset < 2u) {
         throw PackageError("Truncated 16-bit package field.");
@@ -441,8 +447,7 @@ void PackageReader::parse_summary() {
     if (summary_.depends_offset > logical_size) {
         throw PackageError("UE3 DependsOffset exceeds the logical package bounds.");
     }
-    if (summary_.file_version == kOutlastPackageVersion &&
-        summary_.licensee_version == kOutlastLicenseeVersion &&
+    if (is_supported_outlast_dialect(summary_.file_version, summary_.licensee_version) &&
         summary_.import_count != 0u &&
         summary_.import_offset + static_cast<std::uint64_t>(summary_.import_count) *
             kImportEntrySize != summary_.export_offset &&
@@ -719,9 +724,8 @@ std::vector<ExportEntry> PackageReader::read_export_table(
     if (names.size() != summary_.name_count) {
         throw PackageError("UE3 export table requires the complete name table.");
     }
-    if (summary_.file_version != kOutlastPackageVersion ||
-        summary_.licensee_version != kOutlastLicenseeVersion) {
-        throw PackageError("UE3 export parser is only enabled for the measured Outlast 868/3 dialect.");
+    if (!is_supported_outlast_dialect(summary_.file_version, summary_.licensee_version)) {
+        throw PackageError("UE3 export parser is only enabled for the measured Outlast 868/3 and 860/2 dialects.");
     }
     if (summary_.depends_offset <= summary_.export_offset ||
         summary_.depends_offset > virtual_size(summary_)) {
@@ -883,9 +887,8 @@ DependencyTable PackageReader::read_dependency_table() const {
     if (summary_.export_count == 0u) {
         return result;
     }
-    if (summary_.file_version != kOutlastPackageVersion ||
-        summary_.licensee_version != kOutlastLicenseeVersion) {
-        throw PackageError("Dependency table parsing is only enabled for the measured Outlast 868/3 dialect.");
+    if (!is_supported_outlast_dialect(summary_.file_version, summary_.licensee_version)) {
+        throw PackageError("Dependency table parsing is only enabled for the measured Outlast 868/3 and 860/2 dialects.");
     }
     if (summary_.depends_offset == 0u ||
         summary_.header_size < summary_.depends_offset ||
