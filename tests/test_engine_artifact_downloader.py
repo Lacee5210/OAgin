@@ -377,7 +377,7 @@ class EngineArtifactDownloaderRedirectTests(unittest.TestCase):
             "nativeLibrariesPackagedVerified": True, "nativeCorePackage": True,
             "nativeCorePackageFormat": "POSIX-USTAR",
             "nativeCorePackageIncludesGameData": False,
-            "nativeCorePackageIncludesLicenses": True, "coreBuildNumber": 51050588562,
+            "nativeCorePackageIncludesLicenses": True, "coreBuildNumber": 51065013897,
             "nativeLibrariesExpected": list(RTCW_LIBRARIES),
             "nativeLibrariesPackaged": list(RTCW_LIBRARIES),
             "nativeLibrarySha256": hashes,

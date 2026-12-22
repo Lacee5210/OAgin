@@ -525,7 +525,7 @@ class RtcwCorePackageTests(unittest.TestCase):
         cxx = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
         attest = (ROOT / "scripts/attest_arm64_native_hashes.py").read_text(encoding="utf-8")
 
-        self.assertEqual(51050588562, runs["rtcw"])
+        self.assertEqual(51065013897, runs["rtcw"])
         self.assertIn("engine=package", marker)
         self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)
         self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
