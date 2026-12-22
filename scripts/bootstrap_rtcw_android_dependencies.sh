@@ -90,7 +90,6 @@ if rtcw_dependencies_are_pinned; then
         # Preserve the upstream touch renderer, button declarations and full touch engine.
         # The SDL input hunks overlap OAgin's gamepad/keyboard modifications and are applied
         # separately by patch_android_touch_input().
-        patch_file="$patch_file"
         for relative_path in SP/code/client/cl_scrn.c SP/code/client/cl_touch.c SP/code/client/client.h; do
           apply_patch_file_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file" "$relative_path"
         done
