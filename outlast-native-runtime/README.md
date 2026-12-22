@@ -22,6 +22,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   export flags, NetObjectCount, GUID and U3unk6C.
 - Per-export DependsMap arrays from DependsOffset to HeaderSize, with bounded
   counts, signed package-reference checks and consumed/trailing-byte accounting.
+- A package-local object-reference graph that resolves signed UE3 package indices
+  into zero-based import/export nodes and records import outers, export class,
+  super, outer, archetype and DependsMap edges. It does not yet resolve imports
+  into separate package files or deserialize object payloads.
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
@@ -56,8 +60,8 @@ all game data remain private.
 
 - The parser has not yet been confirmed against the real private Core.upk payload
   or a second independent Outlast package.
-- Parsed import/export/DependsMap records have not yet been resolved into a full
-  package-level object dependency graph.
+- The package-local reference graph is implemented, but imports have not yet
+  been resolved across separate package files into a complete package dependency graph.
 - Export serial payloads are not yet deserialized into UObject/class/property data.
 - Tagged properties, UObject/class deserialization, TFC bulk data, texture/mesh/
   animation/material decoding and UnrealScript are not implemented.
