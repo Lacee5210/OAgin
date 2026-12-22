@@ -20,25 +20,60 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - Version-868/3 variable-length FObjectExport parsing, bounded by DependsOffset,
   including serial-data ranges, object references, the split 64-bit object flags,
   export flags, NetObjectCount, GUID and U3unk6C.
-- A small decompressed-block cache so name/import/export scans do not repeatedly
-  decompress the same LZO/zlib block.
+- Per-export DependsMap arrays from DependsOffset to HeaderSize, with bounded
+  counts, signed package-reference checks and consumed/trailing-byte accounting.
+- A small decompressed-block cache so name/import/export/dependency scans do not
+  repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
-  boundaries and a metadata fixture matching the supplied Outlast Core.upk chunk map.
+  boundaries, dependency arrays and a metadata fixture matching the supplied
+  Outlast Core.upk chunk map.
 - outlast_ue3_inspect, a host-side metadata-only validation tool for a locally
-  restored package. It prints counts and codec/version information, not game assets.
+  restored package. It reports counts and codec/version information, not game assets.
+
+## Real package validation status
+
+The metadata fixture intentionally contains placeholder compressed bytes. It
+recognizes the observed Core.upk summary/chunk map but does not prove that the
+private game's LZO stream can be decoded. Separate synthetic LZO tests prove
+only the decoder's round-trip behavior on generated data.
+
+The private Reverse_enginering workflow restores the owner-supplied Core.upk on
+its private self-hosted runner and invokes outlast_ue3_inspect from this branch.
+At the latest status check on 2026-12-22, run 50991146909 was pending with no
+runner-assigned job. The actual private payload and tables are therefore not yet
+validated by this C++ implementation. Detailed output and all game data remain
+private.
 
 ## Important limits
 
-- The depends table and package-level object reference graph are not yet parsed.
+- The parser has not yet been confirmed against the real private Core.upk payload
+  or a second independent Outlast package.
+- Parsed import/export/DependsMap records have not yet been resolved into a full
+  package-level object dependency graph.
 - Export serial payloads are not yet deserialized into UObject/class/property data.
-- Tagged properties, UObject/class deserialization, package dependency resolution,
-  TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not
-  implemented.
+- Tagged properties, UObject/class deserialization, TFC bulk data, texture/mesh/
+  animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
 - There is no OAgin ABI v1 plugin entrypoint, runtime manifest, Core archive or
   device-playable build yet. We will not publish a dummy Core or expose it as
   launchable until the actual runtime implements the required behavior.
+
+## First-game-launch path
+
+1. Pass real private Core.upk LZO, summary, name, import, export and DependsMap
+   validation.
+2. Validate the reader against a second Outlast package and construct a bounded,
+   verified object-reference graph.
+3. Implement tagged-property and UObject/class deserialization with synthetic
+   fixtures and private package tests.
+4. Load a representative cooked map and its essential world/level objects.
+5. Render a visible interactive scene with input, then implement the specific
+   assets and Outlast gameplay systems needed for a real first launch.
+6. Integrate the runtime with OAgin Core Host API v1 and verify on a physical
+   Android ARM64 device without launching an original game executable.
+
+A package-inspector success or static-library build is not a game launch.
 
 ## Build and test
 
