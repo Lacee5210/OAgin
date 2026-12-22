@@ -26,6 +26,7 @@ MANIFESTS = {
     "Yamagi Quake II": "yamagi-runtime/src/main/assets/yamagi/oagin-yamagi-runtime.json",
     "Quake 4": "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json",
     "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/assets/doom3bfg/oagin-doom3bfg-runtime.json",
+    "Return to Castle Wolfenstein": "rtcw-runtime/src/main/assets/rtcw/oagin-rtcw-runtime.json",
 }
 QUAKE4_EXTRACTED_NATIVE_LIBRARIES = {
     "libOQ4Cxx.so",
@@ -61,6 +62,7 @@ LIBRARY_DIRS = {
     "Yamagi Quake II": "yamagi-runtime/src/main/jniLibs/arm64-v8a",
     "Quake 4": "quake4-runtime/src/main/jniLibs/arm64-v8a",
     "DOOM 3 BFG (native bundle only)": "doom3bfg-runtime/src/main/jniLibs/arm64-v8a",
+    "Return to Castle Wolfenstein": "rtcw-runtime/src/main/jniLibs/arm64-v8a",
 }
 
 
