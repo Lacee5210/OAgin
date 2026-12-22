@@ -46,8 +46,8 @@ def main() -> int:
     )
     replace_once(
         sys_main,
-        "SDL_AndroidGetExternalStoragePath()",
-        "SDL_AndroidGetInternalStoragePath()",
+        "SDL_AndroidGetExternalStoragePath( )",
+        "SDL_AndroidGetInternalStoragePath( )",
         "OAGIN_RTCW_ANDROID_PRIVATE_STORAGE",
     )
 
