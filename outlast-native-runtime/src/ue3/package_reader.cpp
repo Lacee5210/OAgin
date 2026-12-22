@@ -1,4 +1,5 @@
 #include "outlast/ue3/package_reader.hpp"
+#include "lzokay.hpp"
 
 #include <algorithm>
 #include <array>
@@ -449,7 +450,13 @@ std::vector<std::uint8_t> PackageReader::read_block(
             throw PackageError("UE3 zlib block decompression failed or returned an unexpected length.");
         }
     } else if (summary_.compression_flags == static_cast<std::uint32_t>(CompressionMethod::Lzo1x)) {
-        throw PackageError("Outlast Core.upk uses LZO1X; the native LZO decoder is a separate pending milestone.");
+        std::size_t output_size = output.size();
+        const auto result = lzokay::decompress(
+            compressed.data(), compressed.size(),
+            output.data(), output.size(), output_size);
+        if (result != lzokay::EResult::Success || output_size != output.size()) {
+            throw PackageError("UE3 LZO1X block decompression failed or returned an unexpected length.");
+        }
     } else {
         throw PackageError("UE3 package uses LZX compression; LZX decoding is not implemented.");
     }
