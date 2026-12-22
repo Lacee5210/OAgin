@@ -85,6 +85,8 @@ def copy_tree(source: Path, destination: Path) -> None:
                 fail(f"RTCW source symlink would create a directory cycle: {candidate} -> {target}")
             if not target.is_file() and not target.is_dir():
                 fail(f"RTCW source symlink has an unsupported target: {candidate}")
+        # Do not scan Git object databases or generated caches; they are excluded below.
+        directories[:] = [name for name in directories if name not in {".git", ".gradle", "__pycache__"}]
     shutil.copytree(
         source, destination, symlinks=False,
         ignore=shutil.ignore_patterns(
@@ -215,6 +217,7 @@ def main() -> int:
         provenance = {
             "schemaVersion": 1,
             "engineId": "rtcw",
+            "oaginRepositoryCommit": git_head(ROOT),
             "upstreamCommits": {
                 "3drtcw": RTCW_COMMIT,
                 "iortcw": IORTCW_COMMIT,
