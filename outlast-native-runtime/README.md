@@ -25,8 +25,9 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
-  boundaries, dependency arrays and a metadata fixture matching the supplied
-  Outlast Core.upk chunk map.
+  boundaries, dependency arrays, a multi-block LZO round-trip/read test and a
+  metadata fixture matching the supplied Outlast Core.upk chunk map. The
+  multi-block test exercises independent LZO block decoding and cross-block reads.
 - outlast_ue3_inspect, a host-side summary/table inspector for a locally
   restored package. Its optional --verify-all-blocks mode forces decompression
   of every compressed block and reports verified block/byte totals without
