@@ -86,8 +86,8 @@ public final class RtcwGameDataStager {
         if (raw == null || raw.trim().isEmpty() || raw.length() > 1024) {
             throw new IOException("RTCW source path is empty or too long.");
         }
-        String path = raw.replace('\\\\', '/');
-        if (path.startsWith("/") || path.startsWith("~") || path.indexOf('\\0') >= 0 || path.indexOf(':') >= 0) {
+        String path = raw.replace((char) 92, '/');
+        if (path.startsWith("/") || path.startsWith("~") || path.indexOf((char) 0) >= 0 || path.indexOf(':') >= 0) {
             throw new IOException("Absolute or invalid RTCW source path rejected.");
         }
         String[] parts = path.split("/", -1);
