@@ -33,7 +33,7 @@ The current C++ library implements:
 9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges. Cross-package import resolution remains future work.
 10. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
 11. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
-12. Host-side synthetic package tests, including malformed references, multi-block LZO round trips and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+12. Host-side synthetic package tests, including malformed references, multi-block LZO round trips, signed import/export graph edges and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -69,11 +69,16 @@ private workflow invokes that mode before parsing package tables, so it must
 successfully decode both physical LZO blocks rather than infer success from
 table reads that may touch only the first block.
 
-At the latest status check on 2026-12-22, validation run 50992594188 was still
-pending, and GitHub returned no runner-assigned job for it. Therefore the
-actual Core.upk LZO blocks, FName/import/export records and DependsMap have
+At the latest status check on 2026-12-22, validation run 50998285831 was
+still pending, and GitHub returned no runner-assigned job for it. Therefore
+the actual Core.upk LZO blocks, FName/import/export records and DependsMap have
 **not** yet been confirmed by the public C++ reader. The metadata-only fixture
 and synthetic LZO tests are not substitutes for this gate.
+
+The private workflow additionally invokes the package-local object graph
+builder and verifies its 18 import nodes and 1,530 export nodes. It validates
+the graph edge count against the safe maximum implied by the measured table
+counts, but does not publish any package names or object payload metadata.
 
 The expected package metadata is version 868/licensee 3, compression flag 2,
 one chunk with two blocks, 219,916 uncompressed bytes, 821 names, 18 imports,
