@@ -263,6 +263,17 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("0003-native-game-modules.patch", bootstrap)
         self.assertIn("0005-pick-game-controller.patch", bootstrap)
         self.assertIn("0006-touch.patch", bootstrap)
+        self.assertIn("0007-gamepad-menu.patch", bootstrap)
+        self.assertIn("--apply-gamepad-input-only", bootstrap)
+        menu_case = bootstrap.index("0007-gamepad-menu.patch)")
+        early_prepare = bootstrap.index("--apply-gamepad-input-only", menu_case)
+        menu_patch_apply = bootstrap.index(
+            'apply_patch_idempotently "$SOURCE_ROOT/engine/iortcw" "$patch_file"',
+            menu_case,
+        )
+        self.assertLess(early_prepare, menu_patch_apply)
+        self.assertIn('parser.add_argument(\n        "--apply-gamepad-input-only"', 
+                      (ROOT / "tools/prepare_rtcw_android.py").read_text(encoding="utf-8"))
         self.assertIn("apply_patch_file_idempotently", bootstrap)
         self.assertIn('git -C "$repository" ls-files --error-unmatch', bootstrap)
         self.assertIn('git -C "$repository" hash-object "$target"', bootstrap)
