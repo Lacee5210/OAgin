@@ -8,6 +8,7 @@ add_library(outlast_lzokay STATIC
 )
 target_include_directories(outlast_lzokay PUBLIC third_party/lzokay)
 target_compile_features(outlast_lzokay PUBLIC cxx_std_14)
+set_target_properties(outlast_lzokay PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(outlast_lzokay PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(outlast_ue3 STATIC
@@ -15,6 +16,7 @@ add_library(outlast_ue3 STATIC
 )
 target_include_directories(outlast_ue3 PUBLIC include)
 target_compile_features(outlast_ue3 PUBLIC cxx_std_17)
+set_target_properties(outlast_ue3 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(outlast_ue3 PRIVATE
     -Wall -Wextra -Wpedantic
     -Wconversion -Wsign-conversion
