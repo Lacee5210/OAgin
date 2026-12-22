@@ -361,6 +361,482 @@ jobs:
           set -euo pipefail
           bash ./gradlew --no-daemon --max-workers=2 :app:compileDebugJavaWithJavac
 
+      - name: Assemble and verify OAgin debug APK with RTCW host, without rebuilding other engine cores
+        if: matrix.id == 'rtcw'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # OpenJK ships an independently verified JNI bundle. Reuse it and suppress
+          # its native build/bootstrap; the app's own native target is only Core Host JNI.
+          bash ./gradlew --no-daemon --max-workers=2 \
+            -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
+            -x :openjk-runtime:bootstrapOpenJkAndroidDependencies \
+            -x :openjk-runtime:externalNativeBuildDebug \
+            :app:assembleDebug
+
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          MERGED_MANIFEST="$RUNNER_TEMP/oagin-rtcw-merged-manifest.txt"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$MERGED_MANIFEST"
+          grep -Fq 'com.oagin.rtcw.RtcwLaunchActivity' "$MERGED_MANIFEST"
+          grep -Fq 'com.oagin.rtcw.RtcwSdlActivity' "$MERGED_MANIFEST"
+          grep -Fq ':rtcw' "$MERGED_MANIFEST"
+
+          unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/liboagin_core_host.so'
+          if unzip -Z1 "$APK" | grep -Eq '^lib/[^/]+/libRTCW(SL|GL|Main|CG|QG|UI)\\.so      - name: Report private NFS native build outputs (no public Release upload)
+        if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
+        shell: bash
+        env:
+          NATIVE_DIR: ${{ runner.workspace }}/${{ matrix.native_dir }}
+          ENGINE_MANIFEST: ${{ runner.workspace }}/${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          test -s "$ENGINE_MANIFEST"
+          compgen -G "$NATIVE_DIR/*.so" >/dev/null
+          echo "Private NFS ARM64 output: $NATIVE_DIR" >> "$GITHUB_STEP_SUMMARY"
+          echo "Provenance manifest: $ENGINE_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+          echo 'These binaries are derived from user-owned game executables and are intentionally not uploaded to public Releases.' >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$NATIVE_DIR"/*.so
+
+      - name: Pack verified native runtime for durable Release storage
+        id: engine_asset
+        if: success() && matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          NATIVE_DIR: ${{ matrix.native_dir }}
+          ENGINE_MANIFEST: ${{ matrix.manifest }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_ROOT="$RUNNER_WORKSPACE/oagin-native-release-assets/$GITHUB_RUN_ID"
+          mkdir -p "$ARCHIVE_ROOT"
+          ARCHIVE="$ARCHIVE_ROOT/OAgin-ARM64-${ENGINE_ID}-${GITHUB_RUN_ID}.tar.gz"
+          test -d "$NATIVE_DIR"
+          compgen -G "$NATIVE_DIR/*.so" >/dev/null
+          test -s "$ENGINE_MANIFEST"
+          if [[ "$ENGINE_ID" == "quake4" ]]; then
+            # Keep the redistributable overlay, attribution, manifest and relocated SDL3 Java host with this one-engine artifact.
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" \
+              "$NATIVE_DIR" \
+              quake4-runtime/src/main/assets/baseoq4 \
+              quake4-runtime/src/main/assets/openq4-package-manifest.txt \
+              quake4-runtime/src/main/assets/openq4-package-version.txt \
+              quake4-runtime/src/main/assets/quake4 \
+              quake4-runtime/src/main/java/com/oagin/quake4/sdl
+          elif [[ "$ENGINE_ID" == "outlast" ]]; then
+            test -s outlast-core/licenses/OUTLAST-ANDROID-MIT-LICENSE.txt
+            test -s outlast-core/licenses/SDL2-ZLIB-LICENSE.txt
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" outlast-core/licenses
+          elif [[ "$ENGINE_ID" == "doom3bfg" ]]; then
+            # Include license notices in the Android asset tree and the source provenance bundle.
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/LICENSE.md
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/LICENSE_EXCEPTIONS.md
+            test -s doom3bfg-runtime/src/main/assets/doom3bfg/licenses/README.md
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" doom3bfg-runtime/src/main/assets/doom3bfg/licenses
+          elif [[ "$ENGINE_ID" == "rtcw" ]]; then
+            python3 scripts/package_rtcw_core.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
+            python3 scripts/package_rtcw_source_bundle.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
+          else
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
+          fi
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          printf '%s\n' "$RUNNER_NAME" > "$ARCHIVE_ROOT/build-runner-name"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          if [[ "$ENGINE_ID" == "rtcw" ]]; then
+            echo "source_archive=$ARCHIVE_ROOT/OAgin-RTCW-Source-$GITHUB_RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Persisted native runtime on self-hosted runner $RUNNER_NAME at $ARCHIVE_ROOT; Actions artifact quota is not used."
+
+  publish-engine-release:
+    name: Publish ${{ matrix.id }} native engine Release
+    needs: [select-engines, build-engine]
+    if: ${{ always() && needs.select-engines.result == 'success' && needs.build-engine.result == 'success' && needs.select-engines.outputs.release_matrix != '{"include":[]}' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.select-engines.outputs.release_matrix) }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout source without cleaning persistent native artifacts
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Resolve persistent native archive paths
+        id: archive_paths
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          archive_root="$RUNNER_WORKSPACE/oagin-native-release-assets/$RUN_ID"
+          echo "archive=$archive_root/OAgin-ARM64-$ENGINE_ID-$RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
+          echo "checksum=$archive_root/OAgin-ARM64-$ENGINE_ID-$RUN_ID.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+          if [[ "$ENGINE_ID" == "rtcw" ]]; then
+            echo "source_archive=$archive_root/OAgin-RTCW-Source-$RUN_ID.tar.gz" >> "$GITHUB_OUTPUT"
+            echo "source_checksum=$archive_root/OAgin-RTCW-Source-$RUN_ID.tar.gz.sha256" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify persisted native engine archive and checksum
+        shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import os
+          import tarfile
+
+          root = Path(os.environ["RUNNER_WORKSPACE"]) / "oagin-native-release-assets" / os.environ["RUN_ID"]
+          runner_file = root / "build-runner-name"
+          if not runner_file.is_file():
+              raise SystemExit(f"Persistent native build marker is missing: {runner_file}")
+          build_runner = runner_file.read_text(encoding="utf-8").strip()
+          current_runner = os.environ.get("RUNNER_NAME", "")
+          if not build_runner or build_runner != current_runner:
+              raise SystemExit(
+                  f"Native archive belongs to runner {build_runner!r}, but publisher was assigned to "
+                  f"{current_runner!r}; keep build and publish on the same self-hosted runner."
+              )
+          name = f"OAgin-ARM64-{os.environ['ENGINE_ID']}-{os.environ['RUN_ID']}.tar.gz"
+          archive = root / name
+          checksum = root / (name + ".sha256")
+          if not archive.is_file() or archive.stat().st_size <= 0:
+              raise SystemExit(f"Verified native archive is missing: {archive}")
+          if not checksum.is_file():
+              raise SystemExit(f"Native archive checksum is missing: {checksum}")
+          fields = checksum.read_text(encoding="utf-8").split()
+          if not fields or fields[0].lower() != hashlib.sha256(archive.read_bytes()).hexdigest():
+              raise SystemExit("Persisted native engine archive SHA-256 does not match.")
+          with tarfile.open(archive, "r:gz") as bundle:
+              members = bundle.getmembers()
+              if not members:
+                  raise SystemExit("Native engine archive is empty.")
+              for member in members:
+                  path = Path(member.name)
+                  if path.is_absolute() or ".." in path.parts or member.issym() or member.islnk() or member.isdev():
+                      raise SystemExit(f"Unsafe path/type inside native engine archive: {member.name}")
+          if os.environ["ENGINE_ID"] == "rtcw":
+              source_name = f"OAgin-RTCW-Source-{os.environ['RUN_ID']}.tar.gz"
+              source_archive = root / source_name
+              source_checksum = root / (source_name + ".sha256")
+              fields = source_checksum.read_text(encoding="utf-8").split()
+              if not source_archive.is_file() or not fields or fields[0].lower() != hashlib.sha256(source_archive.read_bytes()).hexdigest():
+                  raise SystemExit("RTCW GPL source archive/checksum is missing or invalid.")
+              with tarfile.open(source_archive, "r:gz") as source:
+                  source_members = source.getmembers()
+                  if not source_members or any(Path(member.name).is_absolute() or ".." in Path(member.name).parts or member.issym() or member.islnk() or member.isdev() for member in source_members):
+                      raise SystemExit("RTCW GPL source archive contains an unsafe entry.")
+                  if not any(member.name.endswith("source-manifest.json") for member in source_members):
+                      raise SystemExit("RTCW GPL source archive has no source provenance manifest.")
+              print(f"PASS: {source_name} and source SHA-256 verified.")
+          print(f"PASS: {name} and SHA-256 verified ({archive.stat().st_size} bytes).")
+          PY
+
+      - name: Publish independently verifiable native engine Release asset
+        if: ${{ matrix.id != 'rtcw' && (matrix.id != 'doom3bfg' || github.ref == 'refs/heads/main') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-${{ matrix.id }}-${{ github.run_id }}
+          name: OAgin native engine ${{ matrix.id }} (run ${{ github.run_id }})
+          body: |
+            Independently built and verified OAgin Android ARM64 native runtime.
+            Engine: ${{ matrix.id }}
+            Source commit: ${{ github.sha }}
+            Workflow run: ${{ github.run_id }}
+            This asset is reused by the APK packaging workflow; native engines are not rebuilt during packaging.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.archive_paths.outputs.archive }}
+            ${{ steps.archive_paths.outputs.checksum }}
+
+      - name: Publish RTCW Core and matching GPL source Release assets
+        if: matrix.id == 'rtcw'
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          tag_name: oagin-engine-rtcw-${{ github.run_id }}
+          name: OAgin native engine RTCW (build ${{ github.run_id }})
+          body: |
+            Return to Castle Wolfenstein single-player Android ARM64 Engine Core.
+            Pinned source revisions are recorded in the runtime and source manifests.
+            ABI arm64-v8a; Android API 29; NDK 28.2.13676358; SDL2 and GL4ES.
+            Installs independently through OAgin Core Store; engine binaries are not embedded in the APK.
+            Includes the GPL corresponding-source archive and upstream license notices.
+            Commercial game data is not included; import the required single-player PK3 files through OAgin.
+            Physical-device gameplay, graphics, audio and input testing remains pending.
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.archive_paths.outputs.archive }}
+            ${{ steps.archive_paths.outputs.checksum }}
+            ${{ steps.archive_paths.outputs.source_archive }}
+            ${{ steps.archive_paths.outputs.source_checksum }}
+
+      - name: Remove persistent native archive after successful Release publication
+        if: success()
+        shell: bash
+        run: rm -rf "$RUNNER_WORKSPACE/oagin-native-release-assets/$GITHUB_RUN_ID"
+
+  package-arm64-apk:
+    name: Assemble and verify combined ARM64 APK
+    needs: [select-engines, build-engine, publish-engine-release]
+    if: ${{ needs.select-engines.outputs.package == 'true' && needs.build-engine.result == 'success' && needs.publish-engine-release.result == 'success' }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 90
+    steps:
+      - name: Checkout complete source and Gradle LFS object
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate runner system Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -c 'import sys; assert sys.version_info >= (3, 12), f"Python 3.12+ required, found {sys.version}"'
+
+      - name: Install Android packaging tools and one NDK for C++ runtime unification
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          [[ -d "$SDK_ROOT" ]] || SDK_ROOT="/usr/local/lib/android/sdk"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/36.0.0" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-36' \
+            'build-tools;36.0.0' \
+            'platform-tools' \
+            'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Download four previously verified engine runtimes from run 24
+        uses: actions/download-artifact@v4
+        with:
+          name: OAgin-0.5.27-ARM64-build-diagnostics
+          run-id: 48264162000
+          github-token: ${{ github.token }}
+          path: previous-engine-runtimes
+
+      - name: Prepare OpenJK and GZDoom Android host sources without compiling native engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/bootstrap_openjk_android_dependencies.sh
+          OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
+            bash scripts/import_gzdoom_runtime.sh
+
+      - name: Restore this run's ten isolated engine Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for engine in chocolate-doom uhexen2 serioussam quakespasm ioquake3 dhewm3 yamagi fteqw gzdoom openjk; do
+            python3 scripts/download_engine_release_artifact.py "$engine" "$GITHUB_RUN_ID"
+          done
+
+      - name: Restore previously verified native runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Restore only verified native payloads and their matching manifests.
+          # Preserve the current module's build.gradle, Java/Kotlin and C++ source tree.
+          restore_previous_runtime() {
+            local module="$1"
+            local manifest="$2"
+            local previous="previous-engine-runtimes/$module"
+            local current="$module"
+            test -d "$previous/src/main/jniLibs/arm64-v8a" || {
+              echo "Missing previous native payload: $module" >&2; exit 1;
+            }
+            test -s "$previous/$manifest" || {
+              echo "Missing previous provenance manifest: $module/$manifest" >&2; exit 1;
+            }
+            mkdir -p "$current/src/main/jniLibs"
+            rm -rf "$current/src/main/jniLibs/arm64-v8a"
+            cp -a "$previous/src/main/jniLibs/arm64-v8a" "$current/src/main/jniLibs/"
+            mkdir -p "$(dirname "$current/$manifest")"
+            cp -f "$previous/$manifest" "$current/$manifest"
+          }
+          # FTEQW, GZDoom and OpenJK now come from this run's isolated engine artifacts.
+          restore_previous_runtime xash3d-runtime src/main/assets/xash/oagin-xash3d-runtime.json
+          test -s xash3d-runtime/src/main/jniLibs/arm64-v8a/libxash.so
+          for path in \
+            fteqw-runtime/src/main/jniLibs/arm64-v8a/libftedroid.so \
+            gzdoom-runtime/src/main/jniLibs/arm64-v8a/libuzdoom.so \
+            openjk-runtime/src/main/jniLibs/arm64-v8a/libopenjk_sp.so; do
+            test -s "$path" || { echo "Missing isolated native artifact: $path" >&2; exit 1; }
+          done
+
+      - name: Unify shared libc++_shared.so users and verify the complete twelve-engine matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
+          READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 tools/unify_android_cxx_runtime.py --ndk "$NDK" --readelf "$READELF"
+          python3 scripts/verify_arm64_runtime_matrix.py --require-all
+
+      - name: Assemble the combined ARM64 debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon --max-workers=2 :app:assembleDebug
+
+      - name: Verify APK, native engines, dependency closure and 16 KB alignment
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          python3 scripts/verify_oagin_arm64_apk.py "$APK"
+          bash scripts/verify_apk_16k.sh "$APK"
+          bash scripts/verify_openjk_apk.sh "$APK"
+          bash scripts/verify_fteqw_apk.sh "$APK"
+          bash scripts/verify_xash3d_apk.sh "$APK"
+          bash scripts/verify_gzdoom_runtime.sh
+          python3 scripts/verify_chocolate_doom_apk.py "$APK"
+          python3 scripts/verify_uhexen2_apk.py "$APK"
+          python3 scripts/verify_serioussam_apk.py "$APK"
+          python3 scripts/verify_quakespasm_native.py --directory quakespasm-runtime/src/main/jniLibs/arm64-v8a --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_quakespasm_apk.py "$APK" --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_ioquake3_apk.py "$APK" --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_dhewm3_native.py --directory dhewm3-runtime/src/main/jniLibs/arm64-v8a --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          python3 scripts/verify_quake4_native.py --directory quake4-runtime/src/main/jniLibs/arm64-v8a --readelf "$ANDROID_SDK_ROOT/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+
+      - name: Prepare versioned APK release asset
+        id: release_asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import re
+          import shutil
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle").read_text(encoding="utf-8")
+          version = re.search(r"(?m)^\s*versionName\s+['\"]([^'\"]+)['\"]", gradle)
+          code = re.search(r"(?m)^\s*versionCode\s+(\d+)", gradle)
+          if not version or not code:
+              raise SystemExit("Could not read app versionName/versionCode from app/build.gradle")
+          version_name = version.group(1)
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?", version_name):
+              raise SystemExit(f"Unsafe or non-semantic app versionName: {version_name!r}")
+
+          source = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if not source.is_file() or source.stat().st_size == 0:
+              raise SystemExit(f"Verified APK is missing: {source}")
+
+          output_dir = Path("release-assets")
+          output_dir.mkdir(parents=True, exist_ok=True)
+          apk_name = f"OAgin-v{version_name}-Android-ARM64-debug.apk"
+          destination = output_dir / apk_name
+          shutil.copy2(source, destination)
+
+          digest = hashlib.sha256()
+          with destination.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          checksum = output_dir / f"{apk_name}.sha256"
+          checksum.write_text(f"{digest.hexdigest()}  {apk_name}\n", encoding="ascii")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version_name={version_name}\n")
+              output.write(f"version_code={code.group(1)}\n")
+              output.write(f"apk_name={apk_name}\n")
+          print(f"Prepared {destination} (versionCode {code.group(1)}, SHA-256 {digest.hexdigest()})")
+          PY
+
+      - name: Upload versioned APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OAgin-${{ steps.release_asset.outputs.version_name }}-Android-ARM64-debug
+          path: |
+            release-assets/${{ steps.release_asset.outputs.apk_name }}
+            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.release_asset.outputs.version_name }}
+          name: OAgin ${{ steps.release_asset.outputs.version_name }}
+          generate_release_notes: true
+          files: |
+            release-assets/${{ steps.release_asset.outputs.apk_name }}
+            release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256
+          fail_on_unmatched_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+; then
+            echo "ERROR: RTCW native libraries must remain in the independently installed Core." >&2
+            exit 2
+          fi
+
+          DEX_DIR="$RUNNER_TEMP/oagin-rtcw-apk-dex"
+          DEX_STRINGS="$RUNNER_TEMP/oagin-rtcw-apk-dex-strings.txt"
+          mkdir -p "$DEX_DIR"
+          unzip -qq "$APK" 'classes*.dex' -d "$DEX_DIR"
+          find "$DEX_DIR" -type f -name 'classes*.dex' -print0 | xargs -0 -r -n1 strings > "$DEX_STRINGS"
+          for class_name in \
+            'com/oagin/rtcw/RtcwLaunchActivity' \
+            'com/oagin/rtcw/RtcwSdlActivity' \
+            'com/oagin/rtcw/RtcwCoreLoader'; do
+            grep -Fq "$class_name" "$DEX_STRINGS" || {
+              echo "ERROR: RTCW host class missing from APK DEX: $class_name" >&2
+              exit 2
+            }
+          done
+
+          zipalign -c -P 16 4 "$APK"
+          sha256sum "$APK"
+          echo "PASS: OAgin debug APK contains the RTCW host Activities/loader and 16 KB aligned app host, with no RTCW native engine libraries."
+          echo "PASS: OpenJK native rebuild/bootstrap was excluded; all other engine payloads remain the previously verified JNI bundles."
       - name: Report private NFS native build outputs (no public Release upload)
         if: success() && (matrix.id == 'nfsmw-xbox' || matrix.id == 'nfsmw-pc')
         shell: bash
