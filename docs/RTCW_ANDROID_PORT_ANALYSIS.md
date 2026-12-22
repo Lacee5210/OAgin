@@ -78,3 +78,10 @@ A native compile or CI package success is not proof that RTCW is playable. The p
 ## License and attribution
 
 The source distribution preserves 3DRTCW's GPL-3.0 notice, the iortcw copying terms, SDL2's license and GL4ES's license. The separate corresponding-source archive carries the pinned upstream code and OAgin Android/Core patches. Review the final combined distribution and comply with each upstream license before shipping. Game assets remain the user's responsibility.
+
+
+## Retry diagnostics and source archive safety (2026-12-22)
+
+The latest RTCW-only runner attempt passed the targeted source/regression checks and completed all 813 Ninja actions, linking the six RTCW native targets. It then stopped in the post-build Bash inventory loop because the library-array expression was emitted as a literal string instead of `${LIBRARIES[@]}`. This was a build-script validation defect, not a C/C++ compile or linker error. The loop is corrected. The runner checkout now preserves the RTCW-specific CMake/Ninja cache, and the build script no longer deletes native outputs before configuring and running Ninja; an unchanged source tree therefore uses the incremental cache.
+
+The pinned SDL2 source tree includes two legacy Android Ant-project symlinks. The GPL corresponding-source packager safely dereferences these only when the resolved target stays within the selected SDL2 source tree, rejects cycles and external targets, and writes regular POSIX USTAR entries. Targeted regression tests cover both accepted and rejected link cases.
