@@ -247,6 +247,65 @@ std::pair<std::uint32_t, std::int32_t> read_fname(const PackageReader& reader,
     return {static_cast<std::uint32_t>(index), number};
 }
 
+class PropertyCursor final {
+public:
+    explicit PropertyCursor(const std::vector<std::uint8_t>& bytes) : bytes_(bytes) {}
+
+    std::uint8_t u8(const char* label) {
+        if (offset_ >= bytes_.size()) {
+            throw PackageError(std::string("Truncated UE3 property payload at ") + label + ".");
+        }
+        return bytes_[offset_++];
+    }
+
+    std::int32_t i32(const char* label) {
+        if (offset_ > bytes_.size() || bytes_.size() - offset_ < 4u) {
+            throw PackageError(std::string("Truncated UE3 property payload at ") + label + ".");
+        }
+        const auto value = i32_at(bytes_, offset_);
+        offset_ += 4u;
+        return value;
+    }
+
+    std::vector<std::uint8_t> take(std::size_t size, const char* label) {
+        if (offset_ > bytes_.size() || size > bytes_.size() - offset_) {
+            throw PackageError(std::string("UE3 property data exceeds its export serial range at ") +
+                               label + ".");
+        }
+        std::vector<std::uint8_t> value(
+            bytes_.begin() + static_cast<std::ptrdiff_t>(offset_),
+            bytes_.begin() + static_cast<std::ptrdiff_t>(offset_ + size));
+        offset_ += size;
+        return value;
+    }
+
+    std::size_t offset() const noexcept { return offset_; }
+    std::size_t remaining() const noexcept { return bytes_.size() - offset_; }
+
+private:
+    const std::vector<std::uint8_t>& bytes_;
+    std::size_t offset_{};
+};
+
+struct PropertyNameToken {
+    std::uint32_t index{};
+    std::int32_t number{};
+};
+
+PropertyNameToken read_property_fname(PropertyCursor& cursor,
+                                       const std::vector<NameEntry>& names,
+                                       const char* label) {
+    const auto index = cursor.i32(label);
+    const auto number = cursor.i32(label);
+    if (index < 0 || static_cast<std::size_t>(index) >= names.size()) {
+        throw PackageError(std::string(label) + " references an invalid FName index.");
+    }
+    if (number < 0) {
+        throw PackageError(std::string(label) + " contains a negative FName number.");
+    }
+    return {static_cast<std::uint32_t>(index), number};
+}
+
 }  // namespace
 
 struct PackageReader::FileState {
@@ -885,6 +944,99 @@ std::vector<ExportEntry> PackageReader::read_export_table(
     return exports;
 }
 
+
+TaggedPropertyBlock PackageReader::read_tagged_properties(
+    const ExportEntry& export_entry,
+    const std::vector<NameEntry>& names) const {
+    if (!is_supported_outlast_dialect(summary_.file_version, summary_.licensee_version)) {
+        throw PackageError("Tagged-property parsing is only enabled for measured Outlast 868/3 and 860/2 packages.");
+    }
+    if (names.size() != summary_.name_count) {
+        throw PackageError("Tagged-property parsing requires the complete UE3 name table.");
+    }
+    if (export_entry.index >= summary_.export_count) {
+        throw PackageError("Tagged-property export index is outside the package export table.");
+    }
+    if (export_entry.serial_size < 0 || export_entry.serial_size == 0) {
+        throw PackageError("Tagged-property export has no positive serial-data range.");
+    }
+    if (static_cast<std::uint64_t>(export_entry.serial_size) > kMaxReadBytes ||
+        export_entry.serial_offset < 0) {
+        throw PackageError("Tagged-property export serial range is outside configured safety limits.");
+    }
+    const auto serial_begin = static_cast<std::uint64_t>(export_entry.serial_offset);
+    const auto serial_size = static_cast<std::size_t>(export_entry.serial_size);
+    const auto logical_size = virtual_size(summary_);
+    if (serial_begin > logical_size ||
+        static_cast<std::uint64_t>(serial_size) > logical_size - serial_begin) {
+        throw PackageError("Tagged-property export serial range exceeds the logical package.");
+    }
+
+    const auto serial = read_at(serial_begin, serial_size);
+    PropertyCursor cursor(serial);
+    TaggedPropertyBlock result;
+    constexpr std::size_t kMaxTaggedProperties = 65'536u;
+    result.properties.reserve(std::min<std::size_t>(serial.size() / 16u,
+                                                    kMaxTaggedProperties));
+
+    while (cursor.remaining() >= 8u) {
+        if (result.properties.size() >= kMaxTaggedProperties) {
+            throw PackageError("UE3 tagged-property count exceeds the configured safety limit.");
+        }
+
+        const auto property_name = read_property_fname(cursor, names, "Property.Name");
+        const auto& property_name_text = names[property_name.index].value;
+        if (property_name_text == "None" && property_name.number == 0) {
+            result.bytes_consumed = static_cast<std::uint32_t>(cursor.offset());
+            result.trailing_native_bytes = cursor.take(cursor.remaining(), "native object tail");
+            return result;
+        }
+
+        const auto property_type = read_property_fname(cursor, names, "Property.Type");
+        const auto& property_type_text = names[property_type.index].value;
+        const auto data_size = cursor.i32("Property.DataSize");
+        const auto array_index = cursor.i32("Property.ArrayIndex");
+        if (data_size < 0 || static_cast<std::uint64_t>(data_size) > kMaxReadBytes) {
+            throw PackageError("UE3 tagged-property DataSize is negative or exceeds the safety limit.");
+        }
+        if (array_index < 0) {
+            throw PackageError("UE3 tagged-property ArrayIndex is negative.");
+        }
+
+        TaggedProperty property;
+        property.name = property_name_text;
+        property.name_number = property_name.number;
+        property.type = property_type_text;
+        property.type_number = property_type.number;
+        property.data_size = data_size;
+        property.array_index = array_index;
+
+        if (property_type_text == "StructProperty") {
+            const auto struct_name = read_property_fname(cursor, names, "Property.StructName");
+            property.struct_name = names[struct_name.index].value;
+            property.struct_name_number = struct_name.number;
+        } else if (property_type_text == "BoolProperty") {
+            property.has_bool_value = true;
+            if (summary_.file_version < 673u) {
+                const auto value = cursor.i32("Property.BoolValue");
+                property.bool_value = static_cast<std::uint32_t>(value);
+            } else {
+                property.bool_value = cursor.u8("Property.BoolValue");
+            }
+        } else if (property_type_text == "ByteProperty" &&
+                   summary_.file_version >= 633u) {
+            const auto enum_name = read_property_fname(cursor, names, "Property.EnumName");
+            property.enum_name = names[enum_name.index].value;
+            property.enum_name_number = enum_name.number;
+        }
+
+        property.value_bytes = cursor.take(
+            static_cast<std::size_t>(data_size), "Property.Value");
+        result.properties.push_back(std::move(property));
+    }
+
+    throw PackageError("UE3 tagged-property block ended before its None terminator.");
+}
 
 DependencyTable PackageReader::read_dependency_table() const {
     DependencyTable result;
