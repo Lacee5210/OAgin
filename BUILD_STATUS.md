@@ -1016,3 +1016,6 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Corrected the Bash array expansion to `${LIBRARIES[@]}`. The RTCW workflow now checks out with `clean: false`, and the RTCW build script preserves its own `.cache/rtcw` CMake/Ninja outputs and runs an incremental build. The next retry should revalidate and reuse the already-built objects, recompiling only changed files; it does not rebuild any other engine.
 - The separate GPL source packager now dereferences the two symlinks present in the pinned SDL2 source only when their targets remain inside that same upstream source tree. Escaping links and cycles are rejected. Added regression tests for safe dereferencing, strict USTAR output, and outside-tree link rejection.
 - A fresh RTCW-only retry is required to validate the corrected native inventory check, Gradle host AAR, Core archive, corresponding-source archive and Release publication. Android-device gameplay/render/audio/input/lifecycle testing remains pending.
+
+
+- The corresponding-source generator was expanded to include the complete pinned 3DRTCW reference project, not just selected subdirectories. It prunes VCS metadata and prebuilt binary/game-data suffixes (`.dll`, `.a`, `.so`, `.exe`, `.pk3`, `.pak`, object/library/debug outputs), then rejects any such files that remain in the staging tree.
