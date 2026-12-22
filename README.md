@@ -35,6 +35,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **Quake II Enhanced / Q2REPRO** — KEX rerelease runtime distributed as a separate Engine Core; requires only the user-provided `baseq2/pak0.pak`. Successful launch on the target Android device was user-confirmed on 2026-12-19; wider gameplay/input/lifecycle checks remain separate.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime.
 - **Outlast (Linux port)** — the separately downloadable ARM64 Lazy JIT Core runs the user's Linux x86-64 GOG installation. Windows-only `OLGame.exe` files are not compatible with this Core.
+- **Return to Castle Wolfenstein / iortcw** — dedicated Android ARM64 single-player Activity/JNI integration in progress on the RTCW feature branch. Native build, merged APK and physical-device launch verification are still pending.
 
 DOOM 3 BFG uses a separately downloadable ARM64 Engine Core from the CORES tab. The base APK contains only its isolated Activity/JNI host and touch-control integration; the BFG engine libraries and native provenance manifest are not bundled in the APK. It requires a complete, user-provided BFG Edition installation; original DOOM 3 `.pk4` files are not compatible. The current Core, #50660928840, was confirmed by the user to launch and work on a physical Android device on 2026-12-20. Detailed feature-by-feature validation is tracked in [the BFG validation record](docs/VALIDATION_DOOM3_BFG.md).
 
@@ -75,6 +76,8 @@ The goal of OAgin is to provide a practical, maintainable Android home for class
 ## Modular Engine Cores
 
 The Core Store reads public, independently published ARM64 engine Releases directly from `Lacee5210/OAgin`. Core discovery and downloads require no GitHub account, personal access token or API key. Core archives are checked against their SHA-256 sidecars and AArch64/16 KB ELF requirements before activation. Each installed Core is versioned in app-private storage and updates preserve the previous version until verification succeeds.
+
+See [RTCW Android ARM64 integration](docs/RTCW_ANDROID_PORT_ANALYSIS.md) for the isolated source pins, game-data gate, build and acceptance status.
 
 ## Generic Engine Core Host
 
