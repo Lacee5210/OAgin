@@ -190,3 +190,8 @@ The enclosing workflow then failed after native verification because `rtcw-runti
 ## Android host unit-test fixture correction (2026-12-22)
 
 The 69th RTCW-only run again built and verified the complete native ARM64 Core successfully, then compiled the Android library host and ran its seven JUnit tests. Six passed; `rejectsCaseCollidingPk3Entries` failed because its fixture used `maps/escape1.bsp` and `MAPS/ASSAULT.BSP`, which are different paths even after case normalization. The fixture now writes `maps/assault.bsp` and `MAPS/ASSAULT.BSP`, making them the same case-insensitive path as intended. The production PK3 validator was not changed; it already lowercases entry paths with `Locale.ROOT` and rejects duplicate normalized names.
+
+
+## RTCW application Java compilation fixes (2026-12-22)
+
+The 70th RTCW-only run passed all 14 Python integration tests, rebuilt and verified the complete seven-file native ARM64 Core, and passed all seven `rtcw-runtime` JUnit tests. The workflow then compiled the OAgin application sources and found two Java errors in the new staging path. `RtcwGameDataStager.selectFiles()` had placed the `SourceFile<T>` wrapper itself into `StagedFile<T>` instead of its underlying `source` payload; it now returns `source.source`, matching the existing `RtcwGameDataStagerTest` expectation. `MainActivity.launchRtcwProfile()` assigned a `final stageFailure` in both the try and catch paths; it now records the branch result in a temporary local and captures one final value for the asynchronous launch task. These changes do not alter native Core binaries or any other engine.
