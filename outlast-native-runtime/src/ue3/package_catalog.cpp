@@ -44,37 +44,39 @@ bool same_path(const std::vector<ObjectPathSegment>& left,
     return true;
 }
 
-bool build_export_path(const PackageSnapshot& package,
-                       std::uint32_t export_index,
-                       std::vector<ObjectPathSegment>& result) {
+ImportResolutionStatus build_export_path(
+    const PackageSnapshot& package,
+    std::uint32_t export_index,
+    std::vector<ObjectPathSegment>& result) {
     result.clear();
     std::unordered_set<std::uint32_t> visited;
     std::uint32_t current = export_index;
 
     for (std::size_t depth = 0u; depth <= package.exports.size(); ++depth) {
         if (current >= package.exports.size() || !visited.insert(current).second) {
-            return false;
+            return ImportResolutionStatus::InvalidOuterChain;
         }
         const auto& item = package.exports[current];
         result.push_back(ObjectPathSegment{item.object_name, item.object_name_number});
 
         if (item.package_index == 0) {
             std::reverse(result.begin(), result.end());
-            return true;
+            return ImportResolutionStatus::ResolvedExport;
         }
         if (item.package_index < 0) {
-            // An export nested under an external import requires resolving that
-            // import first. Do not silently flatten it into the target package.
-            return false;
+            // This export's outer is itself imported from another package.
+            // Keep the unresolved edge explicit rather than calling the object
+            // missing or flattening the path into the current package.
+            return ImportResolutionStatus::UnsupportedOuterReference;
         }
 
         const auto outer = static_cast<std::uint64_t>(item.package_index - 1);
         if (outer >= package.exports.size()) {
-            return false;
+            return ImportResolutionStatus::InvalidOuterChain;
         }
         current = static_cast<std::uint32_t>(outer);
     }
-    return false;
+    return ImportResolutionStatus::InvalidOuterChain;
 }
 
 ImportResolutionStatus build_import_path(
@@ -232,11 +234,22 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
 
         std::int32_t match = -1;
         bool ambiguous = false;
+        bool unsupported_outer = false;
+        bool invalid_outer_chain = false;
         std::vector<ObjectPathSegment> export_path;
         for (std::uint32_t export_index = 0u;
              export_index < target->exports.size(); ++export_index) {
-            if (!build_export_path(*target, export_index, export_path) ||
-                !same_path(export_path, object_path)) {
+            const auto path_status = build_export_path(
+                *target, export_index, export_path);
+            if (path_status == ImportResolutionStatus::UnsupportedOuterReference) {
+                unsupported_outer = true;
+                continue;
+            }
+            if (path_status == ImportResolutionStatus::InvalidOuterChain) {
+                invalid_outer_chain = true;
+                continue;
+            }
+            if (!same_path(export_path, object_path)) {
                 continue;
             }
             if (match >= 0) {
@@ -250,8 +263,14 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
             match = static_cast<std::int32_t>(export_index);
         }
 
+        // Do not claim a unique target while another export's path is hidden
+        // behind an imported or malformed outer chain.
         if (ambiguous) {
             resolution.status = ImportResolutionStatus::AmbiguousExport;
+        } else if (unsupported_outer) {
+            resolution.status = ImportResolutionStatus::UnsupportedOuterReference;
+        } else if (invalid_outer_chain) {
+            resolution.status = ImportResolutionStatus::InvalidOuterChain;
         } else if (match < 0) {
             resolution.status = ImportResolutionStatus::MissingExport;
         } else {
