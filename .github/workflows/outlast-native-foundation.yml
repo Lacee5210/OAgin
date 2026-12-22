@@ -39,16 +39,39 @@ jobs:
           fetch-depth: 1
           clean: false
 
-      - name: Inspect toolchain
+      - name: Select Android SDK and install the isolated Outlast NDK
         shell: bash
+        env:
+          OUTLAST_NDK_VERSION: 27.3.13750724
         run: |
           set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          [[ -d "$SDK_ROOT" ]] || SDK_ROOT="/usr/local/lib/android/sdk"
+          [[ -d "$SDK_ROOT" ]] || { echo "Android SDK not found under the runner's standard locations." >&2; exit 2; }
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          [[ -x "$SDKMANAGER" ]] || { echo "Android sdkmanager is missing under $SDK_ROOT/cmdline-tools." >&2; exit 2; }
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
+            'platforms;android-29' \
+            'build-tools;36.0.0' \
+            'platform-tools' \
+            'cmake;3.22.1' \
+            "ndk;$OUTLAST_NDK_VERSION"
+          NDK_ROOT="$SDK_ROOT/ndk/$OUTLAST_NDK_VERSION"
+          test -s "$NDK_ROOT/source.properties"
+          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
           cmake --version
           ninja --version
           c++ --version
           python3 --version
-          test -d "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          test -f "${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}/source.properties"
+          grep -Fqx "Pkg.Revision = $OUTLAST_NDK_VERSION" "$NDK_ROOT/source.properties"
 
       - name: Compile host parser and run synthetic regression fixtures
         shell: bash
