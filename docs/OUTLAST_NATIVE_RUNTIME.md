@@ -30,11 +30,12 @@ The current C++ library implements:
 6. 28-byte import-table parsing and signed UObject package-reference validation.
 7. Version-gated variable-length FObjectExport parsing for measured 868/3 and 860/2 packages through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
 8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
-9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges. Cross-package import resolution remains future work.
+9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges.
+10. A package catalog built from read-only package snapshots. Standard import outer/name chains can resolve to a unique export in another registered package; package roots, missing packages/objects, ambiguous exports and invalid cycles are reported separately. Imports whose outer is a positive local export are currently marked unsupported rather than guessed.
 10. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
 11. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
-12. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; any bytes after the terminator remain an opaque native tail.
-13. Host-side synthetic package tests, including malformed references, multi-block LZO round trips, signed import/export graph edges, tagged-property headers for both measured dialects and a metadata-only fixture matching the supplied Outlast Core.upk chunk map.
+11. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; bytes after the terminator remain an opaque native tail.
+12. Host-side synthetic package tests cover malformed references, multi-block LZO, signed package graph edges, nested cross-package imports, missing/cyclic import paths, tagged-property framing on both dialects and a metadata-only Core.upk fixture.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -141,12 +142,12 @@ The first actual Outlast launch is a separate acceptance milestone, not a
 consequence of successfully parsing Core.upk. Its dependency order is:
 
 1. Pass the real private Core.upk LZO/table validation gate above.
-2. Validate the same reader against at least one additional cooked Outlast
-   package, then resolve the measured import/export/dependency references into
-   a package graph.
-3. Validate the new tagged-property reader against private export serial
-   payloads from both package dialects; then add class-specific property-value
-   decoding and UObject/class metadata with private fixtures.
+2. Load a package set and validate the cross-package import resolver
+   against the actual Outlast package collection, including any import outer
+   layouts not represented by the synthetic standard-path fixtures.
+3. Validate the tagged-property reader against private export serial payloads
+   from both package dialects; then add class-specific property-value decoding
+   and UObject/class metadata with private fixtures.
 4. Resolve cross-package imports and load the first cooked map's world/level
    and essential objects, including names, references, transforms and asset links.
 5. Implement a minimal visible renderer and input path sufficient to enter a
@@ -162,7 +163,7 @@ screen alone does not count as a game launch.
 
 ## Not yet implemented
 
-- Cross-package import resolution and complete package dependency graph construction.
+- Actual Outlast package imports have not yet been checked against the package catalog; standard import roots and nested import paths are covered only by synthetic fixtures, while positive export-outer imports remain unsupported.
 - Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads; class-specific property-value decoding is not implemented.
 - UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
