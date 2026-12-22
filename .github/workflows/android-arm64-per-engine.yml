@@ -159,7 +159,7 @@ jobs:
         with:
           lfs: false
           fetch-depth: 0
-          clean: ${{ matrix.id != 'doom3bfg' }}
+          clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
         if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' && matrix.id != 'rtcw'
