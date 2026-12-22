@@ -593,20 +593,21 @@ def patch_native_module_names(source_root: Path) -> None:
                 re.MULTILINE,
             )
             function_match = re.search(
-                r"(?m)^\\s*(?:vm_t|void)\\s*\\*?\\s*VM_Create\\s*\\(",
+                r"(?m)^\s*(?:vm_t|void)\s*\*?\s*VM_Create\s*\(",
                 text,
             )
             if function_match is None:
                 raise SystemExit(f"VM_Create function definition was not found in {vm}.")
             body_start = text.find("{", function_match.end())
-            body_end = text.find("\\n}", body_start)
+            body_end = text.find("\n}", body_start)
             if body_start < 0 or body_end < 0:
                 raise SystemExit(f"Could not isolate the VM_Create function body in {vm}.")
-            loop_start = text.find("\\n\\tdo", body_start, body_end)
-            if loop_start < 0:
+            loop_match = re.search(r"\n[ \t]*do\b", text[body_start:body_end])
+            if loop_match is None:
                 raise SystemExit(f"Could not locate the native/QVM load loop in VM_Create: {vm}.")
             # VM_Create copies vm->name a second time after a failed QVM load.
             # Only the first assignment, before the loader loop, is the Android Core insertion point.
+            loop_start = body_start + loop_match.start()
             before_load_loop = text[body_start:loop_start]
             matches_for_anchor = list(anchor_pattern.finditer(before_load_loop))
             if len(matches_for_anchor) != 1:
@@ -616,7 +617,7 @@ def patch_native_module_names(source_root: Path) -> None:
                 )
             match = matches_for_anchor[0]
             insertion = body_start + match.end()
-            text = text[:insertion] + "\\n\\n" + replacement + text[insertion:]
+            text = text[:insertion] + "\n\n" + replacement + text[insertion:]
         else:
             raise SystemExit(f"Expected at most one native VM loader block in {vm}, found {len(matches)}.")
         vm.write_text(text, encoding="utf-8")
