@@ -167,7 +167,7 @@ public final class RtcwCoreLoader {
                 || !IORTCW_COMMIT.equals(manifest.optString("iortcwCommit", ""))
                 || !SDL_COMMIT.equals(manifest.optString("sdlCommit", ""))
                 || !GL4ES_COMMIT.equals(manifest.optString("gl4esCommit", ""))
-                || !"3drtcw:" + RTCW_COMMIT.equals(manifest.optString("sourceRevision", ""))) {
+                || !("3drtcw:" + RTCW_COMMIT).equals(manifest.optString("sourceRevision", ""))) {
             throw new IOException("RTCW Core source provenance does not match the reviewed pinned commits.");
         }
         if (!"arm64-v8a".equals(manifest.optString("nativeBuildAbi", ""))
