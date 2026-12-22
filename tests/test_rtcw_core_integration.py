@@ -265,7 +265,7 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("0006-touch.patch", bootstrap)
         self.assertIn("apply_patch_file_idempotently", bootstrap)
         self.assertIn('git -C "$repository" ls-files --error-unmatch', bootstrap)
-        self.assertIn('git hash-object "$target"', bootstrap)
+        self.assertIn('git -C "$repository" hash-object "$target"', bootstrap)
         self.assertIn('[[ "$actual_blob" == fc4d70f* ]]', bootstrap)
         self.assertIn("Copyright (C) 2026 3DRTCW contributors", bootstrap)
         self.assertIn("SP/code/client/cl_touch.c", bootstrap)
