@@ -61,11 +61,10 @@ DependsMap byte accounting and package-local graph node counts. The second
 package's 1,996-byte DependsMap region is exactly 499 count fields, with no
 reference payload or trailing header bytes.
 
-At the latest status check on 2026-12-22, private run 50999265779 was
-pending without a runner-assigned job; GitHub returned an empty job list.
-Therefore neither real package's LZO stream and tables have yet been validated
-by the public C++ implementation. Detailed output and all game data remain
-private.
+At the latest status check on 2026-12-22, the newest private validation
+run was still pending and GitHub had not assigned it a runner job. Therefore
+neither real package's LZO stream and tables have yet been validated by the
+public C++ implementation. Detailed output and all game data remain private.
 
 ## Important limits
 
