@@ -23,6 +23,11 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   U3unk6C.
 - Per-export DependsMap arrays from DependsOffset to HeaderSize, with bounded
   counts, signed package-reference checks and consumed/trailing-byte accounting.
+- Bounded UE3 tagged-property framing for export serial payloads on both
+  measured dialects. It reads property/type FNames, DataSize and ArrayIndex,
+  StructProperty names, version-gated BoolProperty values and ByteProperty enum
+  names, then preserves opaque value bytes and any post-None native-data tail.
+  It does not infer unknown property types or decode class-specific payloads.
 - A package-local object-reference graph that resolves signed UE3 package indices
   into zero-based import/export nodes and records import outers, export class,
   super, outer, archetype and DependsMap edges. It does not yet resolve imports
@@ -74,9 +79,8 @@ public C++ implementation. Detailed output and all game data remain private.
   or a second independent Outlast package.
 - The package-local reference graph is implemented, but imports have not yet
   been resolved across separate package files into a complete package dependency graph.
-- Export serial payloads are not yet deserialized into UObject/class/property data.
-- Tagged properties, UObject/class deserialization, TFC bulk data, texture/mesh/
-  animation/material decoding and UnrealScript are not implemented.
+- Tagged-property framing is implemented for synthetic 868/3 and 860/2 fixtures, but the actual private export serial payloads have not yet been validated and class-specific property values are not interpreted.
+- UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
 - There is no OAgin ABI v1 plugin entrypoint, runtime manifest, Core archive or
