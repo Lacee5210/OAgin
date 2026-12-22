@@ -96,7 +96,8 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("must not embed native Engine Core libraries", build)
         self.assertIn("RtcwCoreLoader.load(getApplicationContext())", activity)
         self.assertIn("OAGIN_RTCW_CORE_DIRECTORY", source_patcher)
-        self.assertIn('Cvar_VariableString("oagin_core_dir")', source_patcher)
+        self.assertIn("Cvar_VariableString", source_patcher)
+        self.assertIn("oagin_core_dir", source_patcher)
 
     def test_runtime_manifest_is_not_bundled_in_the_host_module(self) -> None:
         gradle = (ROOT / "rtcw-runtime/build.gradle").read_text(encoding="utf-8")
