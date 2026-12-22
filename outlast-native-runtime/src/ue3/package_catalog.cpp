@@ -14,9 +14,13 @@ namespace {
 std::string canonical_name(const std::string& value) {
     std::string result;
     result.reserve(value.size());
-    for (const unsigned char character : value) {
+    for (const char raw_character : value) {
+        const auto character = static_cast<unsigned char>(raw_character);
         result.push_back(static_cast<char>(
-            character >= 'A' && character <= 'Z' ? character + ('a' - 'A') : character));
+            character >= static_cast<unsigned char>('A') &&
+                    character <= static_cast<unsigned char>('Z')
+                ? character + static_cast<unsigned char>('a' - 'A')
+                : character));
     }
     return result;
 }
