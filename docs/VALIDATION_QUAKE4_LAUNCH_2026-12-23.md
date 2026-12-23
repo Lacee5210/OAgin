@@ -48,9 +48,10 @@ The Quake 4 Activity runs in `:quake4`, which has a separate VM and uncaught-exc
 - the exact native library-load sequence and result;
 - resolved process working directory, `fs_basepath`, Core content root, save/cache roots and native-library directory;
 - launch argument construction;
+- elapsed time for native library loading, full Core overlay SHA-256 verification and total argument preparation;
 - SDL main entry, return and Java-side failures.
 
-The launcher also inspects Android's historical `:quake4` process-exit records after returning to the foreground. It records the exit reason/status, saves an available Android tombstone trace, and copies the tail of a recent `openq4.log` into `OAgin/Logs/oagin.log`.
+The full overlay hash check is performed before the native main function. Its duration is now explicit in the process log, so a long validation phase can be distinguished from an SDL/native startup failure. The launcher also inspects Android's historical `:quake4` process-exit records after returning to the foreground. It records the exit reason/status, saves an available Android tombstone trace, and copies the tail of a recent `openq4.log` into `OAgin/Logs/oagin.log`.
 
 This closes the previous diagnostic gap: the next failed device launch should identify whether Activity setup, SDL/native library loading, openQ4 filesystem initialization or a native crash stopped startup.
 
