@@ -656,6 +656,30 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     const auto name_table = reader.read_name_table();
     const auto exports = reader.read_export_table(name_table);
     const auto block = reader.read_tagged_properties(exports.front(), name_table);
+    const auto serial_offset = static_cast<std::uint64_t>(exports.front().serial_offset);
+
+    require(block.serial_offset == serial_offset &&
+            block.serial_size == serial.size(),
+            "tagged-property block did not expose its absolute serial range");
+    require(block.terminator_offset == serial_offset + serial.size() - 12u &&
+            block.native_tail_offset == serial_offset + serial.size() - 4u,
+            "tagged-property block did not expose the None/native-tail boundaries");
+    require(block.properties[0].tag_offset == serial_offset &&
+            block.properties[0].tag_header_size == 24u &&
+            block.properties[0].value_offset == serial_offset + 24u,
+            "IntProperty tag/value offsets are incorrect");
+    require(block.properties[1].tag_offset == serial_offset + 28u &&
+            block.properties[1].tag_header_size == 25u &&
+            block.properties[1].value_offset == serial_offset + 53u,
+            "BoolProperty inline-header offsets are incorrect");
+    require(block.properties[2].tag_offset == serial_offset + 53u &&
+            block.properties[2].tag_header_size == 32u &&
+            block.properties[2].value_offset == serial_offset + 85u,
+            "StructProperty extended-header offsets are incorrect");
+    require(block.properties[3].tag_offset == serial_offset + 97u &&
+            block.properties[3].tag_header_size == 32u &&
+            block.properties[3].value_offset == serial_offset + 129u,
+            "ByteProperty enum-header offsets are incorrect");
 
     require(block.properties.size() == 11u,
             "tagged-property parser returned the wrong property count");
@@ -720,6 +744,17 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     const auto exports_860_2 = reader_860_2.read_export_table(names_860_2);
     const auto block_860_2 = reader_860_2.read_tagged_properties(
         exports_860_2.front(), names_860_2);
+    require(block_860_2.serial_offset ==
+                static_cast<std::uint64_t>(exports_860_2.front().serial_offset) &&
+            block_860_2.serial_size == serial.size() &&
+            block_860_2.properties[2].tag_header_size == 32u &&
+            block_860_2.properties[2].value_offset ==
+                block_860_2.serial_offset + 85u &&
+            block_860_2.terminator_offset ==
+                block_860_2.serial_offset + serial.size() - 12u &&
+            block_860_2.native_tail_offset ==
+                block_860_2.serial_offset + serial.size() - 4u,
+            "UE3 860/2 tagged-property source offsets are incorrect");
     require(block_860_2.properties.size() == 11u &&
             block_860_2.properties[1].has_bool_value &&
             std::get<float>(block_860_2.properties[4].decoded_value) == 1.5f &&
