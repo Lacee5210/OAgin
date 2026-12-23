@@ -145,3 +145,16 @@ The parser previously imposed a fixed 1 MiB maximum on `DT_NEEDED` offsets witho
 The Quake 4 native bundle remains unchanged. It already passed the independent seven-library ARM64/ELF/SONAME/dependency/16 KB native checks in build [#49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); the published archive is a packaging-only replacement using those native outputs. The fix is in the OAgin APK installer, version 0.5.89 / versionCode 97. No Quake 4 or other native engine is rebuilt. Target-device acceptance still requires installing the 0.5.89 APK, retrying the Quake 4 Core from CORES and confirming it becomes installed/active.
 
 See [the focused validation record](VALIDATION_QUAKE4_CORE_INSTALL.md).
+
+
+## Quake 4 launch failure — explicit Core content search path (2026-12-23)
+
+The HONOR CRT-NX1 log shows that all 32 staged retail PK4 archives were reused from the launch cache and that OAgin handed the request to the isolated Quake 4 Activity. It did not confirm that the native openQ4 startup completed.
+
+The launch host previously passed the user's retail installation through `fs_basepath` and exported the Core overlay as `OPENQ4_CONTENT_ROOT`, but omitted openQ4's standard `fs_cdpath` cvar. These are separate roots: `fs_basepath` must resolve the folder containing `q4base/`, while `fs_cdpath` must resolve the installed Core content root containing `baseoq4/`.
+
+The host now sets `fs_cdpath` to the canonical, hash-verified `quake4-runtime/src/main/assets` directory in the active Quake 4 Core. `fs_basepath` remains the parent of the staged retail `q4base/`; `fs_savepath` remains profile-private. The environment variable is retained, but no longer acts as the only connection to the Core's runtime assets.
+
+The isolated `:quake4` process now records native-library loading, argument construction, SDL main entry/return and Java exceptions. On return to the launcher, Android's process-exit history is inspected; available native tombstone traces and the recent `openq4.log` are saved/appended to `OAgin/Logs/oagin.log`.
+
+This is an APK-owned Java host change only. It reuses the already published and verified Quake 4 ARM64 Core and does not rebuild Quake 4 or any other native engine. The device acceptance record is in [VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](VALIDATION_QUAKE4_LAUNCH_2026-12-23.md). The correction remains device-pending until OAgin 0.5.97 reaches the Quake 4 menu and a single-player map on the target phone.
