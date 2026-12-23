@@ -44,7 +44,7 @@ SDL2 Java import/patch paths use:
 
 The patcher is idempotent and fails closed if the expected SDL surface, relative-mouse method or cursor bridge methods change upstream. The `--cursor-only` mode is reserved for SDL-derived hosts with a custom relative-mouse callback, including GZDoom's SDL2_OpenTouch activity.
 
-The patch is reapplied by the OpenJK, ioquake3, dhewm3, Yamagi, Xash3D and GZDoom import/build preparation paths. The current checked-in SDL Java hosts for OpenJK, ioquake3, dhewm3, Yamagi, QuakeSpasm, uHexen2, Chocolate Doom, Q2REPRO and Outlast also contain the cursor visibility bridge. Quake 4 uses a separate SDL3/native touch implementation and is deliberately not modified by the SDL2 patcher.
+The patch is reapplied by the OpenJK, ioquake3, dhewm3, Yamagi, Xash3D, GZDoom and RTCW import/build preparation paths. The current checked-in SDL Java hosts for OpenJK, ioquake3, dhewm3, Yamagi, QuakeSpasm, uHexen2, Chocolate Doom and Q2REPRO also contain the cursor visibility bridge. Outlast has a separate Activity-owned touch overlay; its SDL callbacks route the same relative-mode/cursor-visible signals directly to that overlay so it is hidden for menus and cannot reappear while a menu cursor is active. Quake 4 uses a separate SDL3/native touch implementation and is deliberately not modified by the SDL2 patcher.
 
 ## Verification
 
