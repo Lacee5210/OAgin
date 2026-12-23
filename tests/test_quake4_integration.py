@@ -196,14 +196,21 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"singlePlayerAvailable": True, "multiplayerAvailable": True', builder)
 
 
-    def test_quake4_core_overlay_is_included_in_the_standard_filesystem_search_path(self):
+    def test_quake4_core_overlay_uses_the_pinned_android_fs_cdpath_environment_contract(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
-        self.assertIn('"+set", "fs_basepath", data.getAbsolutePath()', host)
-        self.assertIn('"+set", "fs_cdpath", contentRoot.getAbsolutePath()', host)
+        upstream = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         self.assertIn('setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());', host)
         self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
-        self.assertIn("fs_cdpath=", host)
+        self.assertNotIn('"fs_cdpath", contentRoot.getAbsolutePath()', host)
+        self.assertIn("Sys_DefaultCDPath()", self.read("scripts/build_quake4_android_arm64.sh") + upstream)
 
+    def test_quake4_sets_process_working_directory_to_the_retail_root_before_native_startup(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn("setWorkingDirectory(data);", host)
+        self.assertIn("Os.chdir(directory.getAbsolutePath());", host)
+        self.assertIn('"+set", "fs_basepath", data.getAbsolutePath()', host)
+        self.assertIn("processWorkingDirectory=", host)
+        self.assertIn("Sys_DefaultBasePath()", self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md"))
     def test_quake4_isolated_sdl_host_records_library_argument_and_native_startup_phases(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
