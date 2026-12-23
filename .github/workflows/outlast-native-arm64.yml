@@ -1,0 +1,96 @@
+name: Outlast-native — isolated ARM64 foundation
+
+on:
+  push:
+    branches: [feature/outlast-native-ue3-foundation]
+    paths:
+      - ".github/workflows/outlast-native-arm64.yml"
+      - "outlast-native-runtime/**"
+      - "scripts/build_outlast_native_android_arm64.sh"
+      - "scripts/android_ndk_host.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-outlast-native-arm64-foundation
+  cancel-in-progress: false
+
+jobs:
+  verify-outlast-native:
+    name: Test and build only outlast-native (arm64-v8a)
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 120
+    env:
+      OAGIN_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+
+    steps:
+      - name: Checkout the selected Outlast-native branch
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Inspect isolated runner capacity and required tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -a
+          free -h
+          df -h "$RUNNER_TEMP"
+          for tool in cmake ninja c++ python3 sha256sum; do
+            command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 2; }
+          done
+          cmake --version
+          ninja --version
+
+      - name: Build host inspectors and run regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_ROOT="$RUNNER_TEMP/oagin-outlast-native-host-$GITHUB_RUN_ID"
+          rm -rf "$BUILD_ROOT"
+          cmake -S outlast-native-runtime -B "$BUILD_ROOT" -G Ninja \
+            -DOUTLAST_BUILD_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$BUILD_ROOT" --target \
+            outlast_ue3_inspect outlast_catalog_inspect \
+            outlast_payload_inspect outlast_ue3_tests \
+            --parallel "$OAGIN_BUILD_JOBS"
+          ctest --test-dir "$BUILD_ROOT" --output-on-failure
+          printf 'OAGIN_OUTLAST_NATIVE_HOST_BUILD=%s\n' "$BUILD_ROOT" >> "$GITHUB_ENV"
+
+      - name: Select the pinned Android NDK without modifying other engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            SDK_ROOT="/usr/local/lib/android/sdk"
+          fi
+          NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$SDK_ROOT/ndk/27.3.13750724}}"
+          test -d "$SDK_ROOT"
+          test -s "$NDK_ROOT/source.properties"
+          printf 'ANDROID_SDK_ROOT=%s\n' "$SDK_ROOT" >> "$GITHUB_ENV"
+          printf 'ANDROID_NDK_HOME=%s\n' "$NDK_ROOT" >> "$GITHUB_ENV"
+          printf 'ANDROID_NDK_ROOT=%s\n' "$NDK_ROOT" >> "$GITHUB_ENV"
+          grep -F 'Pkg.Revision = 27.3.13750724' "$NDK_ROOT/source.properties"
+
+      - name: Compile only the Outlast-native ARM64 static libraries
+        shell: bash
+        env:
+          OAGIN_OUTLAST_NATIVE_BUILD: ${{ runner.temp }}/oagin-outlast-native-arm64-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          bash scripts/build_outlast_native_android_arm64.sh
+          UE3_ARCHIVE="$OAGIN_OUTLAST_NATIVE_BUILD/android/liboutlast_ue3.a"
+          LZO_ARCHIVE="$OAGIN_OUTLAST_NATIVE_BUILD/android/liboutlast_lzokay.a"
+          test -s "$UE3_ARCHIVE"
+          test -s "$LZO_ARCHIVE"
+          sha256sum "$UE3_ARCHIVE" "$LZO_ARCHIVE" >> "$GITHUB_STEP_SUMMARY"
+          echo "ABI: arm64-v8a" >> "$GITHUB_STEP_SUMMARY"
+          echo "Build scope: outlast-native static libraries only." >> "$GITHUB_STEP_SUMMARY"
+          echo "No APK, Engine Core archive, game data, or other engine was built or modified." >> "$GITHUB_STEP_SUMMARY"
