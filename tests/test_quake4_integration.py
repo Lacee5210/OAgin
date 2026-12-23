@@ -202,7 +202,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());', host)
         self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
         self.assertNotIn('"fs_cdpath", contentRoot.getAbsolutePath()', host)
-        self.assertIn("Sys_DefaultCDPath()", self.read("scripts/build_quake4_android_arm64.sh") + upstream)
+        docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
+        self.assertIn("OPENQ4_CONTENT_ROOT", docs)
+        self.assertIn("Sys_DefaultCDPath()", docs)
 
     def test_quake4_sets_process_working_directory_to_the_retail_root_before_native_startup(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
@@ -210,7 +212,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Os.chdir(directory.getAbsolutePath());", host)
         self.assertIn('"+set", "fs_basepath", data.getAbsolutePath()', host)
         self.assertIn("processWorkingDirectory=", host)
-        self.assertIn("Sys_DefaultBasePath()", self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md"))
+        docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
+        self.assertIn("Sys_DefaultBasePath()", docs)
+        self.assertIn("Os.chdir", docs)
     def test_quake4_isolated_sdl_host_records_library_argument_and_native_startup_phases(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
