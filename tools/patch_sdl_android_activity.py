@@ -18,7 +18,7 @@ SURFACE_NEW = """mLayout.addView(mSurface, new RelativeLayout.LayoutParams(
 MOUSE_OLD = "return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);"
 MOUSE_NEW = """boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
         if (changed) {
-            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);
+            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);
         }
         return changed;"""
 
@@ -35,15 +35,77 @@ def patch(activity: Path) -> None:
         raise SystemExit(f"Unexpected SDL surface layout in {activity}; refusing to continue.")
 
     mouse_count = text.count(MOUSE_OLD)
+    legacy_mode_hook = "OaginTouchControlsView.setGameplayModeForActiveView(enabled)"
+    relative_mode_hook = "OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)"
     if mouse_count == 1:
         text = text.replace(MOUSE_OLD, MOUSE_NEW, 1)
-    elif mouse_count == 0 and "OaginTouchControlsView.setGameplayModeForActiveView(enabled)" not in text:
+    elif mouse_count == 0 and legacy_mode_hook in text:
+        text = text.replace(legacy_mode_hook, relative_mode_hook, 1)
+    elif mouse_count == 0 and relative_mode_hook not in text:
         raise SystemExit(f"Unexpected SDL relative-mouse callback in {activity}; refusing to continue.")
+
+    # SDL_ShowCursor() reaches one of these Java bridges. An empty 1x1 transparent
+    # cursor is SDL's hidden cursor; a system or non-empty custom cursor is visible.
+    # This additional signal prevents a menu that retains relative mode from showing
+    # the FPS touch HUD over its own cursor/menu.
+    if "private static final java.util.Set<Integer> OAGIN_HIDDEN_CURSOR_IDS" not in text:
+        anchor = "    protected static int mLastCursorID;"
+        if text.count(anchor) != 1:
+            raise SystemExit(f"Unexpected SDL cursor-state field layout in {activity}.")
+        text = text.replace(anchor, anchor + "\\n    private static final java.util.Set<Integer> OAGIN_HIDDEN_CURSOR_IDS = new java.util.HashSet<>();", 1)
+
+    cursor_create_anchor = "        ++mLastCursorID;"
+    cursor_create_new = """        ++mLastCursorID;
+        if (width == 1 && height == 1 && colors != null && colors.length > 0 && colors[0] == 0) {
+            OAGIN_HIDDEN_CURSOR_IDS.add(mLastCursorID);
+        } else {
+            OAGIN_HIDDEN_CURSOR_IDS.remove(mLastCursorID);
+        }"""
+    if "OAGIN_HIDDEN_CURSOR_IDS.add(mLastCursorID)" not in text:
+        if text.count(cursor_create_anchor) != 1:
+            raise SystemExit(f"Unexpected SDL createCustomCursor layout in {activity}.")
+        text = text.replace(cursor_create_anchor, cursor_create_new, 1)
+
+    destroy_anchor = "    public static void destroyCustomCursor(int cursorID) {"
+    if destroy_anchor not in text:
+        raise SystemExit(f"SDL destroyCustomCursor is missing in {activity}.")
+    destroy_body = "        OAGIN_HIDDEN_CURSOR_IDS.remove(cursorID);"
+    if destroy_body not in text:
+        text = text.replace(destroy_anchor, destroy_anchor + "\\n" + destroy_body, 1)
+
+    custom_anchor = "    public static boolean setCustomCursor(int cursorID) {"
+    system_anchor = "    public static boolean setSystemCursor(int cursorID) {"
+    if custom_anchor not in text or system_anchor not in text:
+        raise SystemExit(f"SDL cursor selection methods are missing in {activity}.")
+    custom_marker = "OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));"
+    if custom_marker not in text:
+        start = text.index(custom_anchor)
+        end = text.index(system_anchor, start)
+        method = text[start:end]
+        method = method.replace("        return true;", "        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));\\n        return true;", 1)
+        if custom_marker not in method:
+            raise SystemExit(f"Could not add SDL custom cursor visibility hook in {activity}.")
+        text = text[:start] + method + text[end:]
+
+    system_marker = "OaginTouchControlsView.setCursorVisibleForActiveView(true);"
+    if system_marker not in text:
+        start = text.index(system_anchor)
+        # The next JNI bridge method terminates setSystemCursor().
+        next_method = text.find("\\n    /**", start + len(system_anchor))
+        if next_method < 0:
+            raise SystemExit(f"Could not find end of SDL setSystemCursor() in {activity}.")
+        method = text[start:next_method]
+        method = method.replace("        return true;", "        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(true);\\n        return true;", 1)
+        if system_marker not in method:
+            raise SystemExit(f"Could not add SDL system cursor visibility hook in {activity}.")
+        text = text[:start] + method + text[next_method:]
 
     if "RelativeLayout.LayoutParams.MATCH_PARENT" not in text:
         raise SystemExit(f"Fullscreen SDL layout patch did not apply to {activity}.")
-    if "OaginTouchControlsView.setGameplayModeForActiveView(enabled)" not in text:
-        raise SystemExit(f"Menu/gameplay HUD hook did not apply to {activity}.")
+    if relative_mode_hook not in text:
+        raise SystemExit(f"Relative-mouse HUD hook did not apply to {activity}.")
+    if custom_marker not in text or system_marker not in text:
+        raise SystemExit(f"Cursor visibility hooks did not apply to {activity}.")
 
     activity.write_text(text, encoding="utf-8")
     print(f"PASS: fullscreen SDL SurfaceView and menu-aware OAgin HUD: {activity}")
