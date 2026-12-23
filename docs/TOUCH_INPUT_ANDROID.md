@@ -28,7 +28,7 @@ SDL's Android backend creates its hidden cursor as a 1x1 transparent custom curs
 - A menu tap sends one final absolute `ACTION_MOVE`, then a primary-button down/up pair at the same final point. This prevents a coalesced or missing last move event from leaving the click at a stale cursor position.
 - Menu tap tolerance is 18 dp to accommodate small finger drift.
 - Touch coordinates are clamped to the overlay's actual bounds before the click is emitted.
-- Synthetic key and mouse ownership is still released on cancellation, focus/lifecycle teardown and HUD transition.
+- Synthetic key and mouse ownership is still released on cancellation, focus/lifecycle teardown and HUD transition. Outlast's separate overlay explicitly releases every held virtual key/mouse button before it is hidden.
 
 All SDL touch overlays are laid out to the same bounds as their native SDL surface. On the two letterboxed SDL hosts (OpenJK and ioquake3), the touch overlay remains inside the shared 16:9 viewport, so cursor and tap coordinates are measured against the actual game content rather than the black bars.
 
@@ -38,13 +38,13 @@ The common UI/input behavior lives in:
 
 - `oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java`
 
-SDL2 Java import/patch paths use:
+SDL2/SDL3 Java import/patch paths use:
 
 - `tools/patch_sdl_android_activity.py`
 
 The patcher is idempotent and fails closed if the expected SDL surface, relative-mouse method or cursor bridge methods change upstream. The `--cursor-only` mode is reserved for SDL-derived hosts with a custom relative-mouse callback, including GZDoom's SDL2_OpenTouch activity.
 
-The patch is reapplied by the OpenJK, ioquake3, dhewm3, Yamagi, Xash3D, GZDoom and RTCW import/build preparation paths. The current checked-in SDL Java hosts for OpenJK, ioquake3, dhewm3, Yamagi, QuakeSpasm, uHexen2, Chocolate Doom and Q2REPRO also contain the cursor visibility bridge. Outlast has a separate Activity-owned touch overlay; its SDL callbacks route the same relative-mode/cursor-visible signals directly to that overlay so it is hidden for menus and cannot reappear while a menu cursor is active. Quake 4 uses a separate SDL3/native touch implementation and is deliberately not modified by the SDL2 patcher.
+The patch is reapplied by the OpenJK, ioquake3, dhewm3, Yamagi, Xash3D, GZDoom, RTCW and Q2REPRO import/build preparation paths. The Q2REPRO SDL3.4.14 Java bridge runs the same shared patcher on both the pinned upstream Activity and its vendored copy, then verifies that they remain byte-identical. The current checked-in SDL Java hosts for OpenJK, ioquake3, dhewm3, Yamagi, QuakeSpasm, uHexen2, Chocolate Doom and Q2REPRO also contain the cursor visibility bridge. Outlast has a separate Activity-owned touch overlay; its SDL callbacks route the same relative-mode/cursor-visible signals directly to that overlay so it is hidden for menus and cannot reappear while a menu cursor is active. Quake 4 uses a separate SDL3/native touch implementation and is deliberately not modified by the SDL2 patcher.
 
 ## Verification
 
