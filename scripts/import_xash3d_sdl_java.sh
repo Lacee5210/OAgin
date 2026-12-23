@@ -60,7 +60,7 @@ for path in root.rglob('*.java'):
         old_mouse = 'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);'
         new_mouse = ('boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\n'
                      '        if (changed) {\n'
-                     '            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);\n'
+                     '            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);\n'
                      '        }\n'
                      '        return changed;')
         if text.count(old_mouse) != 1:
