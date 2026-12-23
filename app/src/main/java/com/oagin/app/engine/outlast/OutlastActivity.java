@@ -450,7 +450,7 @@ public class OutlastActivity extends SDLActivity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (showTouch && !touchOverlayVisible
+        if (showTouch && !touchOverlayVisible && sdlRelativeMouseMode && !sdlCursorVisible
                 && ev.getActionMasked() == MotionEvent.ACTION_DOWN
                 && (ev.getSource() & InputDevice.SOURCE_TOUCHSCREEN) != 0) {
             setTouchOverlayVisible(true);
