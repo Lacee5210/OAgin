@@ -52,6 +52,7 @@ def main() -> None:
     required = [root / "CMakeLists.txt", root / "code/CMakeLists.txt",
                 root / "code/rd-vanilla/CMakeLists.txt", root / "code/game/CMakeLists.txt",
                 root / "codeJK2/game/CMakeLists.txt", root / "shared/sys/sys_main.cpp",
+                root / "shared/sdl/sdl_input.cpp",
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
                 root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/rd-vanilla/qgl.h",
@@ -260,6 +261,51 @@ void *WIN_GL_GetProcAddress( const char *proc )
 }
 ''', "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER")
 
+    # Android full-screen menus use KEYCATCH_UI with an absolute SDL cursor.
+    # Keep relative capture for gameplay only, but continue forwarding pointer
+    # deltas while the UI catcher is active so Android touch taps reach menus.
+    p = root / "shared/sdl/sdl_input.cpp"
+    replace_once(p, """\tif( !Cvar_VariableIntegerValue("r_fullscreen") )
+\t\tSDL_ShowCursor( 1 );
+""", """\tif( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+\t\tSDL_ShowCursor( 1 );
+""", "OAGIN_ANDROID_MENU_CURSOR_VISIBLE")
+    replace_once(p, """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
+\t\tSDL_SetWindowGrab( SDL_window, SDL_TRUE );
+
+\t\tIN_GobbleMotionEvents( );
+""", """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
+\t\tSDL_ShowCursor( 0 );
+\t\tSDL_SetWindowGrab( SDL_window, SDL_TRUE );
+
+\t\tIN_GobbleMotionEvents( );
+""", "OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN")
+    replace_once(p, """\t\t\tcase SDL_MOUSEMOTION:
+\t\t\t\tif ( mouseActive )
+""", """\t\t\tcase SDL_MOUSEMOTION:
+\t\t\t\t// OAGIN_ANDROID_MENU_MOUSE_MOTION: allow absolute touch-cursor motion
+\t\t\t\t// while the UI catcher is active and relative capture is disabled.
+\t\t\t\tif ( mouseActive || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+""", "OAGIN_ANDROID_MENU_MOUSE_MOTION")
+    replace_once(p, """\telse if( !cls.glconfig.isFullscreen && loading && !cls.cursorActive )
+\t{
+\t\t// Loading in windowed mode
+\t\tIN_DeactivateMouse( );
+\t}
+\telse if( !( SDL_GetWindowFlags( SDL_window ) & SDL_WINDOW_INPUT_FOCUS ) )
+""", """\telse if( !cls.glconfig.isFullscreen && loading && !cls.cursorActive )
+\t{
+\t\t// Loading in windowed mode
+\t\tIN_DeactivateMouse( );
+\t}
+\telse if( Key_GetCatcher( ) & KEYCATCH_UI )
+\t{
+\t\t// OAGIN_ANDROID_MENU_MOUSE_MODE: full-screen menus need an absolute cursor.
+\t\tIN_DeactivateMouse( );
+\t}
+\telse if( !( SDL_GetWindowFlags( SDL_window ) & SDL_WINDOW_INPUT_FOCUS ) )
+""", "OAGIN_ANDROID_MENU_MOUSE_MODE")
+
     # SDL2 Android requires the main TU to export SDL_main via SDL_main.h.
     # Ensure the patch has landed at the intended sites before returning.
     checks = {
@@ -278,6 +324,10 @@ void *WIN_GL_GetProcAddress( const char *proc )
         "Android MP legacy cgame/UI/game module SONAME loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD"),
         "SDL Android native main export": (root / "shared/sys/sys_main.cpp", "#include <SDL_main.h>"),
         "GL4ES legacy OpenGL resolver": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER"),
+        "OpenJK full-screen menu cursor mode": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_MOUSE_MODE"),
+        "OpenJK menu cursor is visible": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_CURSOR_VISIBLE"),
+        "OpenJK menu receives SDL mouse motion": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_MOUSE_MOTION"),
+        "OpenJK gameplay cursor is hidden": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN"),
     }
     for label, (path, needle) in checks.items():
         if needle not in path.read_text(encoding="utf-8"):
