@@ -18,8 +18,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 104", app)
-        self.assertIn("versionName '0.5.96'", app)
+        self.assertIn("versionCode 105", app)
+        self.assertIn("versionName '0.5.97'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -194,6 +194,37 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"androidDeviceSmokeTested": False', builder)
         self.assertIn('"commercialGameDataBundled": False', builder)
         self.assertIn('"singlePlayerAvailable": True, "multiplayerAvailable": True', builder)
+
+
+    def test_quake4_core_overlay_is_included_in_the_standard_filesystem_search_path(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn('"+set", "fs_basepath", data.getAbsolutePath()', host)
+        self.assertIn('"+set", "fs_cdpath", contentRoot.getAbsolutePath()', host)
+        self.assertIn('setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());', host)
+        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
+        self.assertIn("fs_cdpath=", host)
+
+    def test_quake4_isolated_sdl_host_records_library_argument_and_native_startup_phases(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
+        self.assertIn("Quake4ProcessDiagnostics.initialize(this)", host)
+        self.assertIn("QUAKE4_NATIVE_LIBRARY_LOAD_START", host)
+        self.assertIn("QUAKE4_NATIVE_LIBRARY_LOAD_OK", host)
+        self.assertIn("QUAKE4_ARGUMENTS_READY", host)
+        self.assertIn("QUAKE4_SDL_MAIN_ENTER", host)
+        self.assertIn("QUAKE4_SDL_MAIN_RETURNED", host)
+        self.assertIn("QUAKE4_PROCESS_UNCAUGHT_EXCEPTION", diagnostics)
+        self.assertIn('new File(logs, "oagin.log")', diagnostics)
+
+    def test_quake4_launcher_captures_isolated_native_process_exit_and_engine_log(self):
+        activity = self.read("app/src/main/java/com/oagin/app/MainActivity.java")
+        reporter = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4ProcessExitReporter.java")
+        self.assertIn("Quake4ProcessExitReporter.capture(this)", activity)
+        self.assertIn("ApplicationExitInfo.REASON_CRASH_NATIVE", reporter)
+        self.assertIn("getTraceInputStream()", reporter)
+        self.assertIn("QUAKE4_NATIVE_TOMBSTONE_SAVED", reporter)
+        self.assertIn("openq4.log", reporter)
+        self.assertIn("QUAKE4_POST_EXIT_ENGINE_LOG", reporter)
 
 
 if __name__ == "__main__":
