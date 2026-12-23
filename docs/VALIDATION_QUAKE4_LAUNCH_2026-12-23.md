@@ -82,3 +82,23 @@ setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryD
 The Activity now first stores the same Android `nativeLibraryDir` value in `nativeLibraryDirectory` so it can also be included in startup diagnostics, and then passes that variable to `setEnvironmentVariable`. The behavior and path are unchanged; the test was coupled to the former source formatting rather than the environment-variable contract.
 
 The regression now checks both the `nativeLibraryDirectory` assignment and its use for `OPENQ4_NATIVE_LIBS`. This is a test-only correction. No engine source, native library, immutable Core artifact, or engine build matrix entry was changed. The required CI rerun is still pending.
+
+
+## CI follow-up: Android working-directory API correction (2026-12-23)
+
+The corrected regression assertions were exercised in run [#1429](https://github.com/Lacee5210/OAgin/actions/runs/51410939803). The complete Python regression suite passed, the isolated touch-controls JVM tests passed, and the shared touch-controls Android library assembled successfully. The app JVM/source compilation then exposed a real Android API mismatch in the first working-directory implementation:
+
+```
+Quake4Activity.java: Os.chdir(directory.getAbsolutePath())
+error: cannot find symbol — method chdir(String) in android.system.Os
+```
+
+Android's public `android.system.Os` wrapper does not expose `chdir(String)`. The earlier implementation's assumption that it did was incorrect; the Java source therefore could not compile, and the candidate must not be packaged or released in that state.
+
+### Corrected implementation
+
+The APK already builds and packages the stable app-owned `liboagin_core_host.so` from `app/src/main/cpp/oagin_core_host_jni.cpp`. The Quake 4 Activity now explicitly loads that existing library in its isolated `:quake4` process and invokes a narrowly scoped JNI bridge. The bridge calls POSIX `chdir()` for the validated canonical `game-incoming/` directory and returns the captured errno to Java. Java converts a non-zero errno, or a missing JNI library/symbol, into an `IOException` and fails the launch closed.
+
+This adds no new shared library, no native engine/Core inventory item, and no new engine build. The existing app-owned Core Host JNI library is simply extended with one exported process-working-directory function; its usual Gradle/CMake build and APK verification already cover it. Quake 4's seven verified Core libraries, all other engine artifacts and their run IDs remain unchanged.
+
+Run #1429 is a failed compile and is not a successful APK build. The corrected JNI bridge and its source regression test require a fresh CI run before PR #46 can be merged. Physical-device launch validation remains pending.

@@ -134,12 +134,22 @@ public final class Quake4Activity extends SDLActivity {
         }
     }
 
+    private static native int nativeChdir(String path);
+
     private static void setWorkingDirectory(File directory) throws IOException {
+        String path = directory.getAbsolutePath();
         try {
-            Os.chdir(directory.getAbsolutePath());
-        } catch (ErrnoException failure) {
-            throw new IOException("Could not set Quake 4 process working directory: "
-                    + directory.getAbsolutePath(), failure);
+            // android.system.Os has no public chdir() API. Reuse the APK-owned JNI host,
+            // already built and packaged by the app module, to call libc chdir() in this process.
+            System.loadLibrary("oagin_core_host");
+            int errorNumber = nativeChdir(path);
+            if (errorNumber != 0) {
+                throw new IOException("Could not set Quake 4 process working directory: "
+                        + path + " (errno=" + errorNumber + ")");
+            }
+            Quake4ProcessDiagnostics.info("QUAKE4_WORKING_DIRECTORY_SET", "path=" + path);
+        } catch (UnsatisfiedLinkError failure) {
+            throw new IOException("Could not load the OAgin native working-directory helper.", failure);
         }
     }
 

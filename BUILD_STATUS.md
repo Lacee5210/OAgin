@@ -1114,3 +1114,12 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The new touch-source repair branch correctly scopes both `ls-files` and `hash-object` to the nested pinned iortcw repository with `git -C "$repository"`. One remaining static assertion omitted that repository selector; corrected the expected command so the regression test checks the actual invocation rather than a shortened spelling.
 
 - The bootstrap passed the stale `cl_touch.c` recovery stage in code review, but upstream patch 0007's final `IN_Init()` hunk depends on the Android text-input wrapper provided by the OAgin replacement for 0005. The pinned source loop previously reached 0007 before the final full preparer ran. Added a narrow `--apply-gamepad-input-only` mode and invoke it immediately before 0007; the normal full source preparation still runs after the complete upstream patch loop. A regression test asserts this ordering so the 0007 menu/navigation patch sees its expected context.
+
+
+## 2026-12-23 — Quake 4 Android working-directory bridge compile correction
+
+- PR #46 run [#1429](https://github.com/Lacee5210/OAgin/actions/runs/51410939803) passed the full Python regression suite, isolated touch-controls JVM tests and shared touch-controls Android library build. App compilation then failed because the public Android `android.system.Os` class does not provide `chdir(String)`; the Java compiler reported `cannot find symbol: method chdir(String)`.
+- The earlier `Os.chdir` implementation was an incorrect API assumption and must not be used. The Android process working-directory requirement is still supported by the pinned openQ4 Android host contract, so removing the working-directory change would leave the native startup fix incomplete.
+- Reuse the already packaged APK-owned `liboagin_core_host.so`: export a narrowly scoped `Quake4Activity.nativeChdir()` JNI entrypoint from its existing C++ source, call POSIX `chdir()`, and return errno to Java. The Activity explicitly loads the existing library and fails closed if loading or the directory change fails.
+- Add a targeted Python source regression for the Java load/call, JNI export and POSIX call. Update the Quake 4 validation/runtime docs and release notes to correct the previous `Os.chdir` description.
+- No new .so, engine/Core inventory update, Quake 4 native rebuild or unrelated engine build is intended. Run #1429 is not a successful APK build; rerun the complete CI pipeline after this correction. Device launch/menu/gameplay acceptance remains pending.
