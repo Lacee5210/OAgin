@@ -68,3 +68,17 @@ This is APK-owned Java host code and diagnostics only.
 ## Acceptance boundary
 
 Passing source tests and package verification confirms the Java host contract, not device gameplay. The change is accepted as device-verified only after OAgin 0.5.97 starts Quake 4 on the HONOR CRT-NX1, records the native filesystem startup paths, reaches the menu, and enters a single-player map. Multiplayer remains a separate validation item.
+
+## CI follow-up: stale source-text assertion (2026-12-23)
+
+The first complete self-hosted run for this candidate reached the Python regression suite successfully after checkout and LFS materialization. Run `51408944990`, job `158847916207`, completed the suite with 575 tests: 574 passed, one failed, and two were skipped by the downstream runner after the suite returned non-zero.
+
+The only failure was `test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen`. Its assertion required the old one-line call:
+
+```java
+setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir);
+```
+
+The Activity now first stores the same Android `nativeLibraryDir` value in `nativeLibraryDirectory` so it can also be included in startup diagnostics, and then passes that variable to `setEnvironmentVariable`. The behavior and path are unchanged; the test was coupled to the former source formatting rather than the environment-variable contract.
+
+The regression now checks both the `nativeLibraryDirectory` assignment and its use for `OPENQ4_NATIVE_LIBS`. This is a test-only correction. No engine source, native library, immutable Core artifact, or engine build matrix entry was changed. The required CI rerun is still pending.
