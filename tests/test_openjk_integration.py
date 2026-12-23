@@ -387,6 +387,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('if ( mouseActive || ( Key_GetCatcher( ) & KEYCATCH_UI ) )', source)
         self.assertIn('OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN', source)
         self.assertIn('SDL_ShowCursor( 0 );', source)
+        self.assertIn('#if defined(__ANDROID__)', source)
+        self.assertIn('#if defined(__ANDROID__)', patcher)
 
         # A clean source import must reapply the same menu-mode patch.
         self.assertIn('shared/sdl/sdl_input.cpp', patcher)
