@@ -77,10 +77,22 @@ def patch(activity: Path) -> None:
     system_anchor = "    public static boolean setSystemCursor(int cursorID) {"
     if custom_anchor not in text or system_anchor not in text:
         raise SystemExit(f"SDL cursor selection methods are missing in {activity}.")
+    def method_bounds(source, signature):
+        start = source.index(signature)
+        opening = source.index("{", start)
+        depth = 0
+        for position in range(opening, len(source)):
+            if source[position] == "{":
+                depth += 1
+            elif source[position] == "}":
+                depth -= 1
+                if depth == 0:
+                    return start, position + 1
+        raise SystemExit(f"Unclosed SDL cursor method in {activity}: {signature}")
+
     custom_marker = "OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));"
     if custom_marker not in text:
-        start = text.index(custom_anchor)
-        end = text.index(system_anchor, start)
+        start, end = method_bounds(text, custom_anchor)
         method = text[start:end]
         method = method.replace("        return true;", "        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));\\n        return true;", 1)
         if custom_marker not in method:
@@ -89,16 +101,12 @@ def patch(activity: Path) -> None:
 
     system_marker = "OaginTouchControlsView.setCursorVisibleForActiveView(true);"
     if system_marker not in text:
-        start = text.index(system_anchor)
-        # The next JNI bridge method terminates setSystemCursor().
-        next_method = text.find("\\n    /**", start + len(system_anchor))
-        if next_method < 0:
-            raise SystemExit(f"Could not find end of SDL setSystemCursor() in {activity}.")
-        method = text[start:next_method]
+        start, end = method_bounds(text, system_anchor)
+        method = text[start:end]
         method = method.replace("        return true;", "        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(true);\\n        return true;", 1)
         if system_marker not in method:
             raise SystemExit(f"Could not add SDL system cursor visibility hook in {activity}.")
-        text = text[:start] + method + text[next_method:]
+        text = text[:start] + method + text[end:]
 
     if "RelativeLayout.LayoutParams.MATCH_PARENT" not in text:
         raise SystemExit(f"Fullscreen SDL layout patch did not apply to {activity}.")
