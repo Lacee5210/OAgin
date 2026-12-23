@@ -147,14 +147,16 @@ The Quake 4 native bundle remains unchanged. It already passed the independent s
 See [the focused validation record](VALIDATION_QUAKE4_CORE_INSTALL.md).
 
 
-## Quake 4 launch failure — explicit Core content search path (2026-12-23)
+## Quake 4 launch investigation — Android working-directory contract (2026-12-23)
 
-The HONOR CRT-NX1 log shows that all 32 staged retail PK4 archives were reused from the launch cache and that OAgin handed the request to the isolated Quake 4 Activity. It did not confirm that the native openQ4 startup completed.
+The HONOR CRT-NX1 log shows that all 32 staged retail PK4 archives were reused from the launch cache and that OAgin handed the request to the isolated Quake 4 Activity. It did not confirm that native openQ4 startup completed.
 
-The launch host previously passed the user's retail installation through `fs_basepath` and exported the Core overlay as `OPENQ4_CONTENT_ROOT`, but omitted openQ4's standard `fs_cdpath` cvar. These are separate roots: `fs_basepath` must resolve the folder containing `q4base/`, while `fs_cdpath` must resolve the installed Core content root containing `baseoq4/`.
+The source-level review used the exact pinned openQ4 v0.15.0 commit `0fc858e6e7ea771859c122249a255a402f9c6363`. Its Android `Sys_DefaultBasePath()` implementation resolves through `Posix_Cwd()`, and its host contract says the Android Activity must change the process working directory to the directory containing `q4base/` before native main. OAgin supplied `+set fs_basepath` but did not explicitly set that process working directory.
 
-The host now sets `fs_cdpath` to the canonical, hash-verified `quake4-runtime/src/main/assets` directory in the active Quake 4 Core. `fs_basepath` remains the parent of the staged retail `q4base/`; `fs_savepath` remains profile-private. The environment variable is retained, but no longer acts as the only connection to the Core's runtime assets.
+The earlier hypothesis that OAgin omitted `fs_cdpath` was withdrawn after inspecting the pinned source: Android `Sys_DefaultCDPath()` already reads `OPENQ4_CONTENT_ROOT`, which OAgin sets to the verified installed Core assets root. The filesystem locks `fs_cdpath` to that function during initialization; a second `+set fs_cdpath` would be overwritten and is not part of the final change.
 
-The isolated `:quake4` process now records native-library loading, argument construction, SDL main entry/return and Java exceptions. On return to the launcher, Android's process-exit history is inspected; available native tombstone traces and the recent `openq4.log` are saved/appended to `OAgin/Logs/oagin.log`.
+OAgin now calls `Os.chdir(game-incoming)` before SDL invokes `SDL_main`, with the same canonical directory retained as `fs_basepath`. It fails closed if the directory change fails. The Core's `baseoq4/` overlay remains exposed through `OPENQ4_CONTENT_ROOT`; saves and generated caches remain in their separate private paths.
 
-This is an APK-owned Java host change only. It reuses the already published and verified Quake 4 ARM64 Core and does not rebuild Quake 4 or any other native engine. The device acceptance record is in [VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](VALIDATION_QUAKE4_LAUNCH_2026-12-23.md). The correction remains device-pending until OAgin 0.5.97 reaches the Quake 4 menu and a single-player map on the target phone.
+The isolated `:quake4` process now records native-library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. On return to the launcher, Android's process-exit history is inspected; available native tombstone traces and recent `openq4.log` lines are saved/appended to `OAgin/Logs/oagin.log`.
+
+This is an APK-owned Java host change only. It reuses the already published and verified Quake 4 ARM64 Core and does not rebuild Quake 4 or any other native engine. The device acceptance record is in [VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](VALIDATION_QUAKE4_LAUNCH_2026-12-23.md). The root cause is not considered device-confirmed until the new APK reaches the Quake 4 menu and a single-player map on the target phone.
