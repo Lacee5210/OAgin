@@ -1,9 +1,11 @@
 #include "outlast/ue3/package_catalog.hpp"
+#include "outlast/ue3/package_reader.hpp"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <new>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,31 +47,167 @@ std::string json_escape(const std::string& value) {
     }
     return result;
 }
+struct PropertyReferenceScan {
+    std::uint64_t serial_export_count{};
+    std::uint64_t parsed_property_block_count{};
+    std::uint64_t failed_property_block_count{};
+    std::uint64_t object_property_reference_count{};
+    std::uint64_t non_null_object_property_edge_count{};
+    std::uint64_t null_object_property_reference_count{};
+    std::uint64_t import_target_edge_count{};
+    std::uint64_t local_export_target_edge_count{};
+    std::array<std::uint64_t, kStatusNames.size()> resolution_counts{};
+};
+
+PropertyReferenceScan scan_property_references(
+    const std::filesystem::path& package_path,
+    const outlast::ue3::PackageSnapshot& package,
+    const outlast::ue3::PackageCatalog& catalog) {
+    outlast::ue3::PackageReader reader(package_path);
+    auto graph = outlast::ue3::build_package_object_graph(
+        package.summary, package.imports, package.exports, package.dependencies);
+    PropertyReferenceScan result;
+
+    for (const auto& export_entry : package.exports) {
+        if (export_entry.serial_size == 0) {
+            continue;
+        }
+        ++result.serial_export_count;
+        try {
+            const auto block = reader.read_tagged_properties(
+                export_entry, package.names);
+            ++result.parsed_property_block_count;
+            const auto references =
+                outlast::ue3::append_tagged_property_reference_edges(
+                    graph, export_entry.index, block,
+                    package.summary.import_count, package.summary.export_count);
+            result.object_property_reference_count +=
+                references.total_reference_count;
+            result.non_null_object_property_edge_count +=
+                references.non_null_reference_count;
+            result.null_object_property_reference_count +=
+                references.null_reference_count;
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const std::exception&) {
+            // Keep individual parser errors, property names and payload
+            // diagnostics in the private payload report, not this summary.
+            ++result.failed_property_block_count;
+        }
+    }
+
+    if (result.parsed_property_block_count + result.failed_property_block_count !=
+            result.serial_export_count ||
+        result.non_null_object_property_edge_count +
+                result.null_object_property_reference_count !=
+            result.object_property_reference_count) {
+        throw outlast::ue3::PackageError(
+            "Property-reference scan counters failed their accounting invariants.");
+    }
+
+    const auto resolutions =
+        catalog.resolve_tagged_property_references(package.package_id, graph);
+    if (resolutions.size() != result.non_null_object_property_edge_count) {
+        throw outlast::ue3::PackageError(
+            "Resolved ObjectProperty count does not match the non-null graph edge count.");
+    }
+    for (const auto& resolution : resolutions) {
+        const auto index = status_index(resolution.status);
+        if (index >= result.resolution_counts.size()) {
+            throw outlast::ue3::PackageError(
+                "Property-reference resolver returned an unknown status.");
+        }
+        ++result.resolution_counts[index];
+        if (resolution.target_kind == outlast::ue3::PackageObjectKind::Import) {
+            ++result.import_target_edge_count;
+        } else if (resolution.target_kind == outlast::ue3::PackageObjectKind::Export) {
+            ++result.local_export_target_edge_count;
+        } else {
+            throw outlast::ue3::PackageError(
+                "Property-reference resolver returned a null or unknown target kind.");
+        }
+    }
+
+    std::uint64_t resolved_total = 0u;
+    for (const auto count : result.resolution_counts) {
+        resolved_total += count;
+    }
+    if (resolved_total != resolutions.size() ||
+        result.import_target_edge_count + result.local_export_target_edge_count !=
+            resolutions.size()) {
+        throw outlast::ue3::PackageError(
+            "Property-reference resolution counters failed their accounting invariants.");
+    }
+    return result;
+}
+
+void print_property_reference_scan(const PropertyReferenceScan& scan) {
+    std::cout << "      \"propertyReferenceScan\": {\n"
+              << "        \"serialExportCount\": " << scan.serial_export_count << ",\n"
+              << "        \"parsedPropertyBlockCount\": "
+              << scan.parsed_property_block_count << ",\n"
+              << "        \"failedPropertyBlockCount\": "
+              << scan.failed_property_block_count << ",\n"
+              << "        \"objectPropertyReferenceCount\": "
+              << scan.object_property_reference_count << ",\n"
+              << "        \"nonNullObjectPropertyEdgeCount\": "
+              << scan.non_null_object_property_edge_count << ",\n"
+              << "        \"nullObjectPropertyReferenceCount\": "
+              << scan.null_object_property_reference_count << ",\n"
+              << "        \"importTargetEdgeCount\": "
+              << scan.import_target_edge_count << ",\n"
+              << "        \"localExportTargetEdgeCount\": "
+              << scan.local_export_target_edge_count << ",\n"
+              << "        \"resolutionCounts\": {";
+    for (std::size_t status = 0u; status < scan.resolution_counts.size(); ++status) {
+        std::cout << (status == 0u ? "\n" : ",\n")
+                  << "          \"" << kStatusNames[status] << "\": "
+                  << scan.resolution_counts[status];
+    }
+    std::cout << "\n        }\n      }\n";
+}
+
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) {
-        std::cerr << "usage: outlast_catalog_inspect <package.upk> <package.upk> [more.upk ...]\n";
+    bool scan_property_references = false;
+    int first_package_argument = 1;
+    if (argc > 1 && std::string(argv[1]) == "--property-refs") {
+        scan_property_references = true;
+        first_package_argument = 2;
+    }
+    if (argc - first_package_argument < 2) {
+        std::cerr << "usage: outlast_catalog_inspect [--property-refs] "
+                  << "<package.upk> <package.upk> [more.upk ...]\\n";
         return 2;
     }
 
     try {
         outlast::ue3::PackageCatalog catalog;
         std::vector<std::string> package_ids;
-        package_ids.reserve(static_cast<std::size_t>(argc - 1));
+        std::vector<std::filesystem::path> package_paths;
+        package_ids.reserve(static_cast<std::size_t>(argc - first_package_argument));
+        package_paths.reserve(static_cast<std::size_t>(argc - first_package_argument));
 
-        for (int argument = 1; argument < argc; ++argument) {
+        for (int argument = first_package_argument; argument < argc; ++argument) {
             const std::filesystem::path path(argv[argument]);
             auto snapshot = outlast::ue3::load_package_snapshot(path);
             package_ids.push_back(snapshot.package_id);
+            package_paths.push_back(path);
             catalog.add_package(std::move(snapshot));
         }
 
         std::array<std::uint64_t, kStatusNames.size()> total_statuses{};
         std::uint64_t total_imports = 0u;
+        std::array<std::uint64_t, kStatusNames.size()> total_property_reference_statuses{};
+        std::uint64_t total_property_reference_count = 0u;
+        std::uint64_t total_non_null_property_edges = 0u;
+        std::uint64_t total_null_property_references = 0u;
 
         std::cout << "{\n  \"packageCount\": " << catalog.size() << ",\n"
+                  << "  \"propertyReferenceScanEnabled\": "
+                  << (scan_property_references ? "true" : "false") << ",\n"
                   << "  \"packages\": [\n";
         for (std::size_t package_index = 0u;
              package_index < package_ids.size(); ++package_index) {
@@ -100,8 +238,25 @@ int main(int argc, char** argv) {
                           << "        \"" << kStatusNames[status] << "\": "
                           << statuses[status];
             }
-            std::cout << "\n      }\n    }"
-                      << (package_index + 1u == package_ids.size() ? "\n" : ",\n");
+            std::cout << "\n      }";
+            if (scan_property_references) {
+                const auto scan = scan_property_references(
+                    package_paths[package_index], *package, catalog);
+                total_property_reference_count += scan.object_property_reference_count;
+                total_non_null_property_edges += scan.non_null_object_property_edge_count;
+                total_null_property_references += scan.null_object_property_reference_count;
+                for (std::size_t status = 0u;
+                     status < total_property_reference_statuses.size(); ++status) {
+                    total_property_reference_statuses[status] +=
+                        scan.resolution_counts[status];
+                }
+                std::cout << ",\\n";
+                print_property_reference_scan(scan);
+                std::cout << "    }";
+            } else {
+                std::cout << "\\n    }";
+            }
+            std::cout << (package_index + 1u == package_ids.size() ? "\\n" : ",\\n");
         }
 
         std::cout << "  ],\n"
@@ -112,7 +267,25 @@ int main(int argc, char** argv) {
                       << "    \"" << kStatusNames[status] << "\": "
                       << total_statuses[status];
         }
-        std::cout << "\n  }\n}\n";
+        std::cout << "\\n  }";
+        if (scan_property_references) {
+            std::cout << ",\\n"
+                      << "  \"totalObjectPropertyReferenceCount\": "
+                      << total_property_reference_count << ",\\n"
+                      << "  \"totalNonNullObjectPropertyEdgeCount\": "
+                      << total_non_null_property_edges << ",\\n"
+                      << "  \"totalNullObjectPropertyReferenceCount\": "
+                      << total_null_property_references << ",\\n"
+                      << "  \"totalPropertyReferenceResolutionCounts\": {";
+            for (std::size_t status = 0u;
+                 status < total_property_reference_statuses.size(); ++status) {
+                std::cout << (status == 0u ? "\\n" : ",\\n")
+                          << "    \"" << kStatusNames[status] << "\": "
+                          << total_property_reference_statuses[status];
+            }
+            std::cout << "\\n  }";
+        }
+        std::cout << "\\n}\\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "UE3 package catalog inspection failed: " << error.what() << '\n';
