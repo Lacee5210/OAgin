@@ -59,6 +59,10 @@ public class OutlastActivity extends SDLActivity {
     private boolean skipMovies = false;
     private boolean showTouch = true;
     private boolean touchOverlayVisible = false;
+    private static volatile java.lang.ref.WeakReference<OutlastActivity> activeActivity =
+            new java.lang.ref.WeakReference<>(null);
+    private boolean sdlRelativeMouseMode = true;
+    private boolean sdlCursorVisible;
     private RelativeLayout touchOverlayRoot;
     private View stickKnob;
 
@@ -122,6 +126,7 @@ public class OutlastActivity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        activeActivity = new java.lang.ref.WeakReference<>(this);
         android.content.Intent launch = getIntent();
         if (launch == null) throw new IllegalStateException("Outlast launch request is missing.");
         String suppliedGameRoot = launch.getStringExtra(OutlastRuntimeSpec.EXTRA_GAME_ROOT);
@@ -182,6 +187,7 @@ public class OutlastActivity extends SDLActivity {
 
         if (showTouch) {
             installTouchOverlay();
+            updateTouchOverlayForSdlState();
         }
     }
 
@@ -361,6 +367,37 @@ public class OutlastActivity extends SDLActivity {
             touchOverlayRoot.animate().cancel();
             touchOverlayRoot.animate().alpha(1f).setDuration(150).start();
         }
+    }
+
+    private void updateTouchOverlayForSdlState() {
+        setTouchOverlayVisible(showTouch && sdlRelativeMouseMode && !sdlCursorVisible);
+    }
+
+    /** Called by the SDL Java bridge; menu cursor visibility takes precedence over touch HUD. */
+    public static void setSdlRelativeMouseMode(boolean enabled) {
+        OutlastActivity activity = activeActivity.get();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing()) return;
+            activity.sdlRelativeMouseMode = enabled;
+            activity.updateTouchOverlayForSdlState();
+        });
+    }
+
+    public static void setSdlCursorVisible(boolean visible) {
+        OutlastActivity activity = activeActivity.get();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing()) return;
+            activity.sdlCursorVisible = visible;
+            activity.updateTouchOverlayForSdlState();
+        });
+    }
+
+    @Override protected void onDestroy() {
+        setTouchOverlayVisible(false);
+        if (activeActivity.get() == this) activeActivity.clear();
+        super.onDestroy();
     }
 
     private static boolean isControllerKeyEvent(KeyEvent ev) {
