@@ -60,7 +60,7 @@ for path in root.rglob('*.java'):
         old_mouse = 'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);'
         new_mouse = ('boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\n'
                      '        if (changed) {\n'
-                     '            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);\n'
+                     '            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);\n'
                      '        }\n'
                      '        return changed;')
         if text.count(old_mouse) != 1:
@@ -73,6 +73,8 @@ for path in root.rglob('*.java'):
         raise SystemExit(f'Unpatched SDL2 load token remains in {path}')
 print('PASS: imported Xash3D SDL Java sources use fullscreen surface bounds, menu-aware OAgin HUD and the XSH2 loader name.')
 PYSDLNAME
+# Install the shared cursor-visibility signal after importing the pinned SDL source.
+python3 "$ROOT/tools/patch_sdl_android_activity.py" --activity "$DEST/SDLActivity.java"
 mkdir -p "$ROOT/third_party/licenses/SDL"
 cp "$LICENSE" "$ROOT/third_party/licenses/SDL/LICENSE.txt"
 printf 'SDL source: release-2.32.8\nSDL commit: %s\nSDL Java files imported: %s\n' "$SDL_COMMIT" "$COUNT" \

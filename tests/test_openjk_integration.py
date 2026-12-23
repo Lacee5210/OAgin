@@ -403,7 +403,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Map<Integer, Set<Integer>> mouseOwners', controls)
         self.assertIn('int newlyPressed = targetState & ~before;', controls)
         self.assertIn('int newlyReleased = before & ~targetState;', controls)
-        self.assertIn('if ((mouseButtonState & 1) != 0) return;', controls)
+        self.assertIn('if (gameplayMode || (mouseButtonState & 1) != 0) return;', controls)
+        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);', controls)
         self.assertIn('mouseOwners.clear();', controls)
 
     def test_virtual_joystick_has_a_single_pointer_owner(self):
@@ -519,9 +520,15 @@ class OpenJkIntegrationTests(unittest.TestCase):
                 class_name = 'SDLActivity' if i == 0 else f'SDLFixture{i}'
                 body = ('import android.widget.RelativeLayout; public class SDLActivity { '
                         'protected RelativeLayout mLayout; protected android.view.View mSurface; '
+                        '    protected static int mLastCursorID; '
                         'public void attach() { mLayout.addView(mSurface); } '
                         'public static native void nativeSetenv(String k, String v); '
                         'public static void onNativeMouse(int b, int a, float x, float y, boolean r) {} '
+                        'public static boolean createCustomCursor(int width, int height, int[] colors) {\n'
+                        '        ++mLastCursorID;\n        return true;\n    } '
+                        'public static void destroyCustomCursor(int cursorID) { } '
+                        'public static boolean setCustomCursor(int cursorID) {\n        return true;\n    } '
+                        'public static boolean setSystemCursor(int cursorID) {\n        return true;\n    } '
                         'public static boolean setRelativeMouseEnabled(boolean enabled) { '
                         'return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled); } '
                         'protected String[] getLibraries() { return new String[0]; } }' if i == 0 else f'class {class_name} {{}}')

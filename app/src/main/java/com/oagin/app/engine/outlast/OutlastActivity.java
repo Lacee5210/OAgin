@@ -26,7 +26,9 @@ import java.io.File;
 import java.io.IOException;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** OAgin-isolated SDL host for the independently installed Outlast Linux ARM64 Core. */
 public class OutlastActivity extends SDLActivity {
@@ -59,10 +61,16 @@ public class OutlastActivity extends SDLActivity {
     private boolean skipMovies = false;
     private boolean showTouch = true;
     private boolean touchOverlayVisible = false;
+    private static volatile java.lang.ref.WeakReference<OutlastActivity> activeActivity =
+            new java.lang.ref.WeakReference<>(null);
+    private boolean sdlRelativeMouseMode = true;
+    private boolean sdlCursorVisible;
     private RelativeLayout touchOverlayRoot;
     private View stickKnob;
 
     private final boolean[] stickKeys = new boolean[4]; // W, A, S, D
+    private final Set<Integer> pressedOverlayKeys = new HashSet<>();
+    private final Set<Integer> pressedOverlayMouseButtons = new HashSet<>();
 
     @Override protected String[] getLibraries() {
         // EngineCoreLoader loads both the private, namespaced SDL2 library and the engine entry point.
@@ -122,6 +130,7 @@ public class OutlastActivity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        activeActivity = new java.lang.ref.WeakReference<>(this);
         android.content.Intent launch = getIntent();
         if (launch == null) throw new IllegalStateException("Outlast launch request is missing.");
         String suppliedGameRoot = launch.getStringExtra(OutlastRuntimeSpec.EXTRA_GAME_ROOT);
@@ -182,6 +191,7 @@ public class OutlastActivity extends SDLActivity {
 
         if (showTouch) {
             installTouchOverlay();
+            updateTouchOverlayForSdlState();
         }
     }
 
@@ -349,6 +359,16 @@ public class OutlastActivity extends SDLActivity {
         touchOverlayVisible = visible;
         if (!visible) {
             updateStick(0f, 0f);
+            // Hiding the overlay can cancel child touch delivery. Release every
+            // synthetic control here so a menu/controller transition cannot stick input.
+            for (Integer scancode : new HashSet<>(pressedOverlayKeys)) {
+                safeKey(scancode, false);
+            }
+            pressedOverlayKeys.clear();
+            for (Integer button : new HashSet<>(pressedOverlayMouseButtons)) {
+                safeMouseBtn(button, false);
+            }
+            pressedOverlayMouseButtons.clear();
             if (stickKnob != null) {
                 stickKnob.setTranslationX(0f);
                 stickKnob.setTranslationY(0f);
@@ -361,6 +381,37 @@ public class OutlastActivity extends SDLActivity {
             touchOverlayRoot.animate().cancel();
             touchOverlayRoot.animate().alpha(1f).setDuration(150).start();
         }
+    }
+
+    private void updateTouchOverlayForSdlState() {
+        setTouchOverlayVisible(showTouch && sdlRelativeMouseMode && !sdlCursorVisible);
+    }
+
+    /** Called by the SDL Java bridge; menu cursor visibility takes precedence over touch HUD. */
+    public static void setSdlRelativeMouseMode(boolean enabled) {
+        OutlastActivity activity = activeActivity.get();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing()) return;
+            activity.sdlRelativeMouseMode = enabled;
+            activity.updateTouchOverlayForSdlState();
+        });
+    }
+
+    public static void setSdlCursorVisible(boolean visible) {
+        OutlastActivity activity = activeActivity.get();
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing()) return;
+            activity.sdlCursorVisible = visible;
+            activity.updateTouchOverlayForSdlState();
+        });
+    }
+
+    @Override protected void onDestroy() {
+        setTouchOverlayVisible(false);
+        if (activeActivity.get() == this) activeActivity.clear();
+        super.onDestroy();
     }
 
     private static boolean isControllerKeyEvent(KeyEvent ev) {
@@ -413,7 +464,7 @@ public class OutlastActivity extends SDLActivity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (showTouch && !touchOverlayVisible
+        if (showTouch && !touchOverlayVisible && sdlRelativeMouseMode && !sdlCursorVisible
                 && ev.getActionMasked() == MotionEvent.ACTION_DOWN
                 && (ev.getSource() & InputDevice.SOURCE_TOUCHSCREEN) != 0) {
             setTouchOverlayVisible(true);
@@ -442,11 +493,11 @@ public class OutlastActivity extends SDLActivity {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1.0f);
-                safeKey(scancode, true);
+                if (pressedOverlayKeys.add(scancode)) safeKey(scancode, true);
                 return true;
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(0.72f);
-                safeKey(scancode, false);
+                if (pressedOverlayKeys.remove(scancode)) safeKey(scancode, false);
                 return true;
             }
             return false;
@@ -460,11 +511,11 @@ public class OutlastActivity extends SDLActivity {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1.0f);
-                safeMouseBtn(sdlButton, true);
+                if (pressedOverlayMouseButtons.add(sdlButton)) safeMouseBtn(sdlButton, true);
                 return true;
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(0.72f);
-                safeMouseBtn(sdlButton, false);
+                if (pressedOverlayMouseButtons.remove(sdlButton)) safeMouseBtn(sdlButton, false);
                 return true;
             }
             return false;

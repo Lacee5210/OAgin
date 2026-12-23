@@ -45,6 +45,10 @@ Support is profile- and engine-specific; the presence of an engine integration d
 
 OAgin checks the public GitHub Latest Release when it starts and offers a manual check in Settings. When a newer stable ARM64 APK exists, it can be downloaded inside OAgin. The launcher checks the release SHA-256, APK package/version and signing certificate before enabling **INSTALL OAGIN**. Android's system PackageInstaller displays the final confirmation; OAgin never silently replaces itself. See [APP_UPDATES.md](docs/APP_UPDATES.md) for the release asset and verification contract.
 
+## Android touch and cursor input
+
+SDL-based engines use a shared touch HUD with separate relative-mouse and cursor-visibility state. Menu taps are delivered as absolute cursor movement followed by a click, while gameplay look gestures remain relative. The design and regression checks are documented in [Android touch input and cursor handling](docs/TOUCH_INPUT_ANDROID.md).
+
 ## Game files and ownership
 
 OAgin does not include commercial game data, copyrighted assets, paid game files, product keys or user mods. Users must provide game files they are entitled to use. The application validates the expected file layout and stores imported content within the corresponding private game profile.

@@ -1,0 +1,60 @@
+# Android touch, mouse cursor and menu input
+
+This note documents the OAgin touch-control contract shared by SDL-based engine Activities.
+
+## Symptoms addressed
+
+Several engines could display the FPS thumbstick/action buttons over a menu, send the wrong input after a quick screen tap, or fail to activate a menu item at the finger's final position. The common cause was treating SDL relative-mouse mode as the only gameplay-state signal.
+
+Relative mode is an input-routing choice, not a reliable statement that the player is currently inside gameplay. Some engines retain relative mode while their menu is open. A menu can also use an SDL system/custom cursor while relative mode is still enabled.
+
+## State model
+
+The shared `OaginTouchControlsView` now tracks two independent SDL signals:
+
+- `relativeMouseMode`: whether SDL requests relative mouse movement.
+- `cursorVisible`: whether SDL has selected a real system/custom cursor.
+
+The FPS touch HUD is visible only when relative mode is enabled **and** SDL's cursor is hidden. An explicit engine state supplied through `setGameplayMode(boolean)` remains supported for engines such as FTEQW and Serious Sam that expose their own gameplay-state callbacks.
+
+The SDL Java bridge sends relative-mode changes through `setRelativeMouseModeForActiveView(boolean)`. Its cursor methods send visibility changes through `setCursorVisibleForActiveView(boolean)`.
+
+SDL's Android backend creates its hidden cursor as a 1x1 transparent custom cursor. The SDL patcher tracks the IDs of those transparent cursors when `createCustomCursor()` is called. Selecting that cursor marks the game cursor as hidden; selecting a system cursor or a non-hidden custom cursor marks it visible. Destroying a cursor removes its tracked ID. This is intentionally based on cursor selection, rather than cursor creation, because engines may allocate multiple cursors before choosing one.
+
+## Touch and click routing
+
+- In gameplay/HUD mode, the left touch zone drives movement and the look zone sends relative deltas. A quick tap on the look surface no longer creates an accidental primary mouse click.
+- In menu/cursor mode, touch-down and movement send absolute coordinates in the SDL surface's local coordinate space.
+- A menu tap sends one final absolute `ACTION_MOVE`, then a primary-button down/up pair at the same final point. This prevents a coalesced or missing last move event from leaving the click at a stale cursor position.
+- Menu tap tolerance is 18 dp to accommodate small finger drift.
+- Touch coordinates are clamped to the overlay's actual bounds before the click is emitted.
+- Synthetic key and mouse ownership is still released on cancellation, focus/lifecycle teardown and HUD transition. Outlast's separate overlay explicitly releases every held virtual key/mouse button before it is hidden.
+
+All SDL touch overlays are laid out to the same bounds as their native SDL surface. On the two letterboxed SDL hosts (OpenJK and ioquake3), the touch overlay remains inside the shared 16:9 viewport, so cursor and tap coordinates are measured against the actual game content rather than the black bars.
+
+## Source and build integration
+
+The common UI/input behavior lives in:
+
+- `oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java`
+
+SDL2/SDL3 Java import/patch paths use:
+
+- `tools/patch_sdl_android_activity.py`
+
+The patcher is idempotent and fails closed if the expected SDL surface, relative-mouse method or cursor bridge methods change upstream. The `--cursor-only` mode is reserved for SDL-derived hosts with a custom relative-mouse callback, including GZDoom's SDL2_OpenTouch activity.
+
+The patch is reapplied by the OpenJK, ioquake3, dhewm3, Yamagi, Xash3D, GZDoom, RTCW and Q2REPRO import/build preparation paths. The Q2REPRO SDL3.4.14 Java bridge runs the same shared patcher on both the pinned upstream Activity and its vendored copy, then verifies that they remain byte-identical. The current checked-in SDL Java hosts for OpenJK, ioquake3, dhewm3, Yamagi, QuakeSpasm, uHexen2, Chocolate Doom and Q2REPRO also contain the cursor visibility bridge. Outlast has a separate Activity-owned touch overlay; its SDL callbacks route the same relative-mode/cursor-visible signals directly to that overlay so it is hidden for menus and cannot reappear while a menu cursor is active. Quake 4 uses a separate SDL3/native touch implementation and is deliberately not modified by the SDL2 patcher.
+
+## Verification
+
+Run the repository regression suite:
+
+```bash
+python3 -m unittest tests.test_touchcontrols_integration -v
+python3 -m unittest discover -s tests -v
+```
+
+The SDL patcher tests cover idempotence, fail-closed behavior, separate relative/cursor signals, transparent-cursor detection and the cursor-only import path.
+
+The changes in this document modify Java-side input routing and the shared Android touch-controls library. They do **not** modify native engine source or native engine libraries, so no per-engine C/C++ Core rebuild is required. The base APK must be rebuilt and verified so the updated shared library and Java SDL hosts are packaged. A physical-device retest is still required to confirm cursor placement and menu interaction across the installed games.

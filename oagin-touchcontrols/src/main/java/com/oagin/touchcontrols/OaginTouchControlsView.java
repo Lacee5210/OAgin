@@ -139,6 +139,8 @@ public class OaginTouchControlsView extends View {
     private int stickPointerId = -1;
     private int mouseButtonState;
     private boolean gameplayMode = true;
+    private boolean relativeMouseMode = true;
+    private boolean cursorVisible;
 
     public OaginTouchControlsView(Context context, Config source, InputSink inputSink) {
         super(context);
@@ -201,21 +203,54 @@ public class OaginTouchControlsView extends View {
 
     public Config getConfig() { return config.copy(); }
 
-    /** Show the FPS HUD only while the native engine is in relative-mouse gameplay mode. */
+    /**
+     * Explicit engine/game state. Relative mouse mode and cursor visibility are tracked
+     * independently because several engines keep relative mode enabled while showing menus.
+     */
     public void setGameplayMode(boolean enabled) {
+        relativeMouseMode = enabled;
+        updateGameplayMode();
+    }
+
+    private void setRelativeMouseMode(boolean enabled) {
+        relativeMouseMode = enabled;
+        updateGameplayMode();
+    }
+
+    private void setCursorVisible(boolean visible) {
+        cursorVisible = visible;
+        updateGameplayMode();
+    }
+
+    private void updateGameplayMode() {
+        boolean enabled = relativeMouseMode && !cursorVisible;
         if (gameplayMode == enabled) return;
         if (!enabled) releaseAll();
         gameplayMode = enabled;
         invalidate();
     }
 
-    /** SDL's Android host calls this when its native engine enables/disables relative mouse mode. */
-    public static void setGameplayModeForActiveView(boolean enabled) {
-        final OaginTouchControlsView view;
+    private static OaginTouchControlsView activeView() {
         synchronized (ACTIVE_VIEW_LOCK) {
-            view = activeView.get();
+            return activeView.get();
         }
-        if (view != null) view.post(() -> view.setGameplayMode(enabled));
+    }
+
+    /** SDL reports relative mode separately from its cursor visibility state. */
+    public static void setRelativeMouseModeForActiveView(boolean enabled) {
+        OaginTouchControlsView view = activeView();
+        if (view != null) view.post(() -> view.setRelativeMouseMode(enabled));
+    }
+
+    /** SDL invokes this when it selects a real system/custom cursor or its hidden cursor. */
+    public static void setCursorVisibleForActiveView(boolean visible) {
+        OaginTouchControlsView view = activeView();
+        if (view != null) view.post(() -> view.setCursorVisible(visible));
+    }
+
+    /** Backwards-compatible entry point for older engine-specific SDL bridges. */
+    public static void setGameplayModeForActiveView(boolean enabled) {
+        setRelativeMouseModeForActiveView(enabled);
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -376,8 +411,8 @@ public class OaginTouchControlsView extends View {
                     sink.movement(0f, 0f);
                     if (stickPointerId == id) stickPointerId = -1;
                     stickKnobX = stickKnobY = 0;
-                } else if (state.role == ROLE_LOOK && config.tapToClickMenus
-                        && Math.hypot(x - state.startX, y - state.startY) < dp(13)) {
+                } else if (state.role == ROLE_LOOK && !gameplayMode && config.tapToClickMenus
+                        && Math.hypot(x - state.startX, y - state.startY) < dp(18)) {
                     clickAt(x, y);
                 }
             }
@@ -509,10 +544,15 @@ public class OaginTouchControlsView extends View {
     }
 
     private void clickAt(float x, float y) {
-        if ((mouseButtonState & 1) != 0) return;
+        if (gameplayMode || (mouseButtonState & 1) != 0) return;
+        float absoluteX = clamp(x, 0f, Math.max(0f, getWidth() - 1f));
+        float absoluteY = clamp(y, 0f, Math.max(0f, getHeight() - 1f));
+        // Deliver the final absolute cursor position immediately before the click.
+        // This avoids stale coordinates when the final MotionEvent was coalesced.
+        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);
         int clickedState = mouseButtonState | 1;
-        sink.mouse(clickedState, MotionEvent.ACTION_DOWN, x, y, false);
-        sink.mouse(mouseButtonState, MotionEvent.ACTION_UP, x, y, false);
+        sink.mouse(clickedState, MotionEvent.ACTION_DOWN, absoluteX, absoluteY, false);
+        sink.mouse(mouseButtonState, MotionEvent.ACTION_UP, absoluteX, absoluteY, false);
     }
 
     /** Release every synthetic key/button before pause, destroy, focus loss or cancellation. */

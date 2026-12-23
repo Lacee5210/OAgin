@@ -1,4 +1,7 @@
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -52,12 +55,18 @@ class TouchControlsIntegrationTests(unittest.TestCase):
             "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
         )
         self.assertIn("public void setGameplayMode(boolean enabled)", source)
+        self.assertIn("relativeMouseMode && !cursorVisible", source)
+        self.assertIn("setRelativeMouseModeForActiveView(boolean enabled)", source)
+        self.assertIn("setCursorVisibleForActiveView(boolean visible)", source)
         self.assertIn("if (!gameplayMode) return;", source)
         self.assertIn("role = ROLE_LOOK;", source)
         self.assertIn(
             "sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);",
             source,
         )
+        self.assertIn("state.role == ROLE_LOOK && !gameplayMode && config.tapToClickMenus", source)
+        self.assertIn("sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);", source)
+        self.assertIn("if (gameplayMode || (mouseButtonState & 1) != 0) return;", source)
         self.assertIn("clickAt(x, y);", source)
         self.assertIn("setGameplayModeForActiveView(boolean enabled)", source)
 
@@ -70,7 +79,7 @@ class TouchControlsIntegrationTests(unittest.TestCase):
                 if sdl_path.startswith(("openjk-runtime/", "ioquake3-runtime/")):
                     self.assertIn("new OaginGameViewport(this, mLayout)", sdl)
                 self.assertIn(
-                    "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+                    "OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)",
                     sdl,
                 )
                 if generated_by is not None:
@@ -141,11 +150,16 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("motion(0, 2, x, y, 0, 0);", fte)
         self.assertIn("motion(0, 3, x, y, 0, 0);", fte)
 
+        bfg = self.read("doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java")
+        self.assertIn("setGameplayModeForActiveView((value & 2) != 0)", bfg)
+        self.assertIn("setGameplayModeForActiveView(enabled)", bfg)
+
     def test_xash3d_and_gzdoom_clean_imports_keep_the_render_and_hud_fixes(self):
         xash = self.read("scripts/import_xash3d_sdl_java.sh")
         self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", xash)
+        self.assertIn("setRelativeMouseModeForActiveView(enabled)", xash)
         self.assertIn(
-            "OaginTouchControlsView.setGameplayModeForActiveView(enabled)",
+            "OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)",
             xash,
         )
         self.assertIn("touchControls.setGameplayMode(false);", self.read(
@@ -154,8 +168,105 @@ class TouchControlsIntegrationTests(unittest.TestCase):
 
         gzdoom = self.read("scripts/import_gzdoom_runtime.sh")
         self.assertIn("SDLActivity.java", gzdoom)
-        self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", gzdoom)
+        self.assertIn("OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)", gzdoom)
         self.assertIn("controls.setGameplayMode(false)", gzdoom)
+
+    def test_rtcw_generated_sdl_host_reapplies_the_shared_cursor_patch(self):
+        source = self.read("tools/prepare_rtcw_android.py")
+        self.assertIn("tools/patch_sdl_android_activity.py", source)
+        self.assertIn("com/oagin/rtcw/sdl/SDLActivity.java", source)
+
+    def test_outlast_custom_overlay_tracks_sdl_menu_cursor_state(self):
+        activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
+        sdl = self.read("app/src/main/java/com/oagin/outlast/sdl/SDLActivity.java")
+        self.assertIn("sdlRelativeMouseMode && !sdlCursorVisible", activity)
+        self.assertIn("setSdlRelativeMouseMode(boolean enabled)", activity)
+        self.assertIn("setSdlCursorVisible(boolean visible)", activity)
+        self.assertIn("pressedOverlayKeys.add(scancode)", activity)
+        self.assertIn("pressedOverlayMouseButtons.add(sdlButton)", activity)
+        self.assertIn("pressedOverlayKeys.clear()", activity)
+        self.assertIn("pressedOverlayMouseButtons.clear()", activity)
+        self.assertIn("sdlRelativeMouseMode && !sdlCursorVisible", activity.split("dispatchTouchEvent(MotionEvent ev)", 1)[1])
+        self.assertIn("OutlastActivity.setSdlRelativeMouseMode(enabled)", sdl)
+        self.assertIn("OutlastActivity.setSdlCursorVisible(true)", sdl)
+        self.assertIn("OutlastActivity.setSdlCursorVisible(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", sdl)
+
+    def test_sdl_patcher_supports_cursor_only_open_touch_hosts(self):
+        import textwrap
+
+        script = ROOT / "tools/patch_sdl_android_activity.py"
+        fixture = textwrap.dedent("""\\
+            package com.oagin.test.open_touch;
+            class SDLActivity {
+                protected static int mLastCursorID;
+                public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {
+                    ++mLastCursorID;
+                    return mLastCursorID;
+                }
+                public static void destroyCustomCursor(int cursorID) { }
+                public static boolean setCustomCursor(int cursorID) {
+                    return true;
+                }
+                public static boolean setSystemCursor(int cursorID) {
+                    return true;
+                }
+            }
+        """)
+        with tempfile.TemporaryDirectory(prefix="oagin-sdl-open-touch-") as temporary:
+            activity = pathlib.Path(temporary) / "SDLActivity.java"
+            activity.write_text(fixture, encoding="utf-8")
+            command = [sys.executable, str(script), "--cursor-only", "--activity", str(activity)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            patched = activity.read_text(encoding="utf-8")
+            self.assertIn("setCursorVisibleForActiveView(true)", patched)
+            self.assertIn("setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", patched)
+            self.assertEqual(patched.count("OAGIN_HIDDEN_CURSOR_IDS ="), 1)
+
+    def test_sdl_patcher_installs_separate_relative_mode_and_cursor_visibility_hooks(self):
+        import textwrap
+
+        script = ROOT / "tools/patch_sdl_android_activity.py"
+        fixture = textwrap.dedent("""\\
+            package com.oagin.test.sdl;
+            class SDLActivity {
+                protected static int mLastCursorID;
+                void create() {
+                    mLayout.addView(mSurface);
+                }
+                static MotionListener getMotionListener() { return null; }
+                public static boolean setRelativeMouseEnabled(boolean enabled) {
+                    return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+                }
+                public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {
+                    ++mLastCursorID;
+                    return mLastCursorID;
+                }
+                public static void destroyCustomCursor(int cursorID) { }
+                public static boolean setCustomCursor(int cursorID) {
+                    return true;
+                }
+                public static boolean setSystemCursor(int cursorID) {
+                    return true;
+                }
+            }
+        """)
+        with tempfile.TemporaryDirectory(prefix="oagin-sdl-cursor-patch-") as temporary:
+            activity = pathlib.Path(temporary) / "SDLActivity.java"
+            activity.write_text(fixture, encoding="utf-8")
+            command = [sys.executable, str(script), "--activity", str(activity)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            patched = activity.read_text(encoding="utf-8")
+            self.assertIn("setRelativeMouseModeForActiveView(enabled)", patched)
+            self.assertIn("setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", patched)
+            self.assertIn("setCursorVisibleForActiveView(true)", patched)
+            self.assertIn("width == 1 && height == 1 && colors != null", patched)
+            self.assertEqual(patched.count("OAGIN_HIDDEN_CURSOR_IDS ="), 1)
+            self.assertEqual(patched.count("setCursorVisibleForActiveView(true)"), 1)
 
 
 if __name__ == "__main__":
