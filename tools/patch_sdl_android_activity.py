@@ -65,7 +65,9 @@ def patch_cursor_visibility(text: str, activity: Path) -> str:
 
     destroy_signature = "public static void destroyCustomCursor(int cursorID) {"
     destroy_marker = "OAGIN_HIDDEN_CURSOR_IDS.remove(cursorID);"
-    if destroy_marker not in text:
+    # SDL2_OpenTouch omits the destroy callback entirely. Standard SDL2 hosts
+    # expose it, so remove tracked IDs there while allowing the OpenTouch variant.
+    if destroy_signature in text and destroy_marker not in text:
         start, end = method_bounds(text, destroy_signature, activity)
         method = text[start:end]
         method = method.replace("{", "{\n        OAGIN_HIDDEN_CURSOR_IDS.remove(cursorID);", 1)
@@ -101,7 +103,6 @@ def patch_cursor_visibility(text: str, activity: Path) -> str:
 
     required = (
         "OAGIN_HIDDEN_CURSOR_IDS.add(mLastCursorID)",
-        destroy_marker,
         custom_marker,
         system_marker,
     )
