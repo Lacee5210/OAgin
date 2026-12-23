@@ -87,6 +87,12 @@ button-up is emitted only after the final owner releases it. FIRE and AIM
 therefore remain independent when two fingers overlap, one finger moves to
 LOOK, or one of the held controls is cancelled.
 
+Button hit-testing also now selects the closest button centre among all
+overlapping hit regions. This avoids reverse insertion-order priority allowing
+an adjacent AIM/JUMP/CROUCH hit area to take a touch that is visibly closer to
+FIRE on narrower landscape layouts. The pure-Java hit-test helper is covered
+by JVM tests for overlapping FIRE/AIM targets and out-of-range touches.
+
 The helper emits one complete button-state transition at a time, preserving
 SDL's expected primary/secondary button edge sequence. Lifecycle cleanup
 releases each held bit exactly once and clears all pointer ownership. JUnit

@@ -426,14 +426,23 @@ public class OaginTouchControlsView extends View {
     }
 
     private ButtonDef findButton(float x, float y) {
-        for (int i = buttons.size() - 1; i >= 0; i--) {
-            ButtonDef button = buttons.get(i);
+        ButtonDef nearest = null;
+        float nearestDistanceSquared = Float.MAX_VALUE;
+        for (ButtonDef button : buttons) {
             float cx = getWidth() * button.x;
             float cy = getHeight() * button.y;
             float hitRadius = dp(button.radiusDp * 1.38f) * config.scale;
-            if (Math.hypot(x - cx, y - cy) <= hitRadius) return button;
+            float dx = x - cx;
+            float dy = y - cy;
+            float distanceSquared = dx * dx + dy * dy;
+            float hitRadiusSquared = hitRadius * hitRadius;
+            if (TouchButtonHitTest.shouldSelect(
+                    distanceSquared, hitRadiusSquared, nearestDistanceSquared)) {
+                nearest = button;
+                nearestDistanceSquared = distanceSquared;
+            }
         }
-        return null;
+        return nearest;
     }
 
     private void updateStick(int pointerId, float x, float y) {

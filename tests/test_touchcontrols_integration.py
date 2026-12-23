@@ -103,6 +103,19 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("fireAndAimStayIndependentAcrossPointers", tracker_tests)
         self.assertIn("releaseAllReleasesEveryHeldButton", tracker_tests)
 
+
+        hit_test = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/TouchButtonHitTest.java"
+        )
+        self.assertIn("TouchButtonHitTest.shouldSelect(", source)
+        self.assertIn("distanceSquared", hit_test)
+        self.assertIn("hitRadiusSquared", hit_test)
+        self.assertIn("distanceSquared < bestDistanceSquared", hit_test)
+        hit_test_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/TouchButtonHitTestTest.java"
+        )
+        self.assertIn("overlappingFireAndAimHitZonesChooseNearestButton", hit_test_tests)
+
         # The independent look pointer continues to send relative deltas while
         # FIRE/AIM are held, and menu clicks retain absolute surface coordinates.
         self.assertIn(
