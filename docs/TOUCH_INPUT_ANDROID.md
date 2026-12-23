@@ -2,6 +2,29 @@
 
 This note documents the OAgin touch-control contract shared by SDL-based engine Activities.
 
+## 2026-12-23 — OpenJK and DOOM 3 BFG menu input follow-up
+
+The shared overlay state model alone did not cover two engines whose native input loops have engine-specific constraints.
+
+### OpenJK / Jedi Knight II
+
+The pinned OpenJK SDL input loop used relative mouse capture in every full-screen frame. Its `IN_Frame()` path did not exempt `KEYCATCH_UI`, and the Android mouse-motion event pump dropped events whenever `mouseActive` was false. A transparent touch overlay could therefore look like a menu surface while the native engine kept relative capture or ignored the absolute cursor motion altogether.
+
+The OpenJK Android source preparation now patches the native SDL input loop as well as the checked-in source:
+
+- `IN_Frame()` releases relative capture while `KEYCATCH_UI` is active, including full-screen menus.
+- The UI catcher makes SDL's cursor visible even in full-screen mode; the gameplay relative-capture path explicitly hides it again.
+- The SDL mouse-motion event pump forwards motion while either gameplay capture is active or the UI catcher is active. The latter preserves absolute cursor movement from Android touch.
+- The patch is idempotent and fails closed if any reviewed upstream source anchor changes. The OpenJK source patcher requires `shared/sdl/sdl_input.cpp` and verifies the menu-cursor markers.
+
+This change modifies native OpenJK source, so **only the OpenJK ARM64 Engine Core must be rebuilt**. Other successful engine Core artifacts remain unchanged.
+
+### DOOM 3 BFG Edition
+
+The pinned RBDoom3BFG Android interface sets its `mouseEvent` callback to `NULL`. The Java `Q3EJNI.PushMouseEvent()` bridge therefore has no native consumer, even though the generic touch HUD emits absolute menu coordinates through it. The input sink now maintains a virtual absolute cursor, converts menu coordinates to render-surface coordinates, and emits movement deltas through the implemented `PushMotionEvent()` / native `motionEvent` callback. Mouse-button transitions continue through the engine's supported `K_MOUSE1` and `K_MOUSE2` key events. Gameplay relative motion also uses the supported motion callback.
+
+This BFG correction is confined to the Java host. It does **not** change or rebuild the immutable DOOM 3 BFG native Core.
+
 ## Symptoms addressed
 
 Several engines could display the FPS thumbstick/action buttons over a menu, send the wrong input after a quick screen tap, or fail to activate a menu item at the finger's final position. The common cause was treating SDL relative-mouse mode as the only gameplay-state signal.
@@ -57,4 +80,4 @@ python3 -m unittest discover -s tests -v
 
 The SDL patcher tests cover idempotence, fail-closed behavior, separate relative/cursor signals, transparent-cursor detection and the cursor-only import path.
 
-The changes in this document modify Java-side input routing and the shared Android touch-controls library. They do **not** modify native engine source or native engine libraries, so no per-engine C/C++ Core rebuild is required. The base APK must be rebuilt and verified so the updated shared library and Java SDL hosts are packaged. A physical-device retest is still required to confirm cursor placement and menu interaction across the installed games.
+The shared HUD and most SDL host changes are Java-side. The 2026-12-23 OpenJK correction additionally changes the OpenJK native SDL input source and requires an **OpenJK-only ARM64 Core rebuild** before packaging. The DOOM 3 BFG correction changes only its Java input host; its existing immutable Core is reused. No other engine Core is selected for recompilation. After the OpenJK Core is verified and published, the base APK must be rebuilt against the existing verified Core inventory and checked for APK contents and 16 KB alignment. A physical-device retest is still required to confirm menu cursor placement, menu activation and gameplay HUD visibility.
