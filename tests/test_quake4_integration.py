@@ -32,6 +32,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         verifier = self.read("scripts/verify_oagin_arm64_apk.py")
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("useLegacyPackaging = true", runtime)
+        # Keep the exported path aligned with the value reported by startup diagnostics.
         self.assertIn("String nativeLibraryDirectory = getApplicationInfo().nativeLibraryDir;", host)
         self.assertIn('setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);', host)
         self.assertIn("not extracted into nativeLibraryDir (required for dlopen)", status)
