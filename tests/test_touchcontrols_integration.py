@@ -1,4 +1,7 @@
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -177,8 +180,12 @@ class TouchControlsIntegrationTests(unittest.TestCase):
                     return mLastCursorID;
                 }
                 public static void destroyCustomCursor(int cursorID) { }
-                public static boolean setCustomCursor(int cursorID) { return true; }
-                public static boolean setSystemCursor(int cursorID) { return true; }
+                public static boolean setCustomCursor(int cursorID) {
+                    return true;
+                }
+                public static boolean setSystemCursor(int cursorID) {
+                    return true;
+                }
             }
         """)
         with tempfile.TemporaryDirectory(prefix="oagin-sdl-open-touch-") as temporary:
