@@ -42,6 +42,13 @@ class OaginTerminalThemeTests(unittest.TestCase):
         self.assertIn('<item name="android:fontFamily">monospace</item>', self.styles)
         self.assertIn('<item name="android:statusBarColor">#FF030303</item>', self.styles)
         self.assertIn('<item name="android:navigationBarColor">#FF030303</item>', self.styles)
+        self.assertIn('<item name="android:alertDialogTheme">@style/OaginAlertDialogTheme</item>', self.styles)
+        self.assertIn('<style name="OaginAlertDialogTheme"', self.styles)
+        self.assertIn('android:buttonBarPositiveButtonStyle', self.styles)
+        self.assertIn('android:buttonBarNegativeButtonStyle', self.styles)
+        self.assertIn('@drawable/oagin_dialog_surface', self.styles)
+        self.assertIn('@drawable/oagin_dialog_button_primary', self.styles)
+        self.assertIn('@drawable/oagin_dialog_button_secondary', self.styles)
 
     def test_cards_buttons_and_navigation_use_chamfered_ripple_surfaces(self) -> None:
         self.assertIn("box.setBackground(angularBackground(PANEL, PANEL_EDGE, 1.0f, 13.0f));", self.main)
@@ -67,8 +74,8 @@ class OaginTerminalThemeTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", self.gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertEqual("103", code.group(1))
-        self.assertEqual("0.5.95", name.group(1))
+        self.assertEqual("104", code.group(1))
+        self.assertEqual("0.5.96", name.group(1))
 
 
 if __name__ == "__main__":

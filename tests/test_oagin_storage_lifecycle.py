@@ -47,8 +47,8 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         # already verified Engine Cores; it must not select a native engine build.
         self.assertIn(selected, ("openjk", "package"))
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 103", gradle)
-        self.assertIn("versionName '0.5.95'", gradle)
+        self.assertIn("versionCode 104", gradle)
+        self.assertIn("versionName '0.5.96'", gradle)
 
 
 if __name__ == "__main__":

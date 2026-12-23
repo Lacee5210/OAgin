@@ -6,10 +6,47 @@
         <item name="android:colorControlHighlight">#33FFFFFF</item>
         <item name="android:textColorPrimary">#FFFF9A22</item>
         <item name="android:textColorSecondary">#FF8A642F</item>
+        <item name="android:alertDialogTheme">@style/OaginAlertDialogTheme</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#FF030303</item>
         <item name="android:navigationBarColor">#FF030303</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">#FF030303</item>
+    </style>
+
+    <style name="OaginAlertDialogTheme" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:windowBackground">@drawable/oagin_dialog_surface</item>
+        <item name="android:colorAccent">#FFFF9100</item>
+        <item name="android:textColorPrimary">#FFFF9A22</item>
+        <item name="android:textColorSecondary">#FF8A642F</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/OaginDialogPrimaryButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/OaginDialogSecondaryButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/OaginDialogSecondaryButton</item>
+        <item name="android:backgroundDimAmount">0.72</item>
+        <item name="android:windowMinWidthMajor">86%</item>
+        <item name="android:windowMinWidthMinor">86%</item>
+    </style>
+
+    <style name="OaginDialogPrimaryButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/oagin_dialog_button_primary</item>
+        <item name="android:textColor">#FF030303</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+    </style>
+
+    <style name="OaginDialogSecondaryButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/oagin_dialog_button_secondary</item>
+        <item name="android:textColor">#FF00EAF5</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
     </style>
 </resources>
