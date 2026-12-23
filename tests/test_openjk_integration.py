@@ -713,6 +713,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
             'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
             'shared/sdl/sdl_input.cpp',
+            'codemp/CMakeLists.txt', 'codemp/client/cl_main.cpp',
+            'codemp/rd-vanilla/CMakeLists.txt', 'codemp/rd-vanilla/qgl.h',
+            'codemp/game/CMakeLists.txt', 'codemp/cgame/CMakeLists.txt',
+            'codemp/ui/CMakeLists.txt', 'codemp/mp3code/towave.c',
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp) / 'OpenJK-master'
@@ -737,6 +741,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
             cmake = (root / 'CMakeLists.txt').read_text()
             self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY', cmake)
             self.assertIn('using pinned OpenJK source identity', cmake)
+            sdl_input = (root / 'shared/sdl/sdl_input.cpp').read_text()
+            for marker in ('OAGIN_ANDROID_MENU_CURSOR_VISIBLE',
+                           'OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN',
+                           'OAGIN_ANDROID_MENU_MOUSE_MOTION',
+                           'OAGIN_ANDROID_MENU_MOUSE_MODE'):
+                self.assertIn(marker, sdl_input)
 
     def test_gl4es_android_build_disables_gbm_kmsdrm_path(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()
