@@ -24,7 +24,8 @@ import java.util.Locale;
  */
 final class Quake4ProcessDiagnostics {
     private static final Object LOCK = new Object();
-    private static final long MAX_LOG_BYTES = 2L * 1024L * 1024L;
+    // Match OAginLogger's 5 MiB limit so the isolated process never rotates the shared log early.
+    private static final long MAX_LOG_BYTES = 5L * 1024L * 1024L;
     private static volatile Context appContext;
     private static boolean crashHandlerInstalled;
 
