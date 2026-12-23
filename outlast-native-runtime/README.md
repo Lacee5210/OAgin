@@ -233,3 +233,37 @@ class/error histograms are private and were not copied into this repository.
 This change does not add UObject reflection, class-specific compound-value
 decoding, UnrealScript, assets, rendering, audio, physics, gameplay, an Android
 Core Host entrypoint, or a playable Core.
+
+
+## 2026-12-23 — serialized ObjectProperty reference graph
+
+The clean-room package graph now includes a second, serialization-derived edge
+source in addition to import/export/class/outer/archetype/DependsMap table
+references. For each successfully framed tagged-property block, decoded direct
+ObjectProperty values are appended as labelled edges containing the source
+export, property name, array index and signed target package index resolved to
+a zero-based import/export node.
+
+Null ObjectProperty values are counted but do not produce graph edges. Opaque
+StructProperty/ArrayProperty values and post-None native tails are deliberately
+excluded; their internal references are not inferred. Candidate edges are
+validated before the graph is mutated, so an invalid package index cannot
+leave a partially appended property-edge set.
+
+Synthetic regression tests cover imported and exported targets, null and opaque
+values, array-index/property-name preservation, invalid source/target indices
+and atomic failure behavior. The updated source passed both isolated Outlast
+workflows on commit
+`0d3b624deb3aa66493bf8a38a4d370e0315d7b79`:
+
+- Host CTest: 2/2 tests passed.
+- Android `arm64-v8a` static-library build: passed with NDK 27.3.13750724.
+- The previous missing-field-initializer warning in the new graph edge path
+  was fixed; only existing unused-constant warnings in vendored MIT lzokay
+  remain.
+- No APK, Engine Core archive, proprietary game data or other engine was built.
+
+This validates the new graph feature against synthetic fixtures and the Android
+compiler. The next acceptance gate is to run the updated private payload
+inspector on the real owner-supplied packages. All class/property histograms
+and object paths must remain in the private runner cache.
