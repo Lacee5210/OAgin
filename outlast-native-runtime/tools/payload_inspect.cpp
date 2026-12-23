@@ -115,7 +115,8 @@ int main(int argc, char** argv) {
                 throw outlast::ue3::PackageError("Export table contains a negative serial-data size.");
 
             ++serial_export_count;
-            ++serial_export_class_counts[class_name_for(item, summary, imports, exports)];
+            const auto class_name = class_name_for(item, summary, imports, exports);
+            ++serial_export_class_counts[class_name];
 
             try {
                 const auto block = reader.read_tagged_properties(item, names);

@@ -204,3 +204,9 @@ Isolated OAgin workflow [run 51334011630](https://github.com/Lacee5210/OAgin/act
 - the source checkout scan confirmed no commercial game data was added.
 
 This confirms the tool builds; it does **not** yet confirm property framing against the actual game. The Reverse private validation workflow still needs to invoke the scanner for Core.upk and AdminBlock_Persistent.upk and retain both detailed JSON reports outside the checkout. The result of that real-payload scan will determine the next decoder changes.
+
+
+
+### Follow-up compile correction — failure sample class scope
+
+The first extended payload-inspector CI run, [51334455136](https://github.com/Lacee5210/OAgin/actions/runs/51334455136), caught a compile-time error before any game data was opened: the indexed failure-sample path referenced `class_name` without retaining the class-name value outside the per-export parse `try/catch`. The scanner now resolves that name once before parsing and reuses the same value for both the class histogram and the private failure sample/error histogram. This change only fixes the local scope and does not alter parsing behavior. The host tests and isolated ARM64 build must pass again before the private payload scan is considered ready.
