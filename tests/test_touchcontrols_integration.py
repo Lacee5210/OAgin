@@ -167,6 +167,17 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)", gzdoom)
         self.assertIn("controls.setGameplayMode(false)", gzdoom)
 
+    def test_outlast_custom_overlay_tracks_sdl_menu_cursor_state(self):
+        activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
+        sdl = self.read("app/src/main/java/com/oagin/outlast/sdl/SDLActivity.java")
+        self.assertIn("sdlRelativeMouseMode && !sdlCursorVisible", activity)
+        self.assertIn("setSdlRelativeMouseMode(boolean enabled)", activity)
+        self.assertIn("setSdlCursorVisible(boolean visible)", activity)
+        self.assertIn("sdlRelativeMouseMode && !sdlCursorVisible", activity.split("dispatchTouchEvent(MotionEvent ev)", 1)[1])
+        self.assertIn("OutlastActivity.setSdlRelativeMouseMode(enabled)", sdl)
+        self.assertIn("OutlastActivity.setSdlCursorVisible(true)", sdl)
+        self.assertIn("OutlastActivity.setSdlCursorVisible(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", sdl)
+
     def test_sdl_patcher_supports_cursor_only_open_touch_hosts(self):
         import textwrap
 
