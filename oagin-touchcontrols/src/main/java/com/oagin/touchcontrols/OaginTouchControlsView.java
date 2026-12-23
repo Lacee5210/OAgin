@@ -557,12 +557,14 @@ public class OaginTouchControlsView extends View {
      */
     private void sendMouseButtonTransition(int buttonState, int action, float x, float y) {
         boolean relative = gameplayMode;
-        if (relative) {
-            sink.mouse(buttonState, action, 0f, 0f, true);
-        } else {
-            float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
-            sink.mouse(buttonState, action, mapped[0], mapped[1], false);
+        float eventX = relative ? 0f : x;
+        float eventY = relative ? 0f : y;
+        if (!relative) {
+            float[] mapped = mapTouchToSurface(eventX, eventY, 0f, 0f);
+            eventX = mapped[0];
+            eventY = mapped[1];
         }
+        sink.mouse(buttonState, action, eventX, eventY, relative);
     }
 
     private void setPointerMouse(int pointerId, int mask, boolean down, float x, float y) {
