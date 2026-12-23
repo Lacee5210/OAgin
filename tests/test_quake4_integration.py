@@ -220,6 +220,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Java_com_oagin_quake4_Quake4Activity_nativeChdir", native_host)
         self.assertIn("::chdir(path)", native_host)
         self.assertIn("return error_number;", native_host)
+        workflow = self.read(".github/workflows/python-regressions.yml")
+        self.assertIn(":app:externalNativeBuildDebug", workflow)
         docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
         self.assertIn("Sys_DefaultBasePath()", docs)
         self.assertIn("nativeChdir", docs)

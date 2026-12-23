@@ -1123,3 +1123,10 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Reuse the already packaged APK-owned `liboagin_core_host.so`: export a narrowly scoped `Quake4Activity.nativeChdir()` JNI entrypoint from its existing C++ source, call POSIX `chdir()`, and return errno to Java. The Activity explicitly loads the existing library and fails closed if loading or the directory change fails.
 - Add a targeted Python source regression for the Java load/call, JNI export and POSIX call. Update the Quake 4 validation/runtime docs and release notes to correct the previous `Os.chdir` description.
 - No new .so, engine/Core inventory update, Quake 4 native rebuild or unrelated engine build is intended. Run #1429 is not a successful APK build; rerun the complete CI pipeline after this correction. Device launch/menu/gameplay acceptance remains pending.
+
+
+## 2026-12-23 — Quake 4 JNI bridge receives an explicit CMake CI gate
+
+- The app JVM test task does not guarantee that `app/src/main/cpp/oagin_core_host_jni.cpp` is compiled. Added an explicit `:app:externalNativeBuildDebug` step to the PR regression workflow before app JVM tests.
+- This verifies the new `Quake4Activity.nativeChdir()` JNI export in the existing APK-owned `liboagin_core_host.so`. It compiles only the shared application host library, not any game engine or downloadable Engine Core.
+- Added a regression assertion that the workflow retains this native-host compile step. All Quake 4 and other engine artifact run IDs remain unchanged.

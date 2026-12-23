@@ -102,3 +102,8 @@ The APK already builds and packages the stable app-owned `liboagin_core_host.so`
 This adds no new shared library, no native engine/Core inventory item, and no new engine build. The existing app-owned Core Host JNI library is simply extended with one exported process-working-directory function; its usual Gradle/CMake build and APK verification already cover it. Quake 4's seven verified Core libraries, all other engine artifacts and their run IDs remain unchanged.
 
 Run #1429 is a failed compile and is not a successful APK build. The corrected JNI bridge and its source regression test require a fresh CI run before PR #46 can be merged. Physical-device launch validation remains pending.
+
+
+## CI follow-up: explicitly compile the APK-owned JNI host
+
+The app JVM task `:app:testDebugUnitTest` verifies Java/Kotlin compilation but does not guarantee that the app module's CMake target is built. Because the Quake 4 working-directory bridge is exported by the existing `liboagin_core_host.so`, the PR regression workflow now runs `:app:externalNativeBuildDebug` explicitly before the app JVM tests. This compiles the changed JNI source in the normal app-owned NDK/CMake target and catches missing JNI declarations, native headers or symbol compile errors before merge. It builds only the shared APK host library; no game engine builder or Engine Core artifact is selected.

@@ -196,6 +196,8 @@ jobs:
           fi
           export ANDROID_SDK_ROOT="$SDK_ROOT"
           export ANDROID_HOME="$SDK_ROOT"
+          # Compile the APK-owned Core Host JNI bridge used by Quake 4; this is not an engine/Core build.
+          bash ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
           bash ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Check OAgin shell script syntax
