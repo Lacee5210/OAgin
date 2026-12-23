@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="#FF12100D" />
-            <stroke android:width="1dp" android:color="#FF604016" />
-            <corners android:radius="3dp" />
-        </shape>
+        <vector
+            android:width="200dp"
+            android:height="56dp"
+            android:viewportWidth="200"
+            android:viewportHeight="56">
+            <path
+                android:fillColor="#FF12100D"
+                android:strokeColor="#FF604016"
+                android:strokeWidth="1.5"
+                android:pathData="M6,0 L194,0 L200,6 L200,50 L194,56 L6,56 L0,50 L0,6 Z" />
+        </vector>
     </item>
 </ripple>
