@@ -27,6 +27,12 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   measured dialects. It reads property/type FNames, DataSize and ArrayIndex,
   StructProperty names, version-gated BoolProperty values and ByteProperty enum
   names, then preserves opaque value bytes and any post-None native-data tail.
+- Exact logical-package byte provenance for tagged properties: each property
+  reports its absolute tag offset, header size and value offset; each block
+  reports the serial payload range, None-terminator offset and native-tail
+  offset. These are offsets in the decompressed UE3 virtual address space,
+  not physical file offsets. Inline BoolProperty metadata is included in the
+  header size; its DataSize/value payload may still be empty.
 - Strict typed decoding for common primitives (Int/Float/Int64/QWord/Double,
   Byte, Name, Object and FString properties), while preserving original bytes.
   Unknown compound and class-specific properties remain opaque and are never guessed.
@@ -201,3 +207,23 @@ are synthetic metadata tests; they do not claim that every real Outlast import
 is resolved. Target exports whose outer is imported from another package remain
 explicitly unsupported. The isolated ARM64 build and the host regression suite
 must pass before this change is considered verified.
+
+## 2026-12-23 — tagged-property byte provenance
+
+The parser now exposes stable logical-package offsets for every successfully
+framed tagged property and for the enclosing serial block. The fields are
+metadata only: they do not infer class-specific layouts or reinterpret opaque
+property bytes. The byte offsets make future UObject/class decoders able to
+reference and independently test exact source ranges, including version-gated
+header fields and the post-None native-data boundary.
+
+The host regression suite checks exact offsets for IntProperty, BoolProperty
+(with its inline header value), StructProperty (with its struct-name FName),
+and ByteProperty (with its enum FName), plus serial/terminator/native-tail
+ranges under both measured 868/3 and 860/2 Outlast dialect fixtures. The real
+private payload scan #30 remains the format evidence baseline; its detailed
+class/error histograms are private and were not copied into this repository.
+
+This change does not add UObject reflection, class-specific compound-value
+decoding, UnrealScript, assets, rendering, audio, physics, gameplay, an Android
+Core Host entrypoint, or a playable Core.
