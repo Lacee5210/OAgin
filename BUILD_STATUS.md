@@ -1,3 +1,17 @@
+## 2026-12-23 — Quake 4 Android working-directory contract and diagnostics (candidate 0.5.97)
+
+- The supplied HONOR CRT-NX1 `oagin.log` confirms cached staging of 32 Quake 4 PK4 archives (2,818,946,572 bytes) and successful Android Activity hand-off. The old main-process log cannot show what happened after the Activity moved into the isolated `:quake4` process.
+- Compared the host against the exact pinned openQ4 v0.15.0 source commit `0fc858e6e7ea771859c122249a255a402f9c6363`. Its Android `Sys_DefaultBasePath()` resolves from `Posix_Cwd()` and documents that the host must change the process working directory to the directory containing `q4base/` before native main. OAgin previously passed `+set fs_basepath` but did not explicitly set that process working directory.
+- Confirmed that OAgin already supplied the pinned Android `OPENQ4_CONTENT_ROOT` contract. Android `Sys_DefaultCDPath()` reads this environment variable and the filesystem assigns the locked `fs_cdpath` from it. The initial hypothesis that the `fs_cdpath` CVar was missing was incorrect; the redundant `+set fs_cdpath` was removed.
+- `Quake4Activity` now changes the isolated process cwd to the validated private `game-incoming/` directory before native startup, keeping `fs_basepath` on that same root. The verified Core overlay, saves/cache and extracted native library roots remain separate.
+- Added logging in the isolated `:quake4` process for Activity startup, native library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. The launcher now captures Android process-exit details, available tombstone traces and recent `openq4.log` lines.
+- This is Java host/package-only work. Reuse the existing Quake 4 Core Release and every other immutable Core artifact. **Do not run the Quake 4 native builder or any other engine builder.**
+- Candidate version: OAgin 0.5.97 / versionCode 105. Regression and package-only CI plus target-phone launch retest are pending. The device failure is not considered resolved until the phone reaches the Quake 4 menu and a single-player map.
+
+See [docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md).
+
+---
+
 ## 2026-12-23 — OAgin 0.5.94 published as Latest; OpenJK-only Core and package-only APK verified
 
 - Merged PR [#43](https://github.com/Lacee5210/OAgin/pull/43) at commit [75c4fbec6f4698e77001a9a0b6edbdab815cce40](https://github.com/Lacee5210/OAgin/commit/75c4fbec6f4698e77001a9a0b6edbdab815cce40). The PR gate passed the complete Python regression suite, Android JVM tests/Java-Kotlin compile and shell-script syntax checks.
@@ -1100,3 +1114,19 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The new touch-source repair branch correctly scopes both `ls-files` and `hash-object` to the nested pinned iortcw repository with `git -C "$repository"`. One remaining static assertion omitted that repository selector; corrected the expected command so the regression test checks the actual invocation rather than a shortened spelling.
 
 - The bootstrap passed the stale `cl_touch.c` recovery stage in code review, but upstream patch 0007's final `IN_Init()` hunk depends on the Android text-input wrapper provided by the OAgin replacement for 0005. The pinned source loop previously reached 0007 before the final full preparer ran. Added a narrow `--apply-gamepad-input-only` mode and invoke it immediately before 0007; the normal full source preparation still runs after the complete upstream patch loop. A regression test asserts this ordering so the 0007 menu/navigation patch sees its expected context.
+
+
+## 2026-12-23 — Quake 4 Android working-directory bridge compile correction
+
+- PR #46 run [#1429](https://github.com/Lacee5210/OAgin/actions/runs/51410939803) passed the full Python regression suite, isolated touch-controls JVM tests and shared touch-controls Android library build. App compilation then failed because the public Android `android.system.Os` class does not provide `chdir(String)`; the Java compiler reported `cannot find symbol: method chdir(String)`.
+- The earlier `Os.chdir` implementation was an incorrect API assumption and must not be used. The Android process working-directory requirement is still supported by the pinned openQ4 Android host contract, so removing the working-directory change would leave the native startup fix incomplete.
+- Reuse the already packaged APK-owned `liboagin_core_host.so`: export a narrowly scoped `Quake4Activity.nativeChdir()` JNI entrypoint from its existing C++ source, call POSIX `chdir()`, and return errno to Java. The Activity explicitly loads the existing library and fails closed if loading or the directory change fails.
+- Add a targeted Python source regression for the Java load/call, JNI export and POSIX call. Update the Quake 4 validation/runtime docs and release notes to correct the previous `Os.chdir` description.
+- No new .so, engine/Core inventory update, Quake 4 native rebuild or unrelated engine build is intended. Run #1429 is not a successful APK build; rerun the complete CI pipeline after this correction. Device launch/menu/gameplay acceptance remains pending.
+
+
+## 2026-12-23 — Quake 4 JNI bridge receives an explicit CMake CI gate
+
+- The app JVM test task does not guarantee that `app/src/main/cpp/oagin_core_host_jni.cpp` is compiled. Added an explicit `:app:externalNativeBuildDebug` step to the PR regression workflow before app JVM tests.
+- This verifies the new `Quake4Activity.nativeChdir()` JNI export in the existing APK-owned `liboagin_core_host.so`. It compiles only the shared application host library, not any game engine or downloadable Engine Core.
+- Added a regression assertion that the workflow retains this native-host compile step. All Quake 4 and other engine artifact run IDs remain unchanged.

@@ -1,6 +1,7 @@
 package com.oagin.quake4;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 
@@ -8,6 +9,7 @@ import com.oagin.quake4.sdl.SDLActivity;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 /** OAgin's isolated SDL3 host; native Quake 4 input also supplies the first-party touch HUD. */
 public final class Quake4Activity extends SDLActivity {
@@ -16,16 +18,42 @@ public final class Quake4Activity extends SDLActivity {
         return new String[]{"OQ4Cxx", "SDL3", "quake4"};
     }
 
+    @Override public void loadLibraries() {
+        long loadStartedAt = SystemClock.elapsedRealtime();
+        String[] libraries = getLibraries();
+        Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_START",
+                "libraries=" + Arrays.toString(libraries)
+                        + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
+        try {
+            super.loadLibraries();
+            Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_OK",
+                    "libraries=" + Arrays.toString(libraries)
+                            + " elapsedMs=" + (SystemClock.elapsedRealtime() - loadStartedAt));
+        } catch (RuntimeException | Error failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_NATIVE_LIBRARY_LOAD_FAILED",
+                    "libraries=" + Arrays.toString(libraries), failure);
+            throw failure;
+        }
+    }
+
     /** No saved touch preference exists yet; let the engine apply its native defaults. */
     public float[] getTouchSetup() { return null; }
     public String getTouchLayout() { return null; }
     public String getInterfaceSetup() { return null; }
 
     @Override protected String[] getArguments() {
-        if (getIntent() == null) return new String[0];
+        if (getIntent() == null) {
+            Quake4ProcessDiagnostics.warn("QUAKE4_ARGUMENTS_MISSING", "Activity intent is null");
+            return new String[0];
+        }
         String dataPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_DATA_DIRECTORY);
         String userPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_USER_DIRECTORY);
         boolean multiplayer = getIntent().getBooleanExtra(Quake4RuntimeSpec.EXTRA_MULTIPLAYER, false);
+        long preparationStartedAt = SystemClock.elapsedRealtime();
+        Quake4ProcessDiagnostics.info("QUAKE4_ARGUMENT_PREPARATION_START",
+                "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                        + " hasDataPath=" + (dataPath != null)
+                        + " hasUserPath=" + (userPath != null));
         try {
             File data = requirePrivateDirectory(dataPath, "game-incoming");
             File user = requirePrivateDirectory(userPath, "user-data");
@@ -37,12 +65,28 @@ public final class Quake4Activity extends SDLActivity {
             File logs = new File(user, "logs");
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
-            // The redistributable overlay is read from the installed Quake 4 Core; no APK asset copy remains.
+
+            // The openQ4 runtime overlay is in the installed Core, not in fs_basepath.
+            // openQ4 resolves this content through its standard fs_cdpath search root.
+            // The pinned Android engine resolves its default retail path from Posix_Cwd().
+            // Match that native host contract: cwd and fs_basepath both point to the folder
+            // that contains q4base/, never to q4base/ itself.
+            setWorkingDirectory(data);
+            // The pinned Android Sys_DefaultCDPath() reads OPENQ4_CONTENT_ROOT. This is
+            // the installed Core assets root containing baseoq4/, not the retail path.
+            long coreVerificationStartedAt = SystemClock.elapsedRealtime();
+            Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_START",
+                    "coreRoot=files/oagin/engine-cores/quake4");
             File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+            Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_OK",
+                    "elapsedMs=" + (SystemClock.elapsedRealtime() - coreVerificationStartedAt)
+                            + " contentRoot=" + contentRoot.getAbsolutePath());
+            String nativeLibraryDirectory = getApplicationInfo().nativeLibraryDir;
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
-            setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir);
+            setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);
             setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());
-            return new String[]{
+
+            String[] arguments = new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
                     "+set", "fs_savepath", user.getAbsolutePath(),
                     "+set", "fs_cachepath", cache.getAbsolutePath(),
@@ -56,8 +100,56 @@ public final class Quake4Activity extends SDLActivity {
                     "+set", "logFile", "2",
                     "+set", "logFileName", "logs/openq4.log"
             };
-        } catch (IOException failure) {
+            Quake4ProcessDiagnostics.info("QUAKE4_ARGUMENTS_READY",
+                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                            + " processWorkingDirectory=" + data.getAbsolutePath()
+                            + " fs_basepath=" + data.getAbsolutePath()
+                            + " fs_cdpathEnv=" + contentRoot.getAbsolutePath()
+                            + " fs_savepath=" + user.getAbsolutePath()
+                            + " fs_cachepath=" + cache.getAbsolutePath()
+                            + " nativeLibraryDir=" + nativeLibraryDirectory
+                            + " stagedQ4base=" + q4base.isDirectory()
+                            + " commandArgumentCount=" + arguments.length
+                            + " preparationElapsedMs=" + (SystemClock.elapsedRealtime() - preparationStartedAt));
+            return arguments;
+        } catch (IOException | RuntimeException failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_ARGUMENT_PREPARATION_FAILED",
+                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                            + " elapsedMs=" + (SystemClock.elapsedRealtime() - preparationStartedAt), failure);
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
+        }
+    }
+
+    /** SDL invokes this on its dedicated thread after the Surface becomes ready. */
+    @Override protected void main() {
+        Quake4ProcessDiagnostics.info("QUAKE4_SDL_MAIN_ENTER", "thread=" + Thread.currentThread().getName());
+        try {
+            super.main();
+            Quake4ProcessDiagnostics.info("QUAKE4_SDL_MAIN_RETURNED",
+                    "nativeRunMainReturned=true; inspect the engine log for its exit reason");
+        } catch (RuntimeException | Error failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_SDL_MAIN_FAILED",
+                    "thread=" + Thread.currentThread().getName(), failure);
+            throw failure;
+        }
+    }
+
+    private static native int nativeChdir(String path);
+
+    private static void setWorkingDirectory(File directory) throws IOException {
+        String path = directory.getAbsolutePath();
+        try {
+            // android.system.Os has no public chdir() API. Reuse the APK-owned JNI host,
+            // already built and packaged by the app module, to call libc chdir() in this process.
+            System.loadLibrary("oagin_core_host");
+            int errorNumber = nativeChdir(path);
+            if (errorNumber != 0) {
+                throw new IOException("Could not set Quake 4 process working directory: "
+                        + path + " (errno=" + errorNumber + ")");
+            }
+            Quake4ProcessDiagnostics.info("QUAKE4_WORKING_DIRECTORY_SET", "path=" + path);
+        } catch (UnsatisfiedLinkError failure) {
+            throw new IOException("Could not load the OAgin native working-directory helper.", failure);
         }
     }
 
@@ -87,7 +179,24 @@ public final class Quake4Activity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle state) {
+        Quake4ProcessDiagnostics.initialize(this);
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_BEGIN",
+                "device=" + android.os.Build.MANUFACTURER + "/" + android.os.Build.MODEL
+                        + " sdk=" + android.os.Build.VERSION.SDK_INT
+                        + " process=" + android.os.Process.myPid()
+                        + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 512 | 1024);
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_RETURNED", "sdlActivitySetupReturned=true");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_RESUMED", "surfaceLifecycleAwaiting=true");
+    }
+
+    @Override protected void onPause() {
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_PAUSING", "finishing=" + isFinishing());
+        super.onPause();
     }
 }

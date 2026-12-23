@@ -145,3 +145,23 @@ The parser previously imposed a fixed 1 MiB maximum on `DT_NEEDED` offsets witho
 The Quake 4 native bundle remains unchanged. It already passed the independent seven-library ARM64/ELF/SONAME/dependency/16 KB native checks in build [#49219816681](https://github.com/Lacee5210/OAgin/actions/runs/49219816681); the published archive is a packaging-only replacement using those native outputs. The fix is in the OAgin APK installer, version 0.5.89 / versionCode 97. No Quake 4 or other native engine is rebuilt. Target-device acceptance still requires installing the 0.5.89 APK, retrying the Quake 4 Core from CORES and confirming it becomes installed/active.
 
 See [the focused validation record](VALIDATION_QUAKE4_CORE_INSTALL.md).
+
+
+## Quake 4 launch investigation — Android working-directory contract (2026-12-23)
+
+The HONOR CRT-NX1 log shows that all 32 staged retail PK4 archives were reused from the launch cache and that OAgin handed the request to the isolated Quake 4 Activity. It did not confirm that native openQ4 startup completed.
+
+The source-level review used the exact pinned openQ4 v0.15.0 commit `0fc858e6e7ea771859c122249a255a402f9c6363`. Its Android `Sys_DefaultBasePath()` implementation resolves through `Posix_Cwd()`, and its host contract says the Android Activity must change the process working directory to the directory containing `q4base/` before native main. OAgin supplied `+set fs_basepath` but did not explicitly set that process working directory.
+
+The earlier hypothesis that OAgin omitted `fs_cdpath` was withdrawn after inspecting the pinned source: Android `Sys_DefaultCDPath()` already reads `OPENQ4_CONTENT_ROOT`, which OAgin sets to the verified installed Core assets root. The filesystem locks `fs_cdpath` to that function during initialization; a second `+set fs_cdpath` would be overwritten and is not part of the final change.
+
+OAgin changes the isolated process working directory to the validated `game-incoming/` root before SDL invokes `SDL_main`, with the same canonical directory retained as `fs_basepath`. Android's public `android.system.Os` wrapper does not expose `chdir(String)`; the Java Activity therefore loads the already packaged APK-owned `liboagin_core_host.so` and calls its narrow `nativeChdir()` JNI bridge. That bridge invokes POSIX `chdir()`, returns the captured errno, and causes launch preparation to fail closed on error. This reuses the existing app JNI library and adds no new .so or Engine Core inventory entry. The Core's `baseoq4/` overlay remains exposed through `OPENQ4_CONTENT_ROOT`; saves and generated caches remain in their separate private paths.
+
+The isolated `:quake4` process now records native-library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. On return to the launcher, Android's process-exit history is inspected; available native tombstone traces and recent `openq4.log` lines are saved/appended to `OAgin/Logs/oagin.log`.
+
+This is an APK-owned Java host change only. It reuses the already published and verified Quake 4 ARM64 Core and does not rebuild Quake 4 or any other native engine. The device acceptance record is in [VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](VALIDATION_QUAKE4_LAUNCH_2026-12-23.md). The root cause is not considered device-confirmed until the new APK reaches the Quake 4 menu and a single-player map on the target phone.
+
+
+### Android Java API correction — 2026-12-23
+
+The first CI compile of the host working-directory change caught that `android.system.Os` has no public `chdir(String)` method. Do not use or reintroduce `Os.chdir`. The supported implementation for this APK is the existing app-owned JNI library: `Quake4Activity.nativeChdir()` is exported by `app/src/main/cpp/oagin_core_host_jni.cpp` inside `liboagin_core_host.so` and calls POSIX `chdir()`. This helper is part of the ordinary app JNI build and is not a Quake 4 Core library. The source regression checks both the Java call and native export.

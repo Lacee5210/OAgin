@@ -3,6 +3,8 @@
 #include <android/log.h>
 #include <time.h>
 #include <dlfcn.h>
+#include <cerrno>
+#include <unistd.h>
 #include <oagin/core_plugin_api_v1.h>
 
 #include <atomic>
@@ -348,6 +350,21 @@ Java_com_oagin_app_cores_CorePluginNativeBridge_nativeDestroy(
     instance->plugin->api->destroy(instance->opaque);
     std::lock_guard<std::mutex> lock(g_mutex);
     g_instances.erase(instance_handle);
+}
+
+// Small APK-owned POSIX bridge used by the legacy Quake 4 SDL Activity.
+// Keep this in the existing Core Host library so no extra shared object or Engine Core
+// inventory entry is needed. The working-directory change is process-local.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_oagin_quake4_Quake4Activity_nativeChdir(
+        JNIEnv* env, jclass, jstring path_value) {
+    if (path_value == nullptr) return EINVAL;
+    const char* path = env->GetStringUTFChars(path_value, nullptr);
+    if (path == nullptr) return ENOMEM;
+    const int result = ::chdir(path);
+    const int error_number = result == 0 ? 0 : errno;
+    env->ReleaseStringUTFChars(path_value, path);
+    return error_number;
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
