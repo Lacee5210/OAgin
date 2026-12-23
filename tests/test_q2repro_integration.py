@@ -214,9 +214,21 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             original = (
                 "package com.oagin.q2repro.sdl;\\n"
                 "class SDLActivity {\\n"
+                "  protected static int mLastCursorID;\\n"
                 "  void attach() { mLayout.addView(mSurface); }\\n"
+                "  static MotionListener getMotionListener() { return null; }\\n"
                 "  static boolean setRelativeMouseEnabled(boolean enabled) {\\n"
                 "    return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);\\n"
+                "  }\\n"
+                "  public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {\\n"
+                "    ++mLastCursorID; return mLastCursorID;\\n"
+                "  }\\n"
+                "  public static void destroyCustomCursor(int cursorID) { }\\n"
+                "  public static boolean setCustomCursor(int cursorID) {\\n"
+                "    return true;\\n"
+                "  }\\n"
+                "  public static boolean setSystemCursor(int cursorID) {\\n"
+                "    return true;\\n"
                 "  }\\n"
                 "}\\n"
             )
@@ -227,7 +239,9 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             patcher.patch(vendored / "SDLActivity.java")
             prepare.verify_java_bridge_sources(upstream, vendored)
             patched = (vendored / "SDLActivity.java").read_text(encoding="utf-8")
-            self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", patched)
+            self.assertIn("OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)", patched)
+            self.assertIn("setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", patched)
+            self.assertIn("setCursorVisibleForActiveView(true)", patched)
             self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", patched)
 
     def test_vendored_sdl3_java_bridge_must_match_pinned_source(self):
