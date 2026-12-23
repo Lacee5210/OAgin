@@ -267,7 +267,8 @@ void *WIN_GL_GetProcAddress( const char *proc )
     p = root / "shared/sdl/sdl_input.cpp"
     replace_once(p, """\tif( !Cvar_VariableIntegerValue("r_fullscreen") )
 \t\tSDL_ShowCursor( 1 );
-""", """\tif( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+""", """\t// OAGIN_ANDROID_MENU_CURSOR_VISIBLE
+\tif( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
 \t\tSDL_ShowCursor( 1 );
 """, "OAGIN_ANDROID_MENU_CURSOR_VISIBLE")
     replace_once(p, """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
@@ -275,6 +276,7 @@ void *WIN_GL_GetProcAddress( const char *proc )
 
 \t\tIN_GobbleMotionEvents( );
 """, """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
+\t\t// OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN
 \t\tSDL_ShowCursor( 0 );
 \t\tSDL_SetWindowGrab( SDL_window, SDL_TRUE );
 
