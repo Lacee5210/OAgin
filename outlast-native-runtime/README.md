@@ -47,6 +47,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   adding null edges, validates signed import/export indices, and commits the
   appended edge set only after every candidate reference passes bounds checks.
   Opaque StructProperty/ArrayProperty values and native tails remain excluded.
+- A catalog resolver that joins those labelled property edges to the registered
+  package catalog, resolving local export targets and cross-package imports to
+  concrete package/export indices while preserving explicit missing, ambiguous,
+  cyclic or unsupported import statuses.
 - A package catalog that builds snapshots from read-only UPK metadata and resolves
   external import outer/name paths across registered packages. Source-side outer
   chains may alternate between imports and local exports when they terminate at

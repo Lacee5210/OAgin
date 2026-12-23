@@ -42,6 +42,16 @@ struct ImportResolution {
     std::vector<ObjectPathSegment> object_path;
 };
 
+struct TaggedPropertyReferenceResolution {
+    std::uint32_t source_export_index{};
+    std::string property_name;
+    std::int32_t property_array_index{};
+    PackageObjectKind target_kind{PackageObjectKind::Null};
+    ImportResolutionStatus status{ImportResolutionStatus::InvalidOuterChain};
+    std::string target_package_id;
+    std::int32_t target_export_index{-1};
+};
+
 // Reads only package metadata/tables and builds the package-local graph.
 // Export serial payloads are not read by this factory.
 PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path);
@@ -56,6 +66,13 @@ public:
     // target export only when the complete outer/name path is unique.
     std::vector<ImportResolution> resolve_imports(
         const std::string& source_package_id) const;
+
+    // Resolves direct decoded ObjectProperty edges against local exports and
+    // the registered cross-package import catalog. Unresolved imports retain
+    // their explicit ImportResolutionStatus rather than being guessed.
+    std::vector<TaggedPropertyReferenceResolution> resolve_tagged_property_references(
+        const std::string& source_package_id,
+        const PackageObjectGraph& graph) const;
 
     std::size_t size() const noexcept { return packages_.size(); }
 

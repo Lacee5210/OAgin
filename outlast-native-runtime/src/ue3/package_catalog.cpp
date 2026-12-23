@@ -347,4 +347,68 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
     return resolutions;
 }
 
+
+std::vector<TaggedPropertyReferenceResolution>
+PackageCatalog::resolve_tagged_property_references(
+    const std::string& source_package_id,
+    const PackageObjectGraph& graph) const {
+    const auto* source = find_package(source_package_id);
+    if (source == nullptr) {
+        throw PackageError("Source package is not registered in the package catalog.");
+    }
+    if (graph.import_node_count != source->imports.size() ||
+        graph.export_node_count != source->exports.size()) {
+        throw PackageError("Object graph dimensions do not match the source package tables.");
+    }
+
+    // Resolve the source package's import table once; many serialized
+    // ObjectProperty references can point to the same imported object.
+    const auto import_resolutions = resolve_imports(source_package_id);
+    std::vector<TaggedPropertyReferenceResolution> result;
+
+    for (const auto& edge : graph.edges) {
+        if (edge.relation != PackageObjectRelation::TaggedPropertyReference) {
+            continue;
+        }
+        if (edge.source.kind != PackageObjectKind::Export ||
+            edge.source.index >= source->exports.size()) {
+            throw PackageError("Tagged ObjectProperty edge has an invalid source export.");
+        }
+        if (edge.target.kind == PackageObjectKind::Null) {
+            throw PackageError("Null ObjectProperty references must not be stored as graph edges.");
+        }
+        if (edge.property_array_index < 0) {
+            throw PackageError("Tagged ObjectProperty edge has a negative array index.");
+        }
+
+        TaggedPropertyReferenceResolution resolution;
+        resolution.source_export_index = edge.source.index;
+        resolution.property_name = edge.property_name;
+        resolution.property_array_index = edge.property_array_index;
+        resolution.target_kind = edge.target.kind;
+
+        if (edge.target.kind == PackageObjectKind::Export) {
+            if (edge.target.index >= source->exports.size()) {
+                throw PackageError("Tagged ObjectProperty edge points past the source export table.");
+            }
+            resolution.status = ImportResolutionStatus::ResolvedExport;
+            resolution.target_package_id = source->package_id;
+            resolution.target_export_index =
+                static_cast<std::int32_t>(edge.target.index);
+        } else if (edge.target.kind == PackageObjectKind::Import) {
+            if (edge.target.index >= import_resolutions.size()) {
+                throw PackageError("Tagged ObjectProperty edge points past the source import table.");
+            }
+            const auto& imported = import_resolutions[edge.target.index];
+            resolution.status = imported.status;
+            resolution.target_package_id = imported.target_package_id;
+            resolution.target_export_index = imported.target_export_index;
+        } else {
+            throw PackageError("Tagged ObjectProperty edge has an unknown target kind.");
+        }
+        result.push_back(std::move(resolution));
+    }
+    return result;
+}
+
 }  // namespace outlast::ue3

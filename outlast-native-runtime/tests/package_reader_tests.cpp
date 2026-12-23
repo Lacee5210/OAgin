@@ -1069,6 +1069,159 @@ outlast::ue3::PackageSnapshot make_catalog_package(
     return package;
 }
 
+void test_catalog_resolves_tagged_property_references_to_package_exports() {
+    outlast::ue3::ExportEntry target_container;
+    target_container.index = 0u;
+    target_container.object_name = "Controller";
+    target_container.package_index = 0;
+
+    outlast::ue3::ExportEntry target_object;
+    target_object.index = 1u;
+    target_object.object_name = "NestedObject";
+    target_object.package_index = 1;
+
+    auto core = make_catalog_package(
+        "Core", 0u, {}, {target_container, target_object});
+
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry controller;
+    controller.index = 1u;
+    controller.object_name = "Controller";
+    controller.package_index = -1;
+
+    outlast::ue3::ImportEntry nested_object;
+    nested_object.index = 2u;
+    nested_object.object_name = "NestedObject";
+    nested_object.package_index = -2;
+
+    outlast::ue3::ImportEntry missing_root;
+    missing_root.index = 3u;
+    missing_root.object_name = "MissingPackage";
+    missing_root.package_index = 0;
+
+    outlast::ue3::ImportEntry missing_object;
+    missing_object.index = 4u;
+    missing_object.object_name = "Ghost";
+    missing_object.package_index = -4;
+
+    outlast::ue3::ExportEntry local_object;
+    local_object.index = 0u;
+    local_object.object_name = "Pawn";
+    local_object.package_index = 0;
+
+    auto game = make_catalog_package(
+        "Game", 5u,
+        {root, controller, nested_object, missing_root, missing_object},
+        {local_object});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(game));
+
+    outlast::ue3::PackageObjectGraph graph;
+    graph.import_node_count = 5u;
+    graph.export_node_count = 1u;
+
+    graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedPropertyReference,
+        {outlast::ue3::PackageObjectKind::Import, 2u},
+        "ActiveObject",
+        1
+    });
+    graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedPropertyReference,
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        "Self",
+        0
+    });
+    graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedPropertyReference,
+        {outlast::ue3::PackageObjectKind::Import, 4u},
+        "MissingReference",
+        0
+    });
+    // Non-property table edges are not returned by the property resolver.
+    graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::ExportClass,
+        {outlast::ue3::PackageObjectKind::Import, 0u},
+        {},
+        0
+    });
+
+    const auto resolved =
+        catalog.resolve_tagged_property_references("Game", graph);
+    require(resolved.size() == 3u,
+            "tagged-property resolver included a non-property edge or lost a property edge");
+
+    require(resolved[0].source_export_index == 0u &&
+            resolved[0].property_name == "ActiveObject" &&
+            resolved[0].property_array_index == 1 &&
+            resolved[0].target_kind == outlast::ue3::PackageObjectKind::Import &&
+            resolved[0].status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+            resolved[0].target_package_id == "Core" &&
+            resolved[0].target_export_index == 1,
+            "nested cross-package ObjectProperty reference did not resolve to its concrete export");
+
+    require(resolved[1].property_name == "Self" &&
+            resolved[1].target_kind == outlast::ue3::PackageObjectKind::Export &&
+            resolved[1].status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+            resolved[1].target_package_id == "Game" &&
+            resolved[1].target_export_index == 0,
+            "local ObjectProperty reference did not resolve inside its source package");
+
+    require(resolved[2].property_name == "MissingReference" &&
+            resolved[2].status == outlast::ue3::ImportResolutionStatus::MissingPackage &&
+            resolved[2].target_package_id == "MissingPackage" &&
+            resolved[2].target_export_index == -1,
+            "unresolved external ObjectProperty target lost its explicit missing-package status");
+}
+
+void test_catalog_rejects_malformed_tagged_property_graph_edges() {
+    auto source = make_catalog_package("Source", 1u, {}, {});
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(source));
+
+    outlast::ue3::PackageObjectGraph wrong_dimensions;
+    wrong_dimensions.import_node_count = 0u;
+    wrong_dimensions.export_node_count = 1u;
+    bool dimensions_rejected = false;
+    try {
+        (void)catalog.resolve_tagged_property_references("Source", wrong_dimensions);
+    } catch (const outlast::ue3::PackageError&) {
+        dimensions_rejected = true;
+    }
+    require(dimensions_rejected,
+            "catalog accepted an object graph with mismatched package dimensions");
+
+    outlast::ue3::PackageObjectGraph invalid_edge;
+    invalid_edge.import_node_count = 0u;
+    invalid_edge.export_node_count = 0u;
+    invalid_edge.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedPropertyReference,
+        {outlast::ue3::PackageObjectKind::Import, 0u},
+        "InvalidSource",
+        0
+    });
+
+    bool source_rejected = false;
+    try {
+        (void)catalog.resolve_tagged_property_references("Source", invalid_edge);
+    } catch (const outlast::ue3::PackageError&) {
+        source_rejected = true;
+    }
+    require(source_rejected,
+            "catalog accepted a tagged property edge with an invalid source export");
+}
+
 void test_cross_package_import_resolution_by_outer_path() {
     outlast::ue3::ExportEntry object_a;
     object_a.index = 0u;
@@ -1521,6 +1674,8 @@ int main() {
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_tagged_property_object_references_extend_the_package_graph();
+        test_catalog_resolves_tagged_property_references_to_package_exports();
+        test_catalog_rejects_malformed_tagged_property_graph_edges();
         test_cross_package_import_resolution_by_outer_path();
         test_cross_package_import_resolution_follows_local_export_outers();
         test_cross_package_import_resolution_rejects_mixed_outer_cycles();
