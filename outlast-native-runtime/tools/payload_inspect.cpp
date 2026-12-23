@@ -21,7 +21,22 @@ struct FailureSample {
     std::string message;
 };
 
+struct PropertySample {
+    std::uint32_t export_index{};
+    std::string class_name;
+    std::string property_name;
+    std::string property_type;
+    std::string struct_name;
+    std::string enum_name;
+    std::uint64_t tag_offset{};
+    std::uint32_t tag_header_size{};
+    std::uint64_t value_offset{};
+    std::int32_t data_size{};
+    std::int32_t array_index{};
+};
+
 constexpr std::size_t kMaxFailureSamples = 256u;
+constexpr std::size_t kMaxPropertySamples = 4096u;
 
 std::string json_escape(const std::string& value) {
     std::string result;
@@ -99,12 +114,16 @@ int main(int argc, char** argv) {
         std::uint64_t decoded_property_value_count = 0u;
         std::uint64_t opaque_property_value_count = 0u;
         std::uint64_t post_none_native_tail_bytes = 0u;
+        std::uint64_t property_offset_validated_count = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
+        Counts class_property_type_counts;
         Counts failure_class_message_counts;
         Counts failure_message_counts;
         std::vector<FailureSample> failure_samples;
+        std::vector<PropertySample> property_samples;
         failure_samples.reserve(kMaxFailureSamples);
+        property_samples.reserve(kMaxPropertySamples);
 
         for (const auto& item : exports) {
             if (item.serial_size == 0) {
@@ -125,9 +144,38 @@ int main(int argc, char** argv) {
                 if (block.properties.empty()) ++empty_property_block_count;
                 else ++non_empty_property_block_count;
 
+                const auto serial_end = block.serial_offset + block.serial_size;
                 for (const auto& property : block.properties) {
+                    if (property.tag_offset < block.serial_offset ||
+                        property.value_offset < property.tag_offset ||
+                        property.value_offset != property.tag_offset + property.tag_header_size ||
+                        property.value_offset > serial_end ||
+                        property.data_size < 0 ||
+                        static_cast<std::uint64_t>(property.data_size) >
+                            serial_end - property.value_offset) {
+                        throw outlast::ue3::PackageError(
+                            "Tagged-property source offsets exceed their export serial range.");
+                    }
+
                     ++property_count;
+                    ++property_offset_validated_count;
                     ++property_type_counts[property.type];
+                    ++class_property_type_counts[class_name + " :: " + property.type];
+                    if (property_samples.size() < kMaxPropertySamples) {
+                        property_samples.push_back(PropertySample{
+                            item.index,
+                            class_name,
+                            property.name,
+                            property.type,
+                            property.struct_name,
+                            property.enum_name,
+                            property.tag_offset,
+                            property.tag_header_size,
+                            property.value_offset,
+                            property.data_size,
+                            property.array_index
+                        });
+                    }
                     if (std::holds_alternative<std::monostate>(property.decoded_value))
                         ++opaque_property_value_count;
                     else
@@ -154,7 +202,8 @@ int main(int argc, char** argv) {
         if (exports_without_serial_data + serial_export_count != exports.size() ||
             parsed_property_block_count + failed_property_block_count != serial_export_count ||
             non_empty_property_block_count + empty_property_block_count != parsed_property_block_count ||
-            decoded_property_value_count + opaque_property_value_count != property_count) {
+            decoded_property_value_count + opaque_property_value_count != property_count ||
+            property_offset_validated_count != property_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
         }
@@ -174,13 +223,36 @@ int main(int argc, char** argv) {
                   << "  \"decodedPropertyValueCount\": " << decoded_property_value_count << ",\n"
                   << "  \"opaquePropertyValueCount\": " << opaque_property_value_count << ",\n"
                   << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n"
+                  << "  \"propertyOffsetValidatedCount\": " << property_offset_validated_count << ",\n"
+                  << "  \"propertySampleLimit\": " << kMaxPropertySamples << ",\n"
+                  << "  \"propertySamplesOmitted\": " << (property_count - property_samples.size()) << ",\n"
                   << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"
                   << "  \"failureSamplesOmitted\": "
                   << (failed_property_block_count - failure_samples.size()) << ",\n";
         print_count_map("serialExportClassCounts", serial_export_class_counts, true);
         print_count_map("propertyTypeCounts", property_type_counts, true);
+        print_count_map("classPropertyTypeCounts", class_property_type_counts, true);
         print_count_map("failureClassMessageCounts", failure_class_message_counts, true);
         print_count_map("failureMessageCounts", failure_message_counts, true);
+        std::cout << "  \"propertySamples\": [";
+        for (std::size_t index = 0u; index < property_samples.size(); ++index) {
+            const auto& sample = property_samples[index];
+            std::cout << (index == 0u ? "\\n" : ",\\n")
+                      << "    {\\"exportIndex\\": " << sample.export_index
+                      << ", \\"className\\": \\"" << json_escape(sample.class_name)
+                      << "\\", \\"propertyName\\": \\"" << json_escape(sample.property_name)
+                      << "\\", \\"propertyType\\": \\"" << json_escape(sample.property_type)
+                      << "\\", \\"structName\\": \\"" << json_escape(sample.struct_name)
+                      << "\\", \\"enumName\\": \\"" << json_escape(sample.enum_name)
+                      << "\\", \\"tagOffset\\": " << sample.tag_offset
+                      << ", \\"tagHeaderSize\\": " << sample.tag_header_size
+                      << ", \\"valueOffset\\": " << sample.value_offset
+                      << ", \\"dataSize\\": " << sample.data_size
+                      << ", \\"arrayIndex\\": " << sample.array_index
+                      << "}";
+        }
+        if (!property_samples.empty()) std::cout << "\\n  ";
+        std::cout << "],\\n";
         std::cout << "  \"failureSamples\": [";
         for (std::size_t index = 0u; index < failure_samples.size(); ++index) {
             const auto& sample = failure_samples[index];
