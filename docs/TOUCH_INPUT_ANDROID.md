@@ -86,6 +86,33 @@ Engine Core. The tests validate Android-side button ownership and event
 sequences; actual native-engine response and physical-device firing still
 require an on-device retest after the next APK is packaged.
 
+## 2026-12-23 — Same-pointer FIRE/AIM drag and surface calibration
+
+The previous HUD assigned each down-event one exclusive role. A finger that
+started on FIRE or AIM became `ROLE_BUTTON`; the move dispatcher forwarded
+relative motion only for `ROLE_LOOK`. The held mouse button therefore stayed
+pressed, but dragging that same finger produced no camera input. The shared
+motion router now accepts relative movement from either a free LOOK pointer
+or a held mouse-action button pointer. It forwards the full current mouse
+button mask together with each relative delta, so firing/aiming and camera
+movement can occur from one finger. Keyboard-only JUMP/CROUCH/RELOAD buttons
+remain non-camera controls.
+
+Cursor placement previously relied on the overlay and renderer having
+identical local coordinates. The overlay now resolves the visible SDL
+`SurfaceView` in its view tree and maps absolute cursor positions and relative
+deltas through both views' screen origins, scale and actual surface-buffer
+dimensions. If an engine does not expose a `SurfaceView`, the shared helper
+retains the established local-coordinate fallback. Pure-Java tests cover
+offset surfaces, scaled coordinates, larger native buffers and clamping.
+
+This is confined to the shared Java touch-controls library and Android theme
+resources. No native engine source or independently published Engine Core
+changes, so the APK packaging workflow must reuse the existing verified
+engine artifacts rather than start any native engine rebuild. Physical-device
+verification remains necessary for final camera sensitivity and cursor
+precision on each engine.
+
 ## Touch and click routing
 
 - In gameplay/HUD mode, the left touch zone drives movement and the look zone sends relative deltas. A quick tap on the look surface no longer creates an accidental primary mouse click.
