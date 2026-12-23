@@ -58,7 +58,8 @@ class Quake4IntegrationTests(unittest.TestCase):
 
         self.assertIn("assets.srcDirs = []", runtime_gradle)
         self.assertIn("jniLibs.srcDirs = ['src/main/jniLibs']", runtime_gradle)
-        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
+        self.assertIn("File appFilesDirectory = getFilesDir();", host)
+        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(appFilesDirectory)", host)
         self.assertNotIn("Quake4PackageStorage.extract(getAssets()", host)
         self.assertIn('"oagin/engine-cores/" + ENGINE_ID', storage)
         self.assertIn("openq4-package-manifest.txt", storage)
@@ -201,7 +202,8 @@ class Quake4IntegrationTests(unittest.TestCase):
     def test_quake4_core_overlay_uses_the_pinned_android_fs_cdpath_environment_contract(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         self.assertIn('setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());', host)
-        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
+        self.assertIn("File appFilesDirectory = getFilesDir();", host)
+        self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(appFilesDirectory)", host)
         self.assertNotIn('"fs_cdpath", contentRoot.getAbsolutePath()', host)
         docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
         self.assertIn("OPENQ4_CONTENT_ROOT", docs)
