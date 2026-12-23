@@ -210,3 +210,30 @@ This confirms the tool builds; it does **not** yet confirm property framing agai
 ### Follow-up compile correction — failure sample class scope
 
 The first extended payload-inspector CI run, [51334455136](https://github.com/Lacee5210/OAgin/actions/runs/51334455136), caught a compile-time error before any game data was opened: the indexed failure-sample path referenced `class_name` without retaining the class-name value outside the per-export parse `try/catch`. The scanner now resolves that name once before parsing and reuses the same value for both the class histogram and the private failure sample/error histogram. This change only fixes the local scope and does not alter parsing behavior. The host tests and isolated ARM64 build must pass again before the private payload scan is considered ready.
+
+
+## 2026-12-23 — indexed payload-failure diagnostics compile verified
+
+The follow-up build after the missing `class_name` scope correction passed in
+isolated OAgin workflow
+[51334792942](https://github.com/Lacee5210/OAgin/actions/runs/51334792942):
+
+- Host CMake compilation succeeded, including `outlast_payload_inspect`.
+- CTest passed 2/2 tests.
+- The script contract check passed.
+- The dedicated Android `arm64-v8a` static UE3 build passed with NDK
+  27.3.13750724.
+- The public checkout scan found no commercial game data.
+
+The preceding failed compile (run
+[51334455136](https://github.com/Lacee5210/OAgin/actions/runs/51334455136))
+was isolated to an undeclared local class-name variable in the failure-report
+path. The corrected scanner resolves that class name once before parsing and
+reuses it for the class histogram and indexed private failure samples. No
+private game package was opened by the failed run.
+
+The scanner source is now ready for the separate private Reverse workflow.
+Actual tagged-property parsing success/failure on real Outlast serial payloads
+must still be measured by that private scan. The successful Android output is
+still a static parser/runtime foundation, not a Core archive or playable
+engine.
