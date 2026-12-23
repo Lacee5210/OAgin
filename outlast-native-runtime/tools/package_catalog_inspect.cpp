@@ -268,14 +268,14 @@ int main(int argc, char** argv) {
                       << total_statuses[status];
         }
         std::cout << "\n  }";
-        if (scan_property_references) {
+        if (enable_property_reference_scan) {
             std::cout << ",\n"
                       << "  \"totalObjectPropertyReferenceCount\": "
-                      << total_property_reference_count << ",\\n"
+                      << total_property_reference_count << ",\n"
                       << "  \"totalNonNullObjectPropertyEdgeCount\": "
-                      << total_non_null_property_edges << ",\\n"
+                      << total_non_null_property_edges << ",\n"
                       << "  \"totalNullObjectPropertyReferenceCount\": "
-                      << total_null_property_references << ",\\n"
+                      << total_null_property_references << ",\n"
                       << "  \"totalPropertyReferenceResolutionCounts\": {";
             for (std::size_t status = 0u;
                  status < total_property_reference_statuses.size(); ++status) {
@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
                           << "    \"" << kStatusNames[status] << "\": "
                           << total_property_reference_statuses[status];
             }
-            std::cout << "\\n  }";
+            std::cout << "\n  }";
         }
         std::cout << "\n}\n";
         return 0;
