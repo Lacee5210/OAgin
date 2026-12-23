@@ -97,7 +97,7 @@ public final class Quake4Activity extends SDLActivity {
                             + " stagedQ4base=" + q4base.isDirectory()
                             + " commandArgumentCount=" + arguments.length);
             return arguments;
-        } catch (IOException | ErrnoException | RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
             Quake4ProcessDiagnostics.error("QUAKE4_ARGUMENT_PREPARATION_FAILED",
                     "mode=" + (multiplayer ? "multiplayer" : "singleplayer"), failure);
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
