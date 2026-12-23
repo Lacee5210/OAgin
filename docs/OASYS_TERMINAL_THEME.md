@@ -38,3 +38,14 @@ The `tests/test_oagin_terminal_theme.py` regression suite checks the palette, ty
 ## Minimal application header
 
 The main application header contains only **OAgin** and the current version label. Architecture labels, terminal/protocol identifiers and the secondary game-library tagline are not displayed above the main content. The launch-preparation overlay uses the same simple OAgin wordmark.
+
+## Dialogs and selectors
+
+All app-owned Android alert dialogs use the shared `OaginAlertDialogTheme`
+rather than the platform's bright default Material button row. Dialog surfaces
+use the same near-black panel and copper outline as the main UI. Positive
+actions use amber fill with dark text; negative and neutral actions use a dark
+surface with cyan text. Dialog titles, messages and button labels retain the
+monospaced OASYS type system. The application theme applies this to details,
+runtime information, confirmation, profile and error dialogs without changing
+their existing actions.
