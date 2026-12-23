@@ -225,7 +225,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
                 "  }\\n"
                 "    public static void destroyCustomCursor(int cursorID) { }\\n"
                 "    public static boolean setCustomCursor(int cursorID) {\\n"
-                "    return true;\\n"
+                "        return true;\\n"
                 "  }\\n"
                 "    public static boolean setSystemCursor(int cursorID) {\\n"
                 "    return true;\\n"
