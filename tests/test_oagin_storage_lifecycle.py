@@ -43,12 +43,12 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         marker = MATRIX.read_text(encoding="utf-8")
         selected = next((line.split("=", 1)[1] for line in marker.splitlines()
                          if line.startswith("engine=")), "")
-        # The touch-input release performs an OpenJK-only native build first,
-        # then returns the marker to package-only mode after that Core succeeds.
+        # The shared touch-input update uses package-only mode and reuses the
+        # already verified Engine Cores; it must not select a native engine build.
         self.assertIn(selected, ("openjk", "package"))
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 102", gradle)
-        self.assertIn("versionName '0.5.94'", gradle)
+        self.assertIn("versionCode 103", gradle)
+        self.assertIn("versionName '0.5.95'", gradle)
 
 
 if __name__ == "__main__":
