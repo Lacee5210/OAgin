@@ -74,7 +74,6 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         source = self.read(
             "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
         )
-
         transition = source.split(
             "private void sendMouseButtonTransition", 1
         )[1].split("private void setPointerMouse", 1)[0]
@@ -85,38 +84,37 @@ class TouchControlsIntegrationTests(unittest.TestCase):
             "sink.mouse(buttonState, action, eventX, eventY, relative);",
             transition,
         )
+        self.assertIn("mouseButtons.setPointerButton(pointerId, mask, down", source)
+        self.assertIn("mouseButtons.releaseAll(", source)
+        self.assertNotIn("mouseOwners", source)
+        self.assertNotIn("mouseButtonState", source)
 
-        button_edges = source.split(
-            "private void setPointerMouse", 1
-        )[1].split("private int computeMouseState", 1)[0]
-        self.assertIn(
-            "sendMouseButtonTransition(currentState, MotionEvent.ACTION_UP, x, y);",
-            button_edges,
+        tracker = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/MouseButtonTracker.java"
         )
-        self.assertIn(
-            "sendMouseButtonTransition(currentState, MotionEvent.ACTION_DOWN, x, y);",
-            button_edges,
-        )
+        self.assertIn("newlyReleased", tracker)
+        self.assertIn("newlyPressed", tracker)
+        self.assertIn("pointerOwners", tracker)
 
-        release_all = source.split("public void releaseAll()", 1)[1]
-        self.assertIn(
-            "sendMouseButtonTransition(remainingButtons, MotionEvent.ACTION_UP, 0f, 0f);",
-            release_all,
+        tracker_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/MouseButtonTrackerTest.java"
         )
+        self.assertIn("fireTapEmitsDownThenUp", tracker_tests)
+        self.assertIn("fireAndAimStayIndependentAcrossPointers", tracker_tests)
+        self.assertIn("releaseAllReleasesEveryHeldButton", tracker_tests)
+
         # The independent look pointer continues to send relative deltas while
-        # the FIRE/AIM mouse-button bitmask is held.
+        # FIRE/AIM are held, and menu clicks retain absolute surface coordinates.
         self.assertIn(
-            "sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,",
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,",
             source,
         )
         self.assertIn("dy * config.sensitivity, true);", source)
-
-        # Menu taps deliberately retain absolute coordinates and must not regress.
         click_at = source.split("private void clickAt", 1)[1].split(
             "public void releaseAll", 1
         )[0]
         self.assertIn(
-            "sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);",
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);",
             click_at,
         )
 
