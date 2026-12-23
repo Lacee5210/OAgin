@@ -1,3 +1,16 @@
+## 2026-12-23 — Quake 4 openQ4 launch-path correction (candidate 0.5.97)
+
+- The supplied HONOR CRT-NX1 `oagin.log` confirms cached staging of 32 Quake 4 PK4 archives (2,818,946,572 bytes) and successful Android Activity hand-off, but records native startup as unconfirmed.
+- The host supplied the retail path through `fs_basepath` and the Core overlay through `OPENQ4_CONTENT_ROOT`, but omitted the standard openQ4 `fs_cdpath` cvar. The runtime Core's `baseoq4/` assets therefore had no explicit engine search-root binding.
+- Quake4Activity now sets `fs_cdpath` to the canonical content root of the installed, verified Quake 4 Core. `fs_basepath` still points to the parent of the user-provided `q4base/`, and `fs_savepath` remains private to the game profile.
+- Added logging in the isolated `:quake4` process for native library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. The launcher now captures Android process-exit details, available tombstone traces and recent `openq4.log` lines.
+- This is Java host/package-only work. Reuse the existing Quake 4 Core Release and every other immutable Core artifact. **Do not run the Quake 4 native builder or any other engine builder.**
+- Candidate version: OAgin 0.5.97 / versionCode 105. Regression and package-only CI plus target-phone launch retest are pending. Device acceptance must confirm the Quake 4 menu and a single-player map before the engine is marked playable.
+
+See [docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md).
+
+---
+
 ## 2026-12-23 — OAgin 0.5.94 published as Latest; OpenJK-only Core and package-only APK verified
 
 - Merged PR [#43](https://github.com/Lacee5210/OAgin/pull/43) at commit [75c4fbec6f4698e77001a9a0b6edbdab815cce40](https://github.com/Lacee5210/OAgin/commit/75c4fbec6f4698e77001a9a0b6edbdab815cce40). The PR gate passed the complete Python regression suite, Android JVM tests/Java-Kotlin compile and shell-script syntax checks.
