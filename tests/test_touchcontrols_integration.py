@@ -61,10 +61,12 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("if (!gameplayMode) return;", source)
         self.assertIn("role = ROLE_LOOK;", source)
         self.assertIn(
-            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);",
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,",
             source,
         )
-        self.assertIn("state.role == ROLE_LOOK && !gameplayMode && config.tapToClickMenus", source)
+        self.assertIn("mapped[0], mapped[1], false);", source)
+        self.assertIn("state.role == ROLE_LOOK", source)
+        self.assertIn("!gameplayMode && config.tapToClickMenus", source)
         self.assertIn("sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);", source)
         self.assertIn("if (gameplayMode || (mouseButtons.getButtonState() & 1) != 0) return;", source)
         self.assertIn("clickAt(x, y);", source)
