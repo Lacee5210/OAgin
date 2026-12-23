@@ -97,7 +97,7 @@ s = s.replace(old_surface, new_surface)
 old_mode = """if(OPENTOUCH_SDL_EXTRA) { // I handle relative mouse mode
             return true;"""
 new_mode = """if(OPENTOUCH_SDL_EXTRA) { // I handle relative mouse mode
-            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);
+            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);
             return true;"""
 if s.count(old_mode) != 1:
     raise SystemExit("ERROR: unexpected SDL2_OpenTouch relative-mouse callback; refusing a partial patch")
@@ -105,6 +105,9 @@ s = s.replace(old_mode, new_mode)
 p.write_text(s, encoding="utf-8")
 print("PASS: GZDoom SDL surface fills the screen and its relative-mouse mode drives OAgin HUD visibility.")
 PYSDLHUD
+# OpenTouch has a custom relative-mouse callback, so patch only SDL cursor visibility here.
+python3 "$ROOT/tools/patch_sdl_android_activity.py" --cursor-only \
+  --activity "$RUNTIME/java/org/libsdl/app2012/SDLActivity.java"
 # The SDL Java side must load the engine-specific SONAME, not a shared libSDL2.so.
 python3 - "$RUNTIME/java" <<'PYSDLNAME'
 from pathlib import Path
