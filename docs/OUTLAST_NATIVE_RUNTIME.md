@@ -170,7 +170,7 @@ screen alone does not count as a game launch.
 ## Not yet implemented
 
 - The real Core.upk and AdminBlock_Persistent.upk imports were loaded into one catalog and all 86 records were accounted for by resolution status. This is not a full catalog of every Outlast package and does not claim that every external import resolves.
-- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads; `outlast_payload_inspect` is being added for that next validation. Class-specific property-value decoding is not implemented.
+- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads. The `outlast_payload_inspect` host tool is implemented and its private-workflow integration is the next validation step. Class-specific property-value decoding is not implemented.
 - UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.
@@ -188,3 +188,19 @@ until the engine can at minimum open the private Outlast packages, build a
 consistent object graph and render/execute a representative playable level with
 audio, input, save and lifecycle support. Parser success or an Android static
 library build is not sufficient.
+
+
+
+## 2026-12-23 — export-serial payload inspection tool
+
+Added the host-only `outlast_payload_inspect` executable to the Outlast-native CMake project. It reads the validated package tables, iterates every export with serial data, and attempts the existing bounded tagged-property parser independently for each export. A failure on one export is counted and recorded rather than aborting the rest of the scan. The report accounts for serial exports, parsed/empty/non-empty property blocks, parser failures, total properties, typed versus opaque values, and post-None native-tail bytes. It also contains class/property-type and parser-error histograms for private diagnosis.
+
+The full JSON report contains game-derived class identifiers and parser diagnostics. It must therefore be redirected to the private Reverse runner cache; only aggregate counters may appear in an Actions summary. The tool does not write game-derived data into the source checkout.
+
+Isolated OAgin workflow [run 51334011630](https://github.com/Lacee5210/OAgin/actions/runs/51334011630) passed on 2026-12-23:
+- host CMake build succeeded, including the new inspector;
+- CTest passed 2/2 tests (the existing parser suite and inspector usage contract);
+- the independent Android `arm64-v8a` static UE3 library build passed with NDK 27.3.13750724;
+- the source checkout scan confirmed no commercial game data was added.
+
+This confirms the tool builds; it does **not** yet confirm property framing against the actual game. The Reverse private validation workflow still needs to invoke the scanner for Core.upk and AdminBlock_Persistent.upk and retain both detailed JSON reports outside the checkout. The result of that real-payload scan will determine the next decoder changes.
