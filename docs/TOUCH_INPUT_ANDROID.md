@@ -72,8 +72,10 @@ This is a Java-only fix in the shared `oagin-touchcontrols` library. It does
 not change native engine source or any Engine Core binary, so no individual
 engine Core needs to be rebuilt. The isolated `:oagin-touchcontrols:assembleRelease`
 build plus touch-routing regression suite are the source/build acceptance
-checks. A new APK and physical-device retest are still required to confirm
-camera stability while firing, aiming and moving on each affected game.
+checks. Existing ioquake3/OpenJK tests also assert that the shared button
+transitions pass through the new helper; menu-tap absolute click assertions
+remain unchanged. A new APK and physical-device retest are still required to
+confirm camera stability while firing, aiming and moving on each affected game.
 
 ## Touch and click routing
 
