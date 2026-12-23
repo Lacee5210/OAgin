@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package-table parsers plus Android ARM64 static foundation build verified; real private package validation is still queued; not launchable
+**Status:** UE3 868/3 and 860/2 package parsers, real private C++ validation of Core.upk/AdminBlock_Persistent.upk, and the isolated Android ARM64 static foundation build are verified; real tagged-property payload scanning is the next milestone; not launchable
 
 ## Purpose and separation
 
@@ -37,6 +37,7 @@ The current C++ library implements:
 13. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; bytes after the terminator remain an opaque native tail.
 14. Host-side synthetic package tests cover malformed references, multi-block LZO, signed package graph edges, nested cross-package imports, missing/ambiguous/cyclic import paths, tagged-property framing on both dialects and a metadata-only Core.upk fixture.
 15. Host-only `outlast_catalog_inspect` loads multiple package snapshots and emits aggregate package/import counts and resolution-status totals; full per-import paths remain in private runner output.
+16. Host-only `outlast_payload_inspect` attempts bounded tagged-property framing for every export with serial data. It reports private aggregate success/failure counters, property-type and class histograms, decoded versus opaque value totals, and native-tail byte counts. Full class/error histograms are written only to the private runner cache; one unsupported export does not abort the rest of the package scan.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -52,16 +53,13 @@ The supplied Core.upk metadata used to create the regression fixture is:
 | Compressed payload bytes | 59,074 |
 | Name / import / export entries | 821 / 18 / 1,530 |
 
-A second owner-supplied package, `AdminBlock_Persistent.upk`, has also been
-header-inspected privately. It uses UE3 860/licensee 2 and LZO1X (flag 2), with
-one compressed chunk containing five blocks. Its summary reports 442 names,
-68 imports, 499 exports, `ImportOffset=13814`, `ExportOffset=15718`,
-`DependsOffset=49674` and `HeaderSize=51670`. The table arithmetic is
-consistent: 68 fixed 28-byte imports end exactly at ExportOffset. The
-1,996-byte DependsMap region matches 499 32-bit count fields if all per-export
-dependency lists are empty; that remains a header-derived hypothesis until the
-public C++ reader confirms the actual references and trailing-byte count. The
-five real LZO blocks and tables have not yet been decoded.
+A second owner-supplied package, `AdminBlock_Persistent.upk`, was also
+validated by the public C++ reader in private workflow #27. It uses UE3
+860/licensee 2 and LZO1X (flag 2); all five real LZO blocks (553,526
+uncompressed bytes), 442 names, 68 imports, 499 exports and 499 DependsMap
+entries were decoded. The 1,996-byte DependsMap region was confirmed to contain
+499 count fields, with zero dependency references and zero trailing header
+bytes. Its package-local object-reference graph also passed validation.
 
 The header/table metadata fixture reproduces these structural values but uses
 placeholder compressed bytes. It proves summary/chunk-map recognition only, not
@@ -89,12 +87,16 @@ for all 86 import entries by resolution status and keeps the detailed object
 paths and complete JSON report in the private runner cache. Only aggregate
 status counts are written to the Actions summary.
 
-At the latest status check on 2026-12-22, the newest private validation
-run was still pending, and GitHub had not assigned it a runner job. Therefore
-the actual Core.upk and AdminBlock_Persistent.upk LZO blocks, FName/import/export/
-DependsMap records and cross-package import links have **not** yet been
-confirmed by the public C++ reader. The metadata-only fixture and synthetic
-tests are not substitutes for this gate.
+The real-package gate completed successfully in private workflow
+[run #27](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51175706721)
+on 2026-12-22. The public C++ reader decoded both real package streams and
+verified all seven LZO blocks: two in Core.upk and five in
+AdminBlock_Persistent.upk. It parsed the measured FName/import/export/
+DependsMap tables and built both package-local object-reference graphs.
+Core.upk's graph contains 3,071 edges. The shared two-package catalog
+accounted for all 86 import records by explicit resolution status; this does
+not claim that every reference resolved to a concrete export. The complete
+reports and detailed object paths remain private on the Reverse runner.
 
 For Core.upk the expected metadata is version 868/licensee 3, compression flag
 2, one chunk with two blocks, 219,916 uncompressed bytes, 821 names, 18 imports,
@@ -144,13 +146,14 @@ invoke the Android Gradle project or produce an APK.
 The first actual Outlast launch is a separate acceptance milestone, not a
 consequence of successfully parsing Core.upk. Its dependency order is:
 
-1. Pass real private LZO/table validation for Core.upk and
-   AdminBlock_Persistent.upk, including full-block decode and package-local graph.
-2. Pass the real two-package catalog import receipt and investigate any
-   unsupported/ambiguous outer paths using private metadata and Ghidra.
-3. Validate tagged-property framing against private export serial payloads
-   from both package dialects; then add class-specific property-value decoding
-   and UObject/class metadata with private fixtures.
+1. **Completed:** pass real private LZO/table validation for Core.upk and
+   AdminBlock_Persistent.upk, including full-block decode and package-local graphs.
+2. **Completed with explicit statuses:** load both real packages in the shared
+   catalog and account for all 86 import records. The full game package set and
+   every external reference are not yet resolved.
+3. **Next:** run `outlast_payload_inspect` against both real packages to
+   measure tagged-property framing outcomes. Then add verified class-specific
+   property decoding and UObject/class metadata with private fixtures.
 4. Resolve cross-package imports and load the first cooked map's world/level
    and essential objects, including names, references, transforms and asset links.
 5. Implement a minimal visible renderer and input path sufficient to enter a
@@ -166,8 +169,8 @@ screen alone does not count as a game launch.
 
 ## Not yet implemented
 
-- Actual Outlast package imports have not yet been checked against the package catalog; standard import roots and nested import paths are covered only by synthetic fixtures. Both import-to-local-export outer paths and export-to-import outer paths remain explicitly unsupported. The private 86-import catalog receipt is still queued.
-- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads; class-specific property-value decoding is not implemented.
+- The real Core.upk and AdminBlock_Persistent.upk imports were loaded into one catalog and all 86 records were accounted for by resolution status. This is not a full catalog of every Outlast package and does not claim that every external import resolves.
+- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads; `outlast_payload_inspect` is being added for that next validation. Class-specific property-value decoding is not implemented.
 - UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.

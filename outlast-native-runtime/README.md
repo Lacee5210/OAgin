@@ -53,9 +53,13 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   of every compressed block and reports verified block/byte totals without
   printing game payloads or asset names.
 - outlast_catalog_inspect, a host-only multi-package tool that builds a shared
-  read-only package catalog and reports only aggregate package/import counts
-  and cross-package resolution statuses. Its full JSON output is designed to
-  remain in the private runner cache; it does not print object paths or values.
+  read-only package catalog and reports package/import counts and cross-package
+  resolution statuses. Its full JSON output remains in the private runner cache.
+- outlast_payload_inspect, a host-only export-serial scanner that attempts
+  bounded tagged-property framing and records parse outcomes, class/property
+  histograms, typed-versus-opaque values and post-None native tails. Its full
+  report is intended for the private runner cache; it does not print object
+  names or serialized property values.
 
 ## Real package validation status
 
@@ -82,23 +86,25 @@ trailing bytes. It then loads both snapshots into one package catalog and
 accounts for all 86 import entries by resolution status. Detailed import paths
 and the complete catalog JSON remain in the private runner cache.
 
-At the latest status check on 2026-12-22, the newest private validation run
-was still pending and GitHub had not assigned it a runner job. Therefore
-neither real package's LZO stream/tables nor their actual cross-package imports
-have been validated by the public C++ implementation. Detailed output and all
-game data remain private.
+Private workflow [#27](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51175706721)
+completed on 2026-12-22. The public C++ reader decoded all seven real LZO blocks
+across Core.upk and AdminBlock_Persistent.upk, validated both packages' name,
+import, export and DependsMap tables, and built both package-local object graphs.
+The shared catalog accounted for all 86 imports across the two packages by
+explicit resolution status; this is not a claim that every import resolves to
+a concrete export. Detailed reports and all game data remain private.
 
 ## Important limits
 
-- The parser has not yet been confirmed against the real private Core.upk payload
-  or a second independent Outlast package.
-- Package-catalog resolution is implemented for standard import-root and
-  nested import paths, but it has not yet been validated against actual Outlast
-  package imports; positive export-outer imports are reported as unsupported.
-  The real two-package catalog job is pending runner assignment.
-- Tagged-property framing is implemented for synthetic 868/3 and 860/2 fixtures,
-  but actual private export serial payloads have not yet been validated and
-  class-specific property values are not interpreted.
+- The parser has been validated against the real private Core.upk and
+  AdminBlock_Persistent.upk streams, including all seven LZO blocks and both
+  package-local object graphs.
+- The two-package catalog accounts for 86 real import records by resolution
+  status. It is not yet a full catalog of all Outlast packages and does not
+  claim that all external imports resolve.
+- Tagged-property framing is implemented and primitive types have synthetic
+  coverage for both dialects. Actual private export serial payload scanning is
+  the next validation gate; class-specific property values remain opaque.
 - UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
@@ -108,12 +114,12 @@ game data remain private.
 
 ## First-game-launch path
 
-1. Pass real private Core.upk and AdminBlock_Persistent.upk LZO, table and
-   package-local graph validation.
-2. Load a package set and validate cross-package imports against the actual
-   Outlast package collection.
-3. Validate tagged-property framing on real private export serial payloads,
-   then add class-specific property decoding and UObject/class metadata.
+1. **Completed:** pass real private Core.upk and AdminBlock_Persistent.upk LZO,
+   table and package-local graph validation.
+2. **Completed for the first two packages:** account for all 86 import records
+   in a shared catalog; the full Outlast package set remains to be cataloged.
+3. **Next:** run `outlast_payload_inspect` against the real export serial data,
+   then add verified class-specific property decoding and UObject/class metadata.
 4. Load a representative cooked map and its essential world/level objects.
 5. Render a visible interactive scene with input, then implement the specific
    assets and Outlast gameplay systems needed for a real first launch.

@@ -93,6 +93,15 @@ jobs:
             test "$status" -eq 2
           fi
 
+          test -x "$HOST_BUILD/outlast_payload_inspect"
+          if "$HOST_BUILD/outlast_payload_inspect" >/dev/null 2>&1; then
+            echo "Payload inspector unexpectedly succeeded without a package path." >&2
+            exit 2
+          else
+            status="$?"
+            test "$status" -eq 2
+          fi
+
       - name: Verify the isolated Outlast-native build script syntax
         shell: bash
         run: |

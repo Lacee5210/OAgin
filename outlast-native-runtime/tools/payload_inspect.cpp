@@ -1,0 +1,162 @@
+#include "outlast/ue3/package_reader.hpp"
+#include "outlast/ue3/object_graph.hpp"
+
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <string>
+#include <variant>
+
+namespace {
+
+using Counts = std::map<std::string, std::uint64_t>;
+
+std::string json_escape(const std::string& value) {
+    std::string result;
+    result.reserve(value.size() + 8u);
+    for (const unsigned char character : value) {
+        switch (character) {
+            case '"': result += "\\\""; break;
+            case '\\': result += "\\\\"; break;
+            case '\n': result += "\\n"; break;
+            case '\r': result += "\\r"; break;
+            case '\t': result += "\\t"; break;
+            default:
+                if (character < 0x20u) result += '?';
+                else result.push_back(static_cast<char>(character));
+                break;
+        }
+    }
+    return result;
+}
+
+void print_count_map(const char* key, const Counts& counts, bool comma) {
+    std::cout << "  \"" << key << "\": {";
+    bool first = true;
+    for (const auto& entry : counts) {
+        std::cout << (first ? "\n" : ",\n")
+                  << "    \"" << json_escape(entry.first) << "\": "
+                  << entry.second;
+        first = false;
+    }
+    if (!first) std::cout << "\n  ";
+    std::cout << "}" << (comma ? ",\n" : "\n");
+}
+
+std::string class_name_for(
+    const outlast::ue3::ExportEntry& item,
+    const outlast::ue3::PackageSummary& summary,
+    const std::vector<outlast::ue3::ImportEntry>& imports,
+    const std::vector<outlast::ue3::ExportEntry>& exports) {
+    const auto reference = outlast::ue3::resolve_package_index(
+        item.class_index, summary.import_count, summary.export_count);
+    if (reference.kind == outlast::ue3::PackageObjectKind::Null) return "<none>";
+    if (reference.kind == outlast::ue3::PackageObjectKind::Import)
+        return imports.at(reference.index).object_name;
+    return exports.at(reference.index).object_name;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "usage: outlast_payload_inspect <package.upk>\n";
+        return 2;
+    }
+
+    try {
+        const std::filesystem::path package_path(argv[1]);
+        const outlast::ue3::PackageReader reader(package_path);
+        const auto& summary = reader.summary();
+        const auto names = reader.read_name_table();
+        const auto imports = reader.read_import_table(names);
+        const auto exports = reader.read_export_table(names);
+        const auto dependencies = reader.read_dependency_table();
+
+        // Validate package indices before using class references to label payloads.
+        (void)outlast::ue3::build_package_object_graph(
+            summary, imports, exports, dependencies);
+
+        std::uint64_t exports_without_serial_data = 0u;
+        std::uint64_t serial_export_count = 0u;
+        std::uint64_t parsed_property_block_count = 0u;
+        std::uint64_t non_empty_property_block_count = 0u;
+        std::uint64_t empty_property_block_count = 0u;
+        std::uint64_t failed_property_block_count = 0u;
+        std::uint64_t property_count = 0u;
+        std::uint64_t decoded_property_value_count = 0u;
+        std::uint64_t opaque_property_value_count = 0u;
+        std::uint64_t post_none_native_tail_bytes = 0u;
+        Counts serial_export_class_counts;
+        Counts property_type_counts;
+        Counts failure_message_counts;
+
+        for (const auto& item : exports) {
+            if (item.serial_size == 0) {
+                ++exports_without_serial_data;
+                continue;
+            }
+            if (item.serial_size < 0)
+                throw outlast::ue3::PackageError("Export table contains a negative serial-data size.");
+
+            ++serial_export_count;
+            ++serial_export_class_counts[class_name_for(item, summary, imports, exports)];
+
+            try {
+                const auto block = reader.read_tagged_properties(item, names);
+                ++parsed_property_block_count;
+                post_none_native_tail_bytes += block.trailing_native_bytes.size();
+                if (block.properties.empty()) ++empty_property_block_count;
+                else ++non_empty_property_block_count;
+
+                for (const auto& property : block.properties) {
+                    ++property_count;
+                    ++property_type_counts[property.type];
+                    if (std::holds_alternative<std::monostate>(property.decoded_value))
+                        ++opaque_property_value_count;
+                    else
+                        ++decoded_property_value_count;
+                }
+            } catch (const std::exception& error) {
+                // One unsupported/native export must not hide valid streams elsewhere.
+                // Full parser-error details remain only in the private runner report.
+                ++failed_property_block_count;
+                ++failure_message_counts[error.what()];
+            }
+        }
+
+        if (exports_without_serial_data + serial_export_count != exports.size() ||
+            parsed_property_block_count + failed_property_block_count != serial_export_count ||
+            non_empty_property_block_count + empty_property_block_count != parsed_property_block_count ||
+            decoded_property_value_count + opaque_property_value_count != property_count) {
+            throw outlast::ue3::PackageError(
+                "Payload inspection counters failed their accounting invariants.");
+        }
+
+        std::cout << "{\n"
+                  << "  \"packageFile\": \"" << json_escape(package_path.filename().string()) << "\",\n"
+                  << "  \"fileVersion\": " << summary.file_version << ",\n"
+                  << "  \"licenseeVersion\": " << summary.licensee_version << ",\n"
+                  << "  \"exportCount\": " << exports.size() << ",\n"
+                  << "  \"exportsWithoutSerialData\": " << exports_without_serial_data << ",\n"
+                  << "  \"serialExportCount\": " << serial_export_count << ",\n"
+                  << "  \"parsedPropertyBlockCount\": " << parsed_property_block_count << ",\n"
+                  << "  \"nonEmptyPropertyBlockCount\": " << non_empty_property_block_count << ",\n"
+                  << "  \"emptyPropertyBlockCount\": " << empty_property_block_count << ",\n"
+                  << "  \"failedPropertyBlockCount\": " << failed_property_block_count << ",\n"
+                  << "  \"propertyCount\": " << property_count << ",\n"
+                  << "  \"decodedPropertyValueCount\": " << decoded_property_value_count << ",\n"
+                  << "  \"opaquePropertyValueCount\": " << opaque_property_value_count << ",\n"
+                  << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n";
+        print_count_map("serialExportClassCounts", serial_export_class_counts, true);
+        print_count_map("propertyTypeCounts", property_type_counts, true);
+        print_count_map("failureMessageCounts", failure_message_counts, false);
+        std::cout << "}\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Outlast payload inspection failed: " << error.what() << '\n';
+        return 1;
+    }
+}
