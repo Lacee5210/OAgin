@@ -497,6 +497,22 @@ public class OaginTouchControlsView extends View {
         }
     }
 
+    /**
+     * Dispatch a synthetic mouse-button edge without moving the gameplay cursor.
+     *
+     * Touch coordinates on the FIRE/AIM controls belong to the HUD, not to the
+     * game's mouse surface. Sending them as absolute positions while SDL is in
+     * relative gameplay mode can warp the captured pointer to the button and
+     * cause an unintended camera turn when firing. Relative button edges carry
+     * a zero motion delta; menu clicks continue to use absolute coordinates.
+     */
+    private void sendMouseButtonTransition(int buttonState, int action, float x, float y) {
+        boolean relative = gameplayMode;
+        float eventX = relative ? 0f : x;
+        float eventY = relative ? 0f : y;
+        sink.mouse(buttonState, action, eventX, eventY, relative);
+    }
+
     private void setPointerMouse(int pointerId, int mask, boolean down, float x, float y) {
         int before = mouseButtonState;
         for (int bit = 1; bit <= 8; bit <<= 1) {
@@ -524,13 +540,13 @@ public class OaginTouchControlsView extends View {
             for (int bit = 1; bit <= 8; bit <<= 1) {
                 if ((newlyReleased & bit) != 0) {
                     currentState &= ~bit;
-                    sink.mouse(currentState, MotionEvent.ACTION_UP, x, y, false);
+                    sendMouseButtonTransition(currentState, MotionEvent.ACTION_UP, x, y);
                 }
             }
             for (int bit = 1; bit <= 8; bit <<= 1) {
                 if ((newlyPressed & bit) != 0) {
                     currentState |= bit;
-                    sink.mouse(currentState, MotionEvent.ACTION_DOWN, x, y, false);
+                    sendMouseButtonTransition(currentState, MotionEvent.ACTION_DOWN, x, y);
                 }
             }
         }
@@ -564,7 +580,7 @@ public class OaginTouchControlsView extends View {
             for (int bit = 1; bit <= 8; bit <<= 1) {
                 if ((remainingButtons & bit) != 0) {
                     remainingButtons &= ~bit;
-                    sink.mouse(remainingButtons, MotionEvent.ACTION_UP, 0f, 0f, false);
+                    sendMouseButtonTransition(remainingButtons, MotionEvent.ACTION_UP, 0f, 0f);
                 }
             }
             mouseButtonState = 0;
