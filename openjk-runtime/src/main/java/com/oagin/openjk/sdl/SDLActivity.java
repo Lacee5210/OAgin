@@ -222,6 +222,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     protected static SDLClipboardHandler mClipboardHandler;
     protected static Hashtable<Integer, PointerIcon> mCursors;
     protected static int mLastCursorID;
+    private static final java.util.Set<Integer> OAGIN_HIDDEN_CURSOR_IDS = new java.util.HashSet<>();
     protected static SDLGenericMotionListener_API12 mMotionListener;
     protected static HIDDeviceManager mHIDDeviceManager;
 
@@ -1131,7 +1132,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
         if (changed) {
-            com.oagin.touchcontrols.OaginTouchControlsView.setGameplayModeForActiveView(enabled);
+            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);
         }
         return changed;
     }
@@ -1694,6 +1695,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {
         Bitmap bitmap = Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888);
         ++mLastCursorID;
+        if (width == 1 && height == 1 && colors != null && colors.length > 0 && colors[0] == 0) {
+            OAGIN_HIDDEN_CURSOR_IDS.add(mLastCursorID);
+        } else {
+            OAGIN_HIDDEN_CURSOR_IDS.remove(mLastCursorID);
+        }
 
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
@@ -1711,6 +1717,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
      * This method is called by SDL using JNI.
      */
     public static void destroyCustomCursor(int cursorID) {
+        OAGIN_HIDDEN_CURSOR_IDS.remove(cursorID);
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
                 mCursors.remove(cursorID);
@@ -1734,6 +1741,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         } else {
             return false;
         }
+        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
         return true;
     }
 
@@ -1787,6 +1795,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                 return false;
             }
         }
+        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(true);
         return true;
     }
 
