@@ -28,6 +28,7 @@ on:
       - 'tests/**'
       - 'oagin-touchcontrols/src/**'
       - 'app/src/**'
+      - 'quake4-runtime/src/**'
       - 'core-host-sdk/**'
       - 'docs/CORE_HOST_API_V1.md'
       - 'docs/ENGINE_CORES.md'
@@ -652,6 +653,7 @@ jobs:
           bash ./gradlew --no-daemon --no-build-cache --max-workers=2 -POAGIN_USE_VERIFIED_OPENJK_JNILIBS=true \
             -x :openjk-runtime:bootstrapOpenJkAndroidDependencies \
             :app:testDebugUnitTest \
+            :quake4-runtime:testDebugUnitTest \
             :rtcw-runtime:testDebugUnitTest \
             :app:assembleDebug
 

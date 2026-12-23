@@ -8,6 +8,7 @@ on:
       - "oagin-touchcontrols/**"
       - "docs/TOUCH_INPUT_ANDROID.md"
       - "app/src/**"
+      - "quake4-runtime/src/**"
       - "ioquake3-runtime/src/**"
       - "app/build.gradle"
       - "openjk-runtime/src/**"
@@ -20,6 +21,7 @@ on:
       - "oagin-touchcontrols/**"
       - "docs/TOUCH_INPUT_ANDROID.md"
       - "app/src/**"
+      - "quake4-runtime/src/**"
       - "app/build.gradle"
       - "ioquake3-runtime/src/**"
       - "openjk-runtime/src/**"
@@ -198,7 +200,7 @@ jobs:
           export ANDROID_HOME="$SDK_ROOT"
           # Compile the APK-owned Core Host JNI bridge used by Quake 4; this is not an engine/Core build.
           bash ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
-          bash ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+          bash ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :quake4-runtime:testDebugUnitTest
 
       - name: Check OAgin shell script syntax
         shell: bash

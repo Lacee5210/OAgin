@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -145,6 +146,26 @@ final class Quake4PackageStorage {
         return result;
     }
 
+    /**
+     * Canonicalize the trusted Context.getFilesDir() base.
+     *
+     * Android may expose app-private storage through a system-managed per-user
+     * parent alias. Comparing the complete API path with getCanonicalFile()
+     * incorrectly reports the ordinary "files" directory as a symbolic link.
+     * Reject a link at the final app-owned filesDir entry, canonicalize the
+     * trusted root once, then apply checkNoLink() to every Core descendant.
+     */
+    static File canonicalPrivateRoot(File filesDir) throws IOException {
+        if (filesDir == null || Files.isSymbolicLink(filesDir.toPath())) {
+            throw new IOException("OAgin private files directory is unavailable or is a symbolic link.");
+        }
+        File canonical = filesDir.getCanonicalFile();
+        if (!canonical.isDirectory() || !canonical.canRead()) {
+            throw new IOException("OAgin private files directory is unavailable.");
+        }
+        return canonical;
+    }
+
     private static File checkNoLink(File path) throws IOException {
         File absolute = path.getAbsoluteFile();
         File canonical = path.getCanonicalFile();
@@ -201,7 +222,7 @@ final class Quake4PackageStorage {
         if (filesDir == null || !filesDir.isDirectory()) {
             throw new IOException("OAgin private files directory is unavailable.");
         }
-        File privateRoot = checkNoLink(filesDir);
+        File privateRoot = canonicalPrivateRoot(filesDir);
         File coreRoot = resolveInside(privateRoot, "oagin/engine-cores/" + ENGINE_ID, false);
         File activeFile = new File(coreRoot, "active-core.json");
         JSONObject active = readJson(activeFile, 64 * 1024, "active Core pointer");

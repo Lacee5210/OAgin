@@ -107,3 +107,22 @@ Run #1429 is a failed compile and is not a successful APK build. The corrected J
 ## CI follow-up: explicitly compile the APK-owned JNI host
 
 The app JVM task `:app:testDebugUnitTest` verifies Java/Kotlin compilation but does not guarantee that the app module's CMake target is built. Because the Quake 4 working-directory bridge is exported by the existing `liboagin_core_host.so`, the PR regression workflow now runs `:app:externalNativeBuildDebug` explicitly before the app JVM tests. This compiles the changed JNI source in the normal app-owned NDK/CMake target and catches missing JNI declarations, native headers or symbol compile errors before merge. It builds only the shared APK host library; no game engine builder or Engine Core artifact is selected.
+
+
+## Device log follow-up — actual 0.5.97 failure and filesDir alias fix
+
+The new HONOR CRT-NX1 log from 2026-12-23, 22:41, provides a complete Java-side failure point:
+
+- `QUAKE4_NATIVE_LIBRARY_LOAD_OK` loaded `OQ4Cxx`, `SDL3` and `quake4` in 39 ms.
+- `QUAKE4_WORKING_DIRECTORY_SET` succeeded for the private `game-incoming` directory.
+- `QUAKE4_CORE_CONTENT_VERIFY_START` was emitted.
+- 33 ms later, `QUAKE4_ARGUMENT_PREPARATION_FAILED` reported `java.io.IOException: Quake 4 Core path contains a symbolic link: files`.
+- The stack points to `Quake4PackageStorage.checkNoLink(filesDir)` at the initial private-root validation in `verifyInstalledCoreContent`. It occurs before the runtime manifest, package revision or any `baseoq4` overlay file is opened. `QUAKE4_PROCESS_EXIT_CAPTURED` classified the isolated process as `JAVA_CRASH`; it was not a native crash.
+
+This is an Android path-alias false positive, not evidence that the installed Quake 4 Core contains a symlink or has corrupted files. `Context.getFilesDir()` is a trusted platform-supplied path. Android may resolve a system-managed parent alias during `getCanonicalFile()`; equality of the complete textual absolute and canonical paths is therefore too strict for this trusted root.
+
+The fix separates the trust boundary: the final `filesDir` entry itself is rejected if `Files.isSymbolicLink(filesDir.toPath())` is true, then the trusted path is canonicalized once. Only after that do we resolve OAgin/Core descendants, retaining the old canonical-path equality and payload-containment checks on every child. Unit tests cover an Android-like parent alias that must be accepted, a final files-dir symlink that must be rejected, and an invalid non-directory root.
+
+The Activity additionally records both original and canonical files-directory paths in `QUAKE4_PRIVATE_FILES_ROOT`. The two Android CI workflows now execute `:quake4-runtime:testDebugUnitTest` so this storage regression cannot regress silently.
+
+The 0.5.97 package was successfully assembled and published as the latest release, but its physical Quake 4 launch failed at this storage gate. Version 0.5.98 / versionCode 106 contains the correction. Reuse the seven-library Quake 4 Core from run #49219816681; no engine builder is selected. Device confirmation remains pending.
