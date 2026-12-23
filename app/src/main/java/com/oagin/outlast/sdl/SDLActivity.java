@@ -1119,7 +1119,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         boolean changed = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
         if (changed) {
-            com.oagin.touchcontrols.OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);
+            com.oagin.app.engine.outlast.OutlastActivity.setSdlRelativeMouseMode(enabled);
         }
         return changed;
     }
@@ -1729,6 +1729,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             return false;
         }
         com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
+        com.oagin.app.engine.outlast.OutlastActivity.setSdlCursorVisible(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
         return true;
     }
 
@@ -1783,6 +1784,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             }
         }
         com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(true);
+        com.oagin.app.engine.outlast.OutlastActivity.setSdlCursorVisible(true);
         return true;
     }
 
