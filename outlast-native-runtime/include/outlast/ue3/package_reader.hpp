@@ -117,6 +117,13 @@ using TaggedPropertyValue = std::variant<
     PropertyObjectReference, std::string>;
 
 struct TaggedProperty {
+    // Absolute logical-package offsets (after UE3 chunk decompression).
+    // tag_offset includes the property-name FName; value_offset points to
+    // DataSize bytes after all version-gated tag metadata (StructName,
+    // BoolValue, ByteProperty enum FName, etc.).
+    std::uint64_t tag_offset{};
+    std::uint32_t tag_header_size{};
+    std::uint64_t value_offset{};
     std::string name;
     std::int32_t name_number{};
     std::string type;
@@ -136,6 +143,11 @@ struct TaggedProperty {
 };
 
 struct TaggedPropertyBlock {
+    // Absolute logical-package range of the export serial payload.
+    std::uint64_t serial_offset{};
+    std::uint32_t serial_size{};
+    std::uint64_t terminator_offset{};
+    std::uint64_t native_tail_offset{};
     std::vector<TaggedProperty> properties;
     std::uint32_t bytes_consumed{};
     std::vector<std::uint8_t> trailing_native_bytes;
