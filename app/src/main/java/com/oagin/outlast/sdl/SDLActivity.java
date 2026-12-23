@@ -1728,7 +1728,6 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         } else {
             return false;
         }
-        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
         com.oagin.app.engine.outlast.OutlastActivity.setSdlCursorVisible(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
         return true;
     }
@@ -1783,7 +1782,6 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                 return false;
             }
         }
-        com.oagin.touchcontrols.OaginTouchControlsView.setCursorVisibleForActiveView(true);
         com.oagin.app.engine.outlast.OutlastActivity.setSdlCursorVisible(true);
         return true;
     }
