@@ -267,8 +267,12 @@ void *WIN_GL_GetProcAddress( const char *proc )
     p = root / "shared/sdl/sdl_input.cpp"
     replace_once(p, """\tif( !Cvar_VariableIntegerValue("r_fullscreen") )
 \t\tSDL_ShowCursor( 1 );
-""", """\t// OAGIN_ANDROID_MENU_CURSOR_VISIBLE
+""", """#if defined(__ANDROID__)
+\t// OAGIN_ANDROID_MENU_CURSOR_VISIBLE
 \tif( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+#else
+\tif( !Cvar_VariableIntegerValue("r_fullscreen") )
+#endif
 \t\tSDL_ShowCursor( 1 );
 """, "OAGIN_ANDROID_MENU_CURSOR_VISIBLE")
     replace_once(p, """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
@@ -276,8 +280,10 @@ void *WIN_GL_GetProcAddress( const char *proc )
 
 \t\tIN_GobbleMotionEvents( );
 """, """\t\tSDL_SetRelativeMouseMode( SDL_TRUE );
+#if defined(__ANDROID__)
 \t\t// OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN
 \t\tSDL_ShowCursor( 0 );
+#endif
 \t\tSDL_SetWindowGrab( SDL_window, SDL_TRUE );
 
 \t\tIN_GobbleMotionEvents( );
@@ -285,9 +291,13 @@ void *WIN_GL_GetProcAddress( const char *proc )
     replace_once(p, """\t\t\tcase SDL_MOUSEMOTION:
 \t\t\t\tif ( mouseActive )
 """, """\t\t\tcase SDL_MOUSEMOTION:
+#if defined(__ANDROID__)
 \t\t\t\t// OAGIN_ANDROID_MENU_MOUSE_MOTION: allow absolute touch-cursor motion
 \t\t\t\t// while the UI catcher is active and relative capture is disabled.
 \t\t\t\tif ( mouseActive || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+#else
+\t\t\t\tif ( mouseActive )
+#endif
 """, "OAGIN_ANDROID_MENU_MOUSE_MOTION")
     replace_once(p, """\telse if( !cls.glconfig.isFullscreen && loading && !cls.cursorActive )
 \t{
@@ -300,11 +310,13 @@ void *WIN_GL_GetProcAddress( const char *proc )
 \t\t// Loading in windowed mode
 \t\tIN_DeactivateMouse( );
 \t}
+#if defined(__ANDROID__)
 \telse if( Key_GetCatcher( ) & KEYCATCH_UI )
 \t{
 \t\t// OAGIN_ANDROID_MENU_MOUSE_MODE: full-screen menus need an absolute cursor.
 \t\tIN_DeactivateMouse( );
 \t}
+#endif
 \telse if( !( SDL_GetWindowFlags( SDL_window ) & SDL_WINDOW_INPUT_FOCUS ) )
 """, "OAGIN_ANDROID_MENU_MOUSE_MODE")
 
