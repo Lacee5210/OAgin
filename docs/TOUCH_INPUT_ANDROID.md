@@ -44,38 +44,19 @@ The SDL Java bridge sends relative-mode changes through `setRelativeMouseModeFor
 
 SDL's Android backend creates its hidden cursor as a 1x1 transparent custom cursor. The SDL patcher tracks the IDs of those transparent cursors when `createCustomCursor()` is called. Selecting that cursor marks the game cursor as hidden; selecting a system cursor or a non-hidden custom cursor marks it visible. Destroying a cursor removes its tracked ID. This is intentionally based on cursor selection, rather than cursor creation, because engines may allocate multiple cursors before choosing one.
 
-## 2026-12-23 — FIRE/AIM multitouch and camera stability
+## 2026-12-23 — FIRE/AIM button edges and simultaneous look
 
-The shared FPS HUD now keeps synthetic FIRE/AIM mouse-button transitions in
-relative gameplay mode. Previously, `setPointerMouse()` sent every button-down
-and button-up with `relative=false` and the finger's absolute coordinates in
-the overlay. Those coordinates identify the HUD button, not a game-surface
-cursor location. On engines that capture a relative mouse for camera control,
-the absolute event could reposition the captured pointer when firing or aiming,
-causing an unexpected camera turn and disrupting simultaneous look input.
+FIRE/AIM mouse-button edges are emitted in relative gameplay mode with zero
+movement delta. This prevents a HUD button's screen position from being
+mistaken for a game cursor position when the engine has captured the mouse.
+The mouse-button ownership remains per Android pointer, so simultaneous FIRE
+and AIM and lifecycle cancellation continue to preserve the complete SDL
+button-state mask.
 
-The common input view now routes button edges through one helper:
-
-- While the HUD is in relative gameplay mode, mouse-button down/up events use
-  `relative=true` with a zero movement delta. The FIRE/AIM finger position is
-  never forwarded as an absolute cursor position.
-- A separate look pointer continues to send its relative `dx/dy` deltas with
-  the complete currently-held mouse-button bitmask. Firing and aiming can
-  therefore remain held while the other finger turns the camera.
-- Cancellation, focus/lifecycle teardown and HUD-mode release use the same
-  relative button-up path so releasing a held FIRE/AIM button cannot snap the
-  camera either.
-- Menu/cursor mode remains unchanged: absolute cursor movement and final
-  absolute menu-click coordinates are still sent with `relative=false`.
-
-This is a Java-only fix in the shared `oagin-touchcontrols` library. It does
-not change native engine source or any Engine Core binary, so no individual
-engine Core needs to be rebuilt. The isolated `:oagin-touchcontrols:assembleRelease`
-build plus touch-routing regression suite are the source/build acceptance
-checks. Existing ioquake3/OpenJK tests also assert that the shared button
-transitions pass through the new helper; menu-tap absolute click assertions
-remain unchanged. A new APK and physical-device retest are still required to
-confirm camera stability while firing, aiming and moving on each affected game.
+A distinct LOOK pointer can move the camera while FIRE/AIM remains held. The
+same-pointer drag case is handled separately in the 0.5.96 input correction
+below; button ownership and relative motion are no longer treated as mutually
+exclusive roles.
 
 ## 2026-12-23 — FIRE/AIM multi-pointer state hardening
 
