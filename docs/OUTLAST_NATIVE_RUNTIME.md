@@ -205,7 +205,7 @@ Isolated OAgin workflow [run 51334011630](https://github.com/Lacee5210/OAgin/act
 - the independent Android `arm64-v8a` static UE3 library build passed with NDK 27.3.13750724;
 - the source checkout scan confirmed no commercial game data was added.
 
-This confirms the tool builds; it does **not** yet confirm property framing against the actual game. The Reverse private validation workflow still needs to invoke the scanner for Core.upk and AdminBlock_Persistent.upk and retain both detailed JSON reports outside the checkout. The result of that real-payload scan will determine the next decoder changes.
+At the time of this initial tool-build milestone, real-game property framing had not yet been checked. The subsequent private Reverse validation is recorded in the later section below: it invoked the scanner for both owner-supplied packages and retained the detailed JSON reports outside the public checkout.
 
 
 
@@ -266,3 +266,22 @@ Exports in the target package whose outer points into that package's import
 table remain explicitly unsupported; a recursive multi-package outer resolver
 is still required. The native runtime is not playable and no Core package or
 APK is produced by this milestone.
+
+
+## 2026-12-23 — mixed outer-chain change verified on Android ARM64
+
+Commit `9d7c2109913fac14eb64f6cbafea5ac80e5d65a6` adds source-side
+outer traversal through local exports, bounded mixed import/export cycle
+detection, and export-outer index validation. The change was verified by the
+isolated Outlast-only workflow
+[run #74](https://github.com/Lacee5210/OAgin/actions/runs/51337313924):
+
+- Host parser/catalog compilation succeeded.
+- CTest passed 2/2 tests, including the expanded catalog regression executable.
+- The standalone UE3 parser test executable passed.
+- The dedicated Android `arm64-v8a` static build succeeded with NDK
+  27.3.13750724.
+- The source checkout check confirmed no commercial game data was present.
+
+This remains a static parser/runtime foundation only. It does not create an
+APK or Engine Core and does not establish a playable first launch.
