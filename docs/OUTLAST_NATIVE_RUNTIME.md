@@ -195,7 +195,7 @@ library build is not sufficient.
 
 Added the host-only `outlast_payload_inspect` executable to the Outlast-native CMake project. It reads the validated package tables, iterates every export with serial data, and attempts the existing bounded tagged-property parser independently for each export. A failure on one export is counted and recorded rather than aborting the rest of the scan. The report accounts for serial exports, parsed/empty/non-empty property blocks, parser failures, total properties, typed versus opaque values, and post-None native-tail bytes. It also contains class/property-type and parser-error histograms for private diagnosis.
 
-The full JSON report contains game-derived class identifiers and parser diagnostics. It must therefore be redirected to the private Reverse runner cache; only aggregate counters may appear in an Actions summary. The tool does not write game-derived data into the source checkout.
+The full JSON report contains game-derived class identifiers, export indices and parser diagnostics. It must therefore be redirected to the private Reverse runner cache; only aggregate counters may appear in an Actions summary. The tool does not write game-derived data into the source checkout.
 
 Isolated OAgin workflow [run 51334011630](https://github.com/Lacee5210/OAgin/actions/runs/51334011630) passed on 2026-12-23:
 - host CMake build succeeded, including the new inspector;

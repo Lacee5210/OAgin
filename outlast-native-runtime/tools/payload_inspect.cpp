@@ -6,12 +6,22 @@
 #include <filesystem>
 #include <iostream>
 #include <map>
+#include <new>
 #include <string>
 #include <variant>
+#include <vector>
 
 namespace {
 
 using Counts = std::map<std::string, std::uint64_t>;
+
+struct FailureSample {
+    std::uint32_t export_index{};
+    std::string class_name;
+    std::string message;
+};
+
+constexpr std::size_t kMaxFailureSamples = 256u;
 
 std::string json_escape(const std::string& value) {
     std::string result;
@@ -91,7 +101,10 @@ int main(int argc, char** argv) {
         std::uint64_t post_none_native_tail_bytes = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
+        Counts failure_class_message_counts;
         Counts failure_message_counts;
+        std::vector<FailureSample> failure_samples;
+        failure_samples.reserve(kMaxFailureSamples);
 
         for (const auto& item : exports) {
             if (item.serial_size == 0) {
@@ -119,11 +132,21 @@ int main(int argc, char** argv) {
                     else
                         ++decoded_property_value_count;
                 }
+            } catch (const std::bad_alloc&) {
+                // A host memory failure is not an unsupported export. Stop the
+                // scan so the private runner does not continue under memory pressure.
+                throw;
             } catch (const std::exception& error) {
                 // One unsupported/native export must not hide valid streams elsewhere.
                 // Full parser-error details remain only in the private runner report.
                 ++failed_property_block_count;
                 ++failure_message_counts[error.what()];
+                ++failure_class_message_counts[class_name + " :: " + error.what()];
+                if (failure_samples.size() < kMaxFailureSamples) {
+                    failure_samples.push_back(FailureSample{
+                        item.index, class_name, error.what()
+                    });
+                }
             }
         }
 
@@ -149,11 +172,25 @@ int main(int argc, char** argv) {
                   << "  \"propertyCount\": " << property_count << ",\n"
                   << "  \"decodedPropertyValueCount\": " << decoded_property_value_count << ",\n"
                   << "  \"opaquePropertyValueCount\": " << opaque_property_value_count << ",\n"
-                  << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n";
+                  << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n"
+                  << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"
+                  << "  \"failureSamplesOmitted\": "
+                  << (failed_property_block_count - failure_samples.size()) << ",\n";
         print_count_map("serialExportClassCounts", serial_export_class_counts, true);
         print_count_map("propertyTypeCounts", property_type_counts, true);
-        print_count_map("failureMessageCounts", failure_message_counts, false);
-        std::cout << "}\n";
+        print_count_map("failureClassMessageCounts", failure_class_message_counts, true);
+        print_count_map("failureMessageCounts", failure_message_counts, true);
+        std::cout << "  \"failureSamples\": [";
+        for (std::size_t index = 0u; index < failure_samples.size(); ++index) {
+            const auto& sample = failure_samples[index];
+            std::cout << (index == 0u ? "\n" : ",\n")
+                      << "    {\"exportIndex\": " << sample.export_index
+                      << ", \"className\": \"" << json_escape(sample.class_name)
+                      << "\", \"message\": \"" << json_escape(sample.message)
+                      << "\"}";
+        }
+        if (!failure_samples.empty()) std::cout << "\n  ";
+        std::cout << "]\n}\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "Outlast payload inspection failed: " << error.what() << '\n';
