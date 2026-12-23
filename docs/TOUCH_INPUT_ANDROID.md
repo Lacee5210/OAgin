@@ -116,10 +116,10 @@ precision on each engine.
 ## Touch and click routing
 
 - In gameplay/HUD mode, the left touch zone drives movement and the look zone sends relative deltas. A quick tap on the look surface no longer creates an accidental primary mouse click.
-- In menu/cursor mode, touch-down and movement send absolute coordinates in the SDL surface's local coordinate space.
-- A menu tap sends one final absolute `ACTION_MOVE`, then a primary-button down/up pair at the same final point. This prevents a coalesced or missing last move event from leaving the click at a stale cursor position.
+- In menu/cursor mode, touch-down and movement send absolute coordinates mapped into the visible SDL `SurfaceView` buffer, accounting for view offsets, scaling and the actual surface dimensions.
+- A menu tap sends one final mapped absolute `ACTION_MOVE`, then a primary-button down/up pair at the same final surface point. This prevents a coalesced or missing last move event from leaving the click at a stale cursor position.
 - Menu tap tolerance is 18 dp to accommodate small finger drift.
-- Touch coordinates are clamped to the overlay's actual bounds before the click is emitted.
+- Absolute cursor coordinates are clamped to the native surface-buffer bounds after transformation; relative deltas are scaled into the same buffer coordinate system.
 - Synthetic key and mouse ownership is still released on cancellation, focus/lifecycle teardown and HUD transition. Outlast's separate overlay explicitly releases every held virtual key/mouse button before it is hidden.
 
 All SDL touch overlays are laid out to the same bounds as their native SDL surface. On the two letterboxed SDL hosts (OpenJK and ioquake3), the touch overlay remains inside the shared 16:9 viewport, so cursor and tap coordinates are measured against the actual game content rather than the black bars.
