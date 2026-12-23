@@ -1185,7 +1185,7 @@ void test_catalog_resolves_tagged_property_references_to_package_exports() {
 }
 
 void test_catalog_rejects_malformed_tagged_property_graph_edges() {
-    auto source = make_catalog_package("Source", 1u, {}, {});
+    auto source = make_catalog_package("Source", 0u, {}, {});
     outlast::ue3::PackageCatalog catalog;
     catalog.add_package(std::move(source));
 

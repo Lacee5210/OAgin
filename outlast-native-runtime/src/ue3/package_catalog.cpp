@@ -391,6 +391,10 @@ PackageCatalog::resolve_tagged_property_references(
             if (edge.target.index >= source->exports.size()) {
                 throw PackageError("Tagged ObjectProperty edge points past the source export table.");
             }
+            if (edge.target.index > static_cast<std::uint32_t>(
+                    std::numeric_limits<std::int32_t>::max())) {
+                throw PackageError("Local ObjectProperty export index exceeds the catalog result range.");
+            }
             resolution.status = ImportResolutionStatus::ResolvedExport;
             resolution.target_package_id = source->package_id;
             resolution.target_export_index =
