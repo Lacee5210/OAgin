@@ -122,7 +122,38 @@ class TouchControlsIntegrationTests(unittest.TestCase):
             "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,",
             source,
         )
-        self.assertIn("dy * config.sensitivity, true);", source)
+        self.assertIn("mapped[3] * config.sensitivity, true);", source)
+        self.assertIn("OaginTouchMotionRouter.shouldDispatchRelativeLook(", source)
+        self.assertIn("boolean mouseButtonPointer = state.role == ROLE_BUTTON", source)
+        self.assertIn("state.button.mouseMask != 0", source)
+        self.assertIn("float[] mapped = mapTouchToSurface(x, y, dx, dy);", source)
+        self.assertIn("resolveTargetSurface()", source)
+        self.assertIn("findTargetSurface(getRootView(), overlayBounds, candidate)", source)
+
+        motion_router = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchMotionRouter.java"
+        )
+        self.assertIn("mouseButtonPointer && mouseButtonMask != 0", motion_router)
+        self.assertIn("return Math.abs(dx) + Math.abs(dy) >", motion_router)
+
+        router_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/OaginTouchMotionRouterTest.java"
+        )
+        self.assertIn("heldFirePointerCanMoveTheCamera", router_tests)
+        self.assertIn("heldAimPointerCanMoveTheCamera", router_tests)
+        self.assertIn("keyboardOnlyButtonDragDoesNotMoveTheCamera", router_tests)
+
+        coordinate_mapper = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchCoordinateMapper.java"
+        )
+        self.assertIn("mapAbsolute(", coordinate_mapper)
+        self.assertIn("mapRelativeDelta(", coordinate_mapper)
+        mapper_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/OaginTouchCoordinateMapperTest.java"
+        )
+        self.assertIn("mapsOverlayPointIntoOffsetDoubleResolutionSurface", mapper_tests)
+        self.assertIn("mapsRelativeDeltaThroughScaleAndSurfaceBufferRatio", mapper_tests)
+
         click_at = source.split("private void clickAt", 1)[1].split(
             "public void releaseAll", 1
         )[0]
