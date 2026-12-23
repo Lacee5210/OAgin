@@ -167,6 +167,11 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)", gzdoom)
         self.assertIn("controls.setGameplayMode(false)", gzdoom)
 
+    def test_rtcw_generated_sdl_host_reapplies_the_shared_cursor_patch(self):
+        source = self.read("tools/prepare_rtcw_android.py")
+        self.assertIn("tools/patch_sdl_android_activity.py", source)
+        self.assertIn("com/oagin/rtcw/sdl/SDLActivity.java", source)
+
     def test_outlast_custom_overlay_tracks_sdl_menu_cursor_state(self):
         activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
         sdl = self.read("app/src/main/java/com/oagin/outlast/sdl/SDLActivity.java")
