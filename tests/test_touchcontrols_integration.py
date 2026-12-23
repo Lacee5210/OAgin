@@ -269,5 +269,19 @@ class TouchControlsIntegrationTests(unittest.TestCase):
             self.assertEqual(patched.count("setCursorVisibleForActiveView(true)"), 1)
 
 
+    def test_doom3bfg_menu_cursor_uses_supported_q3e_motion_callback(self):
+        activity = self.read("doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/Doom3BfgActivity.java")
+        callback = self.read("doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java")
+        self.assertIn("Q3EJNI.PushMotionEvent(x, y);", activity)
+        self.assertIn("Q3EJNI.PushMotionEvent(deltaX, deltaY);", activity)
+        self.assertIn("menuPointerX", activity)
+        self.assertIn("KeyCodesD3BFG.K_MOUSE1", activity)
+        self.assertIn("KeyCodesD3BFG.K_MOUSE2", activity)
+        self.assertNotIn("Q3EJNI.PushMouseEvent(x, y, relative ? 1 : 0);", activity)
+        # Native RBDoom3BFG's GetIDTechAPI leaves mouseEvent unset. Gameplay
+        # state and mouse capture are separate callbacks and remain supported.
+        self.assertIn("setGameplayModeForActiveView((value & 2) != 0)", callback)
+        self.assertIn("setGameplayModeForActiveView(enabled)", callback)
+
 if __name__ == "__main__":
     unittest.main()
