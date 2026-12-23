@@ -965,6 +965,89 @@ void test_package_object_graph_resolves_export_targets() {
             "positive DependsMap reference did not resolve to the first export");
 }
 
+void test_tagged_property_object_references_extend_the_package_graph() {
+    outlast::ue3::PackageObjectGraph graph;
+    graph.import_node_count = 2u;
+    graph.export_node_count = 2u;
+
+    outlast::ue3::TaggedPropertyBlock block;
+    outlast::ue3::TaggedProperty import_reference;
+    import_reference.name = "Target";
+    import_reference.array_index = 3;
+    import_reference.decoded_value =
+        outlast::ue3::PropertyObjectReference{-2};
+    block.properties.push_back(import_reference);
+
+    outlast::ue3::TaggedProperty export_reference;
+    export_reference.name = "Owner";
+    export_reference.array_index = 0;
+    export_reference.decoded_value =
+        outlast::ue3::PropertyObjectReference{2};
+    block.properties.push_back(export_reference);
+
+    outlast::ue3::TaggedProperty null_reference;
+    null_reference.name = "OptionalTarget";
+    null_reference.decoded_value =
+        outlast::ue3::PropertyObjectReference{0};
+    block.properties.push_back(null_reference);
+
+    outlast::ue3::TaggedProperty opaque_value;
+    opaque_value.name = "OpaqueStruct";
+    opaque_value.decoded_value = std::monostate{};
+    block.properties.push_back(opaque_value);
+
+    const auto stats = outlast::ue3::append_tagged_property_reference_edges(
+        graph, 1u, block, 2u, 2u);
+    require(stats.total_reference_count == 3u &&
+            stats.non_null_reference_count == 2u &&
+            stats.null_reference_count == 1u,
+            "tagged-property reference accounting is incorrect");
+    require(graph.edges.size() == 2u,
+            "null or opaque properties incorrectly created object graph edges");
+
+    require(graph.edges[0].source.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[0].source.index == 1u &&
+            graph.edges[0].relation ==
+                outlast::ue3::PackageObjectRelation::TaggedPropertyReference &&
+            graph.edges[0].target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges[0].target.index == 1u &&
+            graph.edges[0].property_name == "Target" &&
+            graph.edges[0].property_array_index == 3,
+            "negative ObjectProperty reference did not create its labelled import edge");
+
+    require(graph.edges[1].target.kind == outlast::ue3::PackageObjectKind::Export &&
+            graph.edges[1].target.index == 1u &&
+            graph.edges[1].property_name == "Owner",
+            "positive ObjectProperty reference did not create its export edge");
+
+    outlast::ue3::TaggedPropertyBlock malformed;
+    outlast::ue3::TaggedProperty invalid_reference;
+    invalid_reference.name = "Invalid";
+    invalid_reference.decoded_value =
+        outlast::ue3::PropertyObjectReference{-3};
+    malformed.properties.push_back(invalid_reference);
+
+    bool invalid_index_rejected = false;
+    try {
+        (void)outlast::ue3::append_tagged_property_reference_edges(
+            graph, 1u, malformed, 2u, 2u);
+    } catch (const outlast::ue3::PackageError&) {
+        invalid_index_rejected = true;
+    }
+    require(invalid_index_rejected && graph.edges.size() == 2u,
+            "invalid property reference was accepted or partially mutated the graph");
+
+    bool invalid_source_rejected = false;
+    try {
+        (void)outlast::ue3::append_tagged_property_reference_edges(
+            graph, 2u, block, 2u, 2u);
+    } catch (const outlast::ue3::PackageError&) {
+        invalid_source_rejected = true;
+    }
+    require(invalid_source_rejected,
+            "property-reference graph accepted an out-of-range source export");
+}
+
 outlast::ue3::PackageSnapshot make_catalog_package(
     const std::string& package_id,
     std::uint32_t import_count,
@@ -1437,6 +1520,7 @@ int main() {
         test_typed_property_values_reject_invalid_widths_and_references();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
+        test_tagged_property_object_references_extend_the_package_graph();
         test_cross_package_import_resolution_by_outer_path();
         test_cross_package_import_resolution_follows_local_export_outers();
         test_cross_package_import_resolution_rejects_mixed_outer_cycles();

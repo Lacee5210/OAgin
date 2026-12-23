@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
         const auto dependencies = reader.read_dependency_table();
 
         // Validate package indices before using class references to label payloads.
-        (void)outlast::ue3::build_package_object_graph(
+        auto object_graph = outlast::ue3::build_package_object_graph(
             summary, imports, exports, dependencies);
 
         std::uint64_t exports_without_serial_data = 0u;
@@ -115,6 +115,9 @@ int main(int argc, char** argv) {
         std::uint64_t opaque_property_value_count = 0u;
         std::uint64_t post_none_native_tail_bytes = 0u;
         std::uint64_t property_offset_validated_count = 0u;
+        std::uint64_t tagged_property_object_reference_count = 0u;
+        std::uint64_t tagged_property_object_reference_edge_count = 0u;
+        std::uint64_t tagged_property_null_reference_count = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
         Counts class_property_type_counts;
@@ -181,6 +184,17 @@ int main(int argc, char** argv) {
                     else
                         ++decoded_property_value_count;
                 }
+
+                const auto reference_stats =
+                    outlast::ue3::append_tagged_property_reference_edges(
+                        object_graph, item.index, block,
+                        summary.import_count, summary.export_count);
+                tagged_property_object_reference_count +=
+                    reference_stats.total_reference_count;
+                tagged_property_object_reference_edge_count +=
+                    reference_stats.non_null_reference_count;
+                tagged_property_null_reference_count +=
+                    reference_stats.null_reference_count;
             } catch (const std::bad_alloc&) {
                 // A host memory failure is not an unsupported export. Stop the
                 // scan so the private runner does not continue under memory pressure.
@@ -203,7 +217,10 @@ int main(int argc, char** argv) {
             parsed_property_block_count + failed_property_block_count != serial_export_count ||
             non_empty_property_block_count + empty_property_block_count != parsed_property_block_count ||
             decoded_property_value_count + opaque_property_value_count != property_count ||
-            property_offset_validated_count != property_count) {
+            property_offset_validated_count != property_count ||
+            tagged_property_object_reference_edge_count +
+                    tagged_property_null_reference_count !=
+                tagged_property_object_reference_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
         }
@@ -224,6 +241,12 @@ int main(int argc, char** argv) {
                   << "  \"opaquePropertyValueCount\": " << opaque_property_value_count << ",\n"
                   << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n"
                   << "  \"propertyOffsetValidatedCount\": " << property_offset_validated_count << ",\n"
+                  << "  \"taggedPropertyObjectReferenceCount\": "
+                  << tagged_property_object_reference_count << ",\n"
+                  << "  \"taggedPropertyObjectReferenceEdgeCount\": "
+                  << tagged_property_object_reference_edge_count << ",\n"
+                  << "  \"taggedPropertyNullReferenceCount\": "
+                  << tagged_property_null_reference_count << ",\n"
                   << "  \"propertySampleLimit\": " << kMaxPropertySamples << ",\n"
                   << "  \"propertySamplesOmitted\": " << (property_count - property_samples.size()) << ",\n"
                   << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"

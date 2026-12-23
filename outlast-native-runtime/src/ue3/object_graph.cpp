@@ -1,5 +1,9 @@
 #include "outlast/ue3/object_graph.hpp"
 
+#include <iterator>
+#include <utility>
+#include <vector>
+
 namespace outlast::ue3 {
 
 PackageObjectReference resolve_package_index(
@@ -86,6 +90,63 @@ PackageObjectGraph build_package_object_graph(
     }
 
     return graph;
+}
+
+TaggedPropertyReferenceStats append_tagged_property_reference_edges(
+    PackageObjectGraph& graph,
+    std::uint32_t source_export_index,
+    const TaggedPropertyBlock& property_block,
+    std::uint32_t import_count,
+    std::uint32_t export_count) {
+    if (graph.import_node_count != import_count ||
+        graph.export_node_count != export_count) {
+        throw PackageError("Property-reference graph dimensions differ from package table counts.");
+    }
+    if (source_export_index >= graph.export_node_count) {
+        throw PackageError("Property-reference source export is outside the graph.");
+    }
+
+    TaggedPropertyReferenceStats stats;
+    std::vector<PackageObjectEdge> pending_edges;
+    pending_edges.reserve(property_block.properties.size());
+    const PackageObjectReference source{
+        PackageObjectKind::Export, source_export_index};
+
+    for (const auto& property : property_block.properties) {
+        const auto* reference =
+            std::get_if<PropertyObjectReference>(&property.decoded_value);
+        if (reference == nullptr) {
+            continue;
+        }
+        if (property.array_index < 0) {
+            throw PackageError("Tagged property has a negative array index.");
+        }
+
+        ++stats.total_reference_count;
+        const auto target = resolve_package_index(
+            reference->package_index, import_count, export_count);
+        if (target.is_null()) {
+            ++stats.null_reference_count;
+            continue;
+        }
+
+        PackageObjectEdge edge;
+        edge.source = source;
+        edge.relation = PackageObjectRelation::TaggedPropertyReference;
+        edge.target = target;
+        edge.property_name = property.name;
+        edge.property_array_index = property.array_index;
+        pending_edges.push_back(std::move(edge));
+        ++stats.non_null_reference_count;
+    }
+
+    // Commit only after every typed reference has passed bounds validation.
+    // A malformed later property cannot leave a partially appended graph.
+    graph.edges.insert(
+        graph.edges.end(),
+        std::make_move_iterator(pending_edges.begin()),
+        std::make_move_iterator(pending_edges.end()));
+    return stats;
 }
 
 }  // namespace outlast::ue3

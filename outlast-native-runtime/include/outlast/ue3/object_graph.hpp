@@ -2,7 +2,9 @@
 
 #include "outlast/ue3/package_reader.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace outlast::ue3 {
@@ -26,13 +28,23 @@ enum class PackageObjectRelation : std::uint8_t {
     ExportSuper,
     ExportOuter,
     ExportArchetype,
-    DependsMap
+    DependsMap,
+    TaggedPropertyReference
 };
 
 struct PackageObjectEdge {
     PackageObjectReference source;
     PackageObjectRelation relation{};
     PackageObjectReference target;
+    // Populated only for TaggedPropertyReference edges.
+    std::string property_name;
+    std::int32_t property_array_index{};
+};
+
+struct TaggedPropertyReferenceStats {
+    std::size_t total_reference_count{};
+    std::size_t non_null_reference_count{};
+    std::size_t null_reference_count{};
 };
 
 struct PackageObjectGraph {
@@ -56,5 +68,16 @@ PackageObjectGraph build_package_object_graph(
     const std::vector<ImportEntry>& imports,
     const std::vector<ExportEntry>& exports,
     const DependencyTable& dependencies);
+
+// Appends graph edges for decoded direct ObjectProperty values. Opaque structs,
+// arrays and native tails are intentionally excluded until their layouts are
+// supported by measured Outlast data. Null object references are counted but
+// do not create graph edges.
+TaggedPropertyReferenceStats append_tagged_property_reference_edges(
+    PackageObjectGraph& graph,
+    std::uint32_t source_export_index,
+    const TaggedPropertyBlock& property_block,
+    std::uint32_t import_count,
+    std::uint32_t export_count);
 
 }  // namespace outlast::ue3

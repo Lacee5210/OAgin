@@ -41,6 +41,12 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A package-local object-reference graph that resolves signed UE3 package indices
   into zero-based import/export nodes and records import outers, export class,
   super, outer, archetype and DependsMap edges.
+- A serialization-aware graph extension that appends labelled edges for decoded
+  direct ObjectProperty references from export serial data. It preserves the
+  source export, property name and array index, counts null references without
+  adding null edges, validates signed import/export indices, and commits the
+  appended edge set only after every candidate reference passes bounds checks.
+  Opaque StructProperty/ArrayProperty values and native tails remain excluded.
 - A package catalog that builds snapshots from read-only UPK metadata and resolves
   external import outer/name paths across registered packages. Source-side outer
   chains may alternate between imports and local exports when they terminate at
