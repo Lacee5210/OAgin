@@ -758,6 +758,9 @@ def main() -> int:
         "--native-root", str(sdl / "src"),
         "--from-package", "org.libsdl.app",
         "--to-package", "com.oagin.rtcw.sdl")
+    # Keep RTCW's generated SDL2 Java host aligned with the shared menu/cursor state.
+    run("python3", str(ROOT / "tools/patch_sdl_android_activity.py"),
+        "--activity", str(args.generated_java / "com/oagin/rtcw/sdl/SDLActivity.java"))
 
     java_files = list((args.generated_java / "com/oagin/rtcw/sdl").rglob("*.java"))
     if not java_files or not (args.generated_java / "com/oagin/rtcw/sdl/SDLActivity.java").is_file():
