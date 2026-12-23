@@ -395,22 +395,23 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MODE', patcher)
         self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MOTION', patcher)
 
+
     def test_touch_fire_and_menu_tap_release_sdl_primary_button_state(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
         shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
+        tracker = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/MouseButtonTracker.java').read_text()
         self.assertIn('extends OaginTouchControlsView', controls)
         self.assertIn('setPointerMouse(pointerId, button.mouseMask, true, x, y)', shared)
         self.assertIn('setPointerMouse(pointerId, button.mouseMask, false, x, y)', shared)
         self.assertIn('private void clickAt(float x, float y)', shared)
-        self.assertIn('int clickedState = mouseButtonState | 1;', shared)
+        self.assertIn('int clickedState = mouseButtons.getButtonState() | 1;', shared)
         self.assertIn('sink.mouse(clickedState, MotionEvent.ACTION_DOWN', shared)
-        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_UP', shared)
-        self.assertIn('int newlyReleased = before & ~targetState;', shared)
-        self.assertIn('int newlyPressed = targetState & ~before;', shared)
-        self.assertIn('currentState &= ~bit;', shared)
-        self.assertIn('currentState |= bit;', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_UP', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_DOWN', shared)
+        self.assertIn('sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_UP', shared)
+        self.assertIn('int newlyReleased = buttonState & ~targetState;', tracker)
+        self.assertIn('int newlyPressed = targetState & ~buttonState;', tracker)
+        self.assertIn('listener.onTransition(currentState, false);', tracker)
+        self.assertIn('listener.onTransition(currentState, true);', tracker)
+        self.assertIn('boolean relative = gameplayMode;', shared)
 
     def test_multitouch_key_ownership_prevents_early_key_release(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
@@ -421,14 +422,17 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('owners.remove(pointerId) && owners.isEmpty()', shared)
         self.assertIn('releasePointerKeys(id);', shared)
 
+
     def test_multitouch_fire_and_menu_tap_preserve_active_primary_button(self):
         controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
-        self.assertIn('Map<Integer, Set<Integer>> mouseOwners', controls)
-        self.assertIn('int newlyPressed = targetState & ~before;', controls)
-        self.assertIn('int newlyReleased = before & ~targetState;', controls)
-        self.assertIn('if (gameplayMode || (mouseButtonState & 1) != 0) return;', controls)
-        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);', controls)
-        self.assertIn('mouseOwners.clear();', controls)
+        tracker = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/MouseButtonTracker.java').read_text()
+        self.assertIn('private final MouseButtonTracker mouseButtons = new MouseButtonTracker();', controls)
+        self.assertNotIn('mouseOwners', controls)
+        self.assertIn('int newlyPressed = targetState & ~buttonState;', tracker)
+        self.assertIn('int newlyReleased = buttonState & ~targetState;', tracker)
+        self.assertIn('if (gameplayMode || (mouseButtons.getButtonState() & 1) != 0) return;', controls)
+        self.assertIn('sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);', controls)
+        self.assertIn('mouseButtons.releaseAll(', controls)
 
     def test_virtual_joystick_has_a_single_pointer_owner(self):
         controls = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()

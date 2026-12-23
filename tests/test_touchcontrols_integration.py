@@ -61,14 +61,75 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("if (!gameplayMode) return;", source)
         self.assertIn("role = ROLE_LOOK;", source)
         self.assertIn(
-            "sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);",
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);",
             source,
         )
         self.assertIn("state.role == ROLE_LOOK && !gameplayMode && config.tapToClickMenus", source)
-        self.assertIn("sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);", source)
-        self.assertIn("if (gameplayMode || (mouseButtonState & 1) != 0) return;", source)
+        self.assertIn("sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);", source)
+        self.assertIn("if (gameplayMode || (mouseButtons.getButtonState() & 1) != 0) return;", source)
         self.assertIn("clickAt(x, y);", source)
         self.assertIn("setGameplayModeForActiveView(boolean enabled)", source)
+
+    def test_gameplay_fire_and_aim_edges_do_not_warp_the_relative_camera(self):
+        source = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
+        )
+        transition = source.split(
+            "private void sendMouseButtonTransition", 1
+        )[1].split("private void setPointerMouse", 1)[0]
+        self.assertIn("boolean relative = gameplayMode;", transition)
+        self.assertIn("float eventX = relative ? 0f : x;", transition)
+        self.assertIn("float eventY = relative ? 0f : y;", transition)
+        self.assertIn(
+            "sink.mouse(buttonState, action, eventX, eventY, relative);",
+            transition,
+        )
+        self.assertIn("mouseButtons.setPointerButton(pointerId, mask, down", source)
+        self.assertIn("mouseButtons.releaseAll(", source)
+        self.assertNotIn("mouseOwners", source)
+        self.assertNotIn("mouseButtonState", source)
+
+        tracker = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/MouseButtonTracker.java"
+        )
+        self.assertIn("newlyReleased", tracker)
+        self.assertIn("newlyPressed", tracker)
+        self.assertIn("pointerOwners", tracker)
+
+        tracker_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/MouseButtonTrackerTest.java"
+        )
+        self.assertIn("fireTapEmitsDownThenUp", tracker_tests)
+        self.assertIn("fireAndAimStayIndependentAcrossPointers", tracker_tests)
+        self.assertIn("releaseAllReleasesEveryHeldButton", tracker_tests)
+
+
+        hit_test = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/TouchButtonHitTest.java"
+        )
+        self.assertIn("TouchButtonHitTest.shouldSelect(", source)
+        self.assertIn("distanceSquared", hit_test)
+        self.assertIn("hitRadiusSquared", hit_test)
+        self.assertIn("distanceSquared < bestDistanceSquared", hit_test)
+        hit_test_tests = self.read(
+            "oagin-touchcontrols/src/test/java/com/oagin/touchcontrols/TouchButtonHitTestTest.java"
+        )
+        self.assertIn("overlappingFireAndAimHitZonesChooseNearestButton", hit_test_tests)
+
+        # The independent look pointer continues to send relative deltas while
+        # FIRE/AIM are held, and menu clicks retain absolute surface coordinates.
+        self.assertIn(
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,",
+            source,
+        )
+        self.assertIn("dy * config.sensitivity, true);", source)
+        click_at = source.split("private void clickAt", 1)[1].split(
+            "public void releaseAll", 1
+        )[0]
+        self.assertIn(
+            "sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);",
+            click_at,
+        )
 
     def test_every_sdl_surface_is_full_size_and_hud_tracks_relative_mouse(self):
         for sdl_path, activity_path, generated_by in SDL_HOSTS:

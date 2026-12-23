@@ -269,6 +269,7 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('hasPair(p.arguments, "com_protocol", "71")', harness)
         self.assertIn('hasPair(p.arguments, "logfile", "2")', harness)
 
+
     def test_touch_controls_use_shared_virtual_stick_look_and_multitouch_actions(self):
         controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
@@ -278,7 +279,8 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('ROLE_STICK', shared)
         self.assertIn('ROLE_LOOK', shared)
         self.assertIn('Map<Integer, Set<Integer>> keyOwners', shared)
-        self.assertIn('Map<Integer, Set<Integer>> mouseOwners', shared)
+        self.assertIn('private final MouseButtonTracker mouseButtons = new MouseButtonTracker();', shared)
+        self.assertIn('mouseButtons.setPointerButton(pointerId, mask, down', shared)
         self.assertIn('private void clickAt(float x, float y)', shared)
         self.assertIn('void releaseAll()', shared)
         self.assertIn('KeyEvent.KEYCODE_W', controls)
@@ -342,16 +344,25 @@ class Ioquake3IntegrationTests(unittest.TestCase):
         self.assertIn('r_preferOpenGLES = ri.Cvar_Get( "r_preferOpenGLES", "1"', prepared)
         self.assertIn('"cg_thirdPerson", "0"', plan)
 
+
     def test_ioquake3_sdl_touch_mapping_uses_full_android_mouse_state(self):
         shared = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java')
         controls = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3TouchControls.java')
-        self.assertIn('sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_UP', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_DOWN', shared)
+        tracker = self.read('oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/MouseButtonTracker.java')
+        transition = shared.split('private void sendMouseButtonTransition', 1)[1].split(
+            'private void setPointerMouse', 1
+        )[0]
+        self.assertIn('boolean relative = gameplayMode;', transition)
+        self.assertIn('float eventX = relative ? 0f : x;', transition)
+        self.assertIn('float eventY = relative ? 0f : y;', transition)
+        self.assertIn('sink.mouse(buttonState, action, eventX, eventY, relative);', transition)
+        self.assertIn('mouseButtons.setPointerButton(pointerId, mask, down', shared)
         self.assertIn('default void lookTouch(int action, float x, float y, float dx, float dy) { }', shared)
         self.assertIn('SDLActivity.onNativeMouse(buttonState, action, x, y, relative)', controls)
-        self.assertIn('int newlyReleased = before & ~targetState;', shared)
-        self.assertIn('int newlyPressed = targetState & ~before;', shared)
+        self.assertIn('int newlyReleased = buttonState & ~targetState;', tracker)
+        self.assertIn('int newlyPressed = targetState & ~buttonState;', tracker)
+        self.assertIn('listener.onTransition(currentState, false);', tracker)
+        self.assertIn('listener.onTransition(currentState, true);', tracker)
 
     def test_ioquake3_activity_logs_validated_startup_arguments(self):
         activity = self.read('ioquake3-runtime/src/main/java/com/oagin/ioquake3/Ioquake3Activity.java')
