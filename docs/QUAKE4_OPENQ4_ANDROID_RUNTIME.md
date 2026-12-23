@@ -165,3 +165,22 @@ This is an APK-owned Java host change only. It reuses the already published and 
 ### Android Java API correction — 2026-12-23
 
 The first CI compile of the host working-directory change caught that `android.system.Os` has no public `chdir(String)` method. Do not use or reintroduce `Os.chdir`. The supported implementation for this APK is the existing app-owned JNI library: `Quake4Activity.nativeChdir()` is exported by `app/src/main/cpp/oagin_core_host_jni.cpp` inside `liboagin_core_host.so` and calls POSIX `chdir()`. This helper is part of the ordinary app JNI build and is not a Quake 4 Core library. The source regression checks both the Java call and native export.
+
+
+## Android private files-directory canonical alias — device-confirmed fix (2026-12-23)
+
+The 0.5.97 device log proves that the Quake 4 native libraries load and the new JNI working-directory change succeeds, but startup then aborts during `Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())`:
+
+```
+java.io.IOException: Quake 4 Core path contains a symbolic link: files
+  at Quake4PackageStorage.checkNoLink(...)
+  at Quake4PackageStorage.verifyInstalledCoreContent(...)
+```
+
+The previous `checkNoLink(filesDir)` compared `getFilesDir().getAbsoluteFile()` directly with `getCanonicalFile()`. Android can expose the app-private directory via a system-managed per-user parent alias; canonicalization changes that textual parent path even though the final app-owned `files` directory itself is not a symbolic link. The old code therefore rejected the trusted Android storage root before looking at the installed Core.
+
+The corrected implementation first rejects a symlink at the final `filesDir` entry using `Files.isSymbolicLink(filesDir.toPath())`, then canonicalizes the framework-provided directory once. All subsequent paths are built from this canonical root. The existing `checkNoLink` canonical-equality guard remains enabled for every Core descendant, while `resolveInside` still enforces canonical containment under the installed payload. A symbolic-link Core payload, manifest, directory or archive remains rejected.
+
+The new `quake4-runtime` JVM suite covers a system-managed parent alias, a symlinked final files directory and a non-directory files root. Both regression and package workflows run `:quake4-runtime:testDebugUnitTest` before an APK can be accepted. The Activity records the supplied and canonical files-directory paths in `QUAKE4_PRIVATE_FILES_ROOT` to make any future device discrepancy visible.
+
+This is an APK-owned Java storage fix. The seven verified Quake 4 native libraries and Core overlay are reused unchanged; no Quake 4 or other native engine build is required. OAgin 0.5.98 / versionCode 106 is the next device test candidate. The engine is not considered fixed until the device reaches the menu and loads a single-player map.

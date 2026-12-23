@@ -1,3 +1,14 @@
+## 2026-12-23 — Quake 4 Android filesDir canonical-alias launch failure (fixed in 0.5.98)
+
+- The new HONOR CRT-NX1 `oagin.log` confirms the native Quake 4 libraries load successfully (`OQ4Cxx`, `SDL3`, `quake4`, 39 ms) and the JNI process working-directory change succeeds for the private `game-incoming/` root.
+- The process then fails before openQ4 native initialization with `Quake 4 Core path contains a symbolic link: files`, originating at `Quake4PackageStorage.checkNoLink(filesDir)`. The process-exit reporter classifies this as a Java crash, not a native engine crash.
+- Root cause: `checkNoLink` compared the Android framework-provided `Context.getFilesDir()` absolute path directly with `getCanonicalFile()`. Android may expose app-private storage through a system-managed per-user parent alias; canonicalizing that trusted framework root changes its textual path even though the final app-owned `files` directory is not itself a symlink. The old check therefore rejected the normal private app directory before examining the installed Core.
+- Fix: reject a symlink only at the final `filesDir` entry, canonicalize the trusted Context path once, and use that canonical directory as the base for all Core resolution. Keep `checkNoLink` on every app-controlled descendant; path escape and symlink defenses inside the installed Core remain fail-closed.
+- Add JVM tests for an Android-like aliased parent path, a symlinked final files directory and a non-directory root; add `:quake4-runtime:testDebugUnitTest` to both PR regression and package workflows. The Activity also logs the original and canonical files-directory paths for future device diagnostics.
+- The 0.5.97 package build itself succeeded and became Latest, but the uploaded device log proves the storage-path validation bug remained. Candidate 0.5.98 / versionCode 106 contains this correction.
+- This is APK-owned Java/storage code only. Reuse Quake 4 Core build #49219816681 and every other verified immutable Core artifact. Do not rebuild Quake 4 or unrelated engines.
+- Physical-device acceptance remains pending until the next APK reaches the Quake 4 menu and a single-player map on the HONOR CRT-NX1.
+
 ## 2026-12-23 — Quake 4 Android working-directory contract and diagnostics (candidate 0.5.97)
 
 - The supplied HONOR CRT-NX1 `oagin.log` confirms cached staging of 32 Quake 4 PK4 archives (2,818,946,572 bytes) and successful Android Activity hand-off. The old main-process log cannot show what happened after the Activity moved into the isolated `:quake4` process.
