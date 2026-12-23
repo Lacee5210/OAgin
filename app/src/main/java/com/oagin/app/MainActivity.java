@@ -84,6 +84,7 @@ import com.oagin.app.engine.q2repro.Q2ReproRuntimeAdapter;
 import com.oagin.app.engine.q2repro.Q2ReproRuntimeStatus;
 import com.oagin.app.engine.yamagi.YamagiRuntimeStatus;
 import com.oagin.app.engine.quake4.Quake4RuntimeAdapter;
+import com.oagin.app.engine.quake4.Quake4ProcessExitReporter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeAdapter;
 import com.oagin.app.engine.doom3bfg.Doom3BfgRuntimeStatus;
 import com.oagin.app.engine.doom3bfg.BfgProcessExitReporter;
@@ -300,6 +301,8 @@ public class MainActivity extends Activity {
         super.onResume();
         // The isolated native BFG process can die while the launcher process remains alive.
         BfgProcessExitReporter.capture(this);
+        // Quake 4 also runs in a separate process; capture its Android exit trace and openQ4 log.
+        Quake4ProcessExitReporter.capture(this);
         if (!OAginPublicStorage.hasAccess(this)) {
             if (sharedStorageReady) {
                 OAginLogger.warn("SHARED_STORAGE_PERMISSION_REVOKED",
