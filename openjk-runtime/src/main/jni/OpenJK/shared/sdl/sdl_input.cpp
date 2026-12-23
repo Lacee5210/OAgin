@@ -442,8 +442,10 @@ static void IN_ActivateMouse( void )
 	if( !mouseActive )
 	{
 		SDL_SetRelativeMouseMode( SDL_TRUE );
+#if defined(__ANDROID__)
 		// OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN
 		SDL_ShowCursor( 0 );
+#endif
 		SDL_SetWindowGrab( SDL_window, SDL_TRUE );
 
 		IN_GobbleMotionEvents( );
@@ -481,8 +483,12 @@ static void IN_DeactivateMouse( void )
 
 	// Always show the cursor when the mouse is disabled,
 	// but not when fullscreen
+#if defined(__ANDROID__)
 	// OAGIN_ANDROID_MENU_CURSOR_VISIBLE
 	if( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+#else
+	if( !Cvar_VariableIntegerValue("r_fullscreen") )
+#endif
 		SDL_ShowCursor( 1 );
 
 	if( !mouseAvailable )
@@ -877,9 +883,13 @@ static void IN_ProcessEvents( void )
 				break;
 
 			case SDL_MOUSEMOTION:
+#if defined(__ANDROID__)
 				// OAGIN_ANDROID_MENU_MOUSE_MOTION: allow absolute touch-cursor motion
 				// while the UI catcher is active and relative capture is disabled.
 				if ( mouseActive || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
+#else
+				if ( mouseActive )
+#endif
 				{
 					if ( !e.motion.xrel && !e.motion.yrel )
 						break;
@@ -1173,11 +1183,13 @@ void IN_Frame (void) {
 		// Loading in windowed mode
 		IN_DeactivateMouse( );
 	}
+#if defined(__ANDROID__)
 	else if( Key_GetCatcher( ) & KEYCATCH_UI )
 	{
 		// OAGIN_ANDROID_MENU_MOUSE_MODE: full-screen menus need an absolute cursor.
 		IN_DeactivateMouse( );
 	}
+#endif
 	else if( !( SDL_GetWindowFlags( SDL_window ) & SDL_WINDOW_INPUT_FOCUS ) )
 	{
 		// Window not got focus
