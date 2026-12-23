@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "tests/**"
+      - "oagin-touchcontrols/**"
+      - "docs/TOUCH_INPUT_ANDROID.md"
       - "app/src/**"
       - "ioquake3-runtime/src/**"
       - "app/build.gradle"
@@ -15,6 +17,8 @@ on:
   pull_request:
     paths:
       - "tests/**"
+      - "oagin-touchcontrols/**"
+      - "docs/TOUCH_INPUT_ANDROID.md"
       - "app/src/**"
       - "app/build.gradle"
       - "ioquake3-runtime/src/**"
@@ -149,6 +153,22 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_ROOT"
           python3 -m unittest discover -s tests -v
+
+      - name: Build only the shared Android touch-controls library
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "Android SDK is unavailable on this self-hosted runner: $SDK_ROOT" >&2
+            exit 2
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          # This target compiles only the Java/Kotlin touch-controls library.
+          # It does not configure or rebuild any engine's native Core.
+          bash ./gradlew --no-daemon --max-workers=2 --stacktrace :oagin-touchcontrols:assembleRelease
 
       - name: Run Android app JVM unit tests and compile Java/Kotlin sources
         shell: bash
