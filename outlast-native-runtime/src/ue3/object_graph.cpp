@@ -55,7 +55,7 @@ PackageObjectGraph build_package_object_graph(
         const auto target = resolve_package_index(
             raw_target, summary.import_count, summary.export_count);
         if (!target.is_null()) {
-            graph.edges.push_back(PackageObjectEdge{source, relation, target});
+            graph.edges.push_back(PackageObjectEdge{source, relation, target, {}, 0});
         }
     };
 
