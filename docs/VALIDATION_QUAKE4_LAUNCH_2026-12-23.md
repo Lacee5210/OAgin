@@ -138,3 +138,22 @@ The 0.5.97 package was successfully assembled and published as the latest releas
 - SHA-256: `ac59b8cc5d253af88665027a7987ea99cc0872c1a602d1ac5165a094da8d1464`. Checksum sidecar: [OAgin-v0.5.98-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/v0.5.98/OAgin-v0.5.98-Android-ARM64-debug.apk.sha256).
 - The Quake 4 Core from isolated engine run #49219816681 was restored and hash-verified; no native engine/Core was rebuilt.
 - **This establishes that the corrected APK builds and passes CI, not yet that Quake 4 is playable on the phone.** Install 0.5.98 on the HONOR CRT-NX1 and verify main-menu entry plus single-player map loading. The Activity now emits `QUAKE4_PRIVATE_FILES_ROOT` with both the original and canonical `filesDir` paths for the next diagnosis if needed.
+
+## Graphics / Surface investigation — 2026-12-23
+
+The new report describes intermittent audio with a black display and, when frames appear, a correctly rendered front-end menu but a zoomed/stretched 3D world and in-engine cinematics. The image attached with this report is the OAgin logo, not a Quake 4 gameplay frame or engine log, so no frame-level GPU error can be diagnosed from that attachment.
+
+The pinned source comparison found two concrete differences between OAgin's Android Activity and the official openQ4 Android host:
+
+- OAgin set r_fullscreen=1; the pinned upstream Android Activity sets r_fullscreen=0. In openQ4, r_fullscreen=1 enters SDL3's fullscreen display-mode/surface transition code. The Android Activity already owns the immersive fullscreen surface, so this is a redundant second transition.
+- The pinned SDL3 backend creates a resizable render window. SDL 3.4.18's default SDLActivity.setOrientationBis() chooses SCREEN_ORIENTATION_FULL_USER for a resizable window when no explicit orientation is supplied. The upstream openQ4 Activity overrides that callback and reapplies its Android orientation policy. OAgin inherited SDL's default, which could override the Activity manifest's sensorLandscape request.
+
+These two settings can make the renderer initialize/update against a display extent that does not match the final landscape Surface. This is consistent with the differing 2D menu and 3D/cinematic projection symptoms and the intermittent blank presentation. It is a source-contract diagnosis, not a claim that the user's device has already passed a retest.
+
+The 0.5.99 candidate therefore:
+1. Pins SDL callback orientation to Android SCREEN_ORIENTATION_SENSOR_LANDSCAPE, reapplied on create/resume/configuration change.
+2. Uses the official Android-host r_fullscreen=0 setting and leaves immersive fullscreen presentation to the Activity.
+3. Logs the SDL orientation request and Android configuration dimensions for any follow-up device diagnosis.
+4. Reuses all native engine Core artifacts. No Quake 4 or unrelated native engine compilation is selected.
+
+Device acceptance remains outstanding until repeat launch, map rendering, camera movement and an in-game cinematic are verified on the HONOR CRT-NX1.

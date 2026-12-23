@@ -1149,3 +1149,11 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - The app JVM test task does not guarantee that `app/src/main/cpp/oagin_core_host_jni.cpp` is compiled. Added an explicit `:app:externalNativeBuildDebug` step to the PR regression workflow before app JVM tests.
 - This verifies the new `Quake4Activity.nativeChdir()` JNI export in the existing APK-owned `liboagin_core_host.so`. It compiles only the shared application host library, not any game engine or downloadable Engine Core.
 - Added a regression assertion that the workflow retains this native-host compile step. All Quake 4 and other engine artifact run IDs remain unchanged.
+
+## 2026-12-23 — Quake 4 Android render-surface alignment (OAgin 0.5.99)
+
+- Compared OAgin's Quake 4 Activity with the pinned openQ4 Android host and SDL 3.4.18. OAgin forced r_fullscreen=1 while upstream Android uses r_fullscreen=0; OAgin also inherited SDL's default setOrientationBis() although the pinned SDL3 backend creates a resizable render window.
+- SDL's default Android callback may set SCREEN_ORIENTATION_FULL_USER for a resizable window with no explicit orientation hint, overriding the Activity's sensorLandscape manifest. The redundant SDL fullscreen mode transition can also reconfigure the native surface separately from Android's already immersive Activity surface. Together these provide a concrete source-level explanation for an incorrect landscape pixel extent, inconsistent 3D/cinematic aspect and intermittent blank presentation.
+- Override the callback to hold SCREEN_ORIENTATION_SENSOR_LANDSCAPE, reapply it on create/resume/configuration changes, and use the upstream Android-host r_fullscreen=0 setting. Add diagnostics for SDL's request and Android configuration dimensions.
+- This is Android host Java/configuration only. Reuse Quake 4 Core run #49219816681 and every other verified immutable Core artifact. Do not select or rebuild a native engine.
+- Increment the app to 0.5.99 / versionCode 107 and add regression/documentation coverage. Device graphics acceptance remains pending until repeat launch, map rendering, camera motion and a cinematic pass on the HONOR CRT-NX1.

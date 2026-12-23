@@ -1,5 +1,7 @@
 package com.oagin.quake4;
 
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.system.ErrnoException;
@@ -41,6 +43,25 @@ public final class Quake4Activity extends SDLActivity {
     public String getTouchLayout() { return null; }
     public String getInterfaceSetup() { return null; }
 
+    /**
+     * SDL creates its Android window as resizable. Its default orientation callback
+     * can request FULL_USER when no orientation hint is supplied, overriding the
+     * Activity's sensor-landscape manifest. Keep the renderer Surface in landscape.
+     */
+    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        Quake4ProcessDiagnostics.info("QUAKE4_SDL_ORIENTATION_REQUEST",
+                "window=" + w + "x" + h + " resizable=" + resizable
+                        + " hint=" + String.valueOf(hint)
+                        + " enforced=SCREEN_ORIENTATION_SENSOR_LANDSCAPE");
+        runOnUiThread(this::applyLandscapeOrientation);
+    }
+
+    private void applyLandscapeOrientation() {
+        int requested = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (getRequestedOrientation() != requested) {
+            setRequestedOrientation(requested);
+        }
+    }
     @Override protected String[] getArguments() {
         if (getIntent() == null) {
             Quake4ProcessDiagnostics.warn("QUAKE4_ARGUMENTS_MISSING", "Activity intent is null");
@@ -99,7 +120,10 @@ public final class Quake4Activity extends SDLActivity {
                     "+set", "ui_autoJoin", "0",
                     "+set", "r_renderApi", "gles",
                     "+set", "r_renderer", "glesd3",
-                    "+set", "r_fullscreen", "1",
+                    // Android already owns an immersive fullscreen Surface. Keep SDL's
+                    // renderer windowed so it does not switch display modes or recreate
+                    // the native surface independently of the Activity orientation.
+                    "+set", "r_fullscreen", "0",
                     "+set", "in_tty", "0",
                     "+set", "logFile", "2",
                     "+set", "logFileName", "logs/openq4.log"
@@ -113,6 +137,8 @@ public final class Quake4Activity extends SDLActivity {
                             + " fs_cachepath=" + cache.getAbsolutePath()
                             + " nativeLibraryDir=" + nativeLibraryDirectory
                             + " stagedQ4base=" + q4base.isDirectory()
+                            + " rendererFullscreen=false"
+                            + " surfaceOwner=AndroidActivity"
                             + " commandArgumentCount=" + arguments.length
                             + " preparationElapsedMs=" + (SystemClock.elapsedRealtime() - preparationStartedAt));
             return arguments;
@@ -190,13 +216,25 @@ public final class Quake4Activity extends SDLActivity {
                         + " process=" + android.os.Process.myPid()
                         + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
         super.onCreate(state);
+        applyLandscapeOrientation();
         getWindow().getDecorView().setSystemUiVisibility(5894 | 512 | 1024);
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_RETURNED", "sdlActivitySetupReturned=true");
     }
 
     @Override protected void onResume() {
         super.onResume();
+        applyLandscapeOrientation();
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_RESUMED", "surfaceLifecycleAwaiting=true");
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        Quake4ProcessDiagnostics.info("QUAKE4_CONFIGURATION_CHANGED",
+                "orientation=" + configuration.orientation
+                        + " widthDp=" + configuration.screenWidthDp
+                        + " heightDp=" + configuration.screenHeightDp
+                        + " densityDpi=" + configuration.densityDpi);
+        applyLandscapeOrientation();
     }
 
     @Override protected void onPause() {

@@ -184,3 +184,25 @@ The corrected implementation first rejects a symlink at the final `filesDir` ent
 The new `quake4-runtime` JVM suite covers a system-managed parent alias, a symlinked final files directory and a non-directory files root. Both regression and package workflows run `:quake4-runtime:testDebugUnitTest` before an APK can be accepted. The Activity records the supplied and canonical files-directory paths in `QUAKE4_PRIVATE_FILES_ROOT` to make any future device discrepancy visible.
 
 This is an APK-owned Java storage fix. The seven verified Quake 4 native libraries and Core overlay are reused unchanged; no Quake 4 or other native engine build is required. OAgin 0.5.98 / versionCode 106 is the next device test candidate. The engine is not considered fixed until the device reaches the menu and loads a single-player map.
+
+## Android landscape Surface and renderer fullscreen alignment — 2026-12-23
+
+The graphics investigation found two host-contract differences from the pinned upstream Android Activity:
+
+1. The upstream Android host explicitly keeps the Activity in its selected orientation from SDL's setOrientationBis() callback. SDL 3.4.18's default implementation requests SCREEN_ORIENTATION_FULL_USER when its window is resizable and no explicit orientation hint is supplied. The pinned openQ4 SDL3 backend creates its render window with SDL_WINDOW_RESIZABLE; therefore relying on the manifest's sensorLandscape value alone does not prevent SDL from changing the Activity orientation. OAgin previously inherited that default callback.
+2. The upstream Android host starts with r_fullscreen 0. OAgin previously forced r_fullscreen 1, which enters openQ4's SDL fullscreen/display-mode transition path even though Android already owns an immersive Activity Surface. That path can introduce a second surface/display-mode resize and make the scene renderer observe an extent that does not match the Activity's final landscape Surface.
+
+The distinction affects the 3D world and in-engine cinematics because their projection and viewport are derived from the renderer's pixel dimensions; a stale or differently oriented extent changes the field-of-view/aspect relationship. The 2D front-end menu can still appear normal because its UI viewport is separately tracked.
+
+### Correction
+
+- Override Quake4Activity.setOrientationBis() and reapply SCREEN_ORIENTATION_SENSOR_LANDSCAPE on the UI thread, matching the upstream Android-host contract. Reapply on Activity creation, resume and configuration changes.
+- Record SDL's requested window width/height, resizable flag and orientation hint, plus Android configuration orientation, dp dimensions and density.
+- Pass r_fullscreen 0 to openQ4. Android continues to use OAgin's immersive Activity window; SDL no longer performs an independent fullscreen display-mode switch.
+- Keep the existing GLES3 renderer, game files, and verified seven-library Quake 4 Core unchanged.
+
+This is an APK-owned Android host correction, not a GLES shader or native renderer-source change. No Quake 4 native engine/Core or unrelated engine is rebuilt. The package candidate is OAgin 0.5.99 / versionCode 107 and reuses the already verified Quake 4 Core artifact.
+
+### Validation boundary
+
+The source regression asserts the SDL orientation override, the Android landscape manifest, the windowed SDL renderer setting and the diagnostic markers. CI compilation/package verification is not a physical-device graphics test. Accept the fix only after the HONOR CRT-NX1 confirms repeated launches (including the previously black-screen case), menu entry, a single-player map, camera movement and at least one in-engine cinematic without zoom/crop/stretch. The installed logs/openq4.log and OAgin process log should retain the new orientation/renderer mode diagnostics if the symptom persists.
