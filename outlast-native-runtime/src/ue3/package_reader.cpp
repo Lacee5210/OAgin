@@ -976,6 +976,8 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
     const auto serial = read_at(serial_begin, serial_size);
     PropertyCursor cursor(serial);
     TaggedPropertyBlock result;
+    result.serial_offset = serial_begin;
+    result.serial_size = static_cast<std::uint32_t>(serial_size);
     constexpr std::size_t kMaxTaggedProperties = 65'536u;
     result.properties.reserve(std::min<std::size_t>(serial.size() / 16u,
                                                     kMaxTaggedProperties));
@@ -985,10 +987,13 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             throw PackageError("UE3 tagged-property count exceeds the configured safety limit.");
         }
 
+        const auto tag_begin = cursor.offset();
         const auto property_name = read_property_fname(cursor, names, "Property.Name");
         const auto& property_name_text = names[property_name.index].value;
         if (property_name_text == "None" && property_name.number == 0) {
             result.bytes_consumed = static_cast<std::uint32_t>(cursor.offset());
+            result.terminator_offset = serial_begin + tag_begin;
+            result.native_tail_offset = serial_begin + cursor.offset();
             result.trailing_native_bytes = cursor.take(cursor.remaining(), "native object tail");
             return result;
         }
@@ -1005,6 +1010,7 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
         }
 
         TaggedProperty property;
+        property.tag_offset = serial_begin + tag_begin;
         property.name = property_name_text;
         property.name_number = property_name.number;
         property.type = property_type_text;
@@ -1030,6 +1036,13 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             property.enum_name = names[enum_name.index].value;
             property.enum_name_number = enum_name.number;
         }
+
+        const auto header_size = cursor.offset() - tag_begin;
+        if (header_size > std::numeric_limits<std::uint32_t>::max()) {
+            throw PackageError("UE3 tagged-property header exceeds the supported offset range.");
+        }
+        property.tag_header_size = static_cast<std::uint32_t>(header_size);
+        property.value_offset = serial_begin + cursor.offset();
 
         property.value_bytes = cursor.take(
             static_cast<std::size_t>(data_size), "Property.Value");
