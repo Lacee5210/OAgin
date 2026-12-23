@@ -285,3 +285,15 @@ isolated Outlast-only workflow
 
 This remains a static parser/runtime foundation only. It does not create an
 APK or Engine Core and does not establish a playable first launch.
+
+
+## 2026-12-23 — Private real-package verification baseline (#35 / Ghidra #75)
+
+The private Reverse_enginering repository has now completed two separate Outlast validation gates:
+
+- [Ghidra baseline #75](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51400898369) completed its 40-test preflight, restored and verified the pinned private input set, inventoried the UE3/Wwise package headers, passed the Python Core.upk table/compression checks and completed the normalized headless-analysis export receipt. Detailed Ghidra metadata and the project remain in the private runner cache.
+- [Native package validation #35](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51397863604) built the host C++ inspectors, passed CTest 2/2, decoded all seven real LZO blocks across Core.upk and AdminBlock_Persistent.upk, parsed the measured 868/3 and 860/2 tables and package-local graphs, accounted for all 86 import references by explicit resolution status, and passed the bounded serial-payload accounting/profile gate.
+- The native validation used public source commit `42b570921dc960b3c762db1bf18792fc52465c6c`. The real payload scan is a framing/accounting result only: class-specific compound values, UObject reflection, UnrealScript, map loading and gameplay remain unimplemented.
+- Full game data, Ghidra exports, class/property identifiers, export indices, source offsets, parser-failure samples and serialized bytes remain private. No game-derived reports or binaries are part of the public branch.
+
+The next code increment should implement one evidence-backed property-value family at a time in `outlast-native-runtime`, with strict bounds and synthetic tests, then run the isolated Outlast-only host/ARM64 validation and the private package scan again. Do not start the renderer, create an Engine Core archive or mark the engine playable until UObject metadata, import resolution and first-map requirements have been validated.
