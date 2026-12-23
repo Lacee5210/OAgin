@@ -8,6 +8,7 @@ import com.oagin.quake4.sdl.SDLActivity;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 /** OAgin's isolated SDL3 host; native Quake 4 input also supplies the first-party touch HUD. */
 public final class Quake4Activity extends SDLActivity {
@@ -16,13 +17,32 @@ public final class Quake4Activity extends SDLActivity {
         return new String[]{"OQ4Cxx", "SDL3", "quake4"};
     }
 
+    @Override public void loadLibraries() {
+        String[] libraries = getLibraries();
+        Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_START",
+                "libraries=" + Arrays.toString(libraries)
+                        + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
+        try {
+            super.loadLibraries();
+            Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_OK",
+                    "libraries=" + Arrays.toString(libraries));
+        } catch (RuntimeException | Error failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_NATIVE_LIBRARY_LOAD_FAILED",
+                    "libraries=" + Arrays.toString(libraries), failure);
+            throw failure;
+        }
+    }
+
     /** No saved touch preference exists yet; let the engine apply its native defaults. */
     public float[] getTouchSetup() { return null; }
     public String getTouchLayout() { return null; }
     public String getInterfaceSetup() { return null; }
 
     @Override protected String[] getArguments() {
-        if (getIntent() == null) return new String[0];
+        if (getIntent() == null) {
+            Quake4ProcessDiagnostics.warn("QUAKE4_ARGUMENTS_MISSING", "Activity intent is null");
+            return new String[0];
+        }
         String dataPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_DATA_DIRECTORY);
         String userPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_USER_DIRECTORY);
         boolean multiplayer = getIntent().getBooleanExtra(Quake4RuntimeSpec.EXTRA_MULTIPLAYER, false);
@@ -37,13 +57,18 @@ public final class Quake4Activity extends SDLActivity {
             File logs = new File(user, "logs");
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
-            // The redistributable overlay is read from the installed Quake 4 Core; no APK asset copy remains.
+
+            // The openQ4 runtime overlay is in the installed Core, not in fs_basepath.
+            // openQ4 resolves this content through its standard fs_cdpath search root.
             File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+            String nativeLibraryDirectory = getApplicationInfo().nativeLibraryDir;
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
-            setEnvironmentVariable("OPENQ4_NATIVE_LIBS", getApplicationInfo().nativeLibraryDir);
+            setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);
             setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());
-            return new String[]{
+
+            String[] arguments = new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
+                    "+set", "fs_cdpath", contentRoot.getAbsolutePath(),
                     "+set", "fs_savepath", user.getAbsolutePath(),
                     "+set", "fs_cachepath", cache.getAbsolutePath(),
                     "+set", "fs_game", "baseoq4",
@@ -56,8 +81,34 @@ public final class Quake4Activity extends SDLActivity {
                     "+set", "logFile", "2",
                     "+set", "logFileName", "logs/openq4.log"
             };
-        } catch (IOException failure) {
+            Quake4ProcessDiagnostics.info("QUAKE4_ARGUMENTS_READY",
+                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                            + " fs_basepath=" + data.getAbsolutePath()
+                            + " fs_cdpath=" + contentRoot.getAbsolutePath()
+                            + " fs_savepath=" + user.getAbsolutePath()
+                            + " fs_cachepath=" + cache.getAbsolutePath()
+                            + " nativeLibraryDir=" + nativeLibraryDirectory
+                            + " stagedQ4base=" + q4base.isDirectory()
+                            + " commandArgumentCount=" + arguments.length);
+            return arguments;
+        } catch (IOException | RuntimeException failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_ARGUMENT_PREPARATION_FAILED",
+                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer"), failure);
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
+        }
+    }
+
+    /** SDL invokes this on its dedicated thread after the Surface becomes ready. */
+    @Override protected void main() {
+        Quake4ProcessDiagnostics.info("QUAKE4_SDL_MAIN_ENTER", "thread=" + Thread.currentThread().getName());
+        try {
+            super.main();
+            Quake4ProcessDiagnostics.info("QUAKE4_SDL_MAIN_RETURNED",
+                    "nativeRunMainReturned=true; inspect the engine log for its exit reason");
+        } catch (RuntimeException | Error failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_SDL_MAIN_FAILED",
+                    "thread=" + Thread.currentThread().getName(), failure);
+            throw failure;
         }
     }
 
@@ -87,7 +138,24 @@ public final class Quake4Activity extends SDLActivity {
     }
 
     @Override protected void onCreate(Bundle state) {
+        Quake4ProcessDiagnostics.initialize(this);
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_BEGIN",
+                "device=" + android.os.Build.MANUFACTURER + "/" + android.os.Build.MODEL
+                        + " sdk=" + android.os.Build.VERSION.SDK_INT
+                        + " process=" + android.os.Process.myPid()
+                        + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
         super.onCreate(state);
         getWindow().getDecorView().setSystemUiVisibility(5894 | 512 | 1024);
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_RETURNED", "sdlActivitySetupReturned=true");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_RESUMED", "surfaceLifecycleAwaiting=true");
+    }
+
+    @Override protected void onPause() {
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_PAUSING", "finishing=" + isFinishing());
+        super.onPause();
     }
 }
