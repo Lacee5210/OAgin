@@ -1,11 +1,12 @@
-## 2026-12-23 — Quake 4 openQ4 launch-path correction (candidate 0.5.97)
+## 2026-12-23 — Quake 4 Android working-directory contract and diagnostics (candidate 0.5.97)
 
-- The supplied HONOR CRT-NX1 `oagin.log` confirms cached staging of 32 Quake 4 PK4 archives (2,818,946,572 bytes) and successful Android Activity hand-off, but records native startup as unconfirmed.
-- The host supplied the retail path through `fs_basepath` and the Core overlay through `OPENQ4_CONTENT_ROOT`, but omitted the standard openQ4 `fs_cdpath` cvar. The runtime Core's `baseoq4/` assets therefore had no explicit engine search-root binding.
-- Quake4Activity now sets `fs_cdpath` to the canonical content root of the installed, verified Quake 4 Core. `fs_basepath` still points to the parent of the user-provided `q4base/`, and `fs_savepath` remains private to the game profile.
-- Added logging in the isolated `:quake4` process for native library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. The launcher now captures Android process-exit details, available tombstone traces and recent `openq4.log` lines.
+- The supplied HONOR CRT-NX1 `oagin.log` confirms cached staging of 32 Quake 4 PK4 archives (2,818,946,572 bytes) and successful Android Activity hand-off. The old main-process log cannot show what happened after the Activity moved into the isolated `:quake4` process.
+- Compared the host against the exact pinned openQ4 v0.15.0 source commit `0fc858e6e7ea771859c122249a255a402f9c6363`. Its Android `Sys_DefaultBasePath()` resolves from `Posix_Cwd()` and documents that the host must change the process working directory to the directory containing `q4base/` before native main. OAgin previously passed `+set fs_basepath` but did not explicitly set that process working directory.
+- Confirmed that OAgin already supplied the pinned Android `OPENQ4_CONTENT_ROOT` contract. Android `Sys_DefaultCDPath()` reads this environment variable and the filesystem assigns the locked `fs_cdpath` from it. The initial hypothesis that the `fs_cdpath` CVar was missing was incorrect; the redundant `+set fs_cdpath` was removed.
+- `Quake4Activity` now changes the isolated process cwd to the validated private `game-incoming/` directory before native startup, keeping `fs_basepath` on that same root. The verified Core overlay, saves/cache and extracted native library roots remain separate.
+- Added logging in the isolated `:quake4` process for Activity startup, native library loading, resolved launch paths/arguments, SDL main entry/return and Java exceptions. The launcher now captures Android process-exit details, available tombstone traces and recent `openq4.log` lines.
 - This is Java host/package-only work. Reuse the existing Quake 4 Core Release and every other immutable Core artifact. **Do not run the Quake 4 native builder or any other engine builder.**
-- Candidate version: OAgin 0.5.97 / versionCode 105. Regression and package-only CI plus target-phone launch retest are pending. Device acceptance must confirm the Quake 4 menu and a single-player map before the engine is marked playable.
+- Candidate version: OAgin 0.5.97 / versionCode 105. Regression and package-only CI plus target-phone launch retest are pending. The device failure is not considered resolved until the phone reaches the Quake 4 menu and a single-player map.
 
 See [docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md](docs/VALIDATION_QUAKE4_LAUNCH_2026-12-23.md).
 
