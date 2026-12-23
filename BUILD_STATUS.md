@@ -1,3 +1,15 @@
+## 2026-12-23 — OAgin 0.5.94 touch/menu fix; OpenJK-only Core published; APK package-only verification
+
+- Merged PR [#43](https://github.com/Lacee5210/OAgin/pull/43) at commit [75c4fbec6f4698e77001a9a0b6edbdab815cce40](https://github.com/Lacee5210/OAgin/commit/75c4fbec6f4698e77001a9a0b6edbdab815cce40). The PR gate passed the complete Python regression suite, Android JVM tests/Java-Kotlin compile and shell-script syntax checks.
+- OpenJK's native SDL input loop now treats `KEYCATCH_UI` as full-screen absolute-cursor mode on Android, keeps the menu cursor visible, forwards mouse motion while the UI catcher is active, and hides the cursor again during gameplay. The checked-in source and clean-source patcher carry the same Android-only changes. Non-Android SDL mouse behavior remains unchanged.
+- DOOM 3 BFG's Java input sink now routes menu cursor movement via the supported Q3E motion callback because the pinned native interface exposes no mouse-position callback (`mouseEvent = NULL`). The existing DOOM 3 BFG Core was reused; it was not rebuilt.
+- Isolated native workflow [#51317776322](https://github.com/Lacee5210/OAgin/actions/runs/51317776322) selected **only OpenJK ARM64**. Source/LFS preparation, clean regression checks, SDK/NDK setup, OpenJK native build and verified Core archive/checksum persistence all passed. No other engine build was started.
+- Published immutable prerelease [oagin-engine-openjk-51317776322](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-51317776322). ARM64 Core archive: 42,353,080 bytes; GitHub SHA-256: `4c9238289ea7e589297a29882ab66c08c6a0c11659ef9fc0bb0f37d9fc843b2c`. Both archive and `.sha256` sidecar are uploaded.
+- Updated only the `openjk` value in `.oagin-engine-artifact-runs.json` to run `51317776322`. Existing FTEQW, GZDoom, Quake 4, DOOM 3 BFG, RTCW and other engine run IDs are unchanged. Set `.oagin-build-engine-matrix` to `engine=package` (revision 75), so the next workflow restores verified Core Releases and does not compile native engines.
+- **Pending:** package-only workflow must restore all Core Releases, pass the full ARM64/16 KB runtime matrix and native hash attestation, compile/assemble the OAgin 0.5.94 APK, verify APK contents and 16 KB alignment, and publish `v0.5.94` as Latest. The Android device retest for Jedi menus and DOOM 3 BFG menu clicks remains outstanding; do not mark the input behavior device-verified until confirmed after install.
+ 
+---
+
 ## 2026-12-22 — RTCW first-checkout private-storage bootstrap correction
 
 - Package workflow #1059 passed the clean-source regression gate: 563 tests, 2 skipped. The artifact selector validated all 13 immutable Core run IDs; the package job restored the same 13 Core payloads, verified the complete 14/14 ARM64/16 KB runtime matrix, and completed native SHA-256 attestation.
