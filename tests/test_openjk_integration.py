@@ -409,8 +409,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('int newlyPressed = targetState & ~before;', shared)
         self.assertIn('currentState &= ~bit;', shared)
         self.assertIn('currentState |= bit;', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_UP', shared)
-        self.assertIn('sink.mouse(currentState, MotionEvent.ACTION_DOWN', shared)
+        self.assertIn('sendMouseButtonTransition(currentState, MotionEvent.ACTION_UP, x, y);', shared)
+        self.assertIn('sendMouseButtonTransition(currentState, MotionEvent.ACTION_DOWN, x, y);', shared)
+        self.assertIn('boolean relative = gameplayMode;', shared)
 
     def test_multitouch_key_ownership_prevents_early_key_release(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
