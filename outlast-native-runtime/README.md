@@ -271,3 +271,28 @@ This validates the new graph feature against synthetic fixtures and the Android
 compiler. The next acceptance gate is to run the updated private payload
 inspector on the real owner-supplied packages. All class/property histograms
 and object paths must remain in the private runner cache.
+
+
+### Private serialized-reference inspection
+
+The host-only `outlast_catalog_inspect` utility accepts an optional
+`--property-refs` switch:
+
+```sh
+outlast_catalog_inspect Core.upk AdminBlock_Persistent.upk
+outlast_catalog_inspect --property-refs Core.upk AdminBlock_Persistent.upk
+```
+
+The default invocation reports package import resolution only. The optional
+switch additionally walks every export with serial data in the measured
+868/3 and 860/2 dialects, frames tagged properties, appends supported direct
+ObjectProperty references to the graph, and resolves import targets against
+the complete in-memory package catalog.
+
+The extended JSON contains aggregate counters only: serial exports, parsed and
+rejected property blocks, total/null/non-null ObjectProperty references,
+import-vs-local-export targets, and the seven package-catalog resolution
+statuses. It does not print property names, object paths, property values or
+per-export identifiers. Keep the full output in the private runner cache when
+processing owner-supplied game data. This switch is a diagnostic/validation
+path, not a game runtime or asset loader.
