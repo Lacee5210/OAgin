@@ -171,15 +171,15 @@ void print_property_reference_scan(const PropertyReferenceScan& scan) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    bool scan_property_references = false;
+    bool enable_property_reference_scan = false;
     int first_package_argument = 1;
     if (argc > 1 && std::string(argv[1]) == "--property-refs") {
-        scan_property_references = true;
+        enable_property_reference_scan = true;
         first_package_argument = 2;
     }
     if (argc - first_package_argument < 2) {
         std::cerr << "usage: outlast_catalog_inspect [--property-refs] "
-                  << "<package.upk> <package.upk> [more.upk ...]\\n";
+                  << "<package.upk> <package.upk> [more.upk ...]\n";
         return 2;
     }
 
@@ -207,7 +207,7 @@ int main(int argc, char** argv) {
 
         std::cout << "{\n  \"packageCount\": " << catalog.size() << ",\n"
                   << "  \"propertyReferenceScanEnabled\": "
-                  << (scan_property_references ? "true" : "false") << ",\n"
+                  << (enable_property_reference_scan ? "true" : "false") << ",\n"
                   << "  \"packages\": [\n";
         for (std::size_t package_index = 0u;
              package_index < package_ids.size(); ++package_index) {
@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
                           << statuses[status];
             }
             std::cout << "\n      }";
-            if (scan_property_references) {
+            if (enable_property_reference_scan) {
                 const auto scan = scan_property_references(
                     package_paths[package_index], *package, catalog);
                 total_property_reference_count += scan.object_property_reference_count;
@@ -250,13 +250,13 @@ int main(int argc, char** argv) {
                     total_property_reference_statuses[status] +=
                         scan.resolution_counts[status];
                 }
-                std::cout << ",\\n";
+                std::cout << ",\n";
                 print_property_reference_scan(scan);
                 std::cout << "    }";
             } else {
-                std::cout << "\\n    }";
+                std::cout << "\n    }";
             }
-            std::cout << (package_index + 1u == package_ids.size() ? "\\n" : ",\\n");
+            std::cout << (package_index + 1u == package_ids.size() ? "\n" : ",\n");
         }
 
         std::cout << "  ],\n"
@@ -267,9 +267,9 @@ int main(int argc, char** argv) {
                       << "    \"" << kStatusNames[status] << "\": "
                       << total_statuses[status];
         }
-        std::cout << "\\n  }";
+        std::cout << "\n  }";
         if (scan_property_references) {
-            std::cout << ",\\n"
+            std::cout << ",\n"
                       << "  \"totalObjectPropertyReferenceCount\": "
                       << total_property_reference_count << ",\\n"
                       << "  \"totalNonNullObjectPropertyEdgeCount\": "
@@ -279,13 +279,13 @@ int main(int argc, char** argv) {
                       << "  \"totalPropertyReferenceResolutionCounts\": {";
             for (std::size_t status = 0u;
                  status < total_property_reference_statuses.size(); ++status) {
-                std::cout << (status == 0u ? "\\n" : ",\\n")
+                std::cout << (status == 0u ? "\n" : ",\n")
                           << "    \"" << kStatusNames[status] << "\": "
                           << total_property_reference_statuses[status];
             }
             std::cout << "\\n  }";
         }
-        std::cout << "\\n}\\n";
+        std::cout << "\n}\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "UE3 package catalog inspection failed: " << error.what() << '\n';
