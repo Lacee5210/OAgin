@@ -228,7 +228,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
                 "        return true;\\n"
                 "  }\\n"
                 "    public static boolean setSystemCursor(int cursorID) {\\n"
-                "    return true;\\n"
+                "        return true;\\n"
                 "  }\\n"
                 "}\\n"
             )
