@@ -26,7 +26,9 @@ import java.io.File;
 import java.io.IOException;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** OAgin-isolated SDL host for the independently installed Outlast Linux ARM64 Core. */
 public class OutlastActivity extends SDLActivity {
@@ -67,6 +69,8 @@ public class OutlastActivity extends SDLActivity {
     private View stickKnob;
 
     private final boolean[] stickKeys = new boolean[4]; // W, A, S, D
+    private final Set<Integer> pressedOverlayKeys = new HashSet<>();
+    private final Set<Integer> pressedOverlayMouseButtons = new HashSet<>();
 
     @Override protected String[] getLibraries() {
         // EngineCoreLoader loads both the private, namespaced SDL2 library and the engine entry point.
@@ -355,6 +359,16 @@ public class OutlastActivity extends SDLActivity {
         touchOverlayVisible = visible;
         if (!visible) {
             updateStick(0f, 0f);
+            // Hiding the overlay can cancel child touch delivery. Release every
+            // synthetic control here so a menu/controller transition cannot stick input.
+            for (Integer scancode : new HashSet<>(pressedOverlayKeys)) {
+                safeKey(scancode, false);
+            }
+            pressedOverlayKeys.clear();
+            for (Integer button : new HashSet<>(pressedOverlayMouseButtons)) {
+                safeMouseBtn(button, false);
+            }
+            pressedOverlayMouseButtons.clear();
             if (stickKnob != null) {
                 stickKnob.setTranslationX(0f);
                 stickKnob.setTranslationY(0f);
@@ -479,11 +493,11 @@ public class OutlastActivity extends SDLActivity {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1.0f);
-                safeKey(scancode, true);
+                if (pressedOverlayKeys.add(scancode)) safeKey(scancode, true);
                 return true;
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(0.72f);
-                safeKey(scancode, false);
+                if (pressedOverlayKeys.remove(scancode)) safeKey(scancode, false);
                 return true;
             }
             return false;
@@ -497,11 +511,11 @@ public class OutlastActivity extends SDLActivity {
             int a = ev.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN) {
                 v.setAlpha(1.0f);
-                safeMouseBtn(sdlButton, true);
+                if (pressedOverlayMouseButtons.add(sdlButton)) safeMouseBtn(sdlButton, true);
                 return true;
             } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                 v.setAlpha(0.72f);
-                safeMouseBtn(sdlButton, false);
+                if (pressedOverlayMouseButtons.remove(sdlButton)) safeMouseBtn(sdlButton, false);
                 return true;
             }
             return false;
