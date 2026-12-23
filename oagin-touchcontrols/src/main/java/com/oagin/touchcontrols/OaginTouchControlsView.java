@@ -4,10 +4,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 
 import java.lang.ref.WeakReference;
 
@@ -140,6 +143,12 @@ public class OaginTouchControlsView extends View {
     private boolean gameplayMode = true;
     private boolean relativeMouseMode = true;
     private boolean cursorVisible;
+    private WeakReference<SurfaceView> targetSurfaceView = new WeakReference<>(null);
+
+    private static final class SurfaceCandidate {
+        SurfaceView view;
+        long visibleArea;
+    }
 
     public OaginTouchControlsView(Context context, Config source, InputSink inputSink) {
         super(context);
@@ -252,8 +261,14 @@ public class OaginTouchControlsView extends View {
         setRelativeMouseModeForActiveView(enabled);
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        targetSurfaceView.clear();
+    }
+
     @Override protected void onDetachedFromWindow() {
         releaseAll();
+        targetSurfaceView.clear();
         synchronized (ACTIVE_VIEW_LOCK) {
             if (activeView.get() == this) activeView.clear();
         }
@@ -354,9 +369,11 @@ public class OaginTouchControlsView extends View {
             PointerState state = new PointerState(role, x, y, button);
             pointers.put(id, state);
             if (role == ROLE_LOOK) {
-                sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
+                float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+                sink.lookTouch(MotionEvent.ACTION_DOWN, mapped[0], mapped[1], 0f, 0f);
                 if (!gameplayMode) {
-                    sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);
+                    sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,
+                            mapped[0], mapped[1], false);
                 }
             }
             if (role == ROLE_BUTTON) pressButton(id, button, x, y);
@@ -374,15 +391,27 @@ public class OaginTouchControlsView extends View {
                 float y = event.getY(i);
                 float dx = x - state.lastX;
                 float dy = y - state.lastY;
-                if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
-                    if (gameplayMode) {
-                        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,
-                                dx * config.sensitivity, dy * config.sensitivity, true);
-                    } else {
-                        // Menus need an absolute cursor position; the HUD remains touch-transparent.
-                        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);
-                    }
-                    sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
+                boolean mouseButtonPointer = state.role == ROLE_BUTTON
+                        && state.button != null && state.button.mouseMask != 0;
+                int pointerMouseMask = mouseButtonPointer ? state.button.mouseMask : 0;
+                if (OaginTouchMotionRouter.shouldDispatchRelativeLook(
+                        gameplayMode, state.role == ROLE_LOOK, mouseButtonPointer,
+                        pointerMouseMask, dx, dy, dp(0.35f))) {
+                    // A held FIRE/AIM pointer remains a camera pointer while it moves.
+                    // Preserve the full held-button mask so SDL sees movement + fire
+                    // in the same event stream; keyboard-only buttons remain excluded.
+                    float[] mapped = mapTouchToSurface(x, y, dx, dy);
+                    sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,
+                            mapped[2] * config.sensitivity, mapped[3] * config.sensitivity, true);
+                    sink.lookTouch(MotionEvent.ACTION_MOVE, mapped[0], mapped[1], mapped[2], mapped[3]);
+                } else if (state.role == ROLE_LOOK && !gameplayMode
+                        && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
+                    // Menu cursor positions are transformed from HUD-local coordinates
+                    // to the actual SDL surface buffer, not assumed to be 1:1.
+                    float[] mapped = mapTouchToSurface(x, y, dx, dy);
+                    sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,
+                            mapped[0], mapped[1], false);
+                    sink.lookTouch(MotionEvent.ACTION_MOVE, mapped[0], mapped[1], mapped[2], mapped[3]);
                 } else if (state.role == ROLE_STICK) {
                     updateStick(id, x, y);
                 }
@@ -410,9 +439,13 @@ public class OaginTouchControlsView extends View {
                     sink.movement(0f, 0f);
                     if (stickPointerId == id) stickPointerId = -1;
                     stickKnobX = stickKnobY = 0;
-                } else if (state.role == ROLE_LOOK && !gameplayMode && config.tapToClickMenus
-                        && Math.hypot(x - state.startX, y - state.startY) < dp(18)) {
-                    clickAt(x, y);
+                } else if (state.role == ROLE_LOOK) {
+                    float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+                    sink.lookTouch(MotionEvent.ACTION_UP, mapped[0], mapped[1], 0f, 0f);
+                    if (!gameplayMode && config.tapToClickMenus
+                            && Math.hypot(x - state.startX, y - state.startY) < dp(18)) {
+                        clickAt(x, y);
+                    }
                 }
             }
             invalidate();
@@ -471,13 +504,21 @@ public class OaginTouchControlsView extends View {
     private void pressButton(int pointerId, ButtonDef button, float x, float y) {
         if (button == null) return;
         if (button.keyCode != 0) setPointerKey(pointerId, button.keyCode, true);
-        if (button.mouseMask != 0) setPointerMouse(pointerId, button.mouseMask, true, x, y);
+        if (button.mouseMask != 0) {
+            setPointerMouse(pointerId, button.mouseMask, true, x, y);
+            float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+            sink.lookTouch(MotionEvent.ACTION_DOWN, mapped[0], mapped[1], 0f, 0f);
+        }
     }
 
     private void releaseButton(int pointerId, ButtonDef button, float x, float y) {
         if (button == null) return;
         if (button.keyCode != 0) setPointerKey(pointerId, button.keyCode, false);
-        if (button.mouseMask != 0) setPointerMouse(pointerId, button.mouseMask, false, x, y);
+        if (button.mouseMask != 0) {
+            float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+            sink.lookTouch(MotionEvent.ACTION_UP, mapped[0], mapped[1], 0f, 0f);
+            setPointerMouse(pointerId, button.mouseMask, false, x, y);
+        }
     }
 
     private void setPointerKey(int pointerId, int keyCode, boolean down) {
@@ -516,9 +557,12 @@ public class OaginTouchControlsView extends View {
      */
     private void sendMouseButtonTransition(int buttonState, int action, float x, float y) {
         boolean relative = gameplayMode;
-        float eventX = relative ? 0f : x;
-        float eventY = relative ? 0f : y;
-        sink.mouse(buttonState, action, eventX, eventY, relative);
+        if (relative) {
+            sink.mouse(buttonState, action, 0f, 0f, true);
+        } else {
+            float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+            sink.mouse(buttonState, action, mapped[0], mapped[1], false);
+        }
     }
 
     private void setPointerMouse(int pointerId, int mask, boolean down, float x, float y) {
@@ -529,9 +573,10 @@ public class OaginTouchControlsView extends View {
 
     private void clickAt(float x, float y) {
         if (gameplayMode || (mouseButtons.getButtonState() & 1) != 0) return;
-        float absoluteX = clamp(x, 0f, Math.max(0f, getWidth() - 1f));
-        float absoluteY = clamp(y, 0f, Math.max(0f, getHeight() - 1f));
-        // Deliver the final absolute cursor position immediately before the click.
+        float[] mapped = mapTouchToSurface(x, y, 0f, 0f);
+        float absoluteX = mapped[0];
+        float absoluteY = mapped[1];
+        // Deliver the final transformed surface position immediately before the click.
         // This avoids stale coordinates when the final MotionEvent was coalesced.
         sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);
         int clickedState = mouseButtons.getButtonState() | 1;
@@ -546,14 +591,95 @@ public class OaginTouchControlsView extends View {
         mouseButtons.releaseAll((buttonState, pressed) ->
                 sendMouseButtonTransition(buttonState, MotionEvent.ACTION_UP, 0f, 0f));
         for (PointerState state : pointers.values()) {
-            if (state.role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_CANCEL,
-                    state.lastX, state.lastY, 0f, 0f);
+            boolean cameraPointer = state.role == ROLE_LOOK
+                    || (state.role == ROLE_BUTTON && state.button != null && state.button.mouseMask != 0);
+            if (cameraPointer) {
+                float[] mapped = mapTouchToSurface(state.lastX, state.lastY, 0f, 0f);
+                sink.lookTouch(MotionEvent.ACTION_CANCEL, mapped[0], mapped[1], 0f, 0f);
+            }
         }
         pointers.clear();
         sink.movement(0f, 0f);
         stickPointerId = -1;
         stickKnobX = stickKnobY = 0;
         invalidate();
+    }
+
+    /**
+     * Resolve the visible SDL SurfaceView under this HUD and map local touch coordinates
+     * to the surface's actual buffer pixels. If an engine does not expose a SurfaceView,
+     * retain the existing 1:1 local-coordinate contract.
+     */
+    private float[] mapTouchToSurface(float x, float y, float dx, float dy) {
+        SurfaceView surface = resolveTargetSurface();
+        if (surface == null || getWidth() <= 0 || getHeight() <= 0
+                || surface.getWidth() <= 0 || surface.getHeight() <= 0) {
+            return new float[]{x, y, dx, dy};
+        }
+
+        int[] sourceLocation = new int[2];
+        int[] targetLocation = new int[2];
+        getLocationOnScreen(sourceLocation);
+        surface.getLocationOnScreen(targetLocation);
+
+        Rect surfaceFrame = surface.getHolder().getSurfaceFrame();
+        int surfaceWidth = surfaceFrame == null || surfaceFrame.width() <= 0
+                ? surface.getWidth() : surfaceFrame.width();
+        int surfaceHeight = surfaceFrame == null || surfaceFrame.height() <= 0
+                ? surface.getHeight() : surfaceFrame.height();
+        float sourceScaleX = positiveScale(getScaleX());
+        float sourceScaleY = positiveScale(getScaleY());
+        float targetScaleX = positiveScale(surface.getScaleX());
+        float targetScaleY = positiveScale(surface.getScaleY());
+
+        return new float[]{
+                OaginTouchCoordinateMapper.mapAbsolute(x, sourceLocation[0], sourceScaleX,
+                        targetLocation[0], targetScaleX, surface.getWidth(), surfaceWidth),
+                OaginTouchCoordinateMapper.mapAbsolute(y, sourceLocation[1], sourceScaleY,
+                        targetLocation[1], targetScaleY, surface.getHeight(), surfaceHeight),
+                OaginTouchCoordinateMapper.mapRelativeDelta(dx, sourceScaleX, targetScaleX,
+                        surface.getWidth(), surfaceWidth),
+                OaginTouchCoordinateMapper.mapRelativeDelta(dy, sourceScaleY, targetScaleY,
+                        surface.getHeight(), surfaceHeight)
+        };
+    }
+
+    private static float positiveScale(float scale) {
+        return scale > 0f && !Float.isNaN(scale) && !Float.isInfinite(scale) ? scale : 1f;
+    }
+
+    private SurfaceView resolveTargetSurface() {
+        SurfaceView cached = targetSurfaceView.get();
+        if (cached != null && cached.isAttachedToWindow()
+                && cached.getRootView() == getRootView() && cached.isShown()) {
+            return cached;
+        }
+
+        Rect overlayBounds = new Rect();
+        if (!getGlobalVisibleRect(overlayBounds)) return null;
+        SurfaceCandidate candidate = new SurfaceCandidate();
+        findTargetSurface(getRootView(), overlayBounds, candidate);
+        targetSurfaceView = new WeakReference<>(candidate.view);
+        return candidate.view;
+    }
+
+    private void findTargetSurface(View current, Rect overlayBounds, SurfaceCandidate best) {
+        if (current instanceof SurfaceView && current.isShown()) {
+            Rect visibleSurface = new Rect();
+            if (current.getGlobalVisibleRect(visibleSurface) && visibleSurface.intersect(overlayBounds)) {
+                long area = (long) visibleSurface.width() * visibleSurface.height();
+                if (area > best.visibleArea) {
+                    best.visibleArea = area;
+                    best.view = (SurfaceView) current;
+                }
+            }
+        }
+        if (current instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) current;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                findTargetSurface(group.getChildAt(i), overlayBounds, best);
+            }
+        }
     }
 
     private float dp(float value) { return value * density; }
