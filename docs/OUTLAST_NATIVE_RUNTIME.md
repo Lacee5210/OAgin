@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsers, real private C++ validation of Core.upk/AdminBlock_Persistent.upk, and the isolated Android ARM64 static foundation build are verified; real tagged-property payload scanning is the next milestone; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, real private validation of Core.upk/AdminBlock_Persistent.upk, private tagged-property payload scanning/accounting, and the isolated Android ARM64 static foundation build are verified; class-specific UObject/property decoding and runtime implementation remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -31,7 +31,7 @@ The current C++ library implements:
 7. Version-gated variable-length FObjectExport parsing for measured 868/3 and 860/2 packages through the exact DependsOffset boundary, including the two 32-bit halves of object flags, serial ranges, export flags, NetObjectCount array, GUID and U3unk6C.
 8. Per-export DependsMap arrays from DependsOffset through HeaderSize, including count/reference bounds validation and exact byte accounting.
 9. Per-package object-reference graph construction. Signed UE3 package indices are resolved to zero-based import/export nodes, recording import outer, export class/super/outer/archetype and DependsMap edges.
-10. A package catalog built from read-only package snapshots. Standard import outer/name chains can resolve to a unique export in another registered package; package roots, missing packages/objects, ambiguous paths and invalid cycles are reported separately. Two cases remain explicitly unsupported rather than guessed: source imports whose outer is a positive local export, and target exports whose outer is a negative reference into that package's import table.
+10. A package catalog built from read-only package snapshots. Standard import outer/name chains can resolve to a unique export in another registered package; source-side chains may alternate between import and local-export nodes when they terminate at an imported package root. Package roots, missing packages/objects, ambiguous paths and invalid cycles are reported separately. Target exports whose outer is a negative reference into that target package's import table remain explicitly unsupported rather than guessed.
 11. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
 12. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
 13. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; bytes after the terminator remain an opaque native tail.
@@ -151,9 +151,11 @@ consequence of successfully parsing Core.upk. Its dependency order is:
 2. **Completed with explicit statuses:** load both real packages in the shared
    catalog and account for all 86 import records. The full game package set and
    every external reference are not yet resolved.
-3. **Next:** run `outlast_payload_inspect` against both real packages to
-   measure tagged-property framing outcomes. Then add verified class-specific
-   property decoding and UObject/class metadata with private fixtures.
+3. **Completed:** run `outlast_payload_inspect` against both real packages in
+   the private Reverse runner and pass package identity, version/export-count
+   and parser-accounting checks. The full per-class/per-error output remains
+   private. **Next:** add verified class-specific property decoding and
+   UObject/class metadata using the private findings and validated code evidence.
 4. Resolve cross-package imports and load the first cooked map's world/level
    and essential objects, including names, references, transforms and asset links.
 5. Implement a minimal visible renderer and input path sufficient to enter a
@@ -170,7 +172,7 @@ screen alone does not count as a game launch.
 ## Not yet implemented
 
 - The real Core.upk and AdminBlock_Persistent.upk imports were loaded into one catalog and all 86 records were accounted for by resolution status. This is not a full catalog of every Outlast package and does not claim that every external import resolves.
-- Real private tagged-property parsing has not yet been confirmed against actual Outlast serial payloads. The `outlast_payload_inspect` host tool is implemented and its private-workflow integration is the next validation step. Class-specific property-value decoding is not implemented.
+- The bounded tagged-property scanner completed against the actual Core.upk and AdminBlock_Persistent.upk serial exports in private workflow [run #30](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51334607153); its non-sensitive accounting checks passed. This does not mean every export's property stream parsed successfully: failures are counted independently and detailed parser/class histograms remain private. Class-specific property-value decoding is not implemented.
 - UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.
@@ -237,3 +239,30 @@ Actual tagged-property parsing success/failure on real Outlast serial payloads
 must still be measured by that private scan. The successful Android output is
 still a static parser/runtime foundation, not a Core archive or playable
 engine.
+
+
+## 2026-12-23 — private payload scan and mixed import/export outer paths
+
+The private Reverse_enginering workflow
+[run #30](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51334607153)
+completed `outlast_payload_inspect` for the real Core.upk and
+AdminBlock_Persistent.upk serial exports. The private workflow verified the
+package identities, measured UE3 versions/export counts and parser accounting
+invariants. Detailed object identifiers, class/error histograms and per-export
+failure samples remain only in the private runner cache. A successful scan job
+does not imply that every property payload was decoded.
+
+The public package catalog now follows a source import outer through positive
+references into local exports and can continue through export outers until it
+reaches an imported package root. The path builder uses separate visited sets
+for import and export nodes, so cycles that cross the two tables are rejected.
+Package snapshot registration now validates export outer references before
+the catalog accepts the snapshot. Regression tests cover a complete mixed
+import/export path, a mixed cycle and an out-of-range export outer.
+
+The new outer-path capability is validated by synthetic host fixtures only.
+It does not yet prove that every real Outlast cross-package reference resolves.
+Exports in the target package whose outer points into that package's import
+table remain explicitly unsupported; a recursive multi-package outer resolver
+is still required. The native runtime is not playable and no Core package or
+APK is produced by this milestone.

@@ -97,38 +97,92 @@ ImportResolutionStatus build_import_path(
         return ImportResolutionStatus::InvalidOuterChain;
     }
 
-    std::unordered_set<std::uint32_t> visited;
-    std::uint32_t current = import_index;
+    // UE3 outer chains can cross the source package's two object namespaces:
+    // an import may be nested below a local export, and that export may in turn
+    // be nested below another import. Track both namespaces independently so
+    // mixed cycles are rejected without guessing an external package path.
+    enum class NodeKind : std::uint8_t { Import, Export };
+    NodeKind current_kind = NodeKind::Import;
+    std::size_t current_index = import_index;
+    std::unordered_set<std::uint32_t> visited_imports;
+    std::unordered_set<std::uint32_t> visited_exports;
     std::vector<ObjectPathSegment> reversed_path;
 
-    for (std::size_t depth = 0u; depth <= source.imports.size(); ++depth) {
-        if (current >= source.imports.size() || !visited.insert(current).second) {
+    const auto maximum_depth = source.imports.size() + source.exports.size() + 1u;
+    for (std::size_t depth = 0u; depth < maximum_depth; ++depth) {
+        if (current_kind == NodeKind::Import) {
+            if (current_index >= source.imports.size()) {
+                return ImportResolutionStatus::InvalidOuterChain;
+            }
+            const auto index = static_cast<std::uint32_t>(current_index);
+            if (!visited_imports.insert(index).second) {
+                return ImportResolutionStatus::InvalidOuterChain;
+            }
+
+            const auto& item = source.imports[index];
+            reversed_path.push_back(ObjectPathSegment{
+                item.object_name, item.object_name_number});
+
+            if (item.package_index == 0) {
+                root_package_name = item.object_name;
+                reversed_path.pop_back();
+                std::reverse(reversed_path.begin(), reversed_path.end());
+                object_path = std::move(reversed_path);
+                return ImportResolutionStatus::ResolvedExport;
+            }
+            if (item.package_index < 0) {
+                const auto outer = static_cast<std::uint64_t>(
+                    -static_cast<std::int64_t>(item.package_index) - 1);
+                if (outer >= source.imports.size()) {
+                    return ImportResolutionStatus::InvalidOuterChain;
+                }
+                current_kind = NodeKind::Import;
+                current_index = static_cast<std::size_t>(outer);
+            } else {
+                const auto outer = static_cast<std::uint64_t>(item.package_index - 1);
+                if (outer >= source.exports.size()) {
+                    return ImportResolutionStatus::InvalidOuterChain;
+                }
+                current_kind = NodeKind::Export;
+                current_index = static_cast<std::size_t>(outer);
+            }
+            continue;
+        }
+
+        if (current_index >= source.exports.size()) {
             return ImportResolutionStatus::InvalidOuterChain;
         }
-        const auto& item = source.imports[current];
+        const auto index = static_cast<std::uint32_t>(current_index);
+        if (!visited_exports.insert(index).second) {
+            return ImportResolutionStatus::InvalidOuterChain;
+        }
+
+        const auto& item = source.exports[index];
         reversed_path.push_back(ObjectPathSegment{
             item.object_name, item.object_name_number});
 
         if (item.package_index == 0) {
-            root_package_name = item.object_name;
-            reversed_path.pop_back();
-            std::reverse(reversed_path.begin(), reversed_path.end());
-            object_path = std::move(reversed_path);
-            return ImportResolutionStatus::ResolvedExport;
-        }
-        if (item.package_index > 0) {
-            // Positive import outer indices point into this package's export
-            // table. This case is retained explicitly until package-local outer
-            // objects can be joined to an imported package path.
+            // This chain terminates in an export owned by the source package,
+            // not in an imported package root. It cannot identify an external
+            // package against which the import can be resolved.
             return ImportResolutionStatus::UnsupportedOuterReference;
         }
-
-        const auto outer = static_cast<std::uint64_t>(
-            -static_cast<std::int64_t>(item.package_index) - 1);
-        if (outer >= source.imports.size()) {
-            return ImportResolutionStatus::InvalidOuterChain;
+        if (item.package_index < 0) {
+            const auto outer = static_cast<std::uint64_t>(
+                -static_cast<std::int64_t>(item.package_index) - 1);
+            if (outer >= source.imports.size()) {
+                return ImportResolutionStatus::InvalidOuterChain;
+            }
+            current_kind = NodeKind::Import;
+            current_index = static_cast<std::size_t>(outer);
+        } else {
+            const auto outer = static_cast<std::uint64_t>(item.package_index - 1);
+            if (outer >= source.exports.size()) {
+                return ImportResolutionStatus::InvalidOuterChain;
+            }
+            current_kind = NodeKind::Export;
+            current_index = static_cast<std::size_t>(outer);
         }
-        current = static_cast<std::uint32_t>(outer);
     }
 
     return ImportResolutionStatus::InvalidOuterChain;
@@ -182,6 +236,10 @@ void PackageCatalog::add_package(PackageSnapshot package) {
         if (package.exports[index].index != index) {
             throw PackageError("Package snapshot export indices are not contiguous.");
         }
+        (void)resolve_package_index(
+            package.exports[index].package_index,
+            package.summary.import_count,
+            package.summary.export_count);
     }
     packages_.push_back(std::move(package));
 }

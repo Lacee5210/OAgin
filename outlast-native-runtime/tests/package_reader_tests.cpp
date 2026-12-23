@@ -1018,6 +1018,113 @@ void test_cross_package_import_resolution_by_outer_path() {
             "missing target object was not reported as MissingExport");
 }
 
+void test_cross_package_import_resolution_follows_local_export_outers() {
+    outlast::ue3::ExportEntry target_container;
+    target_container.index = 0u;
+    target_container.object_name = "Container";
+    target_container.package_index = 0;
+
+    outlast::ue3::ExportEntry target_inner;
+    target_inner.index = 1u;
+    target_inner.object_name = "Inner";
+    target_inner.package_index = 1;
+
+    outlast::ue3::ExportEntry target_leaf;
+    target_leaf.index = 2u;
+    target_leaf.object_name = "Leaf";
+    target_leaf.package_index = 2;
+
+    auto target = make_catalog_package(
+        "Core", 0u, {}, {target_container, target_inner, target_leaf});
+
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry leaf_import;
+    leaf_import.index = 1u;
+    leaf_import.object_name = "Leaf";
+    leaf_import.package_index = 2; // The outer is source export 1.
+
+    outlast::ue3::ExportEntry source_container;
+    source_container.index = 0u;
+    source_container.object_name = "Container";
+    source_container.package_index = -1; // Its outer is imported package Core.
+
+    outlast::ue3::ExportEntry source_inner;
+    source_inner.index = 1u;
+    source_inner.object_name = "Inner";
+    source_inner.package_index = 1; // Its outer is source export 0.
+
+    auto source = make_catalog_package(
+        "Game", 2u, {root, leaf_import}, {source_container, source_inner});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(target));
+    catalog.add_package(std::move(source));
+
+    const auto resolutions = catalog.resolve_imports("Game");
+    require(resolutions.size() == 2u, "mixed-outer resolver returned the wrong import count");
+    require(resolutions[0].status ==
+                outlast::ue3::ImportResolutionStatus::PackageRoot,
+            "mixed-outer fixture package root did not resolve");
+    require(resolutions[1].status ==
+                outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+            resolutions[1].target_package_id == "Core" &&
+            resolutions[1].target_export_index == 2,
+            "import nested below a local export did not resolve in the external package");
+    require(resolutions[1].object_path.size() == 3u &&
+            resolutions[1].object_path[0].name == "Container" &&
+            resolutions[1].object_path[1].name == "Inner" &&
+            resolutions[1].object_path[2].name == "Leaf",
+            "mixed import/export outer chain produced an incorrect object path");
+}
+
+void test_cross_package_import_resolution_rejects_mixed_outer_cycles() {
+    outlast::ue3::ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    outlast::ue3::ImportEntry cyclic_import;
+    cyclic_import.index = 1u;
+    cyclic_import.object_name = "Nested";
+    cyclic_import.package_index = 1; // Outer is the export below.
+
+    outlast::ue3::ExportEntry cyclic_export;
+    cyclic_export.index = 0u;
+    cyclic_export.object_name = "LocalOuter";
+    cyclic_export.package_index = -2; // Outer points back to the import above.
+
+    auto source = make_catalog_package(
+        "Source", 2u, {root, cyclic_import}, {cyclic_export});
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(source));
+
+    const auto resolutions = catalog.resolve_imports("Source");
+    require(resolutions[1].status ==
+                outlast::ue3::ImportResolutionStatus::InvalidOuterChain,
+            "mixed import/export outer cycle was not rejected");
+}
+
+void test_package_catalog_rejects_invalid_export_outer_reference() {
+    outlast::ue3::ExportEntry invalid;
+    invalid.index = 0u;
+    invalid.object_name = "InvalidOuter";
+    invalid.package_index = 2; // No second export exists.
+
+    auto source = make_catalog_package("Source", 0u, {}, {invalid});
+    outlast::ue3::PackageCatalog catalog;
+    bool rejected = false;
+    try {
+        catalog.add_package(std::move(source));
+    } catch (const outlast::ue3::PackageError&) {
+        rejected = true;
+    }
+    require(rejected, "package catalog accepted an out-of-range export outer reference");
+}
+
 void test_cross_package_import_resolution_reports_ambiguous_exports() {
     outlast::ue3::ExportEntry first;
     first.index = 0u;
@@ -1296,6 +1403,9 @@ int main() {
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_cross_package_import_resolution_by_outer_path();
+        test_cross_package_import_resolution_follows_local_export_outers();
+        test_cross_package_import_resolution_rejects_mixed_outer_cycles();
+        test_package_catalog_rejects_invalid_export_outer_reference();
         test_cross_package_import_resolution_reports_ambiguous_exports();
         test_cross_package_import_resolution_reports_missing_and_unsupported_paths();
         test_cross_package_import_resolution_reports_unresolved_export_outers();

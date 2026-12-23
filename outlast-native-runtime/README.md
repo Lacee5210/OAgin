@@ -36,10 +36,12 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   into zero-based import/export nodes and records import outers, export class,
   super, outer, archetype and DependsMap edges.
 - A package catalog that builds snapshots from read-only UPK metadata and resolves
-  external import outer/name paths across registered packages. It distinguishes
-  package roots, unique exports, missing package/object, ambiguous paths,
-  invalid cycles and unsupported outer paths. It does not yet resolve an
-  import nested under a local export or an export nested under an external import.
+  external import outer/name paths across registered packages. Source-side outer
+  chains may alternate between imports and local exports when they terminate at
+  an imported package root. It distinguishes package roots, unique exports,
+  missing package/object, ambiguous paths, invalid cycles and unsupported outer
+  paths. A target export nested under an import in that target package remains
+  unresolved until recursive cross-package outer resolution is implemented.
 - A small decompressed-block cache so name/import/export/dependency scans do not
   repeatedly decompress the same LZO/zlib block.
 - Host-side synthetic package tests, including malformed references, export
@@ -102,9 +104,11 @@ a concrete export. Detailed reports and all game data remain private.
 - The two-package catalog accounts for 86 real import records by resolution
   status. It is not yet a full catalog of all Outlast packages and does not
   claim that all external imports resolve.
-- Tagged-property framing is implemented and primitive types have synthetic
-  coverage for both dialects. Actual private export serial payload scanning is
-  the next validation gate; class-specific property values remain opaque.
+- Tagged-property framing and primitive decoding have synthetic coverage for
+  both dialects. The private payload scan completed for the real Core.upk and
+  AdminBlock_Persistent.upk serial exports, and its non-sensitive accounting
+  gate passed. Detailed class/error histograms remain only in the private runner
+  cache; class-specific property values remain opaque.
 - UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
@@ -118,8 +122,11 @@ a concrete export. Detailed reports and all game data remain private.
    table and package-local graph validation.
 2. **Completed for the first two packages:** account for all 86 import records
    in a shared catalog; the full Outlast package set remains to be cataloged.
-3. **Next:** run `outlast_payload_inspect` against the real export serial data,
-   then add verified class-specific property decoding and UObject/class metadata.
+3. **Completed:** run `outlast_payload_inspect` against the real export serial
+   data in the private Reverse runner and pass the package/counter accounting
+   checks. **Next:** use the private class/error histograms and verified
+   disassembly metadata to add class-specific property decoding and UObject/class
+   metadata.
 4. Load a representative cooked map and its essential world/level objects.
 5. Render a visible interactive scene with input, then implement the specific
    assets and Outlast gameplay systems needed for a real first launch.
@@ -170,3 +177,27 @@ implementation is not copied into this project.
 
 The original game data and Ghidra-derived data remain private. No commercial
 package, executable, asset or generated game code is included here.
+
+
+## 2026-12-23 — real payload scan and mixed outer-chain resolution
+
+The private Reverse_enginering workflow #30 completed the bounded
+`outlast_payload_inspect` scan for the owner-supplied Core.upk and
+AdminBlock_Persistent.upk serial exports. Its non-sensitive package identity,
+version/export-count and parser-accounting checks passed. The full class/error
+histograms and per-export diagnostics remain in the private runner cache; no
+game-derived report is copied into this repository.
+
+The package catalog now follows a source import's positive outer reference into
+the source package's export table, and it can continue through further export
+outers and back into import outers. A mixed chain resolves only when it reaches
+an imported package root. Separate visited sets reject cycles across both
+object namespaces, and snapshot registration now validates export outer indices
+as well as import outer indices.
+
+Host regression fixtures cover successful import → export → export → import
+resolution, mixed import/export cycles and invalid export outer indices. These
+are synthetic metadata tests; they do not claim that every real Outlast import
+is resolved. Target exports whose outer is imported from another package remain
+explicitly unsupported. The isolated ARM64 build and the host regression suite
+must pass before this change is considered verified.
