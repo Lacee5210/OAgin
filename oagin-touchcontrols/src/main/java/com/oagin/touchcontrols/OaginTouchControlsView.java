@@ -128,7 +128,7 @@ public class OaginTouchControlsView extends View {
     private final List<ButtonDef> buttons = new ArrayList<>();
     private final Map<Integer, PointerState> pointers = new HashMap<>();
     private final Map<Integer, Set<Integer>> keyOwners = new HashMap<>();
-    private final Map<Integer, Set<Integer>> mouseOwners = new HashMap<>();
+    private final MouseButtonTracker mouseButtons = new MouseButtonTracker();
 
     private float density;
     private float stickRadius;
@@ -137,7 +137,6 @@ public class OaginTouchControlsView extends View {
     private float stickKnobX;
     private float stickKnobY;
     private int stickPointerId = -1;
-    private int mouseButtonState;
     private boolean gameplayMode = true;
     private boolean relativeMouseMode = true;
     private boolean cursorVisible;
@@ -357,7 +356,7 @@ public class OaginTouchControlsView extends View {
             if (role == ROLE_LOOK) {
                 sink.lookTouch(MotionEvent.ACTION_DOWN, x, y, 0f, 0f);
                 if (!gameplayMode) {
-                    sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);
+                    sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);
                 }
             }
             if (role == ROLE_BUTTON) pressButton(id, button, x, y);
@@ -377,11 +376,11 @@ public class OaginTouchControlsView extends View {
                 float dy = y - state.lastY;
                 if (state.role == ROLE_LOOK && (Math.abs(dx) + Math.abs(dy) > dp(0.35f))) {
                     if (gameplayMode) {
-                        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE,
+                        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE,
                                 dx * config.sensitivity, dy * config.sensitivity, true);
                     } else {
                         // Menus need an absolute cursor position; the HUD remains touch-transparent.
-                        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, x, y, false);
+                        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, x, y, false);
                     }
                     sink.lookTouch(MotionEvent.ACTION_MOVE, x, y, dx, dy);
                 } else if (state.role == ROLE_STICK) {
@@ -514,78 +513,29 @@ public class OaginTouchControlsView extends View {
     }
 
     private void setPointerMouse(int pointerId, int mask, boolean down, float x, float y) {
-        int before = mouseButtonState;
-        for (int bit = 1; bit <= 8; bit <<= 1) {
-            if ((mask & bit) == 0) continue;
-            Set<Integer> owners = mouseOwners.get(bit);
-            if (down) {
-                if (owners == null) {
-                    owners = new HashSet<>();
-                    mouseOwners.put(bit, owners);
-                }
-                owners.add(pointerId);
-            } else if (owners != null) {
-                owners.remove(pointerId);
-                if (owners.isEmpty()) mouseOwners.remove(bit);
-            }
-        }
-        int targetState = computeMouseState();
-        if (before != targetState) {
-            int currentState = before;
-            int newlyReleased = before & ~targetState;
-            int newlyPressed = targetState & ~before;
-            // SDL Android consumes a complete button bitmask and computes the changed
-            // button against its previous state. Emit one transition at a time so
-            // simultaneous fire+aim releases both generate their own SDL button-up.
-            for (int bit = 1; bit <= 8; bit <<= 1) {
-                if ((newlyReleased & bit) != 0) {
-                    currentState &= ~bit;
-                    sendMouseButtonTransition(currentState, MotionEvent.ACTION_UP, x, y);
-                }
-            }
-            for (int bit = 1; bit <= 8; bit <<= 1) {
-                if ((newlyPressed & bit) != 0) {
-                    currentState |= bit;
-                    sendMouseButtonTransition(currentState, MotionEvent.ACTION_DOWN, x, y);
-                }
-            }
-        }
-        mouseButtonState = targetState;
-    }
-
-    private int computeMouseState() {
-        int result = 0;
-        for (Integer bit : mouseOwners.keySet()) result |= bit;
-        return result;
+        mouseButtons.setPointerButton(pointerId, mask, down, (buttonState, pressed) ->
+                sendMouseButtonTransition(buttonState,
+                        pressed ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_UP, x, y));
     }
 
     private void clickAt(float x, float y) {
-        if (gameplayMode || (mouseButtonState & 1) != 0) return;
+        if (gameplayMode || (mouseButtons.getButtonState() & 1) != 0) return;
         float absoluteX = clamp(x, 0f, Math.max(0f, getWidth() - 1f));
         float absoluteY = clamp(y, 0f, Math.max(0f, getHeight() - 1f));
         // Deliver the final absolute cursor position immediately before the click.
         // This avoids stale coordinates when the final MotionEvent was coalesced.
-        sink.mouse(mouseButtonState, MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);
-        int clickedState = mouseButtonState | 1;
+        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_MOVE, absoluteX, absoluteY, false);
+        int clickedState = mouseButtons.getButtonState() | 1;
         sink.mouse(clickedState, MotionEvent.ACTION_DOWN, absoluteX, absoluteY, false);
-        sink.mouse(mouseButtonState, MotionEvent.ACTION_UP, absoluteX, absoluteY, false);
+        sink.mouse(mouseButtons.getButtonState(), MotionEvent.ACTION_UP, absoluteX, absoluteY, false);
     }
 
     /** Release every synthetic key/button before pause, destroy, focus loss or cancellation. */
     public void releaseAll() {
         for (Integer key : new HashSet<>(keyOwners.keySet())) sink.keyUp(key);
         keyOwners.clear();
-        if (mouseButtonState != 0) {
-            int remainingButtons = mouseButtonState;
-            for (int bit = 1; bit <= 8; bit <<= 1) {
-                if ((remainingButtons & bit) != 0) {
-                    remainingButtons &= ~bit;
-                    sendMouseButtonTransition(remainingButtons, MotionEvent.ACTION_UP, 0f, 0f);
-                }
-            }
-            mouseButtonState = 0;
-        }
-        mouseOwners.clear();
+        mouseButtons.releaseAll((buttonState, pressed) ->
+                sendMouseButtonTransition(buttonState, MotionEvent.ACTION_UP, 0f, 0f));
         for (PointerState state : pointers.values()) {
             if (state.role == ROLE_LOOK) sink.lookTouch(MotionEvent.ACTION_CANCEL,
                     state.lastX, state.lastY, 0f, 0f);

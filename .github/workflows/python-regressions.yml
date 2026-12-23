@@ -154,6 +154,20 @@ jobs:
           cd "$PROJECT_ROOT"
           python3 -m unittest discover -s tests -v
 
+      - name: Run isolated touch-controls JVM unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_ROOT"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "Android SDK is unavailable on this self-hosted runner: $SDK_ROOT" >&2
+            exit 2
+          fi
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          bash ./gradlew --no-daemon --max-workers=2 --stacktrace :oagin-touchcontrols:testDebugUnitTest
+
       - name: Build only the shared Android touch-controls library
         shell: bash
         run: |

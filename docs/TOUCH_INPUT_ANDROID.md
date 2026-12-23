@@ -77,6 +77,28 @@ transitions pass through the new helper; menu-tap absolute click assertions
 remain unchanged. A new APK and physical-device retest are still required to
 confirm camera stability while firing, aiming and moving on each affected game.
 
+## 2026-12-23 — FIRE/AIM multi-pointer state hardening
+
+The FIRE/AIM mouse-button ownership state is isolated in the pure-Java
+`MouseButtonTracker` helper instead of being coupled to the Android View's
+gesture bookkeeping. Each pressed mouse bit retains the pointer IDs that own
+it. A button-down is emitted only on the unpressed-to-pressed edge, and its
+button-up is emitted only after the final owner releases it. FIRE and AIM
+therefore remain independent when two fingers overlap, one finger moves to
+LOOK, or one of the held controls is cancelled.
+
+The helper emits one complete button-state transition at a time, preserving
+SDL's expected primary/secondary button edge sequence. Lifecycle cleanup
+releases each held bit exactly once and clears all pointer ownership. JUnit
+tests cover a complete FIRE tap, simultaneous FIRE+AIM with independent
+pointer release, duplicate ownership, and lifecycle cleanup. CI runs these
+library-only JVM tests before building `:oagin-touchcontrols:assembleRelease`.
+
+This is a shared Java input-layer change. It does not rebuild any game
+Engine Core. The tests validate Android-side button ownership and event
+sequences; actual native-engine response and physical-device firing still
+require an on-device retest after the next APK is packaged.
+
 ## Touch and click routing
 
 - In gameplay/HUD mode, the left touch zone drives movement and the look zone sends relative deltas. A quick tap on the look surface no longer creates an accidental primary mouse click.
