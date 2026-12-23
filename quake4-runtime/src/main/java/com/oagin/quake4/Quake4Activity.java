@@ -60,6 +60,12 @@ public final class Quake4Activity extends SDLActivity {
 
             // The openQ4 runtime overlay is in the installed Core, not in fs_basepath.
             // openQ4 resolves this content through its standard fs_cdpath search root.
+            // The pinned Android engine resolves its default retail path from Posix_Cwd().
+            // Match that native host contract: cwd and fs_basepath both point to the folder
+            // that contains q4base/, never to q4base/ itself.
+            setWorkingDirectory(data);
+            // The pinned Android Sys_DefaultCDPath() reads OPENQ4_CONTENT_ROOT. This is
+            // the installed Core assets root containing baseoq4/, not the retail path.
             File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
             String nativeLibraryDirectory = getApplicationInfo().nativeLibraryDir;
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
@@ -68,7 +74,6 @@ public final class Quake4Activity extends SDLActivity {
 
             String[] arguments = new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
-                    "+set", "fs_cdpath", contentRoot.getAbsolutePath(),
                     "+set", "fs_savepath", user.getAbsolutePath(),
                     "+set", "fs_cachepath", cache.getAbsolutePath(),
                     "+set", "fs_game", "baseoq4",
@@ -83,15 +88,16 @@ public final class Quake4Activity extends SDLActivity {
             };
             Quake4ProcessDiagnostics.info("QUAKE4_ARGUMENTS_READY",
                     "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                            + " processWorkingDirectory=" + data.getAbsolutePath()
                             + " fs_basepath=" + data.getAbsolutePath()
-                            + " fs_cdpath=" + contentRoot.getAbsolutePath()
+                            + " fs_cdpathEnv=" + contentRoot.getAbsolutePath()
                             + " fs_savepath=" + user.getAbsolutePath()
                             + " fs_cachepath=" + cache.getAbsolutePath()
                             + " nativeLibraryDir=" + nativeLibraryDirectory
                             + " stagedQ4base=" + q4base.isDirectory()
                             + " commandArgumentCount=" + arguments.length);
             return arguments;
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | ErrnoException | RuntimeException failure) {
             Quake4ProcessDiagnostics.error("QUAKE4_ARGUMENT_PREPARATION_FAILED",
                     "mode=" + (multiplayer ? "multiplayer" : "singleplayer"), failure);
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
@@ -109,6 +115,15 @@ public final class Quake4Activity extends SDLActivity {
             Quake4ProcessDiagnostics.error("QUAKE4_SDL_MAIN_FAILED",
                     "thread=" + Thread.currentThread().getName(), failure);
             throw failure;
+        }
+    }
+
+    private static void setWorkingDirectory(File directory) throws IOException {
+        try {
+            Os.chdir(directory.getAbsolutePath());
+        } catch (ErrnoException failure) {
+            throw new IOException("Could not set Quake 4 process working directory: "
+                    + directory.getAbsolutePath(), failure);
         }
     }
 
