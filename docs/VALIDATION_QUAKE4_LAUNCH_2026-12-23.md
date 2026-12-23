@@ -126,3 +126,15 @@ The fix separates the trust boundary: the final `filesDir` entry itself is rejec
 The Activity additionally records both original and canonical files-directory paths in `QUAKE4_PRIVATE_FILES_ROOT`. The two Android CI workflows now execute `:quake4-runtime:testDebugUnitTest` so this storage regression cannot regress silently.
 
 The 0.5.97 package was successfully assembled and published as the latest release, but its physical Quake 4 launch failed at this storage gate. Version 0.5.98 / versionCode 106 contains the correction. Reuse the seven-library Quake 4 Core from run #49219816681; no engine builder is selected. Device confirmation remains pending.
+
+
+## 0.5.98 package result — successful build, device retest pending
+
+- PR #47 merged to main as `cfa3ad72d819fc250a386a8a513555a73fe77de8`.
+- PR regression run [#1434](https://github.com/Lacee5210/OAgin/actions/runs/51447322352) passed 576 Python tests, app Java/JVM tests, touch-controls JVM tests, and `:quake4-runtime:testDebugUnitTest`.
+- Package-only run [#1071](https://github.com/Lacee5210/OAgin/actions/runs/51448677425) succeeded. It restored the 13 independently built ARM64 engine artifacts, passed the 14-runtime ARM64 inventory and native hash/provenance checks, assembled the APK, compiled the Core Host SDK example and passed APK/16 KB alignment verification.
+- Stable Latest Release: [OAgin v0.5.98](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.98).
+- APK asset: [OAgin-v0.5.98-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.98/OAgin-v0.5.98-Android-ARM64-debug.apk), 212,279,845 bytes.
+- SHA-256: `ac59b8cc5d253af88665027a7987ea99cc0872c1a602d1ac5165a094da8d1464`. Checksum sidecar: [OAgin-v0.5.98-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/v0.5.98/OAgin-v0.5.98-Android-ARM64-debug.apk.sha256).
+- The Quake 4 Core from isolated engine run #49219816681 was restored and hash-verified; no native engine/Core was rebuilt.
+- **This establishes that the corrected APK builds and passes CI, not yet that Quake 4 is playable on the phone.** Install 0.5.98 on the HONOR CRT-NX1 and verify main-menu entry plus single-player map loading. The Activity now emits `QUAKE4_PRIVATE_FILES_ROOT` with both the original and canonical `filesDir` paths for the next diagnosis if needed.
