@@ -237,22 +237,22 @@ int main(int argc, char** argv) {
         std::cout << "  \"propertySamples\": [";
         for (std::size_t index = 0u; index < property_samples.size(); ++index) {
             const auto& sample = property_samples[index];
-            std::cout << (index == 0u ? "\\n" : ",\\n")
-                      << "    {\\"exportIndex\\": " << sample.export_index
-                      << ", \\"className\\": \\"" << json_escape(sample.class_name)
-                      << "\\", \\"propertyName\\": \\"" << json_escape(sample.property_name)
-                      << "\\", \\"propertyType\\": \\"" << json_escape(sample.property_type)
-                      << "\\", \\"structName\\": \\"" << json_escape(sample.struct_name)
-                      << "\\", \\"enumName\\": \\"" << json_escape(sample.enum_name)
-                      << "\\", \\"tagOffset\\": " << sample.tag_offset
-                      << ", \\"tagHeaderSize\\": " << sample.tag_header_size
-                      << ", \\"valueOffset\\": " << sample.value_offset
-                      << ", \\"dataSize\\": " << sample.data_size
-                      << ", \\"arrayIndex\\": " << sample.array_index
+            std::cout << (index == 0u ? "\n" : ",\n")
+                      << "    {\"exportIndex\": " << sample.export_index
+                      << ", \"className\": \"" << json_escape(sample.class_name)
+                      << "\", \"propertyName\": \"" << json_escape(sample.property_name)
+                      << "\", \"propertyType\": \"" << json_escape(sample.property_type)
+                      << "\", \"structName\": \"" << json_escape(sample.struct_name)
+                      << "\", \"enumName\": \"" << json_escape(sample.enum_name)
+                      << "\", \"tagOffset\": " << sample.tag_offset
+                      << ", \"tagHeaderSize\": " << sample.tag_header_size
+                      << ", \"valueOffset\": " << sample.value_offset
+                      << ", \"dataSize\": " << sample.data_size
+                      << ", \"arrayIndex\": " << sample.array_index
                       << "}";
         }
-        if (!property_samples.empty()) std::cout << "\\n  ";
-        std::cout << "],\\n";
+        if (!property_samples.empty()) std::cout << "\n  ";
+        std::cout << "],\n";
         std::cout << "  \"failureSamples\": [";
         for (std::size_t index = 0u; index < failure_samples.size(); ++index) {
             const auto& sample = failure_samples[index];
