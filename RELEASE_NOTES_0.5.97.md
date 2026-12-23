@@ -2,12 +2,12 @@
 
 ## Highlights
 
-- Fix Quake 4's openQ4 runtime content search path by explicitly binding the installed Engine Core's `baseoq4` content root through `fs_cdpath`.
-- Keep the user's Quake 4 retail `q4base` directory separate under `fs_basepath`; no game files are bundled or duplicated.
-- Add isolated Quake 4 process startup diagnostics and capture Android native process-exit records and recent openQ4 logs.
+- Align the Quake 4 SDL3 host with openQ4's Android working-directory contract: the isolated process changes into the validated private directory containing `q4base/` before native startup.
+- Keep the installed Core's `baseoq4/` overlay on the pinned `OPENQ4_CONTENT_ROOT` / Android `fs_cdpath` path. Retail `q4base`, Core resources, saves and cache remain separate.
+- Add isolated Quake 4 process startup diagnostics and capture Android native process-exit records, available tombstone traces and recent openQ4 logs.
 
 ## Upgrade notes
 
-Install OAgin 0.5.97, keep the already installed Quake 4 Core, and launch the existing Quake 4 profile again. The Quake 4 native Core does not need to be rebuilt or re-downloaded.
+Install OAgin 0.5.97 and keep the already installed Quake 4 Core. The Quake 4 native Core does not need to be rebuilt or re-downloaded.
 
-The Quake 4 device launch still needs confirmation on the target Android device before gameplay is marked validated.
+Physical-device validation remains required: confirm that Quake 4 reaches its menu and a single-player map on the target Android device.
