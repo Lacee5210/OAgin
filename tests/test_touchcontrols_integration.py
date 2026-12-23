@@ -150,6 +150,10 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("motion(0, 2, x, y, 0, 0);", fte)
         self.assertIn("motion(0, 3, x, y, 0, 0);", fte)
 
+        bfg = self.read("doom3bfg-runtime/src/main/java/com/oagin/doom3bfg/runtime/Q3ECallbackObj.java")
+        self.assertIn("setGameplayModeForActiveView((value & 2) != 0)", bfg)
+        self.assertIn("setGameplayModeForActiveView(enabled)", bfg)
+
     def test_xash3d_and_gzdoom_clean_imports_keep_the_render_and_hud_fixes(self):
         xash = self.read("scripts/import_xash3d_sdl_java.sh")
         self.assertIn("RelativeLayout.LayoutParams.MATCH_PARENT", xash)
