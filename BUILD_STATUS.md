@@ -1,3 +1,11 @@
+## 2026-12-23 — Quake 4 filesDir alias fix published in OAgin 0.5.98
+
+- PR [#47](https://github.com/Lacee5210/OAgin/pull/47) merged at `cfa3ad72d819fc250a386a8a513555a73fe77de8` after CI [#1434](https://github.com/Lacee5210/OAgin/actions/runs/51447322352) passed 576 Python tests, Android app JVM/Java compilation, touch-controls JVM tests and `:quake4-runtime:testDebugUnitTest`.
+- The new Quake 4 runtime JVM tests cover a system-managed Android parent path alias, a symlink at the final `filesDir` entry, and an invalid non-directory root. Both regression and package workflows now run the runtime module tests.
+- Package-only workflow [#1071](https://github.com/Lacee5210/OAgin/actions/runs/51448677425) completed successfully and published stable Latest Release [v0.5.98](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.98). APK: `OAgin-v0.5.98-Android-ARM64-debug.apk`, 212,279,845 bytes, SHA-256 `ac59b8cc5d253af88665027a7987ea99cc0872c1a602d1ac5165a094da8d1464`.
+- The package restored and verified all 13 previously built engine Core artifacts, passed the full 14-runtime ARM64 matrix and packaged native-library provenance SHA-256 checks, and passed the final APK/16 KB alignment gate. Quake 4 Core #49219816681 was reused unchanged; no engine builder ran.
+- **Physical-device confirmation is still pending.** Install 0.5.98 on the HONOR CRT-NX1, retry Quake 4 and confirm that it reaches the main menu and loads a single-player map. Check the new `QUAKE4_PRIVATE_FILES_ROOT` record if any storage-path issue remains; do not mark the game fixed until this acceptance test passes.
+
 ## 2026-12-23 — Quake 4 Android filesDir canonical-alias launch failure (fixed in 0.5.98)
 
 - The new HONOR CRT-NX1 `oagin.log` confirms the native Quake 4 libraries load successfully (`OQ4Cxx`, `SDL3`, `quake4`, 39 ms) and the JNI process working-directory change succeeds for the private `game-incoming/` root.
@@ -5,7 +13,7 @@
 - Root cause: `checkNoLink` compared the Android framework-provided `Context.getFilesDir()` absolute path directly with `getCanonicalFile()`. Android may expose app-private storage through a system-managed per-user parent alias; canonicalizing that trusted framework root changes its textual path even though the final app-owned `files` directory is not itself a symlink. The old check therefore rejected the normal private app directory before examining the installed Core.
 - Fix: reject a symlink only at the final `filesDir` entry, canonicalize the trusted Context path once, and use that canonical directory as the base for all Core resolution. Keep `checkNoLink` on every app-controlled descendant; path escape and symlink defenses inside the installed Core remain fail-closed.
 - Add JVM tests for an Android-like aliased parent path, a symlinked final files directory and a non-directory root; add `:quake4-runtime:testDebugUnitTest` to both PR regression and package workflows. The Activity also logs the original and canonical files-directory paths for future device diagnostics.
-- The 0.5.97 package build itself succeeded and became Latest, but the uploaded device log proves the storage-path validation bug remained. Candidate 0.5.98 / versionCode 106 contains this correction.
+- The 0.5.97 package build succeeded but the uploaded device log proved the storage-path validation bug remained. OAgin 0.5.98 / versionCode 106 now contains the correction and is published as Latest.
 - This is APK-owned Java/storage code only. Reuse Quake 4 Core build #49219816681 and every other verified immutable Core artifact. Do not rebuild Quake 4 or unrelated engines.
 - Physical-device acceptance remains pending until the next APK reaches the Quake 4 menu and a single-player map on the HONOR CRT-NX1.
 
