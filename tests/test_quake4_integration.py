@@ -18,8 +18,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 105", app)
-        self.assertIn("versionName '0.5.97'", app)
+        self.assertIn("versionCode 106", app)
+        self.assertIn("versionName '0.5.98'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -206,6 +206,21 @@ class Quake4IntegrationTests(unittest.TestCase):
         docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
         self.assertIn("OPENQ4_CONTENT_ROOT", docs)
         self.assertIn("Sys_DefaultCDPath()", docs)
+
+    def test_quake4_canonicalizes_android_files_dir_alias_without_weakening_core_link_checks(self):
+        storage = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4PackageStorage.java")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        runtime_gradle = self.read("quake4-runtime/build.gradle")
+        self.assertIn("Files.isSymbolicLink(filesDir.toPath())", storage)
+        self.assertIn("File canonical = filesDir.getCanonicalFile();", storage)
+        self.assertIn("canonicalPrivateRoot(filesDir)", storage)
+        self.assertNotIn("checkNoLink(filesDir)", storage)
+        self.assertIn("checkNoLink(new File(canonicalRoot, relative))", storage)
+        self.assertIn("QUAKE4_PRIVATE_FILES_ROOT", host)
+        self.assertIn("testImplementation 'junit:junit:4.13.2'", runtime_gradle)
+        unit_test = self.read("quake4-runtime/src/test/java/com/oagin/quake4/Quake4PackageStorageTest.java")
+        self.assertIn("canonicalizesSystemManagedParentAliasForFilesDirectory", unit_test)
+        self.assertIn("rejectsFilesDirectoryThatIsItselfASymbolicLink", unit_test)
 
     def test_quake4_sets_process_working_directory_through_the_apk_owned_jni_host(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")

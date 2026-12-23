@@ -75,9 +75,13 @@ public final class Quake4Activity extends SDLActivity {
             // The pinned Android Sys_DefaultCDPath() reads OPENQ4_CONTENT_ROOT. This is
             // the installed Core assets root containing baseoq4/, not the retail path.
             long coreVerificationStartedAt = SystemClock.elapsedRealtime();
+            File appFilesDirectory = getFilesDir();
+            Quake4ProcessDiagnostics.info("QUAKE4_PRIVATE_FILES_ROOT",
+                    "path=" + appFilesDirectory.getAbsolutePath()
+                            + " canonical=" + appFilesDirectory.getCanonicalPath());
             Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_START",
-                    "coreRoot=files/oagin/engine-cores/quake4");
-            File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+                    "coreRoot=oagin/engine-cores/quake4");
+            File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(appFilesDirectory);
             Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_OK",
                     "elapsedMs=" + (SystemClock.elapsedRealtime() - coreVerificationStartedAt)
                             + " contentRoot=" + contentRoot.getAbsolutePath());
