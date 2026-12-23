@@ -1,6 +1,7 @@
 package com.oagin.quake4;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 
@@ -18,6 +19,7 @@ public final class Quake4Activity extends SDLActivity {
     }
 
     @Override public void loadLibraries() {
+        long loadStartedAt = SystemClock.elapsedRealtime();
         String[] libraries = getLibraries();
         Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_START",
                 "libraries=" + Arrays.toString(libraries)
@@ -25,7 +27,8 @@ public final class Quake4Activity extends SDLActivity {
         try {
             super.loadLibraries();
             Quake4ProcessDiagnostics.info("QUAKE4_NATIVE_LIBRARY_LOAD_OK",
-                    "libraries=" + Arrays.toString(libraries));
+                    "libraries=" + Arrays.toString(libraries)
+                            + " elapsedMs=" + (SystemClock.elapsedRealtime() - loadStartedAt));
         } catch (RuntimeException | Error failure) {
             Quake4ProcessDiagnostics.error("QUAKE4_NATIVE_LIBRARY_LOAD_FAILED",
                     "libraries=" + Arrays.toString(libraries), failure);
@@ -46,6 +49,11 @@ public final class Quake4Activity extends SDLActivity {
         String dataPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_DATA_DIRECTORY);
         String userPath = getIntent().getStringExtra(Quake4RuntimeSpec.EXTRA_USER_DIRECTORY);
         boolean multiplayer = getIntent().getBooleanExtra(Quake4RuntimeSpec.EXTRA_MULTIPLAYER, false);
+        long preparationStartedAt = SystemClock.elapsedRealtime();
+        Quake4ProcessDiagnostics.info("QUAKE4_ARGUMENT_PREPARATION_START",
+                "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                        + " hasDataPath=" + (dataPath != null)
+                        + " hasUserPath=" + (userPath != null));
         try {
             File data = requirePrivateDirectory(dataPath, "game-incoming");
             File user = requirePrivateDirectory(userPath, "user-data");
@@ -66,7 +74,13 @@ public final class Quake4Activity extends SDLActivity {
             setWorkingDirectory(data);
             // The pinned Android Sys_DefaultCDPath() reads OPENQ4_CONTENT_ROOT. This is
             // the installed Core assets root containing baseoq4/, not the retail path.
+            long coreVerificationStartedAt = SystemClock.elapsedRealtime();
+            Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_START",
+                    "coreRoot=files/oagin/engine-cores/quake4");
             File contentRoot = Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir());
+            Quake4ProcessDiagnostics.info("QUAKE4_CORE_CONTENT_VERIFY_OK",
+                    "elapsedMs=" + (SystemClock.elapsedRealtime() - coreVerificationStartedAt)
+                            + " contentRoot=" + contentRoot.getAbsolutePath());
             String nativeLibraryDirectory = getApplicationInfo().nativeLibraryDir;
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
             setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);
@@ -95,11 +109,13 @@ public final class Quake4Activity extends SDLActivity {
                             + " fs_cachepath=" + cache.getAbsolutePath()
                             + " nativeLibraryDir=" + nativeLibraryDirectory
                             + " stagedQ4base=" + q4base.isDirectory()
-                            + " commandArgumentCount=" + arguments.length);
+                            + " commandArgumentCount=" + arguments.length
+                            + " preparationElapsedMs=" + (SystemClock.elapsedRealtime() - preparationStartedAt));
             return arguments;
         } catch (IOException | RuntimeException failure) {
             Quake4ProcessDiagnostics.error("QUAKE4_ARGUMENT_PREPARATION_FAILED",
-                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer"), failure);
+                    "mode=" + (multiplayer ? "multiplayer" : "singleplayer")
+                            + " elapsedMs=" + (SystemClock.elapsedRealtime() - preparationStartedAt), failure);
             throw new IllegalStateException("Could not prepare Quake 4 profile storage.", failure);
         }
     }
