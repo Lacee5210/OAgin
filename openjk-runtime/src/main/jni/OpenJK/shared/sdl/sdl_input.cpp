@@ -442,6 +442,7 @@ static void IN_ActivateMouse( void )
 	if( !mouseActive )
 	{
 		SDL_SetRelativeMouseMode( SDL_TRUE );
+		// OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN
 		SDL_ShowCursor( 0 );
 		SDL_SetWindowGrab( SDL_window, SDL_TRUE );
 
@@ -480,6 +481,7 @@ static void IN_DeactivateMouse( void )
 
 	// Always show the cursor when the mouse is disabled,
 	// but not when fullscreen
+	// OAGIN_ANDROID_MENU_CURSOR_VISIBLE
 	if( !Cvar_VariableIntegerValue("r_fullscreen") || ( Key_GetCatcher( ) & KEYCATCH_UI ) )
 		SDL_ShowCursor( 1 );
 
