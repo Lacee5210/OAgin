@@ -209,6 +209,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         self.assertIn("setWorkingDirectory(data);", host)
         self.assertIn("Os.chdir(directory.getAbsolutePath());", host)
+        self.assertIn("Could not set Quake 4 process working directory:", host)
         self.assertIn('"+set", "fs_basepath", data.getAbsolutePath()', host)
         self.assertIn("processWorkingDirectory=", host)
         docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
