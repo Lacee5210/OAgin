@@ -47,7 +47,7 @@ OAgin checks the public GitHub Latest Release when it starts and offers a manual
 
 ## Android touch and cursor input
 
-SDL-based engines use a shared touch HUD with separate relative-mouse and cursor-visibility state. Menu taps are delivered as absolute cursor movement followed by a click, while gameplay look gestures remain relative. The design and regression checks are documented in [Android touch input and cursor handling](docs/TOUCH_INPUT_ANDROID.md).
+SDL-based engines use a shared touch HUD with separate relative-mouse and cursor-visibility state. Menu taps are delivered as absolute cursor movement followed by a click, while gameplay look gestures remain relative. OpenJK also switches its native SDL input loop to absolute cursor mode whenever the UI key catcher is active; DOOM 3 BFG maps menu cursor deltas through its supported native motion callback because its pinned native interface does not expose a mouse-position callback. The engine-specific fixes and regression checks are documented in [Android touch input and cursor handling](docs/TOUCH_INPUT_ANDROID.md).
 
 ## Game files and ownership
 

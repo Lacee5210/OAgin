@@ -537,16 +537,20 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertIn("assets.srcDirs = []", gradle)
 
 
-    def test_published_rtcw_core_is_in_the_package_only_handoff_without_rebuilding_engines(self) -> None:
+    def test_published_rtcw_core_is_preserved_during_isolated_engine_and_package_handoff(self) -> None:
         runs = json.loads((ROOT / ".oagin-engine-artifact-runs.json").read_text(encoding="utf-8"))
         marker = (ROOT / ".oagin-build-engine-matrix").read_text(encoding="utf-8")
+        selected_engine = next((line.split("=", 1)[1] for line in marker.splitlines()
+                                if line.startswith("engine=")), "")
         package_workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
         downloader = (ROOT / "scripts/download_engine_release_artifact.py").read_text(encoding="utf-8")
         cxx = (ROOT / "tools/unify_android_cxx_runtime.py").read_text(encoding="utf-8")
         attest = (ROOT / "scripts/attest_arm64_native_hashes.py").read_text(encoding="utf-8")
 
         self.assertEqual(51065013897, runs["rtcw"])
-        self.assertIn("engine=package", marker)
+        self.assertIn(selected_engine, ("openjk", "package"))
+        if selected_engine == "openjk":
+            self.assertIn("reason=2026-12-23-openjk-menu-touch-input-core-rebuild-only", marker)
         self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)
         self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
         self.assertEqual(2, package_workflow.count('"rtcw": "rtcw"'))

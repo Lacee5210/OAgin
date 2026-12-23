@@ -1,3 +1,5 @@
+> **OAgin 0.5.94 menu pointer routing correction — 2026-12-23:** the pinned RBDoom3BFG native `GetIDTechAPI` deliberately leaves `mouseEvent = NULL`; consequently, Java `Q3EJNI.PushMouseEvent()` menu coordinates had no native callback to consume them. The Activity input sink now maps the touch overlay's absolute coordinates into the render-surface coordinate space, tracks a virtual cursor and forwards movement deltas through the implemented `Q3EJNI.PushMotionEvent()` / `motionEvent` callback. Click transitions remain native `K_MOUSE1`/`K_MOUSE2` key events. This is a Java-host-only correction: the already verified DOOM 3 BFG Core is reused without a native rebuild. Physical-device menu click verification remains pending.
+
 # DOOM 3 BFG Edition Android runtime — OAgin integration design
 
 ## 2026-12-19 — BFG 0.5.81 native early-init Core built and published

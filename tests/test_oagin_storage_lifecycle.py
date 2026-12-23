@@ -39,11 +39,16 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         self.assertIn("OAgin-v[0-9]+", source)
         self.assertIn("cleanupDownloadedApks(getApplicationContext())", MAIN.read_text(encoding="utf-8"))
 
-    def test_application_update_does_not_select_native_engine_builds(self) -> None:
-        self.assertIn("engine=package", MATRIX.read_text(encoding="utf-8"))
+    def test_release_matrix_marker_is_valid_for_isolated_engine_or_package_stage(self) -> None:
+        marker = MATRIX.read_text(encoding="utf-8")
+        selected = next((line.split("=", 1)[1] for line in marker.splitlines()
+                         if line.startswith("engine=")), "")
+        # The touch-input release performs an OpenJK-only native build first,
+        # then returns the marker to package-only mode after that Core succeeds.
+        self.assertIn(selected, ("openjk", "package"))
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 101", gradle)
-        self.assertIn("versionName '0.5.93'", gradle)
+        self.assertIn("versionCode 102", gradle)
+        self.assertIn("versionName '0.5.94'", gradle)
 
 
 if __name__ == "__main__":

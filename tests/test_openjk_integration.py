@@ -372,6 +372,29 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Toast.LENGTH_LONG', host)
         self.assertIn('Új játék vagy profil indítása előtt zárd be', host)
 
+    def test_openjk_ui_catcher_disables_relative_capture_and_keeps_menu_motion(self):
+        source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sdl/sdl_input.cpp').read_text()
+        patcher = (ROOT / 'tools/patch_openjk_android.py').read_text()
+
+        # OpenJK fullscreen menus set KEYCATCH_UI; they must release SDL's
+        # relative grab and show the cursor instead of treating every frame
+        # as gameplay. Menu motion still has to pass through SDL's event pump.
+        self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MODE', source)
+        self.assertIn('if( Key_GetCatcher( ) & KEYCATCH_UI )', source)
+        self.assertIn('OAGIN_ANDROID_MENU_CURSOR_VISIBLE', source)
+        self.assertIn('Key_GetCatcher( ) & KEYCATCH_UI )', source)
+        self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MOTION', source)
+        self.assertIn('if ( mouseActive || ( Key_GetCatcher( ) & KEYCATCH_UI ) )', source)
+        self.assertIn('OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN', source)
+        self.assertIn('SDL_ShowCursor( 0 );', source)
+        self.assertIn('#if defined(__ANDROID__)', source)
+        self.assertIn('#if defined(__ANDROID__)', patcher)
+
+        # A clean source import must reapply the same menu-mode patch.
+        self.assertIn('shared/sdl/sdl_input.cpp', patcher)
+        self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MODE', patcher)
+        self.assertIn('OAGIN_ANDROID_MENU_MOUSE_MOTION', patcher)
+
     def test_touch_fire_and_menu_tap_release_sdl_primary_button_state(self):
         controls = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkTouchControls.java').read_text()
         shared = (ROOT / 'oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java').read_text()
@@ -691,6 +714,11 @@ class OpenJkIntegrationTests(unittest.TestCase):
             'code/game/CMakeLists.txt', 'codeJK2/game/CMakeLists.txt',
             'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
             'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
+            'shared/sdl/sdl_input.cpp',
+            'codemp/CMakeLists.txt', 'codemp/client/cl_main.cpp',
+            'codemp/rd-vanilla/CMakeLists.txt', 'codemp/rd-vanilla/qgl.h',
+            'codemp/game/CMakeLists.txt', 'codemp/cgame/CMakeLists.txt',
+            'codemp/ui/CMakeLists.txt', 'codemp/mp3code/towave.c',
         )
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp) / 'OpenJK-master'
@@ -715,6 +743,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
             cmake = (root / 'CMakeLists.txt').read_text()
             self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SOURCE_IDENTITY', cmake)
             self.assertIn('using pinned OpenJK source identity', cmake)
+            sdl_input = (root / 'shared/sdl/sdl_input.cpp').read_text()
+            for marker in ('OAGIN_ANDROID_MENU_CURSOR_VISIBLE',
+                           'OAGIN_ANDROID_GAMEPLAY_CURSOR_HIDDEN',
+                           'OAGIN_ANDROID_MENU_MOUSE_MOTION',
+                           'OAGIN_ANDROID_MENU_MOUSE_MODE'):
+                self.assertIn(marker, sdl_input)
 
     def test_gl4es_android_build_disables_gbm_kmsdrm_path(self):
         gradle = (ROOT / 'openjk-runtime/build.gradle').read_text()

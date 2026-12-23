@@ -403,6 +403,8 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
 
     private final class EngineInputSink implements OaginTouchControlsView.InputSink {
         private int mouseButtons;
+        private float menuPointerX = Float.NaN;
+        private float menuPointerY = Float.NaN;
 
         @Override public void keyDown(int keyCode) {
             if (nativeInitialized) {
@@ -424,7 +426,36 @@ public final class Doom3BfgActivity extends Q3EMain implements SurfaceHolder.Cal
             if ((changed & 1) != 0) Q3EJNI.PushKeyEvent((buttonState & 1) != 0 ? 1 : 0, KeyCodesD3BFG.K_MOUSE1, 0);
             if ((changed & 2) != 0) Q3EJNI.PushKeyEvent((buttonState & 2) != 0 ? 1 : 0, KeyCodesD3BFG.K_MOUSE2, 0);
             mouseButtons = buttonState;
-            Q3EJNI.PushMouseEvent(x, y, relative ? 1 : 0);
+
+            // The pinned RBDoom3BFG GetIDTechAPI does not expose a mouseEvent
+            // callback (it is NULL). Q3EJNI.PushMouseEvent therefore has no native
+            // consumer. Feed the Android HUD's absolute menu cursor through the
+            // engine's supported SE_MOUSE relative-motion callback instead.
+            if (relative) {
+                Q3EJNI.PushMotionEvent(x, y);
+                menuPointerX = Float.NaN;
+                menuPointerY = Float.NaN;
+            } else {
+                int renderWidth = renderView == null ? 0 : renderView.getWidth();
+                int renderHeight = renderView == null ? 0 : renderView.getHeight();
+                int overlayWidth = touchControls == null ? renderWidth : touchControls.getWidth();
+                int overlayHeight = touchControls == null ? renderHeight : touchControls.getHeight();
+                if (renderWidth > 0 && renderHeight > 0 && overlayWidth > 0 && overlayHeight > 0) {
+                    float targetX = x * renderWidth / (float) overlayWidth;
+                    float targetY = y * renderHeight / (float) overlayHeight;
+                    if (Float.isNaN(menuPointerX) || Float.isNaN(menuPointerY)) {
+                        menuPointerX = renderWidth * 0.5f;
+                        menuPointerY = renderHeight * 0.5f;
+                    }
+                    float deltaX = targetX - menuPointerX;
+                    float deltaY = targetY - menuPointerY;
+                    if (deltaX != 0f || deltaY != 0f) {
+                        Q3EJNI.PushMotionEvent(deltaX, deltaY);
+                    }
+                    menuPointerX = targetX;
+                    menuPointerY = targetY;
+                }
+            }
         }
 
         @Override public void movement(float x, float y) {
