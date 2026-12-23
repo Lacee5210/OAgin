@@ -198,7 +198,6 @@ class Quake4IntegrationTests(unittest.TestCase):
 
     def test_quake4_core_overlay_uses_the_pinned_android_fs_cdpath_environment_contract(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
-        upstream = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         self.assertIn('setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());', host)
         self.assertIn("Quake4PackageStorage.verifyInstalledCoreContent(getFilesDir())", host)
         self.assertNotIn('"fs_cdpath", contentRoot.getAbsolutePath()', host)
@@ -215,6 +214,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         docs = self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md")
         self.assertIn("Sys_DefaultBasePath()", docs)
         self.assertIn("Os.chdir", docs)
+
     def test_quake4_isolated_sdl_host_records_library_argument_and_native_startup_phases(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
