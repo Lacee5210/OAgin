@@ -326,6 +326,34 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("QUAKE4_POST_EXIT_ENGINE_LOG", reporter)
 
 
+
+    def test_quake4_standalone_sdl3_jar_compiles_shared_viewport_without_duplicate_runtime_sources(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        patcher = self.read("tools/patch_quake4_sdl_viewport_java_build.py")
+        runtime = self.read("quake4-runtime/build.gradle")
+
+        patch_call = (
+            'python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" '
+            '--sdl-source "$SDL_SOURCE" '
+            '--touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"'
+        )
+        self.assertIn(patch_call, builder)
+        self.assertLess(builder.index("patch_sdl_aspect_viewport.py"),
+                        builder.index("patch_quake4_sdl_viewport_java_build.py"))
+        self.assertLess(builder.index("patch_quake4_sdl_viewport_java_build.py"),
+                        builder.index("prepare_android_deps.py"))
+        self.assertIn("add_jar(SDL3-jar", patcher)
+        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES}", patcher)
+        self.assertIn("OaginGameViewport.java", patcher)
+        self.assertIn("OaginViewportGeometry.java", patcher)
+        self.assertIn("SDL_JAVA_SOURCES unchanged", patcher)
+        self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
+        self.assertIn('"oaginViewportJavaSourceSha256": viewport_digest.hexdigest()', builder)
+        self.assertIn('"oaginViewportJavaBuildPatchSha256"', builder)
+        # Only the SDL host package is copied to the Core; the shared viewport
+        # classes remain supplied by the existing Android library dependency.
+        self.assertIn('cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"', builder)
+
     def test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")
         patcher = self.read("tools/patch_quake4_android_window_placement.py")
