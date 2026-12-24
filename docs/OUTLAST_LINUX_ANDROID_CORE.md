@@ -133,3 +133,12 @@ On 2026-12-18, the supplied repository URL was matched against the source pin an
 This confirms the Core was already built from the exact source URL and pinned revision supplied by the user. No rebuild was necessary because upstream HEAD has not moved beyond that pin. The native Core contains the ARM64 runtime (including `liboutlast.so` and namespaced SDL `libOLSL.so`), its runtime manifest and license notices; it does not contain `OLGame.x86_64`, game assets or any commercial game data.
 
 **Build boundary:** the native Core build is successful and separately published. Physical-device launch/gameplay is still an independent gate. A complete user-owned Linux GOG installation remains required at runtime; the Windows GOG files do not satisfy the Linux executable requirement.
+
+
+## Outlast controller overlay — right-stick source detection correction — 2026-12-24
+
+The isolated Outlast Android host previously hid its virtual touch overlay only when a generic motion event reported `SOURCE_JOYSTICK`, and the active-axis detector covered X/Y/Z/RZ but omitted Android's standard right-stick `AXIS_RX`/`AXIS_RY`. Some controllers therefore continued to show the touch HUD while the physical right stick was already driving the game.
+
+The Activity now recognizes both the joystick source class and the complete `SOURCE_GAMEPAD` source mask. Its active-axis detector includes `AXIS_RX` and `AXIS_RY` while retaining X/Y/Z/RZ, triggers, brake/gas and hat axes. Overlay hiding still occurs only for an active controller motion event above the existing 0.25 dead-zone threshold; keyboard-only input and idle controller events do not hide the overlay.
+
+A source-level regression test checks the standard right-stick axes, both accepted controller source forms and the dispatch path. This change is limited to the Outlast Android host and tests; it does not change the independently built native `liboutlast.so` / `libOLSL.so` Core, its upstream source pin, or any other engine. Physical-device validation with a controller remains required before changing the Outlast device-smoke-test flag.
