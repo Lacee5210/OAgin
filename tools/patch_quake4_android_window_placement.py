@@ -376,9 +376,9 @@ def transform_multidisplay_test(source: str) -> str:
     import re
 
     legacy_splash_pattern = re.compile(
-        r'require_before\\(screen_parms,\\s*"SDL_ShowWindow\\(s_sdlWindow\\)",\\s*'
-        r'"Sys_KeepSplashAboveWindow\\(SDL3_NativeWindowForSplash\\(\\)\\);",\\s*'
-        r'"splash is stacked above the shown render window"\\)'
+        r'require_before\(screen_parms,\s*"SDL_ShowWindow\(s_sdlWindow\)",\s*'
+        r'"Sys_KeepSplashAboveWindow\(SDL3_NativeWindowForSplash\(\)\);",\s*'
+        r'"splash is stacked above the shown render window"\)'
     )
     compatible_splash_assertion = (
         'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", '
