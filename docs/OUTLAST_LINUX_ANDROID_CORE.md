@@ -142,3 +142,10 @@ The isolated Outlast Android host previously hid its virtual touch overlay only 
 The Activity now recognizes both the joystick source class and the complete `SOURCE_GAMEPAD` source mask. Its active-axis detector includes `AXIS_RX` and `AXIS_RY` while retaining X/Y/Z/RZ, triggers, brake/gas and hat axes. Overlay hiding still occurs only for an active controller motion event above the existing 0.25 dead-zone threshold; keyboard-only input and idle controller events do not hide the overlay.
 
 A source-level regression test checks the standard right-stick axes, both accepted controller source forms and the dispatch path. This change is limited to the Outlast Android host and tests; it does not change the independently built native `liboutlast.so` / `libOLSL.so` Core, its upstream source pin, or any other engine. Physical-device validation with a controller remains required before changing the Outlast device-smoke-test flag.
+
+
+### Outlast controller-policy JVM coverage — 2026-12-24
+
+The axis/source selection logic has been extracted into `OutlastControllerInputPolicy`, a pure Java helper with no Android `MotionEvent` dependency. The Android Activity supplies the standard left/right stick, alternate Z/RZ, trigger and hat-axis values; the helper applies a strict 0.25 dead zone and ignores non-finite values. Controller source detection separately accepts the Android joystick class and gamepad source masks while rejecting zero/unclassified masks.
+
+The app JVM test suite now covers left/right-stick activation, alternate axes, trigger/hat axes, dead-zone boundaries, idle/no-axis input, NaN/infinite values, joystick/gamepad masks and non-controller sources. This makes the controller policy testable without a physical controller; it does not replace the required end-to-end controller test on the target Android device.
