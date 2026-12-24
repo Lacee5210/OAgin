@@ -55,6 +55,7 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   adding null edges, validates signed import/export indices, and commits the
   appended edge set only after every candidate reference passes bounds checks.
   Opaque StructProperty/ArrayProperty values and native tails remain excluded.
+- - A bounded Archetype/template-chain resolver that follows each export's Archetype reference through local exports and registered cross-package imports. It preserves chain order, detects cycles by package/export identity, and reports null, missing, ambiguous, unsupported and invalid outcomes without instantiating UObject.
 - A catalog resolver that joins those labelled property edges to the registered
   package catalog, resolving local export targets and cross-package imports to
   concrete package/export indices while preserving explicit missing, ambiguous,
