@@ -634,3 +634,29 @@ FPackageIndex `+1` is a valid one-based reference to export zero. The test
 fixture now uses `+2` to represent an out-of-range Archetype index. No
 production resolver change was needed; the test was asserting an invalid
 condition for a valid reference.
+
+
+## Private three-package Archetype acceptance — validation #55 (2026-12-24)
+
+The public cross-package Archetype resolver at OAgin source commit
+`c406a61a42f3b69334c9c309eb22aa935e994947` passed isolated OAgin workflow
+[#101](https://github.com/Lacee5210/OAgin/actions/runs/51598869851) and private
+Reverse validation
+[#55](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51599125213).
+
+The private workflow compiled the exact pinned host source, parsed all three
+owner-supplied UE3 packages, and validated one Archetype status per export.
+Per-package and top-level Archetype status totals matched; cross-package
+physical-owner counts stayed within the resolved-reference totals. Existing
+import, ObjectProperty, ClassIndex/SuperIndex, payload-profile and receipt
+checks also passed, as did the checkout privacy gate.
+
+Only numeric aggregate Archetype status/owner counts were intended for the
+public Actions summary. Package IDs, object names, Archetype targets, paths,
+serialized bytes and private parser reports remain on the owner-controlled
+Reverse runner.
+
+This confirms one-hop Archetype reference resolution only. It does not follow
+template chains, deserialize class fields, instantiate UObject objects, run
+constructors or UnrealScript, load maps/assets, render frames or implement
+playable gameplay. The native runtime is not yet a playable Core or APK.

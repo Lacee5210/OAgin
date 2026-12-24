@@ -483,3 +483,15 @@ UObject instantiation or archetype-chain execution.
 The out-of-range Archetype registration fixture uses a one-based export
 index beyond the package export count; the first CI run caught and corrected
 an initially valid `+1` value in the negative test.
+
+
+### Private Archetype acceptance — validation #55
+
+The one-hop export Archetype resolver passed private validation #55 using
+exact public source commit
+`c406a61a42f3b69334c9c309eb22aa935e994947`. All three UE3 packages passed
+the native package/catalog checks; every export had one explicit Archetype
+status and the aggregate status/owner accounting invariants passed. Private
+object names, targets, paths and serialized bytes remain on the Reverse
+runner. This is metadata/reference support, not UObject construction or a
+playable Engine Core.
