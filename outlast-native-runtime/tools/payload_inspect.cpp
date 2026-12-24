@@ -133,6 +133,7 @@ int main(int argc, char** argv) {
         std::uint64_t uenum_next_field_null_count = 0u;
         std::uint64_t uenum_next_field_import_count = 0u;
         std::uint64_t uenum_next_field_export_count = 0u;
+        std::uint64_t uenum_native_only_payload_count = 0u;
         Counts uenum_native_tail_failure_messages;
         std::vector<outlast::ue3::EnumDeclaration> enum_declarations;
         std::vector<outlast::ue3::PropertyByteEnumValue> byte_enum_uses;
@@ -165,9 +166,68 @@ int main(int argc, char** argv) {
             const bool is_uenum_export = class_name == "Enum";
             if (is_uenum_export) ++uenum_candidate_export_count;
             bool uenum_scan_attempted = false;
+            const auto record_uenum_native_tail = [&](const std::vector<std::uint8_t>& bytes) {
+                const auto enum_tail = outlast::ue3::decode_uenum_native_tail(
+                    bytes, names, summary);
+                enum_declarations.push_back(outlast::ue3::EnumDeclaration{
+                    package_path.stem().string(), item.index,
+                    item.object_name, item.object_name_number,
+                    enum_tail.enumerators});
+                ++uenum_native_tail_decoded_count;
+                uenum_enumerator_name_count += enum_tail.enumerators.size();
+                if (enum_tail.enumerators.size() > uenum_maximum_enumerator_count) {
+                    uenum_maximum_enumerator_count = enum_tail.enumerators.size();
+                }
+                const auto next_reference = outlast::ue3::resolve_package_index(
+                    enum_tail.next_field_package_index,
+                    summary.import_count, summary.export_count);
+                switch (next_reference.kind) {
+                    case outlast::ue3::PackageObjectKind::Null:
+                        ++uenum_next_field_null_count;
+                        break;
+                    case outlast::ue3::PackageObjectKind::Import:
+                        ++uenum_next_field_import_count;
+                        break;
+                    case outlast::ue3::PackageObjectKind::Export:
+                        ++uenum_next_field_export_count;
+                        break;
+                }
+            };
 
             try {
-                const auto block = reader.read_tagged_properties(item, names);
+                outlast::ue3::TaggedPropertyBlock block;
+                try {
+                    block = reader.read_tagged_properties(item, names);
+                } catch (const std::bad_alloc&) {
+                    throw;
+                } catch (const std::exception&) {
+                    // Some real UEnum exports have no tagged-property prefix:
+                    // their serial stream begins directly with UField::Next and
+                    // TArray<FName>. Accept that representation only when the
+                    // bounded decoder consumes the entire raw serial payload.
+                    if (!is_uenum_export) throw;
+                    uenum_scan_attempted = true;
+                    try {
+                        if (item.serial_offset < 0 || item.serial_size <= 0) {
+                            throw outlast::ue3::PackageError(
+                                "Native-only UEnum export has an invalid serial range.");
+                        }
+                        const auto native_only_payload = reader.read_at(
+                            static_cast<std::uint64_t>(item.serial_offset),
+                            static_cast<std::size_t>(item.serial_size));
+                        record_uenum_native_tail(native_only_payload);
+                        ++uenum_native_only_payload_count;
+                        ++parsed_property_block_count;
+                        ++empty_property_block_count;
+                        continue;
+                    } catch (const std::bad_alloc&) {
+                        throw;
+                    } catch (const std::exception& error) {
+                        ++uenum_native_tail_failure_count;
+                        ++uenum_native_tail_failure_messages[error.what()];
+                        throw;
+                    }
+                }
                 ++parsed_property_block_count;
                 post_none_native_tail_bytes += block.trailing_native_bytes.size();
                 if (block.properties.empty()) ++empty_property_block_count;
@@ -241,31 +301,9 @@ int main(int argc, char** argv) {
                 if (is_uenum_export) {
                     uenum_scan_attempted = true;
                     try {
-                        const auto enum_tail = outlast::ue3::decode_uenum_native_tail(
-                            block.trailing_native_bytes, names, summary);
-                        ++uenum_native_tail_decoded_count;
-                        enum_declarations.push_back(outlast::ue3::EnumDeclaration{
-                            package_path.stem().string(), item.index,
-                            item.object_name, item.object_name_number,
-                            enum_tail.enumerators});
-                        uenum_enumerator_name_count += enum_tail.enumerators.size();
-                        if (enum_tail.enumerators.size() > uenum_maximum_enumerator_count) {
-                            uenum_maximum_enumerator_count = enum_tail.enumerators.size();
-                        }
-                        const auto next_reference = outlast::ue3::resolve_package_index(
-                            enum_tail.next_field_package_index,
-                            summary.import_count, summary.export_count);
-                        switch (next_reference.kind) {
-                            case outlast::ue3::PackageObjectKind::Null:
-                                ++uenum_next_field_null_count;
-                                break;
-                            case outlast::ue3::PackageObjectKind::Import:
-                                ++uenum_next_field_import_count;
-                                break;
-                            case outlast::ue3::PackageObjectKind::Export:
-                                ++uenum_next_field_export_count;
-                                break;
-                        }
+                        record_uenum_native_tail(block.trailing_native_bytes);
+                    } catch (const std::bad_alloc&) {
+                        throw;
                     } catch (const std::exception& error) {
                         ++uenum_native_tail_failure_count;
                         ++uenum_native_tail_failure_messages[error.what()];
@@ -383,6 +421,7 @@ int main(int argc, char** argv) {
                   << "  \"uEnumNativeTailScan\": {\n"
                   << "    \"candidateExportCount\": " << uenum_candidate_export_count << ",\n"
                   << "    \"propertyBlockFailureCount\": " << uenum_property_block_failure_count << ",\n"
+                  << "    \"nativeOnlyPayloadCount\": " << uenum_native_only_payload_count << ",\n"
                   << "    \"decodedExportCount\": " << uenum_native_tail_decoded_count << ",\n"
                   << "    \"decodeFailureCount\": " << uenum_native_tail_failure_count << ",\n"
                   << "    \"enumeratorNameCount\": " << uenum_enumerator_name_count << ",\n"
