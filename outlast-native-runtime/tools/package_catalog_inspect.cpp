@@ -628,7 +628,9 @@ int main(int argc, char** argv) {
                           << "    \"" << kStatusNames[status] << "\": "
                           << total_property_reference_statuses[status];
             }
-            std::cout << "\n  },\n"
+            std::cout << "\n  }";
+        }
+        std::cout << ",\n"
                   << "  \"totalArchetypeChainExportCount\": "
                   << total_archetype_chain_exports << ",\n"
                   << "  \"totalArchetypeChainEntryCount\": "
@@ -642,8 +644,7 @@ int main(int argc, char** argv) {
                       << "    \"" << kArchetypeChainStatusNames[status] << "\": "
                       << total_archetype_chain_statuses[status];
         }
-        std::cout << "\n  }";
-        }
+        std::cout << "\n  }\n";
         std::cout << "\n}\n";
         return 0;
     } catch (const std::exception& error) {
