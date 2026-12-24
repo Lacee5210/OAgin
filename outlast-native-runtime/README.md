@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status: source foundation in progress. Archetype/template-chain traversal now has local and cross-package synthetic coverage and passed isolated host/ARM64 CI #110; private three-package chain validation is pending. This is not a playable Outlast Engine Core.**
+**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private three-package validation #60. Typed ClassProperty decoding and cross-package resolution are implemented with synthetic coverage; the refreshed host/ARM64 build and real-package ClassProperty acceptance are pending. This is not a playable Outlast Engine Core.**
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
@@ -49,13 +49,21 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   exports and registered cross-package imports. It distinguishes complete,
   null, missing, ambiguous, unsupported and cyclic chains without instantiating
   UObject or guessing unresolved imports.
-- A serialization-aware graph extension that appends labelled edges for decoded
-  direct ObjectProperty references from export serial data. It preserves the
-  source export, property name and array index, counts null references without
-  adding null edges, validates signed import/export indices, and commits the
-  appended edge set only after every candidate reference passes bounds checks.
-  Opaque StructProperty/ArrayProperty values and native tails remain excluded.
-- - A bounded Archetype/template-chain resolver that follows each export's Archetype reference through local exports and registered cross-package imports. It preserves chain order, detects cycles by package/export identity, and reports null, missing, ambiguous, unsupported and invalid outcomes without instantiating UObject.
+- A serialization-aware graph extension that appends separately labelled
+  edges for decoded ObjectProperty and ClassProperty references from export
+  serial data. It preserves the source export, property name and array index,
+  counts null references without adding null edges, validates signed
+  import/export indices, and commits the appended edge set only after every
+  candidate reference passes bounds checks. Opaque structs, arrays and native
+  tails remain excluded.
+- A bounded Archetype/template-chain resolver that follows each export's Archetype reference through local exports and registered cross-package imports. It preserves chain order, detects cycles by package/export identity, and reports null, missing, ambiguous, unsupported and invalid outcomes without instantiating UObject.
+- A typed `ClassProperty` decoder that preserves the signed four-byte
+  `FPackageIndex` as a separate value from `ObjectProperty`. Class references
+  receive a distinct graph relation and resolve through the registered
+  cross-package catalog. The package inspector and private validation gate
+  account for class-reference null/non-null/status/owner totals separately.
+  `InterfaceProperty`, `WeakObjectProperty` and unverified nested layouts
+  remain opaque until their exact Outlast encodings are measured.
 - A catalog resolver that joins those labelled property edges to the registered
   package catalog, resolving local export targets and cross-package imports to
   concrete package/export indices while preserving explicit missing, ambiguous,
@@ -496,3 +504,19 @@ status and the aggregate status/owner accounting invariants passed. Private
 object names, targets, paths and serialized bytes remain on the Reverse
 runner. This is metadata/reference support, not UObject construction or a
 playable Engine Core.
+
+
+## 2026-12-24 — ClassProperty references
+
+The bounded tagged-property reader now recognizes UE3 `ClassProperty` as a
+four-byte signed `FPackageIndex`, validates it against package import/export
+counts, and stores it in a dedicated `PropertyClassReference` value. Class
+references have their own graph-edge relation and are resolved by the package
+catalog across registered package owners. ObjectProperty and ClassProperty
+counts are reported and privately validated independently.
+
+Synthetic regression tests include valid imported class targets, null and
+invalid references, width rejection, a distinct graph relation and
+cross-package resolution. The new implementation has not yet completed its
+refreshed Android ARM64 build or the real three-package private acceptance
+gate. It does not yet instantiate UObject or implement a playable game runtime.
