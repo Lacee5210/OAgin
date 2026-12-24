@@ -361,7 +361,8 @@ class Quake4IntegrationTests(unittest.TestCase):
     def test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")
         patcher = self.read("tools/patch_quake4_android_window_placement.py")
-        patch_call = 'python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$CACHE"'
+        patch_call = 'python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"'
+        self.assertIn('git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"', builder)
         self.assertIn(patch_call, builder)
         self.assertIn("python3 tools/tests/sdl3_strict_window.py", builder)
         self.assertIn("python3 tools/tests/sdl3_multidisplay_windowing.py", builder)
