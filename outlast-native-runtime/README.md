@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private validation #60. Typed ClassProperty support passed host/ARM64 CI #121 and private validation #62. Named ByteProperty enum values passed host/ARM64 CI #128 and private three-package validation #63. This is not a playable Outlast Engine Core.**
+**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private validation #60. Typed ClassProperty support passed host/ARM64 CI #121 and private validation #62. Named ByteProperty enum values passed host/ARM64 CI #128 and private validation #63. NameProperty FName text resolution passed host/ARM64 CI #136 and private three-package validation #65. This is not a playable Outlast Engine Core.**
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
