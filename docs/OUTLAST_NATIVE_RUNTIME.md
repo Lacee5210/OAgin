@@ -779,5 +779,4 @@ metadata also keep the plain-byte path.
 Synthetic regression tests cover a named enum value and a no-enum byte value.
 The decoder does not infer a symbolic enum label from the numeric byte: that
 requires the corresponding enum declaration/UObject metadata, which remains a
-later reflection milestone. The new source is awaiting its isolated host and
-Android ARM64 build plus the refreshed private three-package validation.
+later reflection milestone. The ByteProperty enum change passed isolated OAgin workflow [#128](https://github.com/Lacee5210/OAgin/actions/runs/51639652353), including host parser regressions, Android ARM64 static-library compilation, ELF verification and the no-game-data checkout gate. Refreshed private three-package validation #63 is in progress.
