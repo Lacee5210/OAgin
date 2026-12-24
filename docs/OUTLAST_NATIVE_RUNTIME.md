@@ -624,3 +624,13 @@ UObject instances, deserialize class fields, execute constructors or
 UnrealScript, or make the runtime playable. The isolated host/ARM64 build and
 three-package private validation are required before the new resolver is
 accepted.
+
+
+### Regression-fixture correction — Outlast-native build #100
+
+The first host run of the Archetype change compiled all targets but correctly
+rejected the new negative-test expectation: with exactly one export,
+FPackageIndex `+1` is a valid one-based reference to export zero. The test
+fixture now uses `+2` to represent an out-of-range Archetype index. No
+production resolver change was needed; the test was asserting an invalid
+condition for a valid reference.

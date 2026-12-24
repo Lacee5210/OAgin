@@ -1417,7 +1417,7 @@ void test_package_catalog_rejects_invalid_class_and_super_references() {
     auto invalid_archetype = make_catalog_package(
         "InvalidArchetype", 0u, {}, {outlast::ue3::ExportEntry{}});
     invalid_archetype.exports[0].index = 0u;
-    invalid_archetype.exports[0].archetype = 1; // One-based export 1 is not present.
+    invalid_archetype.exports[0].archetype = 2; // One-based export 2 is not present.
     bool archetype_rejected = false;
     try {
         catalog.add_package(std::move(invalid_archetype));

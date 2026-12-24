@@ -478,3 +478,8 @@ export owner distinct. The inspector emits aggregate-only Archetype status
 and cross-package owner counts. Synthetic tests cover null, local, imported,
 missing and malformed references. This is a direct reference resolver, not
 UObject instantiation or archetype-chain execution.
+
+
+The out-of-range Archetype registration fixture uses a one-based export
+index beyond the package export count; the first CI run caught and corrected
+an initially valid `+1` value in the negative test.
