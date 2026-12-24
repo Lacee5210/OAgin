@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution, one-hop Archetype resolution and Android ARM64 static-library builds are verified; bounded local/cross-package Archetype-chain traversal is implemented and passed isolated host/ARM64 CI #110; private three-package chain-depth/status validation is pending; UObject field decoding and runtime implementation remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, three-package metadata validation, bounded property codecs, class hierarchy, Archetype traversal, and UEnum native-tail decoding are implemented; the payload inspector now supports both tagged-property-prefixed and native-only UEnum export streams with exact full-payload consumption; the updated private three-package acceptance run is pending; UObject field decoding and playable runtime remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -874,3 +874,33 @@ enumerator. This milestone decodes UEnum name arrays but does not yet perform
 that symbolic ByteProperty lookup. UObject instantiation, arbitrary UClass
 field decoding, UnrealScript execution, map loading and playable gameplay
 remain unimplemented; no APK or distributable Core was produced.
+
+
+## 2026-12-24 — Native-only UEnum export serial streams
+
+Private validation #72–#74 showed that the direct `Enum`-class export set
+contains exports whose serial stream does not begin with a tagged-property
+list. The previous inspector always called `read_tagged_properties` first,
+so it interpreted the leading `UField::Next` reference as a property FName
+and rejected the record before the already-tested UEnum tail decoder ran.
+
+The payload inspector now has a narrow fallback for those exports:
+
+1. It first attempts the normal tagged-property parser.
+2. Only when that parser rejects a direct `Enum`-class export does it read
+the complete export serial range as a native-only UEnum payload.
+3. The fallback is accepted only when the existing dialect-gated UEnum
+decoder validates `UField::Next`, the full `TArray<FName>`, every
+package/name reference, array bounds and exact end-of-buffer consumption.
+4. A successful native-only export is counted separately and contributes
+exactly one decoded UEnum declaration. Malformed/truncated data remains a
+hard failure. Other object classes never use this fallback.
+
+The private report adds an aggregate `nativeOnlyPayloadCount`; it emits no
+export names, enum names, raw bytes or payload offsets. The private workflow
+is pinned to public OAgin source commit
+`9cccf19032990385c0424b209543141881ca5ccf`. Host CTest and the isolated
+Android ARM64 build are executed by the Outlast-only OAgin workflow; the
+fresh three-package private acceptance result is recorded in the Reverse
+repository validation log. No existing Linux Outlast Core, other engine,
+APK or distributable Core is modified by this parser change.
