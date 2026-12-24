@@ -464,3 +464,21 @@ This was a test-source formatting false negative, not a builder failure. The upd
 Run #266 stopped at the regression gate. **No Quake 4 native compilation started, no Core archive was produced, and no existing engine artifact was modified.** The next attempt remains an isolated Quake 4 ARM64 build; it must pass the full regression suite, SDL3 strict-window and multi-display checks, SDL3/OpenAL dependency preparation, openQ4 compilation, seven-library ELF/16 KB verification and provenance packaging before a new Core can be published.
 
 The Android device acceptance test is separate: after a verified Core is installed, confirm that settings recovery completes without the unsupported display-placement error, the GLES3 renderer stays initialized, the main menu appears and a single-player map loads. Keep `ui-settings-recovery.dat` until the engine validates the recovered settings; do not delete it as a workaround.
+
+
+## Quake 4 Android NDK empty-RPATH link failure — 2026-12-24
+
+The isolated ARM64 build [#268](https://github.com/Lacee5210/OAgin/actions/runs/51657928128) passed the repository regression gate and SDL3 platform preparation. Native compilation reached 1294/1295 Ninja targets: the single-player game module, multiplayer game module and GLES renderer linked successfully. The final `libquake4.so` link failed with:
+
+```
+ld.lld: error: stray --end-group
+clang++: error: linker command failed with exit code 1
+```
+
+The recorded NDK Clang command exposed the cause: Meson 1.13.1 emitted an empty `-Wl,-rpath,` argument immediately before `-Wl,--start-group`. The comma form passes an empty RPATH value; LLD consumes the next group token as that value and later sees `--end-group` without an open group. A focused LLD link reproduction confirmed that removing the empty RPATH token restores the correctly balanced group link.
+
+The Android runtime deliberately extracts the Quake 4 DSOs into `ApplicationInfo.nativeLibraryDir` because openQ4 resolves the renderer and SP/MP modules there with `dlopen()`. It does not depend on an ELF RPATH. Therefore the Quake 4 build now applies `tools/patch_quake4_android_empty_rpath.py` to the freshly generated `build.ninja` after Meson setup and before compilation. The patch changes only the `LINK_ARGS` property for the unique `libquake4.so` edge; it preserves the ordered `--start-group/--end-group` pair and every other target. It fails closed for missing/duplicate targets, malformed groups, or a missing/ambiguous empty RPATH, and is idempotent.
+
+Regression coverage in `tests/test_quake4_android_empty_rpath.py` verifies target scoping, preservation of the other renderer's RPATH, balanced group markers, idempotency and fail-closed behavior. `tests/test_quake4_integration.py` verifies that the patch runs after Meson setup and before the native compile. The builder records the patcher's SHA-256 in the Quake 4 Core provenance manifest as `androidEmptyRpathPatchSha256`.
+
+Run #268 did not create or publish a Quake 4 Core: the failure occurred during the final engine link, before the native verifier, packaging and Release steps. No existing Core or unrelated engine was changed. The retry remains a Quake 4-only ARM64 build.
