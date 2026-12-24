@@ -109,7 +109,13 @@ struct BlockVerification {
     std::uint64_t verified_uncompressed_bytes{};
 };
 
-struct PropertyNameValue { std::uint32_t index{}; std::int32_t number{}; };
+struct PropertyNameValue {
+    std::uint32_t index{};
+    std::int32_t number{};
+    // Base string resolved from the package name table. The numeric suffix
+    // remains separate because UE3 FName numbering is not flattened here.
+    std::string resolved_name;
+};
 struct PropertyByteEnumValue {
     std::string enum_name;
     std::int32_t enum_name_number{};
