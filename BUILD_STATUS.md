@@ -1,3 +1,13 @@
+## 2026-12-24 — Quake 4 Android empty-RPATH linker correction
+
+- Isolated build [#268](https://github.com/Lacee5210/OAgin/actions/runs/51657928128) passed the repository tests and SDL3 preparation, then compiled 1294/1295 native targets. The SP module, MP module and GLES renderer linked; only the final `libquake4.so` link failed with `ld.lld: error: stray --end-group`.
+- The captured NDK Clang command showed Meson 1.13.1 emitting an empty `-Wl,-rpath,` directly before `-Wl,--start-group`. LLD consumed the group-opening token as the missing RPATH argument, leaving the ending group unmatched. A focused LLD reproduction confirmed the diagnosis.
+- Added `tools/patch_quake4_android_empty_rpath.py`, applied only to the generated `build.ninja` between Meson setup and compile. It removes the empty RPATH only from the `libquake4.so` LINK_ARGS edge, verifies the group pair, fails closed for unexpected layouts, and is idempotent. The other targets, including the GLES renderer, are untouched.
+- Added focused tests for target scoping, unrelated RPATH preservation, group balance, idempotency and fail-closed cases. The integration test checks the patcher's placement before compilation. The Quake 4 provenance manifest now records `androidEmptyRpathPatchSha256`.
+- This was a link-stage failure, not a C++ compile or OpenGL failure. Run #268 did not produce or publish a new Quake 4 Core. The follow-up build selects **only Quake 4 ARM64**; no previously successful engine Core is rebuilt.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+ 
 ## 2026-12-23 — Quake 4 filesDir alias fix published in OAgin 0.5.98
 
 - PR [#47](https://github.com/Lacee5210/OAgin/pull/47) merged at `cfa3ad72d819fc250a386a8a513555a73fe77de8` after CI [#1434](https://github.com/Lacee5210/OAgin/actions/runs/51447322352) passed 576 Python tests, Android app JVM/Java compilation, touch-controls JVM tests and `:quake4-runtime:testDebugUnitTest`.
