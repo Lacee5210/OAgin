@@ -750,8 +750,14 @@ are verified; their raw bytes stay opaque.
 
 Private validation [#60](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51637698835)
 passed the previous Archetype-chain source across three real owner-supplied
-packages. The new ClassProperty-aware parser is being validated as a separate
-source revision; the host/Android ARM64 build and the refreshed private
-three-package gate must both pass before this feature is accepted against
-real Outlast data. No executable-derived or game-derived content is added to
-the public checkout.
+packages. The ClassProperty-aware source revision
+`445bed76f96d08e54947ebf30f0a96961bb0b766` passed isolated OAgin workflow
+[#121](https://github.com/Lacee5210/OAgin/actions/runs/51638842287): host
+CMake/CTest and parser regressions, Android ARM64 static-library compilation,
+ELF verification and the no-game-data checkout gate all passed. Private
+Reverse validation [#62](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51639011056)
+is now validating the same exact source against the three real packages.
+Its ObjectProperty and ClassProperty totals/statuses/owner counts are checked
+separately. Real-package ClassProperty acceptance remains pending until #62
+finishes. No executable-derived or game-derived content is added to the
+public checkout.
