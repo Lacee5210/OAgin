@@ -878,39 +878,41 @@ PackageCatalog::resolve_tagged_property_references(
         throw PackageError("Object graph dimensions do not match the source package tables.");
     }
 
-    // Resolve the source package's import table once; many serialized
-    // ObjectProperty references can point to the same imported object.
+    // Resolve the source package's import table once; ObjectProperty and
+    // ClassProperty references can point to the same imported object.
     const auto import_resolutions = resolve_imports(source_package_id);
     std::vector<TaggedPropertyReferenceResolution> result;
 
     for (const auto& edge : graph.edges) {
-        if (edge.relation != PackageObjectRelation::TaggedPropertyReference) {
+        if (edge.relation != PackageObjectRelation::TaggedPropertyReference &&
+            edge.relation != PackageObjectRelation::TaggedClassPropertyReference) {
             continue;
         }
         if (edge.source.kind != PackageObjectKind::Export ||
             edge.source.index >= source->exports.size()) {
-            throw PackageError("Tagged ObjectProperty edge has an invalid source export.");
+            throw PackageError("Tagged property reference edge has an invalid source export.");
         }
         if (edge.target.kind == PackageObjectKind::Null) {
-            throw PackageError("Null ObjectProperty references must not be stored as graph edges.");
+            throw PackageError("Null tagged-property references must not be stored as graph edges.");
         }
         if (edge.property_array_index < 0) {
-            throw PackageError("Tagged ObjectProperty edge has a negative array index.");
+            throw PackageError("Tagged property reference edge has a negative array index.");
         }
 
         TaggedPropertyReferenceResolution resolution;
         resolution.source_export_index = edge.source.index;
+        resolution.relation = edge.relation;
         resolution.property_name = edge.property_name;
         resolution.property_array_index = edge.property_array_index;
         resolution.target_kind = edge.target.kind;
 
         if (edge.target.kind == PackageObjectKind::Export) {
             if (edge.target.index >= source->exports.size()) {
-                throw PackageError("Tagged ObjectProperty edge points past the source export table.");
+                throw PackageError("Tagged property reference edge points past the source export table.");
             }
             if (edge.target.index > static_cast<std::uint32_t>(
                     std::numeric_limits<std::int32_t>::max())) {
-                throw PackageError("Local ObjectProperty export index exceeds the catalog result range.");
+                throw PackageError("Local tagged-property export index exceeds the catalog result range.");
             }
             resolution.status = ImportResolutionStatus::ResolvedExport;
             resolution.root_package_id = source->package_id;
@@ -919,7 +921,7 @@ PackageCatalog::resolve_tagged_property_references(
                 static_cast<std::int32_t>(edge.target.index);
         } else if (edge.target.kind == PackageObjectKind::Import) {
             if (edge.target.index >= import_resolutions.size()) {
-                throw PackageError("Tagged ObjectProperty edge points past the source import table.");
+                throw PackageError("Tagged property reference edge points past the source import table.");
             }
             const auto& imported = import_resolutions[edge.target.index];
             resolution.status = imported.status;
@@ -927,7 +929,7 @@ PackageCatalog::resolve_tagged_property_references(
             resolution.target_package_id = imported.target_package_id;
             resolution.target_export_index = imported.target_export_index;
         } else {
-            throw PackageError("Tagged ObjectProperty edge has an unknown target kind.");
+            throw PackageError("Tagged property reference edge has an unknown target kind.");
         }
         result.push_back(std::move(resolution));
     }
