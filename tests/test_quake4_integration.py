@@ -381,5 +381,25 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("androidWindowPlacementPatchSha256", builder)
         self.assertIn("patchedOpenQ4Sdl3BackendSha256", builder)
 
+    def test_quake4_android_empty_rpath_is_removed_before_native_link_and_attested(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        patcher = self.read("tools/patch_quake4_android_empty_rpath.py")
+        patch_call = 'python3 "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$BUILD_DIR/build.ninja"'
+
+        self.assertIn(patch_call, builder)
+        self.assertLess(builder.index('bash tools/build/meson_setup.sh setup "$BUILD_DIR"'),
+                        builder.index(patch_call))
+        self.assertLess(builder.index(patch_call),
+                        builder.index('bash tools/build/meson_setup.sh compile -C "$BUILD_DIR"'))
+        self.assertIn('TARGET = re.compile(r"^build\\s+libquake4\\.so:")', patcher)
+        self.assertIn('link_line.count("-Wl,--start-group") != 1', patcher)
+        self.assertIn('link_line.count("-Wl,--end-group") != 1', patcher)
+        self.assertIn('link_line.count("-Wl,-rpath,")', patcher)
+        self.assertIn("androidEmptyRpathPatchSha256", builder)
+        self.assertIn("empty_rpath_patcher", builder)
+        # This is a generated-link-command correction, not an engine-source or global linker change.
+        self.assertIn("libquake4.so", patcher)
+        self.assertIn("nativeLibraryDir", self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md"))
+
 if __name__ == "__main__":
     unittest.main()
