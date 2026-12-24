@@ -515,6 +515,177 @@ PackageCatalog::resolve_export_archetypes(
     return result;
 }
 
+std::vector<ExportArchetypeChain>
+PackageCatalog::resolve_export_archetype_chains(
+    const std::string& source_package_id) const {
+    const auto* source = find_package(source_package_id);
+    if (source == nullptr) {
+        throw PackageError("Source package is not registered in the package catalog.");
+    }
+
+    struct ResolvedReference {
+        const PackageSnapshot* package{};
+        std::uint32_t export_index{};
+        ArchetypeChainStatus status{ArchetypeChainStatus::InvalidReference};
+        bool resolved{};
+        bool is_null{};
+    };
+
+    std::unordered_map<std::string, std::vector<ImportResolution>> import_cache;
+    const auto imports_for = [this, &import_cache](
+        const std::string& package_id) -> const std::vector<ImportResolution>& {
+        const auto key = canonical_name(package_id);
+        auto found = import_cache.find(key);
+        if (found == import_cache.end()) {
+            found = import_cache.emplace(key, resolve_imports(package_id)).first;
+        }
+        return found->second;
+    };
+
+    const auto map_import_status = [](ImportResolutionStatus status) {
+        switch (status) {
+            case ImportResolutionStatus::ResolvedExport:
+                return ArchetypeChainStatus::Complete;
+            case ImportResolutionStatus::MissingPackage:
+                return ArchetypeChainStatus::MissingPackage;
+            case ImportResolutionStatus::MissingExport:
+            case ImportResolutionStatus::PackageRoot:
+                return ArchetypeChainStatus::MissingExport;
+            case ImportResolutionStatus::InvalidOuterChain:
+                return ArchetypeChainStatus::InvalidReference;
+            case ImportResolutionStatus::UnsupportedOuterReference:
+                return ArchetypeChainStatus::UnsupportedOuterReference;
+            case ImportResolutionStatus::AmbiguousExport:
+                return ArchetypeChainStatus::AmbiguousExport;
+        }
+        return ArchetypeChainStatus::InvalidReference;
+    };
+
+    const auto resolve_reference = [this, &imports_for, &map_import_status](
+        const PackageSnapshot& owner, std::int32_t raw_reference) {
+        ResolvedReference result;
+        if (raw_reference == 0) {
+            result.status = ArchetypeChainStatus::NullReference;
+            result.is_null = true;
+            return result;
+        }
+        if (raw_reference > 0) {
+            const auto one_based = static_cast<std::uint32_t>(raw_reference);
+            if (one_based > owner.exports.size()) {
+                result.status = ArchetypeChainStatus::InvalidReference;
+                return result;
+            }
+            result.package = &owner;
+            result.export_index = one_based - 1u;
+            result.status = ArchetypeChainStatus::Complete;
+            result.resolved = true;
+            return result;
+        }
+
+        // Widen before negation so INT32_MIN is handled without signed overflow.
+        const auto one_based = static_cast<std::uint64_t>(
+            -static_cast<std::int64_t>(raw_reference));
+        if (one_based == 0u || one_based > owner.imports.size()) {
+            result.status = ArchetypeChainStatus::InvalidReference;
+            return result;
+        }
+        const auto& imports = imports_for(owner.package_id);
+        const auto import_index = static_cast<std::size_t>(one_based - 1u);
+        if (import_index >= imports.size()) {
+            result.status = ArchetypeChainStatus::InvalidReference;
+            return result;
+        }
+        const auto& imported = imports[import_index];
+        if (imported.status != ImportResolutionStatus::ResolvedExport) {
+            result.status = map_import_status(imported.status);
+            return result;
+        }
+        if (imported.target_export_index < 0) {
+            result.status = ArchetypeChainStatus::InvalidReference;
+            return result;
+        }
+        const auto* target = find_package(imported.target_package_id);
+        if (target == nullptr) {
+            result.status = ArchetypeChainStatus::MissingPackage;
+            return result;
+        }
+        const auto target_index =
+            static_cast<std::uint32_t>(imported.target_export_index);
+        if (target_index >= target->exports.size()) {
+            result.status = ArchetypeChainStatus::MissingExport;
+            return result;
+        }
+        result.package = target;
+        result.export_index = target_index;
+        result.status = ArchetypeChainStatus::Complete;
+        result.resolved = true;
+        return result;
+    };
+
+    std::size_t maximum_depth = 1u;
+    for (const auto& package : packages_) {
+        maximum_depth += package.exports.size();
+    }
+
+    std::vector<ExportArchetypeChain> result;
+    result.reserve(source->exports.size());
+    for (std::uint32_t source_index = 0u;
+         source_index < source->exports.size(); ++source_index) {
+        ExportArchetypeChain chain;
+        chain.source_export_index = source_index;
+        auto current = resolve_reference(
+            *source, source->exports[source_index].archetype);
+        if (current.is_null) {
+            chain.status = ArchetypeChainStatus::NullReference;
+            result.push_back(std::move(chain));
+            continue;
+        }
+        if (!current.resolved) {
+            chain.status = current.status;
+            result.push_back(std::move(chain));
+            continue;
+        }
+
+        std::unordered_set<std::string> visited;
+        bool completed = false;
+        for (std::size_t depth = 0u; depth < maximum_depth; ++depth) {
+            const auto identity =
+                canonical_name(current.package->package_id) + "#" +
+                std::to_string(current.export_index);
+            if (!visited.insert(identity).second) {
+                chain.status = ArchetypeChainStatus::Cycle;
+                completed = true;
+                break;
+            }
+
+            const auto& target_export =
+                current.package->exports[current.export_index];
+            chain.chain.push_back(ArchetypeChainEntry{
+                current.package->package_id,
+                current.export_index,
+                target_export.object_name});
+
+            current = resolve_reference(
+                *current.package, target_export.archetype);
+            if (current.is_null) {
+                chain.status = ArchetypeChainStatus::Complete;
+                completed = true;
+                break;
+            }
+            if (!current.resolved) {
+                chain.status = current.status;
+                completed = true;
+                break;
+            }
+        }
+        if (!completed) {
+            chain.status = ArchetypeChainStatus::Cycle;
+        }
+        result.push_back(std::move(chain));
+    }
+    return result;
+}
+
 std::vector<ExportClassHierarchy>
 PackageCatalog::resolve_export_class_hierarchies(
     const std::string& source_package_id) const {
