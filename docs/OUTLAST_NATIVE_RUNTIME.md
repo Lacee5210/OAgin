@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, three-package metadata validation, bounded property codecs, class hierarchy, Archetype traversal, and UEnum native-tail decoding are implemented; the payload inspector now supports both tagged-property-prefixed and native-only UEnum export streams with exact full-payload consumption; the updated private three-package acceptance run is pending; UObject field decoding and playable runtime remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, three-package import/ObjectProperty/Archetype metadata validation, bounded property codecs and reflection metadata census are verified. The bounded UEnum `Next + TArray<FName>` decoder passes synthetic tests and the Outlast-only ARM64 build, but private validation has not accepted the actual Core.upk Enum-class serial tails; the 868/3-specific native prefix remains unidentified. UClass field decoding and the playable runtime remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -827,53 +827,61 @@ Private three-package validation [#67](https://github.com/Lacee5210/Reverse_engi
 `3484adc9c0b1ae833d55b3f7bb93a66d08cc181e`. The private validator reconciled per-package and top-level reflection-kind totals with export counts and ClassIndex/SuperIndex completion statuses; previous package, ObjectProperty, ClassProperty, Archetype-chain, payload-profile, receipt and checkout privacy gates also passed.
 
 
-## 2026-12-24 — Bounded UEnum native-tail decoding
+## 2026-12-24 — Bounded UEnum native-tail decoder (synthetic acceptance only)
 
-The UEnum serialized layout was checked against the public UE3 reference
-implementation before decoding Outlast payloads. In that implementation,
-`UEnum::Serialize` calls `UField::Serialize` and then serializes
-`TArray<FName> Names`. For package versions newer than
-`VER_MOVED_SUPERFIELD_TO_USTRUCT = 756`, the UField portion in this layout
-contains `Next` but no legacy SuperField field. The Linker FName reader
-consumes a name-table index and numeric instance suffix as two 32-bit values;
-the TArray serializer writes a 32-bit element count followed by FName items.
-
-The Outlast decoder implements this measured tail shape only:
+The UEnum serialized layout was checked against public UE3 reference source.
+For the standard measured layout, `UEnum::Serialize` calls
+`UField::Serialize` and then serializes `TArray<FName> Names`. The
+decoder implements only that explicit shape:
 
 1. Signed 32-bit `UField::Next` FPackageIndex, range-checked against the
    package import/export tables.
 2. Signed 32-bit `TArray<FName>::ArrayNum`, limited to 65,536.
 3. Exactly that many pairs of signed 32-bit name-table index and numeric
-   FName suffix. The name index is resolved through the package's complete
-   name table; the suffix remains a separate integer.
+   FName suffix, resolved through the complete package name table.
 
-The decoder accepts only the verified Outlast 860/2 and 868/3 dialects,
-requires the complete aligned name table, rejects negative/oversized counts,
-invalid name indices, negative suffixes, truncated values and any unparsed
-trailing bytes. It does not guess another native tail or decode UClass members.
-The private payload inspector only emits aggregate counters and generic
-failure categories; enum names, object names, payload bytes and package paths
-remain on the private runner.
-
-Public OAgin isolated workflows [#145](https://github.com/Lacee5210/OAgin/actions/runs/51645634285),
+Synthetic valid/invalid tests pass. Public OAgin isolated workflows
+[#145](https://github.com/Lacee5210/OAgin/actions/runs/51645634285),
 [#146](https://github.com/Lacee5210/OAgin/actions/runs/51645733244) and
 [#147](https://github.com/Lacee5210/OAgin/actions/runs/51646196769) passed
 host regression tests, the dedicated Outlast Android ARM64 static-library
-build and the checkout privacy gate. Private three-package validation
-[#70](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51646219368)
-passed twice (the initial run and a repeat of the same job/source pin), with
-the strict UEnum tail accounting gate enabled. The earlier #69 strict scan
-did fail; the subsequent #70 run passed twice after the private report was
-extended with aggregate-only UEnum failure categories. The reason for the
-difference between those attempts is not established, so #69 is retained as
-a failed validation attempt rather than reclassified.
+build and the checkout privacy gate.
 
-The next reflection step is to resolve each named ByteProperty's enum FName
-to a unique decoded UEnum export and then map its byte to the corresponding
-enumerator. This milestone decodes UEnum name arrays but does not yet perform
-that symbolic ByteProperty lookup. UObject instantiation, arbitrary UClass
-field decoding, UnrealScript execution, map loading and playable gameplay
-remain unimplemented; no APK or distributable Core was produced.
+**Correction to the earlier validation record:** private Reverse runs #70
+and #71 are not evidence that real UEnum payloads passed. Their validator
+heredoc was connected to `tee` rather than Python, so the strict payload
+validation body did not execute. The corrected heredoc in #72 then exposed a
+separate `NameError`; #73 and #74 ran the actual payload gate and failed on
+the 11 direct Enum-class serial exports in Core.upk. The earlier #70/#71
+entries below are superseded by this correction.
+
+Private #75 confirmed that the normal tagged-property parser cannot frame
+those 11 Core.upk serial streams and the standard native-only `Next +
+TArray<FName>` decoder rejected all 11 as truncated. The bounded, aggregate-
+only layout probe then measured candidate array-count offsets in #77 and #78.
+It requires every preceding 32-bit word to be a valid package index, exact
+array byte accounting and valid name-table FNames. The #78 three-package
+result was:
+
+- Core.upk (868/3): 11 Enum-class candidates; candidate array-count offset
+  16 for all 11, plus partial matches at offsets 48 (5) and 64 (4).
+- AdminBlock_Persistent.upk (860/2): no direct Enum-class serial candidates.
+- Independently selected third package (860/2): no direct Enum-class serial
+  candidates.
+
+Offset 16 is a strong Core-specific layout lead, not a decoded or accepted
+field layout. The extra 48/64 matches may be accidental interpretations of
+FName bytes. The leading 16-byte prefix has not been semantically identified
+and has not been added to the runtime decoder. The native-only fallback and
+the diagnostic probe emit only counters; private names, paths and serial
+bytes remain in the private runner cache.
+
+The next step is to use the existing private Ghidra baseline to identify the
+four-word prefix and compare it with the Core 868/3 serialization path. Until
+that is established, the runtime decoder must continue rejecting these
+exports. UClass member fields, UObject instantiation, UnrealScript execution,
+map loading, rendering, gameplay, APK and distributable Core remain
+unimplemented.
 
 
 ## 2026-12-24 — Native-only UEnum export serial streams
@@ -918,13 +926,14 @@ entire remaining byte range exactly, and validates every FName index and
 numeric suffix. It emits offsets/counts only; no payload bytes or names are
 logged.
 
-Private run #77 reported candidate array-count offsets `16:11`, `48:5`, and
-`64:4` for the 11 Core.upk Enum-class candidates. Offset 16 is the only
-position matching all 11 exports, but this is diagnostic evidence, not yet
-proof of the four-word prefix's field semantics or proof that the same layout
-applies to the other two private validation packages. The extra candidate
-positions may be coincidental matches inside the FName array and are not
-accepted by the runtime decoder.
+Private runs #77 and #78 reported candidate array-count offsets
+`16:11`, `48:5`, and `64:4` for the 11 Core.upk Enum-class candidates.
+The same #78 run found no Enum-class serial candidates in either
+AdminBlock_Persistent.upk or the independently selected third package
+(860/2). Offset 16 is the only position matching all Core candidates, but
+this is diagnostic evidence, not proof of the four-word prefix's field
+semantics. The extra candidate positions may be coincidental matches inside
+the FName array and are not accepted by the runtime decoder.
 
 The private workflow was adjusted to continue collecting per-package
 aggregate diagnostics before its final strict gate, so the next run can
