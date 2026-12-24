@@ -1,0 +1,99 @@
+name: Star Wars Shadows — isolated ARM64 foundation
+
+on:
+  push:
+    branches: [feature/star-wars-shadows-pc-arm64-foundation]
+    paths:
+      - "star-wars-shadows-runtime/**"
+      - "scripts/build_star_wars_shadows_foundation.sh"
+      - "scripts/verify_star_wars_shadows_arm64.py"
+      - ".github/workflows/build-star-wars-shadows-arm64-foundation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-star-wars-shadows-arm64-foundation
+  cancel-in-progress: false
+
+jobs:
+  build-shadows-only:
+    name: Build only Star Wars Shadows PC foundation
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout only the Shadows foundation and Core Host header
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
+          sparse-checkout: |
+            star-wars-shadows-runtime
+            core-host-sdk/include
+            scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Select the pinned Android NDK without changing other engine toolchains
+        shell: bash
+        env:
+          NDK_VERSION: 28.2.13676358
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          NDK="$SDK_ROOT/ndk/$NDK_VERSION"
+          if [[ ! -f "$NDK/build/cmake/android.toolchain.cmake" ]]; then
+            echo "ERROR: the pinned NDK $NDK_VERSION is not installed on this runner." >&2
+            exit 2
+          fi
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "OAGIN_STAR_WARS_NDK_VERSION=$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "Shadows build NDK: $NDK_VERSION"
+          cmake --version | head -n 1
+
+      - name: Validate only the Shadows build scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/verify_star_wars_shadows_arm64.py
+          bash -n scripts/build_star_wars_shadows_foundation.sh
+          test -s star-wars-shadows-runtime/CMakeLists.txt
+          test -s star-wars-shadows-runtime/src/oagin_core_plugin.cpp
+
+      - name: Run isolated Shadows host tests and ARM64 build
+        shell: bash
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        run: |
+          set -euo pipefail
+          bash scripts/build_star_wars_shadows_foundation.sh
+
+      - name: Confirm no commercial game files are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find star-wars-shadows-runtime -type f -iname '*.san' -print -quit | grep -q .; then
+            echo "ERROR: a proprietary SMUSH file appeared in the source checkout." >&2
+            exit 2
+          fi
+          if find star-wars-shadows-runtime -type f \\( -iname 'shadows.exe' -o -iname 'sote.exe' -o -iname 'data??.dll' -o -iname '*.unwrapped.exe' \\) -print -quit | grep -q .; then
+            echo "ERROR: a proprietary game executable or DATA module appeared in the source checkout." >&2
+            exit 2
+          fi
+          echo "PASS: no user game files or generated lift were included."
+
+      - name: Record non-release build status
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Star Wars: Shadows of the Empire (PC)"
+            echo "- Isolated engine ID: star-wars-shadows"
+            echo "- Android target: arm64-v8a; NDK: 28.2.13676358"
+            echo "- Host parser and plugin ABI tests: passed."
+            echo "- ARM64 ABI plugin build and 16 KB ELF check: passed."
+            echo "- Plugin create() remains fail-closed; no gameplay implementation is claimed."
+            echo "- No Core archive, Release, APK or other engine build was produced."
+          } >> "$GITHUB_STEP_SUMMARY"
