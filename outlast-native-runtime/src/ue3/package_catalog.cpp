@@ -314,6 +314,9 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
             continue;
         }
 
+        // Normalize the namespace root to the registered package identity so
+        // aggregate owner comparisons are not affected by import-name casing.
+        resolution.root_package_id = root_package->package_id;
         // Preserve the previous package-root fallback for unresolved children.
         resolution.target_package_id = root_package->package_id;
         if (object_path.empty()) {

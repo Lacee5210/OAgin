@@ -453,3 +453,8 @@ actual package/export target. Host tests cover a single imported outer,
 multi-package nested outers, duplicate global paths and ClassIndex/SuperIndex
 resolution through the physical owner. See
 `docs/OUTLAST_NATIVE_RUNTIME.md` for the acceptance boundary.
+
+
+The package-catalog inspector also reports only aggregate counts for
+resolved imports/ObjectProperty edges whose physical export owner differs
+from the namespace root; it does not emit the package identifiers or paths.

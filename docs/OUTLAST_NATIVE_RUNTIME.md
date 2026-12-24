@@ -561,3 +561,14 @@ DelegateProperty counts were zero. This evidence supports improving package
 outer-path resolution rather than guessing another compound-property codec.
 All private object/property names, package paths, offsets and serialized bytes
 remain on the owner-controlled Reverse runner.
+
+
+### Privacy-safe root/owner accounting
+
+The package catalog inspector now adds aggregate-only counters for imports
+whose resolved export is physically owned by a package different from the
+import namespace root, and for serialized ObjectProperty import edges with
+the same property. The JSON contains only counts; it does not emit
+`root_package_id`, `target_package_id`, object names or outer paths. This
+lets the private validation gate verify the new behavior without disclosing
+owner-supplied package identities or object metadata.

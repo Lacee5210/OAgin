@@ -137,6 +137,7 @@ struct PropertyReferenceScan {
     std::uint64_t null_object_property_reference_count{};
     std::uint64_t import_target_edge_count{};
     std::uint64_t local_export_target_edge_count{};
+    std::uint64_t cross_package_import_target_edge_count{};
     std::array<std::uint64_t, kStatusNames.size()> resolution_counts{};
 };
 
@@ -201,6 +202,12 @@ PropertyReferenceScan scan_property_references(
         ++result.resolution_counts[index];
         if (resolution.target_kind == outlast::ue3::PackageObjectKind::Import) {
             ++result.import_target_edge_count;
+            if (resolution.status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+                !resolution.root_package_id.empty() &&
+                !resolution.target_package_id.empty() &&
+                resolution.root_package_id != resolution.target_package_id) {
+                ++result.cross_package_import_target_edge_count;
+            }
         } else if (resolution.target_kind == outlast::ue3::PackageObjectKind::Export) {
             ++result.local_export_target_edge_count;
         } else {
@@ -215,7 +222,9 @@ PropertyReferenceScan scan_property_references(
     }
     if (resolved_total != resolutions.size() ||
         result.import_target_edge_count + result.local_export_target_edge_count !=
-            resolutions.size()) {
+            resolutions.size() ||
+        result.cross_package_import_target_edge_count >
+            result.import_target_edge_count) {
         throw outlast::ue3::PackageError(
             "Property-reference resolution counters failed their accounting invariants.");
     }
@@ -239,6 +248,8 @@ void print_property_reference_scan(const PropertyReferenceScan& scan) {
               << scan.import_target_edge_count << ",\n"
               << "        \"localExportTargetEdgeCount\": "
               << scan.local_export_target_edge_count << ",\n"
+              << "        \"crossPackageImportTargetEdgeCount\": "
+              << scan.cross_package_import_target_edge_count << ",\n"
               << "        \"resolutionCounts\": {";
     for (std::size_t status = 0u; status < scan.resolution_counts.size(); ++status) {
         std::cout << (status == 0u ? "\n" : ",\n")
@@ -281,6 +292,7 @@ int main(int argc, char** argv) {
 
         std::array<std::uint64_t, kStatusNames.size()> total_statuses{};
         std::uint64_t total_imports = 0u;
+        std::uint64_t total_cross_package_outer_resolutions = 0u;
         std::array<std::uint64_t, kClassHierarchyStatusNames.size()>
             total_class_hierarchy_statuses{};
         std::uint64_t total_class_hierarchy_entries = 0u;
@@ -288,6 +300,7 @@ int main(int argc, char** argv) {
         std::uint64_t total_property_reference_count = 0u;
         std::uint64_t total_non_null_property_edges = 0u;
         std::uint64_t total_null_property_references = 0u;
+        std::uint64_t total_cross_package_object_property_owner_edges = 0u;
 
         std::cout << "{\n  \"packageCount\": " << catalog.size() << ",\n"
                   << "  \"propertyReferenceScanEnabled\": "
@@ -302,6 +315,7 @@ int main(int argc, char** argv) {
             }
 
             std::array<std::uint64_t, kStatusNames.size()> statuses{};
+            std::uint64_t cross_package_outer_resolutions = 0u;
             for (const auto& resolution : resolutions) {
                 const auto index = status_index(resolution.status);
                 if (index >= statuses.size()) {
@@ -309,8 +323,15 @@ int main(int argc, char** argv) {
                 }
                 ++statuses[index];
                 ++total_statuses[index];
+                if (resolution.status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+                    !resolution.root_package_id.empty() &&
+                    !resolution.target_package_id.empty() &&
+                    resolution.root_package_id != resolution.target_package_id) {
+                    ++cross_package_outer_resolutions;
+                }
             }
             total_imports += resolutions.size();
+            total_cross_package_outer_resolutions += cross_package_outer_resolutions;
             const auto class_hierarchy = scan_class_hierarchies(*package, catalog);
             total_class_hierarchy_entries += class_hierarchy.chain_entry_count;
             for (std::size_t status = 0u;
@@ -323,6 +344,8 @@ int main(int argc, char** argv) {
                       << "      \"packageId\": \"" << json_escape(package->package_id) << "\",\n"
                       << "      \"importCount\": " << resolutions.size() << ",\n"
                       << "      \"exportCount\": " << package->exports.size() << ",\n"
+                      << "      \"crossPackageOuterResolutionCount\": "
+                      << cross_package_outer_resolutions << ",\n"
                       << "      \"resolutionCounts\": {";
             for (std::size_t status = 0u; status < statuses.size(); ++status) {
                 std::cout << (status == 0u ? "\n" : ",\n")
@@ -337,6 +360,8 @@ int main(int argc, char** argv) {
                 total_property_reference_count += scan.object_property_reference_count;
                 total_non_null_property_edges += scan.non_null_object_property_edge_count;
                 total_null_property_references += scan.null_object_property_reference_count;
+                total_cross_package_object_property_owner_edges +=
+                    scan.cross_package_import_target_edge_count;
                 for (std::size_t status = 0u;
                      status < total_property_reference_statuses.size(); ++status) {
                     total_property_reference_statuses[status] +=
@@ -353,6 +378,8 @@ int main(int argc, char** argv) {
 
         std::cout << "  ],\n"
                   << "  \"totalImports\": " << total_imports << ",\n"
+                  << "  \"totalCrossPackageOuterResolutionCount\": "
+                  << total_cross_package_outer_resolutions << ",\n"
                   << "  \"totalResolutionCounts\": {";
         for (std::size_t status = 0u; status < total_statuses.size(); ++status) {
             std::cout << (status == 0u ? "\n" : ",\n")
@@ -378,6 +405,8 @@ int main(int argc, char** argv) {
                       << total_non_null_property_edges << ",\n"
                       << "  \"totalNullObjectPropertyReferenceCount\": "
                       << total_null_property_references << ",\n"
+                      << "  \"totalCrossPackageObjectPropertyOwnerEdgeCount\": "
+                      << total_cross_package_object_property_owner_edges << ",\n"
                       << "  \"totalPropertyReferenceResolutionCounts\": {";
             for (std::size_t status = 0u;
                  status < total_property_reference_statuses.size(); ++status) {
