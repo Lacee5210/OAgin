@@ -1,3 +1,12 @@
+## 2026-12-24 — Quake 4 #270: stale worktree source-contract assertion corrected
+
+- Build [#270](https://github.com/Lacee5210/OAgin/actions/runs/51672385270) stopped in the pre-build regression gate: **599 tests ran, 598 passed, one failed**. The sole failure was `test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests`, which still expected the Android patcher to target `$CACHE` after the builder had correctly moved it to the detached `$SOURCE` worktree.
+- The new provenance tests passed in #270, including the clean pinned cache and exact three-file patch allowlist (`PASS: pristine openQ4 commit and bounded Android patch worktree verified`). No dependency preparation or native compilation started.
+- Updated the stale integration assertion to require the detached worktree creation and `$SOURCE` patch target. This changes only the test expectation; the isolated source/provenance design remains unchanged.
+- The next run remains **Quake 4 ARM64 only**. Previously built Core artifacts remain untouched.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+
 ## 2026-12-24 — Quake 4 #269 native build passed; provenance isolation required
 
 - Isolated build [#269](https://github.com/Lacee5210/OAgin/actions/runs/51667195018) passed the previously failing final `libquake4.so` link after the empty Android RPATH correction. Ninja completed **1295/1295** targets; the Quake 4 engine, GLES renderer, SP module and MP module linked successfully. Meson staged all seven native runtime libraries and the required runtime/content files.
