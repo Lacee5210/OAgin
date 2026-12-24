@@ -3,6 +3,7 @@
 #include "outlast/ue3/object_graph.hpp"
 
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -84,6 +85,82 @@ std::string class_name_for(
     return exports.at(reference.index).object_name;
 }
 
+// Private-runner-only shape probe. It does not expose payload bytes or values;
+// it reports only candidate TArray count offsets after validating every
+// leading 32-bit word as a package reference and every trailing FName.
+std::vector<std::uint32_t> probe_native_only_uenum_array_offsets(
+    const std::vector<std::uint8_t>& bytes,
+    const std::vector<outlast::ue3::NameEntry>& names,
+    const outlast::ue3::PackageSummary& summary) {
+    constexpr std::size_t kMaxPrefixBytes = 64u;
+    constexpr std::uint32_t kMaxNames = 65'536u;
+    std::vector<std::uint32_t> offsets;
+    const auto read_i32 = [&bytes](std::size_t offset, std::int32_t& value) {
+        if (offset > bytes.size() || bytes.size() - offset < 4u) return false;
+        const std::uint32_t bits =
+            static_cast<std::uint32_t>(bytes[offset]) |
+            (static_cast<std::uint32_t>(bytes[offset + 1u]) << 8u) |
+            (static_cast<std::uint32_t>(bytes[offset + 2u]) << 16u) |
+            (static_cast<std::uint32_t>(bytes[offset + 3u]) << 24u);
+        std::memcpy(&value, &bits, sizeof(value));
+        return true;
+    };
+
+    for (std::size_t count_offset = 4u;
+         count_offset <= kMaxPrefixBytes && count_offset + 4u <= bytes.size();
+         count_offset += 4u) {
+        bool prefix_valid = true;
+        for (std::size_t prefix_offset = 0u;
+             prefix_offset < count_offset; prefix_offset += 4u) {
+            std::int32_t reference{};
+            if (!read_i32(prefix_offset, reference)) {
+                prefix_valid = false;
+                break;
+            }
+            try {
+                (void)outlast::ue3::resolve_package_index(
+                    reference, summary.import_count, summary.export_count);
+            } catch (const std::exception&) {
+                prefix_valid = false;
+                break;
+            }
+        }
+        if (!prefix_valid) continue;
+
+        std::int32_t count_signed{};
+        if (!read_i32(count_offset, count_signed) ||
+            count_signed < 0 ||
+            static_cast<std::uint32_t>(count_signed) > kMaxNames) {
+            continue;
+        }
+        const auto count = static_cast<std::uint32_t>(count_signed);
+        const auto array_bytes = static_cast<std::uint64_t>(count) * 8u;
+        const auto remaining = static_cast<std::uint64_t>(
+            bytes.size() - count_offset - 4u);
+        if (array_bytes != remaining) continue;
+
+        bool names_valid = true;
+        for (std::uint32_t index = 0u; index < count; ++index) {
+            const auto entry_offset = count_offset + 4u +
+                static_cast<std::size_t>(index) * 8u;
+            std::int32_t name_index_signed{};
+            std::int32_t number{};
+            if (!read_i32(entry_offset, name_index_signed) ||
+                !read_i32(entry_offset + 4u, number) ||
+                name_index_signed < 0 || number < 0 ||
+                static_cast<std::uint32_t>(name_index_signed) >= summary.name_count ||
+                static_cast<std::size_t>(name_index_signed) >= names.size() ||
+                names[static_cast<std::size_t>(name_index_signed)].index !=
+                    static_cast<std::uint32_t>(name_index_signed)) {
+                names_valid = false;
+                break;
+            }
+        }
+        if (names_valid) offsets.push_back(static_cast<std::uint32_t>(count_offset));
+    }
+    return offsets;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -134,6 +211,8 @@ int main(int argc, char** argv) {
         std::uint64_t uenum_next_field_import_count = 0u;
         std::uint64_t uenum_next_field_export_count = 0u;
         std::uint64_t uenum_native_only_payload_count = 0u;
+        std::uint64_t uenum_native_only_layout_probe_payload_count = 0u;
+        Counts uenum_native_only_layout_probe_offset_counts;
         Counts uenum_native_tail_failure_messages;
         std::vector<outlast::ue3::EnumDeclaration> enum_declarations;
         std::vector<outlast::ue3::PropertyByteEnumValue> byte_enum_uses;
@@ -215,6 +294,16 @@ int main(int argc, char** argv) {
                         const auto native_only_payload = reader.read_at(
                             static_cast<std::uint64_t>(item.serial_offset),
                             static_cast<std::size_t>(item.serial_size));
+                        const auto candidate_array_offsets =
+                            probe_native_only_uenum_array_offsets(
+                                native_only_payload, names, summary);
+                        if (!candidate_array_offsets.empty()) {
+                            ++uenum_native_only_layout_probe_payload_count;
+                            for (const auto offset : candidate_array_offsets) {
+                                ++uenum_native_only_layout_probe_offset_counts[
+                                    std::to_string(offset)];
+                            }
+                        }
                         record_uenum_native_tail(native_only_payload);
                         ++uenum_native_only_payload_count;
                         ++parsed_property_block_count;
@@ -422,6 +511,7 @@ int main(int argc, char** argv) {
                   << "    \"candidateExportCount\": " << uenum_candidate_export_count << ",\n"
                   << "    \"propertyBlockFailureCount\": " << uenum_property_block_failure_count << ",\n"
                   << "    \"nativeOnlyPayloadCount\": " << uenum_native_only_payload_count << ",\n"
+                  << "    \"nativeOnlyLayoutProbePayloadCount\": " << uenum_native_only_layout_probe_payload_count << ",\n"
                   << "    \"decodedExportCount\": " << uenum_native_tail_decoded_count << ",\n"
                   << "    \"decodeFailureCount\": " << uenum_native_tail_failure_count << ",\n"
                   << "    \"enumeratorNameCount\": " << uenum_enumerator_name_count << ",\n"
@@ -445,6 +535,7 @@ int main(int argc, char** argv) {
                   << "  \"failureSamplesOmitted\": "
                   << (failed_property_block_count - failure_samples.size()) << ",\n";
         print_count_map("uEnumNativeTailFailureMessages", uenum_native_tail_failure_messages, true);
+        print_count_map("nativeOnlyLayoutProbeOffsetCounts", uenum_native_only_layout_probe_offset_counts, true);
         print_count_map("serialExportClassCounts", serial_export_class_counts, true);
         print_count_map("propertyTypeCounts", property_type_counts, true);
         print_count_map("structNameCounts", struct_name_counts, true);
