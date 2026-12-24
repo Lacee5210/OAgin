@@ -75,6 +75,31 @@ struct ExportArchetypeResolution {
     std::int32_t target_export_index{-1};
 };
 
+enum class ArchetypeChainStatus : std::uint8_t {
+    Complete,
+    NullReference,
+    MissingPackage,
+    MissingExport,
+    InvalidReference,
+    UnsupportedOuterReference,
+    AmbiguousExport,
+    Cycle
+};
+
+struct ArchetypeChainEntry {
+    std::string package_id;
+    std::uint32_t export_index{};
+    std::string object_name;
+};
+
+struct ExportArchetypeChain {
+    std::uint32_t source_export_index{};
+    ArchetypeChainStatus status{ArchetypeChainStatus::InvalidReference};
+    // Starts at the source export's Archetype and follows each target's
+    // Archetype reference until null, an unresolved reference, or a cycle.
+    std::vector<ArchetypeChainEntry> chain;
+};
+
 enum class ClassHierarchyStatus : std::uint8_t {
     Complete,
     NullClassReference,
@@ -127,6 +152,12 @@ public:
     // export owners are preserved separately; no UObject is instantiated and
     // no archetype/template chain is traversed.
     std::vector<ExportArchetypeResolution> resolve_export_archetypes(
+        const std::string& source_package_id) const;
+
+    // Follows each export's Archetype/template chain across local and
+    // imported package references. Reports null, unresolved and cyclic chains
+    // explicitly; this is metadata traversal only and does not instantiate UObject.
+    std::vector<ExportArchetypeChain> resolve_export_archetype_chains(
         const std::string& source_package_id) const;
 
     // Resolves each export's ClassIndex and follows the referenced UClass
