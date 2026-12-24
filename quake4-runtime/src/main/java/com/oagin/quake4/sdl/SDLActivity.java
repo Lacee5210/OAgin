@@ -1,5 +1,7 @@
 package com.oagin.quake4.sdl;
 
+import com.oagin.touchcontrols.OaginGameViewport;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -483,7 +485,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             break;
         }
 
-        setContentView(mLayout);
+        // Keep the 3D surface and native touch controls on the same centered 16:9 canvas.
+        setContentView(new OaginGameViewport(this, mLayout));
 
         setWindowStyle(false);
 

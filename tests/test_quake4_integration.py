@@ -18,8 +18,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 107", app)
-        self.assertIn("versionName '0.5.99'", app)
+        self.assertIn("versionCode 108", app)
+        self.assertIn("versionName '0.5.100'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -36,6 +36,23 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertNotIn('"+set", "r_fullscreen", "1', host)
         self.assertIn("rendererFullscreen=false", host)
         self.assertIn("surfaceOwner=AndroidActivity", host)
+    def test_quake4_uses_centered_16_by_9_viewport_for_ultrawide_android_surfaces(self):
+        sdl = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLActivity.java")
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        runtime = self.read("quake4-runtime/build.gradle")
+        viewport = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginGameViewport.java")
+        geometry = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginViewportGeometry.java")
+        patch_call = 'python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"'
+        copy_call = 'cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"'
+        self.assertIn("import com.oagin.touchcontrols.OaginGameViewport;", sdl)
+        self.assertIn("setContentView(new OaginGameViewport(this, mLayout));", sdl)
+        self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
+        self.assertIn(patch_call, builder)
+        self.assertIn(copy_call, builder)
+        self.assertLess(builder.index(patch_call), builder.index(copy_call))
+        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", viewport)
+        self.assertIn("DEFAULT_GAME_ASPECT_RATIO = 16.0f / 9.0f", geometry)
+
     def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
         app = self.read("app/build.gradle")
         runtime = self.read("quake4-runtime/build.gradle")

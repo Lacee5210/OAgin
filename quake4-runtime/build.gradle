@@ -40,5 +40,7 @@ android {
 
 
 dependencies {
+    // Shared 16:9 contain viewport used by the SDL3 SurfaceView and in-window touch layer.
+    implementation project(':oagin-touchcontrols')
     testImplementation 'junit:junit:4.13.2'
 }

@@ -206,3 +206,23 @@ This is an APK-owned Android host correction, not a GLES shader or native render
 ### Validation boundary
 
 The source regression asserts the SDL orientation override, the Android landscape manifest, the windowed SDL renderer setting and the diagnostic markers. CI compilation/package verification is not a physical-device graphics test. Accept the fix only after the HONOR CRT-NX1 confirms repeated launches (including the previously black-screen case), menu entry, a single-player map, camera movement and at least one in-engine cinematic without zoom/crop/stretch. The installed logs/openq4.log and OAgin process log should retain the new orientation/renderer mode diagnostics if the symptom persists.
+
+## Quake 4 ultrawide FOV / 16:9 SDL viewport correction — 2026-12-24
+
+The follow-up device screenshots show the front-end menu remains readable, while the 3D world and cinematics still look excessively zoomed and show pronounced perspective stretching during camera turns. The landscape screenshot is 1536×695 (about 2.21:1). The previous Activity-orientation and `r_fullscreen=0` change did not constrain the actual SDL render Surface to a conventional game aspect, so the openQ4 renderer continued to receive the full ultrawide drawable dimensions.
+
+The pinned game code calculates the gameplay horizontal and vertical FOV from `renderSystem->GetScreenWidth()/GetScreenHeight()` in `idGameLocal::GetScreenAspectRatio()` and `idGameLocal::CalcFov()`. For a 90-degree 4:3 reference FOV, an aspect of about 2.21 produces a horizontal FOV of about 118 degrees, compared with about 106 degrees at 16:9. That very wide projection can make the image feel zoomed/wide-angle and increases visible perspective stretch near the sides when looking around. The front-end's separately handled 2D viewport can still appear acceptable, which matches the reported difference between menu and gameplay.
+
+OAgin already has a tested `OaginGameViewport` / `OaginViewportGeometry` implementation for SDL hosts. It uses contain semantics: it does not crop or non-uniformly stretch the game surface; it centers a 16:9 child SurfaceView and its in-window control layer in the full Android window. The Quake 4 builder had not invoked the existing SDL aspect-viewport patcher, and the Quake 4 module did not declare the shared touch-controls dependency needed by the wrapper.
+
+### Correction
+
+- Apply `tools/patch_sdl_aspect_viewport.py` to the pinned SDL3 `SDLActivity.java` after the SDL package/JNI namespace relocation and before copying Java sources into the Quake 4 runtime module.
+- Wrap `mLayout` with `OaginGameViewport`, which measures the native SurfaceView and all children as one centered 16:9 region. The outside Android root remains full-screen and paints the unused side area black.
+- Add the `:oagin-touchcontrols` dependency to `:quake4-runtime`; this supplies the already-tested viewport and geometry implementation.
+- Keep the existing Quake 4 GLES3 native libraries, openQ4 source pin, commercial game data, and Core payload unchanged. This fix changes the Java/Android Surface bounds; it does not rebuild Quake 4 native code.
+- Add regression coverage for the 16:9 wrapper and for the builder applying the same patch before copying the SDL Java sources.
+
+At the captured 1536×695 screenshot size, the expected content Surface is 1236×695, centered with roughly 150-pixel black margins on each side. At 2388×1080 it is 1920×1080. The game and touch overlay must remain aligned because both are children of the same SDL root.
+
+The app package candidate is OAgin 0.5.100 / versionCode 108. It reuses Quake 4 Core run #49219816681 and every other verified engine Core. Physical-device acceptance remains required: verify gameplay, cinematic framing, camera rotation, HUD/touch alignment, and that no texture stretching remains inside the 16:9 area.

@@ -101,6 +101,11 @@ PY
 SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
 [[ -d "$SDL_JAVA" ]] || fail "SDL3 Android Java Activity sources are missing."
 
+# Use the same centered 16:9 contain viewport as the other OAgin SDL hosts.
+# This constrains the Android SurfaceView before SDL reads its drawable size,
+# so Quake 4's FOV/projection and in-window touch coordinates share one aspect.
+python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"
+
 OPENAL_VERSION="1.25.2"
 OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
 OPENAL_ARCHIVE="$WORK/sources/openal-soft-$OPENAL_VERSION.tar.gz"

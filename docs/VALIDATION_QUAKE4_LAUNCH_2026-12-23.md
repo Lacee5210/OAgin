@@ -157,3 +157,22 @@ The 0.5.99 candidate therefore:
 4. Reuses all native engine Core artifacts. No Quake 4 or unrelated native engine compilation is selected.
 
 Device acceptance remains outstanding until repeat launch, map rendering, camera movement and an in-game cinematic are verified on the HONOR CRT-NX1.
+
+## Follow-up gameplay FOV screenshots — 2026-12-24
+
+The newly supplied screenshots show the Quake 4 front-end/pause menu is acceptable, but the 3D gameplay/cinematic presentation still appears excessively zoomed and perspective-stretched while rotating. This proves that the previous Android orientation and SDL fullscreen-mode correction was not sufficient to resolve gameplay framing.
+
+The screenshots are 1536×695, approximately 2.21:1. The source path in the pinned openQ4 game module derives FOV from the renderer's actual pixel width and height: `GetScreenAspectRatio()` reads `renderSystem->GetScreenWidth()/GetScreenHeight()`, and `CalcFov()` expands the horizontal FOV from the 4:3 baseline for wider surfaces. With the default 90-degree base FOV, a 2.21:1 drawable yields about 118 degrees horizontal FOV; a 16:9 drawable yields about 106 degrees. The extremely wide projection is consistent with the zoomed/wide-angle appearance and side perspective distortion described by the user. The 2D menu uses a separate presentation path and can remain visually acceptable.
+
+Root cause in the OAgin integration: the repository already contained a tested 16:9 Android contain viewport and a source patcher for SDL Activities, but the Quake 4 builder did not apply that patch. Quake 4's SDL SurfaceView therefore continued to occupy the full 2.21:1 device window.
+
+The 0.5.100 candidate now applies the existing viewport patch to Quake 4's SDL3 Activity in both the checked-in host and the pinned-source builder. The wrapper holds the native SurfaceView and in-window touch layer together inside a centered 16:9 area without cropping/stretching. It also declares the shared `:oagin-touchcontrols` module dependency explicitly. The existing native Core is reused unchanged; no Quake 4 or unrelated native engine compilation is selected.
+
+For the supplied 1536×695 display buffer, the testable target Surface geometry is 1236×695, with symmetric side letterboxing. Device validation must confirm that:
+- the main menu and pause menu still render correctly;
+- a single-player map and cutscene use the 16:9 area without zoom/crop/stretch;
+- camera rotation no longer produces the reported edge stretching;
+- virtual controls and HUD remain aligned with their touch targets;
+- repeated launch and return-to-menu cycles retain the same Surface size.
+
+The repository/CI changes are not treated as proof of physical-device acceptance until these checks are completed on the HONOR CRT-NX1.

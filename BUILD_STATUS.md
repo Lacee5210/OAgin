@@ -1157,3 +1157,13 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - Override the callback to hold SCREEN_ORIENTATION_SENSOR_LANDSCAPE, reapply it on create/resume/configuration changes, and use the upstream Android-host r_fullscreen=0 setting. Add diagnostics for SDL's request and Android configuration dimensions.
 - This is Android host Java/configuration only. Reuse Quake 4 Core run #49219816681 and every other verified immutable Core artifact. Do not select or rebuild a native engine.
 - Increment the app to 0.5.99 / versionCode 107 and add regression/documentation coverage. Device graphics acceptance remains pending until repeat launch, map rendering, camera motion and a cinematic pass on the HONOR CRT-NX1.
+
+## 2026-12-24 — Quake 4 ultrawide gameplay FOV / SDL 16:9 viewport fix (OAgin 0.5.100)
+
+- The follow-up screenshots confirm the menu is acceptable but 3D gameplay and in-engine cinematics still look zoomed/wide-angle, with perspective stretching during camera turns. The captured Android frame is 1536×695 (about 2.21:1).
+- Source review confirmed `idGameLocal::GetScreenAspectRatio()` reads the renderer's drawable dimensions and `CalcFov()` derives the horizontal FOV from the live aspect. At the default 90-degree base FOV, a 2.21:1 drawable yields about 118 degrees horizontal FOV versus about 106 degrees at 16:9. That wide projection is consistent with the reported image.
+- OAgin already had a tested centered 16:9 contain viewport and SDL patcher, but the Quake 4 builder never applied it. Consequently its SDL3 SurfaceView still occupied the entire ultrawide device window.
+- Apply `tools/patch_sdl_aspect_viewport.py` to the pinned SDL3 Activity after JNI/package relocation and before copying SDL Java into `quake4-runtime`. The checked-in Quake 4 SDL Activity uses the same `OaginGameViewport` wrapper; `:quake4-runtime` now depends directly on `:oagin-touchcontrols`.
+- At 1536×695 the 16:9 render Surface is expected to be 1236×695, centered with black side margins. The SurfaceView and its in-window touch layer remain in the same child layout; no crop or non-uniform scaling is applied.
+- This is Java/Android host presentation only. Reuse Quake 4 Core run #49219816681 and all other verified Core artifacts. Do not select or rebuild a native engine.
+- Increment the app to 0.5.100 / versionCode 108. Physical-device verification of gameplay FOV, camera rotation, cinematic framing and touch alignment remains mandatory.
