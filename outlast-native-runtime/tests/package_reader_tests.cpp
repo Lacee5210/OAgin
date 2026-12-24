@@ -982,8 +982,7 @@ void test_name_property_resolves_package_name_table_string() {
     append_fname(serial, 4); // NameProperty
     append_i32(serial, 8);   // FName payload width
     append_i32(serial, 0);   // ArrayIndex
-    append_fname(serial, 5); // FName value -> Ready
-    append_i32(serial, 2);   // Preserve the serialized FName number
+    append_fname(serial, 5, 2); // FName value -> Ready, with serialized number 2
     append_fname(serial, 0); // None terminator
 
     const auto fixture = build_zlib_export_fixture(
