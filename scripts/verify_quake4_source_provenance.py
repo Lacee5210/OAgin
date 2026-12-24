@@ -40,7 +40,7 @@ def git(root: Path, *args: str) -> str:
     if result.returncode:
         detail = result.stderr.strip() or result.stdout.strip()
         raise ValueError(f"git {' '.join(args)} failed in {root}: {detail}")
-    return result.stdout.strip()
+    return result.stdout.rstrip("\\n")
 
 
 def repository_root(path: Path, label: str) -> Path:
