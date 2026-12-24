@@ -32,7 +32,7 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
         self.git(clean, "init", "-q")
         self.git(clean, "config", "user.name", "OAgin Test")
         self.git(clean, "config", "user.email", "oagin-test@example.invalid")
-        (clean / ".gitignore").write_text("/builddir*/\\n", encoding="utf-8")
+        (clean / ".gitignore").write_text("/builddir*/\n", encoding="utf-8")
 
         files = {
             "src/game/LICENSE": "game license\n",
