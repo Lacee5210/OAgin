@@ -482,3 +482,26 @@ The Android runtime deliberately extracts the Quake 4 DSOs into `ApplicationInfo
 Regression coverage in `tests/test_quake4_android_empty_rpath.py` verifies target scoping, preservation of the other renderer's RPATH, balanced group markers, idempotency and fail-closed behavior. `tests/test_quake4_integration.py` verifies that the patch runs after Meson setup and before the native compile. The builder records the patcher's SHA-256 in the Quake 4 Core provenance manifest as `androidEmptyRpathPatchSha256`.
 
 Run #268 did not create or publish a Quake 4 Core: the failure occurred during the final engine link, before the native verifier, packaging and Release steps. No existing Core or unrelated engine was changed. The retry remains a Quake 4-only ARM64 build.
+
+
+## Quake 4 Android build #269 — linker fixed; provenance worktree isolation — 2026-12-24
+
+The isolated ARM64 build [#269](https://github.com/Lacee5210/OAgin/actions/runs/51667195018) confirmed that the empty-RPATH correction worked. All **1295/1295** Ninja targets completed, including the final links for `libquake4.so`, `librenderer-gles_arm64.so`, `libgame-sp_arm64.so` and `libgame-mp_arm64.so`. Meson then staged all seven native runtime libraries and the redistributable runtime/content files.
+
+The job stopped only in the post-install source provenance check:
+
+```
+error: openQ4 checkout is dirty during release provenance validation
+```
+
+Root cause: `tools/patch_quake4_android_window_placement.py` intentionally modifies three Git-tracked files in the pinned openQ4 checkout: the SDL3 backend, the strict-window platform harness and the multi-display source-contract harness. The upstream release verifier correctly rejects a dirty checkout, but the build had applied these reviewed Android-only changes directly to the same checkout used as the provenance anchor. Disabling the check or accepting an unrestricted dirty tree would weaken source integrity, so neither is acceptable.
+
+### Quake 4-only correction
+
+The builder now keeps `.cache/openq4-v0.15.0` as a pristine, detached-commit provenance cache and creates a separate Git worktree under the run-specific temporary directory. SDL3 Android patches, dependency preparation, Meson configuration/build/install and staged outputs all use that isolated worktree. The original cache must be clean before the worktree is created and remains the expected pinned commit.
+
+The new `scripts/verify_quake4_source_provenance.py` checks both repositories: the original cache must be clean and at the exact approved commit; the build worktree must have the same commit and exactly the three reviewed modified source paths; its `src/game` and `src/mpgame` file inventories and hashes must match the clean cache; and Meson's configured game-source inventory must exactly describe the build worktree. It therefore preserves both the pinned-source guarantee and proof of which source tree was compiled.
+
+The Core manifest now attests the SHA-256 of all three patched upstream files, as well as the OAgin patcher itself. The temporary worktree is removed after the build job exits. Focused tests cover exact dirty-path allowlisting, pristine-cache enforcement, configured-inventory matching, and the builder's worktree lifecycle.
+
+Run #269 produced no Core archive or Release because the failure occurred after successful native compilation but before package verification. The retry remains **Quake 4 ARM64 only**; no other Core is rebuilt or modified.
