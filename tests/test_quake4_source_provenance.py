@@ -32,6 +32,7 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
         self.git(clean, "init", "-q")
         self.git(clean, "config", "user.name", "OAgin Test")
         self.git(clean, "config", "user.email", "oagin-test@example.invalid")
+        (clean / ".gitignore").write_text("/builddir*/\\n", encoding="utf-8")
 
         files = {
             "src/game/LICENSE": "game license\n",
@@ -108,7 +109,7 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
                     expected_project_commit=commit,
                 ))
 
-    def test_rejects_game_source_drift_between_cache_and_build_worktree(self):
+    def test_rejects_unreviewed_game_source_drift_in_build_worktree(self):
         with tempfile.TemporaryDirectory() as temporary:
             clean, build, build_dir, commit = self.fixture(Path(temporary))
             game = build / "src/game/Game.cpp"
