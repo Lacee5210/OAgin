@@ -370,24 +370,35 @@ def transform_multidisplay_test(source: str) -> str:
             "align fullscreen visibility ordering assertion with Android compatibility helper",
         )
 
-    legacy_splash_assertion = (
-        'require_before(screen_parms, "SDL_ShowWindow(s_sdlWindow)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\n'
-        '                    "splash is stacked above the shown render window")'
+    # Upstream wraps this assertion across lines, but whitespace/indentation
+    # has changed between revisions. Match the semantic call with a bounded
+    # whitespace-tolerant expression rather than a formatting-sensitive anchor.
+    import re
+
+    legacy_splash_pattern = re.compile(
+        r'require_before\\(screen_parms,\\s*"SDL_ShowWindow\\(s_sdlWindow\\)",\\s*'
+        r'"Sys_KeepSplashAboveWindow\\(SDL3_NativeWindowForSplash\\(\\)\\);",\\s*'
+        r'"splash is stacked above the shown render window"\\)'
     )
     compatible_splash_assertion = (
-        'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\n'
-        '                    "splash is stacked above the Activity-aware visible render window")'
+        'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", '
+        '"Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());", '
+        '"splash is stacked above the Activity-aware visible render window")'
     )
     if compatible_splash_assertion in source:
-        if legacy_splash_assertion in source:
+        if legacy_splash_pattern.search(source):
             raise SystemExit("Patched SDL3 test contains both legacy and Activity-aware splash assertions.")
     else:
-        source = replace_once(
+        source, splash_replacements = legacy_splash_pattern.subn(
+            lambda _match: compatible_splash_assertion,
             source,
-            legacy_splash_assertion,
-            compatible_splash_assertion,
-            "align splash stacking assertion with Android visibility compatibility helper",
+            count=1,
         )
+        if splash_replacements != 1:
+            raise SystemExit(
+                "align splash stacking assertion with Android visibility compatibility helper: "
+                f"expected exactly one semantic source anchor, found {splash_replacements}."
+            )
 
     if "Android Activity-owned SDL window detection" in source:
         return source
