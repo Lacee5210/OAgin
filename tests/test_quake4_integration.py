@@ -340,6 +340,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("SDL3_SetWindowVisibilityCompat(true)", patcher)
         self.assertIn("fullscreen startup routes visibility through platform compatibility after mode transition", patcher)
         self.assertIn("align fullscreen visibility ordering assertion with Android compatibility helper", patcher)
+        self.assertIn("splash is stacked above the Activity-aware visible render window", patcher)
+        self.assertIn("align splash stacking assertion with Android visibility compatibility helper", patcher)
         self.assertIn("SDL_SetWindowBordered", patcher)
         self.assertIn("android-activity-owned-surface-v1", builder)
         self.assertIn("androidWindowPlacementPatchSha256", builder)
