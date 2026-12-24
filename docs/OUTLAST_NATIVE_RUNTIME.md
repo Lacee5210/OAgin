@@ -904,3 +904,34 @@ Android ARM64 build are executed by the Outlast-only OAgin workflow; the
 fresh three-package private acceptance result is recorded in the Reverse
 repository validation log. No existing Linux Outlast Core, other engine,
 APK or distributable Core is modified by this parser change.
+
+
+## 2026-12-24 — Native-only UEnum layout diagnostics (not yet accepted)
+
+The native-only fallback did not decode the 11 direct Enum-class exports in
+Core.upk: the strict decoder still reported a truncated Names array when it
+assumed the `UField::Next` word was immediately followed by the array count.
+A private, aggregate-only layout probe was added. It checks candidate count
+positions in 4-byte increments up to 64 bytes, requires every preceding
+32-bit word to be a valid package-index value, requires the count to fit the
+entire remaining byte range exactly, and validates every FName index and
+numeric suffix. It emits offsets/counts only; no payload bytes or names are
+logged.
+
+Private run #77 reported candidate array-count offsets `16:11`, `48:5`, and
+`64:4` for the 11 Core.upk Enum-class candidates. Offset 16 is the only
+position matching all 11 exports, but this is diagnostic evidence, not yet
+proof of the four-word prefix's field semantics or proof that the same layout
+applies to the other two private validation packages. The extra candidate
+positions may be coincidental matches inside the FName array and are not
+accepted by the runtime decoder.
+
+The private workflow was adjusted to continue collecting per-package
+aggregate diagnostics before its final strict gate, so the next run can
+compare Core.upk, AdminBlock_Persistent.upk and the independently selected
+third package. No generic prefix skip or speculative UField/CppType field
+interpretation has been introduced. The 16-byte variant remains rejected
+until its exact fields and version applicability are established by measured
+package evidence and/or the existing private Ghidra analysis. The current
+C++ source still only accepts the previously tested exact UField::Next plus
+TArray<FName> layout. No APK, distributable Core or playable engine is claimed.
