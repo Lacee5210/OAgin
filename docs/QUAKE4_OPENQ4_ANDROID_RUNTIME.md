@@ -226,3 +226,40 @@ OAgin already has a tested `OaginGameViewport` / `OaginViewportGeometry` impleme
 At the captured 1536×695 screenshot size, the expected content Surface is 1236×695, centered with roughly 150-pixel black margins on each side. At 2388×1080 it is 1920×1080. The game and touch overlay must remain aligned because both are children of the same SDL root.
 
 The app package candidate is OAgin 0.5.100 / versionCode 108. It reuses Quake 4 Core run #49219816681 and every other verified engine Core. Physical-device acceptance remains required: verify gameplay, cinematic framing, camera rotation, HUD/touch alignment, and that no texture stretching remains inside the 16:9 area.
+
+
+## Device-log confirmation — 2026-12-24
+
+The newly supplied `oagin.log` is from OAgin **0.5.98-debug**, not the
+corrected 0.5.100 build. During the captured Quake 4 launch, openQ4 reported
+a 2388x1080 drawable (2.21:1), with a 50% scene scale. The full-width
+drawable confirms that the older installed SDL3 host did not constrain the
+native SurfaceView to the 16:9 child viewport.
+
+The source correction is already present in commit
+`b656978d8ee12e26a8ca16bbab4cf2179b7f5dfa`: the Quake 4 SDLActivity wraps
+its complete SDL layout in `OaginGameViewport`, and
+`:quake4-runtime` depends on `:oagin-touchcontrols`. The app-only package
+workflow [#1073](https://github.com/Lacee5210/OAgin/actions/runs/51561935165)
+compiled the Quake 4 host, ran the app and Quake 4 runtime unit-test tasks,
+assembled and verified the APK, and published [OAgin 0.5.100](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.100).
+This package reuses the already verified Quake 4 Core/native bundle; no Quake 4
+or other engine was rebuilt.
+
+For a 2388x1080 Android window, the corrected viewport should present a
+1920x1080 game Surface centered with 234-pixel side margins. For the supplied
+1536x695 screenshot frame, it should be approximately 1236x695, centered with
+150-pixel side margins. The game image is contained, not cropped or
+non-uniformly stretched; the touch HUD shares the same viewport.
+
+The uploaded log also contains a separate GLES renderer warning stating that
+the modern executor has no ARB2 bridge on the ES profile and that passes it
+does not own may be missing. This warning is not evidence for the 2.21:1 FOV
+calculation and is not changed by the Java viewport correction. Reassess it
+only if visual artefacts remain after testing the 0.5.100 viewport.
+
+**Device acceptance is still pending.** After installing 0.5.100, capture a
+fresh `oagin.log` and verify that the Quake 4 drawable is 16:9 (1920x1080
+for the reported 2388x1080 window) and that camera rotation/cinematics no
+longer show the ultrawide FOV. Do not mark the visual fix device-verified
+from CI alone.
