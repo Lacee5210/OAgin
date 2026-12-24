@@ -444,3 +444,16 @@ a missing package, null ClassIndex, a two-class inheritance cycle and malformed
 class/super references. The isolated Outlast-only ARM64 build must pass before
 the resolver is accepted; the next private package catalog scan will report
 only aggregate class-hierarchy status/depth counters.
+
+
+## 2026-12-24 — class-hierarchy test compile correction
+
+The first CI run for the class-hierarchy resolver (#94) compiled and linked the
+UE3 library and catalog inspector, then stopped while compiling the synthetic
+test file. Two negative-test fixtures used the `ExportEntry` type without its
+`outlast::ue3` namespace qualification. The production resolver compiled
+successfully; the failure was limited to those test declarations.
+
+Both fixtures now use the fully qualified type. The next Outlast-only run must
+pass the complete host CTest suite and the isolated Android ARM64 static
+archive/object-header checks before the class-hierarchy change is accepted.

@@ -1266,7 +1266,7 @@ void test_catalog_resolves_cross_package_class_hierarchies() {
 }
 
 void test_package_catalog_rejects_invalid_class_and_super_references() {
-    auto invalid_class = make_catalog_package("InvalidClass", 0u, {}, {ExportEntry{}});
+    auto invalid_class = make_catalog_package("InvalidClass", 0u, {}, {outlast::ue3::ExportEntry{}});
     invalid_class.exports[0].index = 0u;
     invalid_class.exports[0].class_index = 2; // One-based export 2 does not exist.
 
@@ -1280,7 +1280,7 @@ void test_package_catalog_rejects_invalid_class_and_super_references() {
     require(class_rejected,
             "package catalog accepted an export ClassIndex outside its package tables");
 
-    auto invalid_super = make_catalog_package("InvalidSuper", 0u, {}, {ExportEntry{}});
+    auto invalid_super = make_catalog_package("InvalidSuper", 0u, {}, {outlast::ue3::ExportEntry{}});
     invalid_super.exports[0].index = 0u;
     invalid_super.exports[0].super_index = -1; // Import table is empty.
     bool super_rejected = false;
