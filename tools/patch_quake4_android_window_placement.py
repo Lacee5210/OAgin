@@ -393,7 +393,7 @@ def transform_multidisplay_test(source: str) -> str:
 
     if "Android Activity-owned SDL window detection" in source:
         return source
-    anchor = '    require(position_compat, "SDL3_IsNativeWaylandVideoDriver()", "Wayland-aware window placement")\\n'
+    anchor = '    require(position_compat, "SDL3_IsNativeWaylandVideoDriver()", "Wayland-aware window placement")\n'
     checks = """    android_window = function_body(source, "static bool SDL3_IsAndroidActivityWindow(void) {")
     absolute_placement = function_body(source, "static bool SDL3_UseAbsoluteWindowPlacement(void) {")
     size_compat = function_body(source, "static bool SDL3_SetWindowSizeCompat(int width, int height) {")
