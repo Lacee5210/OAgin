@@ -794,3 +794,7 @@ into the base string or guessed from naming conventions.
 Synthetic regression coverage checks a non-zero FName number, the resolved
 string and the original eight-byte payload. This is name-table resolution,
 not UEnum declaration parsing or symbolic enum-value resolution.
+
+The FName-aware source commit
+`862770a5b1b1e231a3c8c0571f1f637010563b24` passed isolated OAgin workflow
+[#136](https://github.com/Lacee5210/OAgin/actions/runs/51640256097): host CMake/CTest and parser regressions, Android ARM64 static-library compilation, ELF verification and the no-game-data checkout gate all passed. Private Reverse validation [#65](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51640280482) also passed against the same source revision and all three real packages. Existing ObjectProperty/ClassProperty graphs, Archetype-chain aggregates, payload-profile checks, package receipts and checkout privacy validation remained successful.
