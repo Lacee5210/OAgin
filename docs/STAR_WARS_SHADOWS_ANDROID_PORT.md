@@ -45,3 +45,16 @@ The workflow does not restore any game files, build the APK, create a Core archi
 ## Acceptance policy
 
 Passing CMake, CTest, an ARM64 ELF check or Ghidra import alone is not a playable-game claim. Core packaging is blocked until the runtime no longer depends on the original executable during launch, the plugin implements the game loop and rendering/audio/input/lifecycle requirements, and a real device smoke test succeeds.
+
+## Initial isolated ARM64 foundation build — 2026-12-24
+
+Private OAgin workflow [#51670327276](https://github.com/Lacee5210/OAgin/actions/runs/51670327276) completed successfully from source commit `7aebb494128b8156aaffeb77fbe6ce7833fc5a0b` using Android NDK `28.2.13676358`.
+
+- Host CTest: 2/2 tests passed (synthetic SMUSH/SAN and DATAxx PE32 export-probe fixtures; ABI v1 fail-closed plugin contract).
+- Android target: `arm64-v8a`; `libstar_wars_shadows_oagin_plugin.so` built as AArch64 `ET_DYN`.
+- Dynamic symbol `oagin_core_query_v1` verified as a globally visible function.
+- Every `PT_LOAD` segment verified at 16 KB or greater alignment.
+- Development plugin size: 12,704 bytes; SHA-256: `f20a0f7283fb53a1660cd80cc1e956cc8e2e987be8eae0db7df7db0c70a7808e`.
+- The workflow confirmed that no commercial game data, executable, DATAxx payload or generated lift was present in the public source checkout.
+
+This result proves only the isolated source/ABI build foundation. The plugin's `create()` deliberately returns a not-ready error; it is not launchable and is not packaged into a Core archive or Release. No APK or other engine target was built.
