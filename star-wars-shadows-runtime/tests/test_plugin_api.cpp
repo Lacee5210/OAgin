@@ -1,4 +1,5 @@
 #include <oagin/core_plugin_api_v1.h>
+#include <cstdint>
 #include <cassert>
 #include <cstring>
 extern "C" const OAginCorePluginApiV1* oagin_core_query_v1(std::uint32_t requested_abi);

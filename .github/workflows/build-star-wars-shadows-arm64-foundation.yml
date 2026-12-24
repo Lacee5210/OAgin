@@ -74,14 +74,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if find star-wars-shadows-runtime -type f -iname '*.san' -print -quit | grep -q .; then
-            echo "ERROR: a proprietary SMUSH file appeared in the source checkout." >&2
-            exit 2
-          fi
-          if find star-wars-shadows-runtime -type f \\( -iname 'shadows.exe' -o -iname 'sote.exe' -o -iname 'data??.dll' -o -iname '*.unwrapped.exe' \\) -print -quit | grep -q .; then
-            echo "ERROR: a proprietary game executable or DATA module appeared in the source checkout." >&2
-            exit 2
-          fi
+          for forbidden in '*.san' 'shadows.exe' 'sote.exe' 'data??.dll' '*.unwrapped.exe'; do
+            if find star-wars-shadows-runtime -type f -iname "$forbidden" -print -quit | grep -q .; then
+              echo "ERROR: forbidden user game input was found: $forbidden" >&2
+              exit 2
+            fi
+          done
           echo "PASS: no user game files or generated lift were included."
 
       - name: Record non-release build status

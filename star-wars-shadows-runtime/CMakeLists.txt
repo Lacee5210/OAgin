@@ -10,7 +10,11 @@ target_include_directories(sote_game_data PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/in
 target_compile_options(sote_game_data PRIVATE -Wall -Wextra -Wpedantic)
 
 if(ANDROID)
+    if(NOT ANDROID_ABI STREQUAL "arm64-v8a")
+        message(FATAL_ERROR "The Star Wars Shadows foundation target is ARM64-only.")
+    endif()
     add_library(star_wars_shadows_oagin_plugin SHARED src/oagin_core_plugin.cpp)
+    target_link_libraries(star_wars_shadows_oagin_plugin PRIVATE sote_game_data)
     target_include_directories(star_wars_shadows_oagin_plugin PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../core-host-sdk/include")
     target_compile_options(star_wars_shadows_oagin_plugin PRIVATE -Wall -Wextra -Wpedantic -fvisibility=hidden)
     target_link_options(star_wars_shadows_oagin_plugin PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384" "-Wl,--no-undefined")

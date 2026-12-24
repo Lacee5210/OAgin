@@ -1,4 +1,5 @@
 #include <oagin/core_plugin_api_v1.h>
+#include <cstdint>
 namespace {
 constexpr std::int32_t kRuntimeNotReady = -1001;
 constexpr char kNotReadyError[] =
