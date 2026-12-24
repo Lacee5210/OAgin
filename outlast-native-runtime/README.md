@@ -34,7 +34,8 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   not physical file offsets. Inline BoolProperty metadata is included in the
   header size; its DataSize/value payload may still be empty.
 - Strict typed decoding for common primitives (Int/Float/Int64/QWord/Double,
-  Byte, Name, Object and FString properties), plus two exact-size UE3 structs:
+  Byte, named ByteProperty enum values, Name, Object/Class and FString
+  properties), plus two exact-size UE3 structs:
   Vector (three IEEE-754 binary32 components) and Rotator (three signed
   32-bit angle units). Original serialized bytes are always preserved.
   Other struct names, wrong-sized values, arrays, maps, delegates and
@@ -541,3 +542,12 @@ paths, payloads and Ghidra-derived data stayed on the Reverse runner.
 This remains a parser/metadata milestone. UObject instantiation, arbitrary
 class-field deserialization, UnrealScript execution, map loading, rendering
 and gameplay are not yet implemented.
+
+
+### Typed ByteProperty enum values
+
+Named ByteProperty values now retain their enum FName and one-byte numeric
+value together in `PropertyByteEnumValue`. A `None` enum retains the
+plain-byte representation. The numeric value is not converted into a
+symbolic enumerator until the matching enum declaration is available from
+class metadata.
