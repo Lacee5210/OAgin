@@ -407,3 +407,10 @@ the Android Activity capability guard without depending on indentation.
 Its idempotency validation also requires the corrected guard to be present.
 All other patch anchors remain fail-closed. No native compiler was run in the
 failed attempt, and no Core/Release was published.
+
+
+## CI regression diagnosis — 2026-12-24
+
+The isolated Quake 4 workflow run `51586375640` stopped before Meson configuration and native compilation. Its SDL3 multi-display source-contract test still required the direct call `SDL_ShowWindow(s_sdlWindow)` to appear after `SDL_SetWindowFullscreen(s_sdlWindow, true)`. The OAgin Android patch correctly replaces that unsupported direct visibility call with `SDL3_SetWindowVisibilityCompat(true)`, because Android Activity/Surface visibility is owned by the Java host. The failing assertion therefore described the unpatched desktop call path rather than the Android compatibility path.
+
+The patcher now updates that upstream ordering assertion to require the Activity-aware compatibility helper after the fullscreen transition. It keeps the ordering guarantee and does not disable the regression test or bypass the Android-specific SDL3 checks. The matching OAgin integration test verifies that the patcher contains this contract. The corrected isolated Quake 4 build must still pass the SDL3 checks, native ARM64 compilation, ELF/provenance verification and Core archive packaging before a new Core can be considered successful.
