@@ -722,3 +722,36 @@ Ghidra baseline #84 remains the correct analysis baseline because neither
 the hash-pinned PE32 input nor the Ghidra analysis scripts changed. This
 increment does not instantiate UObject, deserialize arbitrary class fields,
 execute UnrealScript, load a map or create a playable Engine Core.
+
+
+## 2026-12-24 — typed ClassProperty references
+
+The tagged-property reader now decodes `ClassProperty` as a separate
+`PropertyClassReference` value containing its signed four-byte UE3
+`FPackageIndex`. This remains distinct from `ObjectProperty`; both are
+validated against the package import/export table bounds, but the object graph
+stores them under different edge relations.
+
+The package catalog resolves non-null ClassProperty edges through the same
+registered local/cross-package namespace and physical-owner logic used by
+ObjectProperty references. The aggregate inspector reports separate
+ClassProperty totals, null/non-null counts, import/local target counts,
+cross-package owner counts and resolution-status maps. The private validation
+gate checks each package and the three-package totals independently, while
+preserving the pre-existing ObjectProperty counters and their meaning.
+
+Synthetic regression tests cover a valid imported class reference, its
+four-byte width and signed package-index validation, null ClassProperty
+references, invalid indices, a distinct graph-edge relation, and
+cross-package resolution to a concrete class export. Other property types
+such as InterfaceProperty, WeakObjectProperty and arbitrary nested
+Class/Script structs remain unsupported until their exact Outlast layouts
+are verified; their raw bytes stay opaque.
+
+Private validation [#60](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51637698835)
+passed the previous Archetype-chain source across three real owner-supplied
+packages. The new ClassProperty-aware parser is being validated as a separate
+source revision; the host/Android ARM64 build and the refreshed private
+three-package gate must both pass before this feature is accepted against
+real Outlast data. No executable-derived or game-derived content is added to
+the public checkout.
