@@ -1111,6 +1111,14 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             validate_object_reference(package_index, summary_.import_count,
                                       summary_.export_count, "ObjectProperty.Value");
             property.decoded_value = PropertyObjectReference{package_index};
+        } else if (property_type_text == "ClassProperty") {
+            // UClassProperty serializes its class target as the same signed
+            // FPackageIndex representation used by UObject references.
+            if (value.size() != 4u) throw PackageError("UE3 ClassProperty does not have a four-byte package index.");
+            const auto package_index = i32_at(value, 0u);
+            validate_object_reference(package_index, summary_.import_count,
+                                      summary_.export_count, "ClassProperty.Value");
+            property.decoded_value = PropertyClassReference{package_index};
         } else if (property_type_text == "StrProperty") {
             Cursor string_cursor(value, 0u);
             const auto decoded = string_cursor.fstring("StrProperty.Value");
