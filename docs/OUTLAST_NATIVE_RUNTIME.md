@@ -756,8 +756,10 @@ packages. The ClassProperty-aware source revision
 CMake/CTest and parser regressions, Android ARM64 static-library compilation,
 ELF verification and the no-game-data checkout gate all passed. Private
 Reverse validation [#62](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51639011056)
-is now validating the same exact source against the three real packages.
-Its ObjectProperty and ClassProperty totals/statuses/owner counts are checked
-separately. Real-package ClassProperty acceptance remains pending until #62
-finishes. No executable-derived or game-derived content is added to the
-public checkout.
+also passed against the same source revision and all three real packages.
+Its ObjectProperty and ClassProperty totals/statuses/owner counts reconciled
+per package and at the top level; the Archetype-chain, payload-profile,
+per-package receipt and checkout privacy gates also passed. Only non-sensitive
+aggregate counts were emitted. Private names, paths, function metadata and
+serialized bytes remained on the Reverse runner. No executable-derived or
+game-derived content entered the public checkout.
