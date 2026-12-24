@@ -730,8 +730,9 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             "ObjectProperty signed import reference was not decoded");
     const auto name_value = std::get<outlast::ue3::PropertyNameValue>(
         block.properties[6].decoded_value);
-    require(name_value.index == 12u && name_value.number == 0,
-            "NameProperty FName value was not decoded");
+    require(name_value.index == 12u && name_value.number == 0 &&
+            name_value.resolved_name == "EMode",
+            "NameProperty FName index/suffix/name were not decoded together");
     require(std::get<std::string>(block.properties[7].decoded_value) == "Fixture value",
             "StrProperty FString value was not decoded");
     require(std::get<std::int64_t>(block.properties[8].decoded_value) == 0x0102030405060708ll,
@@ -971,6 +972,34 @@ void test_byte_property_without_enum_remains_plain_byte() {
             std::holds_alternative<std::uint8_t>(block.properties.front().decoded_value) &&
             std::get<std::uint8_t>(block.properties.front().decoded_value) == 7u,
             "ByteProperty without an enum name did not remain a plain byte");
+}
+
+void test_name_property_resolves_package_name_table_string() {
+    const std::vector<std::string> names{
+        "None", "Class", "Core", "StateName", "NameProperty", "Ready"};
+    Bytes serial;
+    append_fname(serial, 3); // StateName
+    append_fname(serial, 4); // NameProperty
+    append_i32(serial, 8);   // FName payload width
+    append_i32(serial, 0);   // ArrayIndex
+    append_fname(serial, 5); // FName value -> Ready
+    append_i32(serial, 2);   // Preserve the serialized FName number
+    append_fname(serial, 0); // None terminator
+
+    const auto fixture = build_zlib_export_fixture(
+        -1, -1, 868u, 3u, names, std::move(serial));
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto name_table = reader.read_name_table();
+    const auto exports = reader.read_export_table(name_table);
+    const auto block = reader.read_tagged_properties(exports.front(), name_table);
+    const auto decoded = std::get<outlast::ue3::PropertyNameValue>(
+        block.properties.front().decoded_value);
+    require(decoded.index == 5u && decoded.number == 2 &&
+            decoded.resolved_name == "Ready",
+            "NameProperty did not resolve its FName text while preserving the number");
+    require(block.properties.front().value_bytes.size() == 8u,
+            "NameProperty did not preserve its original eight-byte payload");
 }
 
 void test_class_property_decoding_and_graph_edge() {
@@ -2498,6 +2527,7 @@ int main() {
         test_struct_property_decoding_is_conservative_for_unknown_layouts();
         test_typed_property_values_reject_invalid_widths_and_references();
         test_class_property_decoding_and_graph_edge();
+        test_name_property_resolves_package_name_table_string();
         test_byte_property_without_enum_remains_plain_byte();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
