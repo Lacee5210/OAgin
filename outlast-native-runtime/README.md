@@ -421,3 +421,24 @@ package, a local class chain, a missing package, null ClassIndex, an inheritance
 cycle, and out-of-range ClassIndex/SuperIndex rejection. The resolver does not
 deserialize UClass fields, allocate UObject instances, run constructors, or
 claim that the object lifecycle is implemented.
+
+
+## 2026-12-24 — three-package private format-validation milestone
+
+The independent private validation now exercises the public C++ reader against
+three owner-supplied UE3 package snapshots rather than only the two measured
+reference dialects. The additional package is selected on the private runner
+from a verified inventory and remains identified only by a generic label in
+public/Actions summaries. Its full LZO block stream, UE3 name/import/export/
+DependsMap tables, package-local graph, cross-package import resolution,
+serialized ObjectProperty accounting and ClassIndex/SuperIndex hierarchy
+checks passed in private validation #49.
+
+The exact package path, filename, SHA-256, class/property/object names,
+Ghidra exports and serialized payload bytes remain on the private runner.
+The public runtime contains only the clean-room C++ implementation and
+synthetic fixtures; no commercial Outlast data was added to the repository.
+
+This milestone expands real package-format compatibility evidence. It does
+not add general UClass field deserialization, instantiate UObject objects,
+execute UnrealScript, load a map, or make the native Engine Core playable.
