@@ -78,9 +78,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   resolution statuses. Its full JSON output remains in the private runner cache.
 - outlast_payload_inspect, a host-only export-serial scanner that attempts
   bounded tagged-property framing and records parse outcomes, class/property
-  histograms, typed-versus-opaque values and post-None native tails. Its full
-  report is intended for the private runner cache; it does not print object
-  names or serialized property values.
+  histograms, typed-versus-opaque values, StructProperty name histograms and
+  post-None native tails. Its full report is intended for the private runner
+  cache; the separate public-safe profile emits only allowlisted generic UE3
+  type-family totals, never raw struct names, object names or serialized values.
 
 ## Real package validation status
 
@@ -362,3 +363,19 @@ Outlast-only CI run must pass these tests and revalidate every extracted
 object in both archives before the ARM64 foundation is marked successful.
 
 This remains an isolated static-library build, not an APK or playable Core.
+
+
+## 2026-12-24 — private StructProperty type census
+
+The payload inspector now counts the struct FName of every successfully
+framed StructProperty, not only the bounded sample list. Its complete
+`structNameCounts` map is written only into the private runner JSON report.
+The private validation checks that the histogram sums exactly to the
+StructProperty type count.
+
+The aggregate formatter maps only a fixed allowlist of generic UE3 structures
+to broad layout families (2D/4D geometry, quaternion, color, bounds, matrix,
+paired vectors and bone atom). All other names collapse into
+`other_struct_types`. The output never emits raw struct names or class/property
+metadata. This inventory is a selection aid for the next codec increment; it
+does not decode any additional structure or infer a layout from a name alone.

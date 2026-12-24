@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
         std::uint64_t tagged_property_null_reference_count = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
+        Counts struct_name_counts;
         Counts class_property_type_counts;
         Counts failure_class_message_counts;
         Counts failure_message_counts;
@@ -186,6 +187,7 @@ int main(int argc, char** argv) {
                     if (opaque_value) ++opaque_property_value_count;
                     else ++decoded_property_value_count;
                     if (property.type == "StructProperty") {
+                        ++struct_name_counts[property.struct_name];
                         if (opaque_value) ++opaque_struct_property_value_count;
                         else ++decoded_struct_property_value_count;
                     }
@@ -222,6 +224,8 @@ int main(int argc, char** argv) {
         const auto struct_type_entry = property_type_counts.find("StructProperty");
         const std::uint64_t struct_property_type_count =
             struct_type_entry == property_type_counts.end() ? 0u : struct_type_entry->second;
+        std::uint64_t struct_name_count = 0u;
+        for (const auto& entry : struct_name_counts) struct_name_count += entry.second;
 
         if (exports_without_serial_data + serial_export_count != exports.size() ||
             parsed_property_block_count + failed_property_block_count != serial_export_count ||
@@ -229,6 +233,7 @@ int main(int argc, char** argv) {
             decoded_property_value_count + opaque_property_value_count != property_count ||
             decoded_struct_property_value_count + opaque_struct_property_value_count !=
                 struct_property_type_count ||
+            struct_name_count != struct_property_type_count ||
             property_offset_validated_count != property_count ||
             tagged_property_object_reference_edge_count +
                     tagged_property_null_reference_count !=
@@ -270,6 +275,7 @@ int main(int argc, char** argv) {
                   << (failed_property_block_count - failure_samples.size()) << ",\n";
         print_count_map("serialExportClassCounts", serial_export_class_counts, true);
         print_count_map("propertyTypeCounts", property_type_counts, true);
+        print_count_map("structNameCounts", struct_name_counts, true);
         print_count_map("classPropertyTypeCounts", class_property_type_counts, true);
         print_count_map("failureClassMessageCounts", failure_class_message_counts, true);
         print_count_map("failureMessageCounts", failure_message_counts, true);

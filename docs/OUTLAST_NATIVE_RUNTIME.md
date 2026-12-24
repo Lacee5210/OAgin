@@ -38,7 +38,7 @@ The current C++ library implements:
 14. Typed primitive values plus two exact-size StructProperty layouts: 12-byte Vector (three IEEE-754 binary32 X/Y/Z components) and 12-byte Rotator (three signed 32-bit Pitch/Yaw/Roll angle units). Both retain their original serialized bytes. Unknown struct names and mismatched sizes stay opaque; no general struct/array/map/delegate serializer is inferred.
 15. Host-side synthetic package tests cover malformed references, multi-block LZO, signed package graph edges, nested cross-package imports, missing/ambiguous/cyclic import paths, tagged-property framing and both struct codecs on both dialects, wrong-width/unknown-struct preservation, and a metadata-only Core.upk fixture.
 16. Host-only `outlast_catalog_inspect` loads multiple package snapshots and emits aggregate package/import counts and resolution-status totals; full per-import paths remain in private runner output.
-17. Host-only `outlast_payload_inspect` attempts bounded tagged-property framing for every export with serial data. It reports private aggregate success/failure counters, property-type and class histograms, decoded versus opaque value totals, decoded versus opaque StructProperty totals, and native-tail byte counts. Full class/error histograms are written only to the private runner cache; one unsupported export does not abort the rest of the package scan.
+17. Host-only `outlast_payload_inspect` attempts bounded tagged-property framing for every export with serial data. It reports private aggregate success/failure counters, property-type and class histograms, decoded versus opaque value totals, decoded versus opaque StructProperty totals, a complete per-StructProperty-name histogram and native-tail byte counts. Full class/error/struct-name histograms are written only to the private runner cache; one unsupported export does not abort the rest of the package scan.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -364,3 +364,19 @@ Outlast-only CI run is the acceptance gate for this correction.
 No other engine, APK, commercial game file or distributable Outlast Core was
 built by this change. The existing Linux Lazy-JIT Outlast Core remains
 unchanged.
+
+
+## 2026-12-24 — private StructProperty type census
+
+The real-package scan #40 passed the known Vector/Rotator accounting gate.
+The next diagnostic increment adds a complete StructProperty struct-name
+histogram to the private JSON report. It is counted for every successfully
+framed property, independently from the bounded diagnostic sample list, and
+must sum exactly to the aggregate StructProperty type count.
+
+The Reverse workflow's privacy-safe formatter exposes only family totals for
+a fixed allowlist of generic UE3 structures. Unknown and game-specific
+struct names are collapsed into one `other_struct_types` count. The raw name
+map and all class/property/object metadata remain in the private runner cache.
+The census is used only to select the next evidence-backed decoder; no new
+runtime struct layout is inferred or decoded by this change.
