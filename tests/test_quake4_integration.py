@@ -337,7 +337,11 @@ class Quake4IntegrationTests(unittest.TestCase):
             '--sdl-source "$SDL_SOURCE" '
             '--touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"'
         )
-        self.assertIn(patch_call, builder)
+        # The builder intentionally uses shell line continuations for readability.
+        # Normalize them before comparing, while retaining the complete command
+        # and argument-order requirement.
+        normalized_builder = " ".join(builder.replace("\\\n", " ").split())
+        self.assertIn(" ".join(patch_call.split()), normalized_builder)
         self.assertLess(builder.index("patch_sdl_aspect_viewport.py"),
                         builder.index("patch_quake4_sdl_viewport_java_build.py"))
         self.assertLess(builder.index("patch_quake4_sdl_viewport_java_build.py"),
