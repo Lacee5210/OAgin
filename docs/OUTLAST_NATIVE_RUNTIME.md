@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution and the Android ARM64 static-library build are verified; cross-package imported Outer path resolution is being extended; general UObject field decoding and runtime implementation remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution, one-hop Archetype resolution and Android ARM64 static-library builds are verified; bounded local/cross-package Archetype-chain traversal is implemented and passed isolated host/ARM64 CI #110; private three-package chain-depth/status validation is pending; UObject field decoding and runtime implementation remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -685,3 +685,40 @@ the final source commit; private three-package validation of chain-depth/status
 aggregates is not yet complete. Ghidra baseline #84 remains valid because the
 hash-pinned PE32 input and Ghidra scripts were not changed. No other engine,
 APK or distributable Core is built by this change.
+
+
+## 2026-12-24 — Archetype/template-chain aggregate validation
+
+The native package catalog exposes a bounded chain resolver that follows
+signed Archetype references through local exports and registered imported
+package owners. The traversal tracks package/export identity, preserves chain
+order, stops at null, and reports missing, invalid, ambiguous, unsupported
+and cyclic outcomes explicitly.
+
+The host regression fixture now includes an imported template whose parent
+resides in the physical owner package. It verifies the two-entry cross-package
+chain order as well as local one-hop/multi-hop chains and a cyclic template
+pair. The package-catalog inspector emits per-package and top-level aggregate
+chain entry counts, maximum depth and all eight status counters. It does not
+emit object names or target paths in the aggregate receipt.
+
+OAgin isolated workflow [#110](https://github.com/Lacee5210/OAgin/actions/runs/51637567626)
+passed for source commit
+`b6f7f18769d07ffeb8fbd3f7941374255c16c716`: host CMake/CTest and parser
+regressions passed, the ARM64 `liboutlast_ue3.a` / LZO static-library build
+passed with the pinned NDK, and the ELF verifier passed. No APK, Core archive,
+commercial game data or other engine was built.
+
+Private Reverse workflow #60
+([51637698835](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51637698835))
+is queued to validate the aggregate chain counters against the three actual
+owner-supplied packages using that exact source commit. Its gate checks
+per-package/top-level export totals, aggregate status reconciliation, total
+chain entries and maximum depth. Only numeric counts are allowed into the
+public Actions summary; Ghidra projects, executable-derived metadata and
+package/object identities remain private.
+
+Ghidra baseline #84 remains the correct analysis baseline because neither
+the hash-pinned PE32 input nor the Ghidra analysis scripts changed. This
+increment does not instantiate UObject, deserialize arbitrary class fields,
+execute UnrealScript, load a map or create a playable Engine Core.
