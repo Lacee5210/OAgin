@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution and Archetype/template-chain traversal are verified; ClassProperty, ByteProperty enum metadata and NameProperty FName decoding are implemented; UEnum native-tail decoding and private three-package validation passed OAgin host/ARM64 CI #145–#147 and Reverse #70 twice. Symbolic ByteProperty-to-UEnum lookup, UClass field decoding, UObject instantiation and a playable runtime remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, three-package import/ObjectProperty/Archetype metadata validation, bounded Vector/Rotator codecs, ClassProperty, ByteProperty enum metadata and NameProperty FName decoding are verified. The bounded UEnum `Next + TArray<FName>` decoder passes synthetic tests and the Outlast-only ARM64 build, but private validation has not accepted the actual Core.upk Enum-class serial tails; the Core-specific native-only prefix remains unresolved. UClass field decoding, UObject instantiation and a playable runtime remain in progress; not launchable.
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
@@ -566,21 +566,31 @@ base string; UEnum symbolic-value resolution remains a separate reflection
 task.
 
 
-### UEnum native-tail decoding — Outlast 860/2 and 868/3
+### UEnum native-tail decoder — synthetic acceptance only; real Core.upk layout pending
 
-The native payload reader now recognizes direct `Enum` exports and decodes
-the bounded UEnum native tail following the None tagged-property terminator.
-The serialized tail is `UField::Next` (signed FPackageIndex), followed by
-`TArray<FName>` (signed count, then name-index/number pairs). Name indices
-are resolved against the complete package name table; FName numeric suffixes
-remain separate. The decoder enforces the measured Outlast file/licensee
-versions, count and byte limits, package-index bounds, name-index bounds and
-exact tail consumption.
+The native decoder implements the bounded UE3 `UField::Next` plus
+`TArray<FName>` tail for the measured 860/2 and 868/3 dialects. It validates
+the signed package reference, bounded array count, every name-table index and
+FName suffix, and exact end-of-buffer consumption. Synthetic valid/invalid
+fixtures pass, and the Outlast-only Android ARM64 static-library build passes.
 
-This was tested with synthetic valid/invalid cases and built into the
-Android ARM64 Outlast static library. The private payload scan validated all
-detected direct UEnum exports across three real packages. Only aggregate
-counts and generic failure categories are emitted from the private runner.
-This does not yet resolve a ByteProperty's enum FName to a specific UEnum
-export or turn the stored byte into a symbolic enumerator; that mapping is
-the next reflection milestone.
+The private real-package acceptance gate has **not** accepted the 11 direct
+Enum-class serial exports in Core.upk (868/3). The property-list reader rejects
+them before a valid None terminator can be established, and the strict native
+tail decoder reports a truncated Names array when the raw serial is tested
+as the standard `Next + count + FName[]` shape. A separate bounded probe
+found a candidate array-count offset of 16 bytes for all 11 exports, but the
+four-word prefix has not been semantically identified. Later offsets 48 and
+64 only matched subsets and are not accepted. The two other packages in the
+three-package validation set contain no direct Enum-class serial candidates.
+
+Private runs #70/#71 are **not** UEnum acceptance evidence: their validator
+heredoc was connected to `tee` rather than Python, so the strict payload
+validation body did not execute. The corrected validator in #72–#78 ran and
+exposed the real failure. No private UEnum tail has yet been accepted from
+Core.upk, and no symbolic ByteProperty-to-UEnum resolution is claimed.
+
+The next step is to identify the Core-specific prefix using the private
+Ghidra analysis and additional bounded, aggregate-only checks. The runtime
+decoder must continue rejecting unknown prefix layouts until their fields
+and exact byte accounting are evidenced.
