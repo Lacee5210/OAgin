@@ -18,6 +18,7 @@ add_library(outlast_ue3 STATIC
     src/ue3/package_reader.cpp
     src/ue3/object_graph.cpp
     src/ue3/package_catalog.cpp
+    src/ue3/enum_reflection.cpp
 )
 target_include_directories(outlast_ue3 PUBLIC include)
 target_compile_features(outlast_ue3 PUBLIC cxx_std_17)

@@ -1,3 +1,4 @@
+#include "outlast/ue3/enum_reflection.hpp"
 #include "outlast/ue3/package_reader.hpp"
 #include "outlast/ue3/object_graph.hpp"
 #include "outlast/ue3/package_catalog.hpp"
@@ -972,6 +973,139 @@ void test_byte_property_without_enum_remains_plain_byte() {
             std::holds_alternative<std::uint8_t>(block.properties.front().decoded_value) &&
             std::get<std::uint8_t>(block.properties.front().decoded_value) == 7u,
             "ByteProperty without an enum name did not remain a plain byte");
+}
+
+void test_uenum_native_tail_decoding() {
+    using outlast::ue3::NameEntry;
+    using outlast::ue3::PackageSummary;
+
+    PackageSummary summary;
+    summary.file_version = 868u;
+    summary.licensee_version = 3u;
+    summary.name_count = 3u;
+    summary.import_count = 1u;
+    summary.export_count = 2u;
+
+    const std::vector<NameEntry> names{
+        {0u, "None", 0u},
+        {1u, "Ready", 0u},
+        {2u, "State", 0u}
+    };
+
+    Bytes tail;
+    append_i32(tail, -1); // UField::Next: import table entry 0.
+    append_i32(tail, 2);  // TArray<FName>::ArrayNum.
+    append_fname(tail, 1, 0);
+    append_fname(tail, 2, 7);
+
+    const auto decoded =
+        outlast::ue3::decode_uenum_native_tail(tail, names, summary);
+    require(decoded.next_field_package_index == -1,
+            "UEnum native tail did not preserve its UField::Next reference");
+    require(decoded.enumerators.size() == 2u,
+            "UEnum native tail decoded the wrong number of enumerators");
+    require(decoded.enumerators[0].resolved_name == "Ready" &&
+            decoded.enumerators[0].index == 1u &&
+            decoded.enumerators[0].number == 0,
+            "UEnum first FName was not resolved through the package name table");
+    require(decoded.enumerators[1].resolved_name == "State" &&
+            decoded.enumerators[1].index == 2u &&
+            decoded.enumerators[1].number == 7,
+            "UEnum FName numeric suffix was not preserved separately");
+    require(decoded.bytes_consumed == tail.size(),
+            "UEnum native tail did not account for every serialized byte");
+
+    Bytes empty_tail;
+    append_i32(empty_tail, 0);
+    append_i32(empty_tail, 0);
+    const auto empty = outlast::ue3::decode_uenum_native_tail(
+        empty_tail, names, summary);
+    require(empty.enumerators.empty() && empty.next_field_package_index == 0,
+            "empty UEnum native tail was not decoded");
+
+    const auto rejects = [&names, &summary](const Bytes& bytes,
+                                            const char* message) {
+        bool rejected = false;
+        try {
+            (void)outlast::ue3::decode_uenum_native_tail(bytes, names, summary);
+        } catch (const outlast::ue3::PackageError&) {
+            rejected = true;
+        }
+        require(rejected, message);
+    };
+
+    Bytes invalid_next;
+    append_i32(invalid_next, 3); // Export index 2 is outside this package.
+    append_i32(invalid_next, 0);
+    rejects(invalid_next, "UEnum decoder accepted an out-of-range Next reference");
+
+    Bytes negative_count;
+    append_i32(negative_count, 0);
+    append_i32(negative_count, -1);
+    rejects(negative_count, "UEnum decoder accepted a negative TArray count");
+
+    Bytes excessive_count;
+    append_i32(excessive_count, 0);
+    append_i32(excessive_count, 65537);
+    rejects(excessive_count, "UEnum decoder accepted an excessive TArray count");
+
+    Bytes truncated_name;
+    append_i32(truncated_name, 0);
+    append_i32(truncated_name, 1);
+    append_i32(truncated_name, 1);
+    rejects(truncated_name, "UEnum decoder accepted a truncated FName array");
+
+    Bytes invalid_name_index;
+    append_i32(invalid_name_index, 0);
+    append_i32(invalid_name_index, 1);
+    append_fname(invalid_name_index, 3, 0);
+    rejects(invalid_name_index, "UEnum decoder accepted an invalid name-table index");
+
+    Bytes negative_name_number;
+    append_i32(negative_name_number, 0);
+    append_i32(negative_name_number, 1);
+    append_fname(negative_name_number, 1, -1);
+    rejects(negative_name_number, "UEnum decoder accepted a negative FName number");
+
+    Bytes trailing;
+    append_i32(trailing, 0);
+    append_i32(trailing, 0);
+    trailing.push_back(0xAAu);
+    rejects(trailing, "UEnum decoder silently accepted unknown native-tail bytes");
+
+    auto wrong_dialect = summary;
+    wrong_dialect.licensee_version = 2u;
+    bool dialect_rejected = false;
+    try {
+        (void)outlast::ue3::decode_uenum_native_tail(tail, names, wrong_dialect);
+    } catch (const outlast::ue3::PackageError&) {
+        dialect_rejected = true;
+    }
+    require(dialect_rejected,
+            "UEnum decoder accepted an unmeasured file/licensee dialect");
+
+    auto legacy_version = summary;
+    legacy_version.file_version = 755u;
+    bool legacy_rejected = false;
+    try {
+        (void)outlast::ue3::decode_uenum_native_tail(tail, names, legacy_version);
+    } catch (const outlast::ue3::PackageError&) {
+        legacy_rejected = true;
+    }
+    require(legacy_rejected,
+            "UEnum decoder accepted a pre-SuperField-move serialization version");
+
+    auto invalid_name_table = names;
+    invalid_name_table[1].index = 2u;
+    bool name_table_rejected = false;
+    try {
+        (void)outlast::ue3::decode_uenum_native_tail(
+            tail, invalid_name_table, summary);
+    } catch (const outlast::ue3::PackageError&) {
+        name_table_rejected = true;
+    }
+    require(name_table_rejected,
+            "UEnum decoder accepted a non-aligned package name table");
 }
 
 void test_name_property_resolves_package_name_table_string() {
@@ -2602,6 +2736,7 @@ int main() {
         test_typed_property_values_reject_invalid_widths_and_references();
         test_class_property_decoding_and_graph_edge();
         test_name_property_resolves_package_name_table_string();
+        test_uenum_native_tail_decoding();
         test_byte_property_without_enum_remains_plain_byte();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
