@@ -370,9 +370,30 @@ def transform_multidisplay_test(source: str) -> str:
             "align fullscreen visibility ordering assertion with Android compatibility helper",
         )
 
+    legacy_splash_assertion = (
+        'require_before(screen_parms, "SDL_ShowWindow(s_sdlWindow)", '
+        '"Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());", '
+        '"splash is stacked above the shown render window")'
+    )
+    compatible_splash_assertion = (
+        'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", '
+        '"Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());", '
+        '"splash is stacked above the Activity-aware visible render window")'
+    )
+    if compatible_splash_assertion in source:
+        if legacy_splash_assertion in source:
+            raise SystemExit("Patched SDL3 test contains both legacy and Activity-aware splash assertions.")
+    else:
+        source = replace_once(
+            source,
+            legacy_splash_assertion,
+            compatible_splash_assertion,
+            "align splash stacking assertion with Android visibility compatibility helper",
+        )
+
     if "Android Activity-owned SDL window detection" in source:
         return source
-    anchor = '    require(position_compat, "SDL3_IsNativeWaylandVideoDriver()", "Wayland-aware window placement")\n'
+    anchor = '    require(position_compat, "SDL3_IsNativeWaylandVideoDriver()", "Wayland-aware window placement")\\n'
     checks = """    android_window = function_body(source, "static bool SDL3_IsAndroidActivityWindow(void) {")
     absolute_placement = function_body(source, "static bool SDL3_UseAbsoluteWindowPlacement(void) {")
     size_compat = function_body(source, "static bool SDL3_SetWindowSizeCompat(int width, int height) {")
