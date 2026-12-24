@@ -56,6 +56,13 @@ WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
 mkdir -p "$WORK/sources" "$WORK/output"
 cd "$CACHE"
 
+# The SDL3 Android driver leaves window positioning/sizing to the Activity.
+# Patch only this pinned openQ4 checkout and compile its platform contract tests
+# before Meson builds Quake 4. Other engine builders and shared SDL sources stay untouched.
+python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$CACHE"
+python3 tools/tests/sdl3_strict_window.py
+python3 tools/tests/sdl3_multidisplay_windowing.py
+
 python3 -m mesonbuild.mesonmain subprojects download sdl3
 SDL_DIR="$(python3 -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
 SDL_SOURCE="$CACHE/subprojects/$SDL_DIR"
@@ -212,10 +219,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$CACHE" "$ROOT/tools/patch_quake4_android_window_placement.py" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path = sys.argv[2:]
 libdir = root / "jniLibs/arm64-v8a"
 names = sorted(p.name for p in libdir.glob("*.so"))
 expected = sorted(["libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libOQ4OpenAL.so"])
@@ -236,6 +243,9 @@ manifest = {
     "openalVersion": "1.25.2", "openalSourceArchiveSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
     "ndkVersion": ndk, "nativeBuildAbi": "arm64-v8a", "androidApi": 24, "renderer": "GLES3",
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
+    "androidWindowPlacementPatchId": "android-activity-owned-surface-v1",
+    "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
+    "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
     "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
     "nativeLibrariesExpected": expected, "nativeLibrariesPackaged": expected, "nativeLibrarySha256": hashes,
     "commercialGameDataBundled": False, "singlePlayerAvailable": True, "multiplayerAvailable": True,
@@ -251,6 +261,9 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
 assert doc["sourceCommit"] == sys.argv[2]
+assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v1"
+assert len(doc["androidWindowPlacementPatchSha256"]) == 64
+assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64
 assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
 for rel in ["assets/baseoq4/mod.json","assets/baseoq4/pak0.pk4","assets/baseoq4/pak1.pk4","assets/baseoq4/pak2.pk4","assets/openq4-package-manifest.txt","assets/openq4-package-version.txt"]:

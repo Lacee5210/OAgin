@@ -308,3 +308,69 @@ a 16:9 `buffer` and matching 16:9 `viewport` before the visual fix is
 marked device-verified. If those measurements are 16:9 and the camera still
 looks distorted, the next investigation must use the captured `openq4.log`
 and GLES renderer diagnostics rather than changing the viewport again.
+
+
+## Quake 4 Android SDL3 Activity-owned window recovery — 2026-12-24
+
+The supplied OAgin device log records a successful GLES 3.0 context creation,
+renderer startup, BSE startup and `game initialized.` before the settings
+display-recovery step aborts. The fatal message says that OpenGL could not be
+initialized, but the preceding native log shows that OpenGL already was
+initialized. The actionable SDL error is:
+
+```
+SDL3: strict screen parameter application failed:
+Cannot place the window on the requested display:
+That operation is not supported
+```
+
+This is an Android SDL3 window-host contract mismatch, not a missing GLES
+driver. SDL 3.4.18's Android video driver registers callbacks for window
+creation, title, fullscreen, minimize and orientation, but does not register
+the desktop `SetWindowPosition`, `SetWindowSize` or `SetWindowBordered`
+callbacks. openQ4's shared backend previously classified every non-Wayland
+driver as supporting absolute desktop-window placement. Its strict settings
+recovery consequently called `SDL_SetWindowPosition()` on Android and
+treated SDL's expected unsupported-operation response as a fatal settings
+recovery failure. A subsequent size/aspect/visibility call could also have
+failed through the same desktop-window assumptions.
+
+### Quake 4-only correction
+
+The OAgin Quake 4 builder now applies a fail-closed patch to the pinned
+openQ4 v0.15.0 checkout after the exact upstream commit is verified and before
+Meson/native compilation:
+
+- Android is explicitly classified as an Activity-owned Surface platform,
+  not an absolute-positioned desktop window.
+- Position, logical-size, border, aspect-ratio and visibility compatibility
+  helpers do not call SDL desktop-window APIs on Android. The Android Activity
+  and its existing centered 16:9 `OaginGameViewport` remain the sole owners of
+  orientation, size, fullscreen and Surface visibility.
+- Strict settings recovery measures the existing SDL Surface and adopts its
+  current logical dimensions instead of applying stale desktop window sizes.
+  It ignores saved desktop restore coordinates on Android while preserving
+  the recovery data; it does not delete or reset the user's saved settings.
+- Explicit requests to hide or maximize the Android Activity Surface are
+  rejected before any mutation rather than being silently misrepresented.
+- Desktop and native Wayland behavior remain on their existing paths.
+
+The Quake 4 build runs the pinned upstream strict-window C++ harness with new
+Android Activity-surface cases, plus the multi-display source-contract tests,
+before compiling this single engine. The runtime provenance manifest records
+the patcher SHA-256 and the patched SDL3 backend SHA-256. No common SDL source,
+other engine Core, or other native build is changed by this patch.
+
+### Acceptance boundary
+
+The log's recovery file is deliberately retained. A successful CI build
+proves that the Android platform branch compiles and its synthetic SDL window
+tests pass; it does not by itself prove the device GLES lifecycle. After
+installing the updated Quake 4 Core, accept the fix only when the device log
+shows the settings recovery completing without the unsupported-position
+error, GLES3 remaining initialized, entry into the Quake 4 menu, and a
+single-player map loading successfully. The recovery file must remain
+available until the engine itself confirms the recovered settings are valid.
+
+This is an isolated Quake 4 ARM64 Core rebuild using the existing pinned
+openQ4 source and NDK r30. No previously successful engine is rebuilt.
