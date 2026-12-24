@@ -1284,13 +1284,41 @@ void test_catalog_resolves_archetype_template_chains_and_cycles() {
     instance.object_name = "Instance";
     instance.package_index = 0;
     instance.archetype = 4;
+    ExportEntry imported_instance;
+    imported_instance.index = 7u;
+    imported_instance.object_name = "ImportedInstance";
+    imported_instance.package_index = 0;
+    imported_instance.archetype = -2;
+
+    ImportEntry external_root;
+    external_root.index = 0u;
+    external_root.object_name = "ExternalBase";
+    external_root.package_index = 0;
+    ImportEntry external_template;
+    external_template.index = 1u;
+    external_template.object_name = "ExternalTemplate";
+    external_template.package_index = -1;
     auto package = make_catalog_package(
-        "Templates", 0u, {}, {base, middle, leaf, cycle_a, cycle_b, no_template, instance});
+        "Templates", 2u, {external_root, external_template},
+        {base, middle, leaf, cycle_a, cycle_b, no_template, instance, imported_instance});
+
+    ExportEntry external_base;
+    external_base.index = 0u;
+    external_base.object_name = "ExternalBase";
+    external_base.package_index = 0;
+    ExportEntry external_parent;
+    external_parent.index = 1u;
+    external_parent.object_name = "ExternalTemplate";
+    external_parent.package_index = 0;
+    external_parent.archetype = 1;
+    auto external_package = make_catalog_package(
+        "ExternalBase", 0u, {}, {external_base, external_parent});
 
     outlast::ue3::PackageCatalog catalog;
     catalog.add_package(std::move(package));
+    catalog.add_package(std::move(external_package));
     const auto chains = catalog.resolve_export_archetype_chains("Templates");
-    require(chains.size() == 7u, "archetype chain resolver returned wrong export count");
+    require(chains.size() == 8u, "archetype chain resolver returned wrong export count");
     require(chains[0].status == ArchetypeChainStatus::NullReference &&
             chains[0].chain.empty(),
             "null source archetype did not remain a distinct empty chain");
@@ -1306,6 +1334,12 @@ void test_catalog_resolves_archetype_template_chains_and_cycles() {
     require(chains[6].status == ArchetypeChainStatus::Cycle &&
             chains[6].chain.size() == 2u,
             "archetype cycle was not detected with bounded traversal");
+    require(chains[7].status == ArchetypeChainStatus::Complete &&
+            chains[7].chain.size() == 2u &&
+            chains[7].chain[0].package_id == "ExternalBase" &&
+            chains[7].chain[0].object_name == "ExternalTemplate" &&
+            chains[7].chain[1].object_name == "ExternalBase",
+            "cross-package Archetype chain did not follow its imported owner and parent");
 }
 
 void test_catalog_resolves_cross_package_class_hierarchies() {
