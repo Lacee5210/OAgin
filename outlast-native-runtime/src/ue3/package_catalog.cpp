@@ -409,6 +409,112 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
 }
 
 
+std::vector<ExportArchetypeResolution>
+PackageCatalog::resolve_export_archetypes(
+    const std::string& source_package_id) const {
+    const auto* source = find_package(source_package_id);
+    if (source == nullptr) {
+        throw PackageError("Source package is not registered in the package catalog.");
+    }
+
+    // One import-table resolution pass is shared by all exports in this package.
+    const auto import_resolutions = resolve_imports(source_package_id);
+
+    const auto map_import_status = [](ImportResolutionStatus status) {
+        switch (status) {
+            case ImportResolutionStatus::ResolvedExport:
+                return ExportArchetypeStatus::ResolvedExport;
+            case ImportResolutionStatus::MissingPackage:
+                return ExportArchetypeStatus::MissingPackage;
+            case ImportResolutionStatus::MissingExport:
+            case ImportResolutionStatus::PackageRoot:
+                return ExportArchetypeStatus::MissingExport;
+            case ImportResolutionStatus::InvalidOuterChain:
+                return ExportArchetypeStatus::InvalidReference;
+            case ImportResolutionStatus::UnsupportedOuterReference:
+                return ExportArchetypeStatus::UnsupportedOuterReference;
+            case ImportResolutionStatus::AmbiguousExport:
+                return ExportArchetypeStatus::AmbiguousExport;
+        }
+        return ExportArchetypeStatus::InvalidReference;
+    };
+
+    std::vector<ExportArchetypeResolution> result;
+    result.reserve(source->exports.size());
+    for (std::uint32_t source_index = 0u;
+         source_index < source->exports.size(); ++source_index) {
+        ExportArchetypeResolution resolution;
+        resolution.source_export_index = source_index;
+        const auto raw_reference = source->exports[source_index].archetype;
+
+        if (raw_reference == 0) {
+            resolution.status = ExportArchetypeStatus::NullReference;
+            result.push_back(std::move(resolution));
+            continue;
+        }
+
+        if (raw_reference > 0) {
+            const auto one_based = static_cast<std::uint32_t>(raw_reference);
+            if (one_based == 0u || one_based > source->exports.size()) {
+                resolution.status = ExportArchetypeStatus::InvalidReference;
+                result.push_back(std::move(resolution));
+                continue;
+            }
+            resolution.status = ExportArchetypeStatus::ResolvedExport;
+            resolution.root_package_id = source->package_id;
+            resolution.target_package_id = source->package_id;
+            resolution.target_export_index =
+                static_cast<std::int32_t>(one_based - 1u);
+            result.push_back(std::move(resolution));
+            continue;
+        }
+
+        // Widen before negation so INT32_MIN cannot overflow.
+        const auto one_based_import = static_cast<std::uint64_t>(
+            -static_cast<std::int64_t>(raw_reference));
+        if (one_based_import == 0u || one_based_import > import_resolutions.size()) {
+            resolution.status = ExportArchetypeStatus::InvalidReference;
+            result.push_back(std::move(resolution));
+            continue;
+        }
+
+        const auto& imported =
+            import_resolutions[static_cast<std::size_t>(one_based_import - 1u)];
+        resolution.root_package_id = imported.root_package_id;
+        resolution.target_package_id = imported.target_package_id;
+        resolution.target_export_index = imported.target_export_index;
+
+        if (imported.status != ImportResolutionStatus::ResolvedExport) {
+            resolution.status = map_import_status(imported.status);
+            result.push_back(std::move(resolution));
+            continue;
+        }
+        if (imported.target_export_index < 0) {
+            resolution.status = ExportArchetypeStatus::InvalidReference;
+            result.push_back(std::move(resolution));
+            continue;
+        }
+
+        const auto* target = find_package(imported.target_package_id);
+        if (target == nullptr) {
+            resolution.status = ExportArchetypeStatus::MissingPackage;
+            result.push_back(std::move(resolution));
+            continue;
+        }
+        const auto target_index =
+            static_cast<std::uint32_t>(imported.target_export_index);
+        if (target_index >= target->exports.size()) {
+            resolution.status = ExportArchetypeStatus::MissingExport;
+            result.push_back(std::move(resolution));
+            continue;
+        }
+
+        resolution.status = ExportArchetypeStatus::ResolvedExport;
+        result.push_back(std::move(resolution));
+    }
+    return result;
+}
+
 std::vector<ExportClassHierarchy>
 PackageCatalog::resolve_export_class_hierarchies(
     const std::string& source_package_id) const {

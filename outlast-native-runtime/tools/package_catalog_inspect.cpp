@@ -22,6 +22,16 @@ constexpr std::array<const char*, 7> kStatusNames{
     "ambiguousExport"
 };
 
+constexpr std::array<const char*, 7> kArchetypeStatusNames{
+    "resolvedExport",
+    "nullReference",
+    "missingPackage",
+    "missingExport",
+    "invalidReference",
+    "unsupportedOuterReference",
+    "ambiguousExport"
+};
+
 constexpr std::array<const char*, 8> kClassHierarchyStatusNames{
     "complete",
     "nullClassReference",
@@ -35,6 +45,10 @@ constexpr std::array<const char*, 8> kClassHierarchyStatusNames{
 
 std::size_t class_hierarchy_status_index(
     outlast::ue3::ClassHierarchyStatus status) {
+    return static_cast<std::size_t>(status);
+}
+
+std::size_t archetype_status_index(outlast::ue3::ExportArchetypeStatus status) {
     return static_cast<std::size_t>(status);
 }
 
@@ -123,6 +137,77 @@ void print_class_hierarchy_scan(const ClassHierarchyScan& scan) {
     for (std::size_t status = 0u; status < scan.status_counts.size(); ++status) {
         std::cout << (status == 0u ? "\n" : ",\n")
                   << "          \"" << kClassHierarchyStatusNames[status] << "\": "
+                  << scan.status_counts[status];
+    }
+    std::cout << "\n        }\n      }";
+}
+
+struct ArchetypeScan {
+    std::uint64_t export_count{};
+    std::uint64_t cross_package_owner_count{};
+    std::array<std::uint64_t, kArchetypeStatusNames.size()> status_counts{};
+};
+
+ArchetypeScan scan_export_archetypes(
+    const outlast::ue3::PackageSnapshot& package,
+    const outlast::ue3::PackageCatalog& catalog) {
+    const auto archetypes = catalog.resolve_export_archetypes(package.package_id);
+    if (archetypes.size() != package.exports.size()) {
+        throw outlast::ue3::PackageError(
+            "Archetype resolution count does not match the package export count.");
+    }
+
+    ArchetypeScan result;
+    result.export_count = archetypes.size();
+    for (std::size_t index = 0u; index < archetypes.size(); ++index) {
+        const auto& archetype = archetypes[index];
+        if (archetype.source_export_index != index) {
+            throw outlast::ue3::PackageError(
+                "Archetype records are not aligned with export indices.");
+        }
+        const auto status = archetype_status_index(archetype.status);
+        if (status >= result.status_counts.size()) {
+            throw outlast::ue3::PackageError(
+                "Archetype resolver returned an unknown status.");
+        }
+        if (archetype.status == outlast::ue3::ExportArchetypeStatus::ResolvedExport) {
+            if (archetype.root_package_id.empty() ||
+                archetype.target_package_id.empty() ||
+                archetype.target_export_index < 0) {
+                throw outlast::ue3::PackageError(
+                    "Resolved Archetype reference has an incomplete owner/target.");
+            }
+            if (archetype.root_package_id != archetype.target_package_id) {
+                ++result.cross_package_owner_count;
+            }
+        } else if (archetype.target_export_index != -1) {
+            throw outlast::ue3::PackageError(
+                "Unresolved Archetype reference unexpectedly contains an export index.");
+        }
+        ++result.status_counts[status];
+    }
+
+    std::uint64_t accounted = 0u;
+    for (const auto count : result.status_counts) accounted += count;
+    if (accounted != result.export_count ||
+        result.cross_package_owner_count >
+            result.status_counts[static_cast<std::size_t>(
+                outlast::ue3::ExportArchetypeStatus::ResolvedExport)]) {
+        throw outlast::ue3::PackageError(
+            "Archetype status/owner counters failed their accounting invariant.");
+    }
+    return result;
+}
+
+void print_archetype_scan(const ArchetypeScan& scan) {
+    std::cout << "      \"archetypeScan\": {\n"
+              << "        \"exportCount\": " << scan.export_count << ",\n"
+              << "        \"crossPackageOwnerCount\": "
+              << scan.cross_package_owner_count << ",\n"
+              << "        \"statusCounts\": {";
+    for (std::size_t status = 0u; status < scan.status_counts.size(); ++status) {
+        std::cout << (status == 0u ? "\n" : ",\n")
+                  << "          \"" << kArchetypeStatusNames[status] << "\": "
                   << scan.status_counts[status];
     }
     std::cout << "\n        }\n      }";
@@ -296,6 +381,10 @@ int main(int argc, char** argv) {
         std::array<std::uint64_t, kClassHierarchyStatusNames.size()>
             total_class_hierarchy_statuses{};
         std::uint64_t total_class_hierarchy_entries = 0u;
+        std::array<std::uint64_t, kArchetypeStatusNames.size()>
+            total_archetype_statuses{};
+        std::uint64_t total_archetype_exports = 0u;
+        std::uint64_t total_cross_package_archetype_owners = 0u;
         std::array<std::uint64_t, kStatusNames.size()> total_property_reference_statuses{};
         std::uint64_t total_property_reference_count = 0u;
         std::uint64_t total_non_null_property_edges = 0u;
@@ -339,6 +428,13 @@ int main(int argc, char** argv) {
                 total_class_hierarchy_statuses[status] +=
                     class_hierarchy.status_counts[status];
             }
+            const auto archetypes = scan_export_archetypes(*package, catalog);
+            total_archetype_exports += archetypes.export_count;
+            total_cross_package_archetype_owners += archetypes.cross_package_owner_count;
+            for (std::size_t status = 0u;
+                 status < total_archetype_statuses.size(); ++status) {
+                total_archetype_statuses[status] += archetypes.status_counts[status];
+            }
 
             std::cout << "    {\n"
                       << "      \"packageId\": \"" << json_escape(package->package_id) << "\",\n"
@@ -354,6 +450,8 @@ int main(int argc, char** argv) {
             }
             std::cout << "\n      },\n";
             print_class_hierarchy_scan(class_hierarchy);
+            std::cout << ",\n";
+            print_archetype_scan(archetypes);
             if (enable_property_reference_scan) {
                 const auto scan = scan_property_references(
                     package_paths[package_index], *package, catalog);
@@ -395,6 +493,17 @@ int main(int argc, char** argv) {
             std::cout << (status == 0u ? "\n" : ",\n")
                       << "    \"" << kClassHierarchyStatusNames[status] << "\": "
                       << total_class_hierarchy_statuses[status];
+        }
+        std::cout << "\n  },\n"
+                  << "  \"totalArchetypeExportCount\": "
+                  << total_archetype_exports << ",\n"
+                  << "  \"totalCrossPackageArchetypeOwnerCount\": "
+                  << total_cross_package_archetype_owners << ",\n"
+                  << "  \"totalArchetypeStatusCounts\": {";
+        for (std::size_t status = 0u; status < total_archetype_statuses.size(); ++status) {
+            std::cout << (status == 0u ? "\n" : ",\n")
+                      << "    \"" << kArchetypeStatusNames[status] << "\": "
+                      << total_archetype_statuses[status];
         }
         std::cout << "\n  }";
         if (enable_property_reference_scan) {

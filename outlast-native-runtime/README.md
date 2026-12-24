@@ -468,3 +468,13 @@ commit `313be90c0dffb2ccdcbe55a6939ed6dc52b4cf65`. The real three-package
 reader, ObjectProperty, ClassIndex/SuperIndex and aggregate-accounting gates
 passed. Full package/object metadata and game data remain private. This
 milestone is reference/parser validation, not a playable runtime.
+
+
+## 2026-12-24 — export Archetype reference catalog
+
+The metadata catalog now resolves each export's signed Archetype reference
+through local and cross-package imports, keeping namespace root and physical
+export owner distinct. The inspector emits aggregate-only Archetype status
+and cross-package owner counts. Synthetic tests cover null, local, imported,
+missing and malformed references. This is a direct reference resolver, not
+UObject instantiation or archetype-chain execution.

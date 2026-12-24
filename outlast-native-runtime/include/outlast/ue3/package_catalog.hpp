@@ -56,6 +56,25 @@ struct TaggedPropertyReferenceResolution {
     std::int32_t target_export_index{-1};
 };
 
+enum class ExportArchetypeStatus : std::uint8_t {
+    ResolvedExport,
+    NullReference,
+    MissingPackage,
+    MissingExport,
+    InvalidReference,
+    UnsupportedOuterReference,
+    AmbiguousExport
+};
+
+struct ExportArchetypeResolution {
+    std::uint32_t source_export_index{};
+    ExportArchetypeStatus status{ExportArchetypeStatus::InvalidReference};
+    // Namespace root can differ from the package physically owning the export.
+    std::string root_package_id;
+    std::string target_package_id;
+    std::int32_t target_export_index{-1};
+};
+
 enum class ClassHierarchyStatus : std::uint8_t {
     Complete,
     NullClassReference,
@@ -102,6 +121,13 @@ public:
     std::vector<TaggedPropertyReferenceResolution> resolve_tagged_property_references(
         const std::string& source_package_id,
         const PackageObjectGraph& graph) const;
+
+    // Resolves each export's signed Archetype reference against local exports
+    // and the registered package catalog. Imported namespace roots and physical
+    // export owners are preserved separately; no UObject is instantiated and
+    // no archetype/template chain is traversed.
+    std::vector<ExportArchetypeResolution> resolve_export_archetypes(
+        const std::string& source_package_id) const;
 
     // Resolves each export's ClassIndex and follows the referenced UClass
     // SuperIndex chain across registered package imports. The result contains

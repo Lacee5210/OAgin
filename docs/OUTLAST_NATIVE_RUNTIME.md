@@ -599,3 +599,28 @@ This confirms the package metadata and cross-package reference layer. It does
 not prove general UClass field deserialization, UObject lifecycle, UnrealScript
 execution, asset loading, map loading, audio, renderer, input, gameplay or a
 playable Engine Core.
+
+
+## 2026-12-24 — cross-package export Archetype resolution
+
+The package catalog now resolves every export's signed Archetype reference
+against local exports and the registered package catalog. A local positive
+FPackageIndex resolves to a source-package export; a negative index resolves
+through the source import table and the full cross-package Outer resolver.
+The result preserves both the namespace root and the physical package/export
+owner. Null references, package roots, missing packages/exports, invalid
+references, unsupported paths and ambiguous targets retain explicit statuses.
+
+The package-catalog inspector reports only aggregate per-package and
+top-level Archetype status counts, plus the number of resolved Archetype
+targets whose physical owner differs from the namespace root. It never emits
+the private package/object names or target paths.
+
+Synthetic tests cover null, local, imported-through-an-extension, missing
+package, missing export and package-root references, and reject malformed
+out-of-range Archetype indices at package registration. This resolves a
+single reference only; it does not follow archetype chains, instantiate
+UObject instances, deserialize class fields, execute constructors or
+UnrealScript, or make the runtime playable. The isolated host/ARM64 build and
+three-package private validation are required before the new resolver is
+accepted.

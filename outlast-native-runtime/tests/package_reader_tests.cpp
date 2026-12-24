@@ -1124,6 +1124,128 @@ outlast::ue3::PackageSnapshot make_catalog_package(
     return package;
 }
 
+void test_catalog_resolves_export_archetypes_across_package_owners() {
+    using outlast::ue3::ExportArchetypeStatus;
+    using outlast::ue3::ExportEntry;
+    using outlast::ue3::ImportEntry;
+
+    ExportEntry core_container;
+    core_container.index = 0u;
+    core_container.object_name = "Container";
+    core_container.package_index = 0;
+    ExportEntry core_template;
+    core_template.index = 1u;
+    core_template.object_name = "CoreTemplate";
+    core_template.package_index = 0;
+    auto core = make_catalog_package(
+        "Core", 0u, {}, {core_container, core_template});
+
+    ImportEntry extension_root;
+    extension_root.index = 0u;
+    extension_root.object_name = "Core";
+    extension_root.package_index = 0;
+    ImportEntry extension_container;
+    extension_container.index = 1u;
+    extension_container.object_name = "Container";
+    extension_container.package_index = -1;
+    ExportEntry extension_template;
+    extension_template.index = 0u;
+    extension_template.object_name = "NestedTemplate";
+    extension_template.package_index = -2; // Outer is imported Core.Container.
+    auto extension = make_catalog_package(
+        "Extension", 2u, {extension_root, extension_container},
+        {extension_template});
+
+    ImportEntry game_root;
+    game_root.index = 0u;
+    game_root.object_name = "Core";
+    game_root.package_index = 0;
+    ImportEntry game_container;
+    game_container.index = 1u;
+    game_container.object_name = "Container";
+    game_container.package_index = -1;
+    ImportEntry game_nested_template;
+    game_nested_template.index = 2u;
+    game_nested_template.object_name = "NestedTemplate";
+    game_nested_template.package_index = -2;
+    ImportEntry missing_root;
+    missing_root.index = 3u;
+    missing_root.object_name = "MissingPackage";
+    missing_root.package_index = 0;
+    ImportEntry missing_object;
+    missing_object.index = 4u;
+    missing_object.object_name = "GhostTemplate";
+    missing_object.package_index = -1; // Outer is the existing Core package root.
+
+    ExportEntry local_template;
+    local_template.index = 0u;
+    local_template.object_name = "LocalTemplate";
+    local_template.package_index = 0;
+    ExportEntry local_instance;
+    local_instance.index = 1u;
+    local_instance.object_name = "LocalInstance";
+    local_instance.archetype = 1; // LocalTemplate export zero.
+    ExportEntry imported_instance;
+    imported_instance.index = 2u;
+    imported_instance.object_name = "ImportedInstance";
+    imported_instance.archetype = -3; // NestedTemplate in Extension.
+    ExportEntry missing_package_instance;
+    missing_package_instance.index = 3u;
+    missing_package_instance.object_name = "MissingPackageInstance";
+    missing_package_instance.archetype = -4;
+    ExportEntry missing_export_instance;
+    missing_export_instance.index = 4u;
+    missing_export_instance.object_name = "MissingExportInstance";
+    missing_export_instance.archetype = -5;
+    ExportEntry package_root_instance;
+    package_root_instance.index = 5u;
+    package_root_instance.object_name = "PackageRootInstance";
+    package_root_instance.archetype = -1; // Import zero names only the Core package root.
+    ExportEntry null_instance;
+    null_instance.index = 6u;
+    null_instance.object_name = "NullInstance";
+    auto game = make_catalog_package(
+        "Game", 5u,
+        {game_root, game_container, game_nested_template, missing_root, missing_object},
+        {local_template, local_instance, imported_instance, missing_package_instance,
+         missing_export_instance, package_root_instance, null_instance});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(extension));
+    catalog.add_package(std::move(game));
+
+    const auto resolutions = catalog.resolve_export_archetypes("Game");
+    require(resolutions.size() == 7u,
+            "Archetype resolver returned the wrong export count");
+
+    require(resolutions[0].status == ExportArchetypeStatus::NullReference &&
+            resolutions[0].target_export_index == -1,
+            "null Archetype reference did not retain a distinct status");
+    require(resolutions[1].status == ExportArchetypeStatus::ResolvedExport &&
+            resolutions[1].root_package_id == "Game" &&
+            resolutions[1].target_package_id == "Game" &&
+            resolutions[1].target_export_index == 0,
+            "local Archetype reference did not resolve to the source export");
+    require(resolutions[2].status == ExportArchetypeStatus::ResolvedExport &&
+            resolutions[2].root_package_id == "Core" &&
+            resolutions[2].target_package_id == "Extension" &&
+            resolutions[2].target_export_index == 0,
+            "imported Archetype did not resolve to its physical owner package");
+    require(resolutions[3].status == ExportArchetypeStatus::MissingPackage &&
+            resolutions[3].target_package_id == "MissingPackage" &&
+            resolutions[3].target_export_index == -1,
+            "Archetype reference with a missing package lost its status");
+    require(resolutions[4].status == ExportArchetypeStatus::MissingExport &&
+            resolutions[4].root_package_id == "Core" &&
+            resolutions[4].target_export_index == -1,
+            "Archetype reference with a missing export lost its status");
+    require(resolutions[5].status == ExportArchetypeStatus::MissingExport,
+            "package-root import was incorrectly treated as an Archetype object");
+    require(resolutions[6].status == ExportArchetypeStatus::NullReference,
+            "zero Archetype reference was not preserved as null");
+}
+
 void test_catalog_resolves_cross_package_class_hierarchies() {
     using outlast::ue3::ClassHierarchyStatus;
     using outlast::ue3::ExportEntry;
@@ -1291,6 +1413,19 @@ void test_package_catalog_rejects_invalid_class_and_super_references() {
     }
     require(super_rejected,
             "package catalog accepted an export SuperIndex outside its package tables");
+
+    auto invalid_archetype = make_catalog_package(
+        "InvalidArchetype", 0u, {}, {outlast::ue3::ExportEntry{}});
+    invalid_archetype.exports[0].index = 0u;
+    invalid_archetype.exports[0].archetype = 1; // One-based export 1 is not present.
+    bool archetype_rejected = false;
+    try {
+        catalog.add_package(std::move(invalid_archetype));
+    } catch (const outlast::ue3::PackageError&) {
+        archetype_rejected = true;
+    }
+    require(archetype_rejected,
+            "package catalog accepted an export Archetype outside its package tables");
 }
 
 void test_catalog_resolves_tagged_property_references_to_package_exports() {
@@ -2141,6 +2276,7 @@ int main() {
         test_cross_package_import_resolution_reports_invalid_target_export_chains();
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();
+        test_catalog_resolves_export_archetypes_across_package_owners();
         test_catalog_resolves_cross_package_class_hierarchies();
         test_package_catalog_rejects_invalid_class_and_super_references();
         test_object_graph_rejects_invalid_package_index();
