@@ -886,11 +886,12 @@ unimplemented.
 
 ## 2026-12-24 — Native-only UEnum export serial streams
 
-Private validation #72–#74 showed that the direct `Enum`-class export set
-contains exports whose serial stream does not begin with a tagged-property
-list. The previous inspector always called `read_tagged_properties` first,
-so it interpreted the leading `UField::Next` reference as a property FName
-and rejected the record before the already-tested UEnum tail decoder ran.
+Private validation #72–#74 showed that the direct `Enum`-class exports
+in Core.upk cannot be framed by the current tagged-property parser. The
+parser reports invalid first FName indices, truncated tag fields and
+property-value ranges that exceed the serial bounds. The exact raw serial
+prefix was not established by those errors; in particular, they do not prove
+that the first word is `UField::Next`.
 
 The payload inspector now has a narrow fallback for those exports:
 
@@ -905,13 +906,13 @@ exactly one decoded UEnum declaration. Malformed/truncated data remains a
 hard failure. Other object classes never use this fallback.
 
 The private report adds an aggregate `nativeOnlyPayloadCount`; it emits no
-export names, enum names, raw bytes or payload offsets. The private workflow
-is pinned to public OAgin source commit
+export names, enum names, raw bytes or payload offsets. The private workflow first tested public OAgin source commit
 `9cccf19032990385c0424b209543141881ca5ccf`. Host CTest and the isolated
-Android ARM64 build are executed by the Outlast-only OAgin workflow; the
-fresh three-package private acceptance result is recorded in the Reverse
-repository validation log. No existing Linux Outlast Core, other engine,
-APK or distributable Core is modified by this parser change.
+Android ARM64 build passed, but private #75 still rejected all 11 Core
+candidates as a truncated Names array when the raw serial range was offered
+to the standard native-tail decoder. The fallback is an attempted, fail-closed
+path, not an accepted native-only format. No existing Linux Outlast Core,
+other engine, APK or distributable Core is modified by this parser change.
 
 
 ## 2026-12-24 — Native-only UEnum layout diagnostics (not yet accepted)
@@ -928,7 +929,7 @@ logged.
 
 Private runs #77 and #78 reported candidate array-count offsets
 `16:11`, `48:5`, and `64:4` for the 11 Core.upk Enum-class candidates.
-The same #78 run found no Enum-class serial candidates in either
+The #78 run found no Enum-class serial candidates in either
 AdminBlock_Persistent.upk or the independently selected third package
 (860/2). Offset 16 is the only position matching all Core candidates, but
 this is diagnostic evidence, not proof of the four-word prefix's field
