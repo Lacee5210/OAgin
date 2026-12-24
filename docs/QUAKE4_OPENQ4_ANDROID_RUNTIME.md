@@ -505,3 +505,12 @@ The new `scripts/verify_quake4_source_provenance.py` checks both repositories: t
 The Core manifest now attests the SHA-256 of all three patched upstream files, as well as the OAgin patcher itself. The temporary worktree is removed after the build job exits. Focused tests cover exact dirty-path allowlisting, pristine-cache enforcement, configured-inventory matching, and the builder's worktree lifecycle.
 
 Run #269 produced no Core archive or Release because the failure occurred after successful native compilation but before package verification. The retry remains **Quake 4 ARM64 only**; no other Core is rebuilt or modified.
+
+
+### Follow-up regression false negative — build #270 — 2026-12-24
+
+The first build after adding the detached worktree stopped before native compilation. Its regression suite ran **599 tests**; 598 passed and one Quake 4 integration test failed because it still expected `patch_quake4_android_window_placement.py --source "$CACHE"`. The builder had correctly moved the patch call to `--source "$SOURCE"`, the new isolated worktree.
+
+The failure was an outdated source-contract assertion, not a provenance or native build failure. The integration test now requires the detached worktree creation and the `$SOURCE` patch call. The test also explicitly checks the pristine cache remains separate and the provenance helper restricts the Android worktree to the three reviewed SDL3 files. The new provenance unit tests passed in run #270, including the clean-cache and bounded-diff checks.
+
+No dependency preparation or native compilation ran in #270. The next attempt remains an isolated Quake 4 ARM64 build.
