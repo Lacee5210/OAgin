@@ -1,3 +1,13 @@
+## 2026-12-24 — Quake 4 #269 native build passed; provenance isolation required
+
+- Isolated build [#269](https://github.com/Lacee5210/OAgin/actions/runs/51667195018) passed the previously failing final `libquake4.so` link after the empty Android RPATH correction. Ninja completed **1295/1295** targets; the Quake 4 engine, GLES renderer, SP module and MP module linked successfully. Meson staged all seven native runtime libraries and the required runtime/content files.
+- The job then stopped at release provenance validation with `openQ4 checkout is dirty during release provenance validation`. The Android SDL3 patcher had intentionally changed three tracked files in the same checkout used as the clean provenance anchor; the upstream verifier correctly rejected that state. The integrity check was not disabled or relaxed.
+- The builder now creates a detached per-run Git worktree for all Android patching and compilation, while keeping `.cache/openq4-v0.15.0` pristine at the pinned upstream commit. A new `scripts/verify_quake4_source_provenance.py` requires the cache to remain clean, allowlists exactly the SDL3 backend plus its two platform regression harness files in the build worktree, compares SP/MP game source inventories and hashes against the clean cache, and checks Meson's configured inventory against the exact worktree.
+- The Core provenance manifest records SHA-256 hashes for all three patched upstream source files and the OAgin patchers. The temporary worktree is removed on job exit. Added unit and integration coverage for the clean cache, bounded worktree modifications, game-source equality and build-script lifecycle.
+- #269 produced no Core archive or Release because the provenance gate failed after native compilation and staging. The next run selects **only Quake 4 ARM64**; previously built engine Cores remain unchanged.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+
 ## 2026-12-24 — Quake 4 Android empty-RPATH linker correction
 
 - Isolated build [#268](https://github.com/Lacee5210/OAgin/actions/runs/51657928128) passed the repository tests and SDL3 preparation, then compiled 1294/1295 native targets. The SP module, MP module and GLES renderer linked; only the final `libquake4.so` link failed with `ld.lld: error: stray --end-group`.
