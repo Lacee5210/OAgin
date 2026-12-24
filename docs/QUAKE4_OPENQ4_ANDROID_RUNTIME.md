@@ -453,3 +453,14 @@ The new `tools/patch_quake4_sdl_viewport_java_build.py` stages the existing `Oag
 The builder records SHA-256 provenance for both shared viewport Java sources and the SDL Java-build patcher. Regression tests cover the exact CMake source-list change, idempotency, missing-source rejection, ambiguous CMake anchors, builder call order and the existing Gradle dependency. This patch is isolated to the Quake 4 SDL3 preparation path; it does not change any other engine builder or already-published Core.
 
 The next Quake 4 run must pass the SDL3 Java-jar dependency build, compile the pinned SDL3/OpenAL dependencies, complete the openQ4 ARM64 native build, and pass native ELF/16 KB alignment and provenance checks before the Core can be published. A successful CI build still requires a separate target-device launch test.
+
+
+### Quake 4 builder invocation regression false negative — 2026-12-24
+
+The isolated Quake 4 rebuild [#266](https://github.com/Lacee5210/OAgin/actions/runs/51627053655) selected only the `quake4` engine and completed checkout, Git LFS verification, runner setup and Python environment preparation. The repository regression gate then ran 586 tests and reported one failure (two skipped). The sole failure was `test_quake4_standalone_sdl3_jar_compiles_shared_viewport_without_duplicate_runtime_sources`: it searched for the SDL3 viewport Java-build patch command as one uninterrupted source line, while `scripts/build_quake4_android_arm64.sh` correctly uses shell backslash continuations across three lines.
+
+This was a test-source formatting false negative, not a builder failure. The updated assertion normalizes shell line continuations and whitespace, then still requires the complete command and its exact argument order. The existing before/after ordering checks continue to ensure that the patch runs after the Surface viewport patch and before Android dependency preparation.
+
+Run #266 stopped at the regression gate. **No Quake 4 native compilation started, no Core archive was produced, and no existing engine artifact was modified.** The next attempt remains an isolated Quake 4 ARM64 build; it must pass the full regression suite, SDL3 strict-window and multi-display checks, SDL3/OpenAL dependency preparation, openQ4 compilation, seven-library ELF/16 KB verification and provenance packaging before a new Core can be published.
+
+The Android device acceptance test is separate: after a verified Core is installed, confirm that settings recovery completes without the unsupported display-placement error, the GLES3 renderer stays initialized, the main menu appears and a single-player map loads. Keep `ui-settings-recovery.dat` until the engine validates the recovered settings; do not delete it as a workaround.
