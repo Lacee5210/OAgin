@@ -715,9 +715,14 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     require(block.properties[3].name == "Mode" &&
             block.properties[3].type == "ByteProperty" &&
             block.properties[3].enum_name == "EMode" &&
-            block.properties[3].value_bytes == Bytes({2u}) &&
-            std::get<std::uint8_t>(block.properties[3].decoded_value) == 2u,
-            "ByteProperty enum metadata/raw bytes/decoded value were not preserved");
+            block.properties[3].value_bytes == Bytes({2u}),
+            "ByteProperty enum metadata/raw bytes were not preserved");
+    const auto byte_enum = std::get<outlast::ue3::PropertyByteEnumValue>(
+        block.properties[3].decoded_value);
+    require(byte_enum.enum_name == "EMode" &&
+            byte_enum.enum_name_number == 0 &&
+            byte_enum.value == 2u,
+            "ByteProperty enum name and numeric value were not decoded together");
     require(std::get<float>(block.properties[4].decoded_value) == 1.5f,
             "FloatProperty binary32 value was not decoded");
     require(std::get<outlast::ue3::PropertyObjectReference>(
@@ -940,6 +945,32 @@ void test_typed_property_values_reject_invalid_widths_and_references() {
         serial.insert(serial.end(), value.begin(), value.end()); append_fname(serial, 0);
         require(rejects(names, std::move(serial)), "StrProperty accepted bytes after its FString terminator");
     }
+}
+
+void test_byte_property_without_enum_remains_plain_byte() {
+    const std::vector<std::string> names{
+        "None", "Class", "Core", "Mode", "ByteProperty"};
+    Bytes serial;
+    append_fname(serial, 3); // Mode
+    append_fname(serial, 4); // ByteProperty
+    append_i32(serial, 1);   // DataSize
+    append_i32(serial, 0);   // ArrayIndex
+    append_fname(serial, 0); // No enum: None
+    serial.push_back(7u);
+    append_fname(serial, 0); // None terminator
+
+    const auto fixture = build_zlib_export_fixture(
+        -1, -1, 868u, 3u, names, std::move(serial));
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto name_table = reader.read_name_table();
+    const auto exports = reader.read_export_table(name_table);
+    const auto block = reader.read_tagged_properties(exports.front(), name_table);
+    require(block.properties.size() == 1u &&
+            block.properties.front().enum_name == "None" &&
+            std::holds_alternative<std::uint8_t>(block.properties.front().decoded_value) &&
+            std::get<std::uint8_t>(block.properties.front().decoded_value) == 7u,
+            "ByteProperty without an enum name did not remain a plain byte");
 }
 
 void test_class_property_decoding_and_graph_edge() {
@@ -2467,6 +2498,7 @@ int main() {
         test_struct_property_decoding_is_conservative_for_unknown_layouts();
         test_typed_property_values_reject_invalid_widths_and_references();
         test_class_property_decoding_and_graph_edge();
+        test_byte_property_without_enum_remains_plain_byte();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_tagged_property_object_references_extend_the_package_graph();
