@@ -29,14 +29,15 @@ enum class PackageObjectRelation : std::uint8_t {
     ExportOuter,
     ExportArchetype,
     DependsMap,
-    TaggedPropertyReference
+    TaggedPropertyReference,
+    TaggedClassPropertyReference
 };
 
 struct PackageObjectEdge {
     PackageObjectReference source;
     PackageObjectRelation relation{};
     PackageObjectReference target;
-    // Populated only for TaggedPropertyReference edges.
+    // Populated only for tagged property/class reference edges.
     std::string property_name;
     std::int32_t property_array_index{};
 };
@@ -45,6 +46,9 @@ struct TaggedPropertyReferenceStats {
     std::size_t total_reference_count{};
     std::size_t non_null_reference_count{};
     std::size_t null_reference_count{};
+    std::size_t total_class_reference_count{};
+    std::size_t non_null_class_reference_count{};
+    std::size_t null_class_reference_count{};
 };
 
 struct PackageObjectGraph {
@@ -69,7 +73,7 @@ PackageObjectGraph build_package_object_graph(
     const std::vector<ExportEntry>& exports,
     const DependencyTable& dependencies);
 
-// Appends graph edges for decoded direct ObjectProperty values. Opaque structs,
+// Appends graph edges for decoded ObjectProperty and ClassProperty values. Opaque structs,
 // arrays and native tails are intentionally excluded until their layouts are
 // supported by measured Outlast data. Null object references are counted but
 // do not create graph edges.
