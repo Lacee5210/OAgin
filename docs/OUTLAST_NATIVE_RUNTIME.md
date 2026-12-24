@@ -380,3 +380,41 @@ struct names are collapsed into one `other_struct_types` count. The raw name
 map and all class/property/object metadata remain in the private runner cache.
 The census is used only to select the next evidence-backed decoder; no new
 runtime struct layout is inferred or decoded by this change.
+
+
+## 2026-12-24 — ARM64 build #92, private payload census #41 and Ghidra #79
+
+The isolated Outlast-native build [#91](https://github.com/Lacee5210/OAgin/actions/runs/51565362396)
+passed after replacing the ambiguous textual `readelf | grep` architecture
+check with a bounded ELF64 header parser. The next payload-inspector update
+was built and verified in [#92](https://github.com/Lacee5210/OAgin/actions/runs/51565841688):
+
+- Host CMake/CTest passed 2/2.
+- The Outlast ELF-header verifier tests passed.
+- The `outlast_ue3` and pinned MIT `outlast_lzokay` static archives compiled
+  and linked with Android NDK 27.3.13750724.
+- Every extracted object was verified as ELF64, little-endian AArch64
+  (`e_machine=183`).
+- The public checkout was checked to contain no commercial Outlast game data.
+
+The updated public source commit used by the private scan is
+`4b573773b699d922034a4c2bc8ef4743dfd2748a`. Private Reverse validation
+[#41](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51565871170)
+passed the real Core.upk and AdminBlock_Persistent.upk processing, package
+tables, LZO blocks, object graph, cross-package imports, ObjectProperty edges,
+payload parser accounting and the full StructProperty-name histogram
+accounting invariant. Its detailed raw histogram remains on the private runner.
+
+The PE32 Ghidra baseline [#79](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51565871308)
+also completed successfully against the unchanged hash-pinned Win32 target.
+It passed the analysis preflight and produced the complete normalized private
+metadata exports. The run reported 98,156 internal functions and zero external
+functions. The Ghidra project, detailed function/type metadata and reports
+remain private. No repeat Ghidra pass is needed unless the executable input or
+analysis/exporter changes.
+
+The private #41 run's allowlisted structure-family profile was written only to
+the Actions step summary, which is not included in the downloadable job logs.
+A follow-up private validation emits the exact same sanitized family totals to
+the job log as well, without printing raw structure names. No new runtime
+decoder is selected until that aggregate inventory is visible and reviewed.

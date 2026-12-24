@@ -379,3 +379,17 @@ paired vectors and bone atom). All other names collapse into
 `other_struct_types`. The output never emits raw struct names or class/property
 metadata. This inventory is a selection aid for the next codec increment; it
 does not decode any additional structure or infer a layout from a name alone.
+
+
+## Latest build and private validation — 2026-12-24
+
+Outlast-native workflow #92 passed host CTest 2/2, the ELF-header verifier
+regressions, Android `arm64-v8a` archive compilation/linking and direct
+ELF64 `e_machine=183` checks for every extracted object. This is a static
+library foundation, not a playable Core or APK.
+
+Private native validation #41 passed both supplied package streams and the
+StructProperty-name histogram accounting gate. Ghidra baseline #79 completed
+the hash-pinned Win32 analysis and normalized private metadata exports.
+Detailed game-derived names, offsets, reports and Ghidra project files remain
+on the private runner.
