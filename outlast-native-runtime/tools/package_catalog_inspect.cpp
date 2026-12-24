@@ -48,6 +48,17 @@ constexpr std::array<const char*, 8> kClassHierarchyStatusNames{
     "inheritanceCycle"
 };
 
+constexpr std::array<const char*, 8> kReflectionObjectKindNames{
+    "class",
+    "enum",
+    "scriptStruct",
+    "function",
+    "struct",
+    "property",
+    "otherResolved",
+    "unresolved"
+};
+
 std::size_t class_hierarchy_status_index(
     outlast::ue3::ClassHierarchyStatus status) {
     return static_cast<std::size_t>(status);
@@ -90,6 +101,7 @@ struct ClassHierarchyScan {
     std::uint64_t export_count{};
     std::uint64_t chain_entry_count{};
     std::array<std::uint64_t, kClassHierarchyStatusNames.size()> status_counts{};
+    std::array<std::uint64_t, kReflectionObjectKindNames.size()> reflection_kind_counts{};
 };
 
 ClassHierarchyScan scan_class_hierarchies(
@@ -129,11 +141,38 @@ ClassHierarchyScan scan_class_hierarchies(
         result.chain_entry_count += hierarchy.classes.size();
     }
 
+    const auto reflection_kinds =
+        outlast::ue3::classify_export_reflection_kinds(hierarchies);
+    if (reflection_kinds.size() != hierarchies.size()) {
+        throw outlast::ue3::PackageError(
+            "Reflection-kind count does not match the class hierarchy count.");
+    }
+    for (std::size_t index = 0u; index < reflection_kinds.size(); ++index) {
+        if (reflection_kinds[index].source_export_index != index) {
+            throw outlast::ue3::PackageError(
+                "Reflection-kind records are not aligned with export indices.");
+        }
+        const auto kind = static_cast<std::size_t>(reflection_kinds[index].kind);
+        if (kind >= result.reflection_kind_counts.size()) {
+            throw outlast::ue3::PackageError(
+                "Reflection-kind classifier returned an unknown kind.");
+        }
+        ++result.reflection_kind_counts[kind];
+    }
+
     std::uint64_t accounted = 0u;
     for (const auto count : result.status_counts) accounted += count;
-    if (accounted != result.export_count) {
+    std::uint64_t classified = 0u;
+    for (const auto count : result.reflection_kind_counts) classified += count;
+    const auto complete_count = result.status_counts[static_cast<std::size_t>(
+        outlast::ue3::ClassHierarchyStatus::Complete)];
+    const auto unresolved_count = result.reflection_kind_counts[static_cast<std::size_t>(
+        outlast::ue3::ReflectionObjectKind::Unresolved)];
+    if (accounted != result.export_count ||
+        classified != result.export_count ||
+        complete_count + unresolved_count != result.export_count) {
         throw outlast::ue3::PackageError(
-            "Class hierarchy status counters failed their accounting invariant.");
+            "Class hierarchy/reflection-kind counters failed their accounting invariant.");
     }
     return result;
 }
@@ -453,6 +492,13 @@ void print_property_reference_scan(const PropertyReferenceScan& scan) {
                   << "          \"" << kStatusNames[status] << "\": "
                   << scan.class_resolution_counts[status];
     }
+    std::cout << "\n        },\n"
+              << "        \"reflectionObjectKindCounts\": {";
+    for (std::size_t kind = 0u; kind < scan.reflection_kind_counts.size(); ++kind) {
+        std::cout << (kind == 0u ? "\n" : ",\n")
+                  << "          \"" << kReflectionObjectKindNames[kind] << "\": "
+                  << scan.reflection_kind_counts[kind];
+    }
     std::cout << "\n        }\n      }\n";
 }
 
@@ -494,6 +540,8 @@ int main(int argc, char** argv) {
         std::array<std::uint64_t, kClassHierarchyStatusNames.size()>
             total_class_hierarchy_statuses{};
         std::uint64_t total_class_hierarchy_entries = 0u;
+        std::array<std::uint64_t, kReflectionObjectKindNames.size()>
+            total_reflection_object_kind_counts{};
         std::array<std::uint64_t, kArchetypeStatusNames.size()>
             total_archetype_statuses{};
         std::uint64_t total_archetype_exports = 0u;
@@ -550,6 +598,11 @@ int main(int argc, char** argv) {
                  status < total_class_hierarchy_statuses.size(); ++status) {
                 total_class_hierarchy_statuses[status] +=
                     class_hierarchy.status_counts[status];
+            }
+            for (std::size_t kind = 0u;
+                 kind < total_reflection_object_kind_counts.size(); ++kind) {
+                total_reflection_object_kind_counts[kind] +=
+                    class_hierarchy.reflection_kind_counts[kind];
             }
             const auto archetypes = scan_export_archetypes(*package, catalog);
             total_archetype_exports += archetypes.export_count;
@@ -644,6 +697,14 @@ int main(int argc, char** argv) {
             std::cout << (status == 0u ? "\n" : ",\n")
                       << "    \"" << kClassHierarchyStatusNames[status] << "\": "
                       << total_class_hierarchy_statuses[status];
+        }
+        std::cout << "\n  },\n"
+                  << "  \"totalReflectionObjectKindCounts\": {";
+        for (std::size_t kind = 0u;
+             kind < total_reflection_object_kind_counts.size(); ++kind) {
+            std::cout << (kind == 0u ? "\n" : ",\n")
+                      << "    \"" << kReflectionObjectKindNames[kind] << "\": "
+                      << total_reflection_object_kind_counts[kind];
         }
         std::cout << "\n  },\n"
                   << "  \"totalArchetypeExportCount\": "
