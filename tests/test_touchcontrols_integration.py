@@ -285,6 +285,24 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("OutlastActivity.setSdlCursorVisible(true)", sdl)
         self.assertIn("OutlastActivity.setSdlCursorVisible(!OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID))", sdl)
 
+    def test_outlast_overlay_hides_for_standard_right_stick_and_gamepad_motion_sources(self):
+        activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
+        axes = activity.split("private static boolean hasActiveJoystickAxis", 1)[1].split("    private static boolean isControllerMotionEvent", 1)[0]
+        sources = activity.split("private static boolean isControllerMotionEvent", 1)[1].split("    @Override public boolean dispatchKeyEvent", 1)[0]
+        dispatch = activity.split("@Override public boolean dispatchGenericMotionEvent", 1)[1].split("    @Override public boolean dispatchTouchEvent", 1)[0]
+
+        # Android's standard right stick is AXIS_RX/AXIS_RY; Z/RZ are retained
+        # for devices using the alternate mapping.
+        self.assertIn("MotionEvent.AXIS_RX", axes)
+        self.assertIn("MotionEvent.AXIS_RY", axes)
+        self.assertIn("MotionEvent.AXIS_Z", axes)
+        self.assertIn("MotionEvent.AXIS_RZ", axes)
+        self.assertIn("InputDevice.SOURCE_CLASS_JOYSTICK", sources)
+        self.assertIn("InputDevice.SOURCE_GAMEPAD", sources)
+        self.assertIn("isControllerMotionEvent(event)", dispatch)
+        self.assertIn("hasActiveJoystickAxis(event)", dispatch)
+        self.assertIn("setTouchOverlayVisible(false)", dispatch)
+
     def test_sdl_patcher_supports_cursor_only_open_touch_hosts(self):
         import textwrap
 
