@@ -371,11 +371,11 @@ def transform_multidisplay_test(source: str) -> str:
         )
 
     legacy_splash_assertion = (
-        'require_before(screen_parms, "SDL_ShowWindow(s_sdlWindow)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\\n'
+        'require_before(screen_parms, "SDL_ShowWindow(s_sdlWindow)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\n'
         '                    "splash is stacked above the shown render window")'
     )
     compatible_splash_assertion = (
-        'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\\n'
+        'require_before(screen_parms, "SDL3_SetWindowVisibilityCompat(true)", "Sys_KeepSplashAboveWindow(SDL3_NativeWindowForSplash());",\n'
         '                    "splash is stacked above the Activity-aware visible render window")'
     )
     if compatible_splash_assertion in source:
