@@ -798,3 +798,29 @@ not UEnum declaration parsing or symbolic enum-value resolution.
 The FName-aware source commit
 `862770a5b1b1e231a3c8c0571f1f637010563b24` passed isolated OAgin workflow
 [#136](https://github.com/Lacee5210/OAgin/actions/runs/51640256097): host CMake/CTest and parser regressions, Android ARM64 static-library compilation, ELF verification and the no-game-data checkout gate all passed. Private Reverse validation [#65](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51640280482) also passed against the same source revision and all three real packages. Existing ObjectProperty/ClassProperty graphs, Archetype-chain aggregates, payload-profile checks, package receipts and checkout privacy validation remained successful.
+
+
+## 2026-12-24 — UE3 reflection-object census
+
+The package catalog now classifies every export from its already-resolved
+ClassIndex/SuperIndex chain into a deliberately small metadata-only kind set:
+Class, Enum, ScriptStruct, Function, Struct, Property, other-resolved and
+unresolved. Derived classes are classified by the presence of the exact
+known base-class name in their resolved inheritance chain; more-derived
+categories take precedence over generic Struct. Partial/cyclic or unresolved
+class chains remain `unresolved` and are never guessed.
+
+The package inspector emits only numeric per-package and top-level totals.
+The private validation gate reconciles the kind totals with each package's
+export count and checks that resolved kinds equal complete class hierarchies,
+while unresolved kinds equal non-complete hierarchies. No private class names,
+package paths, serialized payloads or Ghidra-derived identifiers are emitted.
+
+This is an inventory step, not a UEnum/UClass payload decoder. It does not
+interpret UEnum name arrays, UClass member fields, UProperty offsets or native
+tails. Those layouts remain opaque until separately measured and tested.
+Isolated OAgin workflow [#142](https://github.com/Lacee5210/OAgin/actions/runs/51641939999)
+passed host CMake/CTest, the package-catalog inspector build, ARM64 static
+library compilation, ELF verification and the no-game-data checkout gate.
+Private three-package validation #67 is pinned to source
+`3484adc9c0b1ae833d55b3f7bb93a66d08cc181e` and is pending.
