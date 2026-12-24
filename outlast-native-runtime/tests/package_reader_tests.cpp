@@ -1638,6 +1638,81 @@ void test_catalog_resolves_cross_package_class_hierarchies() {
             "local export class inheritance chain was not resolved");
 }
 
+void test_reflection_export_kind_classification() {
+    using outlast::ue3::ClassHierarchyStatus;
+    using outlast::ue3::ExportClassHierarchy;
+    using outlast::ue3::ClassHierarchyEntry;
+    using outlast::ue3::ReflectionObjectKind;
+
+    std::vector<ExportClassHierarchy> hierarchies;
+    const auto add = [&hierarchies](
+        ClassHierarchyStatus status,
+        const std::vector<std::string>& class_names) {
+        ExportClassHierarchy hierarchy;
+        hierarchy.source_export_index =
+            static_cast<std::uint32_t>(hierarchies.size());
+        hierarchy.status = status;
+        for (const auto& class_name : class_names) {
+            hierarchy.classes.push_back(ClassHierarchyEntry{
+                "Core", static_cast<std::uint32_t>(hierarchy.classes.size()), class_name});
+        }
+        hierarchies.push_back(std::move(hierarchy));
+    };
+
+    add(ClassHierarchyStatus::Complete, {"Class", "Struct", "Object"});
+    add(ClassHierarchyStatus::Complete, {"Enum", "Field", "Object"});
+    add(ClassHierarchyStatus::Complete, {"ScriptStruct", "Struct", "Object"});
+    add(ClassHierarchyStatus::Complete, {"Function", "Struct", "Object"});
+    add(ClassHierarchyStatus::Complete, {"Struct", "Object"});
+    add(ClassHierarchyStatus::Complete, {"ByteProperty", "Property", "Field"});
+    add(ClassHierarchyStatus::Complete, {"Object"});
+    add(ClassHierarchyStatus::InheritanceCycle, {"Enum", "Field"});
+    add(ClassHierarchyStatus::Complete, {"eNuM", "Field"});
+
+    const auto kinds = outlast::ue3::classify_export_reflection_kinds(hierarchies);
+    require(kinds.size() == hierarchies.size(),
+            "reflection-kind classifier returned the wrong export count");
+    const std::vector<ReflectionObjectKind> expected{
+        ReflectionObjectKind::Class,
+        ReflectionObjectKind::Enum,
+        ReflectionObjectKind::ScriptStruct,
+        ReflectionObjectKind::Function,
+        ReflectionObjectKind::Struct,
+        ReflectionObjectKind::Property,
+        ReflectionObjectKind::OtherResolved,
+        ReflectionObjectKind::Unresolved,
+        ReflectionObjectKind::Enum
+    };
+    for (std::size_t index = 0u; index < expected.size(); ++index) {
+        require(kinds[index].source_export_index == index &&
+                kinds[index].kind == expected[index],
+                "reflection object kind was not classified from its resolved class chain");
+    }
+
+    auto misaligned = hierarchies;
+    misaligned[0].source_export_index = 1u;
+    bool misalignment_rejected = false;
+    try {
+        (void)outlast::ue3::classify_export_reflection_kinds(misaligned);
+    } catch (const outlast::ue3::PackageError&) {
+        misalignment_rejected = true;
+    }
+    require(misalignment_rejected,
+            "reflection-kind classifier accepted misaligned source export indices");
+
+    std::vector<ExportClassHierarchy> empty_complete(1u);
+    empty_complete.front().source_export_index = 0u;
+    empty_complete.front().status = ClassHierarchyStatus::Complete;
+    bool empty_chain_rejected = false;
+    try {
+        (void)outlast::ue3::classify_export_reflection_kinds(empty_complete);
+    } catch (const outlast::ue3::PackageError&) {
+        empty_chain_rejected = true;
+    }
+    require(empty_chain_rejected,
+            "reflection-kind classifier accepted a complete empty class chain");
+}
+
 void test_package_catalog_rejects_invalid_class_and_super_references() {
     auto invalid_class = make_catalog_package("InvalidClass", 0u, {}, {outlast::ue3::ExportEntry{}});
     invalid_class.exports[0].index = 0u;
@@ -2548,6 +2623,7 @@ int main() {
         test_catalog_resolves_export_archetypes_across_package_owners();
         test_catalog_resolves_archetype_template_chains_and_cycles();
         test_catalog_resolves_cross_package_class_hierarchies();
+        test_reflection_export_kind_classification();
         test_package_catalog_rejects_invalid_class_and_super_references();
         test_object_graph_rejects_invalid_package_index();
         test_rejects_bad_dependency_package_reference();
