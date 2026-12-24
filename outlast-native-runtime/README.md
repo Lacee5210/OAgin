@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private three-package validation #60. Typed ClassProperty decoding and cross-package resolution are implemented with synthetic coverage; the refreshed host/ARM64 build and real-package ClassProperty acceptance are pending. This is not a playable Outlast Engine Core.**
+**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private three-package validation #60. Typed ClassProperty decoding and cross-package resolution passed synthetic tests, isolated host/ARM64 CI #121 and private three-package validation #62. This is not a playable Outlast Engine Core.**
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
@@ -520,3 +520,24 @@ invalid references, width rejection, a distinct graph relation and
 cross-package resolution. The new implementation has not yet completed its
 refreshed Android ARM64 build or the real three-package private acceptance
 gate. It does not yet instantiate UObject or implement a playable game runtime.
+
+
+
+### Private ClassProperty acceptance — validation #62
+
+The ClassProperty-aware parser at public OAgin source commit
+`445bed76f96d08e54947ebf30f0a96961bb0b766` passed isolated workflow
+[#121](https://github.com/Lacee5210/OAgin/actions/runs/51638842287)
+and private three-package validation
+[#62](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51639011056).
+All three owner-supplied UE3 packages were parsed by the native C++ reader.
+The private gate reconciled per-package and top-level ObjectProperty and
+ClassProperty null/non-null counts, import/local targets, cross-package
+physical-owner counts and separate status maps. Archetype-chain aggregates,
+payload-profile, per-package receipts and the checkout privacy gate also
+passed. Only non-sensitive aggregate counts were emitted; private names,
+paths, payloads and Ghidra-derived data stayed on the Reverse runner.
+
+This remains a parser/metadata milestone. UObject instantiation, arbitrary
+class-field deserialization, UnrealScript execution, map loading, rendering
+and gameplay are not yet implemented.
