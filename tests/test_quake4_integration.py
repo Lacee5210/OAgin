@@ -401,5 +401,23 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("libquake4.so", patcher)
         self.assertIn("nativeLibraryDir", self.read("docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md"))
 
+    def test_quake4_native_build_uses_pristine_provenance_cache_and_bounded_patch_worktree(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        verifier = self.read("scripts/verify_quake4_source_provenance.py")
+
+        self.assertIn('git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"', builder)
+        self.assertIn('CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"', builder)
+        self.assertIn('python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"', builder)
+        self.assertIn('SDL_SOURCE="$SOURCE/subprojects/$SDL_DIR"', builder)
+        self.assertIn('--clean-source "$CACHE" --patched-source "$SOURCE" --build-dir "$BUILD_DIR"', builder)
+        self.assertIn('git -C "$CACHE" worktree remove --force "$SOURCE"', builder)
+        self.assertIn("EXPECTED_PATCHED_PATHS = {", verifier)
+        self.assertIn("src/sys/sdl3/sdl3_backend.cpp", verifier)
+        self.assertIn("tools/tests/sdl3_strict_window.py", verifier)
+        self.assertIn("tools/tests/sdl3_multidisplay_windowing.py", verifier)
+        self.assertIn("Android patch worktree changed src/game or src/mpgame source contents", verifier)
+        self.assertIn('"androidPatchedSourceSha256"', builder)
+        self.assertIn('"androidPatchedSourceFiles"', builder)
+
 if __name__ == "__main__":
     unittest.main()
