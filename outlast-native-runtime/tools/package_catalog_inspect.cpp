@@ -187,6 +187,13 @@ void print_class_hierarchy_scan(const ClassHierarchyScan& scan) {
                   << "          \"" << kClassHierarchyStatusNames[status] << "\": "
                   << scan.status_counts[status];
     }
+    std::cout << "\n        },\n"
+              << "        \"reflectionObjectKindCounts\": {";
+    for (std::size_t kind = 0u; kind < scan.reflection_kind_counts.size(); ++kind) {
+        std::cout << (kind == 0u ? "\n" : ",\n")
+                  << "          \"" << kReflectionObjectKindNames[kind] << "\": "
+                  << scan.reflection_kind_counts[kind];
+    }
     std::cout << "\n        }\n      }";
 }
 
@@ -492,14 +499,7 @@ void print_property_reference_scan(const PropertyReferenceScan& scan) {
                   << "          \"" << kStatusNames[status] << "\": "
                   << scan.class_resolution_counts[status];
     }
-    std::cout << "\n        },\n"
-              << "        \"reflectionObjectKindCounts\": {";
-    for (std::size_t kind = 0u; kind < scan.reflection_kind_counts.size(); ++kind) {
-        std::cout << (kind == 0u ? "\n" : ",\n")
-                  << "          \"" << kReflectionObjectKindNames[kind] << "\": "
-                  << scan.reflection_kind_counts[kind];
-    }
-    std::cout << "\n        }\n      }\n";
+    std::cout << "\n        }\n      }";
 }
 
 
