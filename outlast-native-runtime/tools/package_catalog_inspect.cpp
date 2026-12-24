@@ -302,10 +302,17 @@ struct PropertyReferenceScan {
     std::uint64_t object_property_reference_count{};
     std::uint64_t non_null_object_property_edge_count{};
     std::uint64_t null_object_property_reference_count{};
+    std::uint64_t class_property_reference_count{};
+    std::uint64_t non_null_class_property_edge_count{};
+    std::uint64_t null_class_property_reference_count{};
     std::uint64_t import_target_edge_count{};
     std::uint64_t local_export_target_edge_count{};
     std::uint64_t cross_package_import_target_edge_count{};
+    std::uint64_t class_import_target_edge_count{};
+    std::uint64_t class_local_export_target_edge_count{};
+    std::uint64_t cross_package_class_import_target_edge_count{};
     std::array<std::uint64_t, kStatusNames.size()> resolution_counts{};
+    std::array<std::uint64_t, kStatusNames.size()> class_resolution_counts{};
 };
 
 PropertyReferenceScan scan_property_references(
@@ -336,6 +343,9 @@ PropertyReferenceScan scan_property_references(
                 references.non_null_reference_count;
             result.null_object_property_reference_count +=
                 references.null_reference_count;
+            result.class_property_reference_count += references.total_class_reference_count;
+            result.non_null_class_property_edge_count += references.non_null_class_reference_count;
+            result.null_class_property_reference_count += references.null_class_reference_count;
         } catch (const std::bad_alloc&) {
             throw;
         } catch (const std::exception&) {
@@ -349,51 +359,66 @@ PropertyReferenceScan scan_property_references(
             result.serial_export_count ||
         result.non_null_object_property_edge_count +
                 result.null_object_property_reference_count !=
-            result.object_property_reference_count) {
+            result.object_property_reference_count ||
+        result.non_null_class_property_edge_count +
+                result.null_class_property_reference_count !=
+            result.class_property_reference_count) {
         throw outlast::ue3::PackageError(
-            "Property-reference scan counters failed their accounting invariants.");
+            "Object/Class property-reference scan counters failed their accounting invariants.");
     }
 
     const auto resolutions =
         catalog.resolve_tagged_property_references(package.package_id, graph);
-    if (resolutions.size() != result.non_null_object_property_edge_count) {
+    if (resolutions.size() != result.non_null_object_property_edge_count +
+                                  result.non_null_class_property_edge_count) {
         throw outlast::ue3::PackageError(
-            "Resolved ObjectProperty count does not match the non-null graph edge count.");
+            "Resolved tagged-property count does not match the non-null graph edges.");
     }
     for (const auto& resolution : resolutions) {
+        const bool class_reference =
+            resolution.relation == outlast::ue3::PackageObjectRelation::TaggedClassPropertyReference;
+        auto& counts = class_reference
+            ? result.class_resolution_counts
+            : result.resolution_counts;
         const auto index = status_index(resolution.status);
-        if (index >= result.resolution_counts.size()) {
+        if (index >= counts.size()) {
             throw outlast::ue3::PackageError(
                 "Property-reference resolver returned an unknown status.");
         }
-        ++result.resolution_counts[index];
+        ++counts[index];
         if (resolution.target_kind == outlast::ue3::PackageObjectKind::Import) {
-            ++result.import_target_edge_count;
+            if (class_reference) ++result.class_import_target_edge_count;
+            else ++result.import_target_edge_count;
             if (resolution.status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
                 !resolution.root_package_id.empty() &&
                 !resolution.target_package_id.empty() &&
                 resolution.root_package_id != resolution.target_package_id) {
-                ++result.cross_package_import_target_edge_count;
+                if (class_reference) ++result.cross_package_class_import_target_edge_count;
+                else ++result.cross_package_import_target_edge_count;
             }
         } else if (resolution.target_kind == outlast::ue3::PackageObjectKind::Export) {
-            ++result.local_export_target_edge_count;
+            if (class_reference) ++result.class_local_export_target_edge_count;
+            else ++result.local_export_target_edge_count;
         } else {
             throw outlast::ue3::PackageError(
                 "Property-reference resolver returned a null or unknown target kind.");
         }
     }
 
-    std::uint64_t resolved_total = 0u;
-    for (const auto count : result.resolution_counts) {
-        resolved_total += count;
-    }
-    if (resolved_total != resolutions.size() ||
+    std::uint64_t resolved_object_total = 0u;
+    for (const auto count : result.resolution_counts) resolved_object_total += count;
+    std::uint64_t resolved_class_total = 0u;
+    for (const auto count : result.class_resolution_counts) resolved_class_total += count;
+    if (resolved_object_total != result.non_null_object_property_edge_count ||
+        resolved_class_total != result.non_null_class_property_edge_count ||
         result.import_target_edge_count + result.local_export_target_edge_count !=
-            resolutions.size() ||
-        result.cross_package_import_target_edge_count >
-            result.import_target_edge_count) {
+            result.non_null_object_property_edge_count ||
+        result.class_import_target_edge_count + result.class_local_export_target_edge_count !=
+            result.non_null_class_property_edge_count ||
+        result.cross_package_import_target_edge_count > result.import_target_edge_count ||
+        result.cross_package_class_import_target_edge_count > result.class_import_target_edge_count) {
         throw outlast::ue3::PackageError(
-            "Property-reference resolution counters failed their accounting invariants.");
+            "Object/Class property-reference resolution counters failed their accounting invariants.");
     }
     return result;
 }
@@ -401,30 +426,36 @@ PropertyReferenceScan scan_property_references(
 void print_property_reference_scan(const PropertyReferenceScan& scan) {
     std::cout << "      \"propertyReferenceScan\": {\n"
               << "        \"serialExportCount\": " << scan.serial_export_count << ",\n"
-              << "        \"parsedPropertyBlockCount\": "
-              << scan.parsed_property_block_count << ",\n"
-              << "        \"failedPropertyBlockCount\": "
-              << scan.failed_property_block_count << ",\n"
-              << "        \"objectPropertyReferenceCount\": "
-              << scan.object_property_reference_count << ",\n"
-              << "        \"nonNullObjectPropertyEdgeCount\": "
-              << scan.non_null_object_property_edge_count << ",\n"
-              << "        \"nullObjectPropertyReferenceCount\": "
-              << scan.null_object_property_reference_count << ",\n"
-              << "        \"importTargetEdgeCount\": "
-              << scan.import_target_edge_count << ",\n"
-              << "        \"localExportTargetEdgeCount\": "
-              << scan.local_export_target_edge_count << ",\n"
-              << "        \"crossPackageImportTargetEdgeCount\": "
-              << scan.cross_package_import_target_edge_count << ",\n"
+              << "        \"parsedPropertyBlockCount\": " << scan.parsed_property_block_count << ",\n"
+              << "        \"failedPropertyBlockCount\": " << scan.failed_property_block_count << ",\n"
+              << "        \"objectPropertyReferenceCount\": " << scan.object_property_reference_count << ",\n"
+              << "        \"nonNullObjectPropertyEdgeCount\": " << scan.non_null_object_property_edge_count << ",\n"
+              << "        \"nullObjectPropertyReferenceCount\": " << scan.null_object_property_reference_count << ",\n"
+              << "        \"classPropertyReferenceCount\": " << scan.class_property_reference_count << ",\n"
+              << "        \"nonNullClassPropertyEdgeCount\": " << scan.non_null_class_property_edge_count << ",\n"
+              << "        \"nullClassPropertyReferenceCount\": " << scan.null_class_property_reference_count << ",\n"
+              << "        \"importTargetEdgeCount\": " << scan.import_target_edge_count << ",\n"
+              << "        \"localExportTargetEdgeCount\": " << scan.local_export_target_edge_count << ",\n"
+              << "        \"crossPackageImportTargetEdgeCount\": " << scan.cross_package_import_target_edge_count << ",\n"
+              << "        \"classImportTargetEdgeCount\": " << scan.class_import_target_edge_count << ",\n"
+              << "        \"classLocalExportTargetEdgeCount\": " << scan.class_local_export_target_edge_count << ",\n"
+              << "        \"crossPackageClassImportTargetEdgeCount\": " << scan.cross_package_class_import_target_edge_count << ",\n"
               << "        \"resolutionCounts\": {";
     for (std::size_t status = 0u; status < scan.resolution_counts.size(); ++status) {
         std::cout << (status == 0u ? "\n" : ",\n")
                   << "          \"" << kStatusNames[status] << "\": "
                   << scan.resolution_counts[status];
     }
+    std::cout << "\n        },\n"
+              << "        \"classResolutionCounts\": {";
+    for (std::size_t status = 0u; status < scan.class_resolution_counts.size(); ++status) {
+        std::cout << (status == 0u ? "\n" : ",\n")
+                  << "          \"" << kStatusNames[status] << "\": "
+                  << scan.class_resolution_counts[status];
+    }
     std::cout << "\n        }\n      }\n";
 }
+
 
 
 }  // namespace
@@ -477,6 +508,11 @@ int main(int argc, char** argv) {
         std::uint64_t total_non_null_property_edges = 0u;
         std::uint64_t total_null_property_references = 0u;
         std::uint64_t total_cross_package_object_property_owner_edges = 0u;
+        std::array<std::uint64_t, kStatusNames.size()> total_class_property_reference_statuses{};
+        std::uint64_t total_class_property_reference_count = 0u;
+        std::uint64_t total_non_null_class_property_edges = 0u;
+        std::uint64_t total_null_class_property_references = 0u;
+        std::uint64_t total_cross_package_class_property_owner_edges = 0u;
 
         std::cout << "{\n  \"packageCount\": " << catalog.size() << ",\n"
                   << "  \"propertyReferenceScanEnabled\": "
@@ -563,8 +599,18 @@ int main(int argc, char** argv) {
                 total_property_reference_count += scan.object_property_reference_count;
                 total_non_null_property_edges += scan.non_null_object_property_edge_count;
                 total_null_property_references += scan.null_object_property_reference_count;
+                total_class_property_reference_count += scan.class_property_reference_count;
+                total_non_null_class_property_edges += scan.non_null_class_property_edge_count;
+                total_null_class_property_references += scan.null_class_property_reference_count;
                 total_cross_package_object_property_owner_edges +=
                     scan.cross_package_import_target_edge_count;
+                total_cross_package_class_property_owner_edges +=
+                    scan.cross_package_class_import_target_edge_count;
+                for (std::size_t status = 0u;
+                     status < total_class_property_reference_statuses.size(); ++status) {
+                    total_class_property_reference_statuses[status] +=
+                        scan.class_resolution_counts[status];
+                }
                 for (std::size_t status = 0u;
                      status < total_property_reference_statuses.size(); ++status) {
                     total_property_reference_statuses[status] +=
@@ -619,6 +665,22 @@ int main(int argc, char** argv) {
                       << total_non_null_property_edges << ",\n"
                       << "  \"totalNullObjectPropertyReferenceCount\": "
                       << total_null_property_references << ",\n"
+                      << "  \"totalClassPropertyReferenceCount\": "
+                      << total_class_property_reference_count << ",\n"
+                      << "  \"totalNonNullClassPropertyEdgeCount\": "
+                      << total_non_null_class_property_edges << ",\n"
+                      << "  \"totalNullClassPropertyReferenceCount\": "
+                      << total_null_class_property_references << ",\n"
+                      << "  \"totalCrossPackageClassPropertyOwnerEdgeCount\": "
+                      << total_cross_package_class_property_owner_edges << ",\n"
+                      << "  \"totalClassPropertyReferenceResolutionCounts\": {";
+            for (std::size_t status = 0u;
+                 status < total_class_property_reference_statuses.size(); ++status) {
+                std::cout << (status == 0u ? "\n" : ",\n")
+                          << "    \"" << kStatusNames[status] << "\": "
+                          << total_class_property_reference_statuses[status];
+            }
+            std::cout << "\n  },\n"
                       << "  \"totalCrossPackageObjectPropertyOwnerEdgeCount\": "
                       << total_cross_package_object_property_owner_edges << ",\n"
                       << "  \"totalPropertyReferenceResolutionCounts\": {";
