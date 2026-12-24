@@ -711,12 +711,12 @@ commercial game data or other engine was built.
 
 Private Reverse workflow #60
 ([51637698835](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51637698835))
-is queued to validate the aggregate chain counters against the three actual
-owner-supplied packages using that exact source commit. Its gate checks
-per-package/top-level export totals, aggregate status reconciliation, total
-chain entries and maximum depth. Only numeric counts are allowed into the
-public Actions summary; Ghidra projects, executable-derived metadata and
-package/object identities remain private.
+passed against the three actual owner-supplied packages using that exact
+source commit. Its gate checked per-package/top-level export totals,
+aggregate status reconciliation, total chain entries and maximum depth.
+Only numeric counts were allowed into the public Actions summary; Ghidra
+projects, executable-derived metadata and package/object identities remained
+private.
 
 Ghidra baseline #84 remains the correct analysis baseline because neither
 the hash-pinned PE32 input nor the Ghidra analysis scripts changed. This
