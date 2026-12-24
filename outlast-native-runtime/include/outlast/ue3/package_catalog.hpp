@@ -47,6 +47,7 @@ struct ImportResolution {
 
 struct TaggedPropertyReferenceResolution {
     std::uint32_t source_export_index{};
+    PackageObjectRelation relation{PackageObjectRelation::TaggedPropertyReference};
     std::string property_name;
     std::int32_t property_array_index{};
     PackageObjectKind target_kind{PackageObjectKind::Null};
