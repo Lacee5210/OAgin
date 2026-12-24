@@ -374,3 +374,19 @@ available until the engine itself confirms the recovered settings are valid.
 
 This is an isolated Quake 4 ARM64 Core rebuild using the existing pinned
 openQ4 source and NDK r30. No previously successful engine is rebuilt.
+
+
+## Quake 4 build-matrix regression correction — 2026-12-24
+
+The first dedicated Quake 4 CI run (#258) selected the requested
+`quake4` matrix entry correctly and completed checkout, LFS materialization,
+runner/JDK checks and Python environment preparation. It then stopped before
+the native builder because two older repository-wide regression tests still
+allowed only `openjk` or `package` as the current matrix marker. The
+Quake 4 selection was valid; those two assertions were stale.
+
+The matrix tests now accept `quake4` alongside the existing isolated-engine
+and package-only modes. No native compiler or Quake 4 source patch had run in
+the failed attempt. The updated marker again selects only `quake4`; the
+next run must pass all repository regressions before it applies the
+Activity-owned SDL3 patch and begins the isolated Quake 4 build.

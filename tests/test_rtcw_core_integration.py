@@ -548,7 +548,7 @@ class RtcwCorePackageTests(unittest.TestCase):
         attest = (ROOT / "scripts/attest_arm64_native_hashes.py").read_text(encoding="utf-8")
 
         self.assertEqual(51065013897, runs["rtcw"])
-        self.assertIn(selected_engine, ("openjk", "package"))
+        self.assertIn(selected_engine, ("openjk", "quake4", "package"))
         if selected_engine == "openjk":
             self.assertIn("reason=2026-12-23-openjk-menu-touch-input-core-rebuild-only", marker)
         self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)

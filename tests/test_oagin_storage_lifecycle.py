@@ -45,7 +45,7 @@ class OaginStorageLifecycleTests(unittest.TestCase):
                          if line.startswith("engine=")), "")
         # The shared touch-input update uses package-only mode and reuses the
         # already verified Engine Cores; it must not select a native engine build.
-        self.assertIn(selected, ("openjk", "package"))
+        self.assertIn(selected, ("openjk", "quake4", "package"))
         gradle = GRADLE.read_text(encoding="utf-8")
         self.assertIn("versionCode 109", gradle)
         self.assertIn("versionName '0.5.101'", gradle)
