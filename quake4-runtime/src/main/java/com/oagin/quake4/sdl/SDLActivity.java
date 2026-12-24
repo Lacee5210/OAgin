@@ -460,7 +460,15 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         mSurface = createSDLSurface(this);
 
         mLayout = new RelativeLayout(this);
-        mLayout.addView(mSurface);
+        // The parent OaginGameViewport measures mLayout to a centered 16:9 rectangle.
+        // Force the actual Android SurfaceView to consume those exact bounds; do not
+        // rely on RelativeLayout's implicit WRAP_CONTENT defaults for native buffers.
+        RelativeLayout.LayoutParams surfaceLayoutParams = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                RelativeLayout.LayoutParams.MATCH_PARENT);
+        surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_START);
+        surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        mLayout.addView(mSurface, surfaceLayoutParams);
 
         // Get our current screen orientation and pass it down.
         SDLActivity.nativeSetNaturalOrientation(SDLActivity.getNaturalOrientation());

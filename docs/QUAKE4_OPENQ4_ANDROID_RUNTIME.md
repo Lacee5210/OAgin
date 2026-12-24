@@ -263,3 +263,48 @@ fresh `oagin.log` and verify that the Quake 4 drawable is 16:9 (1920x1080
 for the reported 2388x1080 window) and that camera rotation/cinematics no
 longer show the ultrawide FOV. Do not mark the visual fix device-verified
 from CI alone.
+
+
+## 2026-12-24 — Quake 4 native SurfaceView bounds and renderer diagnostics (OAgin 0.5.101)
+
+The new device log still records an SDL orientation request of
+`2388x1080`, but it does not record the actual `SurfaceHolder.surfaceChanged()`
+buffer dimensions, the measured `SDLSurface` view bounds, or the enclosing
+16:9 viewport bounds. The orientation callback's dimensions are not proof of
+the EGL/GLES drawable size, so the previous log was insufficient to confirm
+that the 0.5.100 contain viewport reached the native surface.
+
+A source walk found that the checked-in SDL3 Activity wrapped its
+`RelativeLayout` in `OaginGameViewport`, but inserted the native
+`SDLSurface` using the implicit `mLayout.addView(mSurface)` overload. That
+left the native surface's dimensions dependent on Android
+`RelativeLayout` default layout-parameter generation rather than explicitly
+binding it to the measured 16:9 content rectangle. The previous regression
+checked the outer wrapper and geometry helper, but did not assert exact
+`SDLSurface` child bounds.
+
+The Quake 4-only correction now creates explicit
+`RelativeLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)`, anchors the
+`SDLSurface` to the parent's top/start edges and adds it with those exact
+parameters. A Quake 4-specific clean-source patcher applies the same edit to
+the pinned SDL 3.4.18 Android Activity during an independent Quake 4 build;
+it fails closed if the expected source insertion point is missing or
+duplicated. The shared SDL viewport patcher and other engine builders are
+unchanged.
+
+The isolated `:quake4` process now records the installed app version and a
+`QUAKE4_SURFACE_GEOMETRY` event from `surfaceChanged()`, including the
+native buffer width/height, Android view size, measured size, on-screen
+origin, containing `OaginGameViewport` bounds/origin, full display size and
+buffer aspect ratio. This distinguishes the SDL window/orientation request
+from the actual GLES surface passed to the renderer.
+
+OAgin is advanced to 0.5.101 / versionCode 109. The existing independently
+verified Quake 4 Engine Core and seven native libraries are reused unchanged;
+this is an APK-owned Java/Android Surface layout and diagnostics correction.
+No Quake 4 or unrelated native engine is rebuilt. CI success does not by
+itself prove the target-device GLES drawable; the next device log must show
+a 16:9 `buffer` and matching 16:9 `viewport` before the visual fix is
+marked device-verified. If those measurements are 16:9 and the camera still
+looks distorted, the next investigation must use the captured `openq4.log`
+and GLES renderer diagnostics rather than changing the viewport again.

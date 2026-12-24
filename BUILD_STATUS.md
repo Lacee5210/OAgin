@@ -1167,3 +1167,37 @@ No commercial Quake 4 or DOOM 3 BFG game data is included. Users must supply dat
 - At 1536×695 the 16:9 render Surface is expected to be 1236×695, centered with black side margins. The SurfaceView and its in-window touch layer remain in the same child layout; no crop or non-uniform scaling is applied.
 - This is Java/Android host presentation only. Reuse Quake 4 Core run #49219816681 and all other verified Core artifacts. Do not select or rebuild a native engine.
 - Increment the app to 0.5.100 / versionCode 108. Physical-device verification of gameplay FOV, camera rotation, cinematic framing and touch alignment remains mandatory.
+
+
+## 2026-12-24 — Quake 4 SurfaceView layout is now explicit (0.5.101)
+
+The latest device log still reports an SDL window/orientation request of
+2388x1080, but did not include the actual SurfaceHolder buffer size or the
+parent viewport's measured rectangle. Therefore it could not establish
+whether the previous 16:9 wrapper constrained the native GLES surface.
+
+Source review found that Quake 4's checked-in SDL3 Activity wrapped
+`mLayout` in `OaginGameViewport` but added `mSurface` with the implicit
+`RelativeLayout.addView(View)` overload. The renderer surface therefore
+relied on default child layout-parameter behavior. Earlier tests covered
+only the outer viewport and did not verify that the native SurfaceView had
+exact parent-filling bounds.
+
+Corrected the checked-in host to use explicit
+`RelativeLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)` with top/start
+anchoring. Added a Quake 4-only clean-SDL-source patcher and idempotency/
+fail-closed tests; the independent openQ4 builder applies this patch before
+the shared 16:9 viewport patch. Other engines and the shared viewport patcher
+are not changed.
+
+Added process-local diagnostics for the actual SurfaceHolder buffer size,
+SurfaceView measured/layout size and origin, containing 16:9 viewport size
+and origin, full physical display size, computed buffer aspect, and exact
+installed app version. This is the evidence needed to determine whether the
+remaining issue is still an incorrect surface extent or is inside openQ4's
+GLES renderer.
+
+App version 0.5.101 / versionCode 109 reuses the successful Quake 4 Core;
+no native engine build is selected. Physical-device acceptance remains
+pending until the next `oagin.log` records a 16:9 native buffer and the
+gameplay/cinematic camera is retested.

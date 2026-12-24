@@ -20,10 +20,15 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 
 import android.view.ScaleGestureDetector;
+
+import com.oagin.quake4.Quake4ProcessDiagnostics;
+
+import java.util.Locale;
 
 /**
     SDLSurface. This is what we draw on, so we need to know when it's created
@@ -115,6 +120,22 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.onNativeSurfaceDestroyed();
     }
 
+    private String getOaginViewportGeometry() {
+        ViewParent current = getParent();
+        while (current instanceof View) {
+            View ancestor = (View) current;
+            if ("com.oagin.touchcontrols.OaginGameViewport".equals(ancestor.getClass().getName())) {
+                int[] location = new int[2];
+                ancestor.getLocationOnScreen(location);
+                return "viewport=" + ancestor.getWidth() + "x" + ancestor.getHeight()
+                        + " viewportMeasured=" + ancestor.getMeasuredWidth() + "x" + ancestor.getMeasuredHeight()
+                        + " viewportScreenOrigin=" + location[0] + "," + location[1];
+            }
+            current = ancestor.getParent();
+        }
+        return "viewport=missing";
+    }
+
     // Called when the surface is resized
     @Override
     public void surfaceChanged(SurfaceHolder holder,
@@ -148,6 +169,17 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         Log.v("SDL", "Window size: " + width + "x" + height);
         Log.v("SDL", "Device size: " + nDeviceWidth + "x" + nDeviceHeight);
+        int[] surfaceOrigin = new int[2];
+        getLocationOnScreen(surfaceOrigin);
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY",
+                "buffer=" + width + "x" + height
+                        + " view=" + getWidth() + "x" + getHeight()
+                        + " measured=" + getMeasuredWidth() + "x" + getMeasuredHeight()
+                        + " surfaceScreenOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
+                        + " display=" + nDeviceWidth + "x" + nDeviceHeight
+                        + " bufferAspect=" + String.format(Locale.US, "%.6f",
+                                height > 0 ? (double) width / (double) height : 0.0)
+                        + " " + getOaginViewportGeometry());
         SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());
         SDLActivity.onNativeResize();
 

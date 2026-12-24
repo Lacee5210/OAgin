@@ -18,8 +18,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 108", app)
-        self.assertIn("versionName '0.5.100'", app)
+        self.assertIn("versionCode 109", app)
+        self.assertIn("versionName '0.5.101'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -52,6 +52,32 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertLess(builder.index(patch_call), builder.index(copy_call))
         self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", viewport)
         self.assertIn("DEFAULT_GAME_ASPECT_RATIO = 16.0f / 9.0f", geometry)
+
+    def test_quake4_surface_view_has_explicit_exact_viewport_layout_and_runtime_geometry_log(self):
+        sdl = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLActivity.java")
+        surface = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLSurface.java")
+        diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        patcher = self.read("tools/patch_quake4_sdl_surface_layout.py")
+        exact_layout = """RelativeLayout.LayoutParams surfaceLayoutParams = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                RelativeLayout.LayoutParams.MATCH_PARENT);"""
+        self.assertIn(exact_layout, sdl)
+        self.assertIn("surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_START)", sdl)
+        self.assertIn("surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP)", sdl)
+        self.assertIn("mLayout.addView(mSurface, surfaceLayoutParams)", sdl)
+        self.assertIn("patch_quake4_sdl_surface_layout.py", builder)
+        self.assertLess(builder.index("patch_quake4_sdl_surface_layout.py"),
+                        builder.index("patch_sdl_aspect_viewport.py"))
+        self.assertIn("QUAKE4_SURFACE_GEOMETRY", surface)
+        self.assertIn('"buffer=" + width', surface)
+        self.assertIn("getOaginViewportGeometry()", surface)
+        self.assertIn("viewport=missing", surface)
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        self.assertIn("QUAKE4_APP_VERSION", host)
+        self.assertIn("app.getLongVersionCode()", host)
+        self.assertIn("public final class Quake4ProcessDiagnostics", diagnostics)
+        self.assertIn("public static void info(", diagnostics)
 
     def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
         app = self.read("app/build.gradle")

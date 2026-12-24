@@ -101,6 +101,9 @@ PY
 SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
 [[ -d "$SDL_JAVA" ]] || fail "SDL3 Android Java Activity sources are missing."
 
+# Constrain the actual native SurfaceView, not only its enclosing RelativeLayout.
+python3 "$ROOT/tools/patch_quake4_sdl_surface_layout.py" --activity "$SDL_JAVA/SDLActivity.java"
+
 # Use the same centered 16:9 contain viewport as the other OAgin SDL hosts.
 # This constrains the Android SurfaceView before SDL reads its drawable size,
 # so Quake 4's FOV/projection and in-window touch coordinates share one aspect.

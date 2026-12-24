@@ -22,7 +22,7 @@ import java.util.Locale;
  * :quake4 its own VM and uncaught-exception handler, so the engine host must
  * record its own startup path to the same shared OAgin log (or private fallback).
  */
-final class Quake4ProcessDiagnostics {
+public final class Quake4ProcessDiagnostics {
     private static final Object LOCK = new Object();
     // Match OAginLogger's 5 MiB limit so the isolated process never rotates the shared log early.
     private static final long MAX_LOG_BYTES = 5L * 1024L * 1024L;
@@ -48,7 +48,7 @@ final class Quake4ProcessDiagnostics {
                 + " sdk=" + Build.VERSION.SDK_INT);
     }
 
-    static void info(String event, String details) {
+    public static void info(String event, String details) {
         append("INFO", event, details, null);
     }
 

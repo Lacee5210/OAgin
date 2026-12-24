@@ -2,6 +2,8 @@ package com.oagin.quake4;
 
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.system.ErrnoException;
@@ -208,8 +210,22 @@ public final class Quake4Activity extends SDLActivity {
         }
     }
 
+    private void logOaginApplicationVersion() {
+        try {
+            PackageInfo app = getPackageManager().getPackageInfo(getPackageName(), 0);
+            Quake4ProcessDiagnostics.info("QUAKE4_APP_VERSION",
+                    "package=" + getPackageName()
+                            + " versionName=" + app.versionName
+                            + " versionCode=" + app.getLongVersionCode());
+        } catch (PackageManager.NameNotFoundException failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_APP_VERSION_UNAVAILABLE",
+                    "package=" + getPackageName(), failure);
+        }
+    }
+
     @Override protected void onCreate(Bundle state) {
         Quake4ProcessDiagnostics.initialize(this);
+        logOaginApplicationVersion();
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_BEGIN",
                 "device=" + android.os.Build.MANUFACTURER + "/" + android.os.Build.MODEL
                         + " sdk=" + android.os.Build.VERSION.SDK_INT
