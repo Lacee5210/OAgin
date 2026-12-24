@@ -147,6 +147,13 @@ bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
   --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true \
   --wrap-mode=forcefallback "-Dandroid_deps_root=$WORK/deps" \
   -Dversion_track=stable -Dversion_base_override=0.15.0
+
+# Meson 1.13 emits an empty "-Wl,-rpath," before its static-library group.
+# NDK LLD consumes the following --start-group as the empty RPATH value and
+# later reports a stray --end-group. Quake 4 resolves these DSOs via APK
+# nativeLibraryDir, so remove only that empty token from libquake4.so's link edge.
+python3 "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$BUILD_DIR/build.ninja"
+
 bash tools/build/meson_setup.sh compile -C "$BUILD_DIR" -j "$JOBS"
 # Remove only this engine's own staged install tree before each retry/install.
 rm -rf "$CACHE/.install/android/arm64-v8a"
@@ -226,10 +233,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$CACHE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$CACHE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source, openq4_source, patcher_path, viewport_source, viewport_build_patcher = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path, viewport_source, viewport_build_patcher, empty_rpath_patcher = sys.argv[2:]
 viewport_digest = hashlib.sha256()
 for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
     data = (pathlib.Path(viewport_source) / name).read_bytes()
@@ -261,6 +268,7 @@ manifest = {
     "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
     "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
+    "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
     "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
     "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
     "nativeLibrariesExpected": expected, "nativeLibrariesPackaged": expected, "nativeLibrarySha256": hashes,
@@ -281,6 +289,7 @@ assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v
 assert len(doc["androidWindowPlacementPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
+assert len(doc["androidEmptyRpathPatchSha256"]) == 64
 assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64
 assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
