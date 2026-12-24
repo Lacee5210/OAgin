@@ -1,3 +1,4 @@
+#include "outlast/ue3/enum_reflection.hpp"
 #include "outlast/ue3/package_reader.hpp"
 #include "outlast/ue3/object_graph.hpp"
 
@@ -123,6 +124,16 @@ int main(int argc, char** argv) {
         std::uint64_t tagged_property_class_reference_count = 0u;
         std::uint64_t tagged_property_class_reference_edge_count = 0u;
         std::uint64_t tagged_property_null_class_reference_count = 0u;
+        std::uint64_t uenum_candidate_export_count = 0u;
+        std::uint64_t uenum_property_block_failure_count = 0u;
+        std::uint64_t uenum_native_tail_decoded_count = 0u;
+        std::uint64_t uenum_native_tail_failure_count = 0u;
+        std::uint64_t uenum_enumerator_name_count = 0u;
+        std::uint64_t uenum_maximum_enumerator_count = 0u;
+        std::uint64_t uenum_next_field_null_count = 0u;
+        std::uint64_t uenum_next_field_import_count = 0u;
+        std::uint64_t uenum_next_field_export_count = 0u;
+        Counts uenum_native_tail_failure_messages;
         Counts serial_export_class_counts;
         Counts property_type_counts;
         Counts struct_name_counts;
@@ -145,6 +156,9 @@ int main(int argc, char** argv) {
             ++serial_export_count;
             const auto class_name = class_name_for(item, summary, imports, exports);
             ++serial_export_class_counts[class_name];
+            const bool is_uenum_export = class_name == "Enum";
+            if (is_uenum_export) ++uenum_candidate_export_count;
+            bool uenum_scan_attempted = false;
 
             try {
                 const auto block = reader.read_tagged_properties(item, names);
@@ -212,6 +226,36 @@ int main(int argc, char** argv) {
                     reference_stats.non_null_class_reference_count;
                 tagged_property_null_class_reference_count +=
                     reference_stats.null_class_reference_count;
+
+                if (is_uenum_export) {
+                    uenum_scan_attempted = true;
+                    try {
+                        const auto enum_tail = outlast::ue3::decode_uenum_native_tail(
+                            block.trailing_native_bytes, names, summary);
+                        ++uenum_native_tail_decoded_count;
+                        uenum_enumerator_name_count += enum_tail.enumerators.size();
+                        if (enum_tail.enumerators.size() > uenum_maximum_enumerator_count) {
+                            uenum_maximum_enumerator_count = enum_tail.enumerators.size();
+                        }
+                        const auto next_reference = outlast::ue3::resolve_package_index(
+                            enum_tail.next_field_package_index,
+                            summary.import_count, summary.export_count);
+                        switch (next_reference.kind) {
+                            case outlast::ue3::PackageObjectKind::Null:
+                                ++uenum_next_field_null_count;
+                                break;
+                            case outlast::ue3::PackageObjectKind::Import:
+                                ++uenum_next_field_import_count;
+                                break;
+                            case outlast::ue3::PackageObjectKind::Export:
+                                ++uenum_next_field_export_count;
+                                break;
+                        }
+                    } catch (const std::exception& error) {
+                        ++uenum_native_tail_failure_count;
+                        ++uenum_native_tail_failure_messages[error.what()];
+                    }
+                }
             } catch (const std::bad_alloc&) {
                 // A host memory failure is not an unsupported export. Stop the
                 // scan so the private runner does not continue under memory pressure.
@@ -219,6 +263,9 @@ int main(int argc, char** argv) {
             } catch (const std::exception& error) {
                 // One unsupported/native export must not hide valid streams elsewhere.
                 // Full parser-error details remain only in the private runner report.
+                if (is_uenum_export && !uenum_scan_attempted) {
+                    ++uenum_property_block_failure_count;
+                }
                 ++failed_property_block_count;
                 ++failure_message_counts[error.what()];
                 ++failure_class_message_counts[class_name + " :: " + error.what()];
@@ -249,7 +296,16 @@ int main(int argc, char** argv) {
                 tagged_property_object_reference_count ||
             tagged_property_class_reference_edge_count +
                     tagged_property_null_class_reference_count !=
-                tagged_property_class_reference_count) {
+                tagged_property_class_reference_count ||
+            uenum_candidate_export_count !=
+                uenum_property_block_failure_count +
+                uenum_native_tail_decoded_count +
+                uenum_native_tail_failure_count ||
+            uenum_native_tail_decoded_count !=
+                uenum_next_field_null_count +
+                uenum_next_field_import_count +
+                uenum_next_field_export_count ||
+            uenum_maximum_enumerator_count > uenum_enumerator_name_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
         }
@@ -286,6 +342,17 @@ int main(int argc, char** argv) {
                   << tagged_property_class_reference_edge_count << ",\n"
                   << "  \"taggedPropertyNullClassReferenceCount\": "
                   << tagged_property_null_class_reference_count << ",\n"
+                  << "  \"uEnumNativeTailScan\": {\n"
+                  << "    \"candidateExportCount\": " << uenum_candidate_export_count << ",\n"
+                  << "    \"propertyBlockFailureCount\": " << uenum_property_block_failure_count << ",\n"
+                  << "    \"decodedExportCount\": " << uenum_native_tail_decoded_count << ",\n"
+                  << "    \"decodeFailureCount\": " << uenum_native_tail_failure_count << ",\n"
+                  << "    \"enumeratorNameCount\": " << uenum_enumerator_name_count << ",\n"
+                  << "    \"maximumEnumeratorCount\": " << uenum_maximum_enumerator_count << ",\n"
+                  << "    \"nextFieldNullCount\": " << uenum_next_field_null_count << ",\n"
+                  << "    \"nextFieldImportCount\": " << uenum_next_field_import_count << ",\n"
+                  << "    \"nextFieldExportCount\": " << uenum_next_field_export_count << "\n"
+                  << "  },\n"
                   << "  \"propertySampleLimit\": " << kMaxPropertySamples << ",\n"
                   << "  \"propertySamplesOmitted\": " << (property_count - property_samples.size()) << ",\n"
                   << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"
