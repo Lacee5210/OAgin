@@ -1201,3 +1201,20 @@ App version 0.5.101 / versionCode 109 reuses the successful Quake 4 Core;
 no native engine build is selected. Physical-device acceptance remains
 pending until the next `oagin.log` records a 16:9 native buffer and the
 gameplay/cinematic camera is retested.
+
+
+## 2026-12-24 — 0.5.101 package regression follow-up
+
+The first package-only workflow for commit
+`708bc44b9913f691c215c200f03aa7947b432b36` completed the clean-source
+suite with 581 tests: 579 passed, 2 skipped and 2 failed. Both failures were
+version-only assertions that still expected 0.5.100 / versionCode 108 in
+`test_oagin_terminal_theme.py` and `test_public_oagin_storage.py`. The
+new Quake 4 SurfaceView-layout and patcher regression tests passed in this run.
+No Gradle/Android compilation or APK assembly ran because the workflow is
+fail-fast before artifact restoration.
+
+Updated both stale assertions to 0.5.101 / versionCode 109. This is a
+test-expectation correction only; no engine source, native artifact, shared
+touch viewport or runtime behavior changed. A fresh package-only run must
+pass the complete source suite before continuing to the APK build.
