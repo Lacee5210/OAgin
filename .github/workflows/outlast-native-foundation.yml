@@ -7,11 +7,15 @@ on:
     paths:
       - "outlast-native-runtime/**"
       - "scripts/build_outlast_native_android_arm64.sh"
+      - "scripts/verify_outlast_elf_arch.py"
+      - "tests/test_outlast_elf_arch.py"
       - ".github/workflows/outlast-native-foundation.yml"
   pull_request:
     paths:
       - "outlast-native-runtime/**"
       - "scripts/build_outlast_native_android_arm64.sh"
+      - "scripts/verify_outlast_elf_arch.py"
+      - "tests/test_outlast_elf_arch.py"
       - ".github/workflows/outlast-native-foundation.yml"
   workflow_dispatch:
 
@@ -101,6 +105,13 @@ jobs:
             status="$?"
             test "$status" -eq 2
           fi
+
+      - name: Test the ARM64 ELF header verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/verify_outlast_elf_arch.py tests/test_outlast_elf_arch.py
+          python3 -m unittest discover -s tests -p 'test_outlast_elf_arch.py' -v
 
       - name: Verify the isolated Outlast-native build script syntax
         shell: bash

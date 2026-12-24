@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, real private package validation, bounded tagged-property scanning, and the isolated Android ARM64 static foundation build are verified; exact-size Vector/Rotator StructProperty codecs are being validated against real packages; general UObject/property decoding and runtime implementation remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, real private tagged-property scanning and exact-size Vector/Rotator StructProperty accounting are verified against both supplied packages; the public Android ARM64 archive post-link ELF validation is being corrected; general UObject/property decoding and runtime implementation remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -331,3 +331,36 @@ Core Host API integration and device acceptance remain unfinished. The
 automatic Android build is consolidated into the single Outlast foundation
 workflow; the duplicate ARM64 workflow remains available only through manual
 dispatch. No other engine, APK or distributable Core is built by this change.
+
+
+## 2026-12-24 — real StructProperty acceptance and ARM64 ELF verification
+
+Private Reverse validation [#40](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51563661430)
+completed successfully using public Outlast-native source commit
+`71279e27682a9a412605973885f111c32b71b268`. The owner-supplied input cache
+was revalidated by direct-tree and chunked-file SHA-256 checks before use.
+The host C++ inspector passed CTest 2/2, decoded the actual two Core.upk LZO
+blocks and five AdminBlock_Persistent.upk LZO blocks, validated both measured
+package dialects, and completed package-local graph, cross-package import/
+ObjectProperty, payload framing and StructProperty decoded/opaque accounting
+gates. The workflow completed its privacy checks; detailed reports remain in
+the private runner cache.
+
+The public Outlast-only ARM64 workflow [#90](https://github.com/Lacee5210/OAgin/actions/runs/51563475040)
+passed host CTest, configured NDK 27.3.13750724, compiled all UE3 source objects
+and linked both static archives. It then failed in the shell's textual
+`llvm-readelf | grep AArch64` post-link check for `object_graph.cpp.o`.
+That run did not print the object's ELF header or numeric machine code, so it
+does not establish whether the extracted object was for the wrong target or
+the textual check was inconclusive.
+
+The architecture gate is being replaced with a small Python ELF-header reader
+that explicitly checks ELF64, little-endian encoding, header version/size and
+`e_machine == 183` (AArch64), and reports the actual machine value on failure.
+Dedicated synthetic tests cover accepted AArch64 and rejected x86-64, 32-bit,
+big-endian, invalid/truncated and malformed headers. The next isolated
+Outlast-only CI run is the acceptance gate for this correction.
+
+No other engine, APK, commercial game file or distributable Outlast Core was
+built by this change. The existing Linux Lazy-JIT Outlast Core remains
+unchanged.

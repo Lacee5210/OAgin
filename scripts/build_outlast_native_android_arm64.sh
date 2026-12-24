@@ -62,23 +62,27 @@ mkdir -p "$BUILD_ROOT/verify-objects/ue3" "$BUILD_ROOT/verify-objects/lzo"
   cd "$BUILD_ROOT/verify-objects/ue3"
   "$OAGIN_NDK_BIN/llvm-ar" x "$UE3_ARCHIVE"
   found=0
+  objects=()
   for object in *.o; do
     [[ -s "$object" ]] || continue
-    "$OAGIN_NDK_BIN/llvm-readelf" -h "$object" | grep -q 'AArch64' || fail "Non-AArch64 UE3 object: $object"
+    objects+=("$object")
     found=$((found + 1))
   done
   [[ "$found" -ge 1 ]] || fail "No UE3 runtime object was found."
+  python3 "$ROOT/scripts/verify_outlast_elf_arch.py" "${objects[@]}"
 )
 (
   cd "$BUILD_ROOT/verify-objects/lzo"
   "$OAGIN_NDK_BIN/llvm-ar" x "$LZO_ARCHIVE"
   found=0
+  objects=()
   for object in *.o; do
     [[ -s "$object" ]] || continue
-    "$OAGIN_NDK_BIN/llvm-readelf" -h "$object" | grep -q 'AArch64' || fail "Non-AArch64 LZO object: $object"
+    objects+=("$object")
     found=$((found + 1))
   done
   [[ "$found" -ge 1 ]] || fail "No LZO decoder object was found."
+  python3 "$ROOT/scripts/verify_outlast_elf_arch.py" "${objects[@]}"
 )
 
 echo "PASS: outlast-native UE3 runtime foundation compiled for arm64-v8a."

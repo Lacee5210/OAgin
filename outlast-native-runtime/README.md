@@ -124,11 +124,11 @@ a concrete export. Detailed reports and all game data remain private.
   status. It is not yet a full catalog of all Outlast packages and does not
   claim that all external imports resolve.
 - Tagged-property framing and primitive plus known-struct decoding have
-  synthetic coverage for both dialects. The new Vector/Rotator codecs are
-  exact-name/exact-width only; other compound values remain byte-preserving
-  and opaque. The private real-package scan measures typed versus opaque
-  StructProperty totals without exposing object/property names or values.
-  Detailed class/error histograms remain only in the private runner cache.
+  synthetic coverage for both dialects. The exact-name/exact-width Vector and
+  Rotator codecs passed the real-package StructProperty accounting gate in
+  private Reverse validation #40 (2026-12-24). Other compound values remain
+  byte-preserving and opaque. Detailed class/error histograms remain only in
+  the private runner cache.
 - UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
@@ -163,6 +163,10 @@ Host parser regression tests:
     cmake -S outlast-native-runtime -B build/outlast-native-host -DOUTLAST_BUILD_TESTS=ON
     cmake --build build/outlast-native-host --parallel
     ctest --test-dir build/outlast-native-host --output-on-failure
+
+ARM64 ELF-header verifier regression tests:
+
+    python3 -m unittest discover -s tests -p 'test_outlast_elf_arch.py' -v
 
 The isolated Android ARM64 source build is:
 
@@ -327,3 +331,34 @@ Reverse validation re-runs both actual packages and checks the new aggregate
 StructProperty accounting. This does not implement arbitrary StructProperty
 serialization, UObject reflection/lifecycle, UnrealScript, rendering or gameplay,
 and it does not produce an APK/Core.
+
+
+## 2026-12-24 — real StructProperty acceptance and ARM64 ELF verifier
+
+Private Reverse validation [#40](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51563661430)
+passed against the current Outlast-native source commit
+`71279e27682a9a412605973885f111c32b71b268`. The real Core.upk and
+AdminBlock_Persistent.upk passed the host C++ reader, all seven LZO block
+decodes, package-table/object-graph and cross-package import/ObjectProperty
+checks, serial-payload scan, and the decoded/opaque StructProperty accounting
+invariant. The private Actions summary contains only aggregate codec counts;
+game-derived names, offsets and serialized bytes remain private.
+
+The first public Outlast ARM64 run after the Vector/Rotator change
+([#90](https://github.com/Lacee5210/OAgin/actions/runs/51563475040))
+passed host CTest and compiled/linked both Android static archives, but failed
+in the post-link architecture verifier while checking
+`object_graph.cpp.o`. The previous shell pipeline searched textual
+`llvm-readelf` output for the string `AArch64`; the run did not record the
+object's numeric ELF machine value, so the exact reason for the rejection was
+not established.
+
+The verifier is now changed to parse the ELF header directly and check
+ELF64 class, little-endian data encoding, ELF header version/size, and
+`e_machine == EM_AARCH64 (183)`. On failure it reports the actual machine
+value. Synthetic unit tests cover valid AArch64, x86-64, 32-bit, big-endian,
+invalid magic, truncated headers and invalid header metadata. The next
+Outlast-only CI run must pass these tests and revalidate every extracted
+object in both archives before the ARM64 foundation is marked successful.
+
+This remains an isolated static-library build, not an APK or playable Core.
