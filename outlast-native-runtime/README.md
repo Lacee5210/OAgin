@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status: source foundation in progress. Archetype/template-chain traversal passed isolated host/ARM64 CI #110 and private validation #60. Typed ClassProperty support passed host/ARM64 CI #121 and private validation #62. Named ByteProperty enum values passed host/ARM64 CI #128 and private validation #63. NameProperty FName text resolution passed host/ARM64 CI #136 and private three-package validation #65. This is not a playable Outlast Engine Core.**
+**Status: source foundation in progress. Archetype/template-chain traversal passed host/ARM64 CI #110 and private #60; ClassProperty passed host/ARM64 #121 and private #62; ByteProperty enum values passed host/ARM64 #128 and private #63; NameProperty FName resolution passed host/ARM64 #136 and private #65. Reflection-object census passed host/ARM64 CI #142; private three-package validation #67 is pending. This is not a playable Outlast Engine Core.**
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
@@ -50,6 +50,10 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   exports and registered cross-package imports. It distinguishes complete,
   null, missing, ambiguous, unsupported and cyclic chains without instantiating
   UObject or guessing unresolved imports.
+- A metadata-only reflection-object census classifies resolved export
+  hierarchies as Class, Enum, ScriptStruct, Function, Struct, Property or
+  other-resolved; incomplete class chains remain unresolved. It emits only
+  per-package/top-level numeric counts and does not decode UEnum/UClass payloads.
 - A serialization-aware graph extension that appends separately labelled
   edges for decoded ObjectProperty and ClassProperty references from export
   serial data. It preserves the source export, property name and array index,
