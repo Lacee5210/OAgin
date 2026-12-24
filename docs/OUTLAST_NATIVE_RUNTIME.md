@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, real private tagged-property scanning and exact-size Vector/Rotator StructProperty accounting are verified against both supplied packages; the public Android ARM64 archive post-link ELF validation is being corrected; general UObject/property decoding and runtime implementation remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution and the Android ARM64 static-library build are verified; cross-package imported Outer path resolution is being extended; general UObject field decoding and runtime implementation remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -508,3 +508,56 @@ synthetic fixtures; no commercial Outlast data was added to the repository.
 This milestone expands real package-format compatibility evidence. It does
 not add general UClass field deserialization, instantiate UObject objects,
 execute UnrealScript, load a map, or make the native Engine Core playable.
+
+
+## 2026-12-24 — cross-package imported Outer path resolution
+
+The package catalog previously resolved a source import only by scanning the
+exports physically stored in the namespace-root package. It also rejected an
+export whose own `Outer` was a negative package index into that same
+package's import table. That left a valid UE3 layout unresolved when an
+extension package stores an export nested below an object imported from a
+different package.
+
+The resolver now constructs the full namespace path for an export through
+both forms of outer reference:
+
+- positive package indices follow a local export outer;
+- negative package indices follow the owning package's import outer, using
+  the existing bounded mixed import/export chain parser;
+- zero terminates at the owning package root.
+
+It then searches all registered package snapshots for an exact match of the
+namespace root and complete object path. The result separately records
+`root_package_id` and the physical `target_package_id`/export index. This
+distinction is required for subsequent ClassIndex/SuperIndex and
+ObjectProperty resolution: the import namespace may begin at Core while the
+actual export is stored in an extension package.
+
+The new host fixtures cover an export nested beneath a package-root import,
+multiple package layers of imported outers, duplicate global paths and
+preservation of the actual export owner. A further regression verifies that a
+ClassIndex reaching an imported class continues its SuperIndex chain in the
+physical owner package. Existing missing-root, malformed chain, source-side
+mixed-cycle and local export-outer tests remain in place. Unresolved malformed
+candidates continue to prevent a false unique match.
+
+This is still metadata/catalog work. It does not deserialize UClass fields,
+instantiate UObject objects, execute UnrealScript, load a map or create a
+playable Core. Real private package validation is required after the host and
+ARM64 build pass; the private profile remains aggregate-only and game-derived
+names/paths/offsets/bytes stay on the owner-controlled runner.
+
+### Real-package evidence basis — private validation #52
+
+The latest private Reverse validation [#52](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51580904476)
+passed the native C++ reader against three independently verified UE3 package
+snapshots, including their LZO blocks, table/DependsMap records, package-local
+graphs, cross-package imports and ClassIndex/SuperIndex accounting. Its
+aggregate-only serial-payload profile reported 33 framed property tags across
+the three packages: eight primitive-scalar-family tags and 25 still
+unclassified; the allowlisted StructProperty, ArrayProperty, MapProperty and
+DelegateProperty counts were zero. This evidence supports improving package
+outer-path resolution rather than guessing another compound-property codec.
+All private object/property names, package paths, offsets and serialized bytes
+remain on the owner-controlled Reverse runner.

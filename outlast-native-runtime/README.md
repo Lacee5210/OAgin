@@ -442,3 +442,14 @@ synthetic fixtures; no commercial Outlast data was added to the repository.
 This milestone expands real package-format compatibility evidence. It does
 not add general UClass field deserialization, instantiate UObject objects,
 execute UnrealScript, load a map, or make the native Engine Core playable.
+
+
+## 2026-12-24 — cross-package imported Outer paths
+
+The package catalog now constructs complete object paths through imported
+export outers and searches the registered package set for the physical export
+owner. A resolved import therefore keeps both its namespace root and its
+actual package/export target. Host tests cover a single imported outer,
+multi-package nested outers, duplicate global paths and ClassIndex/SuperIndex
+resolution through the physical owner. See
+`docs/OUTLAST_NATIVE_RUNTIME.md` for the acceptance boundary.

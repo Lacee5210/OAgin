@@ -45,47 +45,6 @@ bool same_path(const std::vector<ObjectPathSegment>& left,
     return true;
 }
 
-// Resolving an imported object requires both sides of the outer chain:
-// imports in the source package and exports in the target package. A target
-// export with a negative outer is nested under a target-package import, so the
-// catalog must keep that path unresolved until a recursive package catalog is
-// available. Likewise, a positive source-import outer belongs to the source
-// package's export namespace. Neither case is equivalent to a missing object.
-ImportResolutionStatus build_export_path(
-    const PackageSnapshot& package,
-    std::uint32_t export_index,
-    std::vector<ObjectPathSegment>& result) {
-    result.clear();
-    std::unordered_set<std::uint32_t> visited;
-    std::uint32_t current = export_index;
-
-    for (std::size_t depth = 0u; depth <= package.exports.size(); ++depth) {
-        if (current >= package.exports.size() || !visited.insert(current).second) {
-            return ImportResolutionStatus::InvalidOuterChain;
-        }
-        const auto& item = package.exports[current];
-        result.push_back(ObjectPathSegment{item.object_name, item.object_name_number});
-
-        if (item.package_index == 0) {
-            std::reverse(result.begin(), result.end());
-            return ImportResolutionStatus::ResolvedExport;
-        }
-        if (item.package_index < 0) {
-            // This export's outer is itself imported from another package.
-            // Keep the unresolved edge explicit rather than calling the object
-            // missing or flattening the path into the current package.
-            return ImportResolutionStatus::UnsupportedOuterReference;
-        }
-
-        const auto outer = static_cast<std::uint64_t>(item.package_index - 1);
-        if (outer >= package.exports.size()) {
-            return ImportResolutionStatus::InvalidOuterChain;
-        }
-        current = static_cast<std::uint32_t>(outer);
-    }
-    return ImportResolutionStatus::InvalidOuterChain;
-}
-
 ImportResolutionStatus build_import_path(
     const PackageSnapshot& source,
     std::uint32_t import_index,
@@ -189,6 +148,65 @@ ImportResolutionStatus build_import_path(
     return ImportResolutionStatus::InvalidOuterChain;
 }
 
+// Builds an export's full package-root namespace path. Export outers may be
+// local exports (positive package indices) or imported objects (negative
+// package indices). For an imported outer, build_import_path preserves the
+// complete root/object path and its bounds/cycle checks.
+ImportResolutionStatus build_export_path(
+    const PackageSnapshot& package,
+    std::uint32_t export_index,
+    std::string& root_package_name,
+    std::vector<ObjectPathSegment>& result) {
+    result.clear();
+    root_package_name.clear();
+    std::unordered_set<std::uint32_t> visited;
+    std::vector<ObjectPathSegment> reversed_local_path;
+    std::uint32_t current = export_index;
+
+    for (std::size_t depth = 0u; depth <= package.exports.size(); ++depth) {
+        if (current >= package.exports.size() || !visited.insert(current).second) {
+            return ImportResolutionStatus::InvalidOuterChain;
+        }
+        const auto& item = package.exports[current];
+        const ObjectPathSegment segment{item.object_name, item.object_name_number};
+
+        if (item.package_index == 0) {
+            root_package_name = package.package_id;
+            reversed_local_path.push_back(segment);
+            result.assign(reversed_local_path.rbegin(), reversed_local_path.rend());
+            return ImportResolutionStatus::ResolvedExport;
+        }
+
+        if (item.package_index < 0) {
+            const auto one_based_import = static_cast<std::uint64_t>(
+                -static_cast<std::int64_t>(item.package_index));
+            if (one_based_import == 0u ||
+                one_based_import > package.imports.size()) {
+                return ImportResolutionStatus::InvalidOuterChain;
+            }
+            const auto import_index =
+                static_cast<std::uint32_t>(one_based_import - 1u);
+            const auto status = build_import_path(
+                package, import_index, root_package_name, result);
+            if (status != ImportResolutionStatus::ResolvedExport) {
+                return status;
+            }
+            result.push_back(segment);
+            result.insert(
+                result.end(), reversed_local_path.rbegin(), reversed_local_path.rend());
+            return ImportResolutionStatus::ResolvedExport;
+        }
+
+        reversed_local_path.push_back(segment);
+        const auto one_based_outer = static_cast<std::uint64_t>(item.package_index);
+        if (one_based_outer == 0u || one_based_outer > package.exports.size()) {
+            return ImportResolutionStatus::InvalidOuterChain;
+        }
+        current = static_cast<std::uint32_t>(one_based_outer - 1u);
+    }
+    return ImportResolutionStatus::InvalidOuterChain;
+}
+
 }  // namespace
 
 PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path) {
@@ -286,16 +304,18 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
             continue;
         }
 
+        resolution.root_package_id = root_package_name;
         resolution.object_path = object_path;
-        const auto* target = find_package(root_package_name);
-        if (target == nullptr) {
+        const auto* root_package = find_package(root_package_name);
+        if (root_package == nullptr) {
             resolution.status = ImportResolutionStatus::MissingPackage;
             resolution.target_package_id = root_package_name;
             resolutions.push_back(std::move(resolution));
             continue;
         }
 
-        resolution.target_package_id = target->package_id;
+        // Preserve the previous package-root fallback for unresolved children.
+        resolution.target_package_id = root_package->package_id;
         if (object_path.empty()) {
             resolution.status = ImportResolutionStatus::PackageRoot;
             resolutions.push_back(std::move(resolution));
@@ -303,48 +323,80 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
         }
 
         std::int32_t match = -1;
+        const PackageSnapshot* match_owner = nullptr;
         bool ambiguous = false;
         bool unsupported_outer = false;
         bool invalid_outer_chain = false;
-        std::vector<ObjectPathSegment> export_path;
-        for (std::uint32_t export_index = 0u;
-             export_index < target->exports.size(); ++export_index) {
-            const auto path_status = build_export_path(
-                *target, export_index, export_path);
-            if (path_status == ImportResolutionStatus::UnsupportedOuterReference) {
-                unsupported_outer = true;
-                continue;
+        const auto& requested_leaf = object_path.back();
+
+        // An imported object's namespace root and its physical export owner
+        // are not necessarily the same package. Scan every registered package
+        // and compare the complete, version-bounded outer path.
+        for (const auto& candidate_package : packages_) {
+            for (std::uint32_t export_index = 0u;
+                 export_index < candidate_package.exports.size(); ++export_index) {
+                const auto& candidate_export = candidate_package.exports[export_index];
+                const ObjectPathSegment candidate_leaf{
+                    candidate_export.object_name, candidate_export.object_name_number};
+                const bool leaf_matches = same_segment(candidate_leaf, requested_leaf);
+                if (!leaf_matches) {
+                    continue;
+                }
+
+                std::string candidate_root;
+                std::vector<ObjectPathSegment> candidate_path;
+                const auto candidate_status = build_export_path(
+                    candidate_package, export_index, candidate_root, candidate_path);
+                if (candidate_status == ImportResolutionStatus::ResolvedExport) {
+                    if (!leaf_matches ||
+                        canonical_name(candidate_root) != canonical_name(root_package_name) ||
+                        !same_path(candidate_path, object_path)) {
+                        continue;
+                    }
+                    if (match_owner != nullptr) {
+                        ambiguous = true;
+                        break;
+                    }
+                    if (export_index > static_cast<std::uint32_t>(
+                            std::numeric_limits<std::int32_t>::max())) {
+                        throw PackageError(
+                            "Resolved export index exceeds the catalog result range.");
+                    }
+                    match_owner = &candidate_package;
+                    match = static_cast<std::int32_t>(export_index);
+                    continue;
+                }
+
+                // A malformed/unresolved export with the same terminal name
+                // could hide a second owner. Do not claim uniqueness when its
+                // root is unknown or it belongs to the requested namespace.
+                const bool root_could_match =
+                    candidate_root.empty() ||
+                    canonical_name(candidate_root) == canonical_name(root_package_name);
+                if (root_could_match &&
+                    candidate_status == ImportResolutionStatus::UnsupportedOuterReference) {
+                    unsupported_outer = true;
+                } else if (root_could_match &&
+                           candidate_status == ImportResolutionStatus::InvalidOuterChain) {
+                    invalid_outer_chain = true;
+                }
             }
-            if (path_status == ImportResolutionStatus::InvalidOuterChain) {
-                invalid_outer_chain = true;
-                continue;
-            }
-            if (!same_path(export_path, object_path)) {
-                continue;
-            }
-            if (match >= 0) {
-                ambiguous = true;
+            if (ambiguous) {
                 break;
             }
-            if (export_index > static_cast<std::uint32_t>(
-                    std::numeric_limits<std::int32_t>::max())) {
-                throw PackageError("Resolved export index exceeds the catalog result range.");
-            }
-            match = static_cast<std::int32_t>(export_index);
         }
 
-        // Do not claim a unique target while another export's path is hidden
-        // behind an imported or malformed outer chain.
         if (ambiguous) {
             resolution.status = ImportResolutionStatus::AmbiguousExport;
-        } else if (unsupported_outer) {
-            resolution.status = ImportResolutionStatus::UnsupportedOuterReference;
         } else if (invalid_outer_chain) {
             resolution.status = ImportResolutionStatus::InvalidOuterChain;
-        } else if (match < 0) {
+        } else if (unsupported_outer) {
+            resolution.status = ImportResolutionStatus::UnsupportedOuterReference;
+        } else if (match_owner == nullptr) {
             resolution.status = ImportResolutionStatus::MissingExport;
         } else {
             resolution.status = ImportResolutionStatus::ResolvedExport;
+            resolution.target_package_id = match_owner->package_id;
             resolution.target_export_index = match;
         }
         resolutions.push_back(std::move(resolution));
@@ -581,6 +633,7 @@ PackageCatalog::resolve_tagged_property_references(
                 throw PackageError("Local ObjectProperty export index exceeds the catalog result range.");
             }
             resolution.status = ImportResolutionStatus::ResolvedExport;
+            resolution.root_package_id = source->package_id;
             resolution.target_package_id = source->package_id;
             resolution.target_export_index =
                 static_cast<std::int32_t>(edge.target.index);
@@ -590,6 +643,7 @@ PackageCatalog::resolve_tagged_property_references(
             }
             const auto& imported = import_resolutions[edge.target.index];
             resolution.status = imported.status;
+            resolution.root_package_id = imported.root_package_id;
             resolution.target_package_id = imported.target_package_id;
             resolution.target_export_index = imported.target_export_index;
         } else {

@@ -1689,38 +1689,266 @@ void test_cross_package_import_resolution_reports_missing_and_unsupported_paths(
             "positive import outer reference was not marked as unsupported");
 }
 
-void test_cross_package_import_resolution_reports_unresolved_export_outers() {
-    outlast::ue3::ExportEntry external_outer;
-    external_outer.index = 0u;
-    external_outer.object_name = "ExternalOuter";
-    external_outer.package_index = 0; // Target package root.
+void test_cross_package_import_resolution_resolves_exports_nested_under_imported_outers() {
+    using outlast::ue3::ImportResolutionStatus;
+
+    outlast::ue3::ExportEntry container;
+    container.index = 0u;
+    container.object_name = "Container";
+    container.package_index = 0;
 
     outlast::ue3::ExportEntry nested_under_import;
-    nested_under_import.index = 1u;
+    nested_under_import.index = 0u;
     nested_under_import.object_name = "NestedObject";
-    nested_under_import.package_index = -1; // Outer comes from an import in Core.
+    nested_under_import.package_index = -2; // Outer is import 1 (Core.Container).
 
-    outlast::ue3::ImportEntry root;
-    root.index = 0u;
-    root.object_name = "Core";
-    root.package_index = 0;
+    outlast::ue3::ImportEntry core_root;
+    core_root.index = 0u;
+    core_root.object_name = "Core";
+    core_root.package_index = 0;
 
-    outlast::ue3::ImportEntry nested;
-    nested.index = 1u;
-    nested.object_name = "NestedObject";
-    nested.package_index = -1;
+    auto core = make_catalog_package("Core", 0u, {}, {container});
+    outlast::ue3::ImportEntry extension_container;
+    extension_container.index = 1u;
+    extension_container.object_name = "Container";
+    extension_container.package_index = -1; // Outer is the imported Core root.
+    auto extension = make_catalog_package(
+        "Extension", 2u, {core_root, extension_container}, {nested_under_import});
 
-    auto core = make_catalog_package(
-        "Core", 1u, {root}, {external_outer, nested_under_import});
-    auto source = make_catalog_package("Game", 2u, {root, nested}, {});
+    outlast::ue3::ImportEntry source_container;
+    source_container.index = 1u;
+    source_container.object_name = "Container";
+    source_container.package_index = -1;
+    outlast::ue3::ImportEntry source_nested;
+    source_nested.index = 2u;
+    source_nested.object_name = "NestedObject";
+    source_nested.package_index = -2;
+    auto source = make_catalog_package(
+        "Game", 3u, {core_root, source_container, source_nested}, {});
+
     outlast::ue3::PackageCatalog catalog;
     catalog.add_package(std::move(core));
+    catalog.add_package(std::move(extension));
     catalog.add_package(std::move(source));
 
+    const auto extension_imports = catalog.resolve_imports("Extension");
+    require(extension_imports.size() == 2u &&
+            extension_imports[1].status == ImportResolutionStatus::ResolvedExport &&
+            extension_imports[1].root_package_id == "Core" &&
+            extension_imports[1].target_package_id == "Core" &&
+            extension_imports[1].target_export_index == 0,
+            "intermediate package did not resolve its imported outer object");
+
     const auto resolutions = catalog.resolve_imports("Game");
-    require(resolutions[1].status ==
-                outlast::ue3::ImportResolutionStatus::UnsupportedOuterReference,
-            "export whose outer is imported from another package was misreported");
+    require(resolutions.size() == 3u &&
+            resolutions[2].status == ImportResolutionStatus::ResolvedExport &&
+            resolutions[2].root_package_id == "Core" &&
+            resolutions[2].target_package_id == "Extension" &&
+            resolutions[2].target_export_index == 0 &&
+            resolutions[2].object_path.size() == 2u &&
+            resolutions[2].object_path[0].name == "Container" &&
+            resolutions[2].object_path[1].name == "NestedObject",
+            "export nested under a cross-package imported outer did not resolve to its owner");
+}
+
+void test_cross_package_import_resolution_follows_multiple_imported_outers() {
+    using outlast::ue3::ImportResolutionStatus;
+
+    outlast::ue3::ExportEntry container;
+    container.index = 0u;
+    container.object_name = "Container";
+    container.package_index = 0;
+    auto core = make_catalog_package("Core", 0u, {}, {container});
+
+    outlast::ue3::ImportEntry middle_root;
+    middle_root.index = 0u;
+    middle_root.object_name = "Core";
+    middle_root.package_index = 0;
+    outlast::ue3::ImportEntry middle_container;
+    middle_container.index = 1u;
+    middle_container.object_name = "Container";
+    middle_container.package_index = -1;
+    outlast::ue3::ExportEntry inner;
+    inner.index = 0u;
+    inner.object_name = "Inner";
+    inner.package_index = -2;
+    auto middle = make_catalog_package(
+        "Middle", 2u, {middle_root, middle_container}, {inner});
+
+    outlast::ue3::ImportEntry leaf_root;
+    leaf_root.index = 0u;
+    leaf_root.object_name = "Core";
+    leaf_root.package_index = 0;
+    outlast::ue3::ImportEntry leaf_container;
+    leaf_container.index = 1u;
+    leaf_container.object_name = "Container";
+    leaf_container.package_index = -1;
+    outlast::ue3::ImportEntry leaf_inner;
+    leaf_inner.index = 2u;
+    leaf_inner.object_name = "Inner";
+    leaf_inner.package_index = -2;
+    outlast::ue3::ExportEntry leaf_base_class;
+    leaf_base_class.index = 0u;
+    leaf_base_class.object_name = "BaseClass";
+    leaf_base_class.package_index = 0;
+    outlast::ue3::ExportEntry leaf_class;
+    leaf_class.index = 1u;
+    leaf_class.object_name = "LeafClass";
+    leaf_class.package_index = -3;
+    leaf_class.super_index = 1; // BaseClass is local export zero.
+    outlast::ue3::ExportEntry leaf_class_child;
+    leaf_class_child.index = 2u;
+    leaf_class_child.object_name = "LeafClassChild";
+    leaf_class_child.package_index = 2; // Local outer is LeafClass export one.
+    auto leaf = make_catalog_package(
+        "Leaf", 3u, {leaf_root, leaf_container, leaf_inner},
+        {leaf_base_class, leaf_class, leaf_class_child});
+
+    outlast::ue3::ImportEntry game_root;
+    game_root.index = 0u;
+    game_root.object_name = "Core";
+    game_root.package_index = 0;
+    outlast::ue3::ImportEntry game_container;
+    game_container.index = 1u;
+    game_container.object_name = "Container";
+    game_container.package_index = -1;
+    outlast::ue3::ImportEntry game_inner;
+    game_inner.index = 2u;
+    game_inner.object_name = "Inner";
+    game_inner.package_index = -2;
+    outlast::ue3::ImportEntry game_leaf;
+    game_leaf.index = 3u;
+    game_leaf.object_name = "LeafClass";
+    game_leaf.package_index = -3;
+    outlast::ue3::ImportEntry game_leaf_child;
+    game_leaf_child.index = 4u;
+    game_leaf_child.object_name = "LeafClassChild";
+    game_leaf_child.package_index = -4;
+    outlast::ue3::ExportEntry player_character;
+    player_character.index = 0u;
+    player_character.object_name = "PlayerCharacter";
+    player_character.class_index = -4; // Imported LeafClass, physically owned by Leaf.
+    auto game = make_catalog_package(
+        "Game", 5u,
+        {game_root, game_container, game_inner, game_leaf, game_leaf_child},
+        {player_character});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(middle));
+    catalog.add_package(std::move(leaf));
+    catalog.add_package(std::move(game));
+
+    const auto middle_imports = catalog.resolve_imports("Middle");
+    const auto leaf_imports = catalog.resolve_imports("Leaf");
+    const auto game_imports = catalog.resolve_imports("Game");
+    require(middle_imports[1].status == ImportResolutionStatus::ResolvedExport &&
+            middle_imports[1].target_package_id == "Core",
+            "first imported outer did not resolve to Core");
+    require(leaf_imports[2].status == ImportResolutionStatus::ResolvedExport &&
+            leaf_imports[2].root_package_id == "Core" &&
+            leaf_imports[2].target_package_id == "Middle" &&
+            leaf_imports[2].target_export_index == 0,
+            "second imported outer did not resolve to the intermediate owner");
+    require(game_imports[3].status == ImportResolutionStatus::ResolvedExport &&
+            game_imports[3].root_package_id == "Core" &&
+            game_imports[3].target_package_id == "Leaf" &&
+            game_imports[3].target_export_index == 1 &&
+            game_imports[3].object_path.size() == 3u &&
+            game_imports[3].object_path[0].name == "Container" &&
+            game_imports[3].object_path[1].name == "Inner" &&
+            game_imports[3].object_path[2].name == "LeafClass",
+            "multi-package imported outer chain did not resolve to final owner");
+    require(game_imports[4].status == ImportResolutionStatus::ResolvedExport &&
+            game_imports[4].root_package_id == "Core" &&
+            game_imports[4].target_package_id == "Leaf" &&
+            game_imports[4].target_export_index == 2 &&
+            game_imports[4].object_path.size() == 4u &&
+            game_imports[4].object_path[2].name == "LeafClass" &&
+            game_imports[4].object_path[3].name == "LeafClassChild",
+            "local export descendant above an imported Outer was lost from its path");
+
+    outlast::ue3::PackageObjectGraph property_graph;
+    property_graph.import_node_count = 5u;
+    property_graph.export_node_count = 1u;
+    property_graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedPropertyReference,
+        {outlast::ue3::PackageObjectKind::Import, 3u},
+        "ClassReference",
+        0
+    });
+    const auto property_resolution =
+        catalog.resolve_tagged_property_references("Game", property_graph);
+    require(property_resolution.size() == 1u &&
+            property_resolution[0].root_package_id == "Core" &&
+            property_resolution[0].target_package_id == "Leaf" &&
+            property_resolution[0].target_export_index == 1,
+            "ObjectProperty resolution lost the namespace root or physical owner");
+
+    const auto hierarchy = catalog.resolve_export_class_hierarchies("Game");
+    require(hierarchy.size() == 1u &&
+            hierarchy[0].status == outlast::ue3::ClassHierarchyStatus::Complete &&
+            hierarchy[0].classes.size() == 2u &&
+            hierarchy[0].classes[0].package_id == "Leaf" &&
+            hierarchy[0].classes[0].object_name == "LeafClass" &&
+            hierarchy[0].classes[1].package_id == "Leaf" &&
+            hierarchy[0].classes[1].object_name == "BaseClass",
+            "ClassIndex/SuperIndex did not follow the physical owner package");
+}
+
+void test_cross_package_import_resolution_reports_ambiguous_global_owners() {
+    using outlast::ue3::ImportResolutionStatus;
+
+    outlast::ue3::ExportEntry container;
+    container.index = 0u;
+    container.object_name = "Container";
+    container.package_index = 0;
+    auto core = make_catalog_package("Core", 0u, {}, {container});
+
+    outlast::ue3::ImportEntry extension_root;
+    extension_root.index = 0u;
+    extension_root.object_name = "Core";
+    extension_root.package_index = 0;
+    outlast::ue3::ImportEntry extension_container;
+    extension_container.index = 1u;
+    extension_container.object_name = "Container";
+    extension_container.package_index = -1;
+    outlast::ue3::ExportEntry nested;
+    nested.index = 0u;
+    nested.object_name = "Nested";
+    nested.package_index = -2;
+    auto extension_a = make_catalog_package(
+        "ExtensionA", 2u, {extension_root, extension_container}, {nested});
+    auto extension_b = make_catalog_package(
+        "ExtensionB", 2u, {extension_root, extension_container}, {nested});
+
+    outlast::ue3::ImportEntry game_root;
+    game_root.index = 0u;
+    game_root.object_name = "Core";
+    game_root.package_index = 0;
+    outlast::ue3::ImportEntry game_container;
+    game_container.index = 1u;
+    game_container.object_name = "Container";
+    game_container.package_index = -1;
+    outlast::ue3::ImportEntry game_nested;
+    game_nested.index = 2u;
+    game_nested.object_name = "Nested";
+    game_nested.package_index = -2;
+    auto game = make_catalog_package(
+        "Game", 3u, {game_root, game_container, game_nested}, {});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(extension_a));
+    catalog.add_package(std::move(extension_b));
+    catalog.add_package(std::move(game));
+
+    const auto resolutions = catalog.resolve_imports("Game");
+    require(resolutions[2].status == ImportResolutionStatus::AmbiguousExport &&
+            resolutions[2].root_package_id == "Core" &&
+            resolutions[2].target_export_index == -1,
+            "duplicate global export paths were not reported as ambiguous");
 }
 
 void test_cross_package_import_resolution_reports_invalid_target_export_chains() {
@@ -1741,7 +1969,7 @@ void test_cross_package_import_resolution_reports_invalid_target_export_chains()
 
     outlast::ue3::ImportEntry missing;
     missing.index = 1u;
-    missing.object_name = "Missing";
+    missing.object_name = "CycleA";
     missing.package_index = -1;
 
     auto core = make_catalog_package("Core", 0u, {}, {cyclic_a, cyclic_b});
@@ -1907,7 +2135,9 @@ int main() {
         test_package_catalog_rejects_invalid_export_outer_reference();
         test_cross_package_import_resolution_reports_ambiguous_exports();
         test_cross_package_import_resolution_reports_missing_and_unsupported_paths();
-        test_cross_package_import_resolution_reports_unresolved_export_outers();
+        test_cross_package_import_resolution_resolves_exports_nested_under_imported_outers();
+        test_cross_package_import_resolution_follows_multiple_imported_outers();
+        test_cross_package_import_resolution_reports_ambiguous_global_owners();
         test_cross_package_import_resolution_reports_invalid_target_export_chains();
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();

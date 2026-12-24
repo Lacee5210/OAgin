@@ -37,6 +37,9 @@ enum class ImportResolutionStatus : std::uint8_t {
 struct ImportResolution {
     std::uint32_t import_index{};
     ImportResolutionStatus status{ImportResolutionStatus::InvalidOuterChain};
+    // Namespace root named by the source import path. The resolved export may
+    // be physically owned by another package whose export Outer is an import.
+    std::string root_package_id;
     std::string target_package_id;
     std::int32_t target_export_index{-1};
     std::vector<ObjectPathSegment> object_path;
@@ -48,6 +51,7 @@ struct TaggedPropertyReferenceResolution {
     std::int32_t property_array_index{};
     PackageObjectKind target_kind{PackageObjectKind::Null};
     ImportResolutionStatus status{ImportResolutionStatus::InvalidOuterChain};
+    std::string root_package_id;
     std::string target_package_id;
     std::int32_t target_export_index{-1};
 };
