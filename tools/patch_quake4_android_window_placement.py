@@ -345,6 +345,31 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
 
 
 def transform_multidisplay_test(source: str) -> str:
+    # The Android patch intentionally routes startup visibility through the
+    # Activity-aware compatibility helper. Keep the upstream ordering check,
+    # but make it assert the platform-neutral call that remains in the patched
+    # screen-parameter path rather than the unsupported direct SDL_ShowWindow.
+    legacy_visibility_assertion = (
+        'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
+        '"SDL_ShowWindow(s_sdlWindow)", '
+        '"fullscreen startup shows window only after mode transition")'
+    )
+    compatible_visibility_assertion = (
+        'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
+        '"SDL3_SetWindowVisibilityCompat(true)", '
+        '"fullscreen startup routes visibility through platform compatibility after mode transition")'
+    )
+    if compatible_visibility_assertion in source:
+        if legacy_visibility_assertion in source:
+            raise SystemExit("Patched SDL3 test contains both legacy and Activity-aware visibility assertions.")
+    else:
+        source = replace_once(
+            source,
+            legacy_visibility_assertion,
+            compatible_visibility_assertion,
+            "align fullscreen visibility ordering assertion with Android compatibility helper",
+        )
+
     if "Android Activity-owned SDL window detection" in source:
         return source
     anchor = '    require(position_compat, "SDL3_IsNativeWaylandVideoDriver()", "Wayland-aware window placement")\n'
