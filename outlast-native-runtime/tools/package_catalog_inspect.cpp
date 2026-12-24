@@ -32,6 +32,11 @@ constexpr std::array<const char*, 7> kArchetypeStatusNames{
     "ambiguousExport"
 };
 
+constexpr std::array<const char*, 8> kArchetypeChainStatusNames{
+    "complete", "nullReference", "missingPackage", "missingExport",
+    "invalidReference", "unsupportedOuterReference", "ambiguousExport", "cycle"
+};
+
 constexpr std::array<const char*, 8> kClassHierarchyStatusNames{
     "complete",
     "nullClassReference",
@@ -49,6 +54,10 @@ std::size_t class_hierarchy_status_index(
 }
 
 std::size_t archetype_status_index(outlast::ue3::ExportArchetypeStatus status) {
+    return static_cast<std::size_t>(status);
+}
+
+std::size_t archetype_chain_status_index(outlast::ue3::ArchetypeChainStatus status) {
     return static_cast<std::size_t>(status);
 }
 
@@ -208,6 +217,79 @@ void print_archetype_scan(const ArchetypeScan& scan) {
     for (std::size_t status = 0u; status < scan.status_counts.size(); ++status) {
         std::cout << (status == 0u ? "\n" : ",\n")
                   << "          \"" << kArchetypeStatusNames[status] << "\": "
+                  << scan.status_counts[status];
+    }
+    std::cout << "\n        }\n      }";
+}
+
+struct ArchetypeChainScan {
+    std::uint64_t export_count{};
+    std::uint64_t chain_entry_count{};
+    std::uint64_t maximum_chain_depth{};
+    std::array<std::uint64_t, kArchetypeChainStatusNames.size()> status_counts{};
+};
+
+ArchetypeChainScan scan_export_archetype_chains(
+    const outlast::ue3::PackageSnapshot& package,
+    const outlast::ue3::PackageCatalog& catalog) {
+    const auto chains = catalog.resolve_export_archetype_chains(package.package_id);
+    if (chains.size() != package.exports.size()) {
+        throw outlast::ue3::PackageError(
+            "Archetype chain count does not match the package export count.");
+    }
+    ArchetypeChainScan result;
+    result.export_count = chains.size();
+    for (std::size_t index = 0u; index < chains.size(); ++index) {
+        const auto& chain = chains[index];
+        if (chain.source_export_index != index) {
+            throw outlast::ue3::PackageError(
+                "Archetype chains are not aligned with export indices.");
+        }
+        const auto status = archetype_chain_status_index(chain.status);
+        if (status >= result.status_counts.size()) {
+            throw outlast::ue3::PackageError(
+                "Archetype chain resolver returned an unknown status.");
+        }
+        if (chain.status == outlast::ue3::ArchetypeChainStatus::Complete &&
+            chain.chain.empty()) {
+            throw outlast::ue3::PackageError(
+                "A complete Archetype chain contains no template export.");
+        }
+        if (chain.status == outlast::ue3::ArchetypeChainStatus::NullReference &&
+            !chain.chain.empty()) {
+            throw outlast::ue3::PackageError(
+                "A null source Archetype unexpectedly contains chain entries.");
+        }
+        if (chain.status == outlast::ue3::ArchetypeChainStatus::Cycle &&
+            chain.chain.empty()) {
+            throw outlast::ue3::PackageError(
+                "An Archetype cycle contains no traversed export.");
+        }
+        ++result.status_counts[status];
+        const auto depth = static_cast<std::uint64_t>(chain.chain.size());
+        result.chain_entry_count += depth;
+        if (depth > result.maximum_chain_depth) {
+            result.maximum_chain_depth = depth;
+        }
+    }
+    std::uint64_t accounted = 0u;
+    for (const auto count : result.status_counts) accounted += count;
+    if (accounted != result.export_count) {
+        throw outlast::ue3::PackageError(
+            "Archetype chain status counters failed their accounting invariant.");
+    }
+    return result;
+}
+
+void print_archetype_chain_scan(const ArchetypeChainScan& scan) {
+    std::cout << "      \"archetypeChainScan\": {\n"
+              << "        \"exportCount\": " << scan.export_count << ",\n"
+              << "        \"chainEntryCount\": " << scan.chain_entry_count << ",\n"
+              << "        \"maximumChainDepth\": " << scan.maximum_chain_depth << ",\n"
+              << "        \"statusCounts\": {";
+    for (std::size_t status = 0u; status < scan.status_counts.size(); ++status) {
+        std::cout << (status == 0u ? "\n" : ",\n")
+                  << "          \"" << kArchetypeChainStatusNames[status] << "\": "
                   << scan.status_counts[status];
     }
     std::cout << "\n        }\n      }";
@@ -385,6 +467,11 @@ int main(int argc, char** argv) {
             total_archetype_statuses{};
         std::uint64_t total_archetype_exports = 0u;
         std::uint64_t total_cross_package_archetype_owners = 0u;
+        std::array<std::uint64_t, kArchetypeChainStatusNames.size()>
+            total_archetype_chain_statuses{};
+        std::uint64_t total_archetype_chain_exports = 0u;
+        std::uint64_t total_archetype_chain_entries = 0u;
+        std::uint64_t maximum_archetype_chain_depth = 0u;
         std::array<std::uint64_t, kStatusNames.size()> total_property_reference_statuses{};
         std::uint64_t total_property_reference_count = 0u;
         std::uint64_t total_non_null_property_edges = 0u;
@@ -435,6 +522,22 @@ int main(int argc, char** argv) {
                  status < total_archetype_statuses.size(); ++status) {
                 total_archetype_statuses[status] += archetypes.status_counts[status];
             }
+            const auto archetype_chains =
+                scan_export_archetype_chains(*package, catalog);
+            if (archetype_chains.export_count != archetypes.export_count) {
+                throw outlast::ue3::PackageError(
+                    "Archetype chain scan does not cover the direct Archetype scan exports.");
+            }
+            total_archetype_chain_exports += archetype_chains.export_count;
+            total_archetype_chain_entries += archetype_chains.chain_entry_count;
+            if (archetype_chains.maximum_chain_depth > maximum_archetype_chain_depth) {
+                maximum_archetype_chain_depth = archetype_chains.maximum_chain_depth;
+            }
+            for (std::size_t status = 0u;
+                 status < total_archetype_chain_statuses.size(); ++status) {
+                total_archetype_chain_statuses[status] +=
+                    archetype_chains.status_counts[status];
+            }
 
             std::cout << "    {\n"
                       << "      \"packageId\": \"" << json_escape(package->package_id) << "\",\n"
@@ -452,6 +555,8 @@ int main(int argc, char** argv) {
             print_class_hierarchy_scan(class_hierarchy);
             std::cout << ",\n";
             print_archetype_scan(archetypes);
+            std::cout << ",\n";
+            print_archetype_chain_scan(archetype_chains);
             if (enable_property_reference_scan) {
                 const auto scan = scan_property_references(
                     package_paths[package_index], *package, catalog);
@@ -523,7 +628,21 @@ int main(int argc, char** argv) {
                           << "    \"" << kStatusNames[status] << "\": "
                           << total_property_reference_statuses[status];
             }
-            std::cout << "\n  }";
+            std::cout << "\n  },\n"
+                  << "  \"totalArchetypeChainExportCount\": "
+                  << total_archetype_chain_exports << ",\n"
+                  << "  \"totalArchetypeChainEntryCount\": "
+                  << total_archetype_chain_entries << ",\n"
+                  << "  \"maximumArchetypeChainDepth\": "
+                  << maximum_archetype_chain_depth << ",\n"
+                  << "  \"totalArchetypeChainStatusCounts\": {";
+        for (std::size_t status = 0u;
+             status < total_archetype_chain_statuses.size(); ++status) {
+            std::cout << (status == 0u ? "\n" : ",\n")
+                      << "    \"" << kArchetypeChainStatusNames[status] << "\": "
+                      << total_archetype_chain_statuses[status];
+        }
+        std::cout << "\n  }";
         }
         std::cout << "\n}\n";
         return 0;
