@@ -436,6 +436,10 @@ public class OutlastActivity extends SDLActivity {
         final float dz = 0.25f;
         return Math.abs(ev.getAxisValue(MotionEvent.AXIS_X)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_Y)) > dz
+                // Standard Android right-stick axes are RX/RY. Z/RZ remain
+                // supported for controllers that expose the older mapping.
+                || Math.abs(ev.getAxisValue(MotionEvent.AXIS_RX)) > dz
+                || Math.abs(ev.getAxisValue(MotionEvent.AXIS_RY)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_Z)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_RZ)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER)) > dz
@@ -444,6 +448,12 @@ public class OutlastActivity extends SDLActivity {
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_GAS)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_HAT_X)) > dz
                 || Math.abs(ev.getAxisValue(MotionEvent.AXIS_HAT_Y)) > dz;
+    }
+
+    private static boolean isControllerMotionEvent(MotionEvent ev) {
+        final int source = ev.getSource();
+        return (source & InputDevice.SOURCE_CLASS_JOYSTICK) == InputDevice.SOURCE_CLASS_JOYSTICK
+                || (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -455,7 +465,7 @@ public class OutlastActivity extends SDLActivity {
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if (touchOverlayVisible
-                && (event.getSource() & InputDevice.SOURCE_JOYSTICK) != 0
+                && isControllerMotionEvent(event)
                 && event.getAction() == MotionEvent.ACTION_MOVE
                 && hasActiveJoystickAxis(event)) {
             setTouchOverlayVisible(false);
