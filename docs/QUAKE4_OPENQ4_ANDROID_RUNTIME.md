@@ -390,3 +390,20 @@ and package-only modes. No native compiler or Quake 4 source patch had run in
 the failed attempt. The updated marker again selects only `quake4`; the
 next run must pass all repository regressions before it applies the
 Activity-owned SDL3 patch and begins the isolated Quake 4 build.
+
+
+### Quake 4 Android window patcher anchor correction — 2026-12-24
+
+The first Quake 4 native build attempt on the pinned openQ4 commit
+`0fc858e6e7ea771859c122249a255a402f9c6363` applied the earlier Android
+compatibility edits to an isolated working copy, then stopped at the
+saved-window-placement guard because the patcher matched the entire
+whitespace-sensitive line block. The upstream condition was present, but
+the exact block anchor was unnecessarily strict.
+
+The patcher now matches only the semantic condition
+`request->restorePlacement && !SDL3_UseAbsoluteWindowPlacement()` and inserts
+the Android Activity capability guard without depending on indentation.
+Its idempotency validation also requires the corrected guard to be present.
+All other patch anchors remain fail-closed. No native compiler was run in the
+failed attempt, and no Core/Release was published.

@@ -37,6 +37,7 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowSizeCompat(int width, int height)",
             "SDL3_SetWindowAspectRatioCompat(float minAspect, float maxAspect)",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
+            "request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement()",
             "androidActivityWindow ? before.logicalWidth",
             "!androidActivityWindow && !SDL_SetWindowPosition",
         )
@@ -188,12 +189,12 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
 \tif (parms.width < 320 || parms.width > 16384 || parms.height < 240 || parms.height > 16384 ||""",
         "identify Android Activity during strict screen recovery",
     )
+    # Match the semantic condition without depending on the upstream file's
+    # indentation style; preserve the original diagnostic and body verbatim.
     source = replace_once(
         source,
-        """\tif (request->restorePlacement && !SDL3_UseAbsoluteWindowPlacement())
-\t\treturn SDL3_StrictWindowFailure("Absolute restore placement is unavailable on this window system",error,errorSize,true);""",
-        """\tif (request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement())
-\t\treturn SDL3_StrictWindowFailure("Absolute restore placement is unavailable on this window system",error,errorSize,true);""",
+        "if (request->restorePlacement && !SDL3_UseAbsoluteWindowPlacement())",
+        "if (request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement())",
         "let Android ignore saved desktop restore coordinates",
     )
     source = replace_once(
