@@ -457,3 +457,33 @@ successfully; the failure was limited to those test declarations.
 Both fixtures now use the fully qualified type. The next Outlast-only run must
 pass the complete host CTest suite and the isolated Android ARM64 static
 archive/object-header checks before the class-hierarchy change is accepted.
+
+
+## 2026-12-24 — class hierarchy resolver build #95 and real-package evidence
+
+The metadata-only ClassIndex/SuperIndex resolver passed the isolated
+Outlast-native workflow [#95](https://github.com/Lacee5210/OAgin/actions/runs/51569218834):
+
+- Host CTest passed 2/2, including the new cross-package class-chain,
+  local inheritance, null class, missing package, cycle and invalid-index
+  regression cases.
+- The package catalog and diagnostic inspector compiled successfully.
+- The Android `arm64-v8a` UE3 and LZO static archives compiled and linked.
+- All extracted objects passed ELF64 little-endian AArch64
+  (`e_machine=183`) verification.
+- No APK, distributable Engine Core or unrelated engine was built.
+
+Private payload census #42 found 25 framed property tags across the two
+measured package reports: eight in the known primitive-scalar family and
+seventeen still unclassified. The measured StructProperty, ArrayProperty,
+MapProperty and DelegateProperty family totals were all zero. The bounded
+scanner rejected most export serial streams; these counts do not claim that
+every export payload was decoded. No extra compound-property codec is
+justified by this evidence, so unclassified tags remain opaque.
+
+The next private validation must run the same class-hierarchy resolver over
+both real package snapshots and verify one explicit ClassIndex/SuperIndex
+status per export. Until that acceptance receipt passes, real package
+inheritance coverage is not considered verified. The API remains
+metadata-only and does not instantiate UObject objects or deserialize UClass
+field layouts.
