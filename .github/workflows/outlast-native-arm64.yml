@@ -1,13 +1,10 @@
 name: Outlast-native — isolated ARM64 foundation
 
 on:
-  push:
-    branches: [feature/outlast-native-ue3-foundation]
-    paths:
-      - ".github/workflows/outlast-native-arm64.yml"
-      - "outlast-native-runtime/**"
-      - "scripts/build_outlast_native_android_arm64.sh"
-      - "scripts/android_ndk_host.sh"
+  # Manual fallback only. Automatic commits use outlast-native-foundation.yml,
+  # which already runs host regression tests and the Android ARM64 build in
+  # one sequential Outlast-only job. Keeping this duplicate workflow manual
+  # prevents every source change from compiling the same motor twice.
   workflow_dispatch:
 
 permissions:

@@ -74,6 +74,15 @@ std::uint64_t u64_at(const std::vector<std::uint8_t>& bytes, std::size_t offset)
     return value;
 }
 
+float f32_at(const std::vector<std::uint8_t>& bytes, std::size_t offset) {
+    const auto bits = u32_at(bytes, offset);
+    float value{};
+    static_assert(sizeof(value) == sizeof(bits), "UE3 binary32 requires a 32-bit float.");
+    static_assert(std::numeric_limits<float>::is_iec559, "UE3 binary32 requires IEEE-754.");
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
 void read_exact(std::ifstream& stream, std::uint64_t offset,
                 std::uint8_t* destination, std::size_t size,
                 const char* label) {
@@ -1046,23 +1055,27 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
 
         property.value_bytes = cursor.take(
             static_cast<std::size_t>(data_size), "Property.Value");
-        // Decode only stable primitive UE3 encodings. Structs, arrays, delegates
-        // and class-specific values remain opaque until their exact layout is
-        // verified against real Outlast payloads.
+        // Decode only stable UE3 encodings whose complete field layout and
+        // exact byte width are known. Unknown/compound values remain opaque.
         const auto& value = property.value_bytes;
-        if (property_type_text == "BoolProperty") {
+        if (property_type_text == "StructProperty" &&
+            property.struct_name == "Vector" && value.size() == 12u) {
+            // UE3 FVector is three IEEE-754 binary32 components (X, Y, Z).
+            property.decoded_value = PropertyVector3{
+                f32_at(value, 0u), f32_at(value, 4u), f32_at(value, 8u)};
+        } else if (property_type_text == "StructProperty" &&
+                   property.struct_name == "Rotator" && value.size() == 12u) {
+            // UE3 FRotator is three signed 32-bit angle units (Pitch, Yaw, Roll).
+            property.decoded_value = PropertyRotator{
+                i32_at(value, 0u), i32_at(value, 4u), i32_at(value, 8u)};
+        } else if (property_type_text == "BoolProperty") {
             property.decoded_value = property.bool_value != 0u;
         } else if (property_type_text == "IntProperty") {
             if (value.size() != 4u) throw PackageError("UE3 IntProperty does not have a four-byte value.");
             property.decoded_value = i32_at(value, 0u);
         } else if (property_type_text == "FloatProperty") {
             if (value.size() != 4u) throw PackageError("UE3 FloatProperty does not have a four-byte value.");
-            const auto bits = u32_at(value, 0u);
-            float decoded{};
-            static_assert(sizeof(decoded) == sizeof(bits), "UE3 FloatProperty requires binary32 storage.");
-            static_assert(std::numeric_limits<float>::is_iec559, "UE3 FloatProperty requires IEEE-754 binary32.");
-            std::memcpy(&decoded, &bits, sizeof(decoded));
-            property.decoded_value = decoded;
+            property.decoded_value = f32_at(value, 0u);
         } else if (property_type_text == "Int64Property") {
             if (value.size() != 8u) throw PackageError("UE3 Int64Property does not have an eight-byte value.");
             const auto bits = u64_at(value, 0u);

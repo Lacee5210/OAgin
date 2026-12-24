@@ -113,6 +113,8 @@ int main(int argc, char** argv) {
         std::uint64_t property_count = 0u;
         std::uint64_t decoded_property_value_count = 0u;
         std::uint64_t opaque_property_value_count = 0u;
+        std::uint64_t decoded_struct_property_value_count = 0u;
+        std::uint64_t opaque_struct_property_value_count = 0u;
         std::uint64_t post_none_native_tail_bytes = 0u;
         std::uint64_t property_offset_validated_count = 0u;
         std::uint64_t tagged_property_object_reference_count = 0u;
@@ -179,10 +181,14 @@ int main(int argc, char** argv) {
                             property.array_index
                         });
                     }
-                    if (std::holds_alternative<std::monostate>(property.decoded_value))
-                        ++opaque_property_value_count;
-                    else
-                        ++decoded_property_value_count;
+                    const bool opaque_value =
+                        std::holds_alternative<std::monostate>(property.decoded_value);
+                    if (opaque_value) ++opaque_property_value_count;
+                    else ++decoded_property_value_count;
+                    if (property.type == "StructProperty") {
+                        if (opaque_value) ++opaque_struct_property_value_count;
+                        else ++decoded_struct_property_value_count;
+                    }
                 }
 
                 const auto reference_stats =
@@ -213,10 +219,16 @@ int main(int argc, char** argv) {
             }
         }
 
+        const auto struct_type_entry = property_type_counts.find("StructProperty");
+        const std::uint64_t struct_property_type_count =
+            struct_type_entry == property_type_counts.end() ? 0u : struct_type_entry->second;
+
         if (exports_without_serial_data + serial_export_count != exports.size() ||
             parsed_property_block_count + failed_property_block_count != serial_export_count ||
             non_empty_property_block_count + empty_property_block_count != parsed_property_block_count ||
             decoded_property_value_count + opaque_property_value_count != property_count ||
+            decoded_struct_property_value_count + opaque_struct_property_value_count !=
+                struct_property_type_count ||
             property_offset_validated_count != property_count ||
             tagged_property_object_reference_edge_count +
                     tagged_property_null_reference_count !=
@@ -239,6 +251,10 @@ int main(int argc, char** argv) {
                   << "  \"propertyCount\": " << property_count << ",\n"
                   << "  \"decodedPropertyValueCount\": " << decoded_property_value_count << ",\n"
                   << "  \"opaquePropertyValueCount\": " << opaque_property_value_count << ",\n"
+                  << "  \"decodedStructPropertyValueCount\": "
+                  << decoded_struct_property_value_count << ",\n"
+                  << "  \"opaqueStructPropertyValueCount\": "
+                  << opaque_struct_property_value_count << ",\n"
                   << "  \"postNoneNativeTailBytes\": " << post_none_native_tail_bytes << ",\n"
                   << "  \"propertyOffsetValidatedCount\": " << property_offset_validated_count << ",\n"
                   << "  \"taggedPropertyObjectReferenceCount\": "

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine ID reserved:** outlast-native  
-**Status:** UE3 868/3 and 860/2 package parsing, real private validation of Core.upk/AdminBlock_Persistent.upk, private tagged-property payload scanning/accounting, and the isolated Android ARM64 static foundation build are verified; class-specific UObject/property decoding and runtime implementation remain in progress; not launchable
+**Status:** UE3 868/3 and 860/2 package parsing, real private package validation, bounded tagged-property scanning, and the isolated Android ARM64 static foundation build are verified; exact-size Vector/Rotator StructProperty codecs are being validated against real packages; general UObject/property decoding and runtime implementation remain in progress; not launchable
 
 ## Purpose and separation
 
@@ -35,9 +35,10 @@ The current C++ library implements:
 11. Bounded decompressed-block caching for repeated name/import/export/dependency reads.
 12. Explicit full compressed-block verification, which forces each block through the zlib/LZO decoder and reports the verified block count and uncompressed byte total.
 13. Bounded UE3 tagged-property framing for the measured 868/3 and 860/2 dialects. The reader handles the standard FName/type/DataSize/ArrayIndex header, StructProperty FName, version-gated BoolProperty value, ByteProperty enum FName, raw value bytes and the None terminator; bytes after the terminator remain an opaque native tail.
-14. Host-side synthetic package tests cover malformed references, multi-block LZO, signed package graph edges, nested cross-package imports, missing/ambiguous/cyclic import paths, tagged-property framing on both dialects and a metadata-only Core.upk fixture.
-15. Host-only `outlast_catalog_inspect` loads multiple package snapshots and emits aggregate package/import counts and resolution-status totals; full per-import paths remain in private runner output.
-16. Host-only `outlast_payload_inspect` attempts bounded tagged-property framing for every export with serial data. It reports private aggregate success/failure counters, property-type and class histograms, decoded versus opaque value totals, and native-tail byte counts. Full class/error histograms are written only to the private runner cache; one unsupported export does not abort the rest of the package scan.
+14. Typed primitive values plus two exact-size StructProperty layouts: 12-byte Vector (three IEEE-754 binary32 X/Y/Z components) and 12-byte Rotator (three signed 32-bit Pitch/Yaw/Roll angle units). Both retain their original serialized bytes. Unknown struct names and mismatched sizes stay opaque; no general struct/array/map/delegate serializer is inferred.
+15. Host-side synthetic package tests cover malformed references, multi-block LZO, signed package graph edges, nested cross-package imports, missing/ambiguous/cyclic import paths, tagged-property framing and both struct codecs on both dialects, wrong-width/unknown-struct preservation, and a metadata-only Core.upk fixture.
+16. Host-only `outlast_catalog_inspect` loads multiple package snapshots and emits aggregate package/import counts and resolution-status totals; full per-import paths remain in private runner output.
+17. Host-only `outlast_payload_inspect` attempts bounded tagged-property framing for every export with serial data. It reports private aggregate success/failure counters, property-type and class histograms, decoded versus opaque value totals, decoded versus opaque StructProperty totals, and native-tail byte counts. Full class/error histograms are written only to the private runner cache; one unsupported export does not abort the rest of the package scan.
 
 The supplied Core.upk metadata used to create the regression fixture is:
 
@@ -172,7 +173,7 @@ screen alone does not count as a game launch.
 ## Not yet implemented
 
 - The real Core.upk and AdminBlock_Persistent.upk imports were loaded into one catalog and all 86 records were accounted for by resolution status. This is not a full catalog of every Outlast package and does not claim that every external import resolves.
-- The bounded tagged-property scanner completed against the actual Core.upk and AdminBlock_Persistent.upk serial exports in private workflow [run #30](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51334607153); its non-sensitive accounting checks passed. This does not mean every export's property stream parsed successfully: failures are counted independently and detailed parser/class histograms remain private. Class-specific property-value decoding is not implemented.
+- The bounded tagged-property scanner completed against the actual Core.upk and AdminBlock_Persistent.upk serial exports in private workflow [run #39](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51419244887); its non-sensitive accounting checks passed. The new exact-size Vector/Rotator codecs are synthetic-tested and pending a fresh real-package StructProperty count check. Other compound/class-specific values remain opaque; failures are counted independently and detailed parser/class histograms remain private.
 - UObject/class metadata, reflection and object lifecycle.
 - TFC/cache lookup and bulk-data streaming.
 - Textures, meshes, skeletal animation, materials and shader translation.
@@ -297,3 +298,36 @@ The private Reverse_enginering repository has now completed two separate Outlast
 - Full game data, Ghidra exports, class/property identifiers, export indices, source offsets, parser-failure samples and serialized bytes remain private. No game-derived reports or binaries are part of the public branch.
 
 The next code increment should implement one evidence-backed property-value family at a time in `outlast-native-runtime`, with strict bounds and synthetic tests, then run the isolated Outlast-only host/ARM64 validation and the private package scan again. Do not start the renderer, create an Engine Core archive or mark the engine playable until UObject metadata, import resolution and first-map requirements have been validated.
+
+
+## 2026-12-24 — bounded Vector and Rotator StructProperty codecs
+
+The C++ reader adds two narrowly scoped StructProperty value decoders after
+the successful private native validation #39 and Ghidra baseline #78:
+
+- `Vector` is decoded only when its struct FName is exactly `Vector` and its
+  DataSize is exactly 12 bytes; the payload is three IEEE-754 binary32 values
+  ordered X, Y, Z.
+- `Rotator` is decoded only when its struct FName is exactly `Rotator` and its
+  DataSize is exactly 12 bytes; the payload is three signed 32-bit integer angle
+  units ordered Pitch, Yaw, Roll.
+
+No unit conversion, axis remapping or normalization is applied at this package
+serialization layer. The original raw value bytes remain attached to each
+property. Unknown struct types and wrong-sized known structs remain opaque.
+Synthetic regression fixtures cover both measured dialects (868/3 and 860/2),
+and negative cases assert that unrecognized layouts are preserved verbatim.
+
+The private payload inspector adds aggregate-only decoded/opaque StructProperty
+counters. The Reverse validation workflow checks that their sum equals the
+StructProperty histogram count and prints only those two generic totals. It
+must not publish class/property names, export identifiers, offsets, or serialized
+values.
+
+The source is still not a playable engine: class-specific object layouts,
+UObject reflection/construction/lifecycle, package-wide resource resolution,
+UnrealScript, world/asset decoding, renderer, audio, physics, input, saves,
+Core Host API integration and device acceptance remain unfinished. The
+automatic Android build is consolidated into the single Outlast foundation
+workflow; the duplicate ARM64 workflow remains available only through manual
+dispatch. No other engine, APK or distributable Core is built by this change.

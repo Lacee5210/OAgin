@@ -82,15 +82,15 @@ Bytes build_tagged_property_payload() {
     append_i32(payload, 0);    // ArrayIndex
     payload.push_back(1u);     // BoolValue
 
-    // Tint: StructProperty with a Vector struct name and opaque 12-byte data.
+    // Tint: UE3 Vector/FVector is three binary32 values.
     append_fname(payload, 7);  // Tint
     append_fname(payload, 8);  // StructProperty
     append_i32(payload, 12);   // DataSize
     append_i32(payload, 0);    // ArrayIndex
     append_fname(payload, 9);  // Vector
-    for (std::uint8_t value = 1u; value <= 12u; ++value) {
-        payload.push_back(value);
-    }
+    append_u32(payload, 0x3F800000u); // X = 1.0f
+    append_u32(payload, 0xC0000000u); // Y = -2.0f
+    append_u32(payload, 0x40600000u); // Z = 3.5f
 
     // Mode: ByteProperty with the optional enum FName.
     append_fname(payload, 10); // Mode
@@ -122,6 +122,10 @@ Bytes build_tagged_property_payload() {
     // Gamma: IEEE-754 binary64, 3.25.
     append_fname(payload, 25); append_fname(payload, 26);
     append_i32(payload, 8); append_i32(payload, 0); append_u64(payload, 0x400A000000000000ull);
+    // ViewRotation: UE3 Rotator is three signed 32-bit angle units.
+    append_fname(payload, 27); append_fname(payload, 8);
+    append_i32(payload, 12); append_i32(payload, 0); append_fname(payload, 28);
+    append_i32(payload, 65536); append_i32(payload, -32768); append_i32(payload, 16384);
     append_fname(payload, 0);  // None terminator
     payload.insert(payload.end(), {'N', 'A', 'T', 'V'}); // Unparsed native tail.
     return payload;
@@ -647,7 +651,7 @@ void test_ue3_tagged_property_headers_and_native_tail() {
         "ByteProperty", "EMode", "Speed", "FloatProperty", "Target",
         "ObjectProperty", "StateName", "NameProperty", "Description",
         "StrProperty", "Elapsed", "Int64Property", "HighScore",
-        "QWordProperty", "Gamma", "DoubleProperty"};
+        "QWordProperty", "Gamma", "DoubleProperty", "ViewRotation", "Rotator"};
     const auto serial = build_tagged_property_payload();
     const auto fixture = build_zlib_export_fixture(
         -1, -1, 868u, 3u, names, serial);
@@ -681,7 +685,7 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             block.properties[3].value_offset == serial_offset + 129u,
             "ByteProperty enum-header offsets are incorrect");
 
-    require(block.properties.size() == 11u,
+    require(block.properties.size() == 12u,
             "tagged-property parser returned the wrong property count");
     require(block.properties[0].name == "Health" &&
             block.properties[0].type == "IntProperty" &&
@@ -701,9 +705,12 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     require(block.properties[2].name == "Tint" &&
             block.properties[2].type == "StructProperty" &&
             block.properties[2].struct_name == "Vector" &&
-            block.properties[2].value_bytes ==
-                Bytes({1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u}),
-            "StructProperty metadata/value bytes were not preserved");
+            block.properties[2].value_bytes.size() == 12u,
+            "Vector StructProperty metadata/raw byte preservation failed");
+    const auto vector = std::get<outlast::ue3::PropertyVector3>(
+        block.properties[2].decoded_value);
+    require(vector.x == 1.0f && vector.y == -2.0f && vector.z == 3.5f,
+            "UE3 Vector StructProperty components were not decoded");
 
     require(block.properties[3].name == "Mode" &&
             block.properties[3].type == "ByteProperty" &&
@@ -729,8 +736,15 @@ void test_ue3_tagged_property_headers_and_native_tail() {
     require(block.properties[10].type == "DoubleProperty" &&
             std::get<double>(block.properties[10].decoded_value) == 3.25,
             "DoubleProperty value was not decoded");
-    require(std::holds_alternative<std::monostate>(block.properties[2].decoded_value),
-            "StructProperty must remain opaque until its class-specific layout is known");
+    require(block.properties[11].name == "ViewRotation" &&
+            block.properties[11].type == "StructProperty" &&
+            block.properties[11].struct_name == "Rotator" &&
+            block.properties[11].value_bytes.size() == 12u,
+            "Rotator StructProperty metadata/raw byte preservation failed");
+    const auto rotator = std::get<outlast::ue3::PropertyRotator>(
+        block.properties[11].decoded_value);
+    require(rotator.pitch == 65536 && rotator.yaw == -32768 && rotator.roll == 16384,
+            "UE3 Rotator StructProperty components were not decoded");
 
     require(block.bytes_consumed + block.trailing_native_bytes.size() == serial.size(),
             "tagged-property block byte accounting is not exact");
@@ -755,7 +769,7 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             block_860_2.native_tail_offset ==
                 block_860_2.serial_offset + serial.size() - 4u,
             "UE3 860/2 tagged-property source offsets are incorrect");
-    require(block_860_2.properties.size() == 11u &&
+    require(block_860_2.properties.size() == 12u &&
             block_860_2.properties[1].has_bool_value &&
             std::get<float>(block_860_2.properties[4].decoded_value) == 1.5f &&
             std::get<outlast::ue3::PropertyObjectReference>(
@@ -766,8 +780,14 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             "UE3 860/2 tagged-property dialect parsing failed");
     require(block_860_2.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
             "UE3 860/2 parser did not preserve the native data tail");
-    require(std::holds_alternative<std::monostate>(block_860_2.properties[2].decoded_value),
-            "UE3 860/2 StructProperty must remain opaque");
+    const auto vector_860_2 = std::get<outlast::ue3::PropertyVector3>(
+        block_860_2.properties[2].decoded_value);
+    const auto rotator_860_2 = std::get<outlast::ue3::PropertyRotator>(
+        block_860_2.properties[11].decoded_value);
+    require(vector_860_2.x == 1.0f && vector_860_2.y == -2.0f && vector_860_2.z == 3.5f &&
+            rotator_860_2.pitch == 65536 && rotator_860_2.yaw == -32768 &&
+            rotator_860_2.roll == 16384,
+            "UE3 860/2 Vector/Rotator struct decoding failed");
 }
 
 void test_tagged_property_parser_rejects_malformed_serial_data() {
@@ -827,6 +847,41 @@ void test_tagged_property_parser_rejects_malformed_serial_data() {
         rejected_terminator = true;
     }
     require(rejected_terminator, "tagged-property parser accepted a missing None terminator");
+}
+
+void test_struct_property_decoding_is_conservative_for_unknown_layouts() {
+    const auto parse = [](std::int32_t struct_name_index, Bytes value) {
+        const std::vector<std::string> names{
+            "None", "Class", "Core", "Position", "StructProperty", "Vector", "UnknownStruct"};
+        Bytes serial;
+        append_fname(serial, 3); // Position
+        append_fname(serial, 4); // StructProperty
+        append_i32(serial, static_cast<std::int32_t>(value.size()));
+        append_i32(serial, 0);
+        append_fname(serial, struct_name_index);
+        serial.insert(serial.end(), value.begin(), value.end());
+        append_fname(serial, 0);
+
+        const auto fixture = build_zlib_export_fixture(-1, -1, 868u, 3u, names, std::move(serial));
+        TemporaryPackage file(fixture.file);
+        outlast::ue3::PackageReader reader(file.path());
+        const auto name_table = reader.read_name_table();
+        const auto exports = reader.read_export_table(name_table);
+        return reader.read_tagged_properties(exports.front(), name_table);
+    };
+
+    const auto wrong_width = parse(5, Bytes({1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u}));
+    require(wrong_width.properties.size() == 1u &&
+            std::holds_alternative<std::monostate>(wrong_width.properties.front().decoded_value) &&
+            wrong_width.properties.front().value_bytes ==
+                Bytes({1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u}),
+            "Vector with an unverified width must remain byte-preserving and opaque");
+
+    const auto unknown = parse(6, Bytes({1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u, 11u, 12u}));
+    require(unknown.properties.size() == 1u &&
+            std::holds_alternative<std::monostate>(unknown.properties.front().decoded_value) &&
+            unknown.properties.front().value_bytes.size() == 12u,
+            "Unknown StructProperty layout must remain byte-preserving and opaque");
 }
 
 void test_typed_property_values_reject_invalid_widths_and_references() {
@@ -1670,6 +1725,7 @@ int main() {
         test_outlast_860_2_export_and_dependency_tables();
         test_ue3_tagged_property_headers_and_native_tail();
         test_tagged_property_parser_rejects_malformed_serial_data();
+        test_struct_property_decoding_is_conservative_for_unknown_layouts();
         test_typed_property_values_reject_invalid_widths_and_references();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();

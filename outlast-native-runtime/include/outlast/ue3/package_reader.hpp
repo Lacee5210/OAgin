@@ -111,10 +111,14 @@ struct BlockVerification {
 
 struct PropertyNameValue { std::uint32_t index{}; std::int32_t number{}; };
 struct PropertyObjectReference { std::int32_t package_index{}; };
+// Explicitly verified UE3 primitive structs. Unknown or differently-sized structs
+// remain opaque in TaggedProperty::value_bytes.
+struct PropertyVector3 { float x{}; float y{}; float z{}; };
+struct PropertyRotator { std::int32_t pitch{}; std::int32_t yaw{}; std::int32_t roll{}; };
 using TaggedPropertyValue = std::variant<
     std::monostate, bool, std::int32_t, std::uint32_t, std::int64_t,
     std::uint64_t, float, double, std::uint8_t, PropertyNameValue,
-    PropertyObjectReference, std::string>;
+    PropertyObjectReference, PropertyVector3, PropertyRotator, std::string>;
 
 struct TaggedProperty {
     // Absolute logical-package offsets (after UE3 chunk decompression).

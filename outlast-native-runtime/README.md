@@ -34,8 +34,11 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   not physical file offsets. Inline BoolProperty metadata is included in the
   header size; its DataSize/value payload may still be empty.
 - Strict typed decoding for common primitives (Int/Float/Int64/QWord/Double,
-  Byte, Name, Object and FString properties), while preserving original bytes.
-  Unknown compound and class-specific properties remain opaque and are never guessed.
+  Byte, Name, Object and FString properties), plus two exact-size UE3 structs:
+  Vector (three IEEE-754 binary32 components) and Rotator (three signed
+  32-bit angle units). Original serialized bytes are always preserved.
+  Other struct names, wrong-sized values, arrays, maps, delegates and
+  class-specific properties remain opaque; the decoder never guesses.
 - Synthetic tests cover tagged-property records and package catalog resolution
   across nested imports, including malformed, missing and cyclic references.
 - A package-local object-reference graph that resolves signed UE3 package indices
@@ -120,11 +123,12 @@ a concrete export. Detailed reports and all game data remain private.
 - The two-package catalog accounts for 86 real import records by resolution
   status. It is not yet a full catalog of all Outlast packages and does not
   claim that all external imports resolve.
-- Tagged-property framing and primitive decoding have synthetic coverage for
-  both dialects. The private payload scan completed for the real Core.upk and
-  AdminBlock_Persistent.upk serial exports, and its non-sensitive accounting
-  gate passed. Detailed class/error histograms remain only in the private runner
-  cache; class-specific property values remain opaque.
+- Tagged-property framing and primitive plus known-struct decoding have
+  synthetic coverage for both dialects. The new Vector/Rotator codecs are
+  exact-name/exact-width only; other compound values remain byte-preserving
+  and opaque. The private real-package scan measures typed versus opaque
+  StructProperty totals without exposing object/property names or values.
+  Detailed class/error histograms remain only in the private runner cache.
 - UObject/class reflection and lifecycle, TFC bulk data, texture/mesh/animation/material decoding and UnrealScript are not implemented.
 - Rendering, audio, physics, input, menus, save/checkpoint and Outlast gameplay
   are not implemented.
@@ -140,9 +144,10 @@ a concrete export. Detailed reports and all game data remain private.
    in a shared catalog; the full Outlast package set remains to be cataloged.
 3. **Completed:** run `outlast_payload_inspect` against the real export serial
    data in the private Reverse runner and pass the package/counter accounting
-   checks. **Next:** use the private class/error histograms and verified
-   disassembly metadata to add class-specific property decoding and UObject/class
-   metadata.
+   checks. **In progress:** add only evidence-backed property codecs with
+   exact-size tests; the first bounded StructProperty codecs are Vector and
+   Rotator, while other struct/class-specific values remain opaque. Next, use
+   the private metadata to establish UObject/class metadata and lifecycle.
 4. Load a representative cooked map and its essential world/level objects.
 5. Render a visible interactive scene with input, then implement the specific
    assets and Outlast gameplay systems needed for a real first launch.
@@ -296,3 +301,29 @@ statuses. It does not print property names, object paths, property values or
 per-export identifiers. Keep the full output in the private runner cache when
 processing owner-supplied game data. This switch is a diagnostic/validation
 path, not a game runtime or asset loader.
+
+
+## 2026-12-24 — bounded Vector and Rotator StructProperty codecs
+
+The tagged-property reader recognizes exactly two 12-byte UE3 struct layouts:
+
+- `Vector`: three IEEE-754 binary32 values in X/Y/Z order.
+- `Rotator`: three signed 32-bit angle-unit values in Pitch/Yaw/Roll order.
+
+The codec checks both the exact serialized struct name and the exact 12-byte
+payload size. The original `value_bytes` are retained in every case. A different
+struct name, an unexpected byte count, or any other compound type continues
+to produce an opaque `std::monostate` value instead of a guessed interpretation.
+
+Synthetic tests exercise both layouts in UE3 868/3 and 860/2 packages, and
+explicitly verify that an unknown struct and a wrong-sized Vector remain
+byte-preserving and opaque. The private payload inspector also reports generic
+decoded/opaque StructProperty totals so real-package acceptance can measure the
+bounded codec without publishing class/property names, offsets or data bytes.
+
+The public Outlast-only CI must pass host CTest and the isolated Android
+`arm64-v8a` static-library build before this change is accepted. The next private
+Reverse validation re-runs both actual packages and checks the new aggregate
+StructProperty accounting. This does not implement arbitrary StructProperty
+serialization, UObject reflection/lifecycle, UnrealScript, rendering or gameplay,
+and it does not produce an APK/Core.
