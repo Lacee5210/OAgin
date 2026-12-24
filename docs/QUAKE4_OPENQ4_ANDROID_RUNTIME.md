@@ -431,3 +431,25 @@ The splash assertion spans two source lines in the pinned upstream test; the pat
 The isolated build run `51620148292` passed the pre-build regression suite and applied the Android SDL3 backend edits, but its source patcher stopped because the splash-stacking assertion did not match a whitespace-sensitive literal anchor. No native compiler was started and no Quake 4 Core was produced.
 
 The patcher now identifies the single upstream assertion semantically with a bounded regular expression. It tolerates line wrapping and indentation while still requiring the exact source-level order: the legacy Android-incompatible `SDL_ShowWindow(s_sdlWindow)` assertion is replaced with `SDL3_SetWindowVisibilityCompat(true)` before `Sys_KeepSplashAboveWindow(...)`. The patcher refuses zero or multiple matches and rejects mixed legacy/updated assertions. A Quake 4 integration test checks that the whitespace-tolerant guard remains present.
+
+
+## SDL3 standalone Java-jar viewport dependency — 2026-12-24
+
+The isolated Quake 4 build `51625141122` passed the repository regressions, Android SDL strict-window harness and multi-display source-contract checks. It then failed while preparing SDL3 3.4.18 Android dependencies, before the openQ4 Meson engine build or ARM64 engine compilation.
+
+The javac error was:
+
+```
+error: package com.oagin.touchcontrols does not exist
+cannot find symbol: class OaginGameViewport
+```
+
+The SDL3 CMake configuration creates a standalone `SDL3-jar` target and globs only `android-project/app/src/main/java/org/libsdl/app/*.java`. The Quake 4 Activity is patched to wrap its root layout in the shared `OaginGameViewport`, and the Android `:quake4-runtime` Gradle module already depends on `:oagin-touchcontrols`. That Gradle dependency is not visible to SDL's separate CMake/javac task; this is a build-time source-classpath boundary, not a missing Android runtime dependency or an openQ4 C++ error.
+
+### Quake 4-only correction
+
+The new `tools/patch_quake4_sdl_viewport_java_build.py` stages the existing `OaginGameViewport.java` and `OaginViewportGeometry.java` sources into the isolated SDL3 source cache and adds them to the `SOURCES` list of the standalone `SDL3-jar` target only. It deliberately leaves `SDL_JAVA_SOURCES`, SDL's source-jar inventory and the copied `org.libsdl.app` Java host unchanged. The staged helper sources live outside the SDL Java package directory and are not copied into the final Quake 4 Core Java host, so the APK continues to receive those classes exactly once from the existing `:oagin-touchcontrols` Gradle dependency.
+
+The builder records SHA-256 provenance for both shared viewport Java sources and the SDL Java-build patcher. Regression tests cover the exact CMake source-list change, idempotency, missing-source rejection, ambiguous CMake anchors, builder call order and the existing Gradle dependency. This patch is isolated to the Quake 4 SDL3 preparation path; it does not change any other engine builder or already-published Core.
+
+The next Quake 4 run must pass the SDL3 Java-jar dependency build, compile the pinned SDL3/OpenAL dependencies, complete the openQ4 ARM64 native build, and pass native ELF/16 KB alignment and provenance checks before the Core can be published. A successful CI build still requires a separate target-device launch test.
