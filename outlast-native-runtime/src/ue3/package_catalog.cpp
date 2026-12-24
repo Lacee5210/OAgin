@@ -865,6 +865,59 @@ PackageCatalog::resolve_export_class_hierarchies(
     return result;
 }
 
+std::vector<ExportReflectionKind> classify_export_reflection_kinds(
+    const std::vector<ExportClassHierarchy>& hierarchies) {
+    std::vector<ExportReflectionKind> result;
+    result.reserve(hierarchies.size());
+
+    const auto contains_class_name = [](const ExportClassHierarchy& hierarchy,
+                                        const char* wanted) {
+        const auto canonical_wanted = canonical_name(wanted);
+        return std::any_of(
+            hierarchy.classes.begin(), hierarchy.classes.end(),
+            [&canonical_wanted](const ClassHierarchyEntry& entry) {
+                return canonical_name(entry.object_name) == canonical_wanted;
+            });
+    };
+
+    for (std::size_t index = 0u; index < hierarchies.size(); ++index) {
+        const auto& hierarchy = hierarchies[index];
+        if (hierarchy.source_export_index != index) {
+            throw PackageError(
+                "Reflection-kind input is not aligned with source export indices.");
+        }
+
+        ReflectionObjectKind kind = ReflectionObjectKind::Unresolved;
+        if (hierarchy.status == ClassHierarchyStatus::Complete) {
+            if (hierarchy.classes.empty()) {
+                throw PackageError(
+                    "A complete class hierarchy cannot classify an empty class chain.");
+            }
+            // Prefer the most-derived reflected kind before its generic bases:
+            // UClass/UScriptStruct/UFunction chains can also contain Struct.
+            if (contains_class_name(hierarchy, "Class")) {
+                kind = ReflectionObjectKind::Class;
+            } else if (contains_class_name(hierarchy, "Enum")) {
+                kind = ReflectionObjectKind::Enum;
+            } else if (contains_class_name(hierarchy, "ScriptStruct")) {
+                kind = ReflectionObjectKind::ScriptStruct;
+            } else if (contains_class_name(hierarchy, "Function")) {
+                kind = ReflectionObjectKind::Function;
+            } else if (contains_class_name(hierarchy, "Struct")) {
+                kind = ReflectionObjectKind::Struct;
+            } else if (contains_class_name(hierarchy, "Property")) {
+                kind = ReflectionObjectKind::Property;
+            } else {
+                kind = ReflectionObjectKind::OtherResolved;
+            }
+        }
+
+        result.push_back(ExportReflectionKind{
+            hierarchy.source_export_index, kind});
+    }
+    return result;
+}
+
 std::vector<TaggedPropertyReferenceResolution>
 PackageCatalog::resolve_tagged_property_references(
     const std::string& source_package_id,
