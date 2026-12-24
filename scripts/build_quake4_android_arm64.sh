@@ -54,12 +54,28 @@ echo "Verified complete openQ4 history: $HISTORY_COUNT commits at $UPSTREAM_COMM
 
 WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
 mkdir -p "$WORK/sources" "$WORK/output"
-cd "$CACHE"
+
+# Keep the pinned provenance checkout pristine. Android SDL3 compatibility is
+# applied to a detached worktree whose only allowed tracked changes are the
+# backend and the two corresponding source-contract tests.
+SOURCE="$WORK/openq4-source"
+[[ ! -e "$SOURCE" && ! -L "$SOURCE" ]] || fail "Quake 4 build worktree path already exists: $SOURCE"
+CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
+[[ -z "$CACHE_STATUS" ]] || fail "Pinned openQ4 provenance cache is not clean before worktree creation: $CACHE_STATUS"
+git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
+cleanup_openq4_worktree() {
+  if [[ -f "$SOURCE/.git" ]]; then
+    git -C "$CACHE" worktree remove --force "$SOURCE" || echo "WARN: could not remove temporary Quake 4 build worktree: $SOURCE" >&2
+  fi
+}
+trap cleanup_openq4_worktree EXIT
+[[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Android Quake 4 worktree does not match the pinned openQ4 commit."
+cd "$SOURCE"
 
 # The SDL3 Android driver leaves window positioning/sizing to the Activity.
-# Patch only this pinned openQ4 checkout and compile its platform contract tests
-# before Meson builds Quake 4. Other engine builders and shared SDL sources stay untouched.
-python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$CACHE"
+# Patch only this detached Quake 4 worktree and compile its platform contract
+# tests before Meson builds Quake 4. The clean provenance cache stays untouched.
+python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"
 python3 tools/tests/sdl3_strict_window.py
 python3 tools/tests/sdl3_multidisplay_windowing.py
 
@@ -142,7 +158,7 @@ python3 tools/build/prepare_android_deps.py --ndk "$NDK" \
   --prefix "$WORK/deps" --build-root "$WORK/dependency-builds" --api 24 --jobs "$JOBS"
 python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$WORK/arm64.ini"
 
-BUILD_DIR="builddir/android-arm64-oagin-$RUN_KEY"
+BUILD_DIR="$SOURCE/builddir/android-arm64-oagin-$RUN_KEY"
 bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
   --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true \
   --wrap-mode=forcefallback "-Dandroid_deps_root=$WORK/deps" \
@@ -156,12 +172,13 @@ python3 "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$BUILD_DIR/build.ninj
 
 bash tools/build/meson_setup.sh compile -C "$BUILD_DIR" -j "$JOBS"
 # Remove only this engine's own staged install tree before each retry/install.
-rm -rf "$CACHE/.install/android/arm64-v8a"
+rm -rf "$SOURCE/.install/android/arm64-v8a"
 bash tools/build/meson_setup.sh install -C "$BUILD_DIR" --no-rebuild --skip-subprojects
-python3 tools/build/verify_release_source_provenance.py --project-root "$CACHE" \
-  --expected-project-commit "$UPSTREAM_COMMIT" --build-dir "$BUILD_DIR"
+python3 "$ROOT/scripts/verify_quake4_source_provenance.py" \
+  --clean-source "$CACHE" --patched-source "$SOURCE" --build-dir "$BUILD_DIR" \
+  --expected-project-commit "$UPSTREAM_COMMIT"
 
-STAGE="$CACHE/.install/android/arm64-v8a"
+STAGE="$SOURCE/.install/android/arm64-v8a"
 [[ -d "$STAGE/lib" && -d "$STAGE/baseoq4" && -d "$STAGE/licenses" ]] || fail "Meson install did not stage native libraries, openQ4 content and license notices."
 OUT="$WORK/output/quake4-runtime"
 rm -rf "$OUT"
@@ -233,7 +250,7 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$CACHE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 commit, ndk, sdl_source, openq4_source, patcher_path, viewport_source, viewport_build_patcher, empty_rpath_patcher = sys.argv[2:]
@@ -270,12 +287,25 @@ manifest = {
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
     "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
+    "androidPatchedSourceFiles": [
+        "src/sys/sdl3/sdl3_backend.cpp",
+        "tools/tests/sdl3_multidisplay_windowing.py",
+        "tools/tests/sdl3_strict_window.py"
+    ],
+    "androidPatchedSourceSha256": {
+        name: hashlib.sha256((pathlib.Path(openq4_source) / name).read_bytes()).hexdigest()
+        for name in [
+            "src/sys/sdl3/sdl3_backend.cpp",
+            "tools/tests/sdl3_multidisplay_windowing.py",
+            "tools/tests/sdl3_strict_window.py"
+        ]
+    },
     "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
     "nativeLibrariesExpected": expected, "nativeLibrariesPackaged": expected, "nativeLibrarySha256": hashes,
     "commercialGameDataBundled": False, "singlePlayerAvailable": True, "multiplayerAvailable": True,
     "nativeTouchControlsAvailable": True, "externalModsEnabled": False, "androidDeviceSmokeTested": False,
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
-    "buildNotes": "Built independently from pinned openQ4 source. SDL3 and OpenAL source hashes are pinned. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
+    "buildNotes": "Built from a pristine pinned openQ4 cache in a detached Android patch worktree; only the SDL3 backend and its two source-contract tests are patched. SDL3 and OpenAL source hashes are pinned. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
 (assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -290,6 +320,12 @@ assert len(doc["androidWindowPlacementPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
+assert doc["androidPatchedSourceFiles"] == [
+    "src/sys/sdl3/sdl3_backend.cpp",
+    "tools/tests/sdl3_multidisplay_windowing.py",
+    "tools/tests/sdl3_strict_window.py"
+]
+assert all(len(value) == 64 for value in doc["androidPatchedSourceSha256"].values())
 assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64
 assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
