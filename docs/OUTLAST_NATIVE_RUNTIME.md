@@ -780,3 +780,17 @@ Synthetic regression tests cover a named enum value and a no-enum byte value.
 The decoder does not infer a symbolic enum label from the numeric byte: that
 requires the corresponding enum declaration/UObject metadata, which remains a
 later reflection milestone. The ByteProperty enum change passed isolated OAgin workflow [#128](https://github.com/Lacee5210/OAgin/actions/runs/51639652353), including host parser regressions, Android ARM64 static-library compilation, ELF verification and the no-game-data checkout gate. Private three-package validation [#63](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51639669508) also passed against the exact ByteProperty source revision.
+
+
+## 2026-12-24 — NameProperty FName text resolution
+
+A decoded UE3 `NameProperty` now carries its validated name-table index,
+serialized FName number and resolved base string in one
+`PropertyNameValue`. The lookup uses the package's already-validated
+FName table; the original eight-byte serialized value remains preserved.
+The numeric FName suffix is retained as a separate field and is not flattened
+into the base string or guessed from naming conventions.
+
+Synthetic regression coverage checks a non-zero FName number, the resolved
+string and the original eight-byte payload. This is name-table resolution,
+not UEnum declaration parsing or symbolic enum-value resolution.
