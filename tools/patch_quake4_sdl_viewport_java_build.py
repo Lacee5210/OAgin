@@ -40,18 +40,18 @@ def _read_helper_sources(touchcontrols_source: Path) -> dict[str, str]:
 
 def _patch_cmake(source: str) -> str:
     staged_prefix = "${SDL3_SOURCE_DIR}/android-project/oagin-touchcontrols/"
-    expected_sources = (
-        'set(OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES\n'
-        f'        "{staged_prefix}OaginGameViewport.java"\n'
-        f'        "{staged_prefix}OaginViewportGeometry.java"\n'
-        '      )'
+    expected_sources_pattern = re.compile(
+        r"(?m)^[ \t]*set\(OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES[ \t]*\r?\n"
+        rf"^[ \t]*\"{re.escape(staged_prefix)}OaginGameViewport\.java\"[ \t]*\r?\n"
+        rf"^[ \t]*\"{re.escape(staged_prefix)}OaginViewportGeometry\.java\"[ \t]*\r?\n"
+        r"^[ \t]*\)[ \t]*$"
     )
     expected_jar_sources = "SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES}"
 
     if PATCH_MARKER in source:
         if source.count(PATCH_MARKER) != 1:
             raise SystemExit("SDL3 CMakeLists contains duplicate OAgin viewport patch markers.")
-        if source.count(expected_sources) != 1 or source.count(expected_jar_sources) != 1:
+        if len(expected_sources_pattern.findall(source)) != 1 or source.count(expected_jar_sources) != 1:
             raise SystemExit("SDL3 CMakeLists contains a partial or modified OAgin viewport Java-jar patch.")
         if "list(APPEND SDL_JAVA_SOURCES" in source:
             raise SystemExit("OAgin viewport sources must not be added to SDL_JAVA_SOURCES/source-jar inventory.")
@@ -81,7 +81,7 @@ def _patch_cmake(source: str) -> str:
         f"{source_indent}SOURCES ${{SDL_JAVA_SOURCES}} ${{OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES}}\n"
     )
     patched = source[:match.start()] + replacement + source[match.end():]
-    if patched.count(PATCH_MARKER) != 1 or patched.count(expected_jar_sources) != 1:
+    if patched.count(PATCH_MARKER) != 1 or len(expected_sources_pattern.findall(patched)) != 1 or patched.count(expected_jar_sources) != 1:
         raise SystemExit("SDL3 CMake viewport compile patch did not satisfy its exact postconditions.")
     if "list(APPEND SDL_JAVA_SOURCES" in patched:
         raise SystemExit("Refusing to alter SDL3's standalone source-jar inventory.")
