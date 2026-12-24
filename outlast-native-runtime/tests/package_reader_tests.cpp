@@ -1124,6 +1124,175 @@ outlast::ue3::PackageSnapshot make_catalog_package(
     return package;
 }
 
+void test_catalog_resolves_cross_package_class_hierarchies() {
+    using outlast::ue3::ClassHierarchyStatus;
+    using outlast::ue3::ExportEntry;
+    using outlast::ue3::ImportEntry;
+
+    ExportEntry object_class;
+    object_class.index = 0u;
+    object_class.object_name = "Object";
+    object_class.package_index = 0;
+
+    ExportEntry actor_class;
+    actor_class.index = 1u;
+    actor_class.object_name = "Actor";
+    actor_class.super_index = 1; // Object export 0.
+
+    ExportEntry pawn_class;
+    pawn_class.index = 2u;
+    pawn_class.object_name = "Pawn";
+    pawn_class.super_index = 2; // Actor export 1.
+
+    ExportEntry player_pawn_class;
+    player_pawn_class.index = 3u;
+    player_pawn_class.object_name = "PlayerPawn";
+    player_pawn_class.super_index = 3; // Pawn export 2.
+
+    ExportEntry cycle_a;
+    cycle_a.index = 4u;
+    cycle_a.object_name = "CycleA";
+    cycle_a.super_index = 6; // CycleB export 5.
+
+    ExportEntry cycle_b;
+    cycle_b.index = 5u;
+    cycle_b.object_name = "CycleB";
+    cycle_b.super_index = 5; // CycleA export 4.
+
+    auto core = make_catalog_package(
+        "Core", 0u, {},
+        {object_class, actor_class, pawn_class, player_pawn_class, cycle_a, cycle_b});
+
+    ImportEntry root;
+    root.index = 0u;
+    root.object_name = "Core";
+    root.package_index = 0;
+
+    ImportEntry player_pawn_import;
+    player_pawn_import.index = 1u;
+    player_pawn_import.object_name = "PlayerPawn";
+    player_pawn_import.package_index = -1; // Outer is the Core package root.
+
+    ImportEntry cycle_import;
+    cycle_import.index = 2u;
+    cycle_import.object_name = "CycleA";
+    cycle_import.package_index = -1;
+
+    ImportEntry missing_root;
+    missing_root.index = 3u;
+    missing_root.object_name = "MissingCore";
+    missing_root.package_index = 0;
+
+    ImportEntry missing_class;
+    missing_class.index = 4u;
+    missing_class.object_name = "GhostClass";
+    missing_class.package_index = -4;
+
+    ExportEntry player_character;
+    player_character.index = 0u;
+    player_character.object_name = "PlayerCharacter";
+    player_character.class_index = -2; // Imported PlayerPawn.
+
+    ExportEntry cycle_owner;
+    cycle_owner.index = 1u;
+    cycle_owner.object_name = "CycleOwner";
+    cycle_owner.class_index = -3; // Imported CycleA.
+
+    ExportEntry missing_owner;
+    missing_owner.index = 2u;
+    missing_owner.object_name = "MissingOwner";
+    missing_owner.class_index = -5; // Import under missing package.
+
+    ExportEntry null_class_owner;
+    null_class_owner.index = 3u;
+    null_class_owner.object_name = "NullClassOwner";
+
+    ExportEntry local_base;
+    local_base.index = 4u;
+    local_base.object_name = "LocalBase";
+
+    ExportEntry local_derived;
+    local_derived.index = 5u;
+    local_derived.object_name = "LocalDerived";
+    local_derived.super_index = 5; // LocalBase export 4.
+
+    ExportEntry local_owner;
+    local_owner.index = 6u;
+    local_owner.object_name = "LocalOwner";
+    local_owner.class_index = 6; // LocalDerived export 5.
+
+    auto game = make_catalog_package(
+        "Game", 5u,
+        {root, player_pawn_import, cycle_import, missing_root, missing_class},
+        {player_character, cycle_owner, missing_owner, null_class_owner,
+         local_base, local_derived, local_owner});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(core));
+    catalog.add_package(std::move(game));
+
+    const auto hierarchies = catalog.resolve_export_class_hierarchies("Game");
+    require(hierarchies.size() == 7u,
+            "class hierarchy resolver returned the wrong export count");
+
+    require(hierarchies[0].status == ClassHierarchyStatus::Complete &&
+            hierarchies[0].classes.size() == 4u &&
+            hierarchies[0].classes[0].object_name == "PlayerPawn" &&
+            hierarchies[0].classes[1].object_name == "Pawn" &&
+            hierarchies[0].classes[2].object_name == "Actor" &&
+            hierarchies[0].classes[3].object_name == "Object",
+            "cross-package imported class inheritance chain was not resolved");
+
+    require(hierarchies[1].status == ClassHierarchyStatus::InheritanceCycle &&
+            hierarchies[1].classes.size() == 2u &&
+            hierarchies[1].classes[0].object_name == "CycleA" &&
+            hierarchies[1].classes[1].object_name == "CycleB",
+            "class inheritance cycle was not detected");
+
+    require(hierarchies[2].status == ClassHierarchyStatus::MissingPackage &&
+            hierarchies[2].classes.empty(),
+            "class reference under a missing package was not reported");
+
+    require(hierarchies[3].status == ClassHierarchyStatus::NullClassReference &&
+            hierarchies[3].classes.empty(),
+            "null ClassIndex was not preserved as a distinct status");
+
+    require(hierarchies[6].status == ClassHierarchyStatus::Complete &&
+            hierarchies[6].classes.size() == 2u &&
+            hierarchies[6].classes[0].object_name == "LocalDerived" &&
+            hierarchies[6].classes[1].object_name == "LocalBase" &&
+            hierarchies[6].classes[0].package_id == "Game",
+            "local export class inheritance chain was not resolved");
+}
+
+void test_package_catalog_rejects_invalid_class_and_super_references() {
+    auto invalid_class = make_catalog_package("InvalidClass", 0u, {}, {ExportEntry{}});
+    invalid_class.exports[0].index = 0u;
+    invalid_class.exports[0].class_index = 2; // One-based export 2 does not exist.
+
+    outlast::ue3::PackageCatalog catalog;
+    bool class_rejected = false;
+    try {
+        catalog.add_package(std::move(invalid_class));
+    } catch (const outlast::ue3::PackageError&) {
+        class_rejected = true;
+    }
+    require(class_rejected,
+            "package catalog accepted an export ClassIndex outside its package tables");
+
+    auto invalid_super = make_catalog_package("InvalidSuper", 0u, {}, {ExportEntry{}});
+    invalid_super.exports[0].index = 0u;
+    invalid_super.exports[0].super_index = -1; // Import table is empty.
+    bool super_rejected = false;
+    try {
+        catalog.add_package(std::move(invalid_super));
+    } catch (const outlast::ue3::PackageError&) {
+        super_rejected = true;
+    }
+    require(super_rejected,
+            "package catalog accepted an export SuperIndex outside its package tables");
+}
+
 void test_catalog_resolves_tagged_property_references_to_package_exports() {
     outlast::ue3::ExportEntry target_container;
     target_container.index = 0u;
@@ -1742,6 +1911,8 @@ int main() {
         test_cross_package_import_resolution_reports_invalid_target_export_chains();
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();
+        test_catalog_resolves_cross_package_class_hierarchies();
+        test_package_catalog_rejects_invalid_class_and_super_references();
         test_object_graph_rejects_invalid_package_index();
         test_rejects_bad_dependency_package_reference();
         test_rejects_bad_export_object_reference();

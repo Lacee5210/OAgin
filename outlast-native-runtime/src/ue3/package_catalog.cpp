@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <limits>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -233,13 +234,18 @@ void PackageCatalog::add_package(PackageSnapshot package) {
             package.summary.export_count);
     }
     for (std::uint32_t index = 0u; index < package.exports.size(); ++index) {
-        if (package.exports[index].index != index) {
+        const auto& item = package.exports[index];
+        if (item.index != index) {
             throw PackageError("Package snapshot export indices are not contiguous.");
         }
         (void)resolve_package_index(
-            package.exports[index].package_index,
-            package.summary.import_count,
-            package.summary.export_count);
+            item.class_index, package.summary.import_count, package.summary.export_count);
+        (void)resolve_package_index(
+            item.super_index, package.summary.import_count, package.summary.export_count);
+        (void)resolve_package_index(
+            item.package_index, package.summary.import_count, package.summary.export_count);
+        (void)resolve_package_index(
+            item.archetype, package.summary.import_count, package.summary.export_count);
     }
     packages_.push_back(std::move(package));
 }
@@ -347,6 +353,185 @@ std::vector<ImportResolution> PackageCatalog::resolve_imports(
     return resolutions;
 }
 
+
+std::vector<ExportClassHierarchy>
+PackageCatalog::resolve_export_class_hierarchies(
+    const std::string& source_package_id) const {
+    const auto* source = find_package(source_package_id);
+    if (source == nullptr) {
+        throw PackageError("Source package is not registered in the package catalog.");
+    }
+
+    struct ResolvedExportReference {
+        const PackageSnapshot* package{};
+        std::uint32_t export_index{};
+        ClassHierarchyStatus status{ClassHierarchyStatus::InvalidReference};
+        bool resolved{};
+        bool is_null{};
+    };
+
+    std::unordered_map<std::string, std::vector<ImportResolution>> import_cache;
+    const auto import_resolutions_for =
+        [this, &import_cache](const std::string& package_id)
+            -> const std::vector<ImportResolution>& {
+        const auto key = canonical_name(package_id);
+        auto found = import_cache.find(key);
+        if (found == import_cache.end()) {
+            auto values = resolve_imports(package_id);
+            found = import_cache.emplace(key, std::move(values)).first;
+        }
+        return found->second;
+    };
+
+    const auto map_import_status = [](ImportResolutionStatus status) {
+        switch (status) {
+            case ImportResolutionStatus::ResolvedExport:
+                return ClassHierarchyStatus::Complete;
+            case ImportResolutionStatus::MissingPackage:
+                return ClassHierarchyStatus::MissingPackage;
+            case ImportResolutionStatus::MissingExport:
+            case ImportResolutionStatus::PackageRoot:
+                return ClassHierarchyStatus::MissingExport;
+            case ImportResolutionStatus::InvalidOuterChain:
+                return ClassHierarchyStatus::InvalidReference;
+            case ImportResolutionStatus::UnsupportedOuterReference:
+                return ClassHierarchyStatus::UnsupportedOuterReference;
+            case ImportResolutionStatus::AmbiguousExport:
+                return ClassHierarchyStatus::AmbiguousExport;
+        }
+        return ClassHierarchyStatus::InvalidReference;
+    };
+
+    const auto resolve_export_reference =
+        [this, &import_resolutions_for, &map_import_status](const PackageSnapshot& owner,
+                                        std::int32_t raw_reference) {
+        ResolvedExportReference result;
+        if (raw_reference == 0) {
+            result.status = ClassHierarchyStatus::NullClassReference;
+            result.is_null = true;
+            return result;
+        }
+
+        if (raw_reference > 0) {
+            const auto one_based = static_cast<std::uint32_t>(raw_reference);
+            if (one_based == 0u || one_based > owner.exports.size()) {
+                result.status = ClassHierarchyStatus::InvalidReference;
+                return result;
+            }
+            result.package = &owner;
+            result.export_index = one_based - 1u;
+            result.status = ClassHierarchyStatus::Complete;
+            result.resolved = true;
+            return result;
+        }
+
+        const auto one_based = static_cast<std::uint64_t>(
+            -static_cast<std::int64_t>(raw_reference));
+        if (one_based == 0u || one_based > owner.imports.size()) {
+            result.status = ClassHierarchyStatus::InvalidReference;
+            return result;
+        }
+        const auto import_index = static_cast<std::size_t>(one_based - 1u);
+        const auto& imports = import_resolutions_for(owner.package_id);
+        if (import_index >= imports.size()) {
+            result.status = ClassHierarchyStatus::InvalidReference;
+            return result;
+        }
+
+        const auto& imported = imports[import_index];
+        if (imported.status != ImportResolutionStatus::ResolvedExport) {
+            result.status = map_import_status(imported.status);
+            return result;
+        }
+        if (imported.target_export_index < 0) {
+            result.status = ClassHierarchyStatus::InvalidReference;
+            return result;
+        }
+        const auto* target = find_package(imported.target_package_id);
+        if (target == nullptr) {
+            result.status = ClassHierarchyStatus::MissingPackage;
+            return result;
+        }
+        const auto target_index =
+            static_cast<std::uint32_t>(imported.target_export_index);
+        if (target_index >= target->exports.size()) {
+            result.status = ClassHierarchyStatus::MissingExport;
+            return result;
+        }
+
+        result.package = target;
+        result.export_index = target_index;
+        result.status = ClassHierarchyStatus::Complete;
+        result.resolved = true;
+        return result;
+    };
+
+    std::size_t maximum_depth = 1u;
+    for (const auto& package : packages_) {
+        maximum_depth += package.exports.size();
+    }
+
+    std::vector<ExportClassHierarchy> result;
+    result.reserve(source->exports.size());
+    for (std::uint32_t source_index = 0u;
+         source_index < source->exports.size(); ++source_index) {
+        ExportClassHierarchy hierarchy;
+        hierarchy.source_export_index = source_index;
+
+        auto current = resolve_export_reference(
+            *source, source->exports[source_index].class_index);
+        if (current.is_null) {
+            hierarchy.status = ClassHierarchyStatus::NullClassReference;
+            result.push_back(std::move(hierarchy));
+            continue;
+        }
+        if (!current.resolved) {
+            hierarchy.status = current.status;
+            result.push_back(std::move(hierarchy));
+            continue;
+        }
+
+        std::unordered_set<std::string> visited;
+        bool completed = false;
+        for (std::size_t depth = 0u; depth < maximum_depth; ++depth) {
+            const auto identity =
+                canonical_name(current.package->package_id) + "#" +
+                std::to_string(current.export_index);
+            if (!visited.insert(identity).second) {
+                hierarchy.status = ClassHierarchyStatus::InheritanceCycle;
+                completed = true;
+                break;
+            }
+
+            const auto& class_export = current.package->exports[current.export_index];
+            hierarchy.classes.push_back(ClassHierarchyEntry{
+                current.package->package_id,
+                current.export_index,
+                class_export.object_name});
+
+            if (class_export.super_index == 0) {
+                hierarchy.status = ClassHierarchyStatus::Complete;
+                completed = true;
+                break;
+            }
+
+            current = resolve_export_reference(
+                *current.package, class_export.super_index);
+            if (!current.resolved) {
+                hierarchy.status = current.status;
+                completed = true;
+                break;
+            }
+        }
+
+        if (!completed) {
+            hierarchy.status = ClassHierarchyStatus::InheritanceCycle;
+        }
+        result.push_back(std::move(hierarchy));
+    }
+
+    return result;
+}
 
 std::vector<TaggedPropertyReferenceResolution>
 PackageCatalog::resolve_tagged_property_references(

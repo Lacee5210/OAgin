@@ -22,6 +22,22 @@ constexpr std::array<const char*, 7> kStatusNames{
     "ambiguousExport"
 };
 
+constexpr std::array<const char*, 8> kClassHierarchyStatusNames{
+    "complete",
+    "nullClassReference",
+    "missingPackage",
+    "missingExport",
+    "invalidReference",
+    "unsupportedOuterReference",
+    "ambiguousExport",
+    "inheritanceCycle"
+};
+
+std::size_t class_hierarchy_status_index(
+    outlast::ue3::ClassHierarchyStatus status) {
+    return static_cast<std::size_t>(status);
+}
+
 std::size_t status_index(outlast::ue3::ImportResolutionStatus status) {
     return static_cast<std::size_t>(status);
 }
@@ -47,6 +63,71 @@ std::string json_escape(const std::string& value) {
     }
     return result;
 }
+struct ClassHierarchyScan {
+    std::uint64_t export_count{};
+    std::uint64_t chain_entry_count{};
+    std::array<std::uint64_t, kClassHierarchyStatusNames.size()> status_counts{};
+};
+
+ClassHierarchyScan scan_class_hierarchies(
+    const outlast::ue3::PackageSnapshot& package,
+    const outlast::ue3::PackageCatalog& catalog) {
+    const auto hierarchies =
+        catalog.resolve_export_class_hierarchies(package.package_id);
+    if (hierarchies.size() != package.exports.size()) {
+        throw outlast::ue3::PackageError(
+            "Class hierarchy count does not match the package export count.");
+    }
+
+    ClassHierarchyScan result;
+    result.export_count = hierarchies.size();
+    for (std::size_t index = 0u; index < hierarchies.size(); ++index) {
+        const auto& hierarchy = hierarchies[index];
+        if (hierarchy.source_export_index != index) {
+            throw outlast::ue3::PackageError(
+                "Class hierarchy records are not aligned with export indices.");
+        }
+        const auto status = class_hierarchy_status_index(hierarchy.status);
+        if (status >= result.status_counts.size()) {
+            throw outlast::ue3::PackageError(
+                "Class hierarchy resolver returned an unknown status.");
+        }
+        if (hierarchy.status == outlast::ue3::ClassHierarchyStatus::Complete &&
+            hierarchy.classes.empty()) {
+            throw outlast::ue3::PackageError(
+                "A complete class hierarchy contains no class export.");
+        }
+        if (hierarchy.status == outlast::ue3::ClassHierarchyStatus::NullClassReference &&
+            !hierarchy.classes.empty()) {
+            throw outlast::ue3::PackageError(
+                "A null ClassIndex unexpectedly contains hierarchy entries.");
+        }
+        ++result.status_counts[status];
+        result.chain_entry_count += hierarchy.classes.size();
+    }
+
+    std::uint64_t accounted = 0u;
+    for (const auto count : result.status_counts) accounted += count;
+    if (accounted != result.export_count) {
+        throw outlast::ue3::PackageError(
+            "Class hierarchy status counters failed their accounting invariant.");
+    }
+    return result;
+}
+
+void print_class_hierarchy_scan(const ClassHierarchyScan& scan) {
+    std::cout << "      \"classHierarchyScan\": {\n"
+              << "        \"exportCount\": " << scan.export_count << ",\n"
+              << "        \"chainEntryCount\": " << scan.chain_entry_count << ",\n"
+              << "        \"statusCounts\": {";
+    for (std::size_t status = 0u; status < scan.status_counts.size(); ++status) {
+        std::cout << (status == 0u ? "\n" : ",\n")
+                  << "          \"" << kClassHierarchyStatusNames[status] << "\": "
+                  << scan.status_counts[status];
+    }
+    std::cout << "\n        }\n      }";
+}
+
 struct PropertyReferenceScan {
     std::uint64_t serial_export_count{};
     std::uint64_t parsed_property_block_count{};
@@ -200,6 +281,9 @@ int main(int argc, char** argv) {
 
         std::array<std::uint64_t, kStatusNames.size()> total_statuses{};
         std::uint64_t total_imports = 0u;
+        std::array<std::uint64_t, kClassHierarchyStatusNames.size()>
+            total_class_hierarchy_statuses{};
+        std::uint64_t total_class_hierarchy_entries = 0u;
         std::array<std::uint64_t, kStatusNames.size()> total_property_reference_statuses{};
         std::uint64_t total_property_reference_count = 0u;
         std::uint64_t total_non_null_property_edges = 0u;
@@ -227,6 +311,13 @@ int main(int argc, char** argv) {
                 ++total_statuses[index];
             }
             total_imports += resolutions.size();
+            const auto class_hierarchy = scan_class_hierarchies(*package, catalog);
+            total_class_hierarchy_entries += class_hierarchy.chain_entry_count;
+            for (std::size_t status = 0u;
+                 status < total_class_hierarchy_statuses.size(); ++status) {
+                total_class_hierarchy_statuses[status] +=
+                    class_hierarchy.status_counts[status];
+            }
 
             std::cout << "    {\n"
                       << "      \"packageId\": \"" << json_escape(package->package_id) << "\",\n"
@@ -238,7 +329,8 @@ int main(int argc, char** argv) {
                           << "        \"" << kStatusNames[status] << "\": "
                           << statuses[status];
             }
-            std::cout << "\n      }";
+            std::cout << "\n      },\n";
+            print_class_hierarchy_scan(class_hierarchy);
             if (enable_property_reference_scan) {
                 const auto scan = scan_property_references(
                     package_paths[package_index], *package, catalog);
@@ -266,6 +358,16 @@ int main(int argc, char** argv) {
             std::cout << (status == 0u ? "\n" : ",\n")
                       << "    \"" << kStatusNames[status] << "\": "
                       << total_statuses[status];
+        }
+        std::cout << "\n  },\n"
+                  << "  \"totalClassHierarchyEntryCount\": "
+                  << total_class_hierarchy_entries << ",\n"
+                  << "  \"totalClassHierarchyStatusCounts\": {";
+        for (std::size_t status = 0u;
+             status < total_class_hierarchy_statuses.size(); ++status) {
+            std::cout << (status == 0u ? "\n" : ",\n")
+                      << "    \"" << kClassHierarchyStatusNames[status] << "\": "
+                      << total_class_hierarchy_statuses[status];
         }
         std::cout << "\n  }";
         if (enable_property_reference_scan) {

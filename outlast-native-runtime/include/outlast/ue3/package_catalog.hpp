@@ -52,6 +52,31 @@ struct TaggedPropertyReferenceResolution {
     std::int32_t target_export_index{-1};
 };
 
+enum class ClassHierarchyStatus : std::uint8_t {
+    Complete,
+    NullClassReference,
+    MissingPackage,
+    MissingExport,
+    InvalidReference,
+    UnsupportedOuterReference,
+    AmbiguousExport,
+    InheritanceCycle
+};
+
+struct ClassHierarchyEntry {
+    std::string package_id;
+    std::uint32_t export_index{};
+    std::string object_name;
+};
+
+struct ExportClassHierarchy {
+    std::uint32_t source_export_index{};
+    ClassHierarchyStatus status{ClassHierarchyStatus::InvalidReference};
+    // Starts at the source export's ClassIndex target, then follows each
+    // class export's SuperIndex until null or an explicit unresolved status.
+    std::vector<ClassHierarchyEntry> classes;
+};
+
 // Reads only package metadata/tables and builds the package-local graph.
 // Export serial payloads are not read by this factory.
 PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path);
@@ -73,6 +98,12 @@ public:
     std::vector<TaggedPropertyReferenceResolution> resolve_tagged_property_references(
         const std::string& source_package_id,
         const PackageObjectGraph& graph) const;
+
+    // Resolves each export's ClassIndex and follows the referenced UClass
+    // SuperIndex chain across registered package imports. The result contains
+    // metadata only; it does not instantiate UObject or deserialize class fields.
+    std::vector<ExportClassHierarchy> resolve_export_class_hierarchies(
+        const std::string& source_package_id) const;
 
     std::size_t size() const noexcept { return packages_.size(); }
 

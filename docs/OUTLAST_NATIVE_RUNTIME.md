@@ -418,3 +418,29 @@ the Actions step summary, which is not included in the downloadable job logs.
 A follow-up private validation emits the exact same sanitized family totals to
 the job log as well, without printing raw structure names. No new runtime
 decoder is selected until that aggregate inventory is visible and reviewed.
+
+
+## 2026-12-24 — package-catalog class hierarchy resolver
+
+The clean-room C++ package catalog now resolves an export's signed ClassIndex
+to a local or imported class export, then follows that class export's
+SuperIndex chain. Imported class references are resolved through the existing
+outer-path catalog; unresolved package paths remain explicit statuses rather
+than being treated as missing or being guessed. Import resolutions are cached
+per package during a hierarchy scan.
+
+Each source export receives a `ExportClassHierarchy` record with a bounded
+chain of `(package_id, export_index, object_name)` class-export references and
+one status: complete, null ClassIndex, missing package/export, invalid
+reference, unsupported outer reference, ambiguous export or inheritance
+cycle. Package registration now rejects out-of-range ClassIndex, SuperIndex
+and Archetype values as well as invalid outer indices.
+
+The API is metadata-only. It does not read arbitrary UClass serialized fields,
+decode class property layouts, allocate UObject instances, execute native
+constructors or UnrealScript, or establish a playable object lifecycle.
+Synthetic host tests cover a four-level imported class chain, a local chain,
+a missing package, null ClassIndex, a two-class inheritance cycle and malformed
+class/super references. The isolated Outlast-only ARM64 build must pass before
+the resolver is accepted; the next private package catalog scan will report
+only aggregate class-hierarchy status/depth counters.

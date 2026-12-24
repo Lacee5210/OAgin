@@ -44,6 +44,11 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
 - A package-local object-reference graph that resolves signed UE3 package indices
   into zero-based import/export nodes and records import outers, export class,
   super, outer, archetype and DependsMap edges.
+- A package-catalog class-hierarchy resolver that follows each export's
+  ClassIndex and the referenced class export's SuperIndex chain through local
+  exports and registered cross-package imports. It distinguishes complete,
+  null, missing, ambiguous, unsupported and cyclic chains without instantiating
+  UObject or guessing unresolved imports.
 - A serialization-aware graph extension that appends labelled edges for decoded
   direct ObjectProperty references from export serial data. It preserves the
   source export, property name and array index, counts null references without
@@ -393,3 +398,26 @@ StructProperty-name histogram accounting gate. Ghidra baseline #79 completed
 the hash-pinned Win32 analysis and normalized private metadata exports.
 Detailed game-derived names, offsets, reports and Ghidra project files remain
 on the private runner.
+
+
+## 2026-12-24 — package-catalog class hierarchy resolution
+
+The package catalog now resolves every export's ClassIndex into a class export
+and follows that class export's SuperIndex until a null terminator or an
+explicit status. Positive indices remain local exports; negative indices are
+resolved through the owning package's import table and the registered package
+catalog. A per-package import-resolution cache avoids repeating the same
+outer-path lookup for every class in the same package.
+
+The result is a metadata-only class chain containing package ID, export index
+and object name for each resolved class export. Explicit statuses distinguish
+complete chains, null ClassIndex, missing package/export, invalid references,
+unsupported imported outer paths, ambiguous exports and inheritance cycles.
+Package registration now also validates ClassIndex, SuperIndex and Archetype
+signed indices before the snapshot is accepted.
+
+Synthetic coverage includes a four-level class chain crossing an imported
+package, a local class chain, a missing package, null ClassIndex, an inheritance
+cycle, and out-of-range ClassIndex/SuperIndex rejection. The resolver does not
+deserialize UClass fields, allocate UObject instances, run constructors, or
+claim that the object lifecycle is implemented.
