@@ -424,3 +424,10 @@ The Quake 4 patcher now updates both related ordering assertions. It preserves t
 
 
 The splash assertion spans two source lines in the pinned upstream test; the patcher now preserves that line break in its exact fail-closed replacement anchor.
+
+
+### Quake 4 SDL3 splash assertion anchor hardening — 2026-12-24
+
+The isolated build run `51620148292` passed the pre-build regression suite and applied the Android SDL3 backend edits, but its source patcher stopped because the splash-stacking assertion did not match a whitespace-sensitive literal anchor. No native compiler was started and no Quake 4 Core was produced.
+
+The patcher now identifies the single upstream assertion semantically with a bounded regular expression. It tolerates line wrapping and indentation while still requiring the exact source-level order: the legacy Android-incompatible `SDL_ShowWindow(s_sdlWindow)` assertion is replaced with `SDL3_SetWindowVisibilityCompat(true)` before `Sys_KeepSplashAboveWindow(...)`. The patcher refuses zero or multiple matches and rejects mixed legacy/updated assertions. A Quake 4 integration test checks that the whitespace-tolerant guard remains present.
