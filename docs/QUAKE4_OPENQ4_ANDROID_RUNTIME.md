@@ -421,3 +421,6 @@ The patcher now updates that upstream ordering assertion to require the Activity
 The isolated rebuild `51618189737` confirmed that the first fullscreen-order assertion was corrected: the Android Activity Surface strict harness and the updated fullscreen visibility-order check both passed. The next assertion in the same multi-display source-contract test still expected the direct desktop call `SDL_ShowWindow(s_sdlWindow)` before `Sys_KeepSplashAboveWindow(...)`. The Android patch intentionally replaces that direct call with `SDL3_SetWindowVisibilityCompat(true)`, so the test was again inspecting an unpatched desktop-only spelling.
 
 The Quake 4 patcher now updates both related ordering assertions. It preserves the required order—fullscreen transition, Activity-aware visibility helper, then splash stacking—and fails closed if either legacy assertion unexpectedly remains alongside its replacement. The OAgin Quake 4 integration test now checks both assertion migrations. This failure also occurred before Meson configuration and native compilation; no native Core or Release was produced by run `51618189737`.
+
+
+The splash assertion spans two source lines in the pinned upstream test; the patcher now preserves that line break in its exact fail-closed replacement anchor.
