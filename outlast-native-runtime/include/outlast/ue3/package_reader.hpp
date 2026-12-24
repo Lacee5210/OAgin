@@ -110,6 +110,11 @@ struct BlockVerification {
 };
 
 struct PropertyNameValue { std::uint32_t index{}; std::int32_t number{}; };
+struct PropertyByteEnumValue {
+    std::string enum_name;
+    std::int32_t enum_name_number{};
+    std::uint8_t value{};
+};
 struct PropertyObjectReference { std::int32_t package_index{}; };
 struct PropertyClassReference { std::int32_t package_index{}; };
 // Explicitly verified UE3 primitive structs. Unknown or differently-sized structs
@@ -118,7 +123,7 @@ struct PropertyVector3 { float x{}; float y{}; float z{}; };
 struct PropertyRotator { std::int32_t pitch{}; std::int32_t yaw{}; std::int32_t roll{}; };
 using TaggedPropertyValue = std::variant<
     std::monostate, bool, std::int32_t, std::uint32_t, std::int64_t,
-    std::uint64_t, float, double, std::uint8_t, PropertyNameValue,
+    std::uint64_t, float, double, std::uint8_t, PropertyNameValue, PropertyByteEnumValue,
     PropertyObjectReference, PropertyClassReference, PropertyVector3, PropertyRotator, std::string>;
 
 struct TaggedProperty {
