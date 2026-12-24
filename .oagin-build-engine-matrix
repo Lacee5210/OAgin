@@ -1,3 +1,3 @@
-engine=package
-reason=outlast-android-controller-axis-host-fix-package-verification
-revision=85
+engine=quake4
+reason=quake4-android-sdl3-settings-recovery-fix
+revision=86
