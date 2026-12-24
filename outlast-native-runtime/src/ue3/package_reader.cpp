@@ -1096,7 +1096,12 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             property.decoded_value = decoded;
         } else if (property_type_text == "ByteProperty") {
             if (value.size() != 1u) throw PackageError("UE3 ByteProperty does not have a one-byte value.");
-            property.decoded_value = value.front();
+            if (!property.enum_name.empty() && property.enum_name != "None") {
+                property.decoded_value = PropertyByteEnumValue{
+                    property.enum_name, property.enum_name_number, value.front()};
+            } else {
+                property.decoded_value = value.front();
+            }
         } else if (property_type_text == "NameProperty") {
             if (value.size() != 8u) throw PackageError("UE3 NameProperty does not have an eight-byte FName value.");
             const auto index = i32_at(value, 0u);
