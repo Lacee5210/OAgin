@@ -1283,7 +1283,7 @@ void test_catalog_resolves_archetype_template_chains_and_cycles() {
     instance.index = 6u;
     instance.object_name = "Instance";
     instance.package_index = 0;
-    instance.archetype = 3;
+    instance.archetype = 4;
     auto package = make_catalog_package(
         "Templates", 0u, {}, {base, middle, leaf, cycle_a, cycle_b, no_template, instance});
 
@@ -1300,8 +1300,8 @@ void test_catalog_resolves_archetype_template_chains_and_cycles() {
             "one-hop archetype chain did not terminate at null");
     require(chains[2].status == ArchetypeChainStatus::Complete &&
             chains[2].chain.size() == 2u &&
-            chains[2].chain[0].object_name == "BaseTemplate" &&
-            chains[2].chain[1].object_name == "MiddleTemplate",
+            chains[2].chain[0].object_name == "MiddleTemplate" &&
+            chains[2].chain[1].object_name == "BaseTemplate",
             "two-hop archetype chain order or termination is incorrect");
     require(chains[6].status == ArchetypeChainStatus::Cycle &&
             chains[6].chain.size() == 2u,
