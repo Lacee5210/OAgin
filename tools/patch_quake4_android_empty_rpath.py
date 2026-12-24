@@ -66,16 +66,13 @@ def patch(path: Path) -> bool:
     result = "".join(lines)
     # Re-parse the modified edge before touching the build file.
     checked_lines = result.splitlines(keepends=True)
-    _, checked_end = _target_block(checked_lines)
-    checked_block = "".join(checked_lines[:checked_end])
-    checked_link_lines = [line for line in checked_lines if line.lstrip().startswith("LINK_ARGS = ")]
+    checked_start, checked_end = _target_block(checked_lines)
+    checked_block = "".join(checked_lines[checked_start:checked_end])
     target_link_lines = [line for line in checked_block.splitlines() if line.lstrip().startswith("LINK_ARGS = ")]
     if len(target_link_lines) != 1 or "-Wl,-rpath," in target_link_lines[0]:
         raise ValueError("patched Quake 4 LINK_ARGS did not pass post-write validation")
     if target_link_lines[0].count("-Wl,--start-group") != 1 or target_link_lines[0].count("-Wl,--end-group") != 1:
         raise ValueError("patched Quake 4 linker group markers changed unexpectedly")
-    if len(checked_link_lines) < 1:
-        raise ValueError("Ninja linker properties disappeared during patching")
 
     temporary = path.with_name(path.name + ".oagin-tmp")
     temporary.write_text(result, encoding="utf-8")
