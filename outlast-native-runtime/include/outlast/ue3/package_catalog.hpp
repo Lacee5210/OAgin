@@ -126,6 +126,27 @@ struct ExportClassHierarchy {
     std::vector<ClassHierarchyEntry> classes;
 };
 
+enum class ReflectionObjectKind : std::uint8_t {
+    Class,
+    Enum,
+    ScriptStruct,
+    Function,
+    Struct,
+    Property,
+    OtherResolved,
+    Unresolved
+};
+
+struct ExportReflectionKind {
+    std::uint32_t source_export_index{};
+    ReflectionObjectKind kind{ReflectionObjectKind::Unresolved};
+};
+
+// Classifies only resolved ClassIndex/SuperIndex metadata. It does not read
+// UObject payloads or infer serialized UClass/UEnum member layouts.
+std::vector<ExportReflectionKind> classify_export_reflection_kinds(
+    const std::vector<ExportClassHierarchy>& hierarchies);
+
 // Reads only package metadata/tables and builds the package-local graph.
 // Export serial payloads are not read by this factory.
 PackageSnapshot load_package_snapshot(const std::filesystem::path& package_path);
