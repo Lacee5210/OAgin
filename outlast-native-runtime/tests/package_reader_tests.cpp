@@ -919,6 +919,20 @@ void test_typed_property_values_reject_invalid_widths_and_references() {
         require(rejects(names, std::move(serial)), "NameProperty accepted an invalid FName index");
     }
     {
+        const std::vector<std::string> names{"None", "Class", "Core", "DefaultClass", "ClassProperty"};
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, 3); append_i32(serial, 0); serial.insert(serial.end(), {1u, 2u, 3u});
+        append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "ClassProperty accepted the wrong byte width");
+    }
+    {
+        const std::vector<std::string> names{"None", "Class", "Core", "DefaultClass", "ClassProperty"};
+        Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
+        append_i32(serial, 4); append_i32(serial, 0); append_i32(serial, -2);
+        append_fname(serial, 0);
+        require(rejects(names, std::move(serial)), "ClassProperty accepted an invalid package index");
+    }
+    {
         const std::vector<std::string> names{"None", "Class", "Core", "Description", "StrProperty"};
         Bytes value; append_fstring(value, "fixture"); value.push_back(0x7Fu);
         Bytes serial; append_fname(serial, 3); append_fname(serial, 4);
@@ -926,6 +940,51 @@ void test_typed_property_values_reject_invalid_widths_and_references() {
         serial.insert(serial.end(), value.begin(), value.end()); append_fname(serial, 0);
         require(rejects(names, std::move(serial)), "StrProperty accepted bytes after its FString terminator");
     }
+}
+
+void test_class_property_decoding_and_graph_edge() {
+    const std::vector<std::string> names{
+        "None", "Class", "Core", "DefaultClass", "ClassProperty"};
+    Bytes serial;
+    append_fname(serial, 3); // DefaultClass
+    append_fname(serial, 4); // ClassProperty
+    append_i32(serial, 4);   // FPackageIndex
+    append_i32(serial, 0);   // ArrayIndex
+    append_i32(serial, -1);  // Import[0]
+    append_fname(serial, 0); // None
+
+    const auto fixture = build_zlib_export_fixture(
+        -1, -1, 868u, 3u, names, std::move(serial));
+    TemporaryPackage file(fixture.file);
+    outlast::ue3::PackageReader reader(file.path());
+    const auto name_table = reader.read_name_table();
+    const auto exports = reader.read_export_table(name_table);
+    const auto block = reader.read_tagged_properties(exports.front(), name_table);
+    require(block.properties.size() == 1u &&
+            std::holds_alternative<outlast::ue3::PropertyClassReference>(
+                block.properties.front().decoded_value) &&
+            std::get<outlast::ue3::PropertyClassReference>(
+                block.properties.front().decoded_value).package_index == -1,
+            "ClassProperty did not preserve its signed FPackageIndex target");
+
+    const auto imports = reader.read_import_table(name_table);
+    const auto dependencies = reader.read_dependency_table();
+    auto graph = outlast::ue3::build_package_object_graph(
+        reader.summary(), imports, exports, dependencies);
+    const auto stats = outlast::ue3::append_tagged_property_reference_edges(
+        graph, 0u, block, reader.summary().import_count, reader.summary().export_count);
+    require(stats.total_reference_count == 0u &&
+            stats.total_class_reference_count == 1u &&
+            stats.non_null_class_reference_count == 1u &&
+            stats.null_class_reference_count == 0u,
+            "ClassProperty graph-reference counters are incorrect");
+    require(graph.edges.size() == 3u &&
+            graph.edges.back().relation ==
+                outlast::ue3::PackageObjectRelation::TaggedClassPropertyReference &&
+            graph.edges.back().target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges.back().target.index == 0u &&
+            graph.edges.back().property_name == "DefaultClass",
+            "ClassProperty did not create a separately labelled import graph edge");
 }
 
 void test_package_object_graph_and_signed_package_indices() {
@@ -1046,6 +1105,18 @@ void test_tagged_property_object_references_extend_the_package_graph() {
         outlast::ue3::PropertyObjectReference{0};
     block.properties.push_back(null_reference);
 
+    outlast::ue3::TaggedProperty class_reference;
+    class_reference.name = "AllowedClass";
+    class_reference.decoded_value =
+        outlast::ue3::PropertyClassReference{-1};
+    block.properties.push_back(class_reference);
+
+    outlast::ue3::TaggedProperty null_class_reference;
+    null_class_reference.name = "OptionalClass";
+    null_class_reference.decoded_value =
+        outlast::ue3::PropertyClassReference{0};
+    block.properties.push_back(null_class_reference);
+
     outlast::ue3::TaggedProperty opaque_value;
     opaque_value.name = "OpaqueStruct";
     opaque_value.decoded_value = std::monostate{};
@@ -1055,9 +1126,12 @@ void test_tagged_property_object_references_extend_the_package_graph() {
         graph, 1u, block, 2u, 2u);
     require(stats.total_reference_count == 3u &&
             stats.non_null_reference_count == 2u &&
-            stats.null_reference_count == 1u,
-            "tagged-property reference accounting is incorrect");
-    require(graph.edges.size() == 2u,
+            stats.null_reference_count == 1u &&
+            stats.total_class_reference_count == 2u &&
+            stats.non_null_class_reference_count == 1u &&
+            stats.null_class_reference_count == 1u,
+            "tagged object/class reference accounting is incorrect");
+    require(graph.edges.size() == 3u,
             "null or opaque properties incorrectly created object graph edges");
 
     require(graph.edges[0].source.kind == outlast::ue3::PackageObjectKind::Export &&
@@ -1074,6 +1148,12 @@ void test_tagged_property_object_references_extend_the_package_graph() {
             graph.edges[1].target.index == 1u &&
             graph.edges[1].property_name == "Owner",
             "positive ObjectProperty reference did not create its export edge");
+    require(graph.edges[2].relation ==
+                outlast::ue3::PackageObjectRelation::TaggedClassPropertyReference &&
+            graph.edges[2].target.kind == outlast::ue3::PackageObjectKind::Import &&
+            graph.edges[2].target.index == 0u &&
+            graph.edges[2].property_name == "AllowedClass",
+            "ClassProperty reference did not create its typed class-reference edge");
 
     outlast::ue3::TaggedPropertyBlock malformed;
     outlast::ue3::TaggedProperty invalid_reference;
@@ -1089,8 +1169,24 @@ void test_tagged_property_object_references_extend_the_package_graph() {
     } catch (const outlast::ue3::PackageError&) {
         invalid_index_rejected = true;
     }
-    require(invalid_index_rejected && graph.edges.size() == 2u,
+    require(invalid_index_rejected && graph.edges.size() == 3u,
             "invalid property reference was accepted or partially mutated the graph");
+
+    outlast::ue3::TaggedPropertyBlock malformed_class;
+    outlast::ue3::TaggedProperty invalid_class_reference;
+    invalid_class_reference.name = "InvalidClass";
+    invalid_class_reference.decoded_value =
+        outlast::ue3::PropertyClassReference{-3};
+    malformed_class.properties.push_back(invalid_class_reference);
+    bool invalid_class_index_rejected = false;
+    try {
+        (void)outlast::ue3::append_tagged_property_reference_edges(
+            graph, 1u, malformed_class, 2u, 2u);
+    } catch (const outlast::ue3::PackageError&) {
+        invalid_class_index_rejected = true;
+    }
+    require(invalid_class_index_rejected && graph.edges.size() == 3u,
+            "invalid ClassProperty was accepted or partially mutated the graph");
 
     bool invalid_source_rejected = false;
     try {
@@ -2355,6 +2451,7 @@ int main() {
         test_tagged_property_parser_rejects_malformed_serial_data();
         test_struct_property_decoding_is_conservative_for_unknown_layouts();
         test_typed_property_values_reject_invalid_widths_and_references();
+        test_class_property_decoding_and_graph_edge();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
         test_tagged_property_object_references_extend_the_package_graph();
