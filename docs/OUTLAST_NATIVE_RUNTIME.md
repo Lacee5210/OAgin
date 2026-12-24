@@ -660,3 +660,28 @@ This confirms one-hop Archetype reference resolution only. It does not follow
 template chains, deserialize class fields, instantiate UObject objects, run
 constructors or UnrealScript, load maps/assets, render frames or implement
 playable gameplay. The native runtime is not yet a playable Core or APK.
+
+
+## 2026-12-24 — Archetype/template chain traversal
+
+The package catalog now exposes `resolve_export_archetype_chains()`. Starting
+from each export's signed Archetype reference, it resolves local exports or
+imports through the registered cross-package catalog, then follows the target
+export's own Archetype reference. Each chain entry records only the owning
+package ID, zero-based export index and object name in the in-memory result.
+The traversal is bounded by the total number of registered exports and tracks
+(package ID, export index) identities to detect cycles.
+
+Null source Archetypes remain a distinct empty-chain status. A chain ending at
+a target with a null Archetype is complete. Missing package/export, invalid
+reference, unsupported outer path, ambiguous import and cycle outcomes remain
+explicit; unresolved references are never guessed. This is metadata traversal
+only: it does not construct UObject instances, deserialize class-specific
+fields or execute UnrealScript.
+
+Synthetic regression coverage includes null, one-hop, multi-hop ordering and
+a two-export cycle. The isolated host/Android ARM64 workflow is running for
+the final source commit; private three-package validation of chain-depth/status
+aggregates is not yet complete. Ghidra baseline #84 remains valid because the
+hash-pinned PE32 input and Ghidra scripts were not changed. No other engine,
+APK or distributable Core is built by this change.
