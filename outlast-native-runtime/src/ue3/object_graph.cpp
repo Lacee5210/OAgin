@@ -113,31 +113,49 @@ TaggedPropertyReferenceStats append_tagged_property_reference_edges(
         PackageObjectKind::Export, source_export_index};
 
     for (const auto& property : property_block.properties) {
-        const auto* reference =
+        const auto* object_reference =
             std::get_if<PropertyObjectReference>(&property.decoded_value);
-        if (reference == nullptr) {
+        const auto* class_reference =
+            std::get_if<PropertyClassReference>(&property.decoded_value);
+        if (object_reference == nullptr && class_reference == nullptr) {
             continue;
         }
         if (property.array_index < 0) {
             throw PackageError("Tagged property has a negative array index.");
         }
 
-        ++stats.total_reference_count;
-        const auto target = resolve_package_index(
-            reference->package_index, import_count, export_count);
+        const bool is_class_reference = class_reference != nullptr;
+        const auto raw_reference = is_class_reference
+            ? class_reference->package_index
+            : object_reference->package_index;
+        if (is_class_reference) ++stats.total_class_reference_count;
+        else ++stats.total_reference_count;
+
+        const auto target = resolve_package_index(raw_reference, import_count, export_count);
         if (target.is_null()) {
-            ++stats.null_reference_count;
+            if (is_class_reference) ++stats.null_class_reference_count;
+            else ++stats.null_reference_count;
             continue;
         }
 
         PackageObjectEdge edge;
         edge.source = source;
-        edge.relation = PackageObjectRelation::TaggedPropertyReference;
+        edge.relation = is_class_reference
+            ? PackageObjectRelation::TaggedClassPropertyReference
+            : PackageObjectRelation::TaggedPropertyReference;
         edge.target = target;
         edge.property_name = property.name;
         edge.property_array_index = property.array_index;
         pending_edges.push_back(std::move(edge));
-        ++stats.non_null_reference_count;
+        if (is_class_reference) ++stats.non_null_class_reference_count;
+        else ++stats.non_null_reference_count;
+    }
+
+    if (stats.total_reference_count !=
+            stats.non_null_reference_count + stats.null_reference_count ||
+        stats.total_class_reference_count !=
+            stats.non_null_class_reference_count + stats.null_class_reference_count) {
+        throw PackageError("Tagged object/class reference counters failed their accounting invariant.");
     }
 
     // Commit only after every typed reference has passed bounds validation.
