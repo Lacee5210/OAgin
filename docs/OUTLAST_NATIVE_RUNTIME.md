@@ -763,3 +763,21 @@ per-package receipt and checkout privacy gates also passed. Only non-sensitive
 aggregate counts were emitted. Private names, paths, function metadata and
 serialized bytes remained on the Reverse runner. No executable-derived or
 game-derived content entered the public checkout.
+
+
+## 2026-12-24 — typed ByteProperty enum values
+
+For the measured Outlast UE3 dialects, `ByteProperty` tag metadata already
+provides an enum FName and the serialized value is exactly one byte. When the
+enum FName is neither empty nor `None`, the parser now returns a
+`PropertyByteEnumValue` containing the enum name, FName number and numeric
+byte value together. The original enum metadata and `value_bytes` remain
+preserved on the enclosing tagged property. A `None` enum continues to
+produce a plain `std::uint8_t`; older supported tag layouts without enum-name
+metadata also keep the plain-byte path.
+
+Synthetic regression tests cover a named enum value and a no-enum byte value.
+The decoder does not infer a symbolic enum label from the numeric byte: that
+requires the corresponding enum declaration/UObject metadata, which remains a
+later reflection milestone. The new source is awaiting its isolated host and
+Android ARM64 build plus the refreshed private three-package validation.
