@@ -1,5 +1,7 @@
 #include "outlast/ue3/enum_reflection.hpp"
 
+#include <algorithm>
+
 #include "outlast/ue3/object_graph.hpp"
 
 #include <cstring>
