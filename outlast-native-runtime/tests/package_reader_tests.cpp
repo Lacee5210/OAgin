@@ -1246,6 +1246,68 @@ void test_catalog_resolves_export_archetypes_across_package_owners() {
             "zero Archetype reference was not preserved as null");
 }
 
+void test_catalog_resolves_archetype_template_chains_and_cycles() {
+    using outlast::ue3::ArchetypeChainStatus;
+    using outlast::ue3::ExportEntry;
+    using outlast::ue3::ImportEntry;
+
+    ExportEntry base;
+    base.index = 0u;
+    base.object_name = "BaseTemplate";
+    base.package_index = 0;
+    ExportEntry middle;
+    middle.index = 1u;
+    middle.object_name = "MiddleTemplate";
+    middle.package_index = 0;
+    middle.archetype = 1;
+    ExportEntry leaf;
+    leaf.index = 2u;
+    leaf.object_name = "LeafTemplate";
+    leaf.package_index = 0;
+    leaf.archetype = 2;
+    ExportEntry cycle_a;
+    cycle_a.index = 3u;
+    cycle_a.object_name = "CycleA";
+    cycle_a.package_index = 0;
+    cycle_a.archetype = 5;
+    ExportEntry cycle_b;
+    cycle_b.index = 4u;
+    cycle_b.object_name = "CycleB";
+    cycle_b.package_index = 0;
+    cycle_b.archetype = 4;
+    ExportEntry no_template;
+    no_template.index = 5u;
+    no_template.object_name = "NoTemplate";
+    no_template.package_index = 0;
+    ExportEntry instance;
+    instance.index = 6u;
+    instance.object_name = "Instance";
+    instance.package_index = 0;
+    instance.archetype = 3;
+    auto package = make_catalog_package(
+        "Templates", 0u, {}, {base, middle, leaf, cycle_a, cycle_b, no_template, instance});
+
+    outlast::ue3::PackageCatalog catalog;
+    catalog.add_package(std::move(package));
+    const auto chains = catalog.resolve_export_archetype_chains("Templates");
+    require(chains.size() == 7u, "archetype chain resolver returned wrong export count");
+    require(chains[0].status == ArchetypeChainStatus::NullReference &&
+            chains[0].chain.empty(),
+            "null source archetype did not remain a distinct empty chain");
+    require(chains[1].status == ArchetypeChainStatus::Complete &&
+            chains[1].chain.size() == 1u &&
+            chains[1].chain[0].object_name == "BaseTemplate",
+            "one-hop archetype chain did not terminate at null");
+    require(chains[2].status == ArchetypeChainStatus::Complete &&
+            chains[2].chain.size() == 2u &&
+            chains[2].chain[0].object_name == "BaseTemplate" &&
+            chains[2].chain[1].object_name == "MiddleTemplate",
+            "two-hop archetype chain order or termination is incorrect");
+    require(chains[6].status == ArchetypeChainStatus::Cycle &&
+            chains[6].chain.size() == 2u,
+            "archetype cycle was not detected with bounded traversal");
+}
+
 void test_catalog_resolves_cross_package_class_hierarchies() {
     using outlast::ue3::ClassHierarchyStatus;
     using outlast::ue3::ExportEntry;
@@ -2277,6 +2339,7 @@ int main() {
         test_cross_package_import_resolution_rejects_outer_cycles();
         test_package_catalog_rejects_duplicate_package_ids();
         test_catalog_resolves_export_archetypes_across_package_owners();
+        test_catalog_resolves_archetype_template_chains_and_cycles();
         test_catalog_resolves_cross_package_class_hierarchies();
         test_package_catalog_rejects_invalid_class_and_super_references();
         test_object_graph_rejects_invalid_package_index();
