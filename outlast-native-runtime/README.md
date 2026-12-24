@@ -458,3 +458,13 @@ resolution through the physical owner. See
 The package-catalog inspector also reports only aggregate counts for
 resolved imports/ObjectProperty edges whose physical export owner differs
 from the namespace root; it does not emit the package identifiers or paths.
+
+
+### Private three-package acceptance — validation #54
+
+The cross-package imported-Outer catalog and its privacy-safe namespace-root /
+physical-owner counters passed private validation #54 using public source
+commit `313be90c0dffb2ccdcbe55a6939ed6dc52b4cf65`. The real three-package
+reader, ObjectProperty, ClassIndex/SuperIndex and aggregate-accounting gates
+passed. Full package/object metadata and game data remain private. This
+milestone is reference/parser validation, not a playable runtime.
