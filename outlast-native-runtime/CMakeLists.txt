@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 project(outlast_native_runtime VERSION 0.1.0 LANGUAGES CXX)
 
 # ByteProperty enum metadata/value decoding is covered by package_reader_tests.cpp.
+# NameProperty FName name-table resolution is covered by package_reader_tests.cpp.
 
 option(OUTLAST_BUILD_TESTS "Build host-side UE3 package parser tests" ON)
 
