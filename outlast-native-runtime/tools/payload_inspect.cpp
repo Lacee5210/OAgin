@@ -358,6 +358,7 @@ int main(int argc, char** argv) {
                   << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"
                   << "  \"failureSamplesOmitted\": "
                   << (failed_property_block_count - failure_samples.size()) << ",\n";
+        print_count_map("uEnumNativeTailFailureMessages", uenum_native_tail_failure_messages, true);
         print_count_map("serialExportClassCounts", serial_export_class_counts, true);
         print_count_map("propertyTypeCounts", property_type_counts, true);
         print_count_map("structNameCounts", struct_name_counts, true);
