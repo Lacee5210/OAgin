@@ -134,6 +134,12 @@ int main(int argc, char** argv) {
         std::uint64_t uenum_next_field_import_count = 0u;
         std::uint64_t uenum_next_field_export_count = 0u;
         Counts uenum_native_tail_failure_messages;
+        std::vector<outlast::ue3::EnumDeclaration> enum_declarations;
+        std::vector<outlast::ue3::PropertyByteEnumValue> byte_enum_uses;
+        std::uint64_t byte_enum_resolved_count = 0u;
+        std::uint64_t byte_enum_missing_declaration_count = 0u;
+        std::uint64_t byte_enum_ambiguous_declaration_count = 0u;
+        std::uint64_t byte_enum_value_out_of_range_count = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
         Counts struct_name_counts;
@@ -199,6 +205,11 @@ int main(int argc, char** argv) {
                             property.array_index
                         });
                     }
+                    if (const auto* byte_enum =
+                            std::get_if<outlast::ue3::PropertyByteEnumValue>(
+                                &property.decoded_value)) {
+                        byte_enum_uses.push_back(*byte_enum);
+                    }
                     const bool opaque_value =
                         std::holds_alternative<std::monostate>(property.decoded_value);
                     if (opaque_value) ++opaque_property_value_count;
@@ -233,6 +244,10 @@ int main(int argc, char** argv) {
                         const auto enum_tail = outlast::ue3::decode_uenum_native_tail(
                             block.trailing_native_bytes, names, summary);
                         ++uenum_native_tail_decoded_count;
+                        enum_declarations.push_back(outlast::ue3::EnumDeclaration{
+                            package_path.stem().string(), item.index,
+                            item.object_name, item.object_name_number,
+                            enum_tail.enumerators});
                         uenum_enumerator_name_count += enum_tail.enumerators.size();
                         if (enum_tail.enumerators.size() > uenum_maximum_enumerator_count) {
                             uenum_maximum_enumerator_count = enum_tail.enumerators.size();
@@ -277,6 +292,25 @@ int main(int argc, char** argv) {
             }
         }
 
+        for (const auto& byte_enum : byte_enum_uses) {
+            const auto resolution =
+                outlast::ue3::resolve_byte_enum_value(byte_enum, enum_declarations);
+            switch (resolution.status) {
+                case outlast::ue3::ByteEnumResolutionStatus::Resolved:
+                    ++byte_enum_resolved_count;
+                    break;
+                case outlast::ue3::ByteEnumResolutionStatus::MissingDeclaration:
+                    ++byte_enum_missing_declaration_count;
+                    break;
+                case outlast::ue3::ByteEnumResolutionStatus::AmbiguousDeclaration:
+                    ++byte_enum_ambiguous_declaration_count;
+                    break;
+                case outlast::ue3::ByteEnumResolutionStatus::ValueOutOfRange:
+                    ++byte_enum_value_out_of_range_count;
+                    break;
+            }
+        }
+
         const auto struct_type_entry = property_type_counts.find("StructProperty");
         const std::uint64_t struct_property_type_count =
             struct_type_entry == property_type_counts.end() ? 0u : struct_type_entry->second;
@@ -305,7 +339,11 @@ int main(int argc, char** argv) {
                 uenum_next_field_null_count +
                 uenum_next_field_import_count +
                 uenum_next_field_export_count ||
-            uenum_maximum_enumerator_count > uenum_enumerator_name_count) {
+            uenum_maximum_enumerator_count > uenum_enumerator_name_count ||
+            byte_enum_uses.size() != byte_enum_resolved_count +
+                byte_enum_missing_declaration_count +
+                byte_enum_ambiguous_declaration_count +
+                byte_enum_value_out_of_range_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
         }
@@ -352,6 +390,15 @@ int main(int argc, char** argv) {
                   << "    \"nextFieldNullCount\": " << uenum_next_field_null_count << ",\n"
                   << "    \"nextFieldImportCount\": " << uenum_next_field_import_count << ",\n"
                   << "    \"nextFieldExportCount\": " << uenum_next_field_export_count << "\n"
+                  << "  },\n"
+                  << "  \"bytePropertyEnumResolution\": {\n"
+                  << "    \"taggedValueCount\": " << byte_enum_uses.size() << ",\n"
+                  << "    \"resolvedCount\": " << byte_enum_resolved_count << ",\n"
+                  << "    \"missingDeclarationCount\": " << byte_enum_missing_declaration_count << ",\n"
+                  << "    \"ambiguousDeclarationCount\": " << byte_enum_ambiguous_declaration_count << ",\n"
+                  << "    \"valueOutOfRangeCount\": " << byte_enum_value_out_of_range_count << ",\n"
+                  << "    \"resolutionScope\": \"package-local only\",\n"
+                  << "    \"enumDeclarationCount\": " << enum_declarations.size() << "\n"
                   << "  },\n"
                   << "  \"propertySampleLimit\": " << kMaxPropertySamples << ",\n"
                   << "  \"propertySamplesOmitted\": " << (property_count - property_samples.size()) << ",\n"

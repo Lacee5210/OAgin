@@ -1108,6 +1108,79 @@ void test_uenum_native_tail_decoding() {
             "UEnum decoder accepted a non-aligned package name table");
 }
 
+void test_byte_enum_symbolic_resolution() {
+    using outlast::ue3::ByteEnumResolutionStatus;
+    using outlast::ue3::EnumDeclaration;
+    using outlast::ue3::PropertyByteEnumValue;
+
+    const EnumDeclaration core_state{
+        "Core", 12u, "State", 0,
+        {{0u, 0, "Idle"}, {1u, 0, "Running"}, {2u, 1, "Paused"}}
+    };
+    const EnumDeclaration core_mode{
+        "Core", 13u, "Mode", 0,
+        {{0u, 0, "SinglePlayer"}, {1u, 0, "Cooperative"}}
+    };
+
+    const auto resolved = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"sTaTe", 0, 1u}, {core_state, core_mode});
+    require(resolved.status == ByteEnumResolutionStatus::Resolved &&
+            resolved.enum_package_id == "Core" &&
+            resolved.enum_export_index == 12u &&
+            resolved.value == 1u &&
+            resolved.enumerator.resolved_name == "Running" &&
+            resolved.enumerator.number == 0,
+            "ByteProperty value did not resolve through its matching UEnum declaration");
+
+    const auto suffix_resolved = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"State", 3, 2u},
+        {EnumDeclaration{"Core", 14u, "State", 3,
+                         {{0u, 0, "A"}, {1u, 0, "B"}, {2u, 4, "C"}}}});
+    require(suffix_resolved.status == ByteEnumResolutionStatus::Resolved &&
+            suffix_resolved.enumerator.resolved_name == "C" &&
+            suffix_resolved.enumerator.number == 4,
+            "ByteProperty/UEnum FName suffix matching was not preserved");
+
+    const auto missing = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"MissingEnum", 0, 0u}, {core_state});
+    require(missing.status == ByteEnumResolutionStatus::MissingDeclaration,
+            "ByteProperty resolver did not report a missing enum declaration");
+
+    const auto ambiguous = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"State", 0, 1u},
+        {core_state,
+         EnumDeclaration{"Engine", 3u, "State", 0,
+                         {{0u, 0, "Off"}, {1u, 0, "On"}}}});
+    require(ambiguous.status == ByteEnumResolutionStatus::AmbiguousDeclaration,
+            "ByteProperty resolver guessed between two distinct UEnum declarations");
+
+    const auto out_of_range = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"Mode", 0, 2u}, {core_mode});
+    require(out_of_range.status == ByteEnumResolutionStatus::ValueOutOfRange,
+            "ByteProperty resolver accepted a byte outside the UEnum Names array");
+
+    const auto no_suffix_match = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"State", 1, 1u}, {core_state});
+    require(no_suffix_match.status == ByteEnumResolutionStatus::MissingDeclaration,
+            "ByteProperty resolver ignored the serialized enum FName number");
+
+    const auto duplicate_copy = outlast::ue3::resolve_byte_enum_value(
+        PropertyByteEnumValue{"State", 0, 1u}, {core_state, core_state});
+    require(duplicate_copy.status == ByteEnumResolutionStatus::Resolved,
+            "ByteProperty resolver did not deduplicate the same physical enum export");
+
+    bool invalid_declaration_rejected = false;
+    try {
+        (void)outlast::ue3::resolve_byte_enum_value(
+            PropertyByteEnumValue{"State", 0, 0u},
+            {EnumDeclaration{"", 4u, "State", 0, {{0u, 0, "A"}}}});
+    } catch (const outlast::ue3::PackageError&) {
+        invalid_declaration_rejected = true;
+    }
+    require(invalid_declaration_rejected,
+            "ByteProperty resolver accepted an enum declaration without a package identity");
+}
+
 void test_name_property_resolves_package_name_table_string() {
     const std::vector<std::string> names{
         "None", "Class", "Core", "StateName", "NameProperty", "Ready"};
@@ -2737,6 +2810,7 @@ int main() {
         test_class_property_decoding_and_graph_edge();
         test_name_property_resolves_package_name_table_string();
         test_uenum_native_tail_decoding();
+        test_byte_enum_symbolic_resolution();
         test_byte_property_without_enum_remains_plain_byte();
         test_package_object_graph_and_signed_package_indices();
         test_package_object_graph_resolves_export_targets();
