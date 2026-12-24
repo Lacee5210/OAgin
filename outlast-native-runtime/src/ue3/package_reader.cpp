@@ -1109,7 +1109,7 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             if (index < 0 || static_cast<std::size_t>(index) >= names.size() || number < 0) {
                 throw PackageError("UE3 NameProperty contains an invalid FName reference.");
             }
-            property.decoded_value = PropertyNameValue{static_cast<std::uint32_t>(index), number};
+            property.decoded_value = PropertyNameValue{static_cast<std::uint32_t>(index), number, names[static_cast<std::size_t>(index)].value};
         } else if (property_type_text == "ObjectProperty") {
             if (value.size() != 4u) throw PackageError("UE3 ObjectProperty does not have a four-byte package index.");
             const auto package_index = i32_at(value, 0u);
