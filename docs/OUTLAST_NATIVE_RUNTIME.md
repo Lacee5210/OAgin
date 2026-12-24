@@ -822,5 +822,5 @@ tails. Those layouts remain opaque until separately measured and tested.
 Isolated OAgin workflow [#142](https://github.com/Lacee5210/OAgin/actions/runs/51641939999)
 passed host CMake/CTest, the package-catalog inspector build, ARM64 static
 library compilation, ELF verification and the no-game-data checkout gate.
-Private three-package validation #67 is pinned to source
-`3484adc9c0b1ae833d55b3f7bb93a66d08cc181e` and is pending.
+Private three-package validation [#67](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51641960248) passed against the exact source
+`3484adc9c0b1ae833d55b3f7bb93a66d08cc181e`. The private validator reconciled per-package and top-level reflection-kind totals with export counts and ClassIndex/SuperIndex completion statuses; previous package, ObjectProperty, ClassProperty, Archetype-chain, payload-profile, receipt and checkout privacy gates also passed.
