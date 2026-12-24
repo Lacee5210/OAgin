@@ -287,21 +287,25 @@ class TouchControlsIntegrationTests(unittest.TestCase):
 
     def test_outlast_overlay_hides_for_standard_right_stick_and_gamepad_motion_sources(self):
         activity = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastActivity.java")
-        axes = activity.split("private static boolean hasActiveJoystickAxis", 1)[1].split("    private static boolean isControllerMotionEvent", 1)[0]
-        sources = activity.split("private static boolean isControllerMotionEvent", 1)[1].split("    @Override public boolean dispatchKeyEvent", 1)[0]
-        dispatch = activity.split("@Override public boolean dispatchGenericMotionEvent", 1)[1].split("    @Override public boolean dispatchTouchEvent", 1)[0]
+        policy = self.read("app/src/main/java/com/oagin/app/engine/outlast/OutlastControllerInputPolicy.java")
+        dispatch = activity.split("@Override public boolean dispatchGenericMotionEvent", 1)[1].split(
+            "    @Override public boolean dispatchTouchEvent", 1
+        )[0]
 
-        # Android's standard right stick is AXIS_RX/AXIS_RY; Z/RZ are retained
-        # for devices using the alternate mapping.
-        self.assertIn("MotionEvent.AXIS_RX", axes)
-        self.assertIn("MotionEvent.AXIS_RY", axes)
-        self.assertIn("MotionEvent.AXIS_Z", axes)
-        self.assertIn("MotionEvent.AXIS_RZ", axes)
-        self.assertIn("InputDevice.SOURCE_CLASS_JOYSTICK", sources)
-        self.assertIn("InputDevice.SOURCE_GAMEPAD", sources)
+        self.assertIn("OutlastControllerInputPolicy.hasActiveAxes(", activity)
+        self.assertIn("MotionEvent.AXIS_RX", activity)
+        self.assertIn("MotionEvent.AXIS_RY", activity)
+        self.assertIn("MotionEvent.AXIS_Z", activity)
+        self.assertIn("MotionEvent.AXIS_RZ", activity)
+        self.assertIn("OutlastControllerInputPolicy.isControllerSource(", activity)
+        self.assertIn("InputDevice.SOURCE_CLASS_JOYSTICK", activity)
+        self.assertIn("InputDevice.SOURCE_GAMEPAD", activity)
         self.assertIn("isControllerMotionEvent(event)", dispatch)
         self.assertIn("hasActiveJoystickAxis(event)", dispatch)
         self.assertIn("setTouchOverlayVisible(false)", dispatch)
+        self.assertIn("AXIS_DEAD_ZONE = 0.25f", policy)
+        self.assertIn("Float.isFinite(axis)", policy)
+
 
     def test_sdl_patcher_supports_cursor_only_open_touch_hosts(self):
         import textwrap
