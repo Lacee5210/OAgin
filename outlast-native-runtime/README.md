@@ -1,6 +1,6 @@
 # Outlast Native — clean-room UE3 runtime foundation
 
-**Status: source foundation in progress. Archetype/template-chain traversal passed host/ARM64 CI #110 and private #60; ClassProperty passed host/ARM64 #121 and private #62; ByteProperty enum values passed host/ARM64 #128 and private #63; NameProperty FName resolution passed host/ARM64 #136 and private #65; UE3 reflection-object census passed host/ARM64 #142 and private three-package validation #67. This is not a playable Outlast Engine Core.**
+**Status:** UE3 868/3 and 860/2 package parsing, three-package private validation, bounded Vector/Rotator codecs, class-hierarchy resolution and Archetype/template-chain traversal are verified; ClassProperty, ByteProperty enum metadata and NameProperty FName decoding are implemented; UEnum native-tail decoding and private three-package validation passed OAgin host/ARM64 CI #145–#147 and Reverse #70 twice. Symbolic ByteProperty-to-UEnum lookup, UClass field decoding, UObject instantiation and a playable runtime remain in progress; not launchable
 
 This directory is a separate, platform-independent C++ runtime project for the future
 outlast-native Android ARM64 Core. It is intentionally separate from OAgin's existing
@@ -564,3 +564,23 @@ serialized numeric FName suffix and the resolved base string. The raw eight
 bytes remain on the tagged property. The suffix is not flattened into the
 base string; UEnum symbolic-value resolution remains a separate reflection
 task.
+
+
+### UEnum native-tail decoding — Outlast 860/2 and 868/3
+
+The native payload reader now recognizes direct `Enum` exports and decodes
+the bounded UEnum native tail following the None tagged-property terminator.
+The serialized tail is `UField::Next` (signed FPackageIndex), followed by
+`TArray<FName>` (signed count, then name-index/number pairs). Name indices
+are resolved against the complete package name table; FName numeric suffixes
+remain separate. The decoder enforces the measured Outlast file/licensee
+versions, count and byte limits, package-index bounds, name-index bounds and
+exact tail consumption.
+
+This was tested with synthetic valid/invalid cases and built into the
+Android ARM64 Outlast static library. The private payload scan validated all
+detected direct UEnum exports across three real packages. Only aggregate
+counts and generic failure categories are emitted from the private runner.
+This does not yet resolve a ByteProperty's enum FName to a specific UEnum
+export or turn the stored byte into a symbolic enumerator; that mapping is
+the next reflection milestone.

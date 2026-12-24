@@ -816,11 +816,61 @@ export count and checks that resolved kinds equal complete class hierarchies,
 while unresolved kinds equal non-complete hierarchies. No private class names,
 package paths, serialized payloads or Ghidra-derived identifiers are emitted.
 
-This is an inventory step, not a UEnum/UClass payload decoder. It does not
-interpret UEnum name arrays, UClass member fields, UProperty offsets or native
-tails. Those layouts remain opaque until separately measured and tested.
+At the time of this census commit, UEnum/UClass payloads were still opaque.
+The subsequent UEnum native-tail milestone below adds a bounded decoder for
+the measured Outlast dialects; UClass member fields and UProperty offsets
+remain unsupported.
 Isolated OAgin workflow [#142](https://github.com/Lacee5210/OAgin/actions/runs/51641939999)
 passed host CMake/CTest, the package-catalog inspector build, ARM64 static
 library compilation, ELF verification and the no-game-data checkout gate.
 Private three-package validation [#67](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51641960248) passed against the exact source
 `3484adc9c0b1ae833d55b3f7bb93a66d08cc181e`. The private validator reconciled per-package and top-level reflection-kind totals with export counts and ClassIndex/SuperIndex completion statuses; previous package, ObjectProperty, ClassProperty, Archetype-chain, payload-profile, receipt and checkout privacy gates also passed.
+
+
+## 2026-12-24 — Bounded UEnum native-tail decoding
+
+The UEnum serialized layout was checked against the public UE3 reference
+implementation before decoding Outlast payloads. In that implementation,
+`UEnum::Serialize` calls `UField::Serialize` and then serializes
+`TArray<FName> Names`. For package versions newer than
+`VER_MOVED_SUPERFIELD_TO_USTRUCT = 756`, the UField portion in this layout
+contains `Next` but no legacy SuperField field. The Linker FName reader
+consumes a name-table index and numeric instance suffix as two 32-bit values;
+the TArray serializer writes a 32-bit element count followed by FName items.
+
+The Outlast decoder implements this measured tail shape only:
+
+1. Signed 32-bit `UField::Next` FPackageIndex, range-checked against the
+   package import/export tables.
+2. Signed 32-bit `TArray<FName>::ArrayNum`, limited to 65,536.
+3. Exactly that many pairs of signed 32-bit name-table index and numeric
+   FName suffix. The name index is resolved through the package's complete
+   name table; the suffix remains a separate integer.
+
+The decoder accepts only the verified Outlast 860/2 and 868/3 dialects,
+requires the complete aligned name table, rejects negative/oversized counts,
+invalid name indices, negative suffixes, truncated values and any unparsed
+trailing bytes. It does not guess another native tail or decode UClass members.
+The private payload inspector only emits aggregate counters and generic
+failure categories; enum names, object names, payload bytes and package paths
+remain on the private runner.
+
+Public OAgin isolated workflows [#145](https://github.com/Lacee5210/OAgin/actions/runs/51645634285),
+[#146](https://github.com/Lacee5210/OAgin/actions/runs/51645733244) and
+[#147](https://github.com/Lacee5210/OAgin/actions/runs/51646196769) passed
+host regression tests, the dedicated Outlast Android ARM64 static-library
+build and the checkout privacy gate. Private three-package validation
+[#70](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51646219368)
+passed twice (the initial run and a repeat of the same job/source pin), with
+the strict UEnum tail accounting gate enabled. The earlier #69 strict scan
+did fail; the subsequent #70 run passed twice after the private report was
+extended with aggregate-only UEnum failure categories. The reason for the
+difference between those attempts is not established, so #69 is retained as
+a failed validation attempt rather than reclassified.
+
+The next reflection step is to resolve each named ByteProperty's enum FName
+to a unique decoded UEnum export and then map its byte to the corresponding
+enumerator. This milestone decodes UEnum name arrays but does not yet perform
+that symbolic ByteProperty lookup. UObject instantiation, arbitrary UClass
+field decoding, UnrealScript execution, map loading and playable gameplay
+remain unimplemented; no APK or distributable Core was produced.
