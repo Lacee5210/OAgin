@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
 from pathlib import Path
 
 PATCH_MARKER = "# OAgin Quake 4: compile the shared viewport with the SDL3 Android host."
@@ -59,13 +58,13 @@ def _patch_cmake(source: str) -> str:
         return source
 
     pattern = re.compile(
-        r"(?m)^(?P<indent>[ \t]*)add_jar\(SDL3-jar\)[ \t]*\r?\n"
+        r"(?m)^(?P<indent>[ \t]*)add_jar\(SDL3-jar[ \t]*\r?\n"
         r"(?P<source_indent>[ \t]*)SOURCES \$\{SDL_JAVA_SOURCES\}[ \t]*\r?\n"
     )
     matches = list(pattern.finditer(source))
     if len(matches) != 1:
         raise SystemExit(
-            "Pinned SDL3 CMake Java target changed: expected one add_jar(SDL3-jar) "
+            "Pinned SDL3 CMake Java target changed: expected one add_jar(SDL3-jar command "
             f"with SOURCES ${{SDL_JAVA_SOURCES}}, found {len(matches)}."
         )
 
