@@ -230,6 +230,13 @@ python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$CACHE" "$ROOT/
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 commit, ndk, sdl_source, openq4_source, patcher_path, viewport_source, viewport_build_patcher = sys.argv[2:]
+viewport_digest = hashlib.sha256()
+for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
+    data = (pathlib.Path(viewport_source) / name).read_bytes()
+    viewport_digest.update(len(name).to_bytes(4, "big"))
+    viewport_digest.update(name.encode("ascii"))
+    viewport_digest.update(len(data).to_bytes(8, "big"))
+    viewport_digest.update(data)
 libdir = root / "jniLibs/arm64-v8a"
 names = sorted(p.name for p in libdir.glob("*.so"))
 expected = sorted(["libOQ4Cxx.so", "libSDL3.so", "libquake4.so", "librenderer-gles_arm64.so", "libgame-sp_arm64.so", "libgame-mp_arm64.so", "libOQ4OpenAL.so"])
@@ -252,10 +259,7 @@ manifest = {
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
     "androidWindowPlacementPatchId": "android-activity-owned-surface-v1",
     "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
-    "oaginViewportJavaSourceSha256": hashlib.sha256(b"".join(
-        name.encode() + b"\\0" + (pathlib.Path(viewport_source) / name).read_bytes() + b"\\0"
-        for name in ("OaginGameViewport.java", "OaginViewportGeometry.java")
-    )).hexdigest(),
+    "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
     "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
