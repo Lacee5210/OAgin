@@ -34,7 +34,7 @@ outlast Linux Lazy-JIT Core, which executes the user's Linux x86-64 game executa
   not physical file offsets. Inline BoolProperty metadata is included in the
   header size; its DataSize/value payload may still be empty.
 - Strict typed decoding for common primitives (Int/Float/Int64/QWord/Double,
-  Byte, named ByteProperty enum values, Name, Object/Class and FString
+  Byte, named ByteProperty enum values, resolved NameProperty FNames, Object/Class and FString
   properties), plus two exact-size UE3 structs:
   Vector (three IEEE-754 binary32 components) and Rotator (three signed
   32-bit angle units). Original serialized bytes are always preserved.
@@ -551,3 +551,12 @@ value together in `PropertyByteEnumValue`. A `None` enum retains the
 plain-byte representation. The numeric value is not converted into a
 symbolic enumerator until the matching enum declaration is available from
 class metadata.
+
+
+### NameProperty FName resolution
+
+`PropertyNameValue` retains the validated package name-table index, the
+serialized numeric FName suffix and the resolved base string. The raw eight
+bytes remain on the tagged property. The suffix is not flattened into the
+base string; UEnum symbolic-value resolution remains a separate reflection
+task.
