@@ -1698,6 +1698,13 @@ void test_catalog_resolves_tagged_property_references_to_package_exports() {
         "MissingReference",
         0
     });
+    graph.edges.push_back({
+        {outlast::ue3::PackageObjectKind::Export, 0u},
+        outlast::ue3::PackageObjectRelation::TaggedClassPropertyReference,
+        {outlast::ue3::PackageObjectKind::Import, 1u},
+        "RequiredClass",
+        2
+    });
     // Non-property table edges are not returned by the property resolver.
     graph.edges.push_back({
         {outlast::ue3::PackageObjectKind::Export, 0u},
@@ -1709,7 +1716,7 @@ void test_catalog_resolves_tagged_property_references_to_package_exports() {
 
     const auto resolved =
         catalog.resolve_tagged_property_references("Game", graph);
-    require(resolved.size() == 3u,
+    require(resolved.size() == 4u,
             "tagged-property resolver included a non-property edge or lost a property edge");
 
     require(resolved[0].source_export_index == 0u &&
@@ -1733,6 +1740,14 @@ void test_catalog_resolves_tagged_property_references_to_package_exports() {
             resolved[2].target_package_id == "MissingPackage" &&
             resolved[2].target_export_index == -1,
             "unresolved external ObjectProperty target lost its explicit missing-package status");
+    require(resolved[3].relation ==
+                outlast::ue3::PackageObjectRelation::TaggedClassPropertyReference &&
+            resolved[3].property_name == "RequiredClass" &&
+            resolved[3].target_kind == outlast::ue3::PackageObjectKind::Import &&
+            resolved[3].status == outlast::ue3::ImportResolutionStatus::ResolvedExport &&
+            resolved[3].target_package_id == "Core" &&
+            resolved[3].target_export_index == 0,
+            "cross-package ClassProperty reference did not resolve through the registered catalog");
 }
 
 void test_catalog_rejects_malformed_tagged_property_graph_edges() {
