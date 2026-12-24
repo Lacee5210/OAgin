@@ -81,7 +81,7 @@ python3 tools/tests/sdl3_multidisplay_windowing.py
 
 python3 -m mesonbuild.mesonmain subprojects download sdl3
 SDL_DIR="$(python3 -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
-SDL_SOURCE="$CACHE/subprojects/$SDL_DIR"
+SDL_SOURCE="$SOURCE/subprojects/$SDL_DIR"
 [[ -f "$SDL_SOURCE/include/SDL3/SDL.h" ]] || fail "Pinned SDL3 source tree is missing."
 
 
