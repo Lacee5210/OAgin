@@ -120,6 +120,9 @@ int main(int argc, char** argv) {
         std::uint64_t tagged_property_object_reference_count = 0u;
         std::uint64_t tagged_property_object_reference_edge_count = 0u;
         std::uint64_t tagged_property_null_reference_count = 0u;
+        std::uint64_t tagged_property_class_reference_count = 0u;
+        std::uint64_t tagged_property_class_reference_edge_count = 0u;
+        std::uint64_t tagged_property_null_class_reference_count = 0u;
         Counts serial_export_class_counts;
         Counts property_type_counts;
         Counts struct_name_counts;
@@ -203,6 +206,12 @@ int main(int argc, char** argv) {
                     reference_stats.non_null_reference_count;
                 tagged_property_null_reference_count +=
                     reference_stats.null_reference_count;
+                tagged_property_class_reference_count +=
+                    reference_stats.total_class_reference_count;
+                tagged_property_class_reference_edge_count +=
+                    reference_stats.non_null_class_reference_count;
+                tagged_property_null_class_reference_count +=
+                    reference_stats.null_class_reference_count;
             } catch (const std::bad_alloc&) {
                 // A host memory failure is not an unsupported export. Stop the
                 // scan so the private runner does not continue under memory pressure.
@@ -237,7 +246,10 @@ int main(int argc, char** argv) {
             property_offset_validated_count != property_count ||
             tagged_property_object_reference_edge_count +
                     tagged_property_null_reference_count !=
-                tagged_property_object_reference_count) {
+                tagged_property_object_reference_count ||
+            tagged_property_class_reference_edge_count +
+                    tagged_property_null_class_reference_count !=
+                tagged_property_class_reference_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
         }
@@ -268,6 +280,12 @@ int main(int argc, char** argv) {
                   << tagged_property_object_reference_edge_count << ",\n"
                   << "  \"taggedPropertyNullReferenceCount\": "
                   << tagged_property_null_reference_count << ",\n"
+                  << "  \"taggedPropertyClassReferenceCount\": "
+                  << tagged_property_class_reference_count << ",\n"
+                  << "  \"taggedPropertyClassReferenceEdgeCount\": "
+                  << tagged_property_class_reference_edge_count << ",\n"
+                  << "  \"taggedPropertyNullClassReferenceCount\": "
+                  << tagged_property_null_class_reference_count << ",\n"
                   << "  \"propertySampleLimit\": " << kMaxPropertySamples << ",\n"
                   << "  \"propertySamplesOmitted\": " << (property_count - property_samples.size()) << ",\n"
                   << "  \"failureSampleLimit\": " << kMaxFailureSamples << ",\n"
