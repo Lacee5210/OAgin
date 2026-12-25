@@ -17,12 +17,9 @@ ELF_HEADER_AND_PROGRAM = """ELF Header:
   Data: 2's complement, little endian
   Machine: AArch64
 Program Headers:
-  Type           Offset             VirtAddr           PhysAddr
-                 FileSiz            MemSiz              Flags  Align
-  LOAD           0x0000000000000000 0x0000000000000000 0x0000000000000000
-                 0x0000000000004000 0x0000000000004000  R E    0x4000
-  LOAD           0x0000000000004000 0x0000000000004000 0x0000000000004000
-                 0x0000000000004000 0x0000000000004000  RW     0x4000
+  Type Offset VirtAddr PhysAddr FileSiz MemSiz Flg Align
+  LOAD 0x0000000000000000 0x0000000000000000 0x0000000000000000 0x0000000000004000 0x0000000000004000 R E 0x4000
+  LOAD 0x0000000000004000 0x0000000000004000 0x0000000000004000 0x0000000000004000 0x0000000000004000 RW 0x4000
 """
 
 
@@ -35,7 +32,7 @@ class SoteNativeElfTests(unittest.TestCase):
         self.addCleanup(lambda: self.library.unlink(missing_ok=True))
 
     def mock_run(self, command, **kwargs):
-        if command[1:3] == ["-h", "-l"]:
+        if command[1:3] == ["-h", "-lW"]:
             return SimpleNamespace(returncode=0, stdout=ELF_HEADER_AND_PROGRAM)
         if command[1:3] == ["-D", "--defined-only"]:
             return SimpleNamespace(
@@ -50,7 +47,7 @@ class SoteNativeElfTests(unittest.TestCase):
             VERIFY.verify_export_symbol("llvm-nm", self.library)
 
     def test_rejects_non_16k_load_segment(self):
-        output = ELF_HEADER_AND_PROGRAM.replace("0x4000", "0x1000")
+        output = ELF_HEADER_AND_PROGRAM.replace("R E 0x4000", "R E 0x1000", 1)
         with mock.patch.object(
             VERIFY,
             "run",

@@ -79,3 +79,16 @@ rejects duplicate case-insensitive DATA00–DATA31 module slots rather than
 counting two filenames for one required module. Host regression coverage
 checks both the corrected 32-module positive inventory and the duplicate
 module negative case.
+
+
+## ELF PT_LOAD alignment parser correction — 2026-12-25
+
+The first isolated OAgin SOTE run passed all host-side game-data tests, then
+failed the ELF-verifier regression. The verifier had parsed NDK
+`llvm-readelf -l` narrow output as if every PT_LOAD header were on one line;
+in the real two-line format, the last field of the first row is an address,
+not `p_align`. The verifier now invokes `llvm-readelf -lW` so each program
+header is emitted on one row, and it validates the final field as the
+alignment. Synthetic ELF fixtures now use the wide format and retain negative
+coverage for a 4 KiB segment. The Android plugin build had not started in the
+failed run; no SOTE or other engine binary was produced.

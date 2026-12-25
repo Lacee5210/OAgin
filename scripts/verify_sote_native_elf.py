@@ -16,7 +16,7 @@ def run(command: list[str]) -> str:
 
 
 def verify_elf(readelf: str, library: Path) -> None:
-    report = run([readelf, "-h", "-l", str(library)])
+    report = run([readelf, "-h", "-lW", str(library)])
     required = (
         r"^\s*Class:\s+ELF64$",
         r"^\s*Data:\s+2's complement, little endian$",
@@ -29,10 +29,15 @@ def verify_elf(readelf: str, library: Path) -> None:
     for line in report.splitlines():
         if re.match(r"^\s*LOAD\s", line):
             fields = line.split()
+            # -lW places each program header on one row. The final field is
+            # p_align; -l (narrow mode) wraps the row and can be misparsed.
+            if len(fields) < 8:
+                raise RuntimeError("Could not parse a wide SOTE PT_LOAD program header.")
             try:
-                load_alignments.append(int(fields[-1], 0))
-            except (IndexError, ValueError) as exc:
+                alignment = int(fields[-1], 0)
+            except ValueError as exc:
                 raise RuntimeError("Could not parse an SOTE PT_LOAD alignment.") from exc
+            load_alignments.append(alignment)
     if not load_alignments or any(value < 16 * 1024 for value in load_alignments):
         raise RuntimeError("Every SOTE PT_LOAD segment must be aligned to at least 16 KiB.")
 
