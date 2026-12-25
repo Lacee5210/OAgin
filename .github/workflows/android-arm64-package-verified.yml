@@ -427,6 +427,12 @@ jobs:
           echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
+      - name: Run Quake 4 Android host unit tests before restoring Core artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon --max-workers=2 :quake4-runtime:testDebugUnitTest
+
       - name: Save current ioquake3 OpenArena support-pack provenance
         shell: bash
         run: |
