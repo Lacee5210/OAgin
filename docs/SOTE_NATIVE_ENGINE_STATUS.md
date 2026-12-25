@@ -67,3 +67,15 @@ by the documented OAgin Core Host API v1 request: `engineId`, `gameId` and
 inventory check. A valid inventory still fails closed with `-ENOTSUP` until
 the asset decoders and gameplay runtime exist. Host-side tests cover the
 engine/game identity strings and escaped game-directory path.
+
+
+## PE32 fixture integrity and duplicate module rejection — 2026-12-25
+
+The synthetic PE32 test image now reserves 512 bytes so its 224-byte Optional
+Header fits entirely after the DOS stub, PE signature and COFF header. The
+previous 256-byte image was too short for the declared optional-header size
+and would have made the positive fixture invalid. The real inspector now
+rejects duplicate case-insensitive DATA00–DATA31 module slots rather than
+counting two filenames for one required module. Host regression coverage
+checks both the corrected 32-module positive inventory and the duplicate
+module negative case.

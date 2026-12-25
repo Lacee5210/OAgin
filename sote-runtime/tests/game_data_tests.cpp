@@ -40,7 +40,7 @@ void write_file(const std::filesystem::path& path,
 }
 
 std::vector<std::uint8_t> make_pe32_fixture() {
-    std::vector<std::uint8_t> bytes(256u, 0u);
+    std::vector<std::uint8_t> bytes(512u, 0u);
     bytes[0] = 'M';
     bytes[1] = 'Z';
     write_u32(bytes, 0x3Cu, 64u);
@@ -115,6 +115,16 @@ void test_rejects_missing_resource_module() {
     require(!result.issues.empty(), "Missing DATAxx module did not produce a diagnostic.");
 }
 
+void test_rejects_duplicate_resource_module() {
+    TemporaryDirectory directory;
+    create_valid_installation(directory.path);
+    write_file(directory.path / "Sdata" / "data00.dll", make_pe32_fixture());
+    const auto result = sote::inspect_game_data(directory.path);
+    require(!result.valid, "A duplicate DATA00.DLL resource module was accepted.");
+    require(result.valid_data_module_count == 32u,
+            "Duplicate DATAxx module accounting must not inflate the unique module count.");
+}
+
 void test_rejects_non_pe32_data_module() {
     TemporaryDirectory directory;
     create_valid_installation(directory.path);
@@ -182,6 +192,7 @@ int main() {
     try {
         test_recognizes_pc_11_resource_inventory();
         test_rejects_missing_resource_module();
+        test_rejects_duplicate_resource_module();
         test_rejects_non_pe32_data_module();
         test_rejects_unrecognized_smush_stream();
         test_rejects_symlinked_sdata_directory();

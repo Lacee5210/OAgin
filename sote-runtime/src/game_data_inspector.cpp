@@ -176,6 +176,10 @@ InstallInspection inspect_game_data(const std::filesystem::path& game_directory)
             static_cast<unsigned int>(name[4] - '0') * 10u +
             static_cast<unsigned int>(name[5] - '0');
         if (index >= found_modules.size()) continue;
+        if (found_modules[index]) {
+            add_issue(result, "A duplicate DATAxx.DLL resource module was found.");
+            continue;
+        }
         found_modules[index] = true;
         if (is_pe32_i386(it->path())) {
             ++result.valid_data_module_count;
