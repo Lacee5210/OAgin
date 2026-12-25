@@ -1574,3 +1574,17 @@ The latest uploaded oagin.log records repeated QUAKE4_SDL_TOUCH_EVENT entries fr
 The same log reports OpenAL default device: OpenSL and OpenAL active device: OpenSL. That confirms an OpenAL device was selected but not that audio playback reaches the speaker. OAgin 0.5.106 sets OpenAL Soft's verbose logging level and writes its log into the Quake 4 profile logs directory. The host also records Android's current output devices, types, names, sample rates, channel counts and platform output buffer properties.
 
 Changed: Quake4Activity.java, app/build.gradle, tests/test_quake4_integration.py, the Quake 4 runtime document and this build record. Version 0.5.106 / versionCode 114. Native Quake 4 Core #281 and every other engine artifact remain unchanged; no native compilation is requested for this diagnostic APK. Next acceptance requires native GUI menu interaction and actual audible output, not merely Java touch logs or OpenAL initialization. If the verbose OpenAL trace shows the OpenSL stream opens but outputs no audio, the next isolated native experiment is OpenAL Soft 1.25.2 with a pinned Oboe source and ALSOFT_REQUIRE_OBOE=ON, rebuilding only Quake 4's dependency/engine package.
+
+
+## 2026-12-25 — Package workflow #1185: synchronize stale regression expectations with OAgin 0.5.107
+
+The package-only workflow #1185 (commit `e89ccf5893cc0975fb5b678dcf4bda8dee74d3e7`) validated all thirteen immutable Engine Core run IDs and passed source syntax checks. Its clean-source regression suite ran 613 tests and reported four failures (two skipped):
+
+- `test_release_matrix_marker_is_valid_for_isolated_engine_or_package_stage` still expected app version 0.5.105 / versionCode 113.
+- `test_current_app_version_retains_the_oagin_terminal_theme` still expected versionCode 113 / versionName 0.5.105.
+- `test_app_release_version_is_incremented_for_the_feature` still expected versionCode 113 / versionName 0.5.105.
+- `test_quake4_native_touch_coordinate_patcher_transforms_clean_sdl_source_and_is_idempotent` still expected the superseded `getNormalizedWindowCoordinate()` method after the current patcher had moved to `getNormalizedSurfaceCoordinate()`.
+
+These are stale test assertions introduced by the OAgin 0.5.107 app-version bump and the corrected SurfaceView-local SDL3 coordinate contract. The production files and current version configuration were already consistent. No Android SDK install, Quake 4 host JUnit test, native artifact restore, APK assembly or native engine compilation was reached in #1185 because the clean-source gate correctly stopped first.
+
+Updated only the four stale expectations to versionName 0.5.107 / versionCode 115 and the current SurfaceView-local method name. No production engine code, Core artifact, native build cache, source pin or thirteen-run artifact manifest was changed. The next run must rerun the complete clean-source suite, then the Quake 4 Android host JVM tests and package-only APK verification. The isolated-engine selector remains `engine=package`; its synthetic handoff is not a request to compile any Core.
