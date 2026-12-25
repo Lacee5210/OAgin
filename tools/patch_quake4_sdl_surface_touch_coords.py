@@ -35,33 +35,17 @@ OLD_METHODS_RE = re.compile(
 
 
 NEW_METHODS = """    // OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1
-    private float getNormalizedWindowCoordinate(float coordinate, boolean horizontal) {
-        View root = getRootView();
-        int[] surfaceOrigin = new int[2];
-        int[] windowOrigin = new int[2];
-        getLocationOnScreen(surfaceOrigin);
-        int windowExtent = 0;
-        int screenOffset = 0;
-        if (root != null) {
-            root.getLocationOnScreen(windowOrigin);
-            windowExtent = horizontal ? root.getWidth() : root.getHeight();
-            screenOffset = horizontal
-                    ? surfaceOrigin[0] - windowOrigin[0]
-                    : surfaceOrigin[1] - windowOrigin[1];
-        }
-        if (windowExtent <= 1) {
-            windowExtent = Math.max(1, Math.round(horizontal ? mWidth : mHeight));
-            screenOffset = 0;
-        }
-        return Quake4TouchCoordinates.normalize(coordinate, screenOffset, windowExtent);
+    private float getNormalizedSurfaceCoordinate(float coordinate, boolean horizontal) {
+        int surfaceExtent = Math.round(horizontal ? mWidth : mHeight);
+        return Quake4TouchCoordinates.normalize(coordinate, surfaceExtent);
     }
 
     private float getNormalizedX(float x) {
-        return getNormalizedWindowCoordinate(x, true);
+        return getNormalizedSurfaceCoordinate(x, true);
     }
 
     private float getNormalizedY(float y) {
-        return getNormalizedWindowCoordinate(y, false);
+        return getNormalizedSurfaceCoordinate(y, false);
     }
 
     private void logOaginTouchEvent(MotionEvent event, int pointerIndex,
@@ -87,7 +71,8 @@ NEW_METHODS = """    // OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1
                         + " surfaceOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
                         + " windowOrigin=" + windowOrigin[0] + "," + windowOrigin[1]
                         + " nativeWindow=" + windowWidth + "x" + windowHeight
-                        + " surface=" + getWidth() + "x" + getHeight());
+                        + " surface=" + getWidth() + "x" + getHeight()
+                        + " normalization=surface-local");
     }
 
 """
@@ -157,9 +142,9 @@ def replace_touch_dispatch(source: str) -> str:
 def validate(source: str) -> None:
     required = (
         PATCH_MARKER,
-        "Quake4TouchCoordinates.normalize(coordinate, screenOffset, windowExtent)",
-        "root.getWidth()",
-        "root.getHeight()",
+        "Quake4TouchCoordinates.normalize(coordinate, surfaceExtent)",
+        "getNormalizedSurfaceCoordinate(float coordinate, boolean horizontal)",
+        "int surfaceExtent = Math.round(horizontal ? mWidth : mHeight);",
         'Quake4ProcessDiagnostics.info("QUAKE4_SDL_TOUCH_EVENT"',
         "logOaginTouchEvent(event, i, x, y)",
         "SDLActivity.onNativeTouch(touchDevId, pointerId, action, x, y, p)",
@@ -201,7 +186,7 @@ def main() -> int:
         temporary = path.with_suffix(path.suffix + ".oagin-tmp")
         temporary.write_text(updated, encoding="utf-8")
         temporary.replace(path)
-    print("PASS: Quake 4 menu/gameplay finger events now reach native SDL3 in full-window coordinates.")
+    print("PASS: Quake 4 finger events use SDL3 SurfaceView-local coordinates and reach native SDL3.")
     return 0
 
 if __name__ == "__main__":
