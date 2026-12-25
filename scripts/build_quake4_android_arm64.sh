@@ -15,7 +15,7 @@ fail() { echo "ERROR: $*" >&2; exit 2; }
 [[ -n "$SDK" && -d "$SDK" ]] || fail "ANDROID_SDK_ROOT must point to the installed Android SDK."
 ACTUAL_NDK="$(sed -n 's/^Pkg.Revision[[:space:]]*=[[:space:]]*//p' "$NDK/source.properties" | head -n1)"
 [[ "$ACTUAL_NDK" == "30.0.16248370" ]] || fail "Quake 4 requires NDK 30.0.16248370; found $ACTUAL_NDK."
-for tool in git curl sha256sum tar python3 patchelf; do command -v "$tool" >/dev/null 2>&1 || fail "Required host tool missing: $tool"; done
+for tool in git curl sha256sum tar python3 patchelf flock; do command -v "$tool" >/dev/null 2>&1 || fail "Required host tool missing: $tool"; done
 python3 -c 'import mesonbuild' >/dev/null 2>&1 || fail "Meson Python module is required."
 command -v ninja >/dev/null 2>&1 || fail "Ninja is required."
 
@@ -27,6 +27,13 @@ STRIP="$NDK_BIN/llvm-strip$OAGIN_NDK_EXE_SUFFIX"
 [[ -x "$READELF" && -x "$STRIP" ]] || fail "NDK r30 host ELF tools are missing."
 
 CACHE="$ROOT/.cache/openq4-v0.15.0"
+BUILD_CACHE="$ROOT/.cache/quake4-android-arm64-$UPSTREAM_COMMIT"
+mkdir -p "$BUILD_CACHE"
+# This runner-local cache is shared across Quake 4 retries. Serialize access so
+# no second run can mutate the pinned checkout or the incremental Ninja tree.
+exec 9>"$BUILD_CACHE/build.lock"
+flock -n 9 || fail "Another Quake 4 ARM64 build is using the persistent cache."
+
 if [[ ! -d "$CACHE/.git" ]]; then
   mkdir -p "$(dirname "$CACHE")"
   # The upstream stable version generator uses full Git history for savegame build numbers.
@@ -53,22 +60,50 @@ HISTORY_COUNT="$(git -C "$CACHE" rev-list --count HEAD)"
 echo "Verified complete openQ4 history: $HISTORY_COUNT commits at $UPSTREAM_COMMIT."
 
 WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
-mkdir -p "$WORK/sources" "$WORK/output"
+SOURCE="$BUILD_CACHE/openq4-source"
+DEPS_ROOT="$BUILD_CACHE/android-deps"
+OPENAL_CACHE="$BUILD_CACHE/openal-soft-$OPENAL_VERSION"
+mkdir -p "$WORK/sources" "$WORK/output" "$BUILD_CACHE" "$DEPS_ROOT"
 
-# Keep the pinned provenance checkout pristine. Android SDL3 compatibility is
-# applied to a detached worktree whose only allowed tracked changes are the
-# backend and the two corresponding source-contract tests.
-SOURCE="$WORK/openq4-source"
-[[ ! -e "$SOURCE" && ! -L "$SOURCE" ]] || fail "Quake 4 build worktree path already exists: $SOURCE"
+# Preserve one detached Android-patched worktree and its Meson/Ninja builddir
+# between retries. The pristine cache remains a separate provenance anchor.
 CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
-[[ -z "$CACHE_STATUS" ]] || fail "Pinned openQ4 provenance cache is not clean before worktree creation: $CACHE_STATUS"
-git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
-cleanup_openq4_worktree() {
-  if [[ -f "$SOURCE/.git" ]]; then
-    git -C "$CACHE" worktree remove --force "$SOURCE" || echo "WARN: could not remove temporary Quake 4 build worktree: $SOURCE" >&2
+[[ -z "$CACHE_STATUS" ]] || fail "Pinned openQ4 provenance cache is not clean before worktree reuse: $CACHE_STATUS"
+
+if [[ -e "$SOURCE" || -L "$SOURCE" ]]; then
+  [[ ! -L "$SOURCE" && -f "$SOURCE/.git" ]] || fail "Persistent Quake 4 source cache is not a safe Git worktree: $SOURCE"
+  SOURCE_ROOT="$(git -C "$SOURCE" rev-parse --show-toplevel)"
+  [[ "$SOURCE_ROOT" == "$SOURCE" ]] || fail "Persistent Quake 4 worktree resolves to an unexpected root: $SOURCE_ROOT"
+  [[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Persistent Quake 4 worktree is not at pinned commit $UPSTREAM_COMMIT."
+  git -C "$CACHE" worktree list --porcelain | grep -Fqx "worktree $SOURCE" || fail "Persistent Quake 4 path is not registered with its pristine provenance cache."
+  echo "Reusing persistent Quake 4 source and incremental Meson/Ninja build cache: $SOURCE"
+else
+  git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
+fi
+
+# Fail closed if a previous interrupted run left changes outside the three
+# reviewed SDL3 compatibility files. A clean or partially patched worktree is
+# allowed; the idempotent patcher below completes the reviewed patch set.
+SOURCE_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
+while IFS= read -r status_line; do
+  [[ -n "$status_line" ]] || continue
+  [[ "${status_line:0:2}" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
+  changed_path="${status_line:3}"
+  case "$changed_path" in
+    src/sys/sdl3/sdl3_backend.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
+    *) fail "Persistent Quake 4 worktree contains an unreviewed change: $status_line" ;;
+  esac
+done <<< "$SOURCE_STATUS"
+
+cleanup_run_workspace() {
+  local exit_code=$?
+  if [[ "$exit_code" -eq 0 ]]; then
+    rm -rf "$WORK"
+  else
+    echo "Preserving failed Quake 4 run workspace for diagnosis: $WORK" >&2
   fi
 }
-trap cleanup_openq4_worktree EXIT
+trap cleanup_run_workspace EXIT
 [[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Android Quake 4 worktree does not match the pinned openQ4 commit."
 cd "$SOURCE"
 
@@ -93,6 +128,7 @@ native_exts = {".c", ".h", ".cc", ".cpp", ".cxx", ".m", ".mm"}
 native_files = sorted(p for p in source.rglob("*")
                       if p.is_file() and p.suffix.lower() in native_exts)
 native_reference_count = 0
+relocated_reference_count = 0
 for path in native_files:
     value = path.read_text(encoding="utf-8")
     original = value
@@ -100,10 +136,12 @@ for path in native_files:
     value = value.replace("org/libsdl/app", "com/oagin/quake4/sdl")
     value = value.replace("org.libsdl.app", "com.oagin.quake4.sdl")
     native_reference_count += (original != value)
+    if "com_oagin_quake4_sdl" in value or "com/oagin/quake4/sdl" in value or "com.oagin.quake4.sdl" in value:
+        relocated_reference_count += 1
     if value != original:
         path.write_text(value, encoding="utf-8")
-if native_reference_count == 0:
-    raise SystemExit("SDL3 JNI sources contain no org.libsdl.app references to relocate; refusing an unverified JNI package move")
+if native_reference_count == 0 and relocated_reference_count == 0:
+    raise SystemExit("SDL3 JNI sources contain neither the pinned org.libsdl.app prefix nor the expected relocated OAgin prefix")
 java_root = source / "android-project/app/src/main/java/org/libsdl/app"
 java_files = sorted(java_root.rglob("*.java"))
 if not java_files:
@@ -118,7 +156,7 @@ if "package com.oagin.quake4.sdl;" not in activity.read_text(encoding="utf-8"):
     raise SystemExit("SDL3 SDLActivity was not relocated into the OAgin Quake 4 package")
 if any("org.libsdl.app" in file.read_text(encoding="utf-8") for file in java_files):
     raise SystemExit("Stale org.libsdl.app Java references remain")
-print(f"Relocated {native_reference_count} native SDL3 JNI source files and {len(java_files)} Java source files.")
+print(f"SDL3 JNI namespace verified: newly relocated {native_reference_count} native sources; {relocated_reference_count} native sources use the OAgin prefix; {len(java_files)} Java files use the Quake 4 package.")
 PY
 
 SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
@@ -141,28 +179,38 @@ python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" \
 
 OPENAL_VERSION="1.25.2"
 OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
-OPENAL_ARCHIVE="$WORK/sources/openal-soft-$OPENAL_VERSION.tar.gz"
+mkdir -p "$BUILD_CACHE/downloads" "$BUILD_CACHE/sources"
+OPENAL_ARCHIVE="$BUILD_CACHE/downloads/openal-soft-$OPENAL_VERSION.tar.gz"
 if [[ ! -s "$OPENAL_ARCHIVE" ]] || ! printf '%s  %s\n' "$OPENAL_SHA256" "$OPENAL_ARCHIVE" | sha256sum --check --status; then
   curl --fail --location --retry 4 "https://github.com/kcat/openal-soft/archive/refs/tags/$OPENAL_VERSION.tar.gz" -o "$OPENAL_ARCHIVE"
 fi
 printf '%s  %s\n' "$OPENAL_SHA256" "$OPENAL_ARCHIVE" | sha256sum --check --strict
-OPENAL_SOURCE="$WORK/sources/openal-soft-$OPENAL_VERSION"
+OPENAL_SOURCE="$OPENAL_CACHE"
 if [[ ! -f "$OPENAL_SOURCE/CMakeLists.txt" ]]; then
   rm -rf "$OPENAL_SOURCE"
   mkdir -p "$OPENAL_SOURCE"
   tar -xzf "$OPENAL_ARCHIVE" --strip-components=1 -C "$OPENAL_SOURCE"
 fi
 
+echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Preparing/reusing pinned SDL3 and OpenAL Android dependency caches."
 python3 tools/build/prepare_android_deps.py --ndk "$NDK" \
   --sdl-source "$SDL_SOURCE" --openal-source "$OPENAL_SOURCE" \
-  --prefix "$WORK/deps" --build-root "$WORK/dependency-builds" --api 24 --jobs "$JOBS"
+  --prefix "$DEPS_ROOT/prefix" --build-root "$DEPS_ROOT/build" --api 24 --jobs "$JOBS"
 python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$WORK/arm64.ini"
 
-BUILD_DIR="$SOURCE/builddir/android-arm64-oagin-$RUN_KEY"
-bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
-  --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true \
-  --wrap-mode=forcefallback "-Dandroid_deps_root=$WORK/deps" \
+BUILD_DIR="$SOURCE/builddir/android-arm64-oagin"
+MESON_ARGS=(
+  --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true
+  --wrap-mode=forcefallback "-Dandroid_deps_root=$DEPS_ROOT/prefix"
   -Dversion_track=stable -Dversion_base_override=0.15.0
+)
+if [[ -s "$BUILD_DIR/build.ninja" ]]; then
+  echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Reconfiguring the persistent Quake 4 Meson build directory."
+  bash tools/build/meson_setup.sh setup --reconfigure "$BUILD_DIR" "${MESON_ARGS[@]}"
+else
+  echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Creating the Quake 4 Meson build directory for the first native compile."
+  bash tools/build/meson_setup.sh setup "$BUILD_DIR" "${MESON_ARGS[@]}"
+fi
 
 # Meson 1.13 emits an empty "-Wl,-rpath," before its static-library group.
 # NDK LLD consumes the following --start-group as the empty RPATH value and
@@ -170,6 +218,7 @@ bash tools/build/meson_setup.sh setup "$BUILD_DIR" \
 # nativeLibraryDir, so remove only that empty token from libquake4.so's link edge.
 python3 "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$BUILD_DIR/build.ninja"
 
+echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Starting incremental Quake 4 Ninja build with -j$JOBS."
 bash tools/build/meson_setup.sh compile -C "$BUILD_DIR" -j "$JOBS"
 # Remove only this engine's own staged install tree before each retry/install.
 rm -rf "$SOURCE/.install/android/arm64-v8a"
@@ -305,7 +354,9 @@ manifest = {
     "commercialGameDataBundled": False, "singlePlayerAvailable": True, "multiplayerAvailable": True,
     "nativeTouchControlsAvailable": True, "externalModsEnabled": False, "androidDeviceSmokeTested": False,
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
-    "buildNotes": "Built from a pristine pinned openQ4 cache in a detached Android patch worktree; only the SDL3 backend and its two source-contract tests are patched. SDL3 and OpenAL source hashes are pinned. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
+    "buildCacheMode": "persistent-incremental-worktree",
+    "buildCacheDirectory": "openq4-v0.15.0-android-arm64",
+    "buildNotes": "Built from a pristine pinned openQ4 cache in a persistent detached Android patch worktree with a reusable Meson/Ninja build directory and pinned SDL3/OpenAL dependency cache; only the SDL3 backend and its two source-contract tests are patched. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
 (assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
