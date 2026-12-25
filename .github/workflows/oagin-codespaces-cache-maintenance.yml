@@ -1,0 +1,244 @@
+name: OAgin Codespaces cache maintenance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/oagin-codespaces-cache-maintenance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-codespaces-cache-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintain:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 90
+    env:
+      TARGET_REPOSITORY: Lacee5210/OAgin
+
+    steps:
+      - name: Validate self-hosted runner authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v gh >/dev/null || { echo "::error::GitHub CLI (gh) is missing on the self-hosted runner."; exit 1; }
+          command -v python3 >/dev/null || { echo "::error::Python 3 is missing on the self-hosted runner."; exit 1; }
+          echo "Checking the runner's existing gh login; no Actions secret is used."
+          gh auth status
+          echo "Runner: $(uname -a)"
+          echo "Target: $TARGET_REPOSITORY"
+
+      - name: Inventory only OAgin Codespaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          inventory="$RUNNER_TEMP/oagin-codespaces.json"
+          list="$RUNNER_TEMP/oagin-codespaces.tsv"
+
+          gh codespace list --repo "$TARGET_REPOSITORY" --limit 100 --json name,repository,state,lastUsedAt,gitStatus > "$inventory"
+
+          python3 - "$inventory" > "$list" <<'PY'
+          import json, sys
+
+          target = "lacee5210/oagin"
+          with open(sys.argv[1], encoding="utf-8") as f:
+              data = json.load(f)
+
+          for item in data:
+              repo = item.get("repository") or {}
+              if isinstance(repo, dict):
+                  full = repo.get("fullName") or repo.get("full_name") or ""
+                  if not full:
+                      owner = repo.get("owner") or {}
+                      login = owner.get("login", "") if isinstance(owner, dict) else str(owner)
+                      name_part = repo.get("name", "")
+                      full = f"{login}/{name_part}" if login and name_part else ""
+              else:
+                  full = str(repo)
+
+              if full.lower() != target:
+                  continue
+
+              name = item.get("name", "")
+              if not name or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-" for ch in name):
+                  continue
+
+              status = item.get("gitStatus") or {}
+              # Missing/unknown Git status is unsafe and must never be treated as clean.
+              dirty = status.get("hasUncommittedChanges", True)
+              unpushed = status.get("hasUnpushedChanges", True)
+              print("\t".join([
+                  name,
+                  str(dirty).lower(),
+                  str(unpushed).lower(),
+                  str(item.get("state", "unknown")),
+                  str(item.get("lastUsedAt", "unknown")),
+              ]))
+          PY
+
+          echo "Codespaces found for $TARGET_REPOSITORY:"
+          if [[ -s "$list" ]]; then
+            column -t -s $'\t' "$list" 2>/dev/null || cat "$list"
+          else
+            echo "No Codespaces found for this repository. Nothing to clean."
+          fi
+
+      - name: Prepare OAgin cache-only cleanup script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/oagin-cache-cleanup.sh" <<'REMOTE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          cache_paths=(
+            "$HOME/.cache/pip"
+            "$HOME/.cache/uv"
+            "$HOME/.cache/go-build"
+            "$HOME/.cache/yarn"
+            "$HOME/.cache/pnpm"
+            "$HOME/.npm/_cacache"
+            "$HOME/.gradle/caches"
+            "$HOME/.cargo/registry/cache"
+            "$HOME/.cargo/git/db"
+          )
+
+          echo "=== Disk usage before ==="
+          df -h "$HOME" || true
+          echo "=== Cache sizes before ==="
+          before_bytes=0
+          for path in "${cache_paths[@]}"; do
+            if [[ -d "$path" && ! -L "$path" ]]; then
+              du -sh -- "$path" 2>/dev/null || true
+              size="$(du -sb -- "$path" 2>/dev/null | awk '{print $1}')"
+              before_bytes=$((before_bytes + ${size:-0}))
+            fi
+          done
+
+          # Never interrupt an active Android/Gradle build, native build or analysis.
+          if pgrep -af '[G]radleDaemon|[o]rg\.gradle\.launcher|[g]radlew|[n]inja|[c]make --build|[g]hidra|[k]otlinc|[c]argo build|[r]ustc|[g]o build|[a]apt|[d]8' >/dev/null 2>&1; then
+            echo "CLEANUP_SKIPPED_ACTIVE_BUILD=1"
+            echo "SKIPPED: an active build or analysis process was detected; the Codespace will be left running."
+            exit 0
+          fi
+
+          # The OAgin workspace must exist and every Git worktree must be verified clean.
+          if [[ ! -d /workspaces ]]; then
+            echo "CLEANUP_SKIPPED_SAFETY_CHECK=1"
+            echo "SKIPPED: /workspaces not found; source state cannot be verified."
+            exit 0
+          fi
+
+          repo_count=0
+          while IFS= read -r -d '' git_entry; do
+            repo="${git_entry%/.git}"
+            if ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+              echo "CLEANUP_SKIPPED_SAFETY_CHECK=1"
+              echo "SKIPPED: could not validate Git worktree: $repo"
+              exit 0
+            fi
+            origin="$(git -C "$repo" remote get-url origin 2>/dev/null || true)"
+            origin="${origin,,}"
+            case "$origin" in
+              *github.com/lacee5210/oagin*|*github.com:lacee5210/oagin*) ;;
+              *)
+                echo "CLEANUP_SKIPPED_SAFETY_CHECK=1"
+                echo "SKIPPED: workspace contains a Git worktree not verified as OAgin: $repo"
+                exit 0
+                ;;
+            esac
+            status="$(git -C "$repo" status --porcelain --untracked-files=normal)"
+            if [[ -n "$status" ]]; then
+              echo "CLEANUP_SKIPPED_SAFETY_CHECK=1"
+              echo "SKIPPED: uncommitted or untracked files found in $repo"
+              exit 0
+            fi
+            repo_count=$((repo_count + 1))
+          done < <(find /workspaces -maxdepth 4 \( -type d -o -type f \) -name .git -print0 2>/dev/null)
+
+          if [[ "$repo_count" -eq 0 ]]; then
+            echo "CLEANUP_SKIPPED_SAFETY_CHECK=1"
+            echo "SKIPPED: no clean Git worktree for $TARGET_REPOSITORY was found."
+            exit 0
+          fi
+
+          echo "Verified $repo_count clean OAgin worktree(s). Removing only known regenerable package/build caches."
+          for path in "${cache_paths[@]}"; do
+            if [[ -d "$path" && ! -L "$path" ]]; then
+              echo "Clearing: $path"
+              find "$path" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+            fi
+          done
+
+          after_bytes=0
+          echo "=== Cache sizes after ==="
+          for path in "${cache_paths[@]}"; do
+            if [[ -d "$path" && ! -L "$path" ]]; then
+              du -sh -- "$path" 2>/dev/null || true
+              size="$(du -sb -- "$path" 2>/dev/null | awk '{print $1}')"
+              after_bytes=$((after_bytes + ${size:-0}))
+            fi
+          done
+          freed=$((before_bytes - after_bytes))
+          echo "Approximate cache space freed: $((freed / 1024 / 1024)) MiB"
+          echo "=== Disk usage after ==="
+          df -h "$HOME" || true
+          echo "CLEANUP_COMPLETE=1"
+          echo "CLEANUP COMPLETE. OAgin source files, worktrees, SDKs, model caches and build outputs were not targeted."
+          REMOTE
+
+      - name: Clean only OAgin Codespaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          list="$RUNNER_TEMP/oagin-codespaces.tsv"
+          script="$RUNNER_TEMP/oagin-cache-cleanup.sh"
+
+          if [[ ! -s "$list" ]]; then
+            echo "Nothing to process."
+            exit 0
+          fi
+
+          failures=0
+          processed=0
+          skipped=0
+          while IFS=$'\t' read -r name dirty unpushed state last_used; do
+            [[ -n "$name" ]] || continue
+
+            if [[ "$dirty" != "false" || "$unpushed" != "false" ]]; then
+              echo "SKIP $name: uncommitted/unpushed changes or unknown Git status."
+              skipped=$((skipped + 1))
+              continue
+            fi
+
+            echo "Cleaning cache in OAgin Codespace $name (state=$state, last_used=$last_used)."
+            processed=$((processed + 1))
+            if ssh_output="$(gh codespace ssh --codespace "$name" -- -T bash -s < "$script" 2>&1)"; then
+              printf '%s\n' "$ssh_output"
+              if grep -q '^CLEANUP_SKIPPED_ACTIVE_BUILD=1$' <<<"$ssh_output"; then
+                echo "::warning::Active work detected; leaving $name running to avoid interrupting it."
+                skipped=$((skipped + 1))
+                continue
+              fi
+
+              if [[ "$state" != "Available" ]]; then
+                echo "Restoring stopped state for $name."
+                if ! gh codespace stop --codespace "$name"; then
+                  echo "::warning::Could not restore stopped state for $name."
+                  failures=$((failures + 1))
+                fi
+              fi
+            else
+              echo "$ssh_output"
+              echo "::warning::Could not complete the cleanup connection for $name; it will not be stopped automatically."
+              failures=$((failures + 1))
+            fi
+          done < "$list"
+
+          echo "Processed OAgin Codespaces: $processed; skipped: $skipped; failures: $failures"
+          if [[ "$failures" -gt 0 ]]; then exit 1; fi
