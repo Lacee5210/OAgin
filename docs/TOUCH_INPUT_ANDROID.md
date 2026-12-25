@@ -1,5 +1,23 @@
 # Android touch, mouse cursor and menu input
 
+## 2026-12-25 — Correct SDL3 touch coordinate space and Android audio startup (OAgin 0.5.107)
+
+The 0.5.105 full-Activity-window coordinate correction was based on an incorrect assumption and has been removed. The pinned SDL 3.4.18 Android implementation was checked end to end:
+
+- `SDLSurface.onSizeChanged()` passes its own `width` and `height` to `nativeSetScreenResolution()`; device pixel dimensions are separate values and do not make the outer Activity the SDL input window.
+- Stock `SDLSurface.getNormalizedX/Y()` divides MotionEvent-local coordinates by `mWidth - 1` / `mHeight - 1`.
+- SDL's Android native touch handler forwards the resulting normalized values to `SDL_SendTouch()` / `SDL_SendTouchMotion()` without adding a screen offset.
+
+The earlier OAgin patch instead added the centered SurfaceView's screen offset and divided by the root Activity extent. On the CRT-NX1 geometry (Activity 2388x1080, SurfaceView 1920x1080 at x=234), this incorrectly transformed the SurfaceView's left and right edges to approximately 0.098 and 0.902. SDL expects those edges to be 0 and 1 because the input belongs to the SurfaceView's SDL window. The vertical extent is likewise the 1080-pixel SurfaceView.
+
+The corrected `Quake4TouchCoordinates.normalize(localCoordinate, surfaceExtent)` uses only the actual SDL SurfaceView width/height. The diagnostic trace still records the display/root geometry, but that information is now observational only and never participates in input normalization. The JVM suite covers the left/centre/right and top/bottom edges, invalid values and clamping for the 1920x1080-on-2388x1080 layout. The source patcher remains idempotent and fails closed if the pinned SDL source layout changes.
+
+The Android launch arguments also explicitly set `in_touchscreen 1`, so a stale per-profile setting cannot disable openQ4's native SDL touch routing. openQ4 0.15.0 documents this control as enabling touchscreen taps/drags in menus, console and loading-screen prompts. The Java overlay remains removed; native SDL finger events still flow through `SDLActivity.onNativeTouch()`.
+
+For audio, the launch now explicitly disables the engine's no-sound mode and restores the documented 50% master-volume default (`s_noSound 0`, `s_volume 0.5`) without replacing the user's music/dialogue volume choices. Android diagnostics record output devices, sample rate, buffer size, Android media-stream volume and maximum, playback-active state and audio mode. OpenAL Soft's existing log file remains enabled. This distinguishes engine initialization, Android system mute/routing and per-profile mute settings. The 18:43 device log had already shown OpenAL Soft 1.25.2 successfully opening the OpenSL output and reaching `sound system initialized`; that alone was not evidence of audible playback.
+
+OAgin advances to 0.5.107 / versionCode 115. This is an APK-owned Java/launch-configuration correction. The verified Quake 4 Core #281 (`51810279726`) and all other immutable Engine Core releases are reused; no native Quake 4 compiler or unrelated engine build is required. Device acceptance remains pending until the candidate is installed and the user confirms menu taps, a single-player start, audible menu/gameplay audio and a post-exit `openal-soft.log`.
+
 This note documents the OAgin touch-control contract shared by SDL-based engine Activities.
 
 ## 2026-12-25 — Quake 4 SDL3 native touch routing (0.5.105)
@@ -8,7 +26,7 @@ The previous 0.5.104 change attached a transparent `OaginTouchControlsView` abov
 
 The Quake 4 SDL3 Activity no longer attaches the generic Java touch overlay or mirrors relative/cursor callbacks into it. Android finger events now pass directly to `SDLSurface.onTouch()`, which calls SDL3's `onNativeTouch` JNI entry point. The pinned openQ4 Android backend then processes `SDL_EVENT_FINGER_DOWN/MOTION/UP`: its native menu router positions the GUI cursor and queues the primary click; its first-party Android gameplay controls handle touch while playing. This avoids synthesizing mouse events from an unrelated Java overlay state.
 
-A second issue was present on the HONOR CRT-NX1. The log shows a 2388×1080 SDL Activity window with a centered 1920×1080 SurfaceView at screen origin x=234. SDL3 finger coordinates are normalized against the full native window, but SDLActivity's stock `SDLSurface` divided local touch coordinates by the narrower 1920-pixel SurfaceView width and omitted the 234-pixel origin. The new `Quake4TouchCoordinates` helper adds the SurfaceView origin relative to the root window before normalizing against the root window's width/height. Thus left, center and right taps map to SDL window x≈234, 1194 and 2153 instead of 0, 1194 and 2388. The patch also logs only touch down/up/cancel events as `QUAKE4_SDL_TOUCH_EVENT`, including raw, normalized, viewport-origin and window-size values.
+An additional coordinate hypothesis in the original 0.5.105 implementation was incorrect and is superseded by the 0.5.107 correction at the top of this document. The Activity root width and SurfaceView screen origin are diagnostic geometry only; SDL3 input must remain normalized to the SurfaceView-local SDL window. The old offset-based mapping must not be reintroduced.
 
 The idempotent `patch_quake4_sdl_surface_touch_coords.py` reapplies the Java surface correction to every pinned SDL3 import. Six JVM tests verify the 2388×1080 / 1920×1080 geometry, edge/center mapping, clamping and invalid fallbacks. The Python regression suite verifies that the Java overlay is absent, native SDL finger forwarding remains present, the patcher is idempotent, and the Android build invokes the patcher before copying SDL classes.
 
