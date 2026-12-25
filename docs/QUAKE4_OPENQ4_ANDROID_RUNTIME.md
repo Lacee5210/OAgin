@@ -672,3 +672,28 @@ The Quake 4-only run #279 materialized all seven regression LFS inputs and resto
 Quake 4 build #280 passed its 607-test source/regression gate and dependency/NDK setup, then stopped at the intended 3 GiB free-space preflight with only 776 MiB available. The runner's measured `~/.cache/pip` held 7.7 GiB of regenerable HTTP/wheel cache. The allowlist-only maintenance workflow verified the exact cache location, rejected symlinks and active pip jobs, used an isolated temporary venv (the system Python has no pip module), and removed 1,117 entries / 8,244.7 MB. The available free space is now 8.57 GiB.
 
 No engine cache, Android SDK/NDK, Gradle cache, ccache or pristine openQ4 source was removed. The next retry remains Quake 4 only and must repeat the storage preflight before source materialization/native compilation.
+
+
+## 2026-12-25 — Successful isolated ARM64 build #281 and Core publication
+
+Run [#281](https://github.com/Lacee5210/OAgin/actions/runs/51810279726) completed successfully. The build matrix selected only `quake4`; the other engine jobs were not selected. The source/regression gate ran 607 tests and passed with two skips. The build used the pinned upstream openQ4 v0.15.0 commit `0fc858e6e7ea771859c122249a255a402f9c6363` and completed all 1,295 Ninja build steps for Android `arm64-v8a`.
+
+The clean upstream SDL3 source received the three bounded Android host patches. The post-build provenance check confirmed that all 732 game-source files remained unchanged. The native inventory check passed for the exact seven ARM64 libraries, including ELF64/AArch64 architecture, SONAMEs, dependency closure, SDL_main and 16 KiB ELF PT_LOAD alignment. This establishes a successful native build and package verification; it does **not** substitute for an on-device launch/rendering test.
+
+### Published Core archive
+
+The follow-up Release job independently recalculated and verified the archive checksum before publishing both the archive and its SHA-256 sidecar:
+
+- Release: [oagin-engine-quake4-51810279726](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-51810279726)
+- Archive: `OAgin-ARM64-quake4-51810279726.tar.gz`
+- Archive size: **769,043,172 bytes** (approximately 733 MiB)
+- SHA-256: `8c6e6d53be7b66739b7b20d8d7c73250530a1ed21769b1f6ce59de5f0e63e7ed`
+- Sidecar: `OAgin-ARM64-quake4-51810279726.tar.gz.sha256`
+
+The release is a prerelease and is not marked as the latest repository release. The self-hosted runner's temporary run-specific archive was removed only after successful upload. The APK assembly job was skipped by this workflow invocation; no new combined APK was produced.
+
+### Remaining validation and size work
+
+The archive remains about 733 MiB, so the prior request to reduce the Quake 4 Core substantially below 700 MB remains open. This build did not apply unverified asset deletion. In particular, keep the compiled-digest-protected client PK4 packs and duplicated TGA fallback assets until the GLES3 load-screen/texture reader paths have been audited and representative loading screens have been compared on a device. Any future size change needs a separate Quake 4-only source/build/test cycle and a newly verified package digest.
+
+The physical-device acceptance test is also still open: install this Core, launch Quake 4 with the matching game data, and capture the process diagnostics for the actual SurfaceHolder buffer, measured SurfaceView and 16:9 viewport. Confirm gameplay camera/FOV, cinematic framing, texture uploads and loading screens on the target device before calling the visual defects resolved.

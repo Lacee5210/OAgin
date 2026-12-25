@@ -1383,3 +1383,23 @@ Updated both stale assertions to 0.5.101 / versionCode 109. This is a
 test-expectation correction only; no engine source, native artifact, shared
 touch viewport or runtime behavior changed. A fresh package-only run must
 pass the complete source suite before continuing to the APK build.
+
+
+## 2026-12-25 — Quake 4 isolated ARM64 build #281 — successful
+
+Run [#281](https://github.com/Lacee5210/OAgin/actions/runs/51810279726) completed successfully from commit `a08d1232885c44bf3546051335b98fbf584f6d47`. The selector chose **Quake 4 only**; no other engine was rebuilt or modified.
+
+- The pre-build regression gate completed **607 tests** successfully (**2 skipped**).
+- The pinned openQ4 v0.15.0 source (`0fc858e6e7ea771859c122249a255a402f9c6363`) compiled through all **1,295 Ninja steps** for Android `arm64-v8a`.
+- The bounded SDL3/Android patch worktree was verified: three intended files patched and all 732 game-source files unchanged.
+- The seven-library native inventory passed ELF64/AArch64, SONAME, dependency-closure, SDL_main and **16 KiB PT_LOAD alignment** checks.
+- The independent release-publisher job verified the archive and SHA-256, uploaded the archive and sidecar, and removed the temporary persistent-runner archive after publication.
+
+Published prerelease: [oagin-engine-quake4-51810279726](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-51810279726)
+
+- Asset: `OAgin-ARM64-quake4-51810279726.tar.gz`
+- Size: **769,043,172 bytes** (about 733 MiB)
+- SHA-256: `8c6e6d53be7b66739b7b20d8d7c73250530a1ed21769b1f6ce59de5f0e63e7ed`
+- Checksum sidecar: `OAgin-ARM64-quake4-51810279726.tar.gz.sha256`
+
+**Important limits:** the combined APK assembly job was skipped for this run, so #281 did not create a new APK. CI verifies native compilation and package integrity, not a physical-device game launch. The Core is still approximately 733 MiB; the outstanding size-reduction task is not resolved by this build. Do not remove PK4 or fallback texture assets until the GLES3 read paths, compiled client-pack digests and loading screens have been independently validated.
