@@ -2,6 +2,7 @@
 
 #include "outlast/ue3/package_reader.hpp"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -16,6 +17,37 @@ struct EnumNativeTail {
     std::vector<PropertyNameValue> enumerators;
     std::uint32_t bytes_consumed{};
 };
+
+// Aggregate-only diagnostic counters for a candidate 16-byte prefix before
+// a native-only UEnum TArray<FName>. No raw word values or package identities
+// are retained. The matches compare each word with the corresponding
+// FObjectExport metadata field; they do not assign semantics to the word.
+struct UEnumPrefixWordStats {
+    std::uint32_t word_index{};
+    std::uint64_t null_count{};
+    std::uint64_t import_count{};
+    std::uint64_t export_count{};
+    std::uint64_t matches_class_index_count{};
+    std::uint64_t matches_super_index_count{};
+    std::uint64_t matches_package_index_count{};
+    std::uint64_t matches_archetype_count{};
+};
+
+struct UEnumLayoutProbe {
+    std::vector<std::uint32_t> candidate_array_count_offsets;
+    std::uint32_t prefix16_candidate_count{};
+    std::array<UEnumPrefixWordStats, 4> prefix16_word_stats{};
+};
+
+// Diagnostic only: a candidate position is reported only when every prefix
+// word resolves as a package index and the entire remaining TArray<FName>
+// is exactly bounded and name-table-valid. No native-tail decoder is relaxed.
+UEnumLayoutProbe probe_native_only_uenum_layout(
+    const std::vector<std::uint8_t>& native_payload,
+    const std::vector<NameEntry>& names,
+    const PackageSummary& summary,
+    const ExportEntry& export_entry);
+
 
 // Decodes the post-None native tail of a UEnum export for the measured
 // Outlast UE3 860/2 and 868/3 dialects. Those versions are newer than UE3
