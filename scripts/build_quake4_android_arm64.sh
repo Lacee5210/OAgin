@@ -247,8 +247,8 @@ python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActi
 python3 "$ROOT/tools/patch_quake4_sdl_surface_contract.py" \
   --surface "$SDL_JAVA/SDLSurface.java"
 # Do not intercept menu fingers in a Java overlay. Route them through SDL3's
-# native SDL_EVENT_FINGER_* menu path; compensate for the centered viewport
-# inside the full-width Android Activity window.
+# native SDL_EVENT_FINGER_* path using SurfaceView-local coordinates, exactly
+# as SDL3 expects; the outer Activity offset is diagnostic only.
 python3 "$ROOT/tools/patch_quake4_sdl_surface_touch_coords.py" --surface "$SDL_JAVA/SDLSurface.java"
 
 # SDL3-jar is compiled by CMake before the Quake 4 runtime Gradle module exists.
