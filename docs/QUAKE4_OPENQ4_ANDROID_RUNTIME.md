@@ -697,3 +697,18 @@ The release is a prerelease and is not marked as the latest repository release. 
 The archive remains about 733 MiB, so the prior request to reduce the Quake 4 Core substantially below 700 MB remains open. This build did not apply unverified asset deletion. In particular, keep the compiled-digest-protected client PK4 packs and duplicated TGA fallback assets until the GLES3 load-screen/texture reader paths have been audited and representative loading screens have been compared on a device. Any future size change needs a separate Quake 4-only source/build/test cycle and a newly verified package digest.
 
 The physical-device acceptance test is also still open: install this Core, launch Quake 4 with the matching game data, and capture the process diagnostics for the actual SurfaceHolder buffer, measured SurfaceView and 16:9 viewport. Confirm gameplay camera/FOV, cinematic framing, texture uploads and loading screens on the target device before calling the visual defects resolved.
+
+
+## 2026-12-25 — Device runtime status: Core #281 and APK SDL3 hash mismatch
+
+The new screenshot reports `Quake 4 library SHA-256 mismatch: libSDL3.so`. The supplied app log identifies OAgin `0.5.101-debug` and records successful installation of Quake 4 Core run/build `51810279726`, archive SHA-256 `8c6e6d53be7b66739b7b20d8d7c73250530a1ed21769b1f6ce59de5f0e63e7ed`.
+
+This status is emitted by the APK-side `Quake4RuntimeStatus.verifyNativeLibraries()`. It reads the expected per-library digests from the active Core provenance manifest, then hashes the seven files under Android's extracted APK `nativeLibraryDir`. Consequently, Core installation can succeed while the runtime preflight fails when the APK still contains an older copy of one native library.
+
+The GitHub run state confirms the handoff gap: isolated Quake 4 build #281 succeeded and published its Core Release, while the combined `android-arm64-package-verified` workflow for the same commit was skipped. At that time, `.oagin-engine-artifact-runs.json` still referenced Quake 4 build `49219816681`, so the package job never restored the #281 binaries into the APK. The new Core manifest therefore expected an SDL3 binary that was not present in the installed 0.5.101 APK.
+
+### Package-only repair
+
+The artifact manifest is updated to use Quake 4 run `51810279726`; all other engine run IDs remain unchanged. The build-matrix marker is set to `engine=package`, which selects no native engine builder. App version 0.5.102 / versionCode 110 identifies the replacement APK. Version-pinned regression assertions are updated with it.
+
+The package pipeline must restore #281, attest all seven hashes, build the APK and pass the full ARM64/APK verification. No Quake 4 native engine rebuild is needed. A successful package still does not establish physical-device gameplay: after installing the new APK, recheck runtime readiness, the SDL/GLES surface geometry, the 16:9 viewport, camera/FOV and cinematics.
