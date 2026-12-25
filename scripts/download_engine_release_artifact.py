@@ -560,6 +560,10 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
                 fail(f"Quake 4 redistributable runtime/attribution file is missing: {relative}")
         if metadata.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or metadata.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
             fail("Quake 4 SDL3 Java/JNI namespace attestation is incorrect.")
+        if metadata.get("androidSurfaceContractPatchId") != "oagin-sdl3-validated-16-9-surface-v1":
+            fail("Quake 4 SDL3 validated 16:9 surface-contract attestation is missing.")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(metadata.get("androidSurfaceContractPatchSha256", ""))):
+            fail("Quake 4 SDL3 surface-contract patch SHA-256 is missing.")
     print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
 
 

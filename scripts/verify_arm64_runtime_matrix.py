@@ -288,6 +288,10 @@ def main() -> int:
                 failures.append("Quake 4 SDL3 version is not the pinned 3.4.18")
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or manifest.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
                 failures.append("Quake 4 SDL3 Java/JNI namespace is not unique")
+            if manifest.get("androidSurfaceContractPatchId") != "oagin-sdl3-validated-16-9-surface-v1":
+                failures.append("Quake 4 SDL3 does not attest the validated 16:9 Android surface contract")
+            if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("androidSurfaceContractPatchSha256", ""))):
+                failures.append("Quake 4 SDL3 surface-contract patch SHA-256 is missing")
             for field in ("sdlNativeSourceSha256", "sdlJavaSourceSha256"):
                 if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get(field, ""))):
                     failures.append(f"Quake 4 SDL3 namespace provenance hash is missing: {field}")

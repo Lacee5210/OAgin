@@ -91,17 +91,25 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP)", sdl)
         self.assertIn("mLayout.addView(mSurface, surfaceLayoutParams)", sdl)
         self.assertIn("patch_quake4_sdl_surface_layout.py", builder)
+        self.assertIn("patch_quake4_sdl_surface_contract.py", builder)
         self.assertLess(builder.index("patch_quake4_sdl_surface_layout.py"),
                         builder.index("patch_sdl_aspect_viewport.py"))
+        self.assertLess(builder.index("patch_quake4_sdl_surface_contract.py"),
+                        builder.index('cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"'))
         self.assertIn("QUAKE4_SURFACE_GEOMETRY", surface)
         self.assertIn('"buffer=" + width', surface)
-        self.assertIn("getOaginViewportGeometry()", surface)
-        self.assertIn("viewport=missing", surface)
+        self.assertIn("findOaginGameViewport()", surface)
+        self.assertIn("QUAKE4_SURFACE_ASPECT_REJECTED", surface)
+        self.assertIn("QUAKE4_SURFACE_ASPECT_ACCEPTED", surface)
+        self.assertIn("hasOaginGameAspect(width, height)", surface)
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
         self.assertIn("QUAKE4_APP_VERSION", host)
         self.assertIn("app.getLongVersionCode()", host)
         self.assertIn("public final class Quake4ProcessDiagnostics", diagnostics)
         self.assertIn("public static void info(", diagnostics)
+        self.assertIn("--diagnostics-source", builder)
+        self.assertIn("androidSurfaceContractPatchId", builder)
+        self.assertIn("androidSurfaceContractPatchSha256", builder)
 
     def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
         app = self.read("app/build.gradle")

@@ -643,3 +643,22 @@ The defect was an untrimmed subprocess result. `git rev-parse --absolute-git-dir
 The #277 failure occurred before the Quake 4 source restore, regression suite, NDK installation and native compilation. It is not a renderer, compiler, linker or openQ4 runtime failure. No Core archive was generated. Do not treat this correction as a Quake 4 build success.
 
 The renderer investigation remains a separate workstream: OAgin's earlier 2.21:1 game drawable caused the FOV calculation to widen gameplay beyond the intended 16:9 presentation; the existing contain viewport and explicit native SurfaceView bounds are intended to correct that layout, but require a physical-device retest with recorded actual EGL Surface dimensions. The full runtime asset size is chiefly due to the openQ4 content packs; their roles and package integrity requirements are being reviewed before any optional pack is excluded.
+
+
+## 2026-12-25 — SDL3 native drawable aspect contract and Core size review
+
+The native Quake 4 FOV implementation is intentionally aspect-aware: idGameLocal::GetScreenAspectRatio() reads the dimensions exposed by the renderer, and CalcFov() expands the horizontal FOV for wide surfaces. The original 1536×695 drawable (about 2.21:1) therefore produced a much wider gameplay projection than a 16:9 canvas; it was not caused by a malformed camera matrix. The earlier centered OaginGameViewport and explicit MATCH_PARENT SurfaceView layout address the presentation bounds, but the clean upstream SDL3 Activity must retain these changes on every isolated build.
+
+A second native handoff issue was found in the Android SDLSurface.surfaceChanged() path. The earlier patch published the new drawable size to SDL before checking whether the Surface was in the Activity's requested orientation. In addition, the old SDK_INT >= 24 branch treated every Android 7+ device as if it were actually in multi-window mode, disabling the orientation guard during ordinary fullscreen play. The new tools/patch_quake4_sdl_surface_contract.py is reapplied to the clean pinned SDL3 source. It:
+- publishes the native size only after the SurfaceHolder buffer, SurfaceView measured bounds and centered OAgin 16:9 viewport agree;
+- preserves orientation rejection except during a real Activity.isInMultiWindowMode() session;
+- records accepted/rejected geometry in the isolated Quake 4 process log; and
+- fails closed if the pinned SDL source no longer matches the known insertion contract.
+
+tools/patch_quake4_sdl_viewport_java_build.py now stages the already existing Quake4ProcessDiagnostics Java bridge into SDL3's temporary Java-jar compile alongside the viewport classes. The Core's runtime source inventory still gets its own normal Quake4ProcessDiagnostics.java; the temporary source list is not appended to SDL's upstream Java source inventory. The builder emits androidSurfaceContractPatchId and androidSurfaceContractPatchSha256, and the restored-artifact/runtime matrix checks require them.
+
+### Core size decision
+
+The published Core from oagin-engine-quake4-50600816569 is 769,997,631 bytes. It is not a retail Quake 4 game-data bundle: it contains the redistributable openQ4 runtime overlay, seven ARM64 libraries, the SDL3 Android host and license/attribution files. The v0.15.0 client has compiled-in digests for pak0.pk4, pak1.pk4 and pak2.pk4 and treats missing/modified client packs as a startup failure, so those files cannot simply be excluded.
+
+The upstream content-pack design documents a potential ~455 MB saving by removing the TGA half of the duplicated load-screen assets and retaining DXT1 DDS. However, the upstream maintainer kept the TGA copies because the wide-screen tile composition path can depend on them; the existing automated format audit covers OpenGL and Vulkan but not GLES3. Until a GLES3 reader-path audit and side-by-side capture prove that all Quake 4 loading screens remain correct, this Core will keep the fallback assets. No artificial compression or untested pack deletion is being applied. A safe future size reduction requires an upstream format/loader change followed by GLES3 validation and a new signed-off pack digest.

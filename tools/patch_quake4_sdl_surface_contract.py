@@ -192,6 +192,10 @@ def patch(source: str) -> str:
         raise ValueError("Pinned SDL3 orientation comparison changed.")
     source = source.replace("if (mWidth > mHeight)", "if (width > height)", 1)
     source = source.replace("if (mWidth < mHeight)", "if (width < height)", 1)
+    if source.count("Math.min(mWidth, mHeight)") != 1 or source.count("Math.max(mWidth, mHeight)") != 1:
+        raise ValueError("Pinned SDL3 square-display fallback changed.")
+    source = source.replace("Math.min(mWidth, mHeight)", "Math.min(width, height)", 1)
+    source = source.replace("Math.max(mWidth, mHeight)", "Math.max(width, height)", 1)
 
     native_resolution = "        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());\n"
     native_resize = "        SDLActivity.onNativeResize();\n"
