@@ -106,10 +106,40 @@ jobs:
             "$HOME/.gradle/caches"
             "$HOME/.cargo/registry/cache"
             "$HOME/.cargo/git/db"
+            "$HOME/.cache/ccache"
+            "$HOME/.cache/sccache"
+            "$HOME/.cache/pypoetry"
+            "$HOME/.cache/pipenv"
+            "$HOME/.cache/pytest"
+            "$HOME/.cache/mypy"
+            "$HOME/.cache/ruff"
+            "$HOME/.cache/pre-commit"
+            "$HOME/.cache/composer"
+            "$HOME/.cache/bun"
+            "$HOME/.cache/node/corepack"
+            "$HOME/.cache/node-gyp"
+            "$HOME/.cache/esbuild"
+            "$HOME/.cache/webpack"
+            "$HOME/.cache/clangd"
+            "$HOME/.bun/install/cache"
+            "$HOME/.local/share/pnpm/store"
+            "$HOME/.composer/cache"
+            "$HOME/.m2/repository"
+            "$HOME/.gradle/wrapper/dists"
+            "$HOME/.android/cache"
+            "$HOME/.android/build-cache"
+            "$HOME/.cargo/registry/src"
+            "$HOME/.cargo/registry/index"
+            "$HOME/.cargo/git/checkouts"
+            "$HOME/go/pkg/mod/cache/download"
           )
 
           echo "=== Disk usage before ==="
           df -h "$HOME" || true
+          echo "=== Largest workspace directories before cleanup ==="
+          du -x -h -d 2 /workspaces 2>/dev/null | sort -h | tail -n 30 || true
+          echo "=== Largest home directories before cleanup ==="
+          du -x -h -d 2 "$HOME" 2>/dev/null | sort -h | tail -n 30 || true
           echo "=== Cache sizes before ==="
           before_bytes=0
           for path in "${cache_paths[@]}"; do
@@ -186,6 +216,10 @@ jobs:
           done
           freed=$((before_bytes - after_bytes))
           echo "Approximate cache space freed: $((freed / 1024 / 1024)) MiB"
+          echo "=== Largest workspace directories after cleanup ==="
+          du -x -h -d 2 /workspaces 2>/dev/null | sort -h | tail -n 30 || true
+          echo "=== Largest home directories after cleanup ==="
+          du -x -h -d 2 "$HOME" 2>/dev/null | sort -h | tail -n 30 || true
           echo "=== Disk usage after ==="
           df -h "$HOME" || true
           echo "CLEANUP_COMPLETE=1"
