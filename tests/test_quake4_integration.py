@@ -435,6 +435,10 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Preserve Quake 4 build diagnostics", workflow)
         self.assertIn('tail -n 160 "$LOG"', workflow)
         self.assertIn('oagin-native-diagnostics/quake4', workflow)
+        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' && matrix.id != 'quake4' }}", workflow)
+        self.assertIn("Restore Quake 4 tracked sources without deleting incremental caches", workflow)
+        self.assertIn('git reset --hard "$GITHUB_SHA"', workflow)
+        self.assertIn('.cache/quake4-android-arm64-0fc858e6e7ea771859c122249a255a402f9c6363', workflow)
 
 if __name__ == "__main__":
     unittest.main()
