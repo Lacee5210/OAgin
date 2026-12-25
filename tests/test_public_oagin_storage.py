@@ -82,7 +82,7 @@ class PublicOaginStorageTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertEqual(110, int(code.group(1)))
+        self.assertEqual(111, int(code.group(1)))
         self.assertEqual("0.5.103", name.group(1))
 
 
