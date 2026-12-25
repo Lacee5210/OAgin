@@ -92,3 +92,14 @@ header is emitted on one row, and it validates the final field as the
 alignment. Synthetic ELF fixtures now use the wide format and retain negative
 coverage for a 4 KiB segment. The Android plugin build had not started in the
 failed run; no SOTE or other engine binary was produced.
+
+
+## Clean ARM64 foundation build warning removal — 2026-12-25
+
+The first successful isolated SOTE ARM64 build emitted one compiler warning:
+the early `is_regular_non_link` helper was no longer used after the inspector
+consolidated file checks through `symlink_status` during recursive traversal.
+The dead helper has been removed. The prior build #6 had already passed host
+tests, produced the ARM64 shared plugin, and passed ELF64/AArch64, 16 KiB
+PT_LOAD alignment and ABI-query symbol checks; this cleanup removes the
+warning without changing inspected-file behavior.

@@ -54,13 +54,6 @@ bool read_bytes(const std::filesystem::path& path,
     return stream.gcount() == static_cast<std::streamsize>(count);
 }
 
-bool is_regular_non_link(const std::filesystem::path& path) {
-    std::error_code error;
-    const auto status = std::filesystem::symlink_status(path, error);
-    return !error && !std::filesystem::is_symlink(status) &&
-           std::filesystem::is_regular_file(status);
-}
-
 bool is_directory_non_link(const std::filesystem::path& path) {
     std::error_code error;
     const auto status = std::filesystem::symlink_status(path, error);
