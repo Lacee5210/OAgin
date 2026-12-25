@@ -115,7 +115,7 @@ def write_pointer(root: Path, relative: str, pointer: bytes) -> int:
     if destination.exists() and not destination.is_file():
         raise ValueError(f"Expected regular LFS working-tree file: {relative}")
     previous_size = destination.stat().st_size if destination.is_file() else 0
-    if destination.is_file() and destination.read_bytes() == pointer:
+    if destination.is_file() and destination.stat().st_size == len(pointer) and destination.read_bytes() == pointer:
         return 0
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".oagin-lfs-pointer.tmp")
@@ -163,6 +163,13 @@ def prepare(root: Path, commit: str) -> dict[str, int]:
         raise ValueError(f"Required regression LFS inputs are not tracked at this commit: {missing_entries}")
     keep_paths = set(REQUIRED_TEST_INPUTS) | (set(OPTIONAL_KEEP_INPUTS) & set(entries))
     media_dir = local_media_dir(root)
+    git_dir = Path(run_git(root, "rev-parse", "--absolute-git-dir")).resolve(strict=True)
+    expected_media_dir = (git_dir / "lfs" / "objects").resolve(strict=False)
+    if media_dir != expected_media_dir:
+        raise ValueError(
+            "Refusing to prune a Git LFS media directory outside this repository's "
+            f"private .git/lfs/objects cache: {media_dir}"
+        )
 
     # Verify the exact archive contents used by the shared regression suite.
     for relative in sorted(REQUIRED_TEST_INPUTS):
