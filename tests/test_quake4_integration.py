@@ -449,7 +449,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("scripts/prepare_quake4_lfs_inputs.py --root", workflow)
         self.assertIn('["git", "-C", str(root), "lfs", "ls-files", "--long"]', helper)
         self.assertIn('"LocalMediaDir="', helper)
-        self.assertIn('refusing to prune a Git LFS media directory outside this repository', helper)
+        self.assertIn('Refusing to prune a Git LFS media directory outside this repository', helper)
         self.assertIn("git lfs fsck --objects", workflow)
 
     def test_quake4_lfs_pruner_parses_full_object_ids_and_rejects_unsafe_paths(self):
