@@ -1,23 +1,23 @@
 package com.oagin.quake4;
 
 /**
- * Maps SurfaceView-local pixels into SDL's logical Android window coordinates.
+ * Normalizes Android SurfaceView-local pixels for SDL3 finger events.
  *
- * OAgin centers Quake 4's 16:9 SurfaceView inside an ultrawide Activity window.
- * SDL3's finger events are normalized against the whole Activity window, not
- * just the smaller SurfaceView. The SurfaceView's screen-origin offset must
- * therefore be included before the coordinate is normalized.
+ * SDL3's Android backend creates its input window from the native SurfaceView.
+ * The Activity may be wider than that SurfaceView (for example, a centered
+ * 1920x1080 game surface in a 2388x1080 display), but SDL finger coordinates
+ * are normalized against the SDL window, not the outer Activity/root view.
+ * Do not add the SurfaceView's screen offset or divide by the display width.
  */
 public final class Quake4TouchCoordinates {
     private Quake4TouchCoordinates() { }
 
-    public static float normalize(float localCoordinate, int screenOffset, int logicalWindowExtent) {
-        if (logicalWindowExtent <= 1 || Float.isNaN(localCoordinate)
+    public static float normalize(float localCoordinate, int surfaceExtent) {
+        if (surfaceExtent <= 1 || Float.isNaN(localCoordinate)
                 || Float.isInfinite(localCoordinate)) {
             return 0.5f;
         }
-        double value = ((double) localCoordinate + (double) screenOffset)
-                / (double) (logicalWindowExtent - 1);
+        double value = (double) localCoordinate / (double) (surfaceExtent - 1);
         if (Double.isNaN(value) || Double.isInfinite(value)) {
             return 0.5f;
         }
