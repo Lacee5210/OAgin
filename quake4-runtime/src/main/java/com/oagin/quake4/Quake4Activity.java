@@ -125,6 +125,7 @@ public final class Quake4Activity extends SDLActivity {
             // Make SDL's touch-to-mouse menu behavior explicit before SDL_Init.
             setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "1");
             setEnvironmentVariable("SDL_MOUSE_TOUCH_EVENTS", "0");
+            setEnvironmentVariable("SDL_EVENT_LOGGING", "2");
 
             // Capture OpenAL Soft backend diagnostics instead of inferring audible
             // output from the engine's "sound system initialized" message.
@@ -132,7 +133,7 @@ public final class Quake4Activity extends SDLActivity {
             setEnvironmentVariable("ALSOFT_LOGFILE", new File(logs, "openal-soft.log").getAbsolutePath());
             logAndroidAudioDevices();
             Quake4ProcessDiagnostics.info("QUAKE4_INPUT_AUDIO_POLICY",
-                    "SDL_TOUCH_MOUSE_EVENTS=1 SDL_MOUSE_TOUCH_EVENTS=0"
+                    "SDL_TOUCH_MOUSE_EVENTS=1 SDL_MOUSE_TOUCH_EVENTS=0 SDL_EVENT_LOGGING=2"
                             + " ALSOFT_LOGLEVEL=3"
                             + " ALSOFT_LOGFILE=" + new File(logs, "openal-soft.log").getAbsolutePath());
 
