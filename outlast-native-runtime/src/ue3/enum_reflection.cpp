@@ -121,6 +121,130 @@ EnumNativeTail decode_uenum_native_tail(
     return result;
 }
 
+UEnumLayoutProbe probe_native_only_uenum_layout(
+    const std::vector<std::uint8_t>& native_payload,
+    const std::vector<NameEntry>& names,
+    const PackageSummary& summary,
+    const ExportEntry& export_entry) {
+    constexpr std::size_t kMaxPrefixBytes = 64u;
+    constexpr std::size_t kPrefix16Bytes = 16u;
+    UEnumLayoutProbe result;
+    for (std::size_t index = 0u; index < result.prefix16_word_stats.size(); ++index) {
+        result.prefix16_word_stats[index].word_index =
+            static_cast<std::uint32_t>(index);
+    }
+
+    const bool measured_dialect =
+        (summary.file_version == 860u && summary.licensee_version == 2u) ||
+        (summary.file_version == 868u && summary.licensee_version == 3u);
+    if (!measured_dialect) {
+        throw PackageError(
+            "UEnum layout probing is restricted to measured Outlast 860/2 and 868/3 packages.");
+    }
+    if (summary.name_count != names.size()) {
+        throw PackageError("UEnum layout probing requires the complete package name table.");
+    }
+    if (native_payload.size() > kMaxEnumTailBytes) {
+        throw PackageError("UEnum layout-probe payload exceeds the configured size limit.");
+    }
+
+    for (std::size_t count_offset = 4u;
+         count_offset <= kMaxPrefixBytes && count_offset + 4u <= native_payload.size();
+         count_offset += 4u) {
+        bool prefix_valid = true;
+        for (std::size_t prefix_offset = 0u;
+             prefix_offset < count_offset; prefix_offset += 4u) {
+            std::int32_t reference{};
+            try {
+                reference = read_i32(native_payload, prefix_offset, "prefix package reference");
+                (void)resolve_package_index(
+                    reference, summary.import_count, summary.export_count);
+            } catch (const PackageError&) {
+                prefix_valid = false;
+                break;
+            }
+        }
+        if (!prefix_valid) continue;
+
+        std::int32_t count_signed{};
+        try {
+            count_signed = read_i32(native_payload, count_offset, "candidate Names.ArrayNum");
+        } catch (const PackageError&) {
+            continue;
+        }
+        if (count_signed < 0 ||
+            static_cast<std::uint32_t>(count_signed) > kMaxEnumNames) {
+            continue;
+        }
+
+        const auto count = static_cast<std::uint32_t>(count_signed);
+        const auto array_bytes = static_cast<std::uint64_t>(count) * 8u;
+        const auto remaining = static_cast<std::uint64_t>(
+            native_payload.size() - count_offset - 4u);
+        if (array_bytes != remaining) continue;
+
+        bool names_valid = true;
+        for (std::uint32_t index = 0u; index < count; ++index) {
+            const auto entry_offset = count_offset + 4u +
+                static_cast<std::size_t>(index) * 8u;
+            std::int32_t name_index_signed{};
+            std::int32_t number{};
+            try {
+                name_index_signed = read_i32(
+                    native_payload, entry_offset, "candidate FName.Index");
+                number = read_i32(
+                    native_payload, entry_offset + 4u, "candidate FName.Number");
+            } catch (const PackageError&) {
+                names_valid = false;
+                break;
+            }
+            if (name_index_signed < 0 || number < 0 ||
+                static_cast<std::uint32_t>(name_index_signed) >= summary.name_count ||
+                static_cast<std::size_t>(name_index_signed) >= names.size() ||
+                names[static_cast<std::size_t>(name_index_signed)].index !=
+                    static_cast<std::uint32_t>(name_index_signed)) {
+                names_valid = false;
+                break;
+            }
+        }
+        if (!names_valid) continue;
+
+        result.candidate_array_count_offsets.push_back(
+            static_cast<std::uint32_t>(count_offset));
+        if (count_offset != kPrefix16Bytes) continue;
+
+        result.prefix16_candidate_count = 1u;
+        for (std::size_t word_index = 0u;
+             word_index < result.prefix16_word_stats.size(); ++word_index) {
+            const auto word_value = read_i32(
+                native_payload, word_index * 4u, "16-byte prefix word");
+            const auto reference = resolve_package_index(
+                word_value, summary.import_count, summary.export_count);
+            auto& stats = result.prefix16_word_stats[word_index];
+            switch (reference.kind) {
+                case PackageObjectKind::Null:
+                    stats.null_count = 1u;
+                    break;
+                case PackageObjectKind::Import:
+                    stats.import_count = 1u;
+                    break;
+                case PackageObjectKind::Export:
+                    stats.export_count = 1u;
+                    break;
+            }
+            stats.matches_class_index_count =
+                word_value == export_entry.class_index ? 1u : 0u;
+            stats.matches_super_index_count =
+                word_value == export_entry.super_index ? 1u : 0u;
+            stats.matches_package_index_count =
+                word_value == export_entry.package_index ? 1u : 0u;
+            stats.matches_archetype_count =
+                word_value == export_entry.archetype ? 1u : 0u;
+        }
+    }
+    return result;
+}
+
 
 namespace {
 
