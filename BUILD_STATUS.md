@@ -1,3 +1,12 @@
+## 2026-12-25 — Quake 4 #272: stale DOOM3BFG checkout assertion corrected
+
+- Run [#272](https://github.com/Lacee5210/OAgin/actions/runs/51776778571) passed source checkout, Git LFS materialization, Quake 4 tracked-source reset, JDK 21 and Python/CMake setup. The full regression gate ran **600 tests**; 599 passed and one failed.
+- Sole failure: `test_workflow_preserves_only_the_bfg_build_workspace` in `tests/test_doom3bfg_build.py` still expected the old checkout-clean expression that excluded only DOOM3BFG and RTCW. Quake 4 is now also excluded intentionally so `actions/checkout` cannot erase its ignored persistent Meson/Ninja cache.
+- Renamed and updated the test to explicitly cover both DOOM 3 BFG and Quake 4 persistent cache policies. The new assertion checks that the workflow skips checkout clean for Quake 4 while retaining the existing BFG/RTCW behavior.
+- NDK preparation and native compilation were skipped in #272. Retry remains **Quake 4 ARM64 only**.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+
 ## 2026-12-25 — Quake 4 #271 interrupted build; persistent incremental retry
 
 - Run [#271](https://github.com/Lacee5210/OAgin/actions/runs/51672794489) selected only `quake4`. Source/LFS checkout, source/regression checks, host dependencies and Android NDK/SDK setup passed. Native build began at 21:49:53 UTC; the job closed failed at 22:47:46 UTC with its build step still reported `in_progress`. The retained log download was unavailable, so no exact compiler diagnostic or termination cause can be asserted. No Core archive or Release was produced.
