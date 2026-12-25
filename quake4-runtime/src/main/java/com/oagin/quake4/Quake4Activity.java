@@ -143,6 +143,9 @@ public final class Quake4Activity extends SDLActivity {
                     "+set", "fs_game", "baseoq4",
                     "+set", "si_gameType", multiplayer ? "DM" : "singleplayer",
                     "+set", "ui_autoJoin", "0",
+                    // Keep the native SDL3 finger-to-menu path enabled even if an old
+                    // per-profile openQ4 config contains an earlier input preference.
+                    "+set", "in_touchscreen", "1",
                     "+set", "r_renderApi", "gles",
                     "+set", "r_renderer", "glesd3",
                     // Android already owns an immersive fullscreen Surface. Keep SDL's
@@ -221,7 +224,15 @@ public final class Quake4Activity extends SDLActivity {
             details.append("outputSampleRate=")
                     .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))
                     .append(" outputFramesPerBuffer=")
-                    .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER));
+                    .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER))
+                    .append(" musicStreamVolume=")
+                    .append(audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
+                    .append(" musicStreamMax=")
+                    .append(audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC))
+                    .append(" musicActive=")
+                    .append(audioManager.isMusicActive())
+                    .append(" audioMode=")
+                    .append(audioManager.getMode());
             for (android.media.AudioDeviceInfo device :
                     audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
                 details.append(" [id=").append(device.getId())
