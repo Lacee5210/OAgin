@@ -2,8 +2,8 @@
 #include "outlast/ue3/package_reader.hpp"
 #include "outlast/ue3/object_graph.hpp"
 
+#include <array>
 #include <cstdint>
-#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -85,81 +85,6 @@ std::string class_name_for(
     return exports.at(reference.index).object_name;
 }
 
-// Private-runner-only shape probe. It does not expose payload bytes or values;
-// it reports only candidate TArray count offsets after validating every
-// leading 32-bit word as a package reference and every trailing FName.
-std::vector<std::uint32_t> probe_native_only_uenum_array_offsets(
-    const std::vector<std::uint8_t>& bytes,
-    const std::vector<outlast::ue3::NameEntry>& names,
-    const outlast::ue3::PackageSummary& summary) {
-    constexpr std::size_t kMaxPrefixBytes = 64u;
-    constexpr std::uint32_t kMaxNames = 65'536u;
-    std::vector<std::uint32_t> offsets;
-    const auto read_i32 = [&bytes](std::size_t offset, std::int32_t& value) {
-        if (offset > bytes.size() || bytes.size() - offset < 4u) return false;
-        const std::uint32_t bits =
-            static_cast<std::uint32_t>(bytes[offset]) |
-            (static_cast<std::uint32_t>(bytes[offset + 1u]) << 8u) |
-            (static_cast<std::uint32_t>(bytes[offset + 2u]) << 16u) |
-            (static_cast<std::uint32_t>(bytes[offset + 3u]) << 24u);
-        std::memcpy(&value, &bits, sizeof(value));
-        return true;
-    };
-
-    for (std::size_t count_offset = 4u;
-         count_offset <= kMaxPrefixBytes && count_offset + 4u <= bytes.size();
-         count_offset += 4u) {
-        bool prefix_valid = true;
-        for (std::size_t prefix_offset = 0u;
-             prefix_offset < count_offset; prefix_offset += 4u) {
-            std::int32_t reference{};
-            if (!read_i32(prefix_offset, reference)) {
-                prefix_valid = false;
-                break;
-            }
-            try {
-                (void)outlast::ue3::resolve_package_index(
-                    reference, summary.import_count, summary.export_count);
-            } catch (const std::exception&) {
-                prefix_valid = false;
-                break;
-            }
-        }
-        if (!prefix_valid) continue;
-
-        std::int32_t count_signed{};
-        if (!read_i32(count_offset, count_signed) ||
-            count_signed < 0 ||
-            static_cast<std::uint32_t>(count_signed) > kMaxNames) {
-            continue;
-        }
-        const auto count = static_cast<std::uint32_t>(count_signed);
-        const auto array_bytes = static_cast<std::uint64_t>(count) * 8u;
-        const auto remaining = static_cast<std::uint64_t>(
-            bytes.size() - count_offset - 4u);
-        if (array_bytes != remaining) continue;
-
-        bool names_valid = true;
-        for (std::uint32_t index = 0u; index < count; ++index) {
-            const auto entry_offset = count_offset + 4u +
-                static_cast<std::size_t>(index) * 8u;
-            std::int32_t name_index_signed{};
-            std::int32_t number{};
-            if (!read_i32(entry_offset, name_index_signed) ||
-                !read_i32(entry_offset + 4u, number) ||
-                name_index_signed < 0 || number < 0 ||
-                static_cast<std::uint32_t>(name_index_signed) >= summary.name_count ||
-                static_cast<std::size_t>(name_index_signed) >= names.size() ||
-                names[static_cast<std::size_t>(name_index_signed)].index !=
-                    static_cast<std::uint32_t>(name_index_signed)) {
-                names_valid = false;
-                break;
-            }
-        }
-        if (names_valid) offsets.push_back(static_cast<std::uint32_t>(count_offset));
-    }
-    return offsets;
-}
 
 }  // namespace
 
@@ -212,6 +137,11 @@ int main(int argc, char** argv) {
         std::uint64_t uenum_next_field_export_count = 0u;
         std::uint64_t uenum_native_only_payload_count = 0u;
         std::uint64_t uenum_native_only_layout_probe_payload_count = 0u;
+        std::uint64_t uenum_native_only_prefix16_candidate_count = 0u;
+        std::array<outlast::ue3::UEnumPrefixWordStats, 4> uenum_native_only_prefix16_word_stats{};
+        for (std::size_t index = 0u; index < uenum_native_only_prefix16_word_stats.size(); ++index) {
+            uenum_native_only_prefix16_word_stats[index].word_index = static_cast<std::uint32_t>(index);
+        }
         Counts uenum_native_only_layout_probe_offset_counts;
         Counts uenum_native_tail_failure_messages;
         std::vector<outlast::ue3::EnumDeclaration> enum_declarations;
@@ -294,14 +224,33 @@ int main(int argc, char** argv) {
                         const auto native_only_payload = reader.read_at(
                             static_cast<std::uint64_t>(item.serial_offset),
                             static_cast<std::size_t>(item.serial_size));
-                        const auto candidate_array_offsets =
-                            probe_native_only_uenum_array_offsets(
-                                native_only_payload, names, summary);
-                        if (!candidate_array_offsets.empty()) {
+                        const auto layout_probe =
+                            outlast::ue3::probe_native_only_uenum_layout(
+                                native_only_payload, names, summary, item);
+                        if (!layout_probe.candidate_array_count_offsets.empty()) {
                             ++uenum_native_only_layout_probe_payload_count;
-                            for (const auto offset : candidate_array_offsets) {
+                            for (const auto offset : layout_probe.candidate_array_count_offsets) {
                                 ++uenum_native_only_layout_probe_offset_counts[
                                     std::to_string(offset)];
+                            }
+                        }
+                        if (layout_probe.prefix16_candidate_count > 1u) {
+                            throw outlast::ue3::PackageError(
+                                "UEnum layout probe returned more than one 16-byte prefix candidate.");
+                        }
+                        if (layout_probe.prefix16_candidate_count == 1u) {
+                            ++uenum_native_only_prefix16_candidate_count;
+                            for (std::size_t index = 0u;
+                                 index < uenum_native_only_prefix16_word_stats.size(); ++index) {
+                                auto& total = uenum_native_only_prefix16_word_stats[index];
+                                const auto& sample = layout_probe.prefix16_word_stats[index];
+                                total.null_count += sample.null_count;
+                                total.import_count += sample.import_count;
+                                total.export_count += sample.export_count;
+                                total.matches_class_index_count += sample.matches_class_index_count;
+                                total.matches_super_index_count += sample.matches_super_index_count;
+                                total.matches_package_index_count += sample.matches_package_index_count;
+                                total.matches_archetype_count += sample.matches_archetype_count;
                             }
                         }
                         record_uenum_native_tail(native_only_payload);
@@ -467,12 +416,27 @@ int main(int argc, char** argv) {
                 uenum_next_field_import_count +
                 uenum_next_field_export_count ||
             uenum_maximum_enumerator_count > uenum_enumerator_name_count ||
+            uenum_native_only_prefix16_candidate_count > uenum_native_only_layout_probe_payload_count ||
             byte_enum_uses.size() != byte_enum_resolved_count +
                 byte_enum_missing_declaration_count +
                 byte_enum_ambiguous_declaration_count +
                 byte_enum_value_out_of_range_count) {
             throw outlast::ue3::PackageError(
                 "Payload inspection counters failed their accounting invariants.");
+        }
+
+        for (std::size_t index = 0u; index < uenum_native_only_prefix16_word_stats.size(); ++index) {
+            const auto& stats = uenum_native_only_prefix16_word_stats[index];
+            if (stats.word_index != index ||
+                stats.null_count + stats.import_count + stats.export_count !=
+                    uenum_native_only_prefix16_candidate_count ||
+                stats.matches_class_index_count > uenum_native_only_prefix16_candidate_count ||
+                stats.matches_super_index_count > uenum_native_only_prefix16_candidate_count ||
+                stats.matches_package_index_count > uenum_native_only_prefix16_candidate_count ||
+                stats.matches_archetype_count > uenum_native_only_prefix16_candidate_count) {
+                throw outlast::ue3::PackageError(
+                    "UEnum prefix-word diagnostic counters failed their accounting invariants.");
+            }
         }
 
         std::cout << "{\n"
