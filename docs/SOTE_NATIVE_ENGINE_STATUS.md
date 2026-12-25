@@ -56,3 +56,14 @@ PT_LOAD segment, and the exported `oagin_core_query_v1` symbol; negative
 fixtures verify that an x86 ELF, a 4 KiB segment and a missing ABI symbol are
 rejected. The verifier parses whitespace through regular expressions rather
 than relying on fixed readelf column spacing.
+
+
+## ABI-v1 launch identity validation — 2026-12-25
+
+The SOTE plugin now validates all three launch identity/path strings provided
+by the documented OAgin Core Host API v1 request: `engineId`, `gameId` and
+`gameDirectory`. It accepts only `star-wars-shadows` /
+`shadows-of-the-empire-pc`, then performs the existing read-only Sdata
+inventory check. A valid inventory still fails closed with `-ENOTSUP` until
+the asset decoders and gameplay runtime exist. Host-side tests cover the
+engine/game identity strings and escaped game-directory path.

@@ -145,9 +145,15 @@ void test_rejects_symlinked_sdata_directory() {
 
 void test_extracts_game_directory_from_launch_json() {
     const std::string json =
-        R"({"schemaVersion":1,"engineId":"star-wars-shadows","gameDirectory":"/data/user/0/oagin/files/Game\u0020Data","saveDirectory":"/save"})";
+        R"({"schemaVersion":1,"hostApiVersion":1,"engineId":"star-wars-shadows","gameId":"shadows-of-the-empire-pc","gameDirectory":"/data/user/0/oagin/files/Game\u0020Data","saveDirectory":"/save"})";
     std::string value;
     std::string error;
+    require(sote::extract_json_string_member(
+                json, "engineId", value, error) && value == "star-wars-shadows",
+            "The SOTE engineId launch field was not extracted.");
+    require(sote::extract_json_string_member(
+                json, "gameId", value, error) && value == "shadows-of-the-empire-pc",
+            "The SOTE gameId launch field was not extracted.");
     require(sote::extract_json_string_member(
                 json, "gameDirectory", value, error),
             "The gameDirectory launch field was not extracted.");

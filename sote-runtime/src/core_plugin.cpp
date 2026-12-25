@@ -41,11 +41,23 @@ int32_t create_instance(const OAginCoreHostServicesV1* host,
         return -EINVAL;
     }
 
+    std::string engine_id;
+    std::string game_id;
     std::string game_directory;
     std::string parse_error;
     if (!sote::extract_json_string_member(
+            launch_request_json, "engineId", engine_id, parse_error) ||
+        !sote::extract_json_string_member(
+            launch_request_json, "gameId", game_id, parse_error) ||
+        !sote::extract_json_string_member(
             launch_request_json, "gameDirectory", game_directory, parse_error)) {
         g_last_error = "Invalid OAgin launch request: " + parse_error;
+        log_message(host, ANDROID_LOG_ERROR, g_last_error.c_str());
+        return -EINVAL;
+    }
+    if (engine_id != "star-wars-shadows" ||
+        game_id != "shadows-of-the-empire-pc") {
+        g_last_error = "The launch request does not target the Star Wars: Shadows of the Empire PC Core.";
         log_message(host, ANDROID_LOG_ERROR, g_last_error.c_str());
         return -EINVAL;
     }
