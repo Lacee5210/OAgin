@@ -478,6 +478,32 @@ class Quake4IntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.parse_lfs_listing(f"{oid} * ../outside.zip\n")
 
+    def test_quake4_lfs_pruner_never_follows_sharded_cache_symlinks(self):
+        import importlib.util
+        import tempfile
+        helper_path = ROOT / "scripts/prepare_quake4_lfs_inputs.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_lfs_symlink_test", helper_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        import sys
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+
+        oid = "b" * 64
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-lfs-") as temp:
+            root = Path(temp)
+            media = root / "media"
+            outside = root / "outside"
+            media.mkdir()
+            outside.mkdir()
+            (outside / oid).write_bytes(b"do not delete")
+            (media / oid[:2]).symlink_to(outside, target_is_directory=True)
+            entries = {"example": module.LfsEntry(oid, "*", "example")}
+            with self.assertRaises(ValueError):
+                module.prune_unneeded_media(media, entries, set())
+            self.assertEqual((outside / oid).read_bytes(), b"do not delete")
+
     def test_quake4_native_build_preserves_diagnostics_after_a_failed_build(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn("Preserve Quake 4 build diagnostics", workflow)
