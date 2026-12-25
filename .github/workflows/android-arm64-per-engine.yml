@@ -177,6 +177,8 @@ jobs:
       - name: Materialize and verify exact Git LFS inputs for this commit
         if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' && matrix.id != 'rtcw'
         shell: bash
+        env:
+          ENGINE_ID: ${{ matrix.id }}
         run: |
           set -euo pipefail
           git lfs install --local
@@ -189,30 +191,49 @@ jobs:
           git checkout --force --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git reset --hard "$GITHUB_SHA"
-          git lfs fetch origin "$fetch_ref"
-          git lfs checkout
-          git lfs fsck --objects
-          python3 - <<'PY'
-          from pathlib import Path
-          import subprocess
+          if [[ "$ENGINE_ID" == "quake4" ]]; then
+            # The Quake 4 builder downloads pinned openQ4/SDL3/OpenAL sources itself.
+            # Only materialize the six LFS inputs consumed by the shared regression suite.
+            Q4_LFS_REQUIRED=(
+              third_party/sources/chocolate-doom-master.zip
+              third_party/sources/dhewm3-master.zip
+              third_party/sources/SDL2-2.32.10.tar.gz
+              third_party/sources/openal-soft-1.25.2.tar.gz
+              third_party/sources/quake2-8.70.zip
+              third_party/sources/uhexen2-master.zip
+            )
+            Q4_LFS_INCLUDE="$(IFS=,; echo "${Q4_LFS_REQUIRED[*]}")"
+            git lfs fetch origin "$fetch_ref" --include="$Q4_LFS_INCLUDE" --exclude=""
+            git lfs checkout "${Q4_LFS_REQUIRED[@]}"
+            python3 scripts/prepare_quake4_lfs_inputs.py --root "$GITHUB_WORKSPACE" --commit "$GITHUB_SHA"
+          else
+            git lfs fetch origin "$fetch_ref"
+            git lfs checkout
+            git lfs fsck --objects
+            python3 - <<'PY'
+            from pathlib import Path
+            import subprocess
 
-          names = subprocess.check_output(
-              ["git", "lfs", "ls-files", "-n"], text=True
-          ).splitlines()
-          missing = []
-          for name in names:
-              path = Path(name)
-              try:
-                  prefix = path.open("rb").read(120)
-              except OSError:
-                  missing.append(name)
-                  continue
-              if prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
-                  missing.append(name)
-          if missing:
-              raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
-          print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
-          PY
+            names = subprocess.check_output(
+                ["git", "lfs", "ls-files", "-n"], text=True
+            ).splitlines()
+            missing = []
+            for name in names:
+                path = Path(name)
+                try:
+                    prefix = path.open("rb").read(120)
+                except OSError:
+                    missing.append(name)
+                    continue
+                if prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                    missing.append(name)
+            if missing:
+                raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
+            print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
+            PY
+          fi
+          df -h "$GITHUB_WORKSPACE"
+          df -i "$GITHUB_WORKSPACE"
 
       - name: Restore Quake 4 tracked sources without deleting incremental caches
         if: matrix.id == 'quake4'
