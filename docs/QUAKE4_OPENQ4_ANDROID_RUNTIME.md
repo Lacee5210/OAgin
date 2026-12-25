@@ -617,3 +617,14 @@ The earlier Quake 4 job also materialized every Git LFS archive registered in th
 4. **Storage preflight.** After stale Quake 4 scratch/install copies are reclaimed, the builder logs both block and inode availability and refuses to create or repair the worktree below 3 GiB free space or 30,000 free inodes. This avoids repeating a partial source checkout that cannot fit on the runner.
 
 These changes are isolated to the Quake 4 workflow and builder. They do not delete, rebuild or modify any other engine's verified native cache. The new helper and builder behavior have regression-test coverage; their success will be established by the next Quake 4-only workflow run, not assumed from the source changes alone.
+
+
+## 2026-12-25 — Isolated build #276: repair the LFS heredoc before native compilation
+
+Run [#276](https://github.com/Lacee5210/OAgin/actions/runs/51794841375) selected only the `quake4` engine. The selector job passed, but the build job failed in the preliminary Git LFS materialization step. The log shows Bash reaching end-of-file while waiting for the `PY` terminator of an embedded `python3 - <<'PY'` here-document, then reporting `unexpected end of file`. This was caused by the heredoc body and terminator being indented two spaces beyond the YAML literal block's content indentation. Since Bash parses the entire script before executing its `if` branch, the malformed terminator stopped the Quake 4 path even though the heredoc itself belongs to the non-Quake-4 branch.
+
+No Quake 4 source restore, regression suite, NDK setup or native compilation ran in #276. No new Quake 4 Core archive or Release was produced. The failure is a workflow syntax defect, not evidence of an openQ4 compiler or linker regression.
+
+The workflow now dedents only the embedded Python body and its closing `PY` marker so the YAML-normalized shell script receives a column-zero terminator. A new `tests/test_quake4_integration.py` regression extracts this exact workflow block, checks it with `bash -n`, and runs Python's `ast.parse` against the embedded script. This makes the failure detectable before a self-hosted build is attempted again.
+
+The retry remains an isolated Quake 4 ARM64 build using the pinned openQ4 source and its existing per-engine cache. No other engine builder is selected; previously verified Core artifacts remain untouched. A successful CI run is still required before claiming a new Quake 4 Core artifact.

@@ -12,6 +12,30 @@ class Quake4IntegrationTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8")
 
+    def test_per_engine_lfs_materialization_block_has_valid_shell_and_python_syntax(self):
+        import ast
+        import subprocess
+        import textwrap
+
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        block = workflow.split(
+            "      - name: Materialize and verify exact Git LFS inputs for this commit\\n", 1
+        )[1].split(
+            "\\n      - name: Restore Quake 4 tracked sources without deleting incremental caches", 1
+        )[0]
+        self.assertIn("        run: |\\n", block)
+        script = textwrap.dedent(block.split("        run: |\\n", 1)[1])
+        syntax = subprocess.run(
+            ["bash", "-n"], input=script, text=True, capture_output=True, check=False
+        )
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+
+        marker = "python3 - <<'PY'\\n"
+        self.assertEqual(script.count(marker), 1)
+        embedded_python = script.split(marker, 1)[1].split("\\nPY\\n", 1)[0]
+        ast.parse(embedded_python)
+
+
     def test_quake4_is_a_real_runtime_module_and_release_version_is_bumped(self):
         settings = self.read("settings.gradle")
         app = self.read("app/build.gradle")

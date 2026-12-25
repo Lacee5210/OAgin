@@ -215,26 +215,26 @@ jobs:
             git lfs checkout
             git lfs fsck --objects
             python3 - <<'PY'
-            from pathlib import Path
-            import subprocess
+          from pathlib import Path
+          import subprocess
 
-            names = subprocess.check_output(
-                ["git", "lfs", "ls-files", "-n"], text=True
-            ).splitlines()
-            missing = []
-            for name in names:
-                path = Path(name)
-                try:
-                    prefix = path.open("rb").read(120)
-                except OSError:
-                    missing.append(name)
-                    continue
-                if prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
-                    missing.append(name)
-            if missing:
-                raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
-            print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
-            PY
+          names = subprocess.check_output(
+              ["git", "lfs", "ls-files", "-n"], text=True
+          ).splitlines()
+          missing = []
+          for name in names:
+              path = Path(name)
+              try:
+                  prefix = path.open("rb").read(120)
+              except OSError:
+                  missing.append(name)
+                  continue
+              if prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                  missing.append(name)
+          if missing:
+              raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
+          print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
+          PY
           fi
           df -h "$GITHUB_WORKSPACE"
           df -i "$GITHUB_WORKSPACE"
