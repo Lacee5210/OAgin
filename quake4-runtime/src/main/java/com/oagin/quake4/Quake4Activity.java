@@ -146,6 +146,10 @@ public final class Quake4Activity extends SDLActivity {
                     // Keep the native SDL3 finger-to-menu path enabled even if an old
                     // per-profile openQ4 config contains an earlier input preference.
                     "+set", "in_touchscreen", "1",
+                    // An old per-profile config may still contain a no-sound setting
+                    // or a muted master level. The requested Android runtime must be audible.
+                    "+set", "s_noSound", "0",
+                    "+set", "s_volume", "0.5",
                     "+set", "r_renderApi", "gles",
                     "+set", "r_renderer", "glesd3",
                     // Android already owns an immersive fullscreen Surface. Keep SDL's
