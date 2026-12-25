@@ -811,3 +811,9 @@ The Activity also starts with `s_noSound 0` and `s_volume 0.5` to prevent an old
 
 The 0.5.107 change is confined to the APK-owned Java SDL3 host and launch arguments. The Quake 4 native bundle, Core #281 / run `51810279726`, is reused without modification. The verified package workflow is expected to assemble the launcher from the existing thirteen Core artifacts; this change does not dispatch the per-engine builder and does not rebuild Quake 4 or any other engine. Android device acceptance remains pending and must cover menu tap activation, entry into a single-player map, audible audio playback, current Android media volume and the generated `openal-soft.log`.
 
+
+
+## 2026-12-26 — Native SDL event-queue diagnostics for touchscreen menu failure (OAgin 0.5.108)
+
+The target-device 0.5.107-debug log confirms Android MotionEvent delivery to the relocated SDL3 SDLSurface and correct SurfaceView-local normalization, but it does not prove that SDL's native event queue or openQ4's menu cursor/click router receives or consumes the events. The 0.5.108 diagnostic host sets SDL_EVENT_LOGGING=2 before SDL initialization while retaining SDL_TOUCH_MOUSE_EVENTS=1, SDL_MOUSE_TOUCH_EVENTS=0 and in_touchscreen 1. Level 2 records native finger and mouse motion events. Compare that queue with the profile's logs/openq4.log before choosing the repair layer. If the SDL events are missing, repair the Java/JNI bridge; if they are present but the GUI cursor/click path does not respond, change and rebuild only the Quake 4 Core. All other engine Core artifacts must remain untouched. This diagnostic APK reuses the existing Quake 4 Core #281 and every other verified engine artifact.
+
