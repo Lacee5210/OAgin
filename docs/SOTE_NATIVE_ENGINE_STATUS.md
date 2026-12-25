@@ -45,3 +45,14 @@ The file `oagin-sote-runtime.template.json` is a development template only: `nat
 The dedicated workflow `.github/workflows/sote-native-foundation.yml` builds only `star_wars_shadows_oagin_plugin` using NDK 28.2.13676358. It uses its own temporary build directories, host tests, Android ABI target and ELF verifier. It does not invoke the multi-engine matrix, the APK workflow, any other engine build, or the Reverse runner. No other engine output or cache is deleted or rewritten.
 
 A successful compilation proves only the ABI/source foundation. It does not prove that the game starts, renders or is playable.
+
+
+## ELF verifier regression coverage — 2026-12-25
+
+The isolated SOTE build now tests its ELF verifier against synthetic
+program-header output before the Android NDK build. The test suite checks
+ELF64 little-endian AArch64 identity, a minimum 16 KiB alignment for every
+PT_LOAD segment, and the exported `oagin_core_query_v1` symbol; negative
+fixtures verify that an x86 ELF, a 4 KiB segment and a missing ABI symbol are
+rejected. The verifier parses whitespace through regular expressions rather
+than relying on fixed readelf column spacing.

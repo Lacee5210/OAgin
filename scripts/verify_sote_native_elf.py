@@ -18,9 +18,9 @@ def run(command: list[str]) -> str:
 def verify_elf(readelf: str, library: Path) -> None:
     report = run([readelf, "-h", "-l", str(library)])
     required = (
-        r"^\\s*Class:\\s+ELF64$",
-        r"^\\s*Data:\\s+2's complement, little endian$",
-        r"^\\s*Machine:\\s+AArch64$",
+        r"^\s*Class:\s+ELF64$",
+        r"^\s*Data:\s+2's complement, little endian$",
+        r"^\s*Machine:\s+AArch64$",
     )
     if any(re.search(pattern, report, re.MULTILINE) is None for pattern in required):
         raise RuntimeError("The SOTE plugin is not ELF64 little-endian AArch64.")
@@ -37,6 +37,15 @@ def verify_elf(readelf: str, library: Path) -> None:
         raise RuntimeError("Every SOTE PT_LOAD segment must be aligned to at least 16 KiB.")
 
 
+def verify_export_symbol(nm: str, library: Path) -> None:
+    symbols = run([nm, "-D", "--defined-only", str(library)])
+    if not any(
+        line.split()[-1:] == ["oagin_core_query_v1"]
+        for line in symbols.splitlines()
+    ):
+        raise RuntimeError("The SOTE Core plugin does not export oagin_core_query_v1.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--readelf", required=True)
@@ -47,11 +56,9 @@ def main() -> int:
         raise SystemExit("SOTE plugin output is missing or is a symbolic link.")
     try:
         verify_elf(args.readelf, args.plugin)
-        symbols = run([args.nm, "-D", "--defined-only", str(args.plugin)])
+        verify_export_symbol(args.nm, args.plugin)
     except RuntimeError as exc:
         raise SystemExit("ERROR: " + str(exc)) from exc
-    if not any(line.split()[-1:] == ["oagin_core_query_v1"] for line in symbols.splitlines()):
-        raise SystemExit("ERROR: the SOTE Core plugin does not export oagin_core_query_v1.")
     print("PASS: SOTE plugin is ELF64/AArch64, 16 KiB PT_LOAD aligned and exports oagin_core_query_v1.")
     return 0
 
