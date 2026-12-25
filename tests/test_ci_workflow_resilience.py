@@ -92,6 +92,11 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn('"$root/.cache"', workflow)
         self.assertIn('"$root/.tmp"', workflow)
         self.assertIn('"$RUNNER_TEMP"', workflow)
+        self.assertIn('expected_cache="$HOME/.cache/pip"', workflow)
+        self.assertIn('python3 -m pip cache purge', workflow)
+        self.assertIn('pgrep -af \'pip(3)? (install|download|wheel)', workflow)
+        self.assertNotIn('rm -rf -- "$HOME/.cache/pip"', workflow)
+        self.assertNotIn('rm -rf -- "$HOME/.gradle"', workflow)
 
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")

@@ -58,3 +58,7 @@ After the allowlist-only maintenance, the filesystem must be remeasured; the Qua
 ### Quake 4 low-space incident follow-up
 
 Runner maintenance run [#3](https://github.com/Lacee5210/OAgin/actions/runs/51809759798) succeeded but found all three allowlisted package scratch paths absent; it removed nothing and measured 0.88 GiB free afterward. A read-only disk inventory was added for `_work`, `_temp`, user `.cache`, Gradle and Android SDK directories, plus OAgin `.cache` and `.tmp`. The inventory does not delete or prune any of these paths. Any further cleanup must be selected from that report and must preserve every per-engine native build cache and the SDK/NDK.
+
+### Regenerable Python cache maintenance
+
+The runner inventory on 2026-12-25 found 7.7 GiB under the user's `~/.cache/pip`. The Linux cleanup workflow now purges only pip's HTTP/download and wheel cache after verifying that `python3 -m pip cache dir` resolves exactly to `~/.cache/pip`, the directory is not a symlink, and no active pip install/download/wheel process is running. Pip can repopulate these entries from package indexes; Python environments, installed packages, source trees, ccache, Hugging Face model data, yay build trees, Gradle caches, Android SDK/NDK and per-engine native build caches are not touched.

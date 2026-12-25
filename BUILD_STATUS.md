@@ -1,3 +1,10 @@
+## 2026-12-25 — Runner disk inventory: regenerable pip cache identified
+
+The read-only inventory reported approximately 7.7 GiB in `/home/ghost/.cache/pip`, 32 GiB in `.cache/yay`, 3.1 GiB in Hugging Face cache, 3.0 GiB in Google cache, 1.7 GiB in JetBrains cache, 1.0 GiB in Yarn cache, 2.4 GiB in Gradle, 9.2 GiB in Android SDK and 4.5 GiB in OAgin's pristine openQ4 source cache. The Quake 4 incremental build cache itself was only 8 KiB at that point; the `.tmp` retry workspace was 12 KiB.
+
+To reclaim sufficient space without destroying source/build caches, the runner maintenance workflow now purges only the regenerable pip HTTP/download and wheel cache. It verifies the resolved cache path is exactly `~/.cache/pip`, rejects symlinks, and refuses while a pip install/download/wheel process is active. The Gradle cache, Android SDK/NDK, openQ4 source cache, ccache, yay, Hugging Face, JetBrains and all native engine caches remain preserved.
+
+
 ## 2026-12-25 — Runner cleanup #3: allowlisted scratch was absent
 
 Safe runner maintenance [#3](https://github.com/Lacee5210/OAgin/actions/runs/51809759798) completed successfully. The filesystem grew from 776 MiB free during Quake 4 build #280 to 899 MiB by the maintenance run, but all three allowlisted package scratch paths (`third_party/GZDoom-Android-2026`, `.cache/openjk`, `previous-engine-runtimes`) were absent. The helper removed nothing; measured free space remained 0.88 GiB. The SDK/NDK, Gradle caches, tracked OpenJK source, all native engine build caches and verified `.so` files remained untouched.
