@@ -66,42 +66,92 @@ DEPS_ROOT="$BUILD_CACHE/android-deps"
 OPENAL_CACHE="$BUILD_CACHE/openal-soft-$OPENAL_VERSION"
 mkdir -p "$WORK/sources" "$WORK/output" "$BUILD_CACHE" "$DEPS_ROOT"
 
+# A failed or timed-out attempt can leave large staging/output directories.
+# Remove only this engine's run-ID-keyed temporary workspaces; never touch its
+# commit-keyed Meson/Ninja, dependency or pristine provenance caches.
+if [[ -L "$ROOT/.tmp" ]]; then fail "Quake 4 temporary-workspace root must not be a symlink."; fi
+mkdir -p "$ROOT/.tmp"
+while IFS= read -r old_worktree; do
+  case "$old_worktree" in
+    "$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-"*/openq4-source)
+      git -C "$CACHE" worktree remove --force "$old_worktree"
+      ;;
+  esac
+done < <(git -C "$CACHE" worktree list --porcelain | sed -n 's/^worktree //p')
+shopt -s nullglob
+for stale_work in "$ROOT"/.tmp/quake4-openq4-"$UPSTREAM_COMMIT"-*; do
+  [[ "$stale_work" == "$WORK" ]] && continue
+  [[ -d "$stale_work" && ! -L "$stale_work" ]] || continue
+  echo "Removing stale per-run Quake 4 workspace: $stale_work ($(du -sh "$stale_work" 2>/dev/null | cut -f1 || echo unknown))"
+  rm -rf -- "$stale_work"
+done
+git -C "$CACHE" worktree prune --expire=now
+shopt -u nullglob
+
 # Preserve one detached Android-patched worktree and its Meson/Ninja builddir
 # between retries. The pristine cache remains a separate provenance anchor.
 CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
 [[ -z "$CACHE_STATUS" ]] || fail "Pinned openQ4 provenance cache is not clean before worktree reuse: $CACHE_STATUS"
 
 if [[ -e "$SOURCE" || -L "$SOURCE" ]]; then
-  [[ ! -L "$SOURCE" && -f "$SOURCE/.git" ]] || fail "Persistent Quake 4 source cache is not a safe Git worktree: $SOURCE"
-  SOURCE_ROOT="$(git -C "$SOURCE" rev-parse --show-toplevel)"
-  [[ "$SOURCE_ROOT" == "$SOURCE" ]] || fail "Persistent Quake 4 worktree resolves to an unexpected root: $SOURCE_ROOT"
+  if [[ -L "$SOURCE" || ! -f "$SOURCE/.git" ]]; then
+    if git -C "$CACHE" worktree list --porcelain | grep -Fqx "worktree $SOURCE"; then
+      git -C "$CACHE" worktree remove --force "$SOURCE"
+    else
+      [[ ! -L "$SOURCE" ]] || fail "Refusing to remove a symlinked Quake 4 source cache: $SOURCE"
+      rm -rf -- "$SOURCE"
+    fi
+  fi
+fi
+if [[ ! -e "$SOURCE" ]]; then
+  AVAILABLE_BYTES="$(df -Pk "$ROOT" | awk 'NR==2 {print $4 * 1024}')"
+  AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
+  echo "Quake 4 pre-checkout free storage: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
+  df -h "$ROOT"
+  df -i "$ROOT"
+  [[ "$AVAILABLE_BYTES" =~ ^[0-9]+$ && "$AVAILABLE_BYTES" -ge 3221225472 ]] || fail "At least 3 GiB of free space is required before checking out the openQ4 Android worktree; refusing a partial checkout."
+  [[ "$AVAILABLE_INODES" =~ ^[0-9]+$ && "$AVAILABLE_INODES" -ge 30000 ]] || fail "At least 30000 free inodes are required before checking out the openQ4 Android worktree; refusing a partial checkout."
+  git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
+else
+  [[ "$(git -C "$SOURCE" rev-parse --show-toplevel)" == "$SOURCE" ]] || fail "Persistent Quake 4 worktree resolves to an unexpected root: $SOURCE"
   [[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Persistent Quake 4 worktree is not at pinned commit $UPSTREAM_COMMIT."
   git -C "$CACHE" worktree list --porcelain | grep -Fqx "worktree $SOURCE" || fail "Persistent Quake 4 path is not registered with its pristine provenance cache."
   echo "Reusing persistent Quake 4 source and incremental Meson/Ninja build cache: $SOURCE"
-else
-  git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
 fi
 
-# Fail closed if a previous interrupted run left changes outside the three
-# reviewed SDL3 compatibility files. A clean or partially patched worktree is
-# allowed; the idempotent patcher below completes the reviewed patch set.
+# A previous git worktree checkout may have filled the disk part-way through.
+# Restore only missing tracked paths after checking that no unreviewed edits
+# exist. The three reviewed Android patch files are reapplied below.
 SOURCE_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
+needs_checkout_repair=false
 while IFS= read -r status_line; do
   [[ -n "$status_line" ]] || continue
-  [[ "${status_line:0:2}" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
+  status_code="${status_line:0:2}"
   changed_path="${status_line:3}"
+  if [[ "$status_code" == " D" || "$status_code" == "D " ]]; then
+    needs_checkout_repair=true
+    continue
+  fi
+  [[ "$status_code" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
   case "$changed_path" in
     src/sys/sdl3/sdl3_backend.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
     *) fail "Persistent Quake 4 worktree contains an unreviewed change: $status_line" ;;
   esac
 done <<< "$SOURCE_STATUS"
+if [[ "$needs_checkout_repair" == "true" ]]; then
+  echo "Repairing incomplete Quake 4 source checkout left by a previous interrupted worktree materialization."
+  git -C "$SOURCE" reset --hard "$UPSTREAM_COMMIT"
+  REPAIRED_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
+  [[ -z "$REPAIRED_STATUS" ]] || fail "Quake 4 source worktree is still incomplete after reset: $REPAIRED_STATUS"
+fi
 
 cleanup_run_workspace() {
   local exit_code=$?
+  rm -rf -- "$WORK"
   if [[ "$exit_code" -eq 0 ]]; then
-    rm -rf "$WORK"
+    echo "Removed temporary Quake 4 output workspace; persistent Ninja and dependency caches remain."
   else
-    echo "Preserving failed Quake 4 run workspace for diagnosis: $WORK" >&2
+    echo "Removed per-run Quake 4 scratch output after failure; engine.log and commit-keyed caches are retained." >&2
   fi
 }
 trap cleanup_run_workspace EXIT
@@ -399,6 +449,10 @@ assert doc["sdlJavaPackage"] == "com.oagin.quake4.sdl"
 assert doc["sdlNativeJniPrefix"] == "com_oagin_quake4_sdl"
 PY
 
+# The output tree now contains a verified copy of every staged asset/library.
+# Remove Meson's duplicate install tree before copying into the Android module;
+# this avoids three simultaneous copies of the large redistributable baseoq4 overlay.
+rm -rf -- "$STAGE"
 # Publish into the Android module only after compiler, content and ELF checks pass.
 mkdir -p "$ROOT/quake4-runtime/src/main/jniLibs" "$ROOT/quake4-runtime/src/main/assets"
 rm -rf "$ROOT/quake4-runtime/src/main/jniLibs/arm64-v8a"
