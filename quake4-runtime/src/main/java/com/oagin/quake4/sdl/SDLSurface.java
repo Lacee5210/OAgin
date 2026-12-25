@@ -1,5 +1,6 @@
 package com.oagin.quake4.sdl;
 
+import com.oagin.touchcontrols.OaginGameViewport;
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -120,20 +121,24 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.onNativeSurfaceDestroyed();
     }
 
-    private String getOaginViewportGeometry() {
+    private OaginGameViewport findOaginGameViewport() {
         ViewParent current = getParent();
         while (current instanceof View) {
             View ancestor = (View) current;
-            if ("com.oagin.touchcontrols.OaginGameViewport".equals(ancestor.getClass().getName())) {
-                int[] location = new int[2];
-                ancestor.getLocationOnScreen(location);
-                return "viewport=" + ancestor.getWidth() + "x" + ancestor.getHeight()
-                        + " viewportMeasured=" + ancestor.getMeasuredWidth() + "x" + ancestor.getMeasuredHeight()
-                        + " viewportScreenOrigin=" + location[0] + "," + location[1];
+            if (ancestor instanceof OaginGameViewport) {
+                return (OaginGameViewport) ancestor;
             }
             current = ancestor.getParent();
         }
-        return "viewport=missing";
+        return null;
+    }
+
+    private static boolean hasOaginGameAspect(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+        double aspect = (double) width / (double) height;
+        return Math.abs(aspect - (16.0 / 9.0)) <= 0.02;
     }
 
     // Called when the surface is resized
@@ -146,8 +151,6 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
             return;
         }
 
-        mWidth = width;
-        mHeight = height;
         int nDeviceWidth = width;
         int nDeviceHeight = height;
         float density = 1.0f;
@@ -171,17 +174,24 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         Log.v("SDL", "Device size: " + nDeviceWidth + "x" + nDeviceHeight);
         int[] surfaceOrigin = new int[2];
         getLocationOnScreen(surfaceOrigin);
-        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY",
-                "buffer=" + width + "x" + height
-                        + " view=" + getWidth() + "x" + getHeight()
-                        + " measured=" + getMeasuredWidth() + "x" + getMeasuredHeight()
-                        + " surfaceScreenOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
-                        + " display=" + nDeviceWidth + "x" + nDeviceHeight
-                        + " bufferAspect=" + String.format(Locale.US, "%.6f",
-                                height > 0 ? (double) width / (double) height : 0.0)
-                        + " " + getOaginViewportGeometry());
-        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());
-        SDLActivity.onNativeResize();
+        OaginGameViewport oaginViewport = findOaginGameViewport();
+        int viewWidth = getWidth();
+        int viewHeight = getHeight();
+        int measuredWidth = getMeasuredWidth();
+        int measuredHeight = getMeasuredHeight();
+        int renderWidth = oaginViewport == null ? 0 : oaginViewport.getViewportWidth();
+        int renderHeight = oaginViewport == null ? 0 : oaginViewport.getViewportHeight();
+        String surfaceGeometry = "buffer=" + width + "x" + height
+                + " view=" + viewWidth + "x" + viewHeight
+                + " measured=" + measuredWidth + "x" + measuredHeight
+                + " surfaceScreenOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
+                + " display=" + nDeviceWidth + "x" + nDeviceHeight
+                + " bufferAspect=" + String.format(Locale.US, "%.6f",
+                        height > 0 ? (double) width / (double) height : 0.0)
+                + " renderViewport=" + renderWidth + "x" + renderHeight
+                + " viewportWindow=" + (oaginViewport == null ? "missing" :
+                        oaginViewport.getWidth() + "x" + oaginViewport.getHeight());
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY", surfaceGeometry);
 
         // Prevent a screen distortion glitch,
         // for instance when the device is in Landscape and a Portrait App is resumed.
@@ -189,19 +199,19 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         int requestedOrientation = SDLActivity.mSingleton.getRequestedOrientation();
 
         if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT) {
-            if (mWidth > mHeight) {
+            if (width > height) {
                skip = true;
             }
         } else if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
-            if (mWidth < mHeight) {
+            if (width < height) {
                skip = true;
             }
         }
 
         // Special Patch for Square Resolution: Black Berry Passport
         if (skip) {
-           double min = Math.min(mWidth, mHeight);
-           double max = Math.max(mWidth, mHeight);
+           double min = Math.min(width, height);
+           double max = Math.max(width, height);
 
            if (max / min < 1.20) {
               Log.v("SDL", "Don't skip on such aspect-ratio. Could be a square resolution.");
@@ -209,18 +219,44 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
            }
         }
 
-        // Don't skip if we might be multi-window or have popup dialogs
-        if (skip) {
-            if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
-                skip = false;
-            }
+        // API availability is not the same as actually running in multi-window mode.
+        // Only relax this orientation guard when Android really resized the Activity.
+        if (skip && Build.VERSION.SDK_INT >= 24 && SDLActivity.mSingleton != null
+                && SDLActivity.mSingleton.isInMultiWindowMode()) {
+            skip = false;
         }
 
         if (skip) {
-           Log.v("SDL", "Skip .. Surface is not ready.");
+           Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ORIENTATION_REJECTED", surfaceGeometry);
+           Log.w("SDL", "Quake 4 surface orientation does not match the Activity; waiting for a corrected surface.");
            mIsSurfaceReady = false;
            return;
         }
+
+        // OAGIN_QUAKE4_SURFACE_CONTRACT_V1
+        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.
+        // Its FOV is calculated from this drawable, so all three Android bounds must agree.
+        if (oaginViewport == null
+                || !hasOaginGameAspect(width, height)
+                || !hasOaginGameAspect(viewWidth, viewHeight)
+                || !hasOaginGameAspect(measuredWidth, measuredHeight)
+                || !hasOaginGameAspect(renderWidth, renderHeight)
+                || viewWidth != renderWidth
+                || viewHeight != renderHeight
+                || measuredWidth != viewWidth
+                || measuredHeight != viewHeight) {
+            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_REJECTED", surfaceGeometry);
+            Log.e("SDL", "Quake 4 rejected a non-16:9 or mismatched Android render surface: " + surfaceGeometry);
+            mIsSurfaceReady = false;
+            return;
+        }
+
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_ACCEPTED", surfaceGeometry);
+        // Publish dimensions only after orientation and all render bounds agree.
+        mWidth = width;
+        mHeight = height;
+        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());
+        SDLActivity.onNativeResize();
 
         /* If the surface has been previously destroyed by onNativeSurfaceDestroyed, recreate it here */
         SDLActivity.onNativeSurfaceChanged();
