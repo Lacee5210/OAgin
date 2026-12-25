@@ -66,3 +66,7 @@ The runner inventory on 2026-12-25 found 7.7 GiB under the user's `~/.cache/pip`
 ### Pip-cache purge runtime note
 
 Run #5 initially stopped before cache inspection because the runner's system Python does not provide the `pip` module. The maintenance step now creates a run-ID-specific temporary virtual environment with `python3 -m venv` (using the Python installation's bundled `ensurepip`) and runs only `pip cache dir` / `pip cache purge` through that environment. The temporary venv is removed on exit; the system Python and installed packages are not modified.
+
+### 2026-12-25 runner cleanup #6 — measured result
+
+The maintenance run [#6](https://github.com/Lacee5210/OAgin/actions/runs/51810128981) cleared 1,117 entries (8,244.7 MB) from the exact `~/.cache/pip` directory, taking it from 7.7 GiB to 32 KiB. Available free space increased from 0.88 GiB to 8.57 GiB. The SDK/NDK, Gradle cache, OAgin openQ4 source cache, native engine caches, ccache and all other user caches were preserved. The three package-only scratch paths were absent and nothing was removed from them.

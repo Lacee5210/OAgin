@@ -1,3 +1,9 @@
+## 2026-12-25 — Runner cleanup #6: pip cache purged and Quake 4 retry unblocked
+
+Runner cleanup [#6](https://github.com/Lacee5210/OAgin/actions/runs/51810128981) completed successfully. The run-ID-scoped temporary venv supplied pip without modifying `/usr/bin/python3`; `pip cache purge` removed 1,117 cache entries (8,244.7 MB), reducing `/home/ghost/.cache/pip` from 7.7 GiB to 32 KiB. Available filesystem space increased from 0.88 GiB to 8.57 GiB.
+
+The three package-only scratch paths remained absent. The SDK/NDK (9.2 GiB), Gradle caches (2.4 GiB), OAgin openQ4 pristine source cache (4.5 GiB), `ccache`, yay cache, Hugging Face cache, JetBrains cache, and all engine-native caches were left intact. The Quake 4 3 GiB / 30,000 inode preflight is now satisfied; retry only `quake4`.
+
 ## 2026-12-25 — Runner cleanup #5: pip cache purge bootstrap corrected
 
 Cleanup run [#5](https://github.com/Lacee5210/OAgin/actions/runs/51810020671) verified the runner inventory, then stopped at the pip-cleanup step because `/usr/bin/python3` has no `pip` module. The check failed before resolving the cache directory or deleting anything; no user or build cache was changed.

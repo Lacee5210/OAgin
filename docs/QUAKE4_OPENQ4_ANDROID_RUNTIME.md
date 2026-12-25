@@ -666,3 +666,9 @@ The upstream content-pack design documents a potential ~455 MB saving by removin
 ### Quake 4 #279 regression-gate follow-up
 
 The Quake 4-only run #279 materialized all seven regression LFS inputs and restored the pinned source successfully. The complete 607-test pre-build gate reduced the previous seven test problems to two remaining assertion/fixture issues: the CMake Java source list is intentionally assembled from sdl_sources and oagin_sources variables, and the negative surface fixture must have a valid package declaration so it reaches the intended missing-insertion-anchor check. These test expectations are corrected before the next Quake 4-only retry; native compilation has not started yet.
+
+### Runner low-space recovery — 2026-12-25
+
+Quake 4 build #280 passed its 607-test source/regression gate and dependency/NDK setup, then stopped at the intended 3 GiB free-space preflight with only 776 MiB available. The runner's measured `~/.cache/pip` held 7.7 GiB of regenerable HTTP/wheel cache. The allowlist-only maintenance workflow verified the exact cache location, rejected symlinks and active pip jobs, used an isolated temporary venv (the system Python has no pip module), and removed 1,117 entries / 8,244.7 MB. The available free space is now 8.57 GiB.
+
+No engine cache, Android SDK/NDK, Gradle cache, ccache or pristine openQ4 source was removed. The next retry remains Quake 4 only and must repeat the storage preflight before source materialization/native compilation.
