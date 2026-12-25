@@ -472,11 +472,11 @@ class Quake4IntegrationTests(unittest.TestCase):
         spec.loader.exec_module(module)
 
         oid = "a" * 64
-        entries = module.parse_lfs_listing(f"{oid} * third_party/sources/example.zip\\n")
+        entries = module.parse_lfs_listing(f"{oid} * third_party/sources/example.zip\n")
         self.assertEqual(entries["third_party/sources/example.zip"].oid, oid)
         self.assertEqual(entries["third_party/sources/example.zip"].state, "*")
         with self.assertRaises(ValueError):
-            module.parse_lfs_listing(f"{oid} * ../outside.zip\\n")
+            module.parse_lfs_listing(f"{oid} * ../outside.zip\n")
 
     def test_quake4_native_build_preserves_diagnostics_after_a_failed_build(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
