@@ -107,6 +107,7 @@ class Quake4IntegrationTests(unittest.TestCase):
                         return (x / (mWidth - 1));
                     }
                 }
+
                 private float getNormalizedY(float y)
                 {
                     if (mHeight <= 1) {
