@@ -787,6 +787,39 @@ void test_ue3_tagged_property_headers_and_native_tail() {
             "UE3 860/2 tagged-property dialect parsing failed");
     require(block_860_2.trailing_native_bytes == Bytes({'N', 'A', 'T', 'V'}),
             "UE3 860/2 parser did not preserve the native data tail");
+
+    // The normal parser must not silently skip an unknown serial prefix.
+    // The diagnostic probe may report a candidate only after the remaining
+    // stream passes the complete strict parser and its None terminator checks.
+    Bytes prefixed_serial(12u, 0xA5u);
+    prefixed_serial.insert(prefixed_serial.end(), serial.begin(), serial.end());
+    const auto prefixed_fixture = build_zlib_export_fixture(
+        -1, -1, 868u, 3u, names, prefixed_serial);
+    TemporaryPackage prefixed_file(prefixed_fixture.file);
+    outlast::ue3::PackageReader prefixed_reader(prefixed_file.path());
+    const auto prefixed_names = prefixed_reader.read_name_table();
+    const auto prefixed_exports = prefixed_reader.read_export_table(prefixed_names);
+    bool strict_start_rejected = false;
+    try {
+        (void)prefixed_reader.read_tagged_properties(
+            prefixed_exports.front(), prefixed_names);
+    } catch (const outlast::ue3::PackageError&) {
+        strict_start_rejected = true;
+    }
+    require(strict_start_rejected,
+            "Strict tagged-property parser silently skipped an unknown serial prefix");
+    const auto prefix_candidates =
+        prefixed_reader.probe_tagged_property_prefixes(
+            prefixed_exports.front(), prefixed_names, 32u);
+    const auto prefix_match = std::find_if(
+        prefix_candidates.begin(), prefix_candidates.end(),
+        [](const outlast::ue3::TaggedPropertyPrefixCandidate& candidate) {
+            return candidate.prefix_bytes == 12u;
+        });
+    require(prefix_match != prefix_candidates.end() &&
+            prefix_match->property_count == 12u &&
+            prefix_match->trailing_native_bytes == 4u,
+            "Diagnostic property-prefix probe did not identify the fully valid 12-byte prefixed fixture");
     const auto vector_860_2 = std::get<outlast::ue3::PropertyVector3>(
         block_860_2.properties[2].decoded_value);
     const auto rotator_860_2 = std::get<outlast::ue3::PropertyRotator>(

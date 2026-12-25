@@ -958,6 +958,13 @@ std::vector<ExportEntry> PackageReader::read_export_table(
 TaggedPropertyBlock PackageReader::read_tagged_properties(
     const ExportEntry& export_entry,
     const std::vector<NameEntry>& names) const {
+    return read_tagged_properties_after_prefix(export_entry, names, 0u);
+}
+
+TaggedPropertyBlock PackageReader::read_tagged_properties_after_prefix(
+    const ExportEntry& export_entry,
+    const std::vector<NameEntry>& names,
+    std::uint32_t prefix_bytes) const {
     if (!is_supported_outlast_dialect(summary_.file_version, summary_.licensee_version)) {
         throw PackageError("Tagged-property parsing is only enabled for measured Outlast 868/3 and 860/2 packages.");
     }
@@ -975,18 +982,28 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
         throw PackageError("Tagged-property export serial range is outside configured safety limits.");
     }
     const auto serial_begin = static_cast<std::uint64_t>(export_entry.serial_offset);
-    const auto serial_size = static_cast<std::size_t>(export_entry.serial_size);
+    const auto full_serial_size = static_cast<std::size_t>(export_entry.serial_size);
+    if (prefix_bytes > full_serial_size ||
+        (prefix_bytes != 0u && (prefix_bytes % 4u) != 0u)) {
+        throw PackageError("Tagged-property diagnostic prefix is outside the export serial range.");
+    }
     const auto logical_size = virtual_size(summary_);
     if (serial_begin > logical_size ||
-        static_cast<std::uint64_t>(serial_size) > logical_size - serial_begin) {
+        static_cast<std::uint64_t>(full_serial_size) > logical_size - serial_begin) {
         throw PackageError("Tagged-property export serial range exceeds the logical package.");
     }
 
-    const auto serial = read_at(serial_begin, serial_size);
+    const auto stream_begin = serial_begin + prefix_bytes;
+    const auto stream_size = full_serial_size - prefix_bytes;
+    if (stream_size < 8u) {
+        throw PackageError("Tagged-property stream is too short after its diagnostic prefix.");
+    }
+    const auto serial = read_at(stream_begin, stream_size);
     PropertyCursor cursor(serial);
     TaggedPropertyBlock result;
     result.serial_offset = serial_begin;
-    result.serial_size = static_cast<std::uint32_t>(serial_size);
+    result.serial_size = static_cast<std::uint32_t>(full_serial_size);
+    result.serial_prefix_bytes = prefix_bytes;
     constexpr std::size_t kMaxTaggedProperties = 65'536u;
     result.properties.reserve(std::min<std::size_t>(serial.size() / 16u,
                                                     kMaxTaggedProperties));
@@ -1000,9 +1017,9 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
         const auto property_name = read_property_fname(cursor, names, "Property.Name");
         const auto& property_name_text = names[property_name.index].value;
         if (property_name_text == "None" && property_name.number == 0) {
-            result.bytes_consumed = static_cast<std::uint32_t>(cursor.offset());
-            result.terminator_offset = serial_begin + tag_begin;
-            result.native_tail_offset = serial_begin + cursor.offset();
+            result.bytes_consumed = prefix_bytes + static_cast<std::uint32_t>(cursor.offset());
+            result.terminator_offset = stream_begin + tag_begin;
+            result.native_tail_offset = stream_begin + cursor.offset();
             result.trailing_native_bytes = cursor.take(cursor.remaining(), "native object tail");
             return result;
         }
@@ -1019,7 +1036,7 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
         }
 
         TaggedProperty property;
-        property.tag_offset = serial_begin + tag_begin;
+        property.tag_offset = stream_begin + tag_begin;
         property.name = property_name_text;
         property.name_number = property_name.number;
         property.type = property_type_text;
@@ -1051,7 +1068,7 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
             throw PackageError("UE3 tagged-property header exceeds the supported offset range.");
         }
         property.tag_header_size = static_cast<std::uint32_t>(header_size);
-        property.value_offset = serial_begin + cursor.offset();
+        property.value_offset = stream_begin + cursor.offset();
 
         property.value_bytes = cursor.take(
             static_cast<std::size_t>(data_size), "Property.Value");
@@ -1136,6 +1153,80 @@ TaggedPropertyBlock PackageReader::read_tagged_properties(
     }
 
     throw PackageError("UE3 tagged-property block ended before its None terminator.");
+}
+
+std::vector<TaggedPropertyPrefixCandidate> PackageReader::probe_tagged_property_prefixes(
+    const ExportEntry& export_entry,
+    const std::vector<NameEntry>& names,
+    std::uint32_t maximum_prefix_bytes) const {
+    constexpr std::uint32_t kMaximumDiagnosticPrefixBytes = 256u;
+    if (maximum_prefix_bytes == 0u ||
+        maximum_prefix_bytes > kMaximumDiagnosticPrefixBytes ||
+        (maximum_prefix_bytes % 4u) != 0u) {
+        throw PackageError("Tagged-property prefix probe requires a 4-byte-aligned limit from 4 to 256 bytes.");
+    }
+    if (names.size() != summary_.name_count) {
+        throw PackageError("Tagged-property prefix probe requires the complete UE3 name table.");
+    }
+    if (export_entry.serial_size <= 0 || export_entry.serial_offset < 0 ||
+        static_cast<std::uint64_t>(export_entry.serial_size) > kMaxReadBytes) {
+        throw PackageError("Tagged-property prefix probe received an invalid export serial range.");
+    }
+
+    const auto serial_begin = static_cast<std::uint64_t>(export_entry.serial_offset);
+    const auto serial_size = static_cast<std::uint32_t>(export_entry.serial_size);
+    std::vector<TaggedPropertyPrefixCandidate> candidates;
+
+    for (std::uint32_t prefix = 4u;
+         prefix <= maximum_prefix_bytes && prefix <= serial_size &&
+             serial_size - prefix >= 24u;
+         prefix += 4u) {
+        try {
+            // Cheap structural gate before invoking the full strict parser:
+            // a real UE3 tag starts with two valid FNames and bounded size/index.
+            const auto header = read_at(serial_begin + prefix, 24u);
+            const auto property_name_index = i32_at(header, 0u);
+            const auto property_name_number = i32_at(header, 4u);
+            const auto property_type_index = i32_at(header, 8u);
+            const auto property_type_number = i32_at(header, 12u);
+            const auto data_size = i32_at(header, 16u);
+            const auto array_index = i32_at(header, 20u);
+            if (property_name_index <= 0 ||
+                static_cast<std::size_t>(property_name_index) >= names.size() ||
+                property_name_number < 0 ||
+                property_type_index < 0 ||
+                static_cast<std::size_t>(property_type_index) >= names.size() ||
+                property_type_number < 0 || data_size < 0 ||
+                static_cast<std::uint64_t>(data_size) > kMaxReadBytes ||
+                array_index < 0) {
+                continue;
+            }
+
+            const auto& property_name = names[static_cast<std::size_t>(property_name_index)].value;
+            const auto& property_type = names[static_cast<std::size_t>(property_type_index)].value;
+            if (property_name == "None" || property_type.size() < 8u ||
+                property_type.compare(property_type.size() - 8u, 8u, "Property") != 0) {
+                continue;
+            }
+
+            const auto block = read_tagged_properties_after_prefix(
+                export_entry, names, prefix);
+            if (block.properties.empty()) {
+                continue;
+            }
+            candidates.push_back(TaggedPropertyPrefixCandidate{
+                prefix,
+                static_cast<std::uint32_t>(block.properties.size()),
+                static_cast<std::uint32_t>(block.trailing_native_bytes.size())
+            });
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const PackageError&) {
+            // The offset is a diagnostic candidate only; malformed/incomplete
+            // streams are ignored and never become accepted runtime payloads.
+        }
+    }
+    return candidates;
 }
 
 DependencyTable PackageReader::read_dependency_table() const {

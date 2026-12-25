@@ -162,6 +162,8 @@ struct TaggedPropertyBlock {
     // Absolute logical-package range of the export serial payload.
     std::uint64_t serial_offset{};
     std::uint32_t serial_size{};
+    // Non-zero only when returned by the diagnostic prefix-offset parser.
+    std::uint32_t serial_prefix_bytes{};
     std::uint64_t terminator_offset{};
     std::uint64_t native_tail_offset{};
     std::vector<TaggedProperty> properties;
@@ -169,6 +171,12 @@ struct TaggedPropertyBlock {
     std::vector<std::uint8_t> trailing_native_bytes;
 };
 
+
+struct TaggedPropertyPrefixCandidate {
+    std::uint32_t prefix_bytes{};
+    std::uint32_t property_count{};
+    std::uint32_t trailing_native_bytes{};
+};
 
 class PackageReader final {
 public:
@@ -190,6 +198,12 @@ public:
     TaggedPropertyBlock read_tagged_properties(
         const ExportEntry& export_entry,
         const std::vector<NameEntry>& names) const;
+    // Diagnostic only: tests 4-byte-aligned prefixes against the full strict
+    // tagged-property parser. These candidates are never accepted implicitly.
+    std::vector<TaggedPropertyPrefixCandidate> probe_tagged_property_prefixes(
+        const ExportEntry& export_entry,
+        const std::vector<NameEntry>& names,
+        std::uint32_t maximum_prefix_bytes = 64u) const;
     BlockVerification verify_all_blocks() const;
 
 private:
@@ -200,6 +214,10 @@ private:
     std::uint64_t physical_size_{};
 
     void parse_summary();
+    TaggedPropertyBlock read_tagged_properties_after_prefix(
+        const ExportEntry& export_entry,
+        const std::vector<NameEntry>& names,
+        std::uint32_t prefix_bytes) const;
     std::vector<std::uint8_t> read_block(
         const CompressedChunk& chunk,
         const CompressedBlock& block) const;

@@ -958,3 +958,32 @@ The 16-byte Core.upk prefix remains unidentified. The runtime decoder is not rel
 The native-only UEnum layout probe now exposes a privacy-safe diagnostic profile for the candidate 16-byte prefix. A candidate is counted only if all four leading words resolve as valid package indices, the proposed TArray count is bounded, the remaining payload length equals `count * sizeof(FName)`, and every FName index/number matches the complete package name table. For each of the four words, the inspector reports only null/import/export totals and independent equality counts against that export's existing ClassIndex, SuperIndex, PackageIndex and Archetype metadata. It emits no word values, package indices, object names, payload bytes or guessed field names.
 
 The probe runs only for measured 860/2 or 868/3 packages and is covered by a synthetic C++ regression fixture that exercises null/import/export words, metadata equality checks, invalid FName rejection and dialect gating. It is not part of `decode_uenum_native_tail()` and does not change the native decoder's strict `UField::Next + TArray<FName>` rule. A 16-byte prefix remains an unclassified layout candidate until private package measurements and Ghidra evidence establish its semantics.
+
+## 2026-12-25 — bounded tagged-property prefix census (diagnostic only)
+
+Private three-package validation #81 established that the current default
+tagged-property parser accepted only 9 of 3,587 serial exports. Most rejections
+occur before a valid property block can be framed. The new native diagnostic
+probe checks 4-byte-aligned starting offsets from 4 through 64 bytes for
+exports rejected at offset zero.
+
+A candidate is counted only if its first tag has two valid package FNames,
+a non-None property name, a generic *Property type, non-negative bounded
+DataSize/ArrayIndex, and the complete existing strict parser then consumes a
+non-empty tagged-property sequence through a valid None terminator. The
+probe records only candidate offsets, candidate/property counts, ambiguity
+and trailing-native-byte totals. It does not change read_tagged_properties,
+does not skip bytes automatically, and does not treat a candidate as an
+accepted layout.
+
+The probe is bounded to 16 aligned offsets per rejected export and is covered
+by a synthetic prefixed-export regression: the strict default parser must
+reject the unknown prefix while the diagnostic probe finds the complete
+12-byte-prefixed stream. The purpose of the next private three-package scan
+is to measure whether a repeatable prefix pattern explains any material share
+of the existing 3,578 parser rejections. An ambiguous/multiple-match result
+remains diagnostic only.
+
+No game-derived data, offsets, names or payload bytes are committed. The
+standard UEnum decoder and its unresolved Core.upk four-word prefix remain
+unchanged.

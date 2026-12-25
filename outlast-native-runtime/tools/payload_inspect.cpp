@@ -119,6 +119,13 @@ int main(int argc, char** argv) {
         std::uint64_t decoded_struct_property_value_count = 0u;
         std::uint64_t opaque_struct_property_value_count = 0u;
         std::uint64_t post_none_native_tail_bytes = 0u;
+        std::uint64_t tagged_property_prefix_probe_attempt_count = 0u;
+        std::uint64_t tagged_property_prefix_candidate_export_count = 0u;
+        std::uint64_t tagged_property_prefix_ambiguous_export_count = 0u;
+        std::uint64_t tagged_property_prefix_candidate_match_count = 0u;
+        std::uint64_t tagged_property_prefix_candidate_property_count = 0u;
+        std::uint64_t tagged_property_prefix_candidate_native_tail_bytes = 0u;
+        Counts tagged_property_prefix_offset_counts;
         std::uint64_t property_offset_validated_count = 0u;
         std::uint64_t tagged_property_object_reference_count = 0u;
         std::uint64_t tagged_property_object_reference_edge_count = 0u;
@@ -210,6 +217,28 @@ int main(int argc, char** argv) {
                 } catch (const std::bad_alloc&) {
                     throw;
                 } catch (const std::exception&) {
+                    // Diagnostic only: search a bounded aligned prefix region for
+                    // a complete, otherwise-valid tagged-property stream. The
+                    // default parser remains strict and the candidate is not used.
+                    ++tagged_property_prefix_probe_attempt_count;
+                    const auto prefix_candidates =
+                        reader.probe_tagged_property_prefixes(item, names, 64u);
+                    if (!prefix_candidates.empty()) {
+                        ++tagged_property_prefix_candidate_export_count;
+                        if (prefix_candidates.size() > 1u) {
+                            ++tagged_property_prefix_ambiguous_export_count;
+                        }
+                        tagged_property_prefix_candidate_match_count +=
+                            prefix_candidates.size();
+                        for (const auto& candidate : prefix_candidates) {
+                            ++tagged_property_prefix_offset_counts[
+                                std::to_string(candidate.prefix_bytes)];
+                            tagged_property_prefix_candidate_property_count +=
+                                candidate.property_count;
+                            tagged_property_prefix_candidate_native_tail_bytes +=
+                                candidate.trailing_native_bytes;
+                        }
+                    }
                     // Some real UEnum exports have no tagged-property prefix:
                     // their serial stream begins directly with UField::Next and
                     // TArray<FName>. Accept that representation only when the
@@ -417,6 +446,12 @@ int main(int argc, char** argv) {
                 uenum_next_field_export_count ||
             uenum_maximum_enumerator_count > uenum_enumerator_name_count ||
             uenum_native_only_prefix16_candidate_count > uenum_native_only_layout_probe_payload_count ||
+            tagged_property_prefix_candidate_export_count >
+                tagged_property_prefix_probe_attempt_count ||
+            tagged_property_prefix_ambiguous_export_count >
+                tagged_property_prefix_candidate_export_count ||
+            tagged_property_prefix_candidate_match_count <
+                tagged_property_prefix_candidate_export_count ||
             byte_enum_uses.size() != byte_enum_resolved_count +
                 byte_enum_missing_declaration_count +
                 byte_enum_ambiguous_declaration_count +
@@ -471,7 +506,26 @@ int main(int argc, char** argv) {
                   << tagged_property_class_reference_edge_count << ",\n"
                   << "  \"taggedPropertyNullClassReferenceCount\": "
                   << tagged_property_null_class_reference_count << ",\n"
-                  << "  \"uEnumNativeTailScan\": {\n"
+                  << "  \"taggedPropertyPrefixProbe\": {\n"
+                   << "    \"attemptedExportCount\": " << tagged_property_prefix_probe_attempt_count << ",\n"
+                   << "    \"candidateExportCount\": " << tagged_property_prefix_candidate_export_count << ",\n"
+                   << "    \"ambiguousExportCount\": " << tagged_property_prefix_ambiguous_export_count << ",\n"
+                   << "    \"candidateMatchCount\": " << tagged_property_prefix_candidate_match_count << ",\n"
+                   << "    \"candidatePropertyCount\": " << tagged_property_prefix_candidate_property_count << ",\n"
+                   << "    \"candidateNativeTailBytes\": " << tagged_property_prefix_candidate_native_tail_bytes << ",\n"
+                   << "    \"maximumPrefixBytes\": 64,\n"
+                   << "    \"alignmentBytes\": 4,\n"
+                   << "    \"offsetCounts\": {";
+         bool first_prefix_offset = true;
+         for (const auto& entry : tagged_property_prefix_offset_counts) {
+             std::cout << (first_prefix_offset ? "\n" : ",\n")
+                       << "      \"" << json_escape(entry.first) << "\": " << entry.second;
+             first_prefix_offset = false;
+         }
+         if (!first_prefix_offset) std::cout << "\n    ";
+         std::cout << "}\n"
+                   << "  },\n"
+                   << "  \"uEnumNativeTailScan\": {\n"
                   << "    \"candidateExportCount\": " << uenum_candidate_export_count << ",\n"
                   << "    \"propertyBlockFailureCount\": " << uenum_property_block_failure_count << ",\n"
                   << "    \"nativeOnlyPayloadCount\": " << uenum_native_only_payload_count << ",\n"
