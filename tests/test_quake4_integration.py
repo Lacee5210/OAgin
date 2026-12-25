@@ -362,6 +362,55 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"quake4": "quake4"', package_workflow)
         self.assertIn("quake4-runtime", package_workflow)
 
+    def test_quake4_package_restore_reapplies_checked_out_java_host_after_core_verification(self):
+        import importlib.util
+        import json
+        import shutil
+        import tempfile
+
+        downloader_path = ROOT / "scripts/download_engine_release_artifact.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_restore_test", downloader_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        downloader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(downloader)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-q4-host-restore-") as temporary:
+            root = Path(temporary)
+            source_backup = root / "checked-out-host"
+            shutil.copytree(
+                ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/sdl",
+                source_backup,
+            )
+            java_root = root / "quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+            java_root.mkdir(parents=True)
+            (java_root / "SDLActivity.java").write_text("old Core SDLActivity", encoding="utf-8")
+
+            manifest_path = root / "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"
+            manifest_path.parent.mkdir(parents=True)
+            manifest_path.write_text(json.dumps({
+                "sdlJavaPackage": "com.oagin.quake4.sdl",
+                "sdlNativeJniPrefix": "com_oagin_quake4_sdl",
+                "sdlJavaSourceSha256": "a" * 64,
+            }), encoding="utf-8")
+            native = root / "quake4-runtime/src/main/jniLibs/arm64-v8a/libquake4.so"
+            native.parent.mkdir(parents=True)
+            native.write_bytes(b"immutable-native-core")
+
+            downloader.apply_quake4_java_host_overlay(root, source_backup)
+
+            activity = (java_root / "SDLActivity.java").read_text(encoding="utf-8")
+            surface = (java_root / "SDLSurface.java").read_text(encoding="utf-8")
+            metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            source_hash = downloader.quake4_sdl_java_source_hash(java_root)
+            self.assertNotIn("OaginTouchControlsView", activity)
+            self.assertIn("OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1", surface)
+            self.assertIn("SDLActivity.onNativeTouch(", surface)
+            self.assertEqual(source_hash, metadata["sdlJavaSourceSha256"])
+            self.assertEqual(source_hash, metadata["oaginJavaHostOverlaySourceSha256"])
+            self.assertEqual("oagin-quake4-sdl3-native-touch-v1", metadata["oaginJavaHostOverlayPatchId"])
+            self.assertEqual(b"immutable-native-core", native.read_bytes())
+
     def test_quake4_is_included_in_runtime_and_final_apk_provenance_verification(self):
         matrix = self.read("scripts/verify_arm64_runtime_matrix.py")
         apk = self.read("scripts/verify_oagin_arm64_apk.py")
