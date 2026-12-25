@@ -95,6 +95,9 @@ CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
 
 # Remove a generated install-stage copy left by a previous interrupted Q4 run.
 # Meson/Ninja's persistent builddir is separate and is deliberately retained.
+for safe_path in "$SOURCE" "$SOURCE/.install" "$SOURCE/.install/android"; do
+  [[ ! -L "$safe_path" ]] || fail "Refusing to follow a symlink in the Quake 4 install-stage path: $safe_path"
+done
 if [[ -e "$SOURCE/.install/android/arm64-v8a" || -L "$SOURCE/.install/android/arm64-v8a" ]]; then
   STALE_STAGE="$SOURCE/.install/android/arm64-v8a"
   [[ ! -L "$STALE_STAGE" && -d "$STALE_STAGE" ]] || fail "Quake 4 install stage is not a regular directory: $STALE_STAGE"
