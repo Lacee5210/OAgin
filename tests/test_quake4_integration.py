@@ -407,11 +407,20 @@ class Quake4IntegrationTests(unittest.TestCase):
         verifier = self.read("scripts/verify_quake4_source_provenance.py")
 
         self.assertIn('git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"', builder)
+        self.assertIn('BUILD_CACHE="$ROOT/.cache/quake4-android-arm64-$UPSTREAM_COMMIT"', builder)
+        self.assertIn('SOURCE="$BUILD_CACHE/openq4-source"', builder)
+        self.assertIn('git -C "$CACHE" worktree list --porcelain', builder)
+        self.assertIn('flock -n 9', builder)
         self.assertIn('CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"', builder)
         self.assertIn('python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"', builder)
         self.assertIn('SDL_SOURCE="$SOURCE/subprojects/$SDL_DIR"', builder)
+        self.assertIn('DEPS_ROOT="$BUILD_CACHE/android-deps"', builder)
+        self.assertIn('OPENAL_CACHE="$BUILD_CACHE/openal-soft-$OPENAL_VERSION"', builder)
+        self.assertIn('BUILD_DIR="$SOURCE/builddir/android-arm64-oagin"', builder)
+        self.assertIn('setup --reconfigure "$BUILD_DIR"', builder)
         self.assertIn('--clean-source "$CACHE" --patched-source "$SOURCE" --build-dir "$BUILD_DIR"', builder)
-        self.assertIn('git -C "$CACHE" worktree remove --force "$SOURCE"', builder)
+        self.assertNotIn('git -C "$CACHE" worktree remove --force "$SOURCE"', builder)
+        self.assertIn('native_reference_count == 0 and relocated_reference_count == 0', builder)
         self.assertIn("EXPECTED_PATCHED_PATHS = {", verifier)
         self.assertIn("src/sys/sdl3/sdl3_backend.cpp", verifier)
         self.assertIn("tools/tests/sdl3_strict_window.py", verifier)
@@ -419,6 +428,13 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Android patch worktree changed src/game or src/mpgame source contents", verifier)
         self.assertIn('"androidPatchedSourceSha256"', builder)
         self.assertIn('"androidPatchedSourceFiles"', builder)
+        self.assertIn('"buildCacheMode": "persistent-incremental-worktree"', builder)
+
+    def test_quake4_native_build_preserves_diagnostics_after_a_failed_build(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        self.assertIn("Preserve Quake 4 build diagnostics", workflow)
+        self.assertIn('tail -n 160 "$LOG"', workflow)
+        self.assertIn('oagin-native-diagnostics/quake4', workflow)
 
 if __name__ == "__main__":
     unittest.main()
