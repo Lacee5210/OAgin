@@ -1,3 +1,12 @@
+## 2026-12-25 — Quake 4 #280: source gate passed, native build blocked by runner storage
+
+Run [#280](https://github.com/Lacee5210/OAgin/actions/runs/51808041602) selected only `quake4`. All 607 repository regression tests passed (2 skipped), exact seven LFS test inputs and Quake 4 source restoration passed, runner/JDK/Python setup passed, and the selected host dependencies plus Android NDK r30 setup passed.
+
+The native builder then performed its storage preflight and found only 776 MiB free on `/dev/nvme0n1p2` (469 GiB total, 444 GiB used, 100% shown by `df`). It requires 3 GiB before source checkout/repair and 30,000 free inodes; the inode requirement was satisfied. It exited before native compilation, so this is not a compiler or linker failure and no new Core was created.
+
+Added a manually dispatchable, allowlist-only runner maintenance workflow. It measures and reclaims only the three already documented, consumed package scratch directories and keeps all per-engine build caches, SDK/NDK, Gradle caches and verified `.so` payloads. Do not retry Quake 4 until the cleanup job reports sufficient free space.
+
+
 ## 2026-12-25 — Quake 4 #279: two remaining regression assertion fixes
 
 Run #279 (ID 51807744274) confirmed the seven-file LFS allowlist, restored the Quake 4 source tree and passed runner/JDK/Python setup. The full pre-build suite completed 607 tests with 2 failures and 2 skips; the earlier six-failure/one-error set was reduced to two, and no LFS error or compiler step was involved.

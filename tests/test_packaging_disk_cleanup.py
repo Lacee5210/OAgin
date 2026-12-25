@@ -63,6 +63,7 @@ class PackagingDiskCleanupTests(unittest.TestCase):
             self.assertTrue(quake4_cache.is_file())
             self.assertTrue(native_payload.is_file())
             self.assertIn("Preserved: Android SDK/NDK", result.stdout)
+            self.assertIn("Allowlisted package scratch size:", result.stdout)
 
     def test_refuses_to_delete_tracked_package_path(self):
         with tempfile.TemporaryDirectory(prefix="oagin-package-clean-tracked-") as temp:

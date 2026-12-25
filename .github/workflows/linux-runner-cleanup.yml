@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/linux-runner-cleanup.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -57,8 +58,14 @@ jobs:
           echo "Repository remote: $origin"
           echo "Disk usage before cleanup:"
           df -h "$root"
-          echo "Workspace top-level usage before cleanup:"
-          du -x -h -d1 "$root" 2>/dev/null | sort -h | tail -n 30 || true
+          echo "Allowlisted package scratch candidates before cleanup:"
+          for relative in third_party/GZDoom-Android-2026 .cache/openjk previous-engine-runtimes; do
+            if [[ -e "$root/$relative" && ! -L "$root/$relative" ]]; then
+              du -sh -- "$root/$relative" || true
+            else
+              echo "absent: $relative"
+            fi
+          done
 
       - name: Remove only validated package scratch directories
         shell: bash
@@ -73,6 +80,12 @@ jobs:
           set -euo pipefail
           echo "Disk usage after cleanup:"
           df -h "$GITHUB_WORKSPACE"
-          echo "Workspace top-level usage after cleanup:"
-          du -x -h -d1 "$GITHUB_WORKSPACE" 2>/dev/null | sort -h | tail -n 30 || true
+          echo "Allowlisted package scratch candidates after cleanup:"
+          for relative in third_party/GZDoom-Android-2026 .cache/openjk previous-engine-runtimes; do
+            if [[ -e "$GITHUB_WORKSPACE/$relative" && ! -L "$GITHUB_WORKSPACE/$relative" ]]; then
+              du -sh -- "$GITHUB_WORKSPACE/$relative" || true
+            else
+              echo "absent: $relative"
+            fi
+          done
           echo "No Gradle task, Android engine compiler, or Release publisher was invoked."

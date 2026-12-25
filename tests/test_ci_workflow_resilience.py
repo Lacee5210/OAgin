@@ -85,6 +85,9 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
             workflow.index("ls-files --error-unmatch scripts/cleanup_arm64_packaging_workspace.py"),
         )
         self.assertNotIn("git clean -ffdx", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("third_party/GZDoom-Android-2026 .cache/openjk previous-engine-runtimes", workflow)
+        self.assertIn("du -sh --", workflow)
 
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")

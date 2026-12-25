@@ -77,6 +77,16 @@ def main() -> int:
         if not target.exists():
             continue
 
+        try:
+            measured = subprocess.run(
+                ["du", "-s", "-B1", "--", str(target)],
+                check=True, text=True, capture_output=True,
+            )
+            size_bytes = int(measured.stdout.split()[0])
+        except (OSError, subprocess.CalledProcessError, ValueError, IndexError):
+            fail(f"could not measure package scratch safely before removal: {relative}")
+        print(f"Allowlisted package scratch size: {relative} = {size_bytes / (1024 ** 2):.1f} MiB")
+
         tracked = tracked_entries(root, relative)
         if tracked:
             fail(
