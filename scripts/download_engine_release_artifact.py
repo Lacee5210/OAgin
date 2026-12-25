@@ -20,6 +20,7 @@ import stat
 import shutil
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -578,10 +579,124 @@ def mirror_rtcw_cache_artifact(root: Path, native_dir: str, manifest: str) -> No
     print("PASS: mirrored the verified RTCW Core into .cache for APK-exclusion checks only.")
 
 
+
+def quake4_sdl_java_source_hash(java_root: Path) -> str:
+    """Hash the relocated SDL3 Java source tree using the Engine Core manifest format."""
+    if java_root.is_symlink() or not java_root.is_dir():
+        fail("Quake 4 SDL3 Java source tree is missing or unsafe.")
+    java_files = sorted(java_root.rglob("*.java"))
+    if not java_files:
+        fail("Quake 4 SDL3 Java source tree contains no Java files.")
+    digest = hashlib.sha256()
+    package_found = False
+    for item in java_files:
+        if item.is_symlink() or not item.is_file():
+            fail(f"Quake 4 SDL3 Java source contains an unsafe entry: {item}")
+        try:
+            content = item.read_bytes()
+            text = content.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            fail(f"Cannot read Quake 4 SDL3 Java source {item}: {error}")
+        if "package com.oagin.quake4.sdl;" in text:
+            package_found = True
+        if "org.libsdl.app" in text:
+            fail("Quake 4 SDL3 Java source still references the conflicting org.libsdl.app namespace.")
+        digest.update(item.relative_to(java_root).as_posix().encode("utf-8") + b"\0")
+        digest.update(content + b"\0")
+    if not package_found:
+        fail("Quake 4 SDL3 Java package namespace is missing.")
+    return digest.hexdigest()
+
+
+def apply_quake4_java_host_overlay(root: Path, source_backup: Path) -> None:
+    """Reapply the APK-owned SDL3 Java host after validating the immutable Core archive."""
+    if source_backup.is_symlink() or not source_backup.is_dir():
+        fail("The checked-out Quake 4 SDL3 APK host source backup is missing or unsafe.")
+    activity = source_backup / "SDLActivity.java"
+    surface = source_backup / "SDLSurface.java"
+    if not activity.is_file() or activity.is_symlink() or not surface.is_file() or surface.is_symlink():
+        fail("The checked-out Quake 4 SDL3 host is missing SDLActivity.java or SDLSurface.java.")
+    activity_text = activity.read_text(encoding="utf-8")
+    surface_text = surface.read_text(encoding="utf-8")
+    if any(marker in activity_text for marker in (
+        "OaginTouchControlsView", "mOaginTouchControls", "OAGIN_HIDDEN_CURSOR_IDS",
+    )):
+        fail("The APK-owned Quake 4 SDLActivity still contains the event-consuming Java touch overlay.")
+    for marker in (
+        "OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1",
+        "import com.oagin.quake4.Quake4TouchCoordinates;",
+        "SDLActivity.onNativeTouch(touchDevId, pointerId, action, x, y, p)",
+        'Quake4ProcessDiagnostics.info("QUAKE4_SDL_TOUCH_EVENT"',
+    ):
+        if marker not in surface_text:
+            fail(f"The checked-out Quake 4 SDLSurface is missing its native touch integration: {marker}")
+
+    java_root = root / "quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+    resolved_root = root.resolve()
+    if java_root.is_symlink():
+        fail("Refusing to replace a symlinked Quake 4 SDL3 Java host directory.")
+    resolved_java_root = java_root.resolve()
+    if resolved_java_root != resolved_root and resolved_root not in resolved_java_root.parents:
+        fail("Quake 4 SDL3 Java host directory escapes the package workspace.")
+    if java_root.exists():
+        if not java_root.is_dir():
+            fail("Quake 4 SDL3 Java host path is not a directory.")
+        shutil.rmtree(java_root)
+    java_root.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source_backup, java_root)
+    java_hash = quake4_sdl_java_source_hash(java_root)
+
+    manifest_path = root / "quake4-runtime/src/main/assets/quake4/oagin-quake4-runtime.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file():
+        fail("The verified Quake 4 runtime manifest is missing while applying the APK Java host.")
+    try:
+        metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        fail(f"Cannot read the verified Quake 4 runtime manifest: {error}")
+    if not isinstance(metadata, dict):
+        fail("The verified Quake 4 runtime manifest is not a JSON object.")
+    if metadata.get("sdlJavaPackage") != "com.oagin.quake4.sdl" \
+            or metadata.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
+        fail("The restored Quake 4 Core does not attest the relocated SDL3 Java/JNI namespace.")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(metadata.get("sdlJavaSourceSha256", ""))):
+        fail("The restored Quake 4 Core has no valid original SDL3 Java source attestation.")
+
+    # The immutable Release still supplied and passed validation for its original Java
+    # inventory. The APK must compile the newer checked-out host instead, so update only
+    # the package workspace copy of the metadata after replacing those Java sources.
+    metadata["sdlJavaSourceSha256"] = java_hash
+    metadata["oaginJavaHostOverlayPatchId"] = "oagin-quake4-sdl3-native-touch-v1"
+    metadata["oaginJavaHostOverlaySourceSha256"] = java_hash
+    temporary = manifest_path.with_name(manifest_path.name + ".oagin-tmp")
+    if temporary.exists() or temporary.is_symlink():
+        fail("A stale Quake 4 Java-host manifest temporary file already exists.")
+    temporary.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(manifest_path)
+    print(
+        "PASS: reapplied the current APK-owned Quake 4 SDL3 Java host after validating "
+        "the immutable Core; updated only the package-workspace Java source attestation."
+    )
+
+
 def finalize_restored_engine(root: Path, native_dir: str, manifest: str, count: int) -> None:
     verify_restored(root, native_dir, manifest, count)
     if native_dir == ENGINES["rtcw"][0]:
         mirror_rtcw_cache_artifact(root, native_dir, manifest)
+
+
+def finalize_restored_engine_with_apk_host(
+    root: Path,
+    engine: str,
+    native_dir: str,
+    manifest: str,
+    count: int,
+    java_source_backup: Path | None,
+) -> None:
+    finalize_restored_engine(root, native_dir, manifest, count)
+    if engine == "quake4":
+        if java_source_backup is None:
+            fail("Quake 4 package restore did not preserve the checked-out APK Java host.")
+        apply_quake4_java_host_overlay(root, java_source_backup)
 
 
 def download_release(repo: str, engine: str, run_id: int, token: str) -> bytes | None:
@@ -635,36 +750,62 @@ def restore_engine_artifact(
     token: str,
     prefer_actions_artifact: bool = False,
 ) -> None:
-    """Restore one engine's attested native output without compiling it."""
+    """Restore immutable native outputs, then reapply the checked-out Quake 4 APK Java host."""
     native_dir, manifest = ENGINES[engine]
     root = Path.cwd()
+    java_source_backup: Path | None = None
+    temporary_directory: tempfile.TemporaryDirectory[str] | None = None
 
     if engine == "quake4":
-        remove_quake4_payload(root)
+        java_root = root / "quake4-runtime/src/main/java/com/oagin/quake4/sdl"
+        if java_root.is_symlink() or not java_root.is_dir():
+            fail("The checked-out Quake 4 SDL3 Java host is missing before Core restore.")
+        # Preserve the launcher revision's APK-owned SDL Java host before the immutable
+        # Core archive clears/restores the old Java inventory. Native libraries and
+        # redistributable assets are still restored and SHA-256 verified as usual.
+        temporary_directory = tempfile.TemporaryDirectory(prefix="oagin-quake4-apk-host-")
+        java_source_backup = Path(temporary_directory.name) / "sdl"
+        try:
+            shutil.copytree(java_root, java_source_backup)
+            remove_quake4_payload(root)
+        except BaseException:
+            temporary_directory.cleanup()
+            raise
 
-    if prefer_actions_artifact:
-        print(
-            f"Restoring {engine} from the original Actions artifact in run {run_id}; "
-            "existing Release assets are intentionally skipped."
-        )
+    try:
+        if prefer_actions_artifact:
+            print(
+                f"Restoring {engine} from the original Actions artifact in run {run_id}; "
+                "existing Release assets are intentionally skipped."
+            )
+            archive = download_actions_artifact(repo, engine, run_id, token)
+            clear_native_output(root, native_dir)
+            count = extract_actions_zip(archive, root, native_dir, manifest)
+            finalize_restored_engine_with_apk_host(
+                root, engine, native_dir, manifest, count, java_source_backup
+            )
+            return
+
+        archive = download_release(repo, engine, run_id, token)
+        if archive is not None:
+            clear_native_output(root, native_dir)
+            count = extract_tar(archive, root, native_dir, manifest)
+            finalize_restored_engine_with_apk_host(
+                root, engine, native_dir, manifest, count, java_source_backup
+            )
+            return
+
+        print(f"Release asset was not found for {engine}/{run_id}; trying the matching Actions artifact.")
         archive = download_actions_artifact(repo, engine, run_id, token)
         clear_native_output(root, native_dir)
         count = extract_actions_zip(archive, root, native_dir, manifest)
-        finalize_restored_engine(root, native_dir, manifest, count)
-        return
+        finalize_restored_engine_with_apk_host(
+            root, engine, native_dir, manifest, count, java_source_backup
+        )
+    finally:
+        if temporary_directory is not None:
+            temporary_directory.cleanup()
 
-    archive = download_release(repo, engine, run_id, token)
-    if archive is not None:
-        clear_native_output(root, native_dir)
-        count = extract_tar(archive, root, native_dir, manifest)
-        finalize_restored_engine(root, native_dir, manifest, count)
-        return
-
-    print(f"Release asset was not found for {engine}/{run_id}; trying the matching Actions artifact.")
-    archive = download_actions_artifact(repo, engine, run_id, token)
-    clear_native_output(root, native_dir)
-    count = extract_actions_zip(archive, root, native_dir, manifest)
-    finalize_restored_engine(root, native_dir, manifest, count)
 
 def main() -> None:
     arguments = list(sys.argv[1:])
