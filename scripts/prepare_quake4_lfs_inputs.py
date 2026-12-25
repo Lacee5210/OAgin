@@ -4,7 +4,8 @@
 The Quake 4 builder fetches openQ4, SDL3 and OpenAL from their independently
 pinned upstream sources. It does not consume the unrelated engine source
 archives tracked with Git LFS in the OAgin repository. The shared per-engine
-regression suite does consume six archives, which are kept and byte-verified.
+regression suite consumes seven archives, including the ioquake3 source archive,
+which are kept and byte-verified.
 All other tracked LFS paths are restored to their tiny pointer blobs and their
 unused local media objects are removed. Native engine build caches are untouched.
 """
@@ -26,6 +27,7 @@ REQUIRED_TEST_INPUTS = frozenset({
     "third_party/sources/openal-soft-1.25.2.tar.gz",
     "third_party/sources/quake2-8.70.zip",
     "third_party/sources/uhexen2-master.zip",
+    "third_party/sources/ioq3-main.zip",
 })
 OPTIONAL_KEEP_INPUTS = frozenset({
     # Preserve the locally supplied Gradle distribution cache if it was

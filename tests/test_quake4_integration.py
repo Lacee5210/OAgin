@@ -367,7 +367,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         patch_call = (
             'python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" '
             '--sdl-source "$SDL_SOURCE" '
-            '--touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"'
+            '--touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" '
+            '--diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"'
         )
         # The builder intentionally uses shell line continuations for readability.
         # Normalize them before comparing, while retaining the complete command
@@ -375,14 +376,18 @@ class Quake4IntegrationTests(unittest.TestCase):
         normalized_builder = " ".join(builder.replace("\\\n", " ").split())
         self.assertIn(" ".join(patch_call.split()), normalized_builder)
         self.assertLess(builder.index("patch_sdl_aspect_viewport.py"),
+                        builder.index("patch_quake4_sdl_surface_contract.py"))
+        self.assertLess(builder.index("patch_quake4_sdl_surface_contract.py"),
                         builder.index("patch_quake4_sdl_viewport_java_build.py"))
         self.assertLess(builder.index("patch_quake4_sdl_viewport_java_build.py"),
                         builder.index("prepare_android_deps.py"))
         self.assertIn("add_jar(SDL3-jar", patcher)
-        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES}", patcher)
+        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}", patcher)
         self.assertIn("OaginGameViewport.java", patcher)
         self.assertIn("OaginViewportGeometry.java", patcher)
-        self.assertIn("SDL_JAVA_SOURCES unchanged", patcher)
+        self.assertIn("SDL_JAVA_SOURCES is not modified", patcher)
+        self.assertIn("Quake4ProcessDiagnostics.java", patcher)
+        self.assertIn("android-project/oagin-quake4", patcher)
         self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
         self.assertIn('"oaginViewportJavaSourceSha256": viewport_digest.hexdigest()', builder)
         self.assertIn('"oaginViewportJavaBuildPatchSha256"', builder)
@@ -480,6 +485,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             "third_party/sources/openal-soft-1.25.2.tar.gz",
             "third_party/sources/quake2-8.70.zip",
             "third_party/sources/uhexen2-master.zip",
+            "third_party/sources/ioq3-main.zip",
         )
         for path in required:
             self.assertIn(path, workflow)
@@ -529,12 +535,11 @@ class Quake4IntegrationTests(unittest.TestCase):
             root = Path(temp)
             git_dir = root / ".git"
             git_dir.mkdir()
-            # Git CLI output is newline-terminated; Path("\\n") is a real,
-            # different filesystem path, so the exact output must be stripped.
-            with mock.patch.object(module, "run_git", return_value=f"{git_dir}\\n"):
+            # Git CLI output is newline-terminated; a literal backslash-n is not.
+            with mock.patch.object(module, "run_git", return_value=f"{git_dir}\n"):
                 self.assertEqual(module.repository_git_dir(root), git_dir.resolve())
 
-        with mock.patch.object(module, "run_git", return_value="\\n"):
+        with mock.patch.object(module, "run_git", return_value="\n"):
             with self.assertRaisesRegex(ValueError, "empty path"):
                 module.repository_git_dir(Path(tempfile.gettempdir()))
 

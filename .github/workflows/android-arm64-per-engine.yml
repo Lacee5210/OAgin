@@ -193,7 +193,7 @@ jobs:
           git reset --hard "$GITHUB_SHA"
           if [[ "$ENGINE_ID" == "quake4" ]]; then
             # The Quake 4 builder downloads pinned openQ4/SDL3/OpenAL sources itself.
-            # Only materialize the six LFS inputs consumed by the shared regression suite.
+            # Materialize the seven LFS inputs consumed by the shared regression suite.
             Q4_LFS_REQUIRED=(
               third_party/sources/chocolate-doom-master.zip
               third_party/sources/dhewm3-master.zip
@@ -201,6 +201,7 @@ jobs:
               third_party/sources/openal-soft-1.25.2.tar.gz
               third_party/sources/quake2-8.70.zip
               third_party/sources/uhexen2-master.zip
+              third_party/sources/ioq3-main.zip
             )
             Q4_LFS_INCLUDE=""
             for required_path in "${Q4_LFS_REQUIRED[@]}"; do

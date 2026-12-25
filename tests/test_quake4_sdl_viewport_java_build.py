@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PATCHER = ROOT / "tools/patch_quake4_sdl_viewport_java_build.py"
 TOUCHCONTROLS = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
+DIAGNOSTICS_SOURCE = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
 
 
 class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
@@ -40,6 +41,8 @@ class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
                 str(self.sdl_root),
                 "--touchcontrols-source",
                 str(touchcontrols),
+                "--diagnostics-source",
+                str(DIAGNOSTICS_SOURCE),
             ],
             check=False,
             capture_output=True,
@@ -51,8 +54,8 @@ class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
         cmake = (self.sdl_root / "CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertIn("# OAgin Quake 4: compile the shared viewport with the SDL3 Android host.", cmake)
-        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES}", cmake)
+        self.assertIn("# OAgin Quake 4: compile the shared viewport and diagnostics bridge with the SDL3 Android host.", cmake)
+        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}", cmake)
         self.assertIn('file(GLOB SDL_JAVA_SOURCES "${android_java_sources_root}/org/libsdl/app/*.java")', cmake)
         self.assertNotIn("list(APPEND SDL_JAVA_SOURCES", cmake)
 
@@ -62,6 +65,9 @@ class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
                 (TOUCHCONTROLS / name).read_bytes(),
                 (staged / name).read_bytes(),
             )
+
+        diagnostics_staged = self.sdl_root / "android-project/oagin-quake4/Quake4ProcessDiagnostics.java"
+        self.assertEqual(DIAGNOSTICS_SOURCE.read_bytes(), diagnostics_staged.read_bytes())
 
         before = cmake
         second = self.run_patcher()

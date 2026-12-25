@@ -69,6 +69,7 @@ class SDLSurface {
     int mHeight;
     boolean mIsSurfaceReady;
 
+    // Called when the surface is resized
     void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         mWidth = width;
         mHeight = height;

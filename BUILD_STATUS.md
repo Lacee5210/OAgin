@@ -1,3 +1,17 @@
+## 2026-12-25 — Quake 4 #278: regression gate contract corrections
+
+Run ID 51804391142 selected only quake4. Git LFS materialization, the exact Quake 4 source restore, runner inspection and Python/CMake environment setup all passed. The full pre-build suite then reported 607 tests, 6 failures, 1 error and 2 skips; the native compiler, host-dependency installation and NDK setup were correctly skipped.
+
+The failures were regression-contract drift, not an openQ4 compiler failure: three legacy SDL3 Java-build tests did not pass the newly required --diagnostics-source argument; a Quake 4 integration test still expected the old OAGIN_QUAKE4_VIEWPORT_JAVA_SOURCES CMake variable and omitted the diagnostics path; and the clean SDL3 surface fixture lacked the exact surfaceChanged insertion comment required by the patcher.
+
+The LFS preparation correctly pruned unneeded payloads but its six-file allowlist omitted third_party/sources/ioq3-main.zip, which the shared unittest discover suite intentionally verifies through tests/test_ioquake3_integration.py. Added that archive to the seven exact regression inputs and the Quake 4 workflow fetch/checkout list; this does not build or change ioquake3.
+
+The newline regression itself supplied a literal backslash-plus-n instead of a real newline, so it did not reproduce git rev-parse output. Corrected the fixture to use actual newline-terminated stdout and the empty newline case.
+
+The synthetic surface test now contains the pinned SDL3 insertion anchor, and the SDL Java-build tests verify that Quake4ProcessDiagnostics.java is staged to the temporary SDL3 jar source set without modifying SDL_JAVA_SOURCES.
+
+The regression failure happened before host dependency/NDK installation or native compilation. No Core was created and no existing engine runtime was changed. The next retry remains Quake 4-only.
+
 ## 2026-12-25 — Quake 4 Android SDL3 surface handoff: prevent invalid drawable aspect
 
 - Full review of the pinned openQ4 FOV path (idGameLocal::GetScreenAspectRatio() / CalcFov()) confirms that gameplay projection follows the actual native renderer drawable. The old 2.21:1 buffer therefore widened the horizontal FOV and produced the reported zoomed/perspective-stretched gameplay even though the 2D menus looked acceptable.
