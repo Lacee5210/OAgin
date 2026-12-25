@@ -100,7 +100,7 @@ The selected distribution model is to make the original `Lacee5210/OAgin` reposi
 The currently verified latest completed Core builds are:
 
 - GZDoom — `49753493713`
-- Quake 4 — `49219816681`
+- Quake 4 — `51810279726`
 - DOOM 3 BFG — `49367346653`
 - OpenJK — `49140667702`
 - FTEQW — `49090407738`
