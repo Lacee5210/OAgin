@@ -147,6 +147,13 @@ while IFS= read -r status_line; do
     needs_checkout_repair=true
     continue
   fi
+  if [[ "$status_code" == " M" && "$changed_path" == content/baseoq4/* ]]; then
+    # Git may leave zero-byte/partial files when the previous checkout ran
+    # out of blocks or inodes. These are upstream generated support assets,
+    # never user-authored engine source changes; restore them from the pin.
+    needs_checkout_repair=true
+    continue
+  fi
   [[ "$status_code" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
   case "$changed_path" in
     src/sys/sdl3/sdl3_backend.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
