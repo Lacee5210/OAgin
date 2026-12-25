@@ -476,6 +476,21 @@ int main(int argc, char** argv) {
                   << "    \"propertyBlockFailureCount\": " << uenum_property_block_failure_count << ",\n"
                   << "    \"nativeOnlyPayloadCount\": " << uenum_native_only_payload_count << ",\n"
                   << "    \"nativeOnlyLayoutProbePayloadCount\": " << uenum_native_only_layout_probe_payload_count << ",\n"
+                  << "    \"nativeOnlyPrefix16CandidateCount\": " << uenum_native_only_prefix16_candidate_count << ",\n"
+                  << "    \"nativeOnlyPrefix16WordStats\": [\n";
+        for (std::size_t index = 0u; index < uenum_native_only_prefix16_word_stats.size(); ++index) {
+            const auto& stats = uenum_native_only_prefix16_word_stats[index];
+            std::cout << "      {\"wordIndex\": " << stats.word_index
+                      << ", \"nullCount\": " << stats.null_count
+                      << ", \"importCount\": " << stats.import_count
+                      << ", \"exportCount\": " << stats.export_count
+                      << ", \"matchesClassIndexCount\": " << stats.matches_class_index_count
+                      << ", \"matchesSuperIndexCount\": " << stats.matches_super_index_count
+                      << ", \"matchesPackageIndexCount\": " << stats.matches_package_index_count
+                      << ", \"matchesArchetypeCount\": " << stats.matches_archetype_count
+                      << "}" << (index + 1u == uenum_native_only_prefix16_word_stats.size() ? "\n" : ",\n");
+        }
+        std::cout << "    ],\n"
                   << "    \"decodedExportCount\": " << uenum_native_tail_decoded_count << ",\n"
                   << "    \"decodeFailureCount\": " << uenum_native_tail_failure_count << ",\n"
                   << "    \"enumeratorNameCount\": " << uenum_enumerator_name_count << ",\n"
