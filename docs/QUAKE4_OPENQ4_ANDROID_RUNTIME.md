@@ -712,3 +712,14 @@ The GitHub run state confirms the handoff gap: isolated Quake 4 build #281 succe
 The artifact manifest is updated to use Quake 4 run `51810279726`; all other engine run IDs remain unchanged. The build-matrix marker is set to `engine=package`, which selects no native engine builder. App version 0.5.102 / versionCode 110 identifies the replacement APK. Version-pinned regression assertions are updated with it.
 
 The package pipeline must restore #281, attest all seven hashes, build the APK and pass the full ARM64/APK verification. No Quake 4 native engine rebuild is needed. A successful package still does not establish physical-device gameplay: after installing the new APK, recheck runtime readiness, the SDL/GLES surface geometry, the 16:9 viewport, camera/FOV and cinematics.
+
+
+## 2026-12-25 — Package-only CI retry: #282 selector no-op and #1153 stale artifact assertion
+
+Two CI failures followed the #281 Quake 4 Core publication. Neither entered a native engine compiler.
+
+- Isolated engine workflow [#282](https://github.com/Lacee5210/OAgin/actions/runs/51815381226) selected an empty matrix for `engine=package`. The selector job passed, but all matrix-dependent jobs were skipped and the workflow had no successful package-only no-op job. The selector now emits `package_only=true` and a dedicated handoff job completes successfully without invoking any native builder. The separate verified-package workflow owns APK assembly.
+- Verified package workflow [#1153](https://github.com/Lacee5210/OAgin/actions/runs/51815381243) validated all thirteen artifact run IDs, including Quake 4 #281, but its source gate failed one stale test assertion in `tests/test_doom3bfg_packaging.py`. That test still expected the old Quake 4 run `49219816681`; the current manifest correctly pins `51810279726`. The test now expects the current pin.
+- Added a regression test for the package-only selector/handoff and updated the per-engine workflow push filters so changes to that workflow/test exercise the no-op path.
+
+The corrected package pipeline remains at app version 0.5.102 / versionCode 110. Quake 4 run #281 and the other twelve immutable engine artifacts are reused unchanged. The next verification must complete the source suite and continue through artifact restoration, native hash attestation, APK assembly and APK verification. No physical-device launch result is inferred from CI.
