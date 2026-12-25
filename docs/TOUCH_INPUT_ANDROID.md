@@ -185,3 +185,14 @@ The shared HUD and most SDL host changes are Java-side. The 2026-12-23 OpenJK co
 ## Quake 4 touch patcher CI correction — 2026-12-25
 
 The first package regression attempt (#1171) found that the patcher's exact whitespace literal did not match the pinned SDL 3.4.18 upstream Java source. It expected one additional space before the two method-opening braces. The patcher now matches the complete coordinate methods and native finger-dispatch point with anchored regular expressions while retaining exact-one-match checks and idempotent behavior. The test fixture uses the actual upstream four-space indentation and method-separating blank line, and also verifies unique helper import, coordinate helper, native JNI forwarding and diagnostic hook. No Engine Core is rebuilt or modified by this correction.
+## 2026-12-26 — Trace native SDL input queue for unresolved menu cursor/tap failure (OAgin 0.5.108)
+
+The 0.5.107 device log confirms the installed build was 0.5.107-debug / versionCode 115, the Java SDL3 SurfaceView received Android touchscreen DOWN/UP events (source=4098, tool=1), and SurfaceView-local coordinates were normalized correctly for the 1920x1080 game surface. It also confirms SDL_TOUCH_MOUSE_EVENTS=1, SDL_MOUSE_TOUCH_EVENTS=0 and the launch argument +set in_touchscreen 1.
+
+Those Java-side records do not prove that SDL3 enqueued SDL_EVENT_FINGER_* events, generated SDL_EVENT_MOUSE_* events, or that openQ4's menu consumed them and moved its GUI cursor. Do not add another Java overlay or alter the coordinate transform based only on this log.
+
+OAgin 0.5.108 / versionCode 116 adds SDL_EVENT_LOGGING=2 before SDL_Init. Level 2 includes mouse and finger motion events. Keep touch-to-mouse synthesis enabled and reverse mouse-to-touch synthesis disabled. The next device log must capture the native SDL queue and the engine's openq4.log around a reproducible tap and drag. Compare Android DOWN/MOVE/UP, SDL finger events, synthesized SDL mouse events, and openQ4 menu cursor/click traces. If SDL finger/mouse events are absent, fix only the Android SDL3 JNI/event bridge; if present but menu cursor/click traces are absent, patch and rebuild only Quake 4 Core #281. No other Engine Core may be rebuilt.
+
+The 0.5.107 log's DOWN/UP records show Java delivery, not a successful menu click. Device acceptance remains false until the menu cursor visibly follows the finger and tapping a menu item activates it.
+
+
