@@ -417,6 +417,11 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('DEPS_ROOT="$BUILD_CACHE/android-deps"', builder)
         self.assertIn('OPENAL_CACHE="$BUILD_CACHE/openal-soft-$OPENAL_VERSION"', builder)
         self.assertIn('BUILD_DIR="$SOURCE/builddir/android-arm64-oagin"', builder)
+        self.assertIn('Removing stale per-run Quake 4 workspace', builder)
+        self.assertIn('Removing interrupted Quake 4 install-stage duplicate', builder)
+        self.assertIn('At least 3 GiB of free space is required for the Quake 4 source/build workspace', builder)
+        self.assertIn('Repairing incomplete Quake 4 source checkout', builder)
+        self.assertIn('rm -rf -- "$STAGE"', builder)
         self.assertIn('setup --reconfigure "$BUILD_DIR"', builder)
         self.assertIn('--clean-source "$CACHE" --patched-source "$SOURCE" --build-dir "$BUILD_DIR"', builder)
         self.assertNotIn('git -C "$CACHE" worktree remove --force "$SOURCE"', builder)
@@ -447,7 +452,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('git lfs fetch origin "$fetch_ref" --include="$Q4_LFS_INCLUDE" --exclude=""', workflow)
         self.assertIn('git lfs checkout "${Q4_LFS_REQUIRED[@]}"', workflow)
         self.assertIn("scripts/prepare_quake4_lfs_inputs.py --root", workflow)
-        self.assertIn('["git", "-C", str(root), "lfs", "ls-files", "--long"]', helper)
+        self.assertIn('run_git(root, "lfs", "ls-files", "--long")', helper)
         self.assertIn('"LocalMediaDir="', helper)
         self.assertIn('Refusing to prune a Git LFS media directory outside this repository', helper)
         self.assertIn("git lfs fsck --objects", workflow)
@@ -459,6 +464,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIsNotNone(spec)
         self.assertIsNotNone(spec.loader)
         module = importlib.util.module_from_spec(spec)
+        import sys
+        sys.modules[spec.name] = module
         spec.loader.exec_module(module)
 
         oid = "a" * 64
