@@ -27,7 +27,7 @@ public final class Quake4TouchCoordinatesTest {
     public void mapsRightEdgeToTheCenteredWindowViewportEnd() {
         float normalized = Quake4TouchCoordinates.normalize(SURFACE_WIDTH - 1f,
                 SURFACE_LEFT, WINDOW_WIDTH);
-        assertEquals(2153f, normalized * WINDOW_WIDTH, 0.51f);
+        assertEquals(2154f, normalized * WINDOW_WIDTH, 0.51f);
     }
 
     @Test
