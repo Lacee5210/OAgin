@@ -122,6 +122,19 @@ public final class Quake4Activity extends SDLActivity {
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
             setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);
             setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());
+            // Make SDL's touch-to-mouse menu behavior explicit before SDL_Init.
+            setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "1");
+            setEnvironmentVariable("SDL_MOUSE_TOUCH_EVENTS", "0");
+
+            // Capture OpenAL Soft backend diagnostics instead of inferring audible
+            // output from the engine's "sound system initialized" message.
+            setEnvironmentVariable("ALSOFT_LOGLEVEL", "3");
+            setEnvironmentVariable("ALSOFT_LOGFILE", new File(logs, "openal-soft.log").getAbsolutePath());
+            logAndroidAudioDevices();
+            Quake4ProcessDiagnostics.info("QUAKE4_INPUT_AUDIO_POLICY",
+                    "SDL_TOUCH_MOUSE_EVENTS=1 SDL_MOUSE_TOUCH_EVENTS=0"
+                            + " ALSOFT_LOGLEVEL=3"
+                            + " ALSOFT_LOGFILE=" + new File(logs, "openal-soft.log").getAbsolutePath());
 
             String[] arguments = new String[]{
                     "+set", "fs_basepath", data.getAbsolutePath(),
@@ -192,6 +205,37 @@ public final class Quake4Activity extends SDLActivity {
             Quake4ProcessDiagnostics.info("QUAKE4_WORKING_DIRECTORY_SET", "path=" + path);
         } catch (UnsatisfiedLinkError failure) {
             throw new IOException("Could not load the OAgin native working-directory helper.", failure);
+        }
+    }
+
+    private void logAndroidAudioDevices() {
+        try {
+            android.media.AudioManager audioManager =
+                    (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+            if (audioManager == null) {
+                Quake4ProcessDiagnostics.warn("QUAKE4_ANDROID_AUDIO_DEVICES",
+                        "AudioManager unavailable");
+                return;
+            }
+            StringBuilder details = new StringBuilder();
+            details.append("outputSampleRate=")
+                    .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))
+                    .append(" outputFramesPerBuffer=")
+                    .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER));
+            for (android.media.AudioDeviceInfo device :
+                    audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+                details.append(" [id=").append(device.getId())
+                        .append(" type=").append(device.getType())
+                        .append(" sink=").append(device.isSink())
+                        .append(" name=").append(device.getProductName())
+                        .append(" rates=").append(Arrays.toString(device.getSampleRates()))
+                        .append(" channels=").append(Arrays.toString(device.getChannelCounts()))
+                        .append("]");
+            }
+            Quake4ProcessDiagnostics.info("QUAKE4_ANDROID_AUDIO_DEVICES", details.toString());
+        } catch (RuntimeException failure) {
+            Quake4ProcessDiagnostics.error("QUAKE4_ANDROID_AUDIO_DEVICES",
+                    "Could not enumerate Android output devices", failure);
         }
     }
 
