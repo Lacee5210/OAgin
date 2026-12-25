@@ -1,3 +1,12 @@
+## 2026-12-25 — Quake 4 #279: two remaining regression assertion fixes
+
+Run #279 (ID 51807744274) confirmed the seven-file LFS allowlist, restored the Quake 4 source tree and passed runner/JDK/Python setup. The full pre-build suite completed 607 tests with 2 failures and 2 skips; the earlier six-failure/one-error set was reduced to two, and no LFS error or compiler step was involved.
+
+1. The Quake 4 integration test expected a literal combined CMake source-list string in the patcher source file, but the helper deliberately constructs that string from two variables to avoid source-template interpolation. The regression now checks the exact two variable definitions and their combined expression.
+2. The invalid-SDL fixture placed its package declaration and class on one line. The patcher correctly requires a package declaration line before it inserts imports, so the test never reached the intended missing-surface-anchor guard. The fixture now uses a valid package line and still lacks the surface anchor; it should therefore fail at the intended insertion contract.
+
+The native host dependency, Android NDK and compiler steps remained skipped. No Core was produced. The next retry remains Quake 4-only.
+
 ## 2026-12-25 — Quake 4 #278: regression gate contract corrections
 
 Run ID 51804391142 selected only quake4. Git LFS materialization, the exact Quake 4 source restore, runner inspection and Python/CMake environment setup all passed. The full pre-build suite then reported 607 tests, 6 failures, 1 error and 2 skips; the native compiler, host-dependency installation and NDK setup were correctly skipped.

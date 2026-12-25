@@ -136,7 +136,7 @@ class SDLSurface {
             self.assertNotIn("mWidth = width;", patched_twice.split("QUAKE4_SURFACE_ASPECT_ACCEPTED")[0])
 
             invalid = Path(directory) / "InvalidSurface.java"
-            invalid.write_text("package sample; class InvalidSurface {}\n", encoding="utf-8")
+            invalid.write_text("package sample;\nclass InvalidSurface {}\n", encoding="utf-8")
             rejected = subprocess.run(
                 [sys.executable, str(patcher), "--surface", str(invalid)],
                 text=True, capture_output=True,

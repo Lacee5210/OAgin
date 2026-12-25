@@ -382,7 +382,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertLess(builder.index("patch_quake4_sdl_viewport_java_build.py"),
                         builder.index("prepare_android_deps.py"))
         self.assertIn("add_jar(SDL3-jar", patcher)
-        self.assertIn("SOURCES ${SDL_JAVA_SOURCES} ${OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}", patcher)
+        self.assertIn('sdl_sources = "$" + "{SDL_JAVA_SOURCES}"', patcher)
+        self.assertIn('oagin_sources = "$" + "{OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}"', patcher)
+        self.assertIn('expected_jar_sources = "SOURCES " + sdl_sources + " " + oagin_sources', patcher)
         self.assertIn("OaginGameViewport.java", patcher)
         self.assertIn("OaginViewportGeometry.java", patcher)
         self.assertIn("SDL_JAVA_SOURCES is not modified", patcher)
