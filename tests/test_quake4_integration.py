@@ -601,7 +601,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("no native engine builder is selected", handoff)
         self.assertNotIn("build_one_android_arm64.sh", handoff)
 
-        build_job = workflow.split("  build-engine:\\n", 1)[1].split("\\n  publish-engine-release:", 1)[0]
+        build_job = workflow.split("  build-engine:" + chr(10), 1)[1].split(chr(10) + "  publish-engine-release:", 1)[0]
         self.assertIn("outputs.package_only != 'true'", build_job)
         self.assertIn("matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}", build_job)
 
