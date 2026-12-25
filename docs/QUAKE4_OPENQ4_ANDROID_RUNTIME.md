@@ -554,3 +554,16 @@ actual:   clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' && matrix.id
 The test belonged to the DOOM 3 BFG builder and still described the pre-Quake-4 checkout policy. The Quake 4 addition to `clean: false` is intentional: it prevents `actions/checkout` from running a destructive clean over the ignored persistent Meson/Ninja cache. The test is now renamed to describe both persistent workspaces and asserts that Quake 4 is also excluded from checkout cleaning, while retaining the existing DOOM 3 BFG and RTCW protections.
 
 No Android NDK setup or native compilation ran in #272. The next attempt remains an isolated Quake 4 ARM64 build.
+
+
+### Follow-up native-step interruption — build #273 — 2026-12-25
+
+Run [#273](https://github.com/Lacee5210/OAgin/actions/runs/51777258198) passed the full 600-test regression gate, the selected engine host dependency installation and NDK/SDK preparation. The native-engine step started at 2026-12-25 11:25:46 UTC, but the job closed failed at 11:26:01 UTC while GitHub still reported that step as `in_progress`. The subsequent Quake 4 diagnostics step remained pending and the job-log download returned 404, so the exact shell exit, signal or runner-side termination reason is not available. No native Core or Release was produced.
+
+The build had begun with the new persistent cache and the workflow had successfully preserved the workspace through checkout and tracked-source reset. This makes the failure distinct from #272's regression test and from #271's long build interruption, but the available GitHub evidence still does not justify attributing a compiler or linker error.
+
+### Preserve the interrupted log before retrying
+
+The Quake 4 workflow now begins by checking for the prior `engine-quake4-build.log` left in the persistent self-hosted workspace. Before the new build's `tee` command truncates that path, the workflow copies the file into `oagin-native-diagnostics/quake4` and adds its final 180 lines to the Actions summary. It also exposes the latest already-preserved Quake 4 diagnostic log. This is specifically intended for cases where the runner loses the job before the normal `always()` diagnostics step can execute.
+
+The additional recovery step is covered by the Quake 4 integration test. The next attempt remains an isolated Quake 4 ARM64 build using the same pinned source, cache lock and incremental Meson/Ninja directory; no other engine is rebuilt.
