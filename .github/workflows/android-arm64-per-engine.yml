@@ -202,7 +202,11 @@ jobs:
               third_party/sources/quake2-8.70.zip
               third_party/sources/uhexen2-master.zip
             )
-            Q4_LFS_INCLUDE="$(IFS=,; echo "${Q4_LFS_REQUIRED[*]}")"
+            Q4_LFS_INCLUDE=""
+            for required_path in "${Q4_LFS_REQUIRED[@]}"; do
+              [[ -z "$Q4_LFS_INCLUDE" ]] || Q4_LFS_INCLUDE+=","
+              Q4_LFS_INCLUDE+="$required_path"
+            done
             git lfs fetch origin "$fetch_ref" --include="$Q4_LFS_INCLUDE" --exclude=""
             git lfs checkout "${Q4_LFS_REQUIRED[@]}"
             python3 scripts/prepare_quake4_lfs_inputs.py --root "$GITHUB_WORKSPACE" --commit "$GITHUB_SHA"
