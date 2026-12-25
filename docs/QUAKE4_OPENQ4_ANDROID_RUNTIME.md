@@ -539,3 +539,18 @@ The SDL3 JNI namespace preparation is now idempotent for a persistent subproject
 The Quake 4 workflow now copies the complete build log to the self-hosted runner's `oagin-native-diagnostics/quake4` directory and adds the last 160 lines to the GitHub Actions step summary even when the engine build fails. This makes the next failure's actual compiler/linker or runner diagnostic available without weakening release verification. The Quake 4 checkout also sets `clean: false`, then explicitly resets tracked files to `GITHUB_SHA`; this avoids `git clean -ffdx` deleting the ignored persistent `.cache` tree at the start of the next run. Other engine jobs retain their existing checkout-clean behavior.
 
 Regression coverage now checks the stable worktree/build-directory paths, cache lock, Meson reconfigure path, dependency cache, repeated SDL3 namespace relocation, unchanged pristine-source provenance and failure-log preservation. The next workflow run remains **Quake 4 ARM64 only**. Previously built engines are not rebuilt.
+
+
+### Follow-up regression failure — build #272 — 2026-12-25
+
+Run [#272](https://github.com/Lacee5210/OAgin/actions/runs/51776778571) confirmed that the cache-preserving checkout worked: complete source checkout, exact Git LFS materialization, the Quake 4 tracked-source reset, JDK 21 and Python/CMake setup all passed. The repository test gate ran **600 tests** and reported one unrelated but valid workflow-contract failure:
+
+```
+FAIL: test_workflow_preserves_only_the_bfg_build_workspace
+AssertionError: expected clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}
+actual:   clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' && matrix.id != 'quake4' }}
+```
+
+The test belonged to the DOOM 3 BFG builder and still described the pre-Quake-4 checkout policy. The Quake 4 addition to `clean: false` is intentional: it prevents `actions/checkout` from running a destructive clean over the ignored persistent Meson/Ninja cache. The test is now renamed to describe both persistent workspaces and asserts that Quake 4 is also excluded from checkout cleaning, while retaining the existing DOOM 3 BFG and RTCW protections.
+
+No Android NDK setup or native compilation ran in #272. The next attempt remains an isolated Quake 4 ARM64 build.
