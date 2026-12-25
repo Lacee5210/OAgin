@@ -171,7 +171,8 @@ jobs:
           # RTCW uses pinned external source commits and does not require OAgin history.
           # Retain full history for every other engine.
           fetch-depth: ${{ matrix.id == 'rtcw' && 1 || 0 }}
-          clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}
+          # Quake 4 keeps its ignored persistent Meson/Ninja cache; tracked files are reset below.
+          clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' && matrix.id != 'quake4' }}
 
       - name: Materialize and verify exact Git LFS inputs for this commit
         if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc' && matrix.id != 'rtcw'
@@ -212,6 +213,20 @@ jobs:
               raise SystemExit("Git LFS pointer files remain instead of materialized objects: " + ", ".join(missing))
           print(f"PASS: materialized and verified {len(names)} Git LFS files for {subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()}.")
           PY
+
+      - name: Restore Quake 4 tracked sources without deleting incremental caches
+        if: matrix.id == 'quake4'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git reset --hard "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          Q4_CACHE=".cache/quake4-android-arm64-0fc858e6e7ea771859c122249a255a402f9c6363"
+          if [[ -d "$Q4_CACHE" ]]; then
+            echo "Preserving existing Quake 4 incremental cache: $Q4_CACHE"
+          else
+            echo "No previous Quake 4 incremental cache found; first build will create it."
+          fi
 
       - name: Confirm RTCW has no repository LFS prerequisites
         if: matrix.id == 'rtcw'
