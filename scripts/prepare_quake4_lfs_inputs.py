@@ -110,6 +110,11 @@ def local_media_dir(root: Path) -> Path:
 
 def write_pointer(root: Path, relative: str, pointer: bytes) -> int:
     destination = root.joinpath(*PurePosixPath(relative).parts)
+    resolved_parent = destination.parent.resolve(strict=True)
+    try:
+        resolved_parent.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"Refusing to write an LFS pointer outside the repository: {relative}") from exc
     if destination.is_symlink():
         raise ValueError(f"Refusing to replace symlinked LFS working-tree path: {relative}")
     if destination.exists() and not destination.is_file():
@@ -131,7 +136,16 @@ def prune_unneeded_media(media_dir: Path, entries: dict[str, LfsEntry], keep_pat
     removed_count = 0
     removed_bytes = 0
     for oid in sorted({entry.oid for entry in entries.values()} - keep_oids):
-        candidate = media_dir / oid[:2] / oid[2:4] / oid
+        first_shard = media_dir / oid[:2]
+        second_shard = first_shard / oid[2:4]
+        if first_shard.is_symlink() or second_shard.is_symlink():
+            raise ValueError(f"Refusing to traverse a symlink in the Git LFS object cache for {oid}")
+        candidate = second_shard / oid
+        resolved_candidate = candidate.resolve(strict=False)
+        try:
+            resolved_candidate.relative_to(media_dir)
+        except ValueError as exc:
+            raise ValueError(f"Refusing to prune an LFS object outside the repository cache: {oid}") from exc
         if candidate.is_symlink():
             candidate.unlink()
             removed_count += 1
