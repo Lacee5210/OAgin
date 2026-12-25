@@ -1108,6 +1108,80 @@ void test_uenum_native_tail_decoding() {
             "UEnum decoder accepted a non-aligned package name table");
 }
 
+void test_native_only_uenum_layout_probe_profiles_prefix_words() {
+    using outlast::ue3::ExportEntry;
+    using outlast::ue3::NameEntry;
+    using outlast::ue3::PackageSummary;
+
+    PackageSummary summary;
+    summary.file_version = 868u;
+    summary.licensee_version = 3u;
+    summary.name_count = 3u;
+    summary.import_count = 2u;
+    summary.export_count = 2u;
+    const std::vector<NameEntry> names{
+        {0u, "None", 0u},
+        {1u, "Ready", 0u},
+        {2u, "State", 0u}
+    };
+
+    ExportEntry export_entry;
+    export_entry.class_index = -1;
+    export_entry.super_index = 2;
+    export_entry.package_index = 0;
+    export_entry.archetype = -2;
+
+    Bytes payload;
+    append_i32(payload, -1); // Import; deliberately matches ClassIndex.
+    append_i32(payload, 2);  // Export; deliberately matches SuperIndex.
+    append_i32(payload, 0);  // Null; deliberately matches PackageIndex.
+    append_i32(payload, -2); // Import; deliberately matches Archetype.
+    append_i32(payload, 1);  // Candidate Names.ArrayNum at byte offset 16.
+    append_fname(payload, 1, 0);
+
+    const auto probe = outlast::ue3::probe_native_only_uenum_layout(
+        payload, names, summary, export_entry);
+    require(std::find(probe.candidate_array_count_offsets.begin(),
+                      probe.candidate_array_count_offsets.end(), 16u) !=
+                probe.candidate_array_count_offsets.end(),
+            "UEnum layout probe did not identify the validated 16-byte array-count candidate");
+    require(probe.prefix16_candidate_count == 1u,
+            "UEnum layout probe did not count the validated 16-byte prefix candidate");
+
+    const auto& words = probe.prefix16_word_stats;
+    require(words[0].word_index == 0u && words[0].import_count == 1u &&
+            words[0].matches_class_index_count == 1u,
+            "UEnum prefix word 0 package kind or ClassIndex comparison is incorrect");
+    require(words[1].word_index == 1u && words[1].export_count == 1u &&
+            words[1].matches_super_index_count == 1u,
+            "UEnum prefix word 1 package kind or SuperIndex comparison is incorrect");
+    require(words[2].word_index == 2u && words[2].null_count == 1u &&
+            words[2].matches_package_index_count == 1u,
+            "UEnum prefix word 2 package kind or PackageIndex comparison is incorrect");
+    require(words[3].word_index == 3u && words[3].import_count == 1u &&
+            words[3].matches_archetype_count == 1u,
+            "UEnum prefix word 3 package kind or Archetype comparison is incorrect");
+
+    auto bad_name = payload;
+    bad_name[20] = 3u; // FName index is outside the complete name table.
+    const auto rejected = outlast::ue3::probe_native_only_uenum_layout(
+        bad_name, names, summary, export_entry);
+    require(rejected.prefix16_candidate_count == 0u,
+            "UEnum layout probe accepted a 16-byte prefix with an invalid FName index");
+
+    auto wrong_dialect = summary;
+    wrong_dialect.licensee_version = 2u;
+    bool dialect_rejected = false;
+    try {
+        (void)outlast::ue3::probe_native_only_uenum_layout(
+            payload, names, wrong_dialect, export_entry);
+    } catch (const outlast::ue3::PackageError&) {
+        dialect_rejected = true;
+    }
+    require(dialect_rejected,
+            "UEnum layout probe accepted an unmeasured file/licensee dialect");
+}
+
 void test_byte_enum_symbolic_resolution() {
     using outlast::ue3::ByteEnumResolutionStatus;
     using outlast::ue3::EnumDeclaration;
@@ -2810,6 +2884,7 @@ int main() {
         test_class_property_decoding_and_graph_edge();
         test_name_property_resolves_package_name_table_string();
         test_uenum_native_tail_decoding();
+        test_native_only_uenum_layout_probe_profiles_prefix_words();
         test_byte_enum_symbolic_resolution();
         test_byte_property_without_enum_remains_plain_byte();
         test_package_object_graph_and_signed_package_indices();
