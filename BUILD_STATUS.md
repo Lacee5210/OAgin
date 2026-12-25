@@ -1,3 +1,14 @@
+## 2026-12-25 — Quake 4 #271 interrupted build; persistent incremental retry
+
+- Run [#271](https://github.com/Lacee5210/OAgin/actions/runs/51672794489) selected only `quake4`. Source/LFS checkout, source/regression checks, host dependencies and Android NDK/SDK setup passed. Native build began at 21:49:53 UTC; the job closed failed at 22:47:46 UTC with its build step still reported `in_progress`. The retained log download was unavailable, so no exact compiler diagnostic or termination cause can be asserted. No Core archive or Release was produced.
+- Root build-reliability issue: each prior retry created a run-ID-specific worktree, Meson/Ninja build directory and SDL3/OpenAL dependency build root. A long interrupted build lost its incremental object state when that temporary worktree was removed or abandoned.
+- Changed the Quake 4 builder to maintain a commit-keyed `.cache/quake4-android-arm64-<commit>` containing a persistent detached Android worktree, stable `builddir/android-arm64-oagin`, and reusable SDL3/OpenAL dependency build cache. A `flock` lock serializes cache use. The builder now uses Meson `--reconfigure` when the existing Ninja directory is present, preserving valid object outputs across retries.
+- The pristine `.cache/openq4-v0.15.0` provenance checkout remains separate and strictly clean. The persistent Android worktree is still limited to the exact three reviewed SDL3 patch files; SP/MP source inventories and file hashes must match the pinned commit. SDL3 JNI relocation is idempotent so retries can reuse the downloaded subproject source.
+- Added a Quake 4-only post-build diagnostics step to persist `engine-quake4-build.log` on the self-hosted runner and include its final 160 lines in the Actions summary even for failed builds. Added integration assertions for cache persistence, locking, Meson reconfigure, source allowlisting and diagnostics.
+- The next build selects **only Quake 4 ARM64**. No other successful Core is rebuilt or modified.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+
 ## 2026-12-24 — Quake 4 #270: stale worktree source-contract assertion corrected
 
 - Build [#270](https://github.com/Lacee5210/OAgin/actions/runs/51672385270) stopped in the pre-build regression gate: **599 tests ran, 598 passed, one failed**. The sole failure was `test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests`, which still expected the Android patcher to target `$CACHE` after the builder had correctly moved it to the detached `$SOURCE` worktree.
