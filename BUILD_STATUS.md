@@ -1502,3 +1502,12 @@ The correction preserves saved settings, save games, retail PK4 files, the insta
 ### Acceptance
 
 The package workflow must pass the full source and Quake 4 runtime regression suites, assemble the ARM64 APK, and pass native inventory/SHA-256 and 16 KB checks. On device, the next log must contain `QUAKE4_SETTINGS_RECOVERY_ARCHIVED`, followed by renderer startup without the repeated display-recovery fatal, Quake 4 menu entry, and a single-player map launch. The timestamped recovery backup must remain in the profile.
+
+
+## 2026-12-25 — Package regression #1164: stale public version-code assertion
+
+The 0.5.103 package workflow #1164 fetched and validated all thirteen immutable engine artifact run IDs successfully. Source syntax checks also passed. The clean-source Python regression gate then ran 610 tests and failed exactly one test (two skipped): `test_app_release_version_is_incremented_for_the_feature` in `tests/test_public_oagin_storage.py`.
+
+The application Gradle configuration already correctly declares OAgin 0.5.103 / versionCode 111. The test had been updated to expect versionName 0.5.103, but its versionCode assertion still expected 110. This is a stale test expectation, not an APK, Gradle, Java, native engine or Quake 4 recovery-code failure. The following Android SDK installation and dedicated Quake 4 JUnit step were skipped because the earlier Python gate failed.
+
+Updated the assertion to expect versionCode 111. The next package-only workflow must rerun the complete Python suite, then execute `:quake4-runtime:testDebugUnitTest` before restoring the thirteen existing Core artifacts and assembling/verifying the APK. No native engine source, binary, Core pin or build cache is changed. The package-only engine workflow remains no-native-build.
