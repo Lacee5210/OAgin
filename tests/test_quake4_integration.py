@@ -92,7 +92,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         import textwrap
 
         patcher = ROOT / "tools/patch_quake4_sdl_surface_touch_coords.py"
-        fixture = textwrap.dedent("""\\
+        fixture = textwrap.dedent("""
             package com.oagin.quake4.sdl;
             import android.view.MotionEvent;
             import android.view.View;
