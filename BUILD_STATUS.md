@@ -1,3 +1,12 @@
+## 2026-12-25 — Quake 4 #273: native step interrupted; recover log before retry
+
+- Run [#273](https://github.com/Lacee5210/OAgin/actions/runs/51777258198) passed the full **600-test** regression gate, host dependencies and Android NDK/SDK installation. The native engine step began at 11:25:46 UTC; the job failed at 11:26:01 UTC while GitHub still reported that step as `in_progress`. The follow-up diagnostics step remained pending and GitHub's job-log download returned 404. No exact compiler diagnostic, signal or runner-side termination cause is available. No Quake 4 Core or Release was produced.
+- The cache-preserving checkout and tracked-source reset both passed. The new persistent source/worktree/build cache had been prepared for the native build; the failure is distinct from #272's stale regression assertion. Do not infer a compiler/linker error from the job conclusion alone.
+- Added a pre-build recovery step that copies an existing `engine-quake4-build.log` into the runner's persistent `oagin-native-diagnostics/quake4` directory and publishes the final 180 lines in the Actions summary before the next build overwrites the log. It also surfaces the latest previously preserved Q4 log if the runner terminated before the `always()` post-build diagnostic step.
+- Added integration-test coverage and documented the interruption. The next attempt remains **Quake 4 ARM64 only**, reusing the pinned and validated incremental cache.
+
+See [docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md](docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md).
+
 ## 2026-12-25 — Quake 4 #272: stale DOOM3BFG checkout assertion corrected
 
 - Run [#272](https://github.com/Lacee5210/OAgin/actions/runs/51776778571) passed source checkout, Git LFS materialization, Quake 4 tracked-source reset, JDK 21 and Python/CMake setup. The full regression gate ran **600 tests**; 599 passed and one failed.
