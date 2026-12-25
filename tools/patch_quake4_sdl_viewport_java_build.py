@@ -37,9 +37,9 @@ def _read_helper_sources(touchcontrols_source: Path, diagnostics_source: Path) -
     if "DEFAULT_GAME_ASPECT_RATIO = 16.0f / 9.0f" not in result["OaginViewportGeometry.java"]:
         raise SystemExit("OaginViewportGeometry no longer declares the expected 16:9 game aspect.")
 
+    if diagnostics_source.is_symlink() or not diagnostics_source.is_file():
+        raise SystemExit(f"Quake 4 process diagnostics Java source is missing or unsafe: {diagnostics_source}")
     diagnostics_path = diagnostics_source.resolve(strict=True)
-    if diagnostics_path.is_symlink() or not diagnostics_path.is_file():
-        raise SystemExit(f"Quake 4 process diagnostics Java source is missing or unsafe: {diagnostics_path}")
     diagnostics = diagnostics_path.read_text(encoding="utf-8")
     if "package com.oagin.quake4;" not in diagnostics:
         raise SystemExit("Quake4ProcessDiagnostics must remain in package com.oagin.quake4.")
@@ -107,9 +107,11 @@ def _patch_cmake(source: str) -> str:
 def patch_source_tree(sdl_source: Path, touchcontrols_source: Path, diagnostics_source: Path) -> None:
     sdl_source = sdl_source.resolve(strict=True)
     touchcontrols_source = touchcontrols_source.resolve(strict=True)
+    if diagnostics_source.is_symlink() or not diagnostics_source.is_file():
+        raise SystemExit("Quake 4 process diagnostics Java source must be a regular, non-symlinked file.")
     diagnostics_source = diagnostics_source.resolve(strict=True)
-    if not sdl_source.is_dir() or not touchcontrols_source.is_dir() or not diagnostics_source.is_file():
-        raise SystemExit("SDL source, OAgin touch-controls source and diagnostics Java file must exist.")
+    if not sdl_source.is_dir() or not touchcontrols_source.is_dir():
+        raise SystemExit("SDL source and OAgin touch-controls source directories must exist.")
 
     cmake_path = sdl_source / CMAKE_RELATIVE
     if not cmake_path.is_file() or cmake_path.is_symlink():
