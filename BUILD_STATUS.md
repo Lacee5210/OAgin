@@ -1403,3 +1403,25 @@ Published prerelease: [oagin-engine-quake4-51810279726](https://github.com/Lacee
 - Checksum sidecar: `OAgin-ARM64-quake4-51810279726.tar.gz.sha256`
 
 **Important limits:** the combined APK assembly job was skipped for this run, so #281 did not create a new APK. CI verifies native compilation and package integrity, not a physical-device game launch. The Core is still approximately 733 MiB; the outstanding size-reduction task is not resolved by this build. Do not remove PK4 or fallback texture assets until the GLES3 read paths, compiled client-pack digests and loading screens have been independently validated.
+
+
+## 2026-12-25 — Quake 4 Core #281 / APK SDL3 hash mismatch
+
+The supplied screenshot reports:
+
+`Quake 4 library SHA-256 mismatch: libSDL3.so`
+
+The accompanying `oagin.log` records a successful installation of Quake 4 Core build `51810279726` with archive SHA-256 `8c6e6d53be7b66739b7b20d8d7c73250530a1ed21769b1f6ce59de5f0e63e7ed`. The app was still OAgin `0.5.101-debug`.
+
+The source of the status message is `Quake4RuntimeStatus.verifyNativeLibraries()`: it reads the seven expected digests from the active Core's `nativeLibrarySha256` map, then hashes the corresponding files extracted from the installed APK's `ApplicationInfo.nativeLibraryDir`. A successful Core download does not replace native libraries already embedded in the installed APK.
+
+The #281 Quake 4 native build and Core Release succeeded, but the paired `android-arm64-package-verified` workflow was skipped. The artifact manifest still pointed to the earlier Quake 4 build `49219816681`. That left the new Core manifest and the older APK's SDL3 library out of sync. This is an APK/Core artifact handoff issue, not a new Quake 4 compiler or renderer failure.
+
+### Correction
+
+- Point `.oagin-engine-artifact-runs.json` at the verified Quake 4 run `51810279726`; preserve every other engine run ID.
+- Switch `.oagin-build-engine-matrix` to `engine=package` so the isolated-engine workflow selects no engine and the verified-package workflow restores the existing Core artifacts only.
+- Advance the app to 0.5.102 / versionCode 110 and update the four source regression assertions that pin the current app version.
+- Package and verify the APK with all seven Quake 4 libraries restored from #281. The APK verifier must compare exact library hashes against the Core provenance manifest before publication.
+
+No engine is to be rebuilt for this correction. The package result and the subsequent physical-device retest must be recorded separately; this entry does not claim that Quake 4 gameplay has passed on the phone.
