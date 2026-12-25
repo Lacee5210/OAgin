@@ -62,3 +62,7 @@ Runner maintenance run [#3](https://github.com/Lacee5210/OAgin/actions/runs/5180
 ### Regenerable Python cache maintenance
 
 The runner inventory on 2026-12-25 found 7.7 GiB under the user's `~/.cache/pip`. The Linux cleanup workflow now purges only pip's HTTP/download and wheel cache after verifying that `python3 -m pip cache dir` resolves exactly to `~/.cache/pip`, the directory is not a symlink, and no active pip install/download/wheel process is running. Pip can repopulate these entries from package indexes; Python environments, installed packages, source trees, ccache, Hugging Face model data, yay build trees, Gradle caches, Android SDK/NDK and per-engine native build caches are not touched.
+
+### Pip-cache purge runtime note
+
+Run #5 initially stopped before cache inspection because the runner's system Python does not provide the `pip` module. The maintenance step now creates a run-ID-specific temporary virtual environment with `python3 -m venv` (using the Python installation's bundled `ensurepip`) and runs only `pip cache dir` / `pip cache purge` through that environment. The temporary venv is removed on exit; the system Python and installed packages are not modified.

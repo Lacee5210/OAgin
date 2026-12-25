@@ -81,7 +81,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cache_dir="$(python3 -m pip cache dir)"
+          if pgrep -af 'pip(3)? (install|download|wheel)|python[0-9.]* -m pip (install|download|wheel)' >/dev/null 2>&1; then
+            echo "An active pip install/download/wheel process was detected; refusing to purge its cache." >&2
+            exit 2
+          fi
+          PIP_VENV="$RUNNER_TEMP/oagin-cache-purge-venv-$GITHUB_RUN_ID"
+          [[ ! -e "$PIP_VENV" && ! -L "$PIP_VENV" ]] || {
+            echo "Refusing pre-existing pip cleanup venv path: $PIP_VENV" >&2
+            exit 2
+          }
+          python3 -m venv "$PIP_VENV"
+          trap 'rm -rf -- "$PIP_VENV"' EXIT
+          PIP_PYTHON="$PIP_VENV/bin/python"
+          cache_dir="$("$PIP_PYTHON" -m pip cache dir)"
           expected_cache="$HOME/.cache/pip"
           [[ "$cache_dir" == "$expected_cache" ]] || {
             echo "Refusing unexpected pip cache directory: $cache_dir" >&2
@@ -91,14 +103,10 @@ jobs:
             echo "Refusing symlinked pip cache directory: $cache_dir" >&2
             exit 2
           }
-          if pgrep -af 'pip(3)? (install|download|wheel)|python[0-9.]* -m pip (install|download|wheel)' >/dev/null 2>&1; then
-            echo "An active pip install/download/wheel process was detected; refusing to purge its cache." >&2
-            exit 2
-          fi
           if [[ -d "$cache_dir" ]]; then
             echo "Pip download/wheel cache before:"
             du -sh -- "$cache_dir"
-            python3 -m pip cache purge
+            "$PIP_PYTHON" -m pip cache purge
             echo "Pip download/wheel cache after:"
             if [[ -d "$cache_dir" ]]; then du -sh -- "$cache_dir"; else echo "cache directory removed"; fi
           else

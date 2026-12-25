@@ -1,3 +1,10 @@
+## 2026-12-25 — Runner cleanup #5: pip cache purge bootstrap corrected
+
+Cleanup run [#5](https://github.com/Lacee5210/OAgin/actions/runs/51810020671) verified the runner inventory, then stopped at the pip-cleanup step because `/usr/bin/python3` has no `pip` module. The check failed before resolving the cache directory or deleting anything; no user or build cache was changed.
+
+The workflow now creates a run-ID-specific temporary virtual environment via `python3 -m venv`, then calls the bundled pip from that venv. It removes the temporary venv on exit. The system Python remains untouched and the only intended deletion remains the exact `~/.cache/pip` path after active-pip and symlink checks.
+
+
 ## 2026-12-25 — Runner disk inventory: regenerable pip cache identified
 
 The read-only inventory reported approximately 7.7 GiB in `/home/ghost/.cache/pip`, 32 GiB in `.cache/yay`, 3.1 GiB in Hugging Face cache, 3.0 GiB in Google cache, 1.7 GiB in JetBrains cache, 1.0 GiB in Yarn cache, 2.4 GiB in Gradle, 9.2 GiB in Android SDK and 4.5 GiB in OAgin's pristine openQ4 source cache. The Quake 4 incremental build cache itself was only 8 KiB at that point; the `.tmp` retry workspace was 12 KiB.
