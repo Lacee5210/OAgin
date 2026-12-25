@@ -261,7 +261,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"id":"quake4","ndk":"30.0.16248370"', build_workflow)
         self.assertIn("quake4-runtime/src/main/assets/baseoq4", build_workflow)
         pack_step = build_workflow.split("name: Pack verified native runtime for durable Release storage", 1)[1]
-        self.assertNotIn('"$ENGINE_MANIFEST" \\\n              quake4-runtime/src/main/assets/quake4', pack_step)
+        self.assertNotIn('"$ENGINE_MANIFEST" \\n              quake4-runtime/src/main/assets/quake4', pack_step)
         self.assertIn('"quake4": (', downloader)
         self.assertIn("Quake 4 engine asset SHA-256 mismatch", downloader)
         self.assertIn('"quake4": "quake4"', package_workflow)
@@ -373,7 +373,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         # The builder intentionally uses shell line continuations for readability.
         # Normalize them before comparing, while retaining the complete command
         # and argument-order requirement.
-        normalized_builder = " ".join(builder.replace("\\\n", " ").split())
+        normalized_builder = " ".join(builder.replace("\\n", " ").split())
         self.assertIn(" ".join(patch_call.split()), normalized_builder)
         self.assertLess(builder.index("patch_sdl_aspect_viewport.py"),
                         builder.index("patch_quake4_sdl_surface_contract.py"))
@@ -587,9 +587,9 @@ class Quake4IntegrationTests(unittest.TestCase):
 
     def test_package_only_selector_completes_without_an_empty_matrix_failure(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
-        outputs = workflow.split("  select-engines:\\n", 1)[1].split("    steps:", 1)[0]
-        selector = workflow.split('elif choice == "package":', 1)[1].split("\\n          else:", 1)[0]
-        handoff = workflow.split("  package-only-handoff:", 1)[1].split("\\n  build-engine:", 1)[0]
+        outputs = workflow.split("  select-engines:\n", 1)[1].split("    steps:", 1)[0]
+        selector = workflow.split('elif choice == "package":', 1)[1].split("\n          else:", 1)[0]
+        handoff = workflow.split("  package-only-handoff:", 1)[1].split("\n  build-engine:", 1)[0]
 
         self.assertIn("package_only: ${{ steps.select.outputs.package_only }}", outputs)
         self.assertIn('selected = []', selector)
