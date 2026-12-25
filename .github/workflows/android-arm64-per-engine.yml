@@ -228,6 +228,35 @@ jobs:
             echo "No previous Quake 4 incremental cache found; first build will create it."
           fi
 
+      - name: Recover previous Quake 4 build logs before retry
+        if: matrix.id == 'quake4'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          DIAGNOSTIC_ROOT="$RUNNER_WORKSPACE/oagin-native-diagnostics/quake4"
+          mkdir -p "$DIAGNOSTIC_ROOT"
+          if [[ -s engine-quake4-build.log ]]; then
+            DEST="$DIAGNOSTIC_ROOT/recovered-before-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log"
+            cp -f engine-quake4-build.log "$DEST"
+            echo "Recovered interrupted Quake 4 build log: $DEST" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Previous Quake 4 native build log (last 180 lines)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 180 "$DEST" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No interrupted engine-quake4-build.log was found in the runner workspace." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          shopt -s nullglob
+          PRIOR_LOGS=("$DIAGNOSTIC_ROOT"/quake4-*.log)
+          if (( ${#PRIOR_LOGS[@]} > 0 )); then
+            LATEST_LOG="$(ls -1t "${PRIOR_LOGS[@]}" | head -n1)"
+            echo "Latest previously preserved Quake 4 log: $LATEST_LOG" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Previously preserved Quake 4 log (last 100 lines)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 100 "$LATEST_LOG" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Confirm RTCW has no repository LFS prerequisites
         if: matrix.id == 'rtcw'
         shell: bash
