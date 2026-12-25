@@ -1425,3 +1425,24 @@ The #281 Quake 4 native build and Core Release succeeded, but the paired `androi
 - Package and verify the APK with all seven Quake 4 libraries restored from #281. The APK verifier must compare exact library hashes against the Core provenance manifest before publication.
 
 No engine is to be rebuilt for this correction. The package result and the subsequent physical-device retest must be recorded separately; this entry does not claim that Quake 4 gameplay has passed on the phone.
+
+
+## 2026-12-25 — Package-only CI recovery after runs #282 and #1153
+
+The package-only handoff initially failed in two independent CI places. Neither failure entered a native engine compiler.
+
+### Isolated-engine workflow #282
+
+Run [#282](https://github.com/Lacee5210/OAgin/actions/runs/51815381226) selected `engine=package`. Its selector correctly returned an empty native-build matrix, but every downstream matrix-dependent job was skipped. The workflow had no explicit successful job for the package-only path and GitHub reported the overall workflow as failed.
+
+The selector now emits a separate `package_only=true` output for the `package` choice. A dedicated `package-only-handoff` job succeeds with an explicit no-native-build message. It does not invoke `build_one_android_arm64.sh`, compile any engine or publish an engine Core. The separate `android-arm64-package-verified` workflow remains responsible for APK assembly from immutable Core Releases. The per-engine workflow now includes itself and its package-only regression test in its push path filters so this behavior is exercised on future changes.
+
+### Verified APK package workflow #1153
+
+Run [#1153](https://github.com/Lacee5210/OAgin/actions/runs/51815381243) successfully validated all thirteen isolated engine run IDs, including Quake 4 #281. It then stopped in the 607-test source regression gate. The only reported test failure was `test_package_restores_q4_and_bfg_releases_without_running_native_builders`, which still asserted that Quake 4 must use the historical run ID `49219816681`. The current artifact manifest correctly points to `51810279726`.
+
+The regression assertion now expects Quake 4 run `51810279726`. A new regression test protects the explicit package-only no-op handoff in the isolated-engine workflow. No engine/Core artifact is rebuilt or changed by these corrections.
+
+### Retry boundary
+
+The package marker remains `engine=package`; the Quake 4 artifact pin remains `51810279726`; all other engine run IDs remain unchanged; OAgin remains `0.5.102` / versionCode `110`. The next CI run must pass the full source test gate, restore the 13 immutable Core artifacts, attest the native hashes, assemble the APK and pass APK/16 KB checks before any new APK can be claimed. Physical-device Quake 4 launch/rendering acceptance remains separate.
