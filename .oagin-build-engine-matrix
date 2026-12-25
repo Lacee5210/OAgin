@@ -1,3 +1,3 @@
 engine=quake4
-reason=quake4-persistent-cache-interrupted-log-recovery
-revision=92
+reason=quake4-baseoq4-write-failure-scoped-lfs-and-low-disk-recovery
+revision=93
