@@ -5,6 +5,7 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UPSTREAM_TAG="v0.15.0"
 UPSTREAM_COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
+OPENAL_VERSION="1.25.2"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-4}"
@@ -177,7 +178,6 @@ python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" \
   --sdl-source "$SDL_SOURCE" \
   --touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
 
-OPENAL_VERSION="1.25.2"
 OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
 mkdir -p "$BUILD_CACHE/downloads" "$BUILD_CACHE/sources"
 OPENAL_ARCHIVE="$BUILD_CACHE/downloads/openal-soft-$OPENAL_VERSION.tar.gz"
@@ -355,7 +355,7 @@ manifest = {
     "nativeTouchControlsAvailable": True, "externalModsEnabled": False, "androidDeviceSmokeTested": False,
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
     "buildCacheMode": "persistent-incremental-worktree",
-    "buildCacheDirectory": "openq4-v0.15.0-android-arm64",
+    "buildCacheDirectory": f"quake4-android-arm64-{commit}",
     "buildNotes": "Built from a pristine pinned openQ4 cache in a persistent detached Android patch worktree with a reusable Meson/Ninja build directory and pinned SDL3/OpenAL dependency cache; only the SDL3 backend and its two source-contract tests are patched. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
@@ -378,6 +378,8 @@ assert doc["androidPatchedSourceFiles"] == [
 ]
 assert all(len(value) == 64 for value in doc["androidPatchedSourceSha256"].values())
 assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64
+assert doc["buildCacheMode"] == "persistent-incremental-worktree"
+assert doc["buildCacheDirectory"] == "quake4-android-arm64-" + sys.argv[2]
 assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
 assert doc["nativeLibrariesExpected"] == doc["nativeLibrariesPackaged"]
 for rel in ["assets/baseoq4/mod.json","assets/baseoq4/pak0.pk4","assets/baseoq4/pak1.pk4","assets/baseoq4/pak2.pk4","assets/openq4-package-manifest.txt","assets/openq4-package-version.txt"]:
