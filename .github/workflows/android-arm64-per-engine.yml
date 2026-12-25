@@ -30,6 +30,8 @@ on:
     branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
     paths:
       - '.oagin-build-engine-matrix'
+      - '.github/workflows/android-arm64-per-engine.yml'
+      - 'tests/test_quake4_integration.py'
       - 'rtcw-runtime/**'
       - 'scripts/build_rtcw_android_arm64.sh'
       - 'scripts/bootstrap_rtcw_android_dependencies.sh'
