@@ -1,3 +1,10 @@
+## 2026-12-25 — Runner cleanup #3: allowlisted scratch was absent
+
+Safe runner maintenance [#3](https://github.com/Lacee5210/OAgin/actions/runs/51809759798) completed successfully. The filesystem grew from 776 MiB free during Quake 4 build #280 to 899 MiB by the maintenance run, but all three allowlisted package scratch paths (`third_party/GZDoom-Android-2026`, `.cache/openjk`, `previous-engine-runtimes`) were absent. The helper removed nothing; measured free space remained 0.88 GiB. The SDK/NDK, Gradle caches, tracked OpenJK source, all native engine build caches and verified `.so` files remained untouched.
+
+Added a read-only storage inventory to the maintenance workflow for `_work`, `_temp`, user caches, Gradle, Android SDK, and OAgin `.cache`/`.tmp`. No broader cleanup is authorized until the inventory identifies safe, regenerable targets. Quake 4 remains blocked by the 3 GiB preflight and has not been re-run.
+
+
 ## 2026-12-25 — Quake 4 #280: source gate passed, native build blocked by runner storage
 
 Run [#280](https://github.com/Lacee5210/OAgin/actions/runs/51808041602) selected only `quake4`. All 607 repository regression tests passed (2 skipped), exact seven LFS test inputs and Quake 4 source restoration passed, runner/JDK/Python setup passed, and the selected host dependencies plus Android NDK r30 setup passed.

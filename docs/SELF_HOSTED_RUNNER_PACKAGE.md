@@ -54,3 +54,7 @@ Quake 4 isolated build #280 passed the complete source/regression gate, host dep
 The runner maintenance workflow now supports an explicit manual dispatch as well as its existing workflow-file-change trigger. It reports the size of exactly the three pre-existing package-only scratch paths — `third_party/GZDoom-Android-2026`, `.cache/openjk`, and `previous-engine-runtimes` — and deletes only those paths when each is untracked, non-symlinked and contained within the OAgin checkout. It does not run `git clean` and does not touch the Quake 4 or other engine Ninja/Meson/CMake caches, SDK/NDK, Gradle dependency/wrapper caches, or verified native libraries.
 
 After the allowlist-only maintenance, the filesystem must be remeasured; the Quake 4 build is not retried until at least 3 GiB free and 30,000 inodes are available.
+
+### Quake 4 low-space incident follow-up
+
+Runner maintenance run [#3](https://github.com/Lacee5210/OAgin/actions/runs/51809759798) succeeded but found all three allowlisted package scratch paths absent; it removed nothing and measured 0.88 GiB free afterward. A read-only disk inventory was added for `_work`, `_temp`, user `.cache`, Gradle and Android SDK directories, plus OAgin `.cache` and `.tmp`. The inventory does not delete or prune any of these paths. Any further cleanup must be selected from that report and must preserve every per-engine native build cache and the SDK/NDK.

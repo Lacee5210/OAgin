@@ -67,6 +67,16 @@ jobs:
             fi
           done
 
+          echo "Read-only runner storage inventory (nothing in these paths is removed by this step):"
+          for path in             "$RUNNER_WORKSPACE"             "$RUNNER_TEMP"             "$HOME/.cache"             "$HOME/.gradle"             "$HOME/Android"             "$root/.cache"             "$root/.tmp"; do
+            if [[ -d "$path" && ! -L "$path" ]]; then
+              echo "Immediate directory sizes: $path"
+              du -x -h -d1 -- "$path" 2>/dev/null | sort -h | tail -n 25 || true
+            else
+              echo "absent: $path"
+            fi
+          done
+
       - name: Remove only validated package scratch directories
         shell: bash
         run: |

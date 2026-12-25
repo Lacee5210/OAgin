@@ -88,6 +88,10 @@ class SelfHostedWorkflowResilienceTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("third_party/GZDoom-Android-2026 .cache/openjk previous-engine-runtimes", workflow)
         self.assertIn("du -sh --", workflow)
+        self.assertIn("Read-only runner storage inventory", workflow)
+        self.assertIn('"$root/.cache"', workflow)
+        self.assertIn('"$root/.tmp"', workflow)
+        self.assertIn('"$RUNNER_TEMP"', workflow)
 
     def test_android_packaging_workflow_reuses_individual_engine_artifacts(self) -> None:
         workflow = (ROOT / ".github/workflows/android-arm64-package-verified.yml").read_text(encoding="utf-8")
