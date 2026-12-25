@@ -42,11 +42,24 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 110", app)
-        self.assertIn("versionName '0.5.102'", app)
+        self.assertIn("versionCode 111", app)
+        self.assertIn("versionName '0.5.103'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
+
+    def test_quake4_archives_only_a_confirmed_stale_display_recovery_journal(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        recovery = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4SettingsRecovery.java")
+        self.assertIn("Quake4SettingsRecovery.archivePreviousFailedDisplayRecovery(user)", host)
+        self.assertIn("QUAKE4_SETTINGS_RECOVERY_ARCHIVED", host)
+        self.assertIn("FATAL: Settings display recovery failed:", recovery)
+        self.assertIn("FATAL: Settings startup recovery failed:", recovery)
+        self.assertIn("renderer startup phase: R_InitOpenGL", recovery)
+        self.assertIn("ui-settings-recovery.failed-", recovery)
+        self.assertIn("StandardCopyOption.ATOMIC_MOVE", recovery)
+        self.assertIn("Files.isSymbolicLink", recovery)
+        self.assertIn("openq4.log", recovery)
 
     def test_quake4_android_surface_keeps_landscape_and_avoids_sdl_fullscreen_transition(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")

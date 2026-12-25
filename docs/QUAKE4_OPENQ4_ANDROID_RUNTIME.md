@@ -739,3 +739,12 @@ No engine source, binary or Core archive changes are required. The package-only 
 The #1161 package workflow successfully validated all thirteen immutable Core build IDs and passed source syntax checks, then failed exactly one of 608 tests (two skipped): the NFS MW private Release isolation test expected the old unconditional `release_selected` expression. The package-only selector now intentionally emits an empty Release matrix to prevent the synthetic `package-only` matrix sentinel from entering any publisher job. The test now checks the guarded expression and explicitly protects the private NFS MW exclusions and the output consumed by the release publisher.
 
 No NFS MW engine logic or native artifact changed. No Quake 4 or unrelated engine rebuild is part of this fix. Quake 4 Core #281 remains the artifact pin for OAgin 0.5.102.
+
+
+## 2026-12-25 — Repeated display recovery: quarantine the failed journal in OAgin 0.5.103
+
+The 0.5.102 device log confirms the final 18:42 launch uses the newly installed Quake 4 Core #281 / `51810279726`, not the earlier #506008 Core. The native libraries load, the actual SDL Surface and measured viewport are 1920×1080 (16:9), GLES 3.0 context creation succeeds, and the renderer reports startup complete. The remaining fatal is emitted afterwards by openQ4's saved display-settings recovery.
+
+Upstream openQ4 documents that a repeated `Settings display recovery failed` or `Settings startup recovery failed` is caused by a retained, unfinished display-change transaction; after an engine update, removing the named `ui-settings-recovery.dat` lets the engine start with its last saved settings. OAgin 0.5.103 now handles that specific condition without discarding the file: before native startup, the Android host checks the tail of the previous profile `baseoq4/logs/openq4.log`, requires the explicit recovery-failure marker to occur after the latest renderer-start marker, and atomically moves the journal to `baseoq4/logs/ui-settings-recovery.failed-<timestamp>.dat`. The backup bytes are preserved. If the log does not prove the preceding failure, no action is taken; symlinks and paths outside the private profile are rejected.
+
+This is an APK-owned recovery correction. It does not rebuild or replace Quake 4 Core #281, alter any engine binary, or touch retail PK4 data, saves or ordinary settings. OAgin is advanced to 0.5.103 / versionCode 111. Device acceptance requires the recovery archive event, successful menu entry and a single-player map load.

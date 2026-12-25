@@ -1476,3 +1476,29 @@ Run [#1161](https://github.com/Lacee5210/OAgin/actions/runs/51818660059) passed 
 The test still required the old unconditional release-matrix expression. The package-only correction now deliberately sets `release_selected=[]` for `package_only=true`, while retaining the private NFS MW exclusion for all ordinary engine selections. The stale exact-string assertion has been updated to the guarded expression. A dedicated regression assertion now verifies the package-only empty release matrix, the private NFS MW exclusion, and the release-matrix output contract.
 
 This is a test expectation update for the intended workflow behavior; it does not change either NFS MW private builder, any engine source or any Core artifact. Quake 4 remains pinned to successful Core build #281 / `51810279726`; OAgin remains 0.5.102 / versionCode 110. Retry the full package workflow before APK assembly. No native engine rebuild is required.
+
+
+## 2026-12-25 — Quake 4 repeated settings-display recovery failure (OAgin 0.5.103)
+
+The supplied device log from HONOR CRT-NX1 confirms that the final 18:42 attempt is using both the updated APK and the new Quake 4 Core:
+
+- OAgin 0.5.102-debug / versionCode 110.
+- Quake 4 Core content root `engine-cores/quake4/51810279726/payload/quake4-runtime/src/main/assets` (Core #281).
+- All three isolated native libraries load successfully.
+- The SDL Surface is accepted at 1920×1080 with a centered 16:9 viewport inside the 2388×1080 display.
+- GLES 3.0 context creation and renderer startup complete.
+- The remaining fatal occurs after renderer startup: `Settings display recovery failed: Actual display policy, dimensions, placement or renderer parameters differ from the request.`
+
+The two earlier attempts in the same log were from OAgin 0.5.101 and used Core 50600816569; the final 18:42 attempt is not using that old Core. The active Core #281 is verified in the final attempt.
+
+Upstream openQ4 documents that this repeated fatal comes from a retained, unfinished display-change transaction. When the same startup recovery fails again, the upstream recovery is to remove `ui-settings-recovery.dat` so the game starts with the last saved settings. The file is valuable evidence and must not be blindly deleted.
+
+### APK-owned safe recovery
+
+Added `Quake4SettingsRecovery` to the Android host. Before native engine startup it checks the previous profile `baseoq4/logs/openq4.log` tail for an explicit `FATAL: Settings display recovery failed:` or `FATAL: Settings startup recovery failed:` occurring after the latest renderer-start marker. Only then does it atomically move `baseoq4/ui-settings-recovery.dat` to `baseoq4/logs/ui-settings-recovery.failed-<timestamp>.dat`. The original bytes remain available. If the log does not prove a preceding recovery failure, the file is left untouched. Symbolic links and paths escaping the private user-data root are rejected.
+
+The correction preserves saved settings, save games, retail PK4 files, the installed Core, and all other engines. It is an APK-owned Java/host change; Quake 4 Core #281 (`51810279726`) is reused unchanged. The app advances to 0.5.103 / versionCode 111.
+
+### Acceptance
+
+The package workflow must pass the full source and Quake 4 runtime regression suites, assemble the ARM64 APK, and pass native inventory/SHA-256 and 16 KB checks. On device, the next log must contain `QUAKE4_SETTINGS_RECOVERY_ARCHIVED`, followed by renderer startup without the repeated display-recovery fatal, Quake 4 menu entry, and a single-player map launch. The timestamped recovery backup must remain in the profile.

@@ -89,6 +89,16 @@ public final class Quake4Activity extends SDLActivity {
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
 
+            // openQ4 keeps a failed display transaction for diagnosis. If the previous
+            // engine log proves that exact recovery failed, quarantine only that journal
+            // so openQ4 can start from its last saved settings on this launch.
+            File recoveryBackup = Quake4SettingsRecovery.archivePreviousFailedDisplayRecovery(user);
+            if (recoveryBackup != null) {
+                Quake4ProcessDiagnostics.warn("QUAKE4_SETTINGS_RECOVERY_ARCHIVED",
+                        "reason=previous_display_recovery_failed backup=" + recoveryBackup.getAbsolutePath()
+                                + " preservedBytes=" + recoveryBackup.length());
+            }
+
             // The openQ4 runtime overlay is in the installed Core, not in fs_basepath.
             // openQ4 resolves this content through its standard fs_cdpath search root.
             // The pinned Android engine resolves its default retail path from Posix_Cwd().
