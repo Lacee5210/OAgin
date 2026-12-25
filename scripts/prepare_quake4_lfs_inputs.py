@@ -110,7 +110,7 @@ def local_media_dir(root: Path) -> Path:
 
 def write_pointer(root: Path, relative: str, pointer: bytes) -> int:
     destination = root.joinpath(*PurePosixPath(relative).parts)
-    resolved_parent = destination.parent.resolve(strict=True)
+    resolved_parent = destination.parent.resolve(strict=False)
     try:
         resolved_parent.relative_to(root)
     except ValueError as exc:
