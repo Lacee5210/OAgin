@@ -127,7 +127,7 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         self.assertIn('section_index != "UND"', native_verifier)
         self.assertIn('missing required dynamic export', native_verifier)
 
-    def test_workflow_preserves_only_the_bfg_build_workspace(self):
+    def test_workflow_preserves_bfg_and_quake4_persistent_build_workspaces(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         selector = workflow.split("name: Checkout build matrix marker", 1)[1].split(
             "\n\n      - name:", 1
@@ -137,7 +137,9 @@ class Doom3BfgBuildRetryTests(unittest.TestCase):
         )[1].split("\n      - name:", 1)[0]
         self.assertIn("clean: false", selector)
         self.assertIn("Keep ignored per-engine CMake/Ninja caches", selector)
-        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' }}", engine)
+        self.assertIn("clean: ${{ matrix.id != 'doom3bfg' && matrix.id != 'rtcw' && matrix.id != 'quake4' }}", engine)
+        self.assertIn("Quake 4 keeps its ignored persistent Meson/Ninja cache", engine)
+        self.assertIn("Restore Quake 4 tracked sources without deleting incremental caches", workflow)
         self.assertIn("fetch-depth: ${{ matrix.id == 'rtcw' && 1 || 0 }}", engine)
 
     def test_isolated_engine_release_does_not_depend_on_actions_artifact_quota(self):
