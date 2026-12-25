@@ -28,6 +28,7 @@ import android.view.WindowManager;
 import android.view.ScaleGestureDetector;
 
 import com.oagin.quake4.Quake4ProcessDiagnostics;
+import com.oagin.quake4.Quake4TouchCoordinates;
 
 import java.util.Locale;
 
