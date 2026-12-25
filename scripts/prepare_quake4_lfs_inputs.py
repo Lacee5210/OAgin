@@ -165,10 +165,12 @@ def prepare(root: Path, commit: str) -> dict[str, int]:
     media_dir = local_media_dir(root)
     git_dir = Path(run_git(root, "rev-parse", "--absolute-git-dir")).resolve(strict=True)
     expected_media_dir = (git_dir / "lfs" / "objects").resolve(strict=False)
-    if media_dir != expected_media_dir:
-        raise ValueError(
-            "Refusing to prune a Git LFS media directory outside this repository's "
-            f"private .git/lfs/objects cache: {media_dir}"
+    may_prune_media = media_dir == expected_media_dir
+    if not may_prune_media:
+        print(
+            "WARN: Git LFS uses an external/shared media directory; "
+            f"leaving it untouched: {media_dir}",
+            file=sys.stderr,
         )
 
     # Verify the exact archive contents used by the shared regression suite.
@@ -196,7 +198,10 @@ def prepare(root: Path, commit: str) -> dict[str, int]:
             restored_paths += 1
             restored_bytes += freed
 
-    removed_objects, removed_object_bytes = prune_unneeded_media(media_dir, entries, keep_paths)
+    if may_prune_media:
+        removed_objects, removed_object_bytes = prune_unneeded_media(media_dir, entries, keep_paths)
+    else:
+        removed_objects, removed_object_bytes = 0, 0
     return {
         "tracked_lfs_files": len(entries),
         "kept_files": len(keep_paths),
