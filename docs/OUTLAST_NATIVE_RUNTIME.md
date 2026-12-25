@@ -945,3 +945,11 @@ until its exact fields and version applicability are established by measured
 package evidence and/or the existing private Ghidra analysis. The current
 C++ source still only accepts the previously tested exact UField::Next plus
 TArray<FName> layout. No APK, distributable Core or playable engine is claimed.
+
+## 2026-12-25 — private Ghidra UEnum reflection probe (#90)
+
+Private Ghidra run [#90](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51667983554) successfully completed the existing Outlast PE32 analysis and its first aggregate-only reflection probe. The cached receipt [#1](https://github.com/Lacee5210/Reverse_enginering/actions/runs/51781029140) reports 28 string-referenced candidate functions, 28 decompilation attempts, 25 successful decompilations and 3 failures. The probe found no literal UEnum or TArray indicator in the selected decompiled code; this does not prove that the serializer implementation is absent, only that the first string/xref selection did not identify it.
+
+The probe's `FunctionManager.getFunctionCount()` value (98,795) differs from the normal exporter iterator total (98,156). That discrepancy is explicitly being measured rather than silently reconciled. The next private probe expands its term census to UE3 reflection serialization fields such as CppType, CppForm, SuperField, Names, ArrayNum, FArchive, ScriptText, Children and SerializeItem. Only aggregate numeric counts are allowed into CI output; all function names, addresses, strings and decompiler text stay private.
+
+The 16-byte Core.upk prefix remains unidentified. The runtime decoder is not relaxed and no real UEnum native tail is accepted on this evidence. The next source change will follow only after the expanded Ghidra result and independently measured package-side prefix counters are reconciled.
