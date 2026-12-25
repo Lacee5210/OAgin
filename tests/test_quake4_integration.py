@@ -73,6 +73,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertNotIn("OaginTouchControlsView", host)
         self.assertNotIn("setCursorVisibleForActiveView", sdl)
         self.assertIn("SDLActivity.onNativeTouch(touchDevId, pointerId, action, x, y, p)", surface)
+        self.assertIn("import com.oagin.quake4.Quake4TouchCoordinates;", surface)
         self.assertIn("getNormalizedWindowCoordinate(x, true)", surface)
         self.assertIn("getNormalizedWindowCoordinate(y, false)", surface)
         self.assertIn("root.getWidth()", surface)
