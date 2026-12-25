@@ -10,6 +10,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 
 import com.oagin.quake4.sdl.SDLActivity;
+import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import java.io.File;
 import java.io.IOException;
@@ -264,6 +265,7 @@ public final class Quake4Activity extends SDLActivity {
     }
 
     @Override protected void onPause() {
+        OaginTouchControlsView.releaseActiveView();
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_PAUSING", "finishing=" + isFinishing());
         super.onPause();
     }

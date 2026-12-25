@@ -58,6 +58,7 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("relativeMouseMode && !cursorVisible", source)
         self.assertIn("setRelativeMouseModeForActiveView(boolean enabled)", source)
         self.assertIn("setCursorVisibleForActiveView(boolean visible)", source)
+        self.assertIn("public static void releaseActiveView()", source)
         self.assertIn("if (!gameplayMode) return;", source)
         self.assertIn("role = ROLE_LOOK;", source)
         self.assertIn(

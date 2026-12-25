@@ -42,8 +42,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 111", app)
-        self.assertIn("versionName '0.5.103'", app)
+        self.assertIn("versionCode 112", app)
+        self.assertIn("versionName '0.5.104'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -60,6 +60,92 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("StandardCopyOption.ATOMIC_MOVE", recovery)
         self.assertIn("Files.isSymbolicLink", recovery)
         self.assertIn("openq4.log", recovery)
+
+    def test_quake4_sdl_activity_attaches_shared_touch_hud_and_routes_menu_input(self):
+        sdl = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLActivity.java")
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        touch = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        patcher = self.read("tools/patch_quake4_sdl_touch_controls.py")
+
+        surface_add = sdl.index("mLayout.addView(mSurface, surfaceLayoutParams);")
+        overlay_add = sdl.index("mLayout.addView(mOaginTouchControls, touchLayoutParams);")
+        self.assertLess(surface_add, overlay_add)
+        self.assertIn("new OaginTouchControlsView.InputSink()", sdl)
+        self.assertIn("SDLActivity.onNativeKeyDown(keyCode)", sdl)
+        self.assertIn("SDLActivity.onNativeKeyUp(keyCode)", sdl)
+        self.assertIn("SDLActivity.onNativeMouse(buttonState, action, x, y, relative)", sdl)
+        self.assertIn("mOaginTouchControls.setGameplayMode(false);", sdl)
+        self.assertIn("mOaginTouchControls.bringToFront();", sdl)
+        self.assertIn("setRelativeMouseModeForActiveView(enabled)", sdl)
+        self.assertIn("setCursorVisibleForActiveView(true)", sdl)
+        self.assertIn("OAGIN_HIDDEN_CURSOR_IDS", sdl)
+        self.assertIn("setCursorVisibleForActiveView(", sdl)
+        self.assertIn("public static void releaseActiveView()", touch)
+        self.assertIn("OaginTouchControlsView.releaseActiveView();", host)
+        self.assertIn("!gameplayMode && config.tapToClickMenus", touch)
+        self.assertIn("clickAt(x, y);", touch)
+
+        patch_call = 'python3 "$ROOT/tools/patch_quake4_sdl_touch_controls.py" --activity "$SDL_JAVA/SDLActivity.java"'
+        copy_call = 'cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"'
+        self.assertIn(patch_call, builder)
+        self.assertLess(builder.index(patch_call), builder.index(copy_call))
+        self.assertIn('PATCH_ID = "quake4-sdl-touch-overlay-v1"', patcher)
+        self.assertIn("partial patch detected", patcher)
+        self.assertIn("OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled)", patcher)
+
+    def test_quake4_sdl_touch_patcher_transforms_clean_source_and_is_idempotent(self):
+        import subprocess
+        import sys
+        import tempfile
+        import textwrap
+
+        patcher = ROOT / "tools/patch_quake4_sdl_touch_controls.py"
+        fixture = textwrap.dedent("""\\
+            package com.oagin.quake4.sdl;
+            import com.oagin.touchcontrols.OaginGameViewport;
+            import android.view.KeyEvent;
+            import java.util.ArrayList;
+            class SDLActivity {
+                protected static SDLSurface mSurface;
+                protected static int mLastCursorID;
+                void create() {
+                    mLayout.addView(mSurface, surfaceLayoutParams);
+                }
+                static MotionListener getMotionListener() { return null; }
+                public static boolean setRelativeMouseEnabled(boolean enabled) {
+                    return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+                }
+                public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {
+                    ++mLastCursorID;
+                    return mLastCursorID;
+                }
+                public static void destroyCustomCursor(int cursorID) {
+                    mCursors.remove(cursorID);
+                }
+                public static boolean setCustomCursor(int cursorID) {
+                    mSurface.setPointerIcon(mCursors.get(cursorID));
+                    return true;
+                }
+                public static boolean setSystemCursor(int cursorID) {
+                    mSurface.setPointerIcon(PointerIcon.getSystemIcon(getContext(), cursor_type));
+                    return true;
+                }
+            }
+        """)
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-patch-") as temporary:
+            activity = Path(temporary) / "SDLActivity.java"
+            activity.write_text(fixture, encoding="utf-8")
+            command = [sys.executable, str(patcher), "--activity", str(activity)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True, check=False)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            patched = activity.read_text(encoding="utf-8")
+            self.assertIn("mOaginTouchControls = new OaginTouchControlsView", patched)
+            self.assertIn("setRelativeMouseModeForActiveView(enabled)", patched)
+            self.assertIn("setCursorVisibleForActiveView(true)", patched)
+            self.assertIn("OAGIN_HIDDEN_CURSOR_IDS", patched)
+            self.assertEqual(1, patched.count("mOaginTouchControls = new OaginTouchControlsView"))
 
     def test_quake4_android_surface_keeps_landscape_and_avoids_sdl_fullscreen_transition(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")

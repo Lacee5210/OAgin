@@ -244,6 +244,12 @@ public class OaginTouchControlsView extends View {
         }
     }
 
+    /** Release all synthetic keys/buttons when the hosting engine is paused. */
+    public static void releaseActiveView() {
+        OaginTouchControlsView view = activeView();
+        if (view != null) view.post(view::releaseAll);
+    }
+
     /** SDL reports relative mode separately from its cursor visibility state. */
     public static void setRelativeMouseModeForActiveView(boolean enabled) {
         OaginTouchControlsView view = activeView();

@@ -1511,3 +1511,23 @@ The 0.5.103 package workflow #1164 fetched and validated all thirteen immutable 
 The application Gradle configuration already correctly declares OAgin 0.5.103 / versionCode 111. The test had been updated to expect versionName 0.5.103, but its versionCode assertion still expected 110. This is a stale test expectation, not an APK, Gradle, Java, native engine or Quake 4 recovery-code failure. The following Android SDK installation and dedicated Quake 4 JUnit step were skipped because the earlier Python gate failed.
 
 Updated the assertion to expect versionCode 111. The next package-only workflow must rerun the complete Python suite, then execute `:quake4-runtime:testDebugUnitTest` before restoring the thirteen existing Core artifacts and assembling/verifying the APK. No native engine source, binary, Core pin or build cache is changed. The package-only engine workflow remains no-native-build.
+
+
+## 2026-12-25 — Quake 4 menu touchscreen input (OAgin 0.5.104)
+
+The user reports that Quake 4 now reaches its main menu but touchscreen input does not activate menu items, preventing entry into gameplay.
+
+The root cause is an incomplete SDL3 Android host integration: Quake 4's checked-in `SDLActivity` creates the native `SDLSurface` and forwards raw Android finger events to SDL's touch JNI, but it does not instantiate or attach the shared OAgin `OaginTouchControlsView`. Therefore the absolute mouse cursor + click route used by the other OAgin SDL hosts is absent from the Quake 4 menu. The shared touch view already has the required menu click and gameplay HUD behavior.
+
+### Correction
+
+- Attach the shared touch view as a full-size transparent overlay above the Quake 4 SurfaceView inside the existing 16:9 viewport.
+- Start in menu mode; route taps as absolute mouse movement followed by primary mouse down/up through SDL3's existing JNI bridge.
+- Route gameplay virtual movement/actions through SDL key events and relative look/FIRE/AIM through native mouse events.
+- Mirror SDL3 relative-mouse state and selected cursor visibility back to the overlay. Transparent custom cursors are detected by their alpha data; visible custom/system cursors select menu mode.
+- Release all synthetic keys/buttons when the Quake 4 Activity pauses.
+- Add an idempotent, fail-closed SDL3 Activity patcher to the Quake 4 builder so a future source import does not drop the APK-host touch integration.
+- Run both Quake 4 runtime JUnit tests and shared touch-controls JUnit tests before restoring Core artifacts.
+
+The app advances to 0.5.104 / versionCode 112. This only changes APK-owned Java/input sources and tests. Do not rebuild Quake 4 Core #281 or any other Engine Core. The package-only workflow reuses all thirteen verified immutable Core artifacts. On-device acceptance remains open until the user can tap through the menu, load a single-player map, use movement/look/FIRE/AIM/JUMP/USE and safely pause/resume.
+

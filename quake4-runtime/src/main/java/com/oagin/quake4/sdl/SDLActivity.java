@@ -1,6 +1,7 @@
 package com.oagin.quake4.sdl;
 
 import com.oagin.touchcontrols.OaginGameViewport;
+import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -35,6 +36,7 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.PointerIcon;
 import android.view.Surface;
 import android.view.View;
@@ -52,6 +54,8 @@ import android.widget.Toast;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Hashtable;
 import java.util.Locale;
 
@@ -216,11 +220,13 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     // Main components
     protected static SDLActivity mSingleton;
     protected static SDLSurface mSurface;
+    protected static OaginTouchControlsView mOaginTouchControls;
     protected static SDLDummyEdit mTextEdit;
     protected static ViewGroup mLayout;
     protected static SDLClipboardHandler mClipboardHandler;
     protected static Hashtable<Integer, PointerIcon> mCursors;
     protected static int mLastCursorID;
+    private static final Set<Integer> OAGIN_HIDDEN_CURSOR_IDS = new HashSet<>();
     protected static SDLGenericMotionListener_API14 mMotionListener;
     protected static HIDDeviceManager mHIDDeviceManager;
 
@@ -469,6 +475,41 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_START);
         surfaceLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         mLayout.addView(mSurface, surfaceLayoutParams);
+
+        // Route Android touchscreen input through OAgin's shared menu/gameplay HUD.
+        // Menu mode starts active so a tap works even before openQ4 requests a cursor.
+        OaginTouchControlsView.Config oaginTouchConfig = new OaginTouchControlsView.Config();
+        oaginTouchConfig.profileId = "quake4";
+        mOaginTouchControls = new OaginTouchControlsView(this, oaginTouchConfig,
+                new OaginTouchControlsView.InputSink() {
+                    @Override public void keyDown(int keyCode) {
+                        Log.i(TAG, "OAGIN_TOUCH_KEY_DOWN keyCode=" + keyCode);
+                        SDLActivity.onNativeKeyDown(keyCode);
+                    }
+
+                    @Override public void keyUp(int keyCode) {
+                        Log.i(TAG, "OAGIN_TOUCH_KEY_UP keyCode=" + keyCode);
+                        SDLActivity.onNativeKeyUp(keyCode);
+                    }
+
+                    @Override public void mouse(int buttonState, int action,
+                                                float x, float y, boolean relative) {
+                        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+                            Log.i(TAG, "OAGIN_TOUCH_MOUSE action=" + action
+                                    + " buttons=" + buttonState + " relative=" + relative
+                                    + " x=" + x + " y=" + y);
+                        }
+                        SDLActivity.onNativeMouse(buttonState, action, x, y, relative);
+                    }
+                });
+        mOaginTouchControls.setGameplayMode(false);
+        RelativeLayout.LayoutParams touchLayoutParams = new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT,
+                RelativeLayout.LayoutParams.MATCH_PARENT);
+        touchLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_START);
+        touchLayoutParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        mLayout.addView(mOaginTouchControls, touchLayoutParams);
+        mOaginTouchControls.bringToFront();
 
         // Get our current screen orientation and pass it down.
         SDLActivity.nativeSetNaturalOrientation(SDLActivity.getNaturalOrientation());
@@ -1260,7 +1301,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             return false;
         }
 
-        return SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+        boolean applied = SDLActivity.getMotionListener().setRelativeMouseEnabled(enabled);
+        if (applied) {
+            OaginTouchControlsView.setRelativeMouseModeForActiveView(enabled);
+        }
+        return applied;
     }
 
     /**
@@ -1836,9 +1881,26 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     /**
      * This method is called by SDL using JNI.
      */
+    private static boolean isOaginHiddenCursor(int[] colors) {
+        if (colors == null || colors.length == 0) {
+            return false;
+        }
+        for (int color : colors) {
+            if ((color >>> 24) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static int createCustomCursor(int[] colors, int width, int height, int hotSpotX, int hotSpotY) {
         Bitmap bitmap = Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888);
         ++mLastCursorID;
+        if (isOaginHiddenCursor(colors)) {
+            OAGIN_HIDDEN_CURSOR_IDS.add(mLastCursorID);
+        } else {
+            OAGIN_HIDDEN_CURSOR_IDS.remove(mLastCursorID);
+        }
 
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
@@ -1859,6 +1921,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
                 mCursors.remove(cursorID);
+                OAGIN_HIDDEN_CURSOR_IDS.remove(cursorID);
             } catch (Exception e) {
             }
         }
@@ -1873,6 +1936,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
                 mSurface.setPointerIcon(mCursors.get(cursorID));
+                OaginTouchControlsView.setCursorVisibleForActiveView(
+                        !OAGIN_HIDDEN_CURSOR_IDS.contains(cursorID));
             } catch (Exception e) {
                 return false;
             }
@@ -1952,6 +2017,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
             try {
                 mSurface.setPointerIcon(PointerIcon.getSystemIcon(getContext(), cursor_type));
+                OaginTouchControlsView.setCursorVisibleForActiveView(true);
             } catch (Exception e) {
                 return false;
             }

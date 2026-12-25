@@ -431,7 +431,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash ./gradlew --no-daemon --max-workers=2 :quake4-runtime:testDebugUnitTest
+          bash ./gradlew --no-daemon --max-workers=2 :quake4-runtime:testDebugUnitTest :oagin-touchcontrols:testDebugUnitTest
 
       - name: Save current ioquake3 OpenArena support-pack provenance
         shell: bash

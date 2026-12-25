@@ -2,6 +2,24 @@
 
 This note documents the OAgin touch-control contract shared by SDL-based engine Activities.
 
+## 2026-12-25 — Quake 4 SDL3 Activity menu and gameplay touch input
+
+The Quake 4 SDL3 host previously created only the native `SDLSurface`. Its Java Activity did not attach the shared `OaginTouchControlsView`, so the Quake 4 menu had no OAgin-provided absolute cursor + click route. SDL's raw Android finger events were forwarded to native SDL, but openQ4's menu still required mouse-style UI input.
+
+The Quake 4 SDL3 Activity now adds the shared touch view as a full-size sibling above the native SurfaceView inside the same centered 16:9 viewport. It maps:
+- menu taps to a final absolute mouse position followed by a primary mouse down/up pair;
+- gameplay look to relative mouse deltas;
+- movement and virtual action buttons to Android key down/up events;
+- FIRE/AIM to mouse-button edges, preserving independent pointer ownership.
+
+The InputSink routes directly through SDL3's existing `onNativeMouse`, `onNativeKeyDown` and `onNativeKeyUp` JNI entry points. The overlay starts in menu mode so the first menu tap works even before openQ4 requests relative capture.
+
+SDL3's Java host now reports successful relative-mouse-mode changes and cursor visibility changes back to the shared touch view. Transparent custom cursors are identified by their pixel alpha and treated as hidden; selected system or visible custom cursors switch the overlay back to menu mode. On Activity pause, OAgin releases every held virtual key and mouse button.
+
+The Quake 4 Android builder reapplies this Java-only patch to the pinned SDL3 import before copying the SDL Activity into the APK module. The patcher is idempotent and fails closed if any reviewed SDL3 source anchor changes. The package workflow runs both `:quake4-runtime:testDebugUnitTest` and `:oagin-touchcontrols:testDebugUnitTest` before restoring Core artifacts.
+
+This is an APK-owned Java/input correction. It does **not** change the openQ4 native source, the Quake 4 Core, or any other engine Core. Quake 4 Core #281 remains the verified immutable artifact. Device acceptance still requires tapping through the main menu, entering a single-player map, and verifying the gameplay joystick, look, FIRE/AIM, JUMP and USE controls on the HONOR CRT-NX1.
+
 ## 2026-12-23 — OpenJK and DOOM 3 BFG menu input follow-up
 
 The shared overlay state model alone did not cover two engines whose native input loops have engine-specific constraints.

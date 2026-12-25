@@ -242,6 +242,8 @@ python3 "$ROOT/tools/patch_quake4_sdl_surface_layout.py" --activity "$SDL_JAVA/S
 # This constrains the Android SurfaceView before SDL reads its drawable size,
 # so Quake 4's FOV/projection and in-window touch coordinates share one aspect.
 python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"
+# Attach OAgin menu/gameplay touch input and mirror SDL3 cursor-state changes.
+python3 "$ROOT/tools/patch_quake4_sdl_touch_controls.py" --activity "$SDL_JAVA/SDLActivity.java"
 # Gate SDL's native resize on the final Android 16:9 SurfaceHolder buffer and
 # measured SurfaceView geometry. Reapply this on every pristine upstream import.
 python3 "$ROOT/tools/patch_quake4_sdl_surface_contract.py" \
