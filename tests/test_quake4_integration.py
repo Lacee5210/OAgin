@@ -361,6 +361,10 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("Quake 4 engine asset SHA-256 mismatch", downloader)
         self.assertIn('"quake4": "quake4"', package_workflow)
         self.assertIn("quake4-runtime", package_workflow)
+        self.assertIn("shutil.copytree(java_root, java_source_backup)", downloader)
+        self.assertIn("finalize_restored_engine_with_apk_host(", downloader)
+        overlay_helper = downloader.split("def finalize_restored_engine_with_apk_host(", 1)[1].split("def download_release(", 1)[0]
+        self.assertLess(overlay_helper.index("finalize_restored_engine("), overlay_helper.index("apply_quake4_java_host_overlay("))
 
     def test_quake4_package_restore_reapplies_checked_out_java_host_after_core_verification(self):
         import importlib.util
