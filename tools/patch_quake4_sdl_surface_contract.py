@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""Patch pinned SDL3 so Quake 4 only publishes an accepted 16:9 Android surface.
+
+openQ4 derives gameplay FOV from the native drawable dimensions. SDL3 must not
+publish transient portrait/ultrawide buffer sizes to the renderer. The patch
+validates Activity orientation, the SurfaceView bounds, Oagin's centered
+viewport and the SurfaceHolder buffer before issuing the native resize.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V1"
+IMPORTS = (
+    "import android.view.ViewParent;",
+    "import java.util.Locale;",
+    "import com.oagin.quake4.Quake4ProcessDiagnostics;",
+    "import com.oagin.touchcontrols.OaginGameViewport;",
+)
+HELPERS = """    private OaginGameViewport findOaginGameViewport() {
+        ViewParent current = getParent();
+        while (current instanceof View) {
+            View ancestor = (View) current;
+            if (ancestor instanceof OaginGameViewport) {
+                return (OaginGameViewport) ancestor;
+            }
+            current = ancestor.getParent();
+        }
+        return null;
+    }
+
+    private static boolean hasOaginGameAspect(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+        double aspect = (double) width / (double) height;
+        return Math.abs(aspect - (16.0 / 9.0)) <= 0.02;
+    }
+
+"""
+
+DIAGNOSTICS = """        int[] surfaceOrigin = new int[2];
+        getLocationOnScreen(surfaceOrigin);
+        OaginGameViewport oaginViewport = findOaginGameViewport();
+        int viewWidth = getWidth();
+        int viewHeight = getHeight();
+        int measuredWidth = getMeasuredWidth();
+        int measuredHeight = getMeasuredHeight();
+        int renderWidth = oaginViewport == null ? 0 : oaginViewport.getViewportWidth();
+        int renderHeight = oaginViewport == null ? 0 : oaginViewport.getViewportHeight();
+        String surfaceGeometry = "buffer=" + width + "x" + height
+                + " view=" + viewWidth + "x" + viewHeight
+                + " measured=" + measuredWidth + "x" + measuredHeight
+                + " surfaceScreenOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
+                + " display=" + nDeviceWidth + "x" + nDeviceHeight
+                + " bufferAspect=" + String.format(Locale.US, "%.6f",
+                        height > 0 ? (double) width / (double) height : 0.0)
+                + " renderViewport=" + renderWidth + "x" + renderHeight
+                + " viewportWindow=" + (oaginViewport == null ? "missing" :
+                        oaginViewport.getWidth() + "x" + oaginViewport.getHeight());
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY", surfaceGeometry);
+"""
+
+MULTIWINDOW_OLD = """        // Don't skip if we might be multi-window or have popup dialogs
+        if (skip) {
+            if (Build.VERSION.SDK_INT >= 24 /* Android 7.0 (N) */) {
+                skip = false;
+            }
+        }
+"""
+MULTIWINDOW_NEW = """        // API availability is not the same as actually running in multi-window mode.
+        // Only relax this orientation guard when Android really resized the Activity.
+        if (skip && Build.VERSION.SDK_INT >= 24 && SDLActivity.mSingleton != null
+                && SDLActivity.mSingleton.isInMultiWindowMode()) {
+            skip = false;
+        }
+"""
+
+SKIP_OLD = """        if (skip) {
+           Log.v("SDL", "Skip .. Surface is not ready.");
+           mIsSurfaceReady = false;
+           return;
+        }
+
+        /* If the surface has been previously destroyed by onNativeSurfaceDestroyed, recreate it here */
+"""
+SKIP_NEW = """        if (skip) {
+           Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ORIENTATION_REJECTED", surfaceGeometry);
+           Log.w("SDL", "Quake 4 surface orientation does not match the Activity; waiting for a corrected surface.");
+           mIsSurfaceReady = false;
+           return;
+        }
+
+        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.
+        // Its FOV is calculated from this drawable, so all three Android bounds must agree.
+        if (oaginViewport == null
+                || !hasOaginGameAspect(width, height)
+                || !hasOaginGameAspect(viewWidth, viewHeight)
+                || !hasOaginGameAspect(measuredWidth, measuredHeight)
+                || !hasOaginGameAspect(renderWidth, renderHeight)
+                || viewWidth != renderWidth
+                || viewHeight != renderHeight
+                || measuredWidth != viewWidth
+                || measuredHeight != viewHeight) {
+            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_REJECTED", surfaceGeometry);
+            Log.e("SDL", "Quake 4 rejected a non-16:9 or mismatched Android render surface: " + surfaceGeometry);
+            mIsSurfaceReady = false;
+            return;
+        }
+
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_ACCEPTED", surfaceGeometry);
+        // Publish dimensions only after orientation and all render bounds agree.
+        mWidth = width;
+        mHeight = height;
+        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());
+        SDLActivity.onNativeResize();
+
+        /* If the surface has been previously destroyed by onNativeSurfaceDestroyed, recreate it here */
+"""
+
+def add_imports(source: str) -> str:
+    package = re.search(r"(?m)^package [^;]+;[ \t]*\r?\n", source)
+    if package is None:
+        raise ValueError("Pinned SDL3 SDLSurface.java has no package declaration.")
+    for statement in IMPORTS:
+        count = source.count(statement)
+        if count > 1:
+            raise ValueError(f"Duplicate SDL3 surface import: {statement}")
+        if count == 0:
+            package = re.search(r"(?m)^package [^;]+;[ \t]*\r?\n", source)
+            assert package is not None
+            source = source[:package.end()] + "\n" + statement + source[package.end():]
+    return source
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        raise ValueError(f"Expected exactly one {label}; found {count}.")
+    return source.replace(old, new, 1)
+
+def validate_patched(source: str) -> None:
+    required = (
+        "private OaginGameViewport findOaginGameViewport()",
+        "private static boolean hasOaginGameAspect(int width, int height)",
+        "SDLActivity.mSingleton.isInMultiWindowMode()",
+        "QUAKE4_SURFACE_ORIENTATION_REJECTED",
+        "QUAKE4_SURFACE_ASPECT_REJECTED",
+        "QUAKE4_SURFACE_ASPECT_ACCEPTED",
+        MARKER,
+    )
+    missing = [item for item in required if item not in source]
+    if missing:
+        raise ValueError(f"Quake 4 SDL surface contract is incomplete: {missing}")
+    for call in ("SDLActivity.nativeSetScreenResolution(", "SDLActivity.onNativeResize();"):
+        if source.count(call) != 1:
+            raise ValueError(f"Expected one native resize handoff: {call}")
+    accepted = source.index("QUAKE4_SURFACE_ASPECT_ACCEPTED")
+    if source.index("SDLActivity.nativeSetScreenResolution(") < accepted:
+        raise ValueError("Native drawable dimensions are published before the 16:9 acceptance check.")
+    if source.index("SDLActivity.onNativeResize();") < accepted:
+        raise ValueError("SDL native resize notification occurs before the 16:9 acceptance check.")
+    if source.index("QUAKE4_SURFACE_ASPECT_REJECTED") > accepted:
+        raise ValueError("Quake 4 surface rejection must be checked before acceptance.")
+
+def patch(source: str) -> str:
+    if MARKER in source:
+        validate_patched(source)
+        return source
+
+    source = add_imports(source)
+    old_helper = "    private String getOaginViewportGeometry() {"
+    resize_comment = "    // Called when the surface is resized"
+    if old_helper in source:
+        start = source.index(old_helper)
+        end = source.find(resize_comment, start)
+        if end < 0:
+            raise ValueError("Cannot locate the end of the earlier viewport helper.")
+        source = source[:start] + HELPERS + source[end:]
+    else:
+        source = replace_once(source, resize_comment, HELPERS + resize_comment,
+                              "SDL3 surfaceChanged insertion point")
+
+    old_dimensions = "        mWidth = width;\n        mHeight = height;\n"
+    if source.count(old_dimensions) != 1:
+        raise ValueError("Expected exactly one early SDL3 SurfaceView dimension assignment.")
+    source = source.replace(old_dimensions, "", 1)
+
+    if source.count("if (mWidth > mHeight)") != 1 or source.count("if (mWidth < mHeight)") != 1:
+        raise ValueError("Pinned SDL3 orientation comparison changed.")
+    source = source.replace("if (mWidth > mHeight)", "if (width > height)", 1)
+    source = source.replace("if (mWidth < mHeight)", "if (width < height)", 1)
+
+    native_resolution = "        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, density, mDisplay.getRefreshRate());\n"
+    native_resize = "        SDLActivity.onNativeResize();\n"
+    old_diagnostics_start = "        int[] surfaceOrigin = new int[2];"
+    if old_diagnostics_start in source:
+        start = source.index(old_diagnostics_start)
+        end = source.find(native_resolution, start)
+        if end < 0:
+            raise ValueError("Existing surface geometry log is missing its native resize boundary.")
+        source = source[:start] + DIAGNOSTICS + source[end:]
+    else:
+        device_log = '        Log.v("SDL", "Device size: " + nDeviceWidth + "x" + nDeviceHeight);\n'
+        source = replace_once(source, device_log, device_log + DIAGNOSTICS,
+                              "SDL3 device-size diagnostic anchor")
+
+    if source.count(native_resolution) != 1 or source.count(native_resize) != 1:
+        raise ValueError("Pinned SDL3 surface native resize calls are missing or duplicated.")
+    source = source.replace(native_resolution, "", 1).replace(native_resize, "", 1)
+
+    if MULTIWINDOW_OLD in source:
+        source = replace_once(source, MULTIWINDOW_OLD, MULTIWINDOW_NEW,
+                              "API-level multi-window fallback")
+    elif MULTIWINDOW_NEW not in source:
+        raise ValueError("Pinned SDL3 multi-window/orientation guard changed.")
+
+    source = replace_once(source, SKIP_OLD, SKIP_NEW,
+                          "final SDL3 surface readiness guard")
+
+    marker = "        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4."
+    source = replace_once(source, marker,
+        "        // " + MARKER + "\n" + marker,
+        "Quake 4 16:9 surface contract marker")
+
+    validate_patched(source)
+    return source
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--surface", required=True, type=Path,
+                        help="Pinned SDL3 3.4.18 Android SDLSurface.java")
+    args = parser.parse_args()
+    path = args.surface
+    if not path.is_file() or path.is_symlink():
+        print(f"ERROR: SDL3 surface source is missing or unsafe: {path}", file=sys.stderr)
+        return 2
+    try:
+        original = path.read_text(encoding="utf-8")
+        updated = patch(original)
+    except (OSError, ValueError) as error:
+        print(f"ERROR: Quake 4 SDL surface patch failed: {error}", file=sys.stderr)
+        return 2
+    if updated != original:
+        temporary = path.with_suffix(path.suffix + ".oagin-tmp")
+        temporary.write_text(updated, encoding="utf-8")
+        temporary.replace(path)
+    print("PASS: Quake 4 SDL3 now publishes only a validated 16:9 Android surface.")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

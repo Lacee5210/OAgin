@@ -242,13 +242,18 @@ python3 "$ROOT/tools/patch_quake4_sdl_surface_layout.py" --activity "$SDL_JAVA/S
 # This constrains the Android SurfaceView before SDL reads its drawable size,
 # so Quake 4's FOV/projection and in-window touch coordinates share one aspect.
 python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"
+# Gate SDL's native resize on the final Android 16:9 SurfaceHolder buffer and
+# measured SurfaceView geometry. Reapply this on every pristine upstream import.
+python3 "$ROOT/tools/patch_quake4_sdl_surface_contract.py" \
+  --surface "$SDL_JAVA/SDLSurface.java"
 
 # SDL3-jar is compiled by CMake before the Quake 4 runtime Gradle module exists.
 # Add the shared viewport sources to that isolated Java-jar compile only; keep
 # SDL_JAVA_SOURCES and the final copied SDL host free of duplicate touch classes.
 python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" \
   --sdl-source "$SDL_SOURCE" \
-  --touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
+  --touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" \
+  --diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
 
 OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
 mkdir -p "$BUILD_CACHE/downloads" "$BUILD_CACHE/sources"
@@ -371,10 +376,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source, openq4_source, patcher_path, viewport_source, viewport_build_patcher, empty_rpath_patcher = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher = sys.argv[2:]
 viewport_digest = hashlib.sha256()
 for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
     data = (pathlib.Path(viewport_source) / name).read_bytes()
@@ -404,6 +409,8 @@ manifest = {
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
     "androidWindowPlacementPatchId": "android-activity-owned-surface-v1",
     "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
+    "androidSurfaceContractPatchId": "oagin-sdl3-validated-16-9-surface-v1",
+    "androidSurfaceContractPatchSha256": hashlib.sha256(pathlib.Path(surface_contract_patcher).read_bytes()).hexdigest(),
     "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
@@ -428,7 +435,7 @@ manifest = {
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
     "buildCacheMode": "persistent-incremental-worktree",
     "buildCacheDirectory": f"quake4-android-arm64-{commit}",
-    "buildNotes": "Built from a pristine pinned openQ4 cache in a persistent detached Android patch worktree with a reusable Meson/Ninja build directory and pinned SDL3/OpenAL dependency cache; only the SDL3 backend and its two source-contract tests are patched. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Quake 4 retail assets are not bundled."
+    "buildNotes": "Built from the pinned openQ4 source with persistent commit-keyed Meson/Ninja and dependency caches. The SDL3 Android host applies the centered 16:9 contain viewport and validates orientation, SurfaceView, measured viewport and SurfaceHolder buffer before publishing native drawable dimensions. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Retail Quake 4 assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
 (assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -440,6 +447,8 @@ doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
 assert doc["sourceCommit"] == sys.argv[2]
 assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v1"
 assert len(doc["androidWindowPlacementPatchSha256"]) == 64
+assert doc["androidSurfaceContractPatchId"] == "oagin-sdl3-validated-16-9-surface-v1"
+assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
