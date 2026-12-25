@@ -373,7 +373,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         # The builder intentionally uses shell line continuations for readability.
         # Normalize them before comparing, while retaining the complete command
         # and argument-order requirement.
-        normalized_builder = " ".join(builder.replace("\\n", " ").split())
+        normalized_builder = " ".join(builder.replace(chr(92) + "\n", " ").split())
         self.assertIn(" ".join(patch_call.split()), normalized_builder)
         self.assertLess(builder.index("patch_sdl_aspect_viewport.py"),
                         builder.index("patch_quake4_sdl_surface_contract.py"))
@@ -592,13 +592,18 @@ class Quake4IntegrationTests(unittest.TestCase):
         handoff = workflow.split("  package-only-handoff:", 1)[1].split("\n  build-engine:", 1)[0]
 
         self.assertIn("package_only: ${{ steps.select.outputs.package_only }}", outputs)
-        self.assertIn('selected = []', selector)
+        self.assertIn('selected = [{"id": "package-only"}]', selector)
         self.assertIn('package_only = "true"', selector)
+        self.assertIn('release_selected = [] if package_only == "true"', workflow)
         self.assertIn('print("package_only=" + package_only)', workflow)
         self.assertIn("needs: select-engines", handoff)
         self.assertIn("outputs.package_only == 'true'", handoff)
         self.assertIn("no native engine builder is selected", handoff)
         self.assertNotIn("build_one_android_arm64.sh", handoff)
+
+        build_job = workflow.split("  build-engine:\\n", 1)[1].split("\\n  publish-engine-release:", 1)[0]
+        self.assertIn("outputs.package_only != 'true'", build_job)
+        self.assertIn("matrix: ${{ fromJSON(needs.select-engines.outputs.matrix) }}", build_job)
 
 
 if __name__ == "__main__":

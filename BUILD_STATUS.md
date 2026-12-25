@@ -1446,3 +1446,24 @@ The regression assertion now expects Quake 4 run `51810279726`. A new regression
 ### Retry boundary
 
 The package marker remains `engine=package`; the Quake 4 artifact pin remains `51810279726`; all other engine run IDs remain unchanged; OAgin remains `0.5.102` / versionCode `110`. The next CI run must pass the full source test gate, restore the 13 immutable Core artifacts, attest the native hashes, assemble the APK and pass APK/16 KB checks before any new APK can be claimed. Physical-device Quake 4 launch/rendering acceptance remains separate.
+
+
+## 2026-12-25 — Quake 4 package-only follow-up: runs #283 and #1159
+
+The second package-only retry exposed two independent regression-gate defects. No native engine compile ran.
+
+### Isolated-engine run #283
+
+Run [#283](https://github.com/Lacee5210/OAgin/actions/runs/51817711474) showed the selector and the explicit `Package-only handoff (no native engine build)` job both succeeding. The Release publisher was skipped, and no `Build <engine>` job was instantiated because the selector emitted `matrix.include=[]`. GitHub still reported the workflow run as failed even though the handoff job passed.
+
+The selector now emits one synthetic `{"id":"package-only"}` matrix entry for this path. The `build-engine` job has an explicit job-level condition on `package_only != true`, so the synthetic entry is skipped before checkout, LFS, toolchain setup or compilation. The Release matrix remains empty behind the publisher's false condition. The handoff job is retained as the successful no-op. This avoids GitHub's zero-entry matrix failure while preserving a strict no-native-build boundary.
+
+### Verified package run #1159
+
+Run [#1159](https://github.com/Lacee5210/OAgin/actions/runs/51817744568) successfully validated all thirteen immutable engine run IDs, then failed exactly one of 608 source tests (2 skips). The failing test was `test_quake4_standalone_sdl3_jar_compiles_shared_viewport_without_duplicate_runtime_sources`. Its command comparison used `builder.replace("\\n", " ")`, which searched for the literal two-character sequence backslash+n. The builder actually contains a shell line continuation (a backslash followed by a real newline), so the normalized command retained the backslash token and the assertion failed.
+
+The regression now normalizes the actual sequence with `builder.replace(chr(92) + "\n", " ")`. It continues to assert the complete command and argument order; it does not weaken the builder contract.
+
+### Retry boundary
+
+The next attempt remains OAgin 0.5.102 / versionCode 110. Quake 4 Core #281 (`51810279726`) and all other engine artifact pins are unchanged. The package-only sentinel cannot run a native builder. A successful source test gate, restoration of the thirteen immutable Core Releases, exact native hash attestation, APK assembly and APK/16 KB verification are still required before claiming a new APK. Device gameplay/rendering acceptance remains separate.

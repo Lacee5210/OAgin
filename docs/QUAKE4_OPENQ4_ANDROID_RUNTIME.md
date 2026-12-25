@@ -723,3 +723,12 @@ Two CI failures followed the #281 Quake 4 Core publication. Neither entered a na
 - Added a regression test for the package-only selector/handoff and updated the per-engine workflow push filters so changes to that workflow/test exercise the no-op path.
 
 The corrected package pipeline remains at app version 0.5.102 / versionCode 110. Quake 4 run #281 and the other twelve immutable engine artifacts are reused unchanged. The next verification must complete the source suite and continue through artifact restoration, native hash attestation, APK assembly and APK verification. No physical-device launch result is inferred from CI.
+
+
+## 2026-12-25 — Package-only retry diagnosis after #283 and #1159
+
+The #283 isolated-engine workflow passed its selector and the dedicated package-only handoff job but GitHub still marked the workflow run failed. The selector had returned an empty `matrix.include` array, so no `Build <engine>` job existed. The selector now returns a single synthetic `package-only` matrix entry, and `build-engine` is guarded at job level by `package_only != true`. The no-op entry therefore does not reach checkout or any native toolchain/build step. The publisher remains disabled on this path and the dedicated handoff confirms that the separate verified-package workflow owns APK assembly.
+
+The #1159 package workflow validated the thirteen pinned engine run IDs, then the clean-source regression suite failed one of 608 tests (2 skipped): `test_quake4_standalone_sdl3_jar_compiles_shared_viewport_without_duplicate_runtime_sources`. The assertion normalized a literal backslash+n rather than the shell line-continuation sequence of backslash plus a real newline. The test now removes the actual line continuation while continuing to compare the complete command and argument order.
+
+No engine source, binary or Core archive changes are required. The package-only retry uses Quake 4 Core #281 / `51810279726`, all other immutable Core pins, and OAgin 0.5.102 / versionCode 110. All thirteen artifact restores and the full APK/native provenance gates must pass. Physical-device testing remains pending after publication.

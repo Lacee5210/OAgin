@@ -134,11 +134,10 @@ jobs:
               selected = [item for item in private_nfsmw if item["id"] == choice]
               package = "false"
           elif choice == "package":
-              # Artifact hand-off commit: no native engine job is selected.
-              # The verified-package workflow consumes the new Release run IDs.
-              # Emit an explicit successful no-op job so an empty build matrix
-              # does not leave this workflow with only skipped jobs.
-              selected = []
+              # Keep the matrix non-empty: GitHub reports the workflow as failed
+              # when a matrix job expands to zero jobs, even if a separate no-op
+              # handoff succeeds. This sentinel is never sent to a compiler.
+              selected = [{"id": "package-only"}]
               package = "false"
               package_only = "true"
           else:
@@ -146,7 +145,7 @@ jobs:
               if len(selected) != 1:
                   raise SystemExit(f"Unsupported engine selection: {choice}")
               package = "false"
-          release_selected = [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]
+          release_selected = [] if package_only == "true" else [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]
           print("matrix=" + json.dumps({"include": selected}, separators=(",", ":")))
           print("release_matrix=" + json.dumps({"include": release_selected}, separators=(",", ":")))
           print("package=" + package)
@@ -170,6 +169,9 @@ jobs:
   build-engine:
     name: Build ${{ matrix.id }} (ARM64)
     needs: select-engines
+    # The package-only sentinel keeps GitHub's matrix non-empty, but must never
+    # reach checkout, LFS materialization, NDK setup or an engine build.
+    if: ${{ needs.select-engines.outputs.package_only != 'true' }}
     strategy:
       fail-fast: false
       max-parallel: 1
