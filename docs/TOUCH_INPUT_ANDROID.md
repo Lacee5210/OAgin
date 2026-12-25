@@ -2,23 +2,17 @@
 
 This note documents the OAgin touch-control contract shared by SDL-based engine Activities.
 
-## 2026-12-25 — Quake 4 SDL3 Activity menu and gameplay touch input
+## 2026-12-25 — Quake 4 SDL3 native touch routing (0.5.105)
 
-The Quake 4 SDL3 host previously created only the native `SDLSurface`. Its Java Activity did not attach the shared `OaginTouchControlsView`, so the Quake 4 menu had no OAgin-provided absolute cursor + click route. SDL's raw Android finger events were forwarded to native SDL, but openQ4's menu still required mouse-style UI input.
+The previous 0.5.104 change attached a transparent `OaginTouchControlsView` above the native `SDLSurface`. This was incorrect for Quake 4. openQ4 already receives Android finger events through SDL3 and routes them to its native menu cursor/click path; the full-screen Java overlay consumed those same events before they could reach `SDLSurface.onTouch()`. The Java layer also inferred gameplay from relative-mouse capture plus cursor visibility, but openQ4 deliberately hides the OS cursor in fullscreen menus. That misclassified the menu as gameplay, so a stationary tap produced no click.
 
-The Quake 4 SDL3 Activity now adds the shared touch view as a full-size sibling above the native SurfaceView inside the same centered 16:9 viewport. It maps:
-- menu taps to a final absolute mouse position followed by a primary mouse down/up pair;
-- gameplay look to relative mouse deltas;
-- movement and virtual action buttons to Android key down/up events;
-- FIRE/AIM to mouse-button edges, preserving independent pointer ownership.
+The Quake 4 SDL3 Activity no longer attaches the generic Java touch overlay or mirrors relative/cursor callbacks into it. Android finger events now pass directly to `SDLSurface.onTouch()`, which calls SDL3's `onNativeTouch` JNI entry point. The pinned openQ4 Android backend then processes `SDL_EVENT_FINGER_DOWN/MOTION/UP`: its native menu router positions the GUI cursor and queues the primary click; its first-party Android gameplay controls handle touch while playing. This avoids synthesizing mouse events from an unrelated Java overlay state.
 
-The InputSink routes directly through SDL3's existing `onNativeMouse`, `onNativeKeyDown` and `onNativeKeyUp` JNI entry points. The overlay starts in menu mode so the first menu tap works even before openQ4 requests relative capture.
+A second issue was present on the HONOR CRT-NX1. The log shows a 2388×1080 SDL Activity window with a centered 1920×1080 SurfaceView at screen origin x=234. SDL3 finger coordinates are normalized against the full native window, but SDLActivity's stock `SDLSurface` divided local touch coordinates by the narrower 1920-pixel SurfaceView width and omitted the 234-pixel origin. The new `Quake4TouchCoordinates` helper adds the SurfaceView origin relative to the root window before normalizing against the root window's width/height. Thus left, center and right taps map to SDL window x≈234, 1194 and 2153 instead of 0, 1194 and 2388. The patch also logs only touch down/up/cancel events as `QUAKE4_SDL_TOUCH_EVENT`, including raw, normalized, viewport-origin and window-size values.
 
-SDL3's Java host now reports successful relative-mouse-mode changes and cursor visibility changes back to the shared touch view. Transparent custom cursors are identified by their pixel alpha and treated as hidden; selected system or visible custom cursors switch the overlay back to menu mode. On Activity pause, OAgin releases every held virtual key and mouse button.
+The idempotent `patch_quake4_sdl_surface_touch_coords.py` reapplies the Java surface correction to every pinned SDL3 import. Six JVM tests verify the 2388×1080 / 1920×1080 geometry, edge/center mapping, clamping and invalid fallbacks. The Python regression suite verifies that the Java overlay is absent, native SDL finger forwarding remains present, the patcher is idempotent, and the Android build invokes the patcher before copying SDL classes.
 
-The Quake 4 Android builder reapplies this Java-only patch to the pinned SDL3 import before copying the SDL Activity into the APK module. The patcher is idempotent and fails closed if any reviewed SDL3 source anchor changes. The package workflow runs both `:quake4-runtime:testDebugUnitTest` and `:oagin-touchcontrols:testDebugUnitTest` before restoring Core artifacts.
-
-This is an APK-owned Java/input correction. It does **not** change the openQ4 native source, the Quake 4 Core, or any other engine Core. Quake 4 Core #281 remains the verified immutable artifact. Device acceptance still requires tapping through the main menu, entering a single-player map, and verifying the gameplay joystick, look, FIRE/AIM, JUMP and USE controls on the HONOR CRT-NX1.
+This is APK-owned Java/coordinate work only. It does **not** modify openQ4 native source or rebuild Quake 4 Core #281, and does not rebuild any other Engine Core. The app advances to 0.5.105 / versionCode 113. Device acceptance requires the new log to contain `QUAKE4_SDL_TOUCH_EVENT` for down/up with native-window normalized values, the main-menu buttons to activate, and a single-player map to load. Gameplay touch controls are supplied by openQ4's native Android implementation rather than the removed Java overlay.
 
 ## 2026-12-23 — OpenJK and DOOM 3 BFG menu input follow-up
 

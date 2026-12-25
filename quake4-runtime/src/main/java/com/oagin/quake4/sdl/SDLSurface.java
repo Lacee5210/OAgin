@@ -303,22 +303,60 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         return SDLActivity.handleKeyEvent(v, keyCode, event, null);
     }
 
-    private float getNormalizedX(float x)
-    {
-        if (mWidth <= 1) {
-            return 0.5f;
-        } else {
-            return (x / (mWidth - 1));
+    // OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1
+    private float getNormalizedWindowCoordinate(float coordinate, boolean horizontal) {
+        View root = getRootView();
+        int[] surfaceOrigin = new int[2];
+        int[] windowOrigin = new int[2];
+        getLocationOnScreen(surfaceOrigin);
+        int windowExtent = 0;
+        int screenOffset = 0;
+        if (root != null) {
+            root.getLocationOnScreen(windowOrigin);
+            windowExtent = horizontal ? root.getWidth() : root.getHeight();
+            screenOffset = horizontal
+                    ? surfaceOrigin[0] - windowOrigin[0]
+                    : surfaceOrigin[1] - windowOrigin[1];
         }
+        if (windowExtent <= 1) {
+            windowExtent = Math.max(1, Math.round(horizontal ? mWidth : mHeight));
+            screenOffset = 0;
+        }
+        return Quake4TouchCoordinates.normalize(coordinate, screenOffset, windowExtent);
     }
 
-    private float getNormalizedY(float y)
-    {
-        if (mHeight <= 1) {
-            return 0.5f;
-        } else {
-            return (y / (mHeight - 1));
+    private float getNormalizedX(float x) {
+        return getNormalizedWindowCoordinate(x, true);
+    }
+
+    private float getNormalizedY(float y) {
+        return getNormalizedWindowCoordinate(y, false);
+    }
+
+    private void logOaginTouchEvent(MotionEvent event, int pointerIndex,
+                                    float normalizedX, float normalizedY) {
+        int[] surfaceOrigin = new int[2];
+        int[] windowOrigin = new int[2];
+        getLocationOnScreen(surfaceOrigin);
+        View root = getRootView();
+        int windowWidth = 0;
+        int windowHeight = 0;
+        if (root != null) {
+            root.getLocationOnScreen(windowOrigin);
+            windowWidth = root.getWidth();
+            windowHeight = root.getHeight();
         }
+        Quake4ProcessDiagnostics.info("QUAKE4_SDL_TOUCH_EVENT",
+                "action=" + event.getActionMasked()
+                        + " pointer=" + event.getPointerId(pointerIndex)
+                        + " source=" + event.getSource()
+                        + " tool=" + event.getToolType(pointerIndex)
+                        + " raw=" + event.getX(pointerIndex) + "," + event.getY(pointerIndex)
+                        + " normalized=" + normalizedX + "," + normalizedY
+                        + " surfaceOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
+                        + " windowOrigin=" + windowOrigin[0] + "," + windowOrigin[1]
+                        + " nativeWindow=" + windowWidth + "x" + windowHeight
+                        + " surface=" + getWidth() + "x" + getHeight());
     }
 
     // Touch events
@@ -372,6 +410,12 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                 pointerId = event.getPointerId(i);
                 x = getNormalizedX(event.getX(i));
                 y = getNormalizedY(event.getY(i));
+                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP
+                        || action == MotionEvent.ACTION_POINTER_DOWN
+                        || action == MotionEvent.ACTION_POINTER_UP
+                        || action == MotionEvent.ACTION_CANCEL) {
+                    logOaginTouchEvent(event, i, x, y);
+                }
                 p = event.getPressure(i);
                 if (p > 1.0f) {
                     // may be larger than 1.0f on some devices

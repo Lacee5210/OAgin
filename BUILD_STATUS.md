@@ -1531,3 +1531,21 @@ The root cause is an incomplete SDL3 Android host integration: Quake 4's checked
 
 The app advances to 0.5.104 / versionCode 112. This only changes APK-owned Java/input sources and tests. Do not rebuild Quake 4 Core #281 or any other Engine Core. The package-only workflow reuses all thirteen verified immutable Core artifacts. On-device acceptance remains open until the user can tap through the menu, load a single-player map, use movement/look/FIRE/AIM/JUMP/USE and safely pause/resume.
 
+
+
+## 2026-12-25 — Quake 4 touchscreen pass-through and full-window coordinates (OAgin 0.5.105)
+
+The supplied `oagin.log` from OAgin 0.5.104 confirms the :quake4 process loads Core #281 (`51810279726`), accepts the GLES SurfaceView and initializes the Quake 4 retained main menu. It records no `OAGIN_TOUCH_MOUSE` event during the reported tapping attempt. The device geometry is decisive: SDL's Activity/window is 2388×1080, but the centered 16:9 SurfaceView is 1920×1080 at screen origin (234,0).
+
+The previous 0.5.104 Java touch overlay was a regression. It covered the SDLSurface and consumed every touch. openQ4 already has native Android finger routing through SDL3: `SDLSurface.onTouch()` calls `SDLActivity.onNativeTouch()`; the pinned engine processes `SDL_EVENT_FINGER_*` through `SDL3_HandleFingerEvent()`, which routes menu cursor/click and native Android gameplay touch controls. The Java overlay's relative-mouse + hidden-cursor inference also incorrectly labelled fullscreen menus as gameplay and suppressed stationary clicks.
+
+### Correction
+
+- Remove `OaginTouchControlsView` completely from the Quake 4 SDLActivity view hierarchy and remove its cursor/relative-mouse callbacks. No Java sibling now intercepts SDL finger input.
+- Keep Android finger events on SDL3's native `onNativeTouch` path.
+- Fix the coordinate transform: add the SurfaceView's screen origin relative to the root Activity window and normalize against the root window's dimensions, not the narrower 1920×1080 SurfaceView.
+- Add `Quake4TouchCoordinates` as a pure Java mapping helper and six JUnit tests for centered viewport left/center/right positions, 1:1 mapping, clamping and invalid values.
+- Emit `QUAKE4_SDL_TOUCH_EVENT` diagnostics for down/up/cancel, including raw coordinates, normalized SDL coordinates, SurfaceView/root origins and dimensions.
+- Add an idempotent `patch_quake4_sdl_surface_touch_coords.py` to the pinned SDL3 Java preparation path.
+
+The app advances to 0.5.105 / versionCode 113. This is APK-owned Java/input work; do not rebuild openQ4 native code, Quake 4 Core #281, or any other Engine Core. The package-only workflow reuses all thirteen verified immutable Core artifacts. Acceptance requires device logs showing `QUAKE4_SDL_TOUCH_EVENT`, working menu selection and a single-player map launch.

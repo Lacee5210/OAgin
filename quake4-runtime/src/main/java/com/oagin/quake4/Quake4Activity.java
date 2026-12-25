@@ -10,13 +10,12 @@ import android.system.ErrnoException;
 import android.system.Os;
 
 import com.oagin.quake4.sdl.SDLActivity;
-import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 
-/** OAgin's isolated SDL3 host; native Quake 4 input also supplies the first-party touch HUD. */
+/** OAgin's isolated SDL3 host; Android finger events are routed by openQ4's native SDL3 input path. */
 public final class Quake4Activity extends SDLActivity {
     @Override protected String[] getLibraries() {
         // Keep the NDK r30 C++ ABI private to the :quake4 process.
@@ -265,7 +264,6 @@ public final class Quake4Activity extends SDLActivity {
     }
 
     @Override protected void onPause() {
-        OaginTouchControlsView.releaseActiveView();
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_PAUSING", "finishing=" + isFinishing());
         super.onPause();
     }
