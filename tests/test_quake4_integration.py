@@ -421,6 +421,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('Removing interrupted Quake 4 install-stage duplicate', builder)
         self.assertIn('At least 3 GiB of free space is required for the Quake 4 source/build workspace', builder)
         self.assertIn('Repairing incomplete Quake 4 source checkout', builder)
+        self.assertIn('"$status_code" == " M" && "$changed_path" == content/baseoq4/*', builder)
+        self.assertIn('restore them from the pin', builder)
         self.assertIn('rm -rf -- "$STAGE"', builder)
         self.assertIn('setup --reconfigure "$BUILD_DIR"', builder)
         self.assertIn('--clean-source "$CACHE" --patched-source "$SOURCE" --build-dir "$BUILD_DIR"', builder)
