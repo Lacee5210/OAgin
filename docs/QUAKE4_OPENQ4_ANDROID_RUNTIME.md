@@ -592,3 +592,28 @@ The earlier Quake 4 job also materialized every Git LFS archive registered in th
 4. **Storage preflight.** After stale Quake 4 scratch/install copies are reclaimed, the builder logs both block and inode availability and refuses to create or repair the worktree below 3 GiB free space or 30,000 free inodes. This avoids repeating a partial source checkout that cannot fit on the runner.
 
 These changes are isolated to the Quake 4 workflow and builder. They do not delete, rebuild or modify any other engine's verified native cache. The new helper and builder behavior have regression-test coverage; their success will be established by the next Quake 4-only workflow run, not assumed from the source changes alone.
+
+
+### Build #274 screenshot diagnosis — Git worktree could not materialize baseoq4 — 2026-12-25
+
+The user-provided screenshot of [run #274](https://github.com/Lacee5210/OAgin/actions/runs/51777840245) shows repeated Git messages of the form:
+
+```
+error: unable to write file content/baseoq4/pak2/gfx/gui/loadscreens/...
+```
+
+These messages are emitted while Git is writing the openQ4 source tree, before a compiler diagnostic is shown. They identify a source-worktree checkout/materialization failure, not a C++ or linker error. The screenshot does not show the final errno text (for example, `No space left on device`), so exhausted filesystem capacity or inode pressure is the leading explanation, not a proven errno. The job-log download was not available from GitHub when inspected.
+
+The earlier Quake 4 job also materialized every Git LFS archive registered in the OAgin repository even though the Quake 4 builder downloads its pinned openQ4, SDL3 and OpenAL sources separately. The shared `unittest discover` regression gate only needs six repository LFS archives: Chocolate Doom, dhewm3, SDL2, OpenAL Soft, Yamagi Quake II and uHexen2. The remaining engine archives are not inputs to this Quake 4 build or its current regression gate.
+
+### Disk-pressure and partial-checkout corrections
+
+1. **Scoped Git LFS materialization.** The Quake 4 job now fetches only the six LFS archives used by the shared regression suite and materializes only those six paths. The helper `scripts/prepare_quake4_lfs_inputs.py` verifies each selected archive against the full SHA-256 LFS OID, restores every other tracked LFS path to its small Git pointer, and prunes the corresponding unused objects only when the LFS media directory is the repository's own `.git/lfs/objects`. If Git LFS is configured to use an external/shared store, the helper reports a warning and leaves that store untouched. Non-Quake-4 engines retain their previous full LFS materialization path.
+
+2. **Partial worktree recovery.** The persistent Android worktree is checked for its pinned commit, registration and allowed three-file SDL3 patch set. Missing tracked files and files under the generated upstream `content/baseoq4/` tree that were partially written by a failed checkout are restored from the pinned commit before the patcher runs; staged, untracked or unexpected modifications elsewhere still fail closed.
+
+3. **Targeted stale-output cleanup.** Only old run-ID-specific Quake 4 scratch directories and a prior interrupted Quake 4 Meson install-stage tree are removed. The commit-keyed Ninja/Meson build directory, SDL3/OpenAL dependency builds and pristine upstream provenance cache are retained. The final verified output copy is made first; Meson's duplicate install-stage copy is then removed before the Android module copy is published. The per-run scratch output is also removed on failure, while the build log and persistent caches remain.
+
+4. **Storage preflight.** After stale Quake 4 scratch/install copies are reclaimed, the builder logs both block and inode availability and refuses to create or repair the worktree below 3 GiB free space or 30,000 free inodes. This avoids repeating a partial source checkout that cannot fit on the runner.
+
+These changes are isolated to the Quake 4 workflow and builder. They do not delete, rebuild or modify any other engine's verified native cache. The new helper and builder behavior have regression-test coverage; their success will be established by the next Quake 4-only workflow run, not assumed from the source changes alone.
