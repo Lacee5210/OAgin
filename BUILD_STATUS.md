@@ -1,3 +1,11 @@
+## 2026-12-25 — Quake 4 #277: Git metadata path newline in LFS preparation
+
+- The LFS heredoc correction from #276 worked: run [#277](https://github.com/Lacee5210/OAgin/actions/runs/51798875482) passed the engine-selection job and entered the Quake 4-only build job.
+- The build then failed in `scripts/prepare_quake4_lfs_inputs.py` before tracked-source restoration, regression tests, NDK setup or native compilation. Exact error: `[Errno 2] No such file or directory: '<workspace>/.git\\n'`.
+- Root cause: `git rev-parse --absolute-git-dir` writes a newline-terminated path. The helper passed the untrimmed stdout directly to `Path(...).resolve()`, so it looked for a metadata directory whose name ended with a newline. This is separate from the #276 shell heredoc issue; neither run reached the compiler.
+- Added `repository_git_dir()`, which strips CLI line terminators, requires a non-empty absolute path, resolves it strictly, and checks that the result is a directory. The LFS pruning decision now uses this validated helper. The Git LFS listing and media-path parsing are unchanged.
+- Added a unit regression reproducing newline-terminated Git output and the empty-output case. The retry remains Quake 4-only, preserving all other engine artifacts and build caches.
+
 ## 2026-12-25 — Quake 4 #276: LFS preparation shell syntax failure
 
 - Isolated engine run [#276](https://github.com/Lacee5210/OAgin/actions/runs/51794841375), run ID `51794841375`, selected only `quake4`. The selection job passed; the Quake 4 job stopped in **Materialize and verify exact Git LFS inputs for this commit**.

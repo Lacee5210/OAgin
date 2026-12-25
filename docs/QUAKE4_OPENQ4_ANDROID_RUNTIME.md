@@ -628,3 +628,18 @@ No Quake 4 source restore, regression suite, NDK setup or native compilation ran
 The workflow now dedents only the embedded Python body and its closing `PY` marker so the YAML-normalized shell script receives a column-zero terminator. A new `tests/test_quake4_integration.py` regression extracts this exact workflow block, checks it with `bash -n`, and runs Python's `ast.parse` against the embedded script. This makes the failure detectable before a self-hosted build is attempted again.
 
 The retry remains an isolated Quake 4 ARM64 build using the pinned openQ4 source and its existing per-engine cache. No other engine builder is selected; previously verified Core artifacts remain untouched. A successful CI run is still required before claiming a new Quake 4 Core artifact.
+
+
+## 2026-12-25 — Isolated build #277: Git metadata path normalization
+
+Run [#277](https://github.com/Lacee5210/OAgin/actions/runs/51798875482) proved the #276 shell correction: GitHub's Bash runner correctly recognized the embedded Python heredoc terminator and executed the Quake 4 branch of the LFS preparation step. The helper then stopped with:
+
+```text
+ERROR: Quake 4 LFS preparation failed: [Errno 2] No such file or directory: '<workspace>/.git\\n'
+```
+
+The defect was an untrimmed subprocess result. `git rev-parse --absolute-git-dir` emits a newline-terminated absolute path; constructing `Path` from the full stdout preserved that newline and attempted to resolve a different, non-existent directory. The helper now routes this value through `repository_git_dir()`, strips the command terminator, requires an absolute non-empty path, resolves it with `strict=True`, and confirms it is a directory before pruning is considered. A focused regression test covers the exact newline case and an empty response.
+
+The #277 failure occurred before the Quake 4 source restore, regression suite, NDK installation and native compilation. It is not a renderer, compiler, linker or openQ4 runtime failure. No Core archive was generated. Do not treat this correction as a Quake 4 build success.
+
+The renderer investigation remains a separate workstream: OAgin's earlier 2.21:1 game drawable caused the FOV calculation to widen gameplay beyond the intended 16:9 presentation; the existing contain viewport and explicit native SurfaceView bounds are intended to correct that layout, but require a physical-device retest with recorded actual EGL Surface dimensions. The full runtime asset size is chiefly due to the openQ4 content packs; their roles and package integrity requirements are being reviewed before any optional pack is excluded.

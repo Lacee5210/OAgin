@@ -96,6 +96,20 @@ def pointer_blob(root: Path, commit: str, entry: LfsEntry) -> bytes:
     return data
 
 
+def repository_git_dir(root: Path) -> Path:
+    """Resolve Git's absolute metadata directory without retaining CLI whitespace."""
+    raw = run_git(root, "rev-parse", "--absolute-git-dir").strip()
+    if not raw:
+        raise ValueError("git rev-parse --absolute-git-dir returned an empty path")
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        raise ValueError(f"Git metadata directory is not absolute: {raw!r}")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_dir():
+        raise ValueError(f"Git metadata path is not a directory: {resolved}")
+    return resolved
+
+
 def local_media_dir(root: Path) -> Path:
     output = run_git(root, "lfs", "env")
     for line in output.splitlines():
@@ -177,7 +191,7 @@ def prepare(root: Path, commit: str) -> dict[str, int]:
         raise ValueError(f"Required regression LFS inputs are not tracked at this commit: {missing_entries}")
     keep_paths = set(REQUIRED_TEST_INPUTS) | (set(OPTIONAL_KEEP_INPUTS) & set(entries))
     media_dir = local_media_dir(root)
-    git_dir = Path(run_git(root, "rev-parse", "--absolute-git-dir")).resolve(strict=True)
+    git_dir = repository_git_dir(root)
     expected_media_dir = (git_dir / "lfs" / "objects").resolve(strict=False)
     may_prune_media = media_dir == expected_media_dir
     if not may_prune_media:

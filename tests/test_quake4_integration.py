@@ -503,6 +503,33 @@ class Quake4IntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             module.parse_lfs_listing(f"{oid} * ../outside.zip\n")
 
+    def test_quake4_lfs_git_directory_strips_git_cli_newline(self):
+        import importlib.util
+        import tempfile
+        from unittest import mock
+
+        helper_path = ROOT / "scripts/prepare_quake4_lfs_inputs.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_lfs_gitdir", helper_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        import sys
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-lfs-gitdir-") as temp:
+            root = Path(temp)
+            git_dir = root / ".git"
+            git_dir.mkdir()
+            # Git CLI output is newline-terminated; Path("\\n") is a real,
+            # different filesystem path, so the exact output must be stripped.
+            with mock.patch.object(module, "run_git", return_value=f"{git_dir}\\n"):
+                self.assertEqual(module.repository_git_dir(root), git_dir.resolve())
+
+        with mock.patch.object(module, "run_git", return_value="\\n"):
+            with self.assertRaisesRegex(ValueError, "empty path"):
+                module.repository_git_dir(Path(tempfile.gettempdir()))
+
     def test_quake4_lfs_pruner_never_follows_sharded_cache_symlinks(self):
         import importlib.util
         import tempfile
