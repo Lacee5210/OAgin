@@ -732,3 +732,10 @@ The #283 isolated-engine workflow passed its selector and the dedicated package-
 The #1159 package workflow validated the thirteen pinned engine run IDs, then the clean-source regression suite failed one of 608 tests (2 skipped): `test_quake4_standalone_sdl3_jar_compiles_shared_viewport_without_duplicate_runtime_sources`. The assertion normalized a literal backslash+n rather than the shell line-continuation sequence of backslash plus a real newline. The test now removes the actual line continuation while continuing to compare the complete command and argument order.
 
 No engine source, binary or Core archive changes are required. The package-only retry uses Quake 4 Core #281 / `51810279726`, all other immutable Core pins, and OAgin 0.5.102 / versionCode 110. All thirteen artifact restores and the full APK/native provenance gates must pass. Physical-device testing remains pending after publication.
+
+
+## 2026-12-25 — Package regression follow-up after #1161
+
+The #1161 package workflow successfully validated all thirteen immutable Core build IDs and passed source syntax checks, then failed exactly one of 608 tests (two skipped): the NFS MW private Release isolation test expected the old unconditional `release_selected` expression. The package-only selector now intentionally emits an empty Release matrix to prevent the synthetic `package-only` matrix sentinel from entering any publisher job. The test now checks the guarded expression and explicitly protects the private NFS MW exclusions and the output consumed by the release publisher.
+
+No NFS MW engine logic or native artifact changed. No Quake 4 or unrelated engine rebuild is part of this fix. Quake 4 Core #281 remains the artifact pin for OAgin 0.5.102.

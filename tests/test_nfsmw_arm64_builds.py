@@ -30,7 +30,7 @@ class NfsmwBuildContractTests(unittest.TestCase):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn("matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
         self.assertIn("no public Release upload", workflow)
-        self.assertIn('release_selected = [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]', workflow)
+        self.assertIn('release_selected = [] if package_only == "true" else [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]', workflow)
         self.assertIn("needs.select-engines.outputs.release_matrix", workflow)
         self.assertIn("if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
         self.assertIn("oagin-private-game-data", self.read("scripts/build_nfsmw_xbox_android_arm64.sh"))
@@ -102,6 +102,21 @@ class NfsmwBuildContractTests(unittest.TestCase):
         dispatcher = self.read("scripts/build_one_android_arm64.sh")
         self.assertIn('nfsmw-xbox)\n    bash "$ROOT/scripts/build_nfsmw_xbox_android_arm64.sh"', dispatcher)
         self.assertIn('nfsmw-pc)\n    bash "$ROOT/scripts/build_nfsmw_pc_android_arm64.sh"', dispatcher)
+
+
+    def test_package_only_release_matrix_is_empty_without_exposing_private_nfsmw_jobs(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        selector = workflow.split("          package_only = \"false\"", 1)[1].split(
+            "          print(\"matrix=\"", 1
+        )[0]
+        self.assertIn('selected = [{"id": "package-only"}]', selector)
+        self.assertIn('package_only = "true"', selector)
+        self.assertIn(
+            'release_selected = [] if package_only == "true" else [item for item in selected if item["id"] not in ("nfsmw-xbox", "nfsmw-pc")]',
+            workflow,
+        )
+        self.assertIn("needs.select-engines.outputs.release_matrix", workflow)
+        self.assertIn("if: matrix.id != 'nfsmw-xbox' && matrix.id != 'nfsmw-pc'", workflow)
 
 if __name__ == "__main__":
     unittest.main()

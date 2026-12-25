@@ -1467,3 +1467,12 @@ The regression now normalizes the actual sequence with `builder.replace(chr(92) 
 ### Retry boundary
 
 The next attempt remains OAgin 0.5.102 / versionCode 110. Quake 4 Core #281 (`51810279726`) and all other engine artifact pins are unchanged. The package-only sentinel cannot run a native builder. A successful source test gate, restoration of the thirteen immutable Core Releases, exact native hash attestation, APK assembly and APK/16 KB verification are still required before claiming a new APK. Device gameplay/rendering acceptance remains separate.
+
+
+## 2026-12-25 — Package regression #1161: stale private NFS MW assertion
+
+Run [#1161](https://github.com/Lacee5210/OAgin/actions/runs/51818660059) passed source syntax checks and the package artifact selector (all thirteen immutable Core run IDs validated), then failed one of 608 regression tests (two skipped). The only failing test was `test_private_game_data_never_enters_public_release_jobs` in `tests/test_nfsmw_arm64_builds.py`.
+
+The test still required the old unconditional release-matrix expression. The package-only correction now deliberately sets `release_selected=[]` for `package_only=true`, while retaining the private NFS MW exclusion for all ordinary engine selections. The stale exact-string assertion has been updated to the guarded expression. A dedicated regression assertion now verifies the package-only empty release matrix, the private NFS MW exclusion, and the release-matrix output contract.
+
+This is a test expectation update for the intended workflow behavior; it does not change either NFS MW private builder, any engine source or any Core artifact. Quake 4 remains pinned to successful Core build #281 / `51810279726`; OAgin remains 0.5.102 / versionCode 110. Retry the full package workflow before APK assembly. No native engine rebuild is required.
