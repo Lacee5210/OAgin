@@ -1,5 +1,6 @@
 #include "sote/game_data_inspector.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
@@ -8,6 +9,7 @@
 #include <limits>
 #include <string>
 #include <system_error>
+#include <utility>
 
 namespace sote {
 namespace {

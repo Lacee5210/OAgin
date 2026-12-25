@@ -69,7 +69,7 @@ bool parse_json_string(std::string_view input, std::size_t& position,
             error = "A JSON string contains an unescaped control character.";
             return false;
         }
-        if (current != static_cast<unsigned char>('\')) {
+        if (current != 0x5Cu) {
             output.push_back(static_cast<char>(current));
             continue;
         }

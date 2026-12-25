@@ -18,11 +18,11 @@ def run(command: list[str]) -> str:
 def verify_elf(readelf: str, library: Path) -> None:
     report = run([readelf, "-h", "-l", str(library)])
     required = (
-        "Class:                             ELF64",
-        "Data:                              2's complement, little endian",
-        "Machine:                           AArch64",
+        r"^\\s*Class:\\s+ELF64$",
+        r"^\\s*Data:\\s+2's complement, little endian$",
+        r"^\\s*Machine:\\s+AArch64$",
     )
-    if any(fragment not in report for fragment in required):
+    if any(re.search(pattern, report, re.MULTILINE) is None for pattern in required):
         raise RuntimeError("The SOTE plugin is not ELF64 little-endian AArch64.")
 
     load_alignments: list[int] = []

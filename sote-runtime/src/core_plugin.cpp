@@ -18,7 +18,7 @@ void log_message(const OAginCoreHostServicesV1* host, int32_t priority,
     if (host != nullptr && host->log != nullptr) {
         host->log(host->user_data, priority, "ShadowsPC", message);
     } else {
-        __android_log_print(priority, "ShadowsPC", "%s", message);
+        __android_log_print(static_cast<android_LogPriority>(priority), "ShadowsPC", "%s", message);
     }
 }
 
@@ -34,7 +34,7 @@ int32_t create_instance(const OAginCoreHostServicesV1* host,
 
     if (host == nullptr ||
         host->abi_version != OAGIN_CORE_HOST_ABI_V1 ||
-        host->struct_size < sizeof(OAginCoreHostServicesV1) ||
+        host->struct_size < static_cast<std::uint32_t>(sizeof(OAginCoreHostServicesV1)) ||
         launch_request_json == nullptr) {
         g_last_error = "The OAgin Core Host ABI v1 request is incomplete or incompatible.";
         log_message(host, ANDROID_LOG_ERROR, g_last_error.c_str());
