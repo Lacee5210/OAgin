@@ -57,6 +57,7 @@ jobs:
       matrix: ${{ steps.select.outputs.matrix }}
       package: ${{ steps.select.outputs.package }}
       release_matrix: ${{ steps.select.outputs.release_matrix }}
+      package_only: ${{ steps.select.outputs.package_only }}
     steps:
       - name: Checkout build matrix marker
         uses: actions/checkout@v4
@@ -115,6 +116,7 @@ jobs:
               import re
               match = re.search(r"\[engine:([a-z0-9-]+)\]", message)
               choice = match.group(1) if match else "all-pending"
+          package_only = "false"
           if choice == "all-pending":
               selected = engines
               package = "true"
@@ -132,8 +134,11 @@ jobs:
           elif choice == "package":
               # Artifact hand-off commit: no native engine job is selected.
               # The verified-package workflow consumes the new Release run IDs.
+              # Emit an explicit successful no-op job so an empty build matrix
+              # does not leave this workflow with only skipped jobs.
               selected = []
               package = "false"
+              package_only = "true"
           else:
               selected = [item for item in engines if item["id"] == choice]
               if len(selected) != 1:
@@ -143,7 +148,22 @@ jobs:
           print("matrix=" + json.dumps({"include": selected}, separators=(",", ":")))
           print("release_matrix=" + json.dumps({"include": release_selected}, separators=(",", ":")))
           print("package=" + package)
+          print("package_only=" + package_only)
           PY
+
+  package-only-handoff:
+    name: Package-only handoff (no native engine build)
+    needs: select-engines
+    if: ${{ needs.select-engines.outputs.package_only == 'true' }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 3
+    steps:
+      - name: Confirm verified-package workflow owns APK assembly
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Package-only marker confirmed: no native engine builder is selected."
+          echo "The android-arm64-package-verified workflow restores the existing immutable Core Releases."
 
   build-engine:
     name: Build ${{ matrix.id }} (ARM64)
