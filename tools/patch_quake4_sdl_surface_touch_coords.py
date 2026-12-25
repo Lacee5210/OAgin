@@ -14,25 +14,25 @@ IMPORTS = (
     "import com.oagin.quake4.Quake4ProcessDiagnostics;",
 )
 
-OLD_METHODS = """    private float getNormalizedX(float x)
-    {
-        if (mWidth <= 1) {
-            return 0.5f;
-        } else {
-            return (x / (mWidth - 1));
-        }
-    }
+OLD_METHODS_RE = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)private float getNormalizedX\(float x\)\r?\n"
+    r"(?P=indent)\{\r?\n"
+    r"(?P=indent)    if \(mWidth <= 1\) \{\r?\n"
+    r"(?P=indent)        return 0\.5f;\r?\n"
+    r"(?P=indent)    \} else \{\r?\n"
+    r"(?P=indent)        return \(x / \(mWidth - 1\)\);\r?\n"
+    r"(?P=indent)    \}\r?\n"
+    r"(?P=indent)\}\r?\n\r?\n"
+    r"(?P=indent)private float getNormalizedY\(float y\)\r?\n"
+    r"(?P=indent)\{\r?\n"
+    r"(?P=indent)    if \(mHeight <= 1\) \{\r?\n"
+    r"(?P=indent)        return 0\.5f;\r?\n"
+    r"(?P=indent)    \} else \{\r?\n"
+    r"(?P=indent)        return \(y / \(mHeight - 1\)\);\r?\n"
+    r"(?P=indent)    \}\r?\n"
+    r"(?P=indent)\}"
+)
 
-    private float getNormalizedY(float y)
-    {
-        if (mHeight <= 1) {
-            return 0.5f;
-        } else {
-            return (y / (mHeight - 1));
-        }
-    }
-
-"""
 
 NEW_METHODS = """    // OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1
     private float getNormalizedWindowCoordinate(float coordinate, boolean horizontal) {
@@ -92,9 +92,11 @@ NEW_METHODS = """    // OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1
 
 """
 
-OLD_TOUCH_PAIR = """                x = getNormalizedX(event.getX(i));
-                y = getNormalizedY(event.getY(i));
-"""
+OLD_TOUCH_PAIR_RE = re.compile(
+    r"(?m)^(?P<indent>[ \t]*)x = getNormalizedX\(event\.getX\(i\)\);\r?\n"
+    r"(?P=indent)y = getNormalizedY\(event\.getY\(i\)\);[ \t]*$"
+)
+
 
 TOUCH_LOG_INSERTION = """                x = getNormalizedX(event.getX(i));
                 y = getNormalizedY(event.getY(i));
@@ -126,6 +128,32 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
         raise ValueError(f"Expected exactly one {label}; found {count}.")
     return source.replace(old, new, 1)
 
+def replace_methods(source: str) -> str:
+    updated, count = OLD_METHODS_RE.subn(lambda match: NEW_METHODS, source, count=1)
+    if count != 1:
+        raise ValueError(f"Expected exactly one SDL3 normalized finger coordinate block; found {count}.")
+    return updated
+
+
+def replace_touch_dispatch(source: str) -> str:
+    def replacement(match: re.Match[str]) -> str:
+        indent = match.group("indent")
+        return (
+            f"{indent}x = getNormalizedX(event.getX(i));\n"
+            f"{indent}y = getNormalizedY(event.getY(i));\n"
+            f"{indent}if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP\n"
+            f"{indent}        || action == MotionEvent.ACTION_POINTER_DOWN\n"
+            f"{indent}        || action == MotionEvent.ACTION_POINTER_UP\n"
+            f"{indent}        || action == MotionEvent.ACTION_CANCEL) {{\n"
+            f"{indent}    logOaginTouchEvent(event, i, x, y);\n"
+            f"{indent}}}"
+        )
+    updated, count = OLD_TOUCH_PAIR_RE.subn(replacement, source, count=1)
+    if count != 1:
+        raise ValueError(f"Expected exactly one SDL3 native finger dispatch block; found {count}.")
+    return updated
+
+
 def validate(source: str) -> None:
     required = (
         PATCH_MARKER,
@@ -149,10 +177,8 @@ def patch(source: str) -> str:
         return source
 
     source = add_imports(source)
-    source = replace_once(source, OLD_METHODS, NEW_METHODS,
-                          "SDL3 normalized finger coordinate methods")
-    source = replace_once(source, OLD_TOUCH_PAIR, TOUCH_LOG_INSERTION,
-                          "SDL3 native finger dispatch diagnostic")
+    source = replace_methods(source)
+    source = replace_touch_dispatch(source)
     validate(source)
     return source
 
