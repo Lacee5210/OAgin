@@ -430,6 +430,44 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('"androidPatchedSourceFiles"', builder)
         self.assertIn('"buildCacheMode": "persistent-incremental-worktree"', builder)
 
+    def test_quake4_runner_materializes_only_the_shared_regression_lfs_inputs(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        helper = self.read("scripts/prepare_quake4_lfs_inputs.py")
+        required = (
+            "third_party/sources/chocolate-doom-master.zip",
+            "third_party/sources/dhewm3-master.zip",
+            "third_party/sources/SDL2-2.32.10.tar.gz",
+            "third_party/sources/openal-soft-1.25.2.tar.gz",
+            "third_party/sources/quake2-8.70.zip",
+            "third_party/sources/uhexen2-master.zip",
+        )
+        for path in required:
+            self.assertIn(path, workflow)
+            self.assertIn(path, helper)
+        self.assertIn('git lfs fetch origin "$fetch_ref" --include="$Q4_LFS_INCLUDE" --exclude=""', workflow)
+        self.assertIn('git lfs checkout "${Q4_LFS_REQUIRED[@]}"', workflow)
+        self.assertIn("scripts/prepare_quake4_lfs_inputs.py --root", workflow)
+        self.assertIn('["git", "-C", str(root), "lfs", "ls-files", "--long"]', helper)
+        self.assertIn('"LocalMediaDir="', helper)
+        self.assertIn('refusing to prune a Git LFS media directory outside this repository', helper)
+        self.assertIn("git lfs fsck --objects", workflow)
+
+    def test_quake4_lfs_pruner_parses_full_object_ids_and_rejects_unsafe_paths(self):
+        import importlib.util
+        helper_path = ROOT / "scripts/prepare_quake4_lfs_inputs.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_lfs_inputs", helper_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        oid = "a" * 64
+        entries = module.parse_lfs_listing(f"{oid} * third_party/sources/example.zip\\n")
+        self.assertEqual(entries["third_party/sources/example.zip"].oid, oid)
+        self.assertEqual(entries["third_party/sources/example.zip"].state, "*")
+        with self.assertRaises(ValueError):
+            module.parse_lfs_listing(f"{oid} * ../outside.zip\\n")
+
     def test_quake4_native_build_preserves_diagnostics_after_a_failed_build(self):
         workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         self.assertIn("Preserve Quake 4 build diagnostics", workflow)
