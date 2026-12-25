@@ -15,3 +15,11 @@
 - All other verified Engine Core artifacts reused unchanged.
 - Package-only ARM64 APK build; no native engine compilation selected.
 - Device acceptance still requires menu tap, single-player map entry and native Android gameplay touch controls on the HONOR CRT-NX1.
+
+
+## CI follow-up
+
+- Fixed the SDL 3.4.18 Java patcher's upstream method anchor after the #1171 clean-source test exposed a whitespace mismatch.
+- Strengthened the regression test for exact helper import/method/native JNI call counts.
+- No native engine source or Engine Core artifacts changed; all thirteen verified ARM64 artifacts are reused.
+- Final APK validity remains pending the fresh package workflow.

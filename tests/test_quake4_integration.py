@@ -137,6 +137,9 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("OAGIN_QUAKE4_NATIVE_TOUCH_COORDINATES_V1", patched)
             self.assertIn("Quake4TouchCoordinates.normalize(coordinate, screenOffset, windowExtent)", patched)
             self.assertIn("QUAKE4_SDL_TOUCH_EVENT", patched)
+            self.assertEqual(1, patched.count("import com.oagin.quake4.Quake4TouchCoordinates;"))
+            self.assertEqual(1, patched.count("private float getNormalizedWindowCoordinate("))
+            self.assertEqual(1, patched.count("SDLActivity.onNativeTouch("))
             self.assertEqual(1, patched.count("logOaginTouchEvent(event, i, x, y)"))
 
     def test_quake4_android_surface_keeps_landscape_and_avoids_sdl_fullscreen_transition(self):

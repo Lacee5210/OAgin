@@ -162,3 +162,8 @@ python3 -m unittest discover -s tests -v
 The SDL patcher tests cover idempotence, fail-closed behavior, separate relative/cursor signals, transparent-cursor detection and the cursor-only import path.
 
 The shared HUD and most SDL host changes are Java-side. The 2026-12-23 OpenJK correction additionally changes the OpenJK native SDL input source and requires an **OpenJK-only ARM64 Core rebuild** before packaging. The DOOM 3 BFG correction changes only its Java input host; its existing immutable Core is reused. No other engine Core is selected for recompilation. After the OpenJK Core is verified and published, the base APK must be rebuilt against the existing verified Core inventory and checked for APK contents and 16 KB alignment. A physical-device retest is still required to confirm menu cursor placement, menu activation and gameplay HUD visibility.
+
+
+## Quake 4 touch patcher CI correction — 2026-12-25
+
+The first package regression attempt (#1171) found that the patcher's exact whitespace literal did not match the pinned SDL 3.4.18 upstream Java source. It expected one additional space before the two method-opening braces. The patcher now matches the complete coordinate methods and native finger-dispatch point with anchored regular expressions while retaining exact-one-match checks and idempotent behavior. The test fixture uses the actual upstream four-space indentation and also verifies unique helper import, coordinate helper, native JNI forwarding and diagnostic hook. No Engine Core is rebuilt or modified by this correction.

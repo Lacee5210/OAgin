@@ -1549,3 +1549,10 @@ The previous 0.5.104 Java touch overlay was a regression. It covered the SDLSurf
 - Add an idempotent `patch_quake4_sdl_surface_touch_coords.py` to the pinned SDL3 Java preparation path.
 
 The app advances to 0.5.105 / versionCode 113. This is APK-owned Java/input work; do not rebuild openQ4 native code, Quake 4 Core #281, or any other Engine Core. The package-only workflow reuses all thirteen verified immutable Core artifacts. Acceptance requires device logs showing `QUAKE4_SDL_TOUCH_EVENT`, working menu selection and a single-player map launch.
+
+
+## 2026-12-25 — Correct Quake 4 SDL source patcher anchor after #1171
+
+The #1171 package workflow successfully validated the 13 immutable Engine Core artifacts, then failed at the clean-source Python regression gate. The patcher fixture initially lacked a Java package declaration (fixed in commit 73b5f4d); the next run then exposed an extra leading space in the patcher's OLD_METHODS source literal. The pinned SDL 3.4.18 SDLSurface.java has four-space class indentation, while the literal expected five spaces on opening braces. The patcher now uses anchored indentation-preserving regular expressions for both normalized-coordinate methods and the native finger dispatch, with exact-one-match guards and idempotent second-run validation. The test additionally asserts one helper import, one coordinate method and one native onNativeTouch() call.
+
+The code correction is in tools/patch_quake4_sdl_surface_touch_coords.py; tests/test_quake4_integration.py is updated so the package workflow path filter starts a fresh validation run. Documentation has been updated in the Quake 4 and Android touch runtime records. No Quake 4 native source/Core or other Engine Core is rebuilt. The new package run must pass all source regressions and Android host JUnit tests before APK assembly is considered successful.
