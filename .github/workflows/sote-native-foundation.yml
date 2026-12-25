@@ -1,0 +1,103 @@
+name: SOTE Native — isolated Android ARM64 foundation
+
+on:
+  push:
+    branches:
+      - feature/sote-native-arm64-core
+    paths:
+      - "sote-runtime/**"
+      - "scripts/build_sote_android_arm64.sh"
+      - "scripts/verify_sote_native_elf.py"
+      - ".github/workflows/sote-native-foundation.yml"
+      - "docs/SOTE_NATIVE_ENGINE_STATUS.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-sote-native-foundation
+  cancel-in-progress: false
+
+jobs:
+  host-tests-and-arm64-build:
+    name: Test SOTE data layer and build only its ARM64 plugin
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 60
+    env:
+      OAGIN_BUILD_JOBS: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+
+    steps:
+      - name: Checkout only the OAgin source branch
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Inspect the isolated SOTE build runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Runner: ${RUNNER_NAME:-unknown}"
+          uname -a
+          df -h "$RUNNER_WORKSPACE"
+          free -h
+          cmake --version
+          ninja --version
+          c++ --version
+          python3 --version
+
+      - name: Run host-side data and launch-request regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          HOST_BUILD="$RUNNER_TEMP/oagin-sote-host-$GITHUB_RUN_ID"
+          rm -rf "$HOST_BUILD"
+          cmake -S sote-runtime -B "$HOST_BUILD" -G Ninja \
+            -DSOTE_BUILD_TESTS=ON \
+            -DCMAKE_BUILD_TYPE=Debug
+          cmake --build "$HOST_BUILD" --parallel "$OAGIN_BUILD_JOBS"
+          ctest --test-dir "$HOST_BUILD" --output-on-failure
+
+      - name: Validate SOTE build and ELF verifier scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/build_sote_android_arm64.sh
+          python3 -m py_compile scripts/verify_sote_native_elf.py
+
+      - name: Build only the SOTE Android ARM64 Core plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build_sote_android_arm64.sh
+
+      - name: Confirm no commercial Star Wars game data entered the source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find sote-runtime -type f \
+              \( -iname '*.exe' -o -iname '*.dll' -o -iname '*.san' \
+                 -o -iname '*.wav' -o -iname '*.bmp' -o -iname '*.ogg' \) \
+              -print -quit | grep -q .; then
+            echo "ERROR: commercial game data appeared inside the public SOTE runtime source." >&2
+            exit 2
+          fi
+          echo "PASS: the SOTE source checkout contains no commercial game data."
+
+      - name: Record truthful SOTE foundation result
+        shell: bash
+        run: |
+          {
+            echo "## Star Wars: Shadows of the Empire — native foundation"
+            echo ""
+            echo "- Host-side game-data/launch-request tests: passed."
+            echo "- Android target: arm64-v8a, API 29, NDK 28.2.13676358."
+            echo "- Built: ABI v1 SOTE plugin only; no other engine was built."
+            echo "- ELF64/AArch64, 16 KiB PT_LOAD alignment and query symbol: verified."
+            echo "- Original Windows executable/DLL files are not loaded or executed."
+            echo "- DATAxx internals, gameplay loop, rendering, audio and input are not implemented."
+            echo "- No playable Core, distributable archive or Release was created."
+          } >> "$GITHUB_STEP_SUMMARY"

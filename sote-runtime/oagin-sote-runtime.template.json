@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "engineId": "star-wars-shadows",
+  "nativeBuildAbi": "arm64-v8a",
+  "nativeBuildCompleted": false,
+  "native16kAligned": false,
+  "commercialGameDataBundled": false,
+  "nativeLibrariesExpected": [
+    "libstar_wars_shadows_oagin_plugin.so"
+  ],
+  "nativeLibrariesPackaged": [],
+  "nativeLibrarySha256": {},
+  "oaginCorePlugin": {
+    "schemaVersion": 1,
+    "displayName": "Star Wars: Shadows of the Empire (PC)",
+    "license": "MIT",
+    "minimumAndroidApi": 29,
+    "hostApi": {
+      "minimum": 1,
+      "maximum": 1
+    },
+    "entrypointLibrary": "libstar_wars_shadows_oagin_plugin.so",
+    "games": [
+      {
+        "id": "shadows-of-the-empire-pc",
+        "title": "Star Wars: Shadows of the Empire (PC)",
+        "family": "Star Wars: Shadows of the Empire",
+        "description": "PC 1.1 clean-room Android runtime foundation; original game data is required.",
+        "libraryDirectory": "Star Wars - Shadows of the Empire",
+        "requiredFiles": [
+          "Sdata/DATA00.DLL",
+          "Sdata/DATA01.DLL",
+          "Sdata/DATA02.DLL",
+          "Sdata/DATA03.DLL",
+          "Sdata/DATA04.DLL",
+          "Sdata/DATA05.DLL",
+          "Sdata/DATA06.DLL",
+          "Sdata/DATA07.DLL",
+          "Sdata/DATA08.DLL",
+          "Sdata/DATA09.DLL",
+          "Sdata/DATA10.DLL",
+          "Sdata/DATA11.DLL",
+          "Sdata/DATA12.DLL",
+          "Sdata/DATA13.DLL",
+          "Sdata/DATA14.DLL",
+          "Sdata/DATA15.DLL",
+          "Sdata/DATA16.DLL",
+          "Sdata/DATA17.DLL",
+          "Sdata/DATA18.DLL",
+          "Sdata/DATA19.DLL",
+          "Sdata/DATA20.DLL",
+          "Sdata/DATA21.DLL",
+          "Sdata/DATA22.DLL",
+          "Sdata/DATA23.DLL",
+          "Sdata/DATA24.DLL",
+          "Sdata/DATA25.DLL",
+          "Sdata/DATA26.DLL",
+          "Sdata/DATA27.DLL",
+          "Sdata/DATA28.DLL",
+          "Sdata/DATA29.DLL",
+          "Sdata/DATA30.DLL",
+          "Sdata/DATA31.DLL"
+        ],
+        "stageDirectories": [
+          "Sdata"
+        ],
+        "stageFiles": [],
+        "primaryDataFile": "Sdata/DATA00.DLL",
+        "baseGameDataFile": "",
+        "modExtensions": []
+      }
+    ]
+  }
+}
