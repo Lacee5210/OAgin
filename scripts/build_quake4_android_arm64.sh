@@ -93,6 +93,25 @@ shopt -u nullglob
 CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
 [[ -z "$CACHE_STATUS" ]] || fail "Pinned openQ4 provenance cache is not clean before worktree reuse: $CACHE_STATUS"
 
+# Remove a generated install-stage copy left by a previous interrupted Q4 run.
+# Meson/Ninja's persistent builddir is separate and is deliberately retained.
+if [[ -e "$SOURCE/.install/android/arm64-v8a" || -L "$SOURCE/.install/android/arm64-v8a" ]]; then
+  STALE_STAGE="$SOURCE/.install/android/arm64-v8a"
+  [[ ! -L "$STALE_STAGE" && -d "$STALE_STAGE" ]] || fail "Quake 4 install stage is not a regular directory: $STALE_STAGE"
+  echo "Removing interrupted Quake 4 install-stage duplicate: $(du -sh "$STALE_STAGE" 2>/dev/null | cut -f1 || echo unknown)"
+  rm -rf -- "$STALE_STAGE"
+fi
+
+# Check space after reclaiming old scratch/install copies, before either repairing
+# a partial source checkout or adding/reusing the persistent worktree.
+AVAILABLE_BYTES="$(df -Pk "$ROOT" | awk 'NR==2 {print $4 * 1024}')"
+AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
+echo "Quake 4 pre-build free storage: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
+df -h "$ROOT"
+df -i "$ROOT"
+[[ "$AVAILABLE_BYTES" =~ ^[0-9]+$ && "$AVAILABLE_BYTES" -ge 3221225472 ]] || fail "At least 3 GiB of free space is required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
+[[ "$AVAILABLE_INODES" =~ ^[0-9]+$ && "$AVAILABLE_INODES" -ge 30000 ]] || fail "At least 30000 free inodes are required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
+
 if [[ -e "$SOURCE" || -L "$SOURCE" ]]; then
   if [[ -L "$SOURCE" || ! -f "$SOURCE/.git" ]]; then
     if git -C "$CACHE" worktree list --porcelain | grep -Fqx "worktree $SOURCE"; then
@@ -104,13 +123,6 @@ if [[ -e "$SOURCE" || -L "$SOURCE" ]]; then
   fi
 fi
 if [[ ! -e "$SOURCE" ]]; then
-  AVAILABLE_BYTES="$(df -Pk "$ROOT" | awk 'NR==2 {print $4 * 1024}')"
-  AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
-  echo "Quake 4 pre-checkout free storage: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
-  df -h "$ROOT"
-  df -i "$ROOT"
-  [[ "$AVAILABLE_BYTES" =~ ^[0-9]+$ && "$AVAILABLE_BYTES" -ge 3221225472 ]] || fail "At least 3 GiB of free space is required before checking out the openQ4 Android worktree; refusing a partial checkout."
-  [[ "$AVAILABLE_INODES" =~ ^[0-9]+$ && "$AVAILABLE_INODES" -ge 30000 ]] || fail "At least 30000 free inodes are required before checking out the openQ4 Android worktree; refusing a partial checkout."
   git -C "$CACHE" worktree add --detach "$SOURCE" "$UPSTREAM_COMMIT"
 else
   [[ "$(git -C "$SOURCE" rev-parse --show-toplevel)" == "$SOURCE" ]] || fail "Persistent Quake 4 worktree resolves to an unexpected root: $SOURCE"
