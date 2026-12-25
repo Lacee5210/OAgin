@@ -584,5 +584,22 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('git reset --hard "$GITHUB_SHA"', workflow)
         self.assertIn('.cache/quake4-android-arm64-0fc858e6e7ea771859c122249a255a402f9c6363', workflow)
 
+
+    def test_package_only_selector_completes_without_an_empty_matrix_failure(self):
+        workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
+        outputs = workflow.split("  select-engines:\\n", 1)[1].split("    steps:", 1)[0]
+        selector = workflow.split('elif choice == "package":', 1)[1].split("\\n          else:", 1)[0]
+        handoff = workflow.split("  package-only-handoff:", 1)[1].split("\\n  build-engine:", 1)[0]
+
+        self.assertIn("package_only: ${{ steps.select.outputs.package_only }}", outputs)
+        self.assertIn('selected = []', selector)
+        self.assertIn('package_only = "true"', selector)
+        self.assertIn('print("package_only=" + package_only)', workflow)
+        self.assertIn("needs: select-engines", handoff)
+        self.assertIn("outputs.package_only == 'true'", handoff)
+        self.assertIn("no native engine builder is selected", handoff)
+        self.assertNotIn("build_one_android_arm64.sh", handoff)
+
+
 if __name__ == "__main__":
     unittest.main()
