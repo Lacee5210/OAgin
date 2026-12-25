@@ -514,3 +514,28 @@ The first build after adding the detached worktree stopped before native compila
 The failure was an outdated source-contract assertion, not a provenance or native build failure. The integration test now requires the detached worktree creation and the `$SOURCE` patch call. The test also explicitly checks the pristine cache remains separate and the provenance helper restricts the Android worktree to the three reviewed SDL3 files. The new provenance unit tests passed in run #270, including the clean-cache and bounded-diff checks.
 
 No dependency preparation or native compilation ran in #270. The next attempt remains an isolated Quake 4 ARM64 build.
+
+
+## Quake 4 ARM64 build #271 — interrupted native build and incremental retry correction — 2026-12-25
+
+GitHub Actions run [#271](https://github.com/Lacee5210/OAgin/actions/runs/51672794489) completed with a failed job. The selected engine was Quake 4 only. Its source checkout, exact Git LFS materialization, host inspection, JDK 21, Python/CMake setup, repository source/regression checks, engine host dependencies and Android NDK/SDK preparation all reported success. The native-engine build step began at 2026-12-24 21:49:53 UTC; the job closed at 22:47:46 UTC, after approximately 58 minutes. The API still reported the native build step as `in_progress` when the job concluded, and the downloadable job log was unavailable. Consequently, the retained evidence does **not** establish a C++ compiler diagnostic or prove that this was a source-level compile error. No native artifact, verified Core archive or Release was produced.
+
+### Build-cache defect found in the retry path
+
+Inspection of the pinned builder showed that each attempt created all of the following under a run-ID-specific temporary directory:
+
+- a fresh detached Android source worktree;
+- a new Meson/Ninja build directory containing up to 1295 native build targets;
+- temporary SDL3/OpenAL Android dependency prefixes and CMake build directories.
+
+The script removed the worktree on normal exit, and a new run ID changed the Meson build-directory path. A long or interrupted build therefore could not resume its completed object files during the next retry. This was an avoidable reliability defect even though the exact termination cause of #271 is not available from the retained log data.
+
+### Quake 4-only correction
+
+The builder now uses a persistent runner-local cache keyed by the pinned openQ4 commit: `.cache/quake4-android-arm64-<commit>`. It contains a single detached Android worktree, stable Meson/Ninja build directory, SDL3/OpenAL source and dependency build cache. A `flock` lock serializes access to this one engine cache. On retry the builder verifies the worktree's origin, commit and allowed patch paths, then reconfigures the existing Meson build directory so Ninja can continue using valid previously compiled objects. The pristine `.cache/openq4-v0.15.0` checkout remains separate and must still be clean at the exact pinned commit.
+
+The SDL3 JNI namespace preparation is now idempotent for a persistent subproject source tree. The provenance verifier still requires exactly the three reviewed modified upstream files and identical SP/MP game source hashes. The native manifest records the persistent cache mode and cache key. Failed per-run work directories are retained for diagnosis, while successful temporary output directories are removed after the verified runtime has been copied into the Android module.
+
+The Quake 4 workflow now copies the complete build log to the self-hosted runner's `oagin-native-diagnostics/quake4` directory and adds the last 160 lines to the GitHub Actions step summary even when the engine build fails. This makes the next failure's actual compiler/linker or runner diagnostic available without weakening release verification.
+
+Regression coverage now checks the stable worktree/build-directory paths, cache lock, Meson reconfigure path, dependency cache, repeated SDL3 namespace relocation, unchanged pristine-source provenance and failure-log preservation. The next workflow run remains **Quake 4 ARM64 only**. Previously built engines are not rebuilt.
