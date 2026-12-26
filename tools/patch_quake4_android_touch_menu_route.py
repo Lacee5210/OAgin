@@ -21,7 +21,7 @@ LOG_SIGNATURE = "static void SDL3_LogAndroidTouchRoute("
 FINGER_SIGNATURE = "static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {"
 
 MOUSE_ROUTE = re.compile(r"SDL3_ShouldRouteMenuMouse\(\)\s*&&\s*SDL3_SetRoutedCursorFromWindowPosition")
-TOUCH_ROUTE = re.compile(r"SDL3_ShouldRouteMenuTouch\(\)\s*&&\s*SDL3_SetRoutedCursorFromWindowPosition")
+TOUCH_ROUTE = re.compile(r"(?:SDL3_ShouldRouteMenuTouch\(\)|touchRoute)\s*&&\s*SDL3_SetRoutedCursorFromWindowPosition")
 ROUTE_LINE = re.compile(
     r"(?m)^(?P<indent>[ \t]*)const bool routed = "
     r"(?:SDL3_ShouldRouteMenuMouse\(\)|SDL3_ShouldRouteMenuTouch\(\))\s*&&\s*"

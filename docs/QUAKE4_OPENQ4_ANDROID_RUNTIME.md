@@ -896,3 +896,6 @@ After the whitespace-tolerant patcher regex correction, the isolated ARM64 workf
 The touch-route v2 regression fixture now normalizes its synthetic C++ indentation to the tab convention used by the pinned SDL3 upstream source before applying the exact-anchor patcher. This keeps the test representative of the reviewed source rather than failing on fixture-only whitespace.
 
 The regression harness for the bounded Android source worktree now includes a synthetic `src/ui/RetainedUI.cpp` file, matching the expanded two-file native input patch. The release-matrix assertions also distinguish a package-only run from a valid isolated-engine run; the Quake 4 APK/Core provenance test remains active in both cases.
+
+
+The v2 patcher's idempotence validator now recognizes the two-line local predicate form introduced by the first transformation, as well as the original inline touch predicate used by the V1 migration path. This changes validation only; the compiled handler continues to evaluate and route through the same Android-specific predicate.

@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 touch v2 patcher idempotence assertion
+
+The next Quake 4-only regression run [#51941468692](https://github.com/Lacee5210/OAgin/actions/runs/51941468692) confirmed that the provenance fixture and package/engine matrix assertions had been updated, but the touch patcher's second application still failed its idempotence check. The first application rewrites the native route into two explicit statements (`touchRoute = SDL3_ShouldRouteMenuTouch()` followed by `touchRoute && SDL3_SetRoutedCursorFromWindowPosition`) so it can record both predicate and routing results. The validator still expected the older inline predicate expression. Its accepted route expression now covers both the inline V1 route (for safe migration) and the v2 local-predicate route. The generated handler, logging and physical-mouse behavior are unchanged. The follow-up remains Quake 4-only, revision 111.
+
 ## 2026-12-26 — Quake 4 touch v2 regression fixture and isolated-build test contracts
 
 The first Quake 4-only v2 attempt [#51941217261](https://github.com/Lacee5210/OAgin/actions/runs/51941217261) stopped at the clean-source regression gate; no native compilation ran. The run exposed:
