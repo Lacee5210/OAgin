@@ -851,3 +851,7 @@ The lifecycle pause path itself was checked and deliberately left unchanged. SDL
 The static source corrections are not proof that audio is audible on the target device. The next Quake 4 Core build must pass the source patcher tests, full repository regression gate, native ARM64 compilation, ELF/16 KB alignment verification and manifest verification. On-device acceptance must then correlate QUAKE4_INPUT_AUDIO_POLICY, openq4.log, openal-soft.log, actual menu taps and audible in-game playback. A log line saying that the sound system initialized or that an OpenSL device was enumerated is not, by itself, proof of audible output.
 
 Only the Quake 4 engine is selected for the native rebuild. Other Engine Core artifacts and their caches remain untouched.
+
+## 2026-12-26 — Build matrix override correction
+
+The earlier Android ARM64 isolated workflow run #51874432849 honored the pre-existing `.oagin-build-engine-matrix` value `engine=package`, which was retained from the previous Quake 4 #281 APK hash synchronization. It therefore skipped the native Quake 4 job. The marker is now set to `engine=quake4` (revision 101) so the touch/audio source correction receives a Quake 4-only native rebuild. Other Engine Core artifacts and build caches remain untouched.

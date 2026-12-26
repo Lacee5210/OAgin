@@ -1,3 +1,10 @@
+## 2026-12-26 — Correct Quake 4 retry selection after package-only marker override
+
+The first push of the native touch/audio correction produced workflow run [#51874432849](https://github.com/Lacee5210/OAgin/actions/runs/51874432849), but the selector correctly honored the existing `.oagin-build-engine-matrix` value `engine=package` from the prior #281 APK hash synchronization. The run therefore selected the package-only sentinel and skipped native engine compilation. This was a build selection issue, not a source/compiler result.
+
+Updated `.oagin-build-engine-matrix` to `engine=quake4`, revision 101, with the reason recorded in the marker. The retry must select exactly the Quake 4 ARM64 engine job. No other native engine target or per-engine cache is authorized by this marker. The prior successful Engine Cores remain immutable and are not rebuilt.
+
+
 ## 2026-12-26 — Quake 4 native SDL touch route and Android OpenSL policy audit
 
 The current openQ4 source pin is v0.15.0 / 0fc858e6e7ea771859c122249a255a402f9c6363. Audit covered the OAgin Android Activity, SDL3 native event path, openQ4 menu/gameplay touch handler, OpenAL initialization/lifecycle code and the real #281 Quake 4 build log.
