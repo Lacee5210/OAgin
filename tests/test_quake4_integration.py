@@ -1031,6 +1031,54 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn("androidWindowPlacementPatchSha256", builder)
         self.assertIn("patchedOpenQ4Sdl3BackendSha256", builder)
 
+    def test_quake4_meson_repair_restores_only_a_coredata_referenced_legacy_cross_file(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        helper = ROOT / "tools/repair_quake4_meson_crossfiles.py"
+        commit = "0fc858e6e7ea771859c122249a255a402f9c6363"
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-meson-crossfile-") as temporary:
+            root = Path(temporary)
+            build_dir = root / "build"
+            coredata_dir = build_dir / "meson-private"
+            temp_root = root / ".tmp"
+            legacy = temp_root / f"quake4-openq4-{commit}-51945557030-1" / "arm64.ini"
+            cross = root / ".cache/quake4/meson-cross-files/arm64.ini"
+            coredata_dir.mkdir(parents=True)
+            temp_root.mkdir()
+            cross.parent.mkdir(parents=True)
+            cross.write_text("[binaries]\\nc = 'clang'\\n", encoding="utf-8")
+            # Meson coredata is a pickle; the absolute cross-file path is stored
+            # as a plain string. Include an unrelated path to prove the helper
+            # only restores this commit's exact OAgin .tmp workspace pattern.
+            coredata = b"meson-coredata:" + str(legacy).encode() + b"\\n/tmp/unrelated/arm64.ini"
+            (coredata_dir / "coredata.dat").write_bytes(coredata)
+            command = [
+                sys.executable, str(helper),
+                "--build-dir", str(build_dir),
+                "--root", str(root),
+                "--commit", commit,
+                "--cross-file", str(cross),
+            ]
+            first = subprocess.run(command, text=True, capture_output=True, check=False)
+            self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+            self.assertEqual(cross.read_bytes(), legacy.read_bytes())
+            self.assertFalse((root / "tmp/unrelated/arm64.ini").exists())
+            second = subprocess.run(command, text=True, capture_output=True, check=False)
+            self.assertEqual(0, second.returncode, second.stdout + second.stderr)
+            self.assertEqual(cross.read_bytes(), legacy.read_bytes())
+
+    def test_quake4_builder_uses_persistent_meson_cross_file_and_repairs_legacy_path(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        helper = self.read("tools/repair_quake4_meson_crossfiles.py")
+        self.assertIn('CROSS_FILE="$BUILD_CACHE/meson-cross-files/arm64.ini"', builder)
+        self.assertIn('python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$CROSS_FILE"', builder)
+        self.assertIn('--cross-file "$CROSS_FILE"', builder)
+        self.assertIn('python3 "$ROOT/tools/repair_quake4_meson_crossfiles.py"', builder)
+        self.assertIn('build_dir / "meson-private" / "coredata.dat"', helper)
+        self.assertNotIn('--out "$WORK/arm64.ini"', builder)
+
     def test_quake4_android_empty_rpath_is_removed_before_native_link_and_attested(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")
         patcher = self.read("tools/patch_quake4_android_empty_rpath.py")
