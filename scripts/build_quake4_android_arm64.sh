@@ -135,7 +135,35 @@ fi
 # a partial source checkout or adding/reusing the persistent worktree.
 AVAILABLE_BYTES="$(df -Pk "$ROOT" | awk 'NR==2 {print $4 * 1024}')"
 AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
-echo "Quake 4 pre-build free storage: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
+
+# If obsolete Q4 caches were not enough, reclaim only known regenerable
+# package/build download caches in this dedicated runner's home cache. These
+# are not engine outputs or user model/project data. Do not touch Google,
+# JetBrains, Hugging Face, yay/AUR, ccache or any engine-specific cache.
+if [[ ! "$AVAILABLE_BYTES" =~ ^[0-9]+$ || "$AVAILABLE_BYTES" -lt 3221225472 ]]; then
+  HOME_CACHE="$HOME/.cache"
+  if [[ -d "$HOME_CACHE" && ! -L "$HOME_CACHE" ]]; then
+    HOME_REAL="$(realpath "$HOME")"
+    HOME_CACHE_REAL="$(realpath "$HOME_CACHE")"
+    [[ "$HOME_CACHE_REAL" == "$HOME_REAL/.cache" ]] || fail "Refusing to clean a redirected home cache: $HOME_CACHE"
+    for cache_name in yarn puppeteer electron electron-builder node-gyp pip go-build; do
+      disposable_cache="$HOME_CACHE_REAL/$cache_name"
+      [[ -e "$disposable_cache" ]] || continue
+      if [[ -L "$disposable_cache" || ! -d "$disposable_cache" ]]; then
+        echo "Skipping non-directory or symlinked regenerable cache: $disposable_cache"
+        continue
+      fi
+      disposable_real="$(realpath "$disposable_cache")"
+      [[ "$(dirname "$disposable_real")" == "$HOME_CACHE_REAL" ]] || fail "Refusing to clean a cache outside HOME/.cache: $disposable_cache"
+      echo "Removing regenerable runner package/build cache: $disposable_cache ($(du -sh "$disposable_cache" 2>/dev/null | cut -f1 || echo unknown))"
+      rm -rf -- "$disposable_real"
+    done
+  fi
+fi
+
+AVAILABLE_BYTES="$(df -Pk "$ROOT" | awk 'NR==2 {print $4 * 1024}')"
+AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
+echo "Quake 4 free storage after safe cache cleanup: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
 df -h "$ROOT"
 df -i "$ROOT"
 echo "Quake 4 cache/storage breakdown after safe cleanup:"
