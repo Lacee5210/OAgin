@@ -306,6 +306,11 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn('"src/ui/RetainedUI.cpp",', builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1])
         self.assertIn('"openalAndroidBackendPatchId": "android-opensl-required-v1"', builder)
         self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
+        self.assertIn('for cache_name in yarn puppeteer electron electron-builder node-gyp pip go-build', builder)
+        self.assertIn('[[ "$AVAILABLE_BYTES" -lt 3221225472 ]]', builder)
+        self.assertIn('do not touch Google,', builder)
+        self.assertIn('Hugging Face, yay/AUR, ccache', builder)
+        self.assertNotIn('rm -rf -- "$HOME/.cache"', builder)
 
     def test_quake4_native_touch_coordinate_patcher_transforms_clean_sdl_source_and_is_idempotent(self):
         import subprocess
