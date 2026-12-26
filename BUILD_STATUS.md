@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #321 nonfatal disk-report correction
+
+Run [#51955556512](https://github.com/Lacee5210/OAgin/actions/runs/51955556512) passed 619 tests and reclaimed the specifically named disposable runner caches, increasing free space from 1,204 MiB to 3,295 MiB. It then exited because a `du` diagnostic pipeline returned non-zero under `set -o pipefail`. The top-level directory-size report is now best-effort; the numeric `df` measurement and unchanged 3 GiB guard remain mandatory. No source, native compiler or other engine cache is changed.
+
 ## 2026-12-26 — Quake 4 isolated build #320 cache-protection test capitalization
 
 Run [#51955361404](https://github.com/Lacee5210/OAgin/actions/runs/51955361404) ran 619 tests: 618 passed, one failed. The lone failure was a case-sensitive regression assertion expecting the phrase `do not touch Google,` in lower case while the builder documentation correctly begins `Do not touch Google,`. The assertion capitalization is corrected; no builder or native source change is needed.
