@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-pointer-v3"
+PATCH_ID = "android-touch-menu-event-consumer-v4"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
@@ -18,6 +18,11 @@ V2_LOG_MARKER = "// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"
 LOG_TEXT = "OAGIN_TOUCH_ROUTE_V3"
 V2_LOG_TEXT = "OAGIN_TOUCH_ROUTE_V2"
 RETAINED_LOG_MARKER = "OAGIN_TOUCH_RETAINED_INPUT_V1"
+QUEUE_MARKER = "// OAGIN_ANDROID_TOUCH_QUEUE_DIAGNOSTICS_V1"
+EVENT_LOOP = Path("src/framework/EventLoop.cpp")
+EVENT_LOOP_MARKER = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"
+SESSION_MENU = Path("src/framework/Session_menu.cpp")
+SESSION_MENU_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 TOUCH_SIGNATURE = "static bool SDL3_ShouldRouteMenuTouch(void) {"
 LOG_SIGNATURE = "static void SDL3_LogAndroidTouchRoute("
@@ -316,7 +321,7 @@ def transform_backend(source: str) -> str:
         for stage in ('"route"', '"click-queued"', '"menu-route-rejected"'):
             if stage not in finger:
                 raise ValueError(f"Missing native touch-route diagnostic stage: {stage}")
-        return source
+        return instrument_mouse_button_queue(source)
 
     mouse_start, mouse_end = function_span(source, MOUSE_SIGNATURE)
     if LEGACY_MARKER in source:
@@ -345,7 +350,7 @@ def transform_backend(source: str) -> str:
 
     _, mouse_end = function_span(source, MOUSE_SIGNATURE)
     source = source[:mouse_end] + TOUCH_HELPER + LOG_HELPER + source[mouse_end:]
-    return instrument_finger_handler(source)
+    return instrument_mouse_button_queue(instrument_finger_handler(source))
 
 
 def transform_retained_ui(source: str) -> str:
@@ -362,6 +367,175 @@ def transform_retained_ui(source: str) -> str:
     )
 
 
+
+def instrument_mouse_button_queue(source: str) -> str:
+    signature = "static void SDL3_QueueMouseButtonEvent(int key, bool down, int eventTime, bool pollState) {"
+    start, end = function_span(source, signature)
+    body = source[start:end]
+    if QUEUE_MARKER in body:
+        if body.count(QUEUE_MARKER) != 1 or "OAGIN_TOUCH_QUEUE_V1" not in body:
+            raise ValueError("The Android mouse-button queue diagnostic is incomplete or duplicated.")
+        return source
+    old = """\tif (!SDL3_QueueRetainedKey(key,down,false,4096+key,eventTime))
+\t\tSys_QueEvent(eventTime, SE_KEY, key, down ? 1 : 0, 0, NULL);"""
+    new = """\tconst bool retainedKey = SDL3_QueueRetainedKey(key,down,false,4096+key,eventTime);
+\tif (!retainedKey)
+\t\tSys_QueEvent(eventTime, SE_KEY, key, down ? 1 : 0, 0, NULL);
+#if defined(__ANDROID__)
+\t// OAGIN_ANDROID_TOUCH_QUEUE_DIAGNOSTICS_V1
+\tif (key == K_MOUSE1 && common != NULL) {
+\t\tcommon->Printf(
+\t\t\t\t"OAGIN_TOUCH_QUEUE_V1 path=%s key=%d down=%d pollState=%d eventTime=%d\\n",
+\t\t\t\tretainedKey ? "retained-key" : "event-loop", key, down ? 1 : 0,
+\t\t\t\tpollState ? 1 : 0, eventTime);
+\t}
+#endif"""
+    body = replace_once(body, old, new, "mouse-button queue dispatch")
+    return source[:start] + body + source[end:]
+
+
+EVENT_LOOP_INSERTION = r"""#if defined(__ANDROID__)
+    // OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1
+    const bool oaginTouchMouseKey = ev.evType == SE_KEY && ev.evValue == K_MOUSE1;
+    const bool oaginSessionCurrent = NativeInput_SessionCurrent();
+    if (oaginTouchMouseKey && common != NULL) {
+        common->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=dequeue key=%d down=%d current=%d\n",
+            ev.evValue, ev.evValue2, oaginSessionCurrent ? 1 : 0);
+    }
+    if (!oaginSessionCurrent) {
+        if (oaginTouchMouseKey && common != NULL)
+            common->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-rejected key=%d down=%d\n", ev.evValue, ev.evValue2);
+        return;
+    }
+#else
+    if (!NativeInput_SessionCurrent()) return;
+#endif"""
+
+def transform_event_loop(source: str) -> str:
+    signature = "void idEventLoop::ProcessEvent( sysEvent_t ev ) {"
+    start, end = function_span(source, signature)
+    body = source[start:end]
+    if EVENT_LOOP_MARKER in body:
+        if body.count(EVENT_LOOP_MARKER) != 1 or "OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return" not in body:
+            raise ValueError("The Android event-loop diagnostic is incomplete or duplicated.")
+        return source
+    anchor = "\tidScopedEventPayload payload( ev, true );\n    if (!NativeInput_SessionCurrent()) return;"
+    replacement = "\tidScopedEventPayload payload( ev, true );\n" + EVENT_LOOP_INSERTION
+    body = replace_once(body, anchor, replacement, "event-loop Session ownership gate")
+    old_dispatch = "\t\tsession->ProcessEvent( &ev );"
+    new_dispatch = r"""\t\tconst bool sessionHandled = session->ProcessEvent( &ev );
+#if defined(__ANDROID__)
+\t\tif (oaginTouchMouseKey && common != NULL) {
+\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return handled=%d down=%d\n",
+\t\t\t\tsessionHandled ? 1 : 0, ev.evValue2);
+\t\t}
+#endif"""
+    body = replace_once(body, old_dispatch, new_dispatch, "event-loop Session dispatch")
+    return source[:start] + body + source[end:]
+
+
+SESSION_MENU_HELPER = r"""
+// OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1
+static void Session_LogAndroidTouchMenuV1(const char *stage, const sysEvent_t *event,
+        const idUserInterface *target, bool blocked, bool command) {
+#if defined(__ANDROID__)
+    if (event == NULL || event->evType != SE_KEY || event->evValue != K_MOUSE1 || common == NULL) return;
+    common->Printf(
+            "OAGIN_TOUCH_MENU_V1 stage=%s down=%d blocked=%d command=%d target=%s cursor=%.1f,%.1f\n",
+            stage, event->evValue2, blocked ? 1 : 0, command ? 1 : 0,
+            target != NULL ? target->Name() : "-",
+            target != NULL ? target->CursorX() : -1.0f,
+            target != NULL ? target->CursorY() : -1.0f);
+#else
+    (void)stage; (void)event; (void)target; (void)blocked; (void)command;
+#endif
+}
+"""
+
+def transform_session_menu(source: str) -> str:
+    signature = "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {"
+    start, end = function_span(source, signature)
+    body = source[start:end]
+    if SESSION_MENU_MARKER in body or SESSION_MENU_MARKER in source:
+        if source.count(SESSION_MENU_MARKER) != 1 or "OAGIN_TOUCH_MENU_V1 stage=legacy-result" not in source:
+            raise ValueError("The Android legacy-menu diagnostic is incomplete or duplicated.")
+        return source
+    source = replace_once(source, signature, SESSION_MENU_HELPER + "\n" + signature,
+                          "legacy menu diagnostic helper anchor")
+    start, end = function_span(source, signature)
+    body = source[start:end]
+
+    old = "    if (!NativeInput_SessionCurrent()) return;"
+    new = r"""#if defined(__ANDROID__)
+    const bool oaginMenuSessionCurrent = NativeInput_SessionCurrent();
+    Session_LogAndroidTouchMenuV1("entry", event, guiActive, !oaginMenuSessionCurrent, false);
+    if (!oaginMenuSessionCurrent) {
+        Session_LogAndroidTouchMenuV1("native-session-rejected", event, guiActive, true, false);
+        return;
+    }
+#else
+    if (!NativeInput_SessionCurrent()) return;
+#endif"""
+    body = replace_once(body, old, new, "legacy menu Session ownership gate")
+
+    old = """\tif ( guiActive == NULL ) {
+\t\treturn;
+\t}"""
+    new = """\tif ( guiActive == NULL ) {
+\t\tSession_LogAndroidTouchMenuV1("no-active-gui", event, NULL, true, false);
+\t\treturn;
+\t}"""
+    body = replace_once(body, old, new, "empty active-menu guard")
+
+    old = """\tif ( RetainedSubpageEvent( event ) ) {
+\t\treturn;
+\t}"""
+    new = """\tif ( RetainedSubpageEvent( event ) ) {
+\t\tSession_LogAndroidTouchMenuV1("subpage-consumed", event, guiActive, true, false);
+\t\treturn;
+\t}"""
+    body = replace_once(body, old, new, "retained subpage event guard")
+
+    old = """\t\tif ( RetainedHomeInputBlocked() ) {
+\t\t\treturn;
+\t\t}"""
+    new = """\t\tif ( RetainedHomeInputBlocked() ) {
+\t\t\tSession_LogAndroidTouchMenuV1("home-handoff-blocked", event, guiRetainedHome, true, false);
+\t\t\treturn;
+\t\t}
+\t\tSession_LogAndroidTouchMenuV1("home-dispatch", event, guiRetainedHome, false, false);"""
+    body = replace_once(body, old, new, "retained home handoff guard")
+
+    old = "\t\tmenuCommand = guiRetainedHome->HandleEvent( event, common->GetPresentationTime() );"
+    new = old + "\n\t\tSession_LogAndroidTouchMenuV1(\"home-result\", event, guiRetainedHome, false, menuCommand != NULL && menuCommand[0] != '\\0');"
+    body = replace_once(body, old, new, "retained home GUI dispatch")
+
+    old = "\tif ( RetainedMultiplayerCovers() ) {"
+    new = old + "\n\t\tSession_LogAndroidTouchMenuV1(\"multiplayer-dispatch\", event, guiRetainedMultiplayer, false, false);"
+    body = replace_once(body, old, new, "retained multiplayer dispatch")
+
+    old = "\t\tmenuCommand = card->HandleEvent( event, common->GetPresentationTime() );"
+    new = old + "\n\t\tSession_LogAndroidTouchMenuV1(\"multiplayer-result\", event, card, false, menuCommand != NULL && menuCommand[0] != '\\0');"
+    body = replace_once(body, old, new, "retained multiplayer GUI dispatch")
+
+    old = """\tif ( RetainedControlsKey( event ) ) {
+\t\treturn;
+\t}"""
+    new = """\tif ( RetainedControlsKey( event ) ) {
+\t\tSession_LogAndroidTouchMenuV1("controls-capture-consumed", event, guiRetainedControls, true, false);
+\t\treturn;
+\t}"""
+    body = replace_once(body, old, new, "retained controls capture branch")
+
+    old = "\tmenuCommand = guiActive->HandleEvent( event, common->GetPresentationTime() );"
+    new = """\tSession_LogAndroidTouchMenuV1("legacy-dispatch", event, guiActive, false, false);
+\tmenuCommand = guiActive->HandleEvent( event, common->GetPresentationTime() );
+\tSession_LogAndroidTouchMenuV1("legacy-result", event, guiActive, false, menuCommand != NULL && menuCommand[0] != '\\0');"""
+    body = replace_once(body, old, new, "legacy GUI dispatch")
+    return source[:start] + body + source[end:]
+
+
+
 def write_atomically(path: Path, original: str, updated: str) -> None:
     if updated == original:
         return
@@ -373,18 +547,20 @@ def write_atomically(path: Path, original: str, updated: str) -> None:
 def patch(root: Path) -> None:
     if root.is_symlink() or not root.is_dir():
         raise ValueError(f"Unsafe or missing openQ4 source root: {root}")
-    backend = root / BACKEND
-    retained = root / RETAINED_UI
-    for path in (backend, retained):
+    paths = (root / BACKEND, root / RETAINED_UI, root / EVENT_LOOP, root / SESSION_MENU)
+    for path in paths:
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Missing or unsafe openQ4 touch source: {path}")
 
-    backend_original = backend.read_text(encoding="utf-8")
-    retained_original = retained.read_text(encoding="utf-8")
-    backend_updated = transform_backend(backend_original)
-    retained_updated = transform_retained_ui(retained_original)
-    write_atomically(backend, backend_original, backend_updated)
-    write_atomically(retained, retained_original, retained_updated)
+    originals = {path: path.read_text(encoding="utf-8") for path in paths}
+    updated = {
+        paths[0]: instrument_mouse_button_queue(transform_backend(originals[paths[0]])),
+        paths[1]: transform_retained_ui(originals[paths[1]]),
+        paths[2]: transform_event_loop(originals[paths[2]]),
+        paths[3]: transform_session_menu(originals[paths[3]]),
+    }
+    for path in paths:
+        write_atomically(path, originals[path], updated[path])
 
 
 def main() -> int:
@@ -398,8 +574,7 @@ def main() -> int:
         print(f"ERROR: Android touch-menu patch failed: {error}", file=sys.stderr)
         return 2
     print(
-        f"PASS: {PATCH_ID} applied; Android hidden-window gating is bypassed for touch "
-        "and native click/Retained UI diagnostics are enabled."
+        f"PASS: {PATCH_ID} applied; K_MOUSE1 queue, EventLoop and retained/legacy menu dispatch are traced."
     )
     return 0
 
