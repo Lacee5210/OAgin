@@ -1,3 +1,12 @@
+## 2026-12-26 — Quake 4 touch v2 regression fixture and isolated-build test contracts
+
+The first Quake 4-only v2 attempt [#51941217261](https://github.com/Lacee5210/OAgin/actions/runs/51941217261) stopped at the clean-source regression gate; no native compilation ran. The run exposed:
+- The synthetic provenance fixture omitted the newly allowlisted `src/ui/RetainedUI.cpp`, so five source-provenance tests failed before invoking the checker.
+- The package-era marker assertions in `tests/test_oagin_storage_lifecycle.py` and the Quake 4 APK/Core pairing test still required `engine=package`, although an isolated Quake 4 build correctly uses `engine=quake4`.
+- One native touch-patcher fixture still had space indentation; its test now converts to the tab convention of the pinned upstream source.
+
+The provenance fixture now includes the retained UI source file. The two marker tests accept the package-only stage or any supported isolated engine selection, while continuing to validate the APK/Core artifact and version contract. The native source patcher and runtime behavior are not weakened. The follow-up remains Quake 4-only at revision 110; no other Core or APK is selected.
+
 ## 2026-12-26 — Quake 4 touch route v2 regression fixture whitespace alignment
 
 The Quake 4-only run [#51941217261](https://github.com/Lacee5210/OAgin/actions/runs/51941217261) was triggered with the Android touch-route v2 native patch. The new patcher intentionally matches exact reviewed SDL3 handler blocks and the pinned upstream uses tabs, while the initial synthetic fixture retained spaces after text dedenting. The fixture now converts its indentation to the pinned source's tab form before invoking the patcher; it still verifies the second idempotent invocation, Android-only hidden-window exception, click queue trace and Retained UI diagnostic. This is a regression-fixture correction only; no native source, runtime policy or engine artifact changes. The next Quake 4-only run remains revision 109.

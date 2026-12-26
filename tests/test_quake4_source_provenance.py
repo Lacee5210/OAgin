@@ -42,6 +42,7 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
             "LICENSES/QUAKE-4-SDK-EULA.rtf": "{\\rtf1 test}\n",
             "LICENSING.md": "license metadata\n",
             "src/sys/sdl3/sdl3_backend.cpp": "void backend() {}\n",
+            "src/ui/RetainedUI.cpp": "bool RetainedUI_ProcessEvent(const sysEvent_s* event) { return event != nullptr; }\n",
             "tools/tests/sdl3_strict_window.py": "STRICT = False\n",
             "tools/tests/sdl3_multidisplay_windowing.py": "MULTI = False\n",
         }
