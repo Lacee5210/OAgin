@@ -1037,3 +1037,20 @@ The current Quake 4 process PID 6459 received 45 Java-side touch DOWN and 45 UP 
 A captured renderer-bootstrap warning belongs only to the earlier PID 25136 / OAgin 0.5.109 / Core 51932001523 session: it selected ModernGL41 while reporting no GLES ARB2 bridge and no modern executor, despite 20/20 GLES3 shaders compiling. This is a useful diagnostic lead but is not evidence of the renderer mode selected by the new Core #329 process. The current process has not yet supplied a fresh engine log.
 
 Audio is also pending: the Android device snapshot reports 48 kHz output and media volume 13/16, but `musicActive=false` is not a playback test and the current `openal-soft.log` is absent. A fresh same-session engine and OpenAL log is required before claiming sound works.
+
+## 2026-12-26 — Quake 4 Core #329 native menu dispatch investigation (touch trace v4)
+
+The latest supplied OAgin 0.5.110-debug / versionCode 118 log contains the post-exit openq4.log for process PID 6459. It records 59 touch-route events and 59 K_MOUSE1 queue-call stages. All route records have predicate=1, routed=1, gui=1, retained=0, and console=0; SDL reports its Android window as hidden. Therefore the Java-to-SDL touch path, Android-specific menu-route predicate and invocation of the native mouse-button queue function are now demonstrated. The menu still does not respond, and the current log has no evidence of event-loop dequeue or menu dispatch.
+
+Source review narrowed the next boundary. SDL3_QueueMouseButtonEvent() first asks SDL3_QueueRetainedKey() whether an earlier retained UI owns the key; if not, it calls Sys_QueEvent(SE_KEY, K_MOUSE1, ...), which reaches Posix_QueEvent() on this host. idEventLoop::RunEventLoop() later takes the event and calls idEventLoop::ProcessEvent(). That calls idSessionLocal::ProcessEvent(), which in turn routes active menu input to idSessionLocal::MenuEvent().
+
+The value retained=0 in the previous route log only means RetainedUI_IsOpen() is false. It does not exclude the retained home screen (guiRetainedHome) layered over the stock guiMainMenu. MenuEvent() can intentionally consume input during a subpage transition, a 250 ms retained-home handoff, a retained multiplayer overlay, or a controls-binding capture. No protection is disabled by this patch.
+
+The Quake 4-only patcher has been extended with Android-guarded diagnostics:
+- queue ownership versus normal SE_KEY enqueue;
+- EventLoop dequeue and native-session acceptance, plus the result of session->ProcessEvent();
+- the exact MenuEvent() branch and receiving GUI, including the retained-home handoff guard and the GUI cursor coordinates before/after dispatch.
+
+The patcher version is android-touch-menu-event-consumer-v4. Its provenance allowlist now includes only the pinned SDL3 backend, Retained UI, EventLoop and Session-menu source files, plus the two existing SDL windowing test files. Game and multiplayer sources remain byte-identical to the pristine pin. Only the Quake 4 ARM64 Core is selected for the next build; the other Core releases and their build caches are not touched.
+
+This is diagnostic work, not a confirmed fix. Acceptance remains pending until the next device log establishes which stage receives K_MOUSE1 and a real menu tap activates the selected item. Audio and single-player gameplay acceptance remain separate checks.

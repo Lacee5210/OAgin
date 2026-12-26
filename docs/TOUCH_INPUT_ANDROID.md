@@ -228,3 +228,21 @@ Build and publish only the Quake 4 ARM64 Core. After updating that Core on devic
 The uploaded device log is from OAgin 0.5.110-debug / versionCode 118 with Quake 4 Core #329 active. For the current Quake 4 process PID 6459 it records 45 touchscreen DOWN and 45 UP events delivered through the SDL SurfaceView. Coordinates are normalized in the 1920x1080 SurfaceView-local space and remain within 0..1. This confirms Android MotionEvent delivery to the Java SDL surface, not native SDL queue receipt or menu consumption.
 
 No native `SDL_EVENT_FINGER_*`, `OAGIN_TOUCH_ROUTE_V3` or `OAGIN_TOUCH_RETAINED_INPUT_V1` records appear in `oagin.log`. SDL native `SDL_Log()` output is expected in Android logcat. The log ends at Activity pause without the current process's post-exit `openq4.log`, so native delivery, GUI cursor movement, queued K_MOUSE1 and Retained UI activation remain unproven. Obtain logcat plus the matching `openq4.log` after fully exiting Quake 4 before changing either APK Java/JNI or native Core code.
+
+## 2026-12-26 — Quake 4 Core #329: native click reaches enqueue, menu consumption still unproven
+
+The newest OAgin 0.5.110-debug / versionCode 118 log includes the post-exit openq4.log for Quake 4 PID 6459. It records **59** OAGIN_TOUCH_ROUTE_V3 stage=route entries and **59** stage=click-queued entries. Every route record reports predicate=1 and routed=1; it also reports gui=1, retained=0, console=0, and SDL's Android window has hidden=1. This confirms that the Android-only route accepts the live SurfaceView and that the native finger handler invokes the K_MOUSE1 queue function. It still does not prove that SE_KEY(K_MOUSE1) is taken from the POSIX event queue or handled by the visible menu.
+
+Important distinction: retained=0 is the state of RetainedUI_IsOpen() (the RmlUi interface). It does not mean that no retained idUserInterface overlay owns the menu. Session_MenuInputGUI() can select guiRetainedHome over guiMainMenu, and MenuEvent() deliberately holds input during RetainedHomeInputBlocked(). It can also consume events during a retained subpage transition or a controls-binding capture. These guards must not be bypassed without evidence that the wrong branch is active.
+
+### Quake 4-only dispatch trace
+
+The v4 diagnostic patch adds Android-only records at three further boundaries:
+
+- OAGIN_TOUCH_QUEUE_V1 distinguishes an actual SE_KEY event-loop enqueue from a SDL3_QueueRetainedKey() ownership consume.
+- OAGIN_TOUCH_EVENTLOOP_V1 records dequeue, native-session rejection and the return from session->ProcessEvent().
+- OAGIN_TOUCH_MENU_V1 records the active legacy/retained menu target, pointer coordinates, and the precise subpage, home-handoff, multiplayer, controls-capture or normal GUI branch.
+
+The touch predicate, physical-mouse route, menu handoff timers and input-owner protections remain unchanged. The event-loop/menu instrumentation is compiled only for Android. The pristine openQ4 cache and src/game / src/mpgame source inventories remain protected by the provenance verifier. The build selector must be engine=quake4; no other Engine Core is rebuilt.
+
+Device acceptance remains **pending** until a new Quake 4 Core log shows the K_MOUSE1 path reaching a menu GUI and an actual menu item activates on the device. A successful native build or a legacy-result log line alone is not the final physical-device test.

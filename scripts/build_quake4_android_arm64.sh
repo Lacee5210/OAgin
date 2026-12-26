@@ -197,7 +197,7 @@ fi
 
 # A previous git worktree checkout may have filled the disk part-way through.
 # Restore only missing tracked paths after checking that no unreviewed edits
-# exist. The three reviewed Android patch files are reapplied below.
+# exist. The six reviewed Android patch files are reapplied below.
 SOURCE_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
 needs_checkout_repair=false
 while IFS= read -r status_line; do
@@ -217,7 +217,7 @@ while IFS= read -r status_line; do
   fi
   [[ "$status_code" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
   case "$changed_path" in
-    src/sys/sdl3/sdl3_backend.cpp|src/ui/RetainedUI.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
+    src/sys/sdl3/sdl3_backend.cpp|src/ui/RetainedUI.cpp|src/framework/EventLoop.cpp|src/framework/Session_menu.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
     *) fail "Persistent Quake 4 worktree contains an unreviewed change: $status_line" ;;
   esac
 done <<< "$SOURCE_STATUS"
@@ -486,16 +486,20 @@ manifest = {
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "oaginTouchCoordinatesSourceSha256": hashlib.sha256(pathlib.Path(touch_coordinates_source).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
-    "androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v3",
+    "androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v4",
     "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),
     "openalAndroidBackendPatchId": "android-opensl-required-v1",
     "openalAndroidBackendPatchSha256": hashlib.sha256(pathlib.Path(openal_backend_patcher).read_bytes()).hexdigest(),
     "patchedOpenALCMakeListsSha256": hashlib.sha256((pathlib.Path(openal_source) / "CMakeLists.txt").read_bytes()).hexdigest(),
     "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
     "patchedOpenQ4RetainedUiSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/ui/RetainedUI.cpp").read_bytes()).hexdigest(),
+    "patchedOpenQ4EventLoopSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/framework/EventLoop.cpp").read_bytes()).hexdigest(),
+    "patchedOpenQ4SessionMenuSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/framework/Session_menu.cpp").read_bytes()).hexdigest(),
     "androidPatchedSourceFiles": [
         "src/sys/sdl3/sdl3_backend.cpp",
         "src/ui/RetainedUI.cpp",
+        "src/framework/EventLoop.cpp",
+        "src/framework/Session_menu.cpp",
         "tools/tests/sdl3_multidisplay_windowing.py",
         "tools/tests/sdl3_strict_window.py"
     ],
@@ -504,6 +508,8 @@ manifest = {
         for name in [
             "src/sys/sdl3/sdl3_backend.cpp",
             "src/ui/RetainedUI.cpp",
+            "src/framework/EventLoop.cpp",
+            "src/framework/Session_menu.cpp",
             "tools/tests/sdl3_multidisplay_windowing.py",
             "tools/tests/sdl3_strict_window.py"
         ]
@@ -515,7 +521,7 @@ manifest = {
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
     "buildCacheMode": "persistent-incremental-worktree",
     "buildCacheDirectory": f"quake4-android-arm64-{commit}",
-    "buildNotes": "Built from pinned openQ4 with persistent commit-keyed caches. Android menu fingers use a dedicated touch route independent of in_mouse and do not inherit the desktop SDL_WINDOW_HIDDEN gate; native finger routing, click enqueue and Retained UI mouse-button dispatch are traced to openq4.log. SDL touch-to-mouse synthesis is disabled to prevent duplicate pointer events. OpenAL Soft 1.25.2 is built with OpenSL required and Oboe disabled, and the isolated Quake 4 process selects the opensl runtime driver with focus-based sound-world muting disabled; Android lifecycle suspension remains authoritative. Retail Quake 4 assets are not bundled."
+    "buildNotes": "Built from pinned openQ4 with persistent commit-keyed caches. Android menu fingers use a dedicated touch route independent of in_mouse and do not inherit the desktop SDL_WINDOW_HIDDEN gate; K_MOUSE1 queue ownership, EventLoop session delivery, retained-home handoff and legacy GUI dispatch are traced to openq4.log. SDL touch-to-mouse synthesis is disabled to prevent duplicate pointer events. OpenAL Soft 1.25.2 is built with OpenSL required and Oboe disabled, and the isolated Quake 4 process selects the opensl runtime driver with focus-based sound-world muting disabled; Android lifecycle suspension remains authoritative. Retail Quake 4 assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
 (assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -532,7 +538,7 @@ assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
-assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v3"
+assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v4"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
 assert doc["openalAndroidBackendPatchId"] == "android-opensl-required-v1"
 assert len(doc["openalAndroidBackendPatchSha256"]) == 64
@@ -540,12 +546,16 @@ assert len(doc["patchedOpenALCMakeListsSha256"]) == 64
 assert doc["androidPatchedSourceFiles"] == [
     "src/sys/sdl3/sdl3_backend.cpp",
     "src/ui/RetainedUI.cpp",
+    "src/framework/EventLoop.cpp",
+    "src/framework/Session_menu.cpp",
     "tools/tests/sdl3_multidisplay_windowing.py",
     "tools/tests/sdl3_strict_window.py"
 ]
 assert all(len(value) == 64 for value in doc["androidPatchedSourceSha256"].values())
 assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64
 assert len(doc["patchedOpenQ4RetainedUiSha256"]) == 64
+assert len(doc["patchedOpenQ4EventLoopSha256"]) == 64
+assert len(doc["patchedOpenQ4SessionMenuSha256"]) == 64
 assert doc["buildCacheMode"] == "persistent-incremental-worktree"
 assert doc["buildCacheDirectory"] == "quake4-android-arm64-" + sys.argv[2]
 assert doc["nativeBuildCompleted"] and doc["native16kAligned"] and doc["nativeLibrariesPackagedVerified"]
