@@ -126,6 +126,10 @@ int main(int argc, char** argv) {
         std::uint64_t tagged_property_prefix_candidate_property_count = 0u;
         std::uint64_t tagged_property_prefix_candidate_native_tail_bytes = 0u;
         Counts tagged_property_prefix_offset_counts;
+        std::uint64_t tagged_property_prefix_enum_candidate_export_count = 0u;
+        std::uint64_t tagged_property_prefix_non_enum_candidate_export_count = 0u;
+        Counts tagged_property_prefix_enum_offset_counts;
+        Counts tagged_property_prefix_non_enum_offset_counts;
         std::uint64_t property_offset_validated_count = 0u;
         std::uint64_t tagged_property_object_reference_count = 0u;
         std::uint64_t tagged_property_object_reference_edge_count = 0u;
@@ -225,14 +229,24 @@ int main(int argc, char** argv) {
                         reader.probe_tagged_property_prefixes(item, names, 64u);
                     if (!prefix_candidates.empty()) {
                         ++tagged_property_prefix_candidate_export_count;
+                        if (is_uenum_export) {
+                            ++tagged_property_prefix_enum_candidate_export_count;
+                        } else {
+                            ++tagged_property_prefix_non_enum_candidate_export_count;
+                        }
                         if (prefix_candidates.size() > 1u) {
                             ++tagged_property_prefix_ambiguous_export_count;
                         }
                         tagged_property_prefix_candidate_match_count +=
                             prefix_candidates.size();
                         for (const auto& candidate : prefix_candidates) {
-                            ++tagged_property_prefix_offset_counts[
-                                std::to_string(candidate.prefix_bytes)];
+                            const auto offset_key = std::to_string(candidate.prefix_bytes);
+                            ++tagged_property_prefix_offset_counts[offset_key];
+                            if (is_uenum_export) {
+                                ++tagged_property_prefix_enum_offset_counts[offset_key];
+                            } else {
+                                ++tagged_property_prefix_non_enum_offset_counts[offset_key];
+                            }
                             tagged_property_prefix_candidate_property_count +=
                                 candidate.property_count;
                             tagged_property_prefix_candidate_native_tail_bytes +=
@@ -422,6 +436,22 @@ int main(int argc, char** argv) {
         std::uint64_t struct_name_count = 0u;
         for (const auto& entry : struct_name_counts) struct_name_count += entry.second;
 
+        std::uint64_t tagged_property_prefix_enum_match_count = 0u;
+        std::uint64_t tagged_property_prefix_non_enum_match_count = 0u;
+        for (const auto& entry : tagged_property_prefix_enum_offset_counts) {
+            tagged_property_prefix_enum_match_count += entry.second;
+        }
+        for (const auto& entry : tagged_property_prefix_non_enum_offset_counts) {
+            tagged_property_prefix_non_enum_match_count += entry.second;
+        }
+
+        if (tagged_property_prefix_enum_match_count +
+                tagged_property_prefix_non_enum_match_count !=
+            tagged_property_prefix_candidate_match_count) {
+            throw outlast::ue3::PackageError(
+                "Tagged-property prefix class-category histograms failed accounting.");
+        }
+
         if (exports_without_serial_data + serial_export_count != exports.size() ||
             parsed_property_block_count + failed_property_block_count != serial_export_count ||
             non_empty_property_block_count + empty_property_block_count != parsed_property_block_count ||
@@ -452,6 +482,9 @@ int main(int argc, char** argv) {
                 tagged_property_prefix_candidate_export_count ||
             tagged_property_prefix_candidate_match_count <
                 tagged_property_prefix_candidate_export_count ||
+            tagged_property_prefix_candidate_export_count !=
+                tagged_property_prefix_enum_candidate_export_count +
+                tagged_property_prefix_non_enum_candidate_export_count ||
             byte_enum_uses.size() != byte_enum_resolved_count +
                 byte_enum_missing_declaration_count +
                 byte_enum_ambiguous_declaration_count +
@@ -513,6 +546,8 @@ int main(int argc, char** argv) {
                    << "    \"candidateMatchCount\": " << tagged_property_prefix_candidate_match_count << ",\n"
                    << "    \"candidatePropertyCount\": " << tagged_property_prefix_candidate_property_count << ",\n"
                    << "    \"candidateNativeTailBytes\": " << tagged_property_prefix_candidate_native_tail_bytes << ",\n"
+                   << "    \"directEnumCandidateExportCount\": " << tagged_property_prefix_enum_candidate_export_count << ",\n"
+                   << "    \"nonEnumCandidateExportCount\": " << tagged_property_prefix_non_enum_candidate_export_count << ",\n"
                    << "    \"maximumPrefixBytes\": 64,\n"
                    << "    \"alignmentBytes\": 4,\n"
                    << "    \"offsetCounts\": {";
@@ -523,6 +558,24 @@ int main(int argc, char** argv) {
              first_prefix_offset = false;
          }
          if (!first_prefix_offset) std::cout << "\n    ";
+         std::cout << "},\n"
+                   << "    \"directEnumOffsetCounts\": {";
+         bool first_enum_prefix_offset = true;
+         for (const auto& entry : tagged_property_prefix_enum_offset_counts) {
+             std::cout << (first_enum_prefix_offset ? "\n" : ",\n")
+                       << "      \"" << json_escape(entry.first) << "\": " << entry.second;
+             first_enum_prefix_offset = false;
+         }
+         if (!first_enum_prefix_offset) std::cout << "\n    ";
+         std::cout << "},\n"
+                   << "    \"nonEnumOffsetCounts\": {";
+         bool first_non_enum_prefix_offset = true;
+         for (const auto& entry : tagged_property_prefix_non_enum_offset_counts) {
+             std::cout << (first_non_enum_prefix_offset ? "\n" : ",\n")
+                       << "      \"" << json_escape(entry.first) << "\": " << entry.second;
+             first_non_enum_prefix_offset = false;
+         }
+         if (!first_non_enum_prefix_offset) std::cout << "\n    ";
          std::cout << "}\n"
                    << "  },\n"
                    << "  \"uEnumNativeTailScan\": {\n"

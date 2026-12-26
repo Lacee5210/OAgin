@@ -987,3 +987,32 @@ remains diagnostic only.
 No game-derived data, offsets, names or payload bytes are committed. The
 standard UEnum decoder and its unresolved Core.upk four-word prefix remain
 unchanged.
+
+
+## 2026-12-26 — split tagged-property prefix candidates by direct Enum class
+
+The first real three-package prefix census (#83 in the private Reverse
+repository) found 25 candidate exports in Core.upk at 4-byte and 52-byte
+prefix positions, while the separate native-only UEnum layout probe continued
+to find the 11 direct Enum-class streams at a 16-byte array-count position.
+The first census did not distinguish whether any tagged-property candidate
+was itself a direct Enum-class export.
+
+The private payload inspector now splits only aggregate candidate-export and
+offset counters into two fixed categories:
+- direct `Enum` class exports;
+- all other direct export classes.
+
+No class names, object identities, export indices or payload content are
+emitted. The per-category offset histograms must add back to the complete
+candidate-match histogram, and the two candidate-export totals must equal the
+overall candidate-export count. This is diagnostic accounting only. The
+tagged-property parser still does not skip prefixes automatically, and the
+native-only UEnum decoder remains strict and unchanged.
+
+The next private three-package validation will compare the direct Enum-class
+candidate totals/offsets with the non-Enum candidates. A match at an offset is
+not sufficient to accept a format; any actual decoder extension requires
+independent Ghidra field semantics, exact byte consumption, synthetic
+valid/invalid fixtures and a successful private validation against the real
+packages.
