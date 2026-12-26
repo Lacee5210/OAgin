@@ -359,9 +359,9 @@ class Quake4IntegrationTests(unittest.TestCase):
                 "return (session != NULL && session->IsGUIActive())", touch_helper_start
             )
             loading_guard = (
-                "if (SDL3_IsLoadingOrInitScreen()) {\\n"
-                "\\t\\treturn false;\\n"
-                "\\t}\\n\\t"
+                "if (SDL3_IsLoadingOrInitScreen()) {\n"
+                "\t\treturn false;\n"
+                "\t}\n\t"
             )
             legacy_v2 = (
                 legacy_v2[:touch_return]
@@ -373,7 +373,7 @@ class Quake4IntegrationTests(unittest.TestCase):
                 '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d loading=%d "',
             )
             legacy_v2 = legacy_v2.replace(
-                "console != NULL && console->Active(),\\n",
+                "console != NULL && console->Active(),\n",
                 "console != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),\\n",
             )
             backend.write_text(legacy_v2, encoding="utf-8")
