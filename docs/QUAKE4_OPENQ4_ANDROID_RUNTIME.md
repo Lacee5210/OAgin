@@ -956,3 +956,8 @@ Before reapplying the unchanged 3 GiB minimum-space guard, the builder now condi
 ## 2026-12-26 — Isolated build #319: align storage-guard test with numeric validation
 
 Run #319 (51955170460) passed checkout and toolchain preparation, then ran 619 regression tests: 618 passed, one failed. The only failure was the cache-cleanup regression assertion, which searched for a standalone `[[ "$AVAILABLE_BYTES" -lt 3221225472 ]]` expression. The builder intentionally uses a stronger compound condition that first verifies the value is numeric, then compares it against the same 3 GiB minimum. The test now asserts the complete numeric-validation guard. No build-script or native source change is needed for this test-only correction. The next run remains Quake 4-only, revision 120.
+
+
+## 2026-12-26 — Isolated build #320: correct case-sensitive cache-protection assertion
+
+Run #320 (51955361404) ran 619 regression tests: 618 passed, one failed. The only failure was the test's case-sensitive lookup for `do not touch Google,`; the builder comment correctly uses `Do not touch Google,`. This follow-up corrects the expected capitalization only. The safe home-cache cleanup implementation, protected cache list and 3 GiB guard remain unchanged. The next Quake 4-only run is revision 121.
