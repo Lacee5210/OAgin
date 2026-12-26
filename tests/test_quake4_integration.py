@@ -205,6 +205,46 @@ class Quake4IntegrationTests(unittest.TestCase):
                 }
             }
         """).replace("    ", "\t")
+
+        event_loop_fixture = (
+            "void idEventLoop::ProcessEvent( sysEvent_t ev ) {\n"
+            "\tidScopedEventPayload payload( ev, true );\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "\tif ( ev.evType == SE_KEY ) { idKeyInput::PreliminaryKeyEvent( ev.evValue, ev.evValue2 != 0 ); }\n"
+            "\tif ( ev.evType == SE_CONSOLE ) { return; }\n"
+            "\telse {\n"
+            "\t\tsession->ProcessEvent( &ev );\n"
+            "\t}\n"
+            "}\n"
+        )
+        session_menu_fixture = (
+            "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "\tconst char *menuCommand;\n"
+            "\tif ( guiActive == NULL ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedSubpageEvent( event ) ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( guiRetainedHome != NULL && guiActive == guiMainMenu ) {\n"
+            "\t\tif ( RetainedHomeInputBlocked() ) {\n"
+            "\t\t\treturn;\n"
+            "\t\t}\n"
+            "\t\tmenuCommand = guiRetainedHome->HandleEvent( event, common->GetPresentationTime() );\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedMultiplayerCovers() ) {\n"
+            "\t\tidUserInterface *card = guiRetainedMultiplayer;\n"
+            "\t\tmenuCommand = card->HandleEvent( event, common->GetPresentationTime() );\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedControlsKey( event ) ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tmenuCommand = guiActive->HandleEvent( event, common->GetPresentationTime() );\n"
+            "}\n"
+        )
         retained_fixture = textwrap.dedent("""
             bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
                 const bool transport = event && event->evType == SE_RETAINED_UI;
@@ -218,10 +258,16 @@ class Quake4IntegrationTests(unittest.TestCase):
             root = Path(temporary)
             backend = root / "src/sys/sdl3/sdl3_backend.cpp"
             retained = root / "src/ui/RetainedUI.cpp"
+            event_loop = root / "src/framework/EventLoop.cpp"
+            session_menu = root / "src/framework/Session_menu.cpp"
             backend.parent.mkdir(parents=True)
             retained.parent.mkdir(parents=True)
+            event_loop.parent.mkdir(parents=True, exist_ok=True)
+            session_menu.parent.mkdir(parents=True, exist_ok=True)
             backend.write_text(fixture, encoding="utf-8")
             retained.write_text(retained_fixture, encoding="utf-8")
+            event_loop.write_text(event_loop_fixture, encoding="utf-8")
+            session_menu.write_text(session_menu_fixture, encoding="utf-8")
             command = [sys.executable, str(patcher), "--source", str(root)]
             for _ in range(2):
                 result = subprocess.run(command, text=True, capture_output=True, check=False)
@@ -259,6 +305,16 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("OAGIN_TOUCH_RETAINED_INPUT_V1", retained_patched)
             self.assertIn("inputSuspended", retained_patched)
             self.assertEqual(1, retained_patched.count("OAGIN_TOUCH_RETAINED_INPUT_V1"))
+            self.assertIn("OAGIN_TOUCH_QUEUE_V1", patched)
+            self.assertIn("retainedKey ? \"retained-key\" : \"event-loop\"", patched)
+            event_loop_patched = event_loop.read_text(encoding="utf-8")
+            menu_patched = session_menu.read_text(encoding="utf-8")
+            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=dequeue", event_loop_patched)
+            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return", event_loop_patched)
+            self.assertIn("OAGIN_TOUCH_MENU_V1 stage=home-handoff-blocked", menu_patched)
+            self.assertIn("OAGIN_TOUCH_MENU_V1 stage=legacy-result", menu_patched)
+            self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"))
+            self.assertEqual(1, menu_patched.count("OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"))
 
     def test_quake4_native_touch_patcher_upgrades_persistent_v2_worktree_to_v3(self):
         import subprocess
@@ -324,6 +380,46 @@ class Quake4IntegrationTests(unittest.TestCase):
                 }
             }
         """).replace("    ", "\t")
+
+        event_loop_fixture = (
+            "void idEventLoop::ProcessEvent( sysEvent_t ev ) {\n"
+            "\tidScopedEventPayload payload( ev, true );\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "\tif ( ev.evType == SE_KEY ) { idKeyInput::PreliminaryKeyEvent( ev.evValue, ev.evValue2 != 0 ); }\n"
+            "\tif ( ev.evType == SE_CONSOLE ) { return; }\n"
+            "\telse {\n"
+            "\t\tsession->ProcessEvent( &ev );\n"
+            "\t}\n"
+            "}\n"
+        )
+        session_menu_fixture = (
+            "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "\tconst char *menuCommand;\n"
+            "\tif ( guiActive == NULL ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedSubpageEvent( event ) ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( guiRetainedHome != NULL && guiActive == guiMainMenu ) {\n"
+            "\t\tif ( RetainedHomeInputBlocked() ) {\n"
+            "\t\t\treturn;\n"
+            "\t\t}\n"
+            "\t\tmenuCommand = guiRetainedHome->HandleEvent( event, common->GetPresentationTime() );\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedMultiplayerCovers() ) {\n"
+            "\t\tidUserInterface *card = guiRetainedMultiplayer;\n"
+            "\t\tmenuCommand = card->HandleEvent( event, common->GetPresentationTime() );\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tif ( RetainedControlsKey( event ) ) {\n"
+            "\t\treturn;\n"
+            "\t}\n"
+            "\tmenuCommand = guiActive->HandleEvent( event, common->GetPresentationTime() );\n"
+            "}\n"
+        )
         retained_fixture = textwrap.dedent("""
             bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
                 const bool transport = event && event->evType == SE_RETAINED_UI;
@@ -337,10 +433,16 @@ class Quake4IntegrationTests(unittest.TestCase):
             root = Path(temporary)
             backend = root / "src/sys/sdl3/sdl3_backend.cpp"
             retained = root / "src/ui/RetainedUI.cpp"
+            event_loop = root / "src/framework/EventLoop.cpp"
+            session_menu = root / "src/framework/Session_menu.cpp"
             backend.parent.mkdir(parents=True)
             retained.parent.mkdir(parents=True)
+            event_loop.parent.mkdir(parents=True, exist_ok=True)
+            session_menu.parent.mkdir(parents=True, exist_ok=True)
             backend.write_text(fixture, encoding="utf-8")
             retained.write_text(retained_fixture, encoding="utf-8")
+            event_loop.write_text(event_loop_fixture, encoding="utf-8")
+            session_menu.write_text(session_menu_fixture, encoding="utf-8")
             command = [sys.executable, str(patcher), "--source", str(root)]
 
             # Establish the current v3 form, then model the exact stale v2
@@ -434,9 +536,14 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v3"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v4"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
-        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v3"', builder)
+        self.assertIn('"patchedOpenQ4EventLoopSha256"', builder)
+        self.assertIn('"patchedOpenQ4SessionMenuSha256"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v4"', builder)
+        paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
+        self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
+        self.assertIn('"src/framework/Session_menu.cpp",', paths_block)
         self.assertIn('"src/ui/RetainedUI.cpp",', builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1])
         self.assertIn('"openalAndroidBackendPatchId": "android-opensl-required-v1"', builder)
         self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
