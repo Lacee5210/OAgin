@@ -1058,3 +1058,9 @@ This is diagnostic work, not a confirmed fix. Acceptance remains pending until t
 ## 2026-12-26 — v4 diagnostic compile contract
 
 The Android MenuEvent diagnostic helper uses the pinned openQ4 idUserInterface API as declared: Name() is const, while CursorX() and CursorY() are non-const virtual methods. Its target parameter is therefore a mutable idUserInterface pointer. Regression assertions now reject the old const pointer signature before the Android Core build is selected. This is diagnostic-only; it does not change input routing or the physical-device acceptance criteria.
+
+## 2026-12-26 — Revision 131 regression gate: patcher idempotence and provenance fixtures
+
+The first v4 Quake 4-only run (GitHub Actions run 51986364104) ran 622 regression tests and stopped before the native build: two patcher tests failed, and five provenance-fixture tests raised FileNotFoundError for the newly added EventLoop and Session-menu source paths. The engine's existing build cache was not compiled or reset, and no Core artifact was produced.
+
+The patcher idempotence check now validates the concrete Session_LogAndroidTouchMenuV1("legacy-result", ...) call. The source-provenance test fixture now materializes both added native files, matching the six-path allowlist enforced by scripts/verify_quake4_source_provenance.py. These are test/patcher corrections only. The retry remains strictly engine=quake4.
