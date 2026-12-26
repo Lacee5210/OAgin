@@ -905,3 +905,6 @@ The v2 source regression now checks the full `#if !defined(__ANDROID__)` guard a
 
 
 The platform-guard regression uses a whitespace-independent regular expression so the test accepts the preprocessor block regardless of line-ending/tab rendering while still requiring the SDL hidden-window check to be nested under the non-Android guard.
+
+
+The platform guard test now inspects the body between `#if !defined(__ANDROID__)` and `#endif` directly, avoiding escaped-regex representation issues.
