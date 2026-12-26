@@ -263,54 +263,90 @@ class Quake4IntegrationTests(unittest.TestCase):
         import subprocess
         import sys
         import tempfile
+        import textwrap
 
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        fixture = textwrap.dedent("""
+            static bool SDL3_ShouldRouteMenuMouse(void) {
+                if (!s_sdlWindow || !win32.in_mouse.GetBool()
+                        || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) {
+                    return false;
+                }
+                return (session != NULL && session->IsGUIActive())
+                        || (console != NULL && console->Active());
+            }
+
+            static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
+                if (!in_touchscreen.GetBool() || !s_sdlWindow) {
+                    return;
+                }
+                const SDL_WindowID windowId = SDL_GetWindowID(s_sdlWindow);
+                if (event.windowID != 0 && windowId != 0 && event.windowID != windowId) {
+                    return;
+                }
+                const bool down = event.type == SDL_EVENT_FINGER_DOWN;
+                const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+                const bool motion = event.type == SDL_EVENT_FINGER_MOTION;
+            #if defined(__ANDROID__) && !defined(OPENQ4_SIGMATOUCH)
+                const androidTouchPhase_t phase = down ? ANDROID_TOUCH_DOWN :
+                    event.type == SDL_EVENT_FINGER_CANCELED ? ANDROID_TOUCH_CANCEL : up ? ANDROID_TOUCH_UP : ANDROID_TOUCH_MOVE;
+                if (AndroidTouchControls_HandleFinger(phase, static_cast<long long>(event.touchID),
+                        static_cast<long long>(event.fingerID), event.x, event.y)) return;
+            #endif
+                if (down) {
+                    if (s_touchscreenFingerActive) {
+                        return;
+                    }
+                    s_touchscreenFingerActive = true;
+                    s_touchscreenFingerId = event.fingerID;
+                    s_touchscreenDeviceId = event.touchID;
+                } else if (!s_touchscreenFingerActive || event.fingerID != s_touchscreenFingerId || event.touchID != s_touchscreenDeviceId) {
+                    return;
+                }
+                idKeyInput::NotePointerSource(true);
+                int windowWidth = SCREEN_WIDTH;
+                int windowHeight = SCREEN_HEIGHT;
+                (void)SDL_GetWindowSize(s_sdlWindow, &windowWidth, &windowHeight);
+                const float windowMouseX = event.x * static_cast<float>(windowWidth);
+                const float windowMouseY = event.y * static_cast<float>(windowHeight);
+                int dx = 0;
+                int dy = 0;
+                const bool routed = SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition(windowMouseX, windowMouseY, dx, dy);
+                if (motion && routed && !RetainedUI_IsOpen() && !(console && console->Active())) {
+                    Sys_QueEvent(eventTime, SE_MOUSE, 0, 0, 0, NULL);
+                }
+                if (down || up) {
+                    const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
+                    const bool wasPressed = (s_sdlRoutedMouseButtonDownMask & 1u) != 0u;
+                    if (routed || acceptsLoadingInput || (up && wasPressed))
+                        SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
+                }
+            }
+        """).replace("    ", "\t")
+        retained_fixture = textwrap.dedent("""
+            bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
+                const bool transport = event && event->evType == SE_RETAINED_UI;
+                retainedUIInput_t decoded;
+                const bool ready = RetainedUI_IsOpen() && PreviewInputReady();
+                if (!RetainedUI_IsOpen() || !runtime) return transport;
+                return true;
+            }
+        """).replace("    ", "\t")
         with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-v2-upgrade-") as temporary:
             root = Path(temporary)
             backend = root / "src/sys/sdl3/sdl3_backend.cpp"
             retained = root / "src/ui/RetainedUI.cpp"
             backend.parent.mkdir(parents=True)
             retained.parent.mkdir(parents=True)
-            source = (
-                """
-static bool SDL3_ShouldRouteMenuMouse(void) {
-    if (!s_sdlWindow || !win32.in_mouse.GetBool()
-            || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) return false;
-    return (session != NULL && session->IsGUIActive())
-            || (console != NULL && console->Active());
-}
-static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
-    if (!in_touchscreen.GetBool() || !s_sdlWindow) return;
-    if (event.windowID != 0 && SDL_GetWindowID(s_sdlWindow) != event.windowID) return;
-    const bool down = event.type == SDL_EVENT_FINGER_DOWN;
-    const bool up = event.type == SDL_EVENT_FINGER_UP;
-    const bool motion = event.type == SDL_EVENT_FINGER_MOTION;
-    if (down) s_touchscreenFingerActive = true;
-    const float windowMouseX = event.x * 1920.0f;
-    const float windowMouseY = event.y * 1080.0f;
-    int dx = 0, dy = 0;
-    const bool routed = SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition(windowMouseX, windowMouseY, dx, dy);
-    if (down || up) {
-        const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
-        const bool wasPressed = (s_sdlRoutedMouseButtonDownMask & 1u) != 0u;
-        if (routed || acceptsLoadingInput || (up && wasPressed))
-            SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
-    }
-}
-"""
-            ).replace("    ", "\\t")
-            retained.write_text(
-                "bool RetainedUI_ProcessEvent(const sysEvent_s* event) {\\n"
-                "\\tif (!RetainedUI_IsOpen() || !runtime) return false;\\n"
-                "\\treturn true;\\n}\\n",
-                encoding="utf-8",
-            )
-            backend.write_text(source, encoding="utf-8")
+            backend.write_text(fixture, encoding="utf-8")
+            retained.write_text(retained_fixture, encoding="utf-8")
             command = [sys.executable, str(patcher), "--source", str(root)]
+
+            # Establish the current v3 form, then model the exact stale v2
+            # markers and obsolete loading guard left by an interrupted build.
             first = subprocess.run(command, text=True, capture_output=True, check=False)
             self.assertEqual(0, first.returncode, first.stdout + first.stderr)
             patched_v3 = backend.read_text(encoding="utf-8")
-
             legacy_v2 = patched_v3.replace(
                 "OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3", "OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"
             ).replace(
@@ -321,7 +357,7 @@ static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventT
             self.assertEqual(1, legacy_v2.count("return (session != NULL && session->IsGUIActive())"))
             legacy_v2 = legacy_v2.replace(
                 "return (session != NULL && session->IsGUIActive())",
-                "if (SDL3_IsLoadingOrInitScreen()) {\\n\\t\\treturn false;\\n\\t}\\n\\treturn (session != NULL && session->IsGUIActive())",
+                "if (SDL3_IsLoadingOrInitScreen()) {{\\n\\t\\treturn false;\\n\\t}}\\n\\treturn (session != NULL && session->IsGUIActive())",
             )
             legacy_v2 = legacy_v2.replace(
                 '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d "',
