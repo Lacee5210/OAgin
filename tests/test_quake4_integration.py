@@ -354,10 +354,19 @@ class Quake4IntegrationTests(unittest.TestCase):
             ).replace(
                 "OAGIN_TOUCH_ROUTE_V3 stage=%s", "OAGIN_TOUCH_ROUTE_V2 stage=%s"
             )
-            self.assertEqual(1, legacy_v2.count("return (session != NULL && session->IsGUIActive())"))
-            legacy_v2 = legacy_v2.replace(
-                "return (session != NULL && session->IsGUIActive())",
-                "if (SDL3_IsLoadingOrInitScreen()) {{\\n\\t\\treturn false;\\n\\t}}\\n\\treturn (session != NULL && session->IsGUIActive())",
+            touch_helper_start = legacy_v2.index("static bool SDL3_ShouldRouteMenuTouch(void)")
+            touch_return = legacy_v2.index(
+                "return (session != NULL && session->IsGUIActive())", touch_helper_start
+            )
+            loading_guard = (
+                "if (SDL3_IsLoadingOrInitScreen()) {\\n"
+                "\\t\\treturn false;\\n"
+                "\\t}\\n\\t"
+            )
+            legacy_v2 = (
+                legacy_v2[:touch_return]
+                + loading_guard
+                + legacy_v2[touch_return:]
             )
             legacy_v2 = legacy_v2.replace(
                 '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d "',
