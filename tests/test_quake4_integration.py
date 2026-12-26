@@ -308,7 +308,7 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
         self.assertIn('for cache_name in yarn puppeteer electron electron-builder node-gyp pip go-build', builder)
         self.assertIn('if [[ ! "$AVAILABLE_BYTES" =~ ^[0-9]+$ || "$AVAILABLE_BYTES" -lt 3221225472 ]]; then', builder)
-        self.assertIn('do not touch Google,', builder)
+        self.assertIn('Do not touch Google,', builder)
         self.assertIn('Hugging Face, yay/AUR, ccache', builder)
         self.assertNotIn('rm -rf -- "$HOME/.cache"', builder)
 
