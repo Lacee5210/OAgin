@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #314 source-patcher correction
+
+Run [#51942983341](https://github.com/Lacee5210/OAgin/actions/runs/51942983341) failed before Meson/native compilation. The Quake 4 touch patcher relied on an exact upstream click-acceptance block that no longer matched the pinned openQ4 source; its synthetic fixture still used the obsolete layout. The patcher now instruments the unique native K_MOUSE1 queue call while preserving the original conditional and arguments, and distinguishes actual `click-queued` events from `menu-route-rejected` route state. The Quake 4 manifest verifier is synchronized with the emitted v2 patch ID and includes the Retained UI source in its patched-source inventory. Only the Quake 4 engine is selected for the next isolated build; other verified Engine Cores and their caches remain untouched.
+
 ## 2026-12-26 — Quake 4 touch v2 regression: inspect preprocessor guard body directly
 
 The Quake 4-only run [#51942673310](https://github.com/Lacee5210/OAgin/actions/runs/51942673310) passed 618 of 619 tests. The last failing assertion used an over-escaped Python raw regex, so it matched literal backslashes rather than the generated preprocessor lines. The test now extracts the `#if !defined(__ANDROID__)` to `#endif` section and checks that the SDL hidden-window condition is inside that block. This is a test-only correction; the native patcher and engine sources are unchanged. The next Quake 4-only run is revision 114. No native compilation ran in #51942673310.
