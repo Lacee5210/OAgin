@@ -457,7 +457,7 @@ def transform_session_menu(source: str) -> str:
     start, end = function_span(source, signature)
     body = source[start:end]
     if SESSION_MENU_MARKER in body or SESSION_MENU_MARKER in source:
-        if source.count(SESSION_MENU_MARKER) != 1 or "OAGIN_TOUCH_MENU_V1 stage=legacy-result" not in source:
+        if source.count(SESSION_MENU_MARKER) != 1 or 'Session_LogAndroidTouchMenuV1("legacy-result"' not in source:
             raise ValueError("The Android legacy-menu diagnostic is incomplete or duplicated.")
         return source
     source = replace_once(source, signature, SESSION_MENU_HELPER + "\n" + signature,
