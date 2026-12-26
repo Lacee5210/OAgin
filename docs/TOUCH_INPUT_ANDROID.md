@@ -246,3 +246,9 @@ The v5 diagnostic patch adds Android-only records at three further boundaries:
 The touch predicate, physical-mouse route, menu handoff timers and input-owner protections remain unchanged. The event-loop/menu instrumentation is compiled only for Android. The pristine openQ4 cache and src/game / src/mpgame source inventories remain protected by the provenance verifier. The build selector must be engine=quake4; no other Engine Core is rebuilt.
 
 Device acceptance remains **pending** until a new Quake 4 Core log shows the K_MOUSE1 path reaching a menu GUI and an actual menu item activates on the device. A successful native build or a legacy-result log line alone is not the final physical-device test.
+
+## 2026-12-27 — OAgin 0.5.111 device verification: menu dispatch reached, activation pending
+
+The uploaded log verifies the complete touch path through Java SurfaceView delivery, native SDL route acceptance, K_MOUSE1 queueing, EventLoop dequeue and `guiRetainedHome->HandleEvent()` for `guis/menu/title.rui`. All 15 menu result records are `blocked=0 command=0`; no actual title-menu navigation is recorded. The seven down positions have UI cursor X values -57.8 to 190.4, confined to the left portion of the 640-wide menu coordinate space. The surface origin is 234 px on a 2388 px display, but touch values are already SurfaceView-local; do not add this offset to the native event. A tap at the center of a visible menu button, with a matching screenshot, is required to distinguish a missed hit target from an RUI hit-testing/input issue.
+
+The same capture reports Android `STREAM_MUSIC` volume 0/16. The Activity requested OpenAL Soft/OpenSL and game audio is enabled, but `openal-soft.log` was not part of this upload, so actual output remains unverified. Increase media volume during the next foreground test and export the OpenAL log as well as `openq4.log`.
