@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #322 Retained UI worktree allowlist
+
+Run [#51955781359](https://github.com/Lacee5210/OAgin/actions/runs/51955781359) passed all 619 tests and reached the Quake 4 source-cache integrity gate with 3,264 MiB free. It stopped because `src/ui/RetainedUI.cpp`, a reviewed and provenance-hashed file modified by the touch-route patcher, was missing from the persistent worktree's allowed modified-path list. The builder now allows that exact file alongside the SDL3 backend and the two existing SDL windowing regression files. Unknown changes remain rejected; the current Q4 source/build cache is preserved.
+
 ## 2026-12-26 — Quake 4 isolated build #321 nonfatal disk-report correction
 
 Run [#51955556512](https://github.com/Lacee5210/OAgin/actions/runs/51955556512) passed 619 tests and reclaimed the specifically named disposable runner caches, increasing free space from 1,204 MiB to 3,295 MiB. It then exited because a `du` diagnostic pipeline returned non-zero under `set -o pipefail`. The top-level directory-size report is now best-effort; the numeric `df` measurement and unchanged 3 GiB guard remain mandatory. No source, native compiler or other engine cache is changed.
