@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #319 storage-guard test correction
+
+Run [#51955170460](https://github.com/Lacee5210/OAgin/actions/runs/51955170460) ran 619 regression tests: 618 passed, one failed. The lone failure was a stale regression assertion expecting the old standalone free-space comparison, while the builder now validates numeric input and then enforces the same 3 GiB threshold in one compound condition. The test now asserts that exact guard. The cache cleanup itself, native source patcher and engine build script are unchanged in this follow-up.
+
 ## 2026-12-26 — Quake 4 isolated build #318 runner cache recovery
 
 Run [#51954897439](https://github.com/Lacee5210/OAgin/actions/runs/51954897439) passed 619 regression tests and the Android toolchain setup, then stopped at the 3 GiB storage guard. Only 1,204 MiB was free. The runner's diagnostic identified regenerable home caches: Yarn (1.0 GiB), Puppeteer (563 MiB), Electron (202 MiB), Node-Gyp (109 MiB), Go build (170 MiB) and pip (31 MiB). The Q4 builder now conditionally purges only these named package/build caches when below the threshold, validating direct-child paths and refusing symlinks. It preserves Hugging Face, Google, JetBrains, yay/AUR, ccache, current Q4 incremental data and all other engine caches. The 3 GiB safety limit remains unchanged; retry is still Quake 4-only.
