@@ -708,6 +708,61 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
             self.assertIn(expected_sources, cmake_text)
             self.assertNotIn("list(APPEND SDL_JAVA_SOURCES", cmake_text)
 
+    def test_quake4_sdl3_jar_migrates_cached_three_helper_patch_without_rebuilding_cache(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        patcher = ROOT / "tools/patch_quake4_sdl_viewport_java_build.py"
+        touchcontrols = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
+        diagnostics = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
+        coordinates = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java"
+
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-sdl3-legacy-cache-") as temporary:
+            sdl_source = Path(temporary) / "sdl3"
+            sdl_source.mkdir()
+            cmake = sdl_source / "CMakeLists.txt"
+            prefix = chr(36) + "{SDL3_SOURCE_DIR}/android-project/"
+            legacy_sources = (
+                prefix + "oagin-touchcontrols/OaginGameViewport.java",
+                prefix + "oagin-touchcontrols/OaginViewportGeometry.java",
+                prefix + "oagin-quake4/Quake4ProcessDiagnostics.java",
+            )
+            marker = "# OAgin Quake 4: compile the shared viewport and diagnostics bridge with the SDL3 Android host."
+            legacy = (
+                marker + "\n"
+                "set(OAGIN_QUAKE4_ANDROID_JAVA_SOURCES\n"
+                + "".join('  "' + source + '"\n' for source in legacy_sources)
+                + ")\n"
+                "add_jar(SDL3-jar\n"
+                "    SOURCES " + chr(36) + "{SDL_JAVA_SOURCES} "
+                + chr(36) + "{OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}\n"
+                ")\n"
+            )
+            cmake.write_text(legacy, encoding="utf-8")
+            command = [
+                sys.executable, str(patcher),
+                "--sdl-source", str(sdl_source),
+                "--touchcontrols-source", str(touchcontrols),
+                "--diagnostics-source", str(diagnostics),
+                "--touch-coordinates-source", str(coordinates),
+            ]
+
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True, check=False)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+            migrated = cmake.read_text(encoding="utf-8")
+            self.assertEqual(1, migrated.count("Quake4TouchCoordinates.java"))
+            self.assertEqual(1, migrated.count(marker))
+            self.assertIn("Quake4TouchCoordinates.java", migrated)
+            self.assertIn(
+                "SOURCES " + chr(36) + "{SDL_JAVA_SOURCES} "
+                + chr(36) + "{OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}",
+                migrated,
+            )
+            self.assertNotIn("list(APPEND SDL_JAVA_SOURCES", migrated)
+
     def test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")
         patcher = self.read("tools/patch_quake4_android_window_placement.py")

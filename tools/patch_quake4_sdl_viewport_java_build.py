@@ -89,11 +89,42 @@ def _patch_cmake(source: str) -> str:
     if PATCH_MARKER in source:
         if source.count(PATCH_MARKER) != 1:
             raise SystemExit("SDL3 CMakeLists contains duplicate OAgin Quake 4 Java-source patch markers.")
-        if len(source_pattern.findall(source)) != 1 or source.count(expected_jar_sources) != 1:
-            raise SystemExit("SDL3 CMakeLists contains a partial or modified OAgin Quake 4 Java-source patch.")
+        if source.count(expected_jar_sources) != 1:
+            raise SystemExit("SDL3 CMakeLists contains a partial or modified OAgin Quake 4 Java-jar source target.")
         if "list(APPEND SDL_JAVA_SOURCES" in source:
             raise SystemExit("OAgin helpers must not be added to SDL_JAVA_SOURCES/source-jar inventory.")
-        return source
+        if len(source_pattern.findall(source)) == 1:
+            return source
+
+        # A persistent runner cache may still contain the previous three-helper
+        # patch. Upgrade that exact known shape in place without invalidating the
+        # SDL3/OpenQ4 dependency build cache.
+        legacy_sources = staged_sources[:-1]
+        legacy_pattern = re.compile(
+            r"(?m)^(?P<indent>[ \t]*)set\(OAGIN_QUAKE4_ANDROID_JAVA_SOURCES[ \t]*\r?\n"
+            r"(?P<body>(?:[ \t]+\"[^\r\n]+\"[ \t]*\r?\n){3})"
+            r"(?P=indent)\)[ \t]*$"
+        )
+        legacy_matches = list(legacy_pattern.finditer(source))
+        if len(legacy_matches) != 1:
+            raise SystemExit(
+                "SDL3 CMakeLists contains neither the current four-helper nor the known three-helper "
+                "OAgin Quake 4 Java-source patch."
+            )
+        match = legacy_matches[0]
+        old_paths = [line.strip().strip('"') for line in match.group("body").splitlines()]
+        if old_paths != list(legacy_sources):
+            raise SystemExit("Cached SDL3 OAgin Java-source patch contains unexpected helper paths.")
+        indent = match.group("indent")
+        upgraded_set = (
+            f"{indent}set(OAGIN_QUAKE4_ANDROID_JAVA_SOURCES\n"
+            + "".join(f'{indent}  "{path}"\n' for path in staged_sources)
+            + f"{indent})"
+        )
+        upgraded = source[:match.start()] + upgraded_set + source[match.end():]
+        if len(source_pattern.findall(upgraded)) != 1 or upgraded.count(PATCH_MARKER) != 1:
+            raise SystemExit("Cached SDL3 OAgin Java-source patch did not upgrade to the four-helper contract.")
+        return upgraded
 
     pattern = re.compile(
         r"(?m)^(?P<indent>[ \t]*)add_jar\(SDL3-jar[ \t]*\r?\n"

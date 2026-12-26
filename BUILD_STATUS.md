@@ -1,3 +1,9 @@
+## 2026-12-26 — Preserve persistent SDL3 cache while upgrading Quake 4 Java source list
+
+The Quake 4 SDL3 dependency tree is intentionally restored from a persistent, commit-keyed cache. The preceding failed build had already applied the earlier three-helper CMake source-list patch to that cached SDL3 source tree. The first follow-up patch added `Quake4TouchCoordinates.java` to the required list but would have rejected the existing old marker/list as a partial patch. That cache compatibility case is now handled explicitly: the patcher validates the exact previous three-helper form, replaces only that CMake source-list block with the current four-helper list, then verifies idempotence. Unknown or partially modified marker/list combinations still fail closed.
+
+A focused regression creates the exact old cached CMake shape, executes the patcher twice, and asserts that the fourth source appears exactly once. This preserves the source and build caches instead of deleting or recreating the SDL3 dependency tree. The next selection remains Quake 4 only, revision 104; no other engine artifact is selected.
+
 ## 2026-12-26 — Quake 4 #51875133444: SDL3 Java helper missing from standalone jar classpath
 
 The Quake 4-only run [#51875133444](https://github.com/Lacee5210/OAgin/actions/runs/51875133444) selected the correct engine and passed the full source/regression gate. It then failed before openQ4's native C/C++ compilation, while CMake built SDL3's `SDL3-jar` Java target. `SDLSurface.java` imported and called `com.oagin.quake4.Quake4TouchCoordinates`, but the build patcher staged only the viewport helpers and `Quake4ProcessDiagnostics.java`; therefore `javac` reported two unresolved-symbol errors for `Quake4TouchCoordinates`.

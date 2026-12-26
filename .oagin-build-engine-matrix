@@ -1,3 +1,3 @@
 engine=quake4
-reason=2026-12-26-retry-after-SDL3-Quake4TouchCoordinates-jar-classpath-fix
-revision=103
+reason=2026-12-26-retry-after-SDL3-Java-helper-fix-and-cached-three-helper-patch-migration
+revision=104
