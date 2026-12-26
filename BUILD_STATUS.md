@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #318 runner cache recovery
+
+Run [#51954897439](https://github.com/Lacee5210/OAgin/actions/runs/51954897439) passed 619 regression tests and the Android toolchain setup, then stopped at the 3 GiB storage guard. Only 1,204 MiB was free. The runner's diagnostic identified regenerable home caches: Yarn (1.0 GiB), Puppeteer (563 MiB), Electron (202 MiB), Node-Gyp (109 MiB), Go build (170 MiB) and pip (31 MiB). The Q4 builder now conditionally purges only these named package/build caches when below the threshold, validating direct-child paths and refusing symlinks. It preserves Hugging Face, Google, JetBrains, yay/AUR, ccache, current Q4 incremental data and all other engine caches. The 3 GiB safety limit remains unchanged; retry is still Quake 4-only.
+
 ## 2026-12-26 — Quake 4 isolated build #317 runner storage correction
 
 Run [#51954584472](https://github.com/Lacee5210/OAgin/actions/runs/51954584472) passed all 619 tests, then stopped before rebuilding because the runner had 1,204 MiB free and the Quake 4 builder requires at least 3 GiB. The builder now prunes only obsolete commit-keyed Quake 4 caches, preserves the active pinned incremental cache and pristine openQ4 source history, skips any stale cache with a held build lock, and reports top-level cache sizes after cleanup. Other engine caches and SDK/NDK installations are untouched.
