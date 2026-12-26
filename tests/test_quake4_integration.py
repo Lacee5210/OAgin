@@ -148,6 +148,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         import textwrap
 
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        patcher_source = patcher.read_text(encoding="utf-8")
+        self.assertIn("idUserInterface *target", patcher_source)
+        self.assertNotIn("const idUserInterface *target", patcher_source)
         fixture = textwrap.dedent("""
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
@@ -334,6 +337,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         import textwrap
 
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        patcher_source = patcher.read_text(encoding="utf-8")
+        self.assertIn("idUserInterface *target", patcher_source)
+        self.assertNotIn("const idUserInterface *target", patcher_source)
         fixture = textwrap.dedent("""
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
