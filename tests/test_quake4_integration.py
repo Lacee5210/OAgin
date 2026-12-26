@@ -374,7 +374,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             )
             legacy_v2 = legacy_v2.replace(
                 "console != NULL && console->Active(),\n",
-                "console != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),\\n",
+                "console != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),\n",
             )
             backend.write_text(legacy_v2, encoding="utf-8")
 
