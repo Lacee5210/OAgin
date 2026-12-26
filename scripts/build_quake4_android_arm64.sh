@@ -197,7 +197,7 @@ fi
 
 # A previous git worktree checkout may have filled the disk part-way through.
 # Restore only missing tracked paths after checking that no unreviewed edits
-# exist. The three reviewed Android patch files are reapplied below.
+# exist. The six reviewed Android patch files are reapplied below.
 SOURCE_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
 needs_checkout_repair=false
 while IFS= read -r status_line; do
@@ -546,6 +546,8 @@ assert len(doc["patchedOpenALCMakeListsSha256"]) == 64
 assert doc["androidPatchedSourceFiles"] == [
     "src/sys/sdl3/sdl3_backend.cpp",
     "src/ui/RetainedUI.cpp",
+    "src/framework/EventLoop.cpp",
+    "src/framework/Session_menu.cpp",
     "tools/tests/sdl3_multidisplay_windowing.py",
     "tools/tests/sdl3_strict_window.py"
 ]
