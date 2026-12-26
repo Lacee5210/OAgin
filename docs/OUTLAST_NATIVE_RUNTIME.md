@@ -1016,3 +1016,22 @@ not sufficient to accept a format; any actual decoder extension requires
 independent Ghidra field semantics, exact byte consumption, synthetic
 valid/invalid fixtures and a successful private validation against the real
 packages.
+
+
+## 2026-12-26 — direct Enum / non-Enum prefix telemetry and ARM64 build
+
+Source commit `4af691bd45cee3965e0b21140da8bb0624055412` adds a fixed,
+privacy-safe split of tagged-property prefix candidate counters:
+- direct `Enum` class exports;
+- all other direct export classes.
+
+Candidate export totals and offset-match histograms are reconciled by
+category before the payload inspector emits its JSON report. The output
+contains only numeric counts and 4-byte-aligned offsets; it does not expose
+class/object names, export indices or payload content.
+
+The Outlast-only Android ARM64 workflow [#161](https://github.com/Lacee5210/OAgin/actions/runs/51946726287)
+passed host CMake/CTest, the ELF verifier and the isolated static-library
+build with NDK 27.3.13750724. The generated objects were verified as
+ELF64 little-endian AArch64. This is the Outlast-native UE3 parser/runtime
+foundation only: no APK, playable Core, game data or other motor was built.
