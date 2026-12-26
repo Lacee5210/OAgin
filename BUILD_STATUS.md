@@ -1,3 +1,11 @@
+## 2026-12-26 — Quake 4 #51930939236: regression callers not updated for the fourth SDL3 Java helper
+
+The Quake 4-only run [#51930939236](https://github.com/Lacee5210/OAgin/actions/runs/51930939236) selected Quake 4 correctly and passed source restoration, runner setup and LFS preparation. The 618-test source/regression gate then failed four tests, before host dependency installation, NDK setup or native compilation.
+
+The failures were test-contract drift introduced when `--touch-coordinates-source` became a required patcher argument. Three tests in `tests/test_quake4_sdl_viewport_java_build.py` still called the patcher with only the former three arguments: the successful staging/idempotence test, the missing-viewport fail-closed test, and the ambiguous-CMake-anchor test. The tests now pass the fourth source path and verify that `Quake4TouchCoordinates.java` is actually staged. The fourth failure was a legacy source-text assertion expecting the exact phrase `SDL_JAVA_SOURCES is not modified`; the patcher documentation now retains that contract explicitly.
+
+No Quake 4 C/C++ compilation ran and no Engine Core was created or replaced in #51930939236. The next attempt remains Quake 4-only, revision 105. Other successful engines and their caches remain untouched.
+
 ## 2026-12-26 — Preserve persistent SDL3 cache while upgrading Quake 4 Java source list
 
 The Quake 4 SDL3 dependency tree is intentionally restored from a persistent, commit-keyed cache. The preceding failed build had already applied the earlier three-helper CMake source-list patch to that cached SDL3 source tree. The first follow-up patch added `Quake4TouchCoordinates.java` to the required list but would have rejected the existing old marker/list as a partial patch. That cache compatibility case is now handled explicitly: the patcher validates the exact previous three-helper form, replaces only that CMake source-list block with the current four-helper list, then verifies idempotence. Unknown or partially modified marker/list combinations still fail closed.

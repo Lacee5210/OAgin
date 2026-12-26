@@ -6,8 +6,8 @@ SDLSurface directly references Quake4TouchCoordinates and
 Quake4ProcessDiagnostics; the latter also supports the OAgin viewport helpers.
 The SDL3-jar target is built before the Quake 4 Android runtime module is
 compiled, so these Java sources must be added explicitly to this isolated
-compile target. They are not appended to SDL_JAVA_SOURCES or copied into the
-SDL source inventory.
+compile target. SDL_JAVA_SOURCES is not modified: these helpers are not
+appended to it or copied into the SDL source inventory.
 """
 from __future__ import annotations
 

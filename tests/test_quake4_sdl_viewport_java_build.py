@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PATCHER = ROOT / "tools/patch_quake4_sdl_viewport_java_build.py"
 TOUCHCONTROLS = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
 DIAGNOSTICS_SOURCE = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
+TOUCH_COORDINATES_SOURCE = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java"
 
 
 class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
@@ -43,6 +44,8 @@ class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
                 str(touchcontrols),
                 "--diagnostics-source",
                 str(DIAGNOSTICS_SOURCE),
+                "--touch-coordinates-source",
+                str(TOUCH_COORDINATES_SOURCE),
             ],
             check=False,
             capture_output=True,
@@ -68,6 +71,9 @@ class Quake4SdlViewportJavaBuildTests(unittest.TestCase):
 
         diagnostics_staged = self.sdl_root / "android-project/oagin-quake4/Quake4ProcessDiagnostics.java"
         self.assertEqual(DIAGNOSTICS_SOURCE.read_bytes(), diagnostics_staged.read_bytes())
+        coordinates_staged = self.sdl_root / "android-project/oagin-quake4/Quake4TouchCoordinates.java"
+        self.assertEqual(TOUCH_COORDINATES_SOURCE.read_bytes(), coordinates_staged.read_bytes())
+        self.assertIn("Quake4TouchCoordinates.java", cmake)
 
         before = cmake
         second = self.run_patcher()
