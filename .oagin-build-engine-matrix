@@ -1,3 +1,3 @@
 engine=quake4
-reason=2026-12-26-quake4-only-android-touch-route-v2-platform-guard-test-assertion
-revision=112
+reason=2026-12-26-quake4-only-android-touch-route-v2-whitespace-independent-guard-regression
+revision=113

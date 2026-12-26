@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 touch v2 regression: whitespace-independent platform guard check
+
+The Quake 4-only run [#51942253866](https://github.com/Lacee5210/OAgin/actions/runs/51942253866) passed 618 of 619 tests. The only failure was the synthetic test's exact newline/tab literal for the Android-only `SDL_WINDOW_HIDDEN` guard; the generated source contained the correct preprocessor condition and conditional check, but its indentation/line-ending representation differed. The test now uses a whitespace-independent regular expression to assert that the hidden-window check is nested under `#if !defined(__ANDROID__)`. No native patch or runtime behavior changed. The new attempt remains Quake 4-only at revision 113. No engine compilation ran in #51942253866.
+
 ## 2026-12-26 — Quake 4 touch v2 regression: assert Android hidden-window guard structurally
 
 The Quake 4-only run [#51941963597](https://github.com/Lacee5210/OAgin/actions/runs/51941963597) passed 618 of 619 regression tests. The only remaining failure was a test-order assertion that found `SDL_WINDOW_HIDDEN` in the preceding explanatory comment before finding the Android platform guard. It did not indicate a code or patcher failure. The assertion now matches the complete non-Android preprocessor block and its window-hidden check, so it tests the behavior directly rather than comment text. The next Quake 4-only run is revision 112. No native compiler ran in #51941963597.

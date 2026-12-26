@@ -902,3 +902,6 @@ The v2 patcher's idempotence validator now recognizes the two-line local predica
 
 
 The v2 source regression now checks the full `#if !defined(__ANDROID__)` guard around the desktop-only `SDL_WINDOW_HIDDEN` check, rather than relying on the first occurrence of that token (which also appears in the explanatory comment).
+
+
+The platform-guard regression uses a whitespace-independent regular expression so the test accepts the preprocessor block regardless of line-ending/tab rendering while still requiring the SDL hidden-window check to be nested under the non-Android guard.
