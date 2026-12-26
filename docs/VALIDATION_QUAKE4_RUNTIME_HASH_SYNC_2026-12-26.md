@@ -43,3 +43,18 @@ The package-only request updates the engine artifact manifest to Quake 4 run 519
 4. Only then verify the menu, touch input, single-player launch and actual audio output.
 
 A successful package workflow is not a substitute for this physical-device smoke test.
+
+## Package and publication result
+
+The package-only workflow [#51937029145](https://github.com/Lacee5210/OAgin/actions/runs/51937029145) completed successfully on 2026-12-26. Its clean-source regression suite passed 619 tests; Quake 4 Android host unit tests passed; the thirteen independently verified engine artifacts were restored; the complete ARM64 native matrix and SHA-256 attestation passed; the APK assembled; and the final APK manifest, DEX/runtime checks and 16 KB alignment verification passed.
+
+The versioned stable release is published:
+
+- APK: [OAgin-v0.5.109-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.109/OAgin-v0.5.109-Android-ARM64-debug.apk)
+- SHA-256 sidecar: [OAgin-v0.5.109-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/v0.5.109/OAgin-v0.5.109-Android-ARM64-debug.apk.sha256)
+- APK SHA-256: `04299743b26280b32d0f23559681c333fbe023ff3673c6752cce6405e53f2960`
+- Release page: [v0.5.109](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.109)
+
+The matching Quake 4 Engine Core is [run 51932001523](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-51932001523). The package-only isolated workflow [#51937029226](https://github.com/Lacee5210/OAgin/actions/runs/51937029226) completed its package handoff successfully; its native build, engine publication and APK handoff steps were skipped. No engine was rebuilt during this APK correction.
+
+Device acceptance remains outstanding: install OAgin 0.5.109 and make Quake 4 Core run 51932001523 the active installed Core, then confirm the SHA-256 mismatch is gone. Menu operation, touch input, single-player launch and actual audio playback still require physical-device smoke testing.

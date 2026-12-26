@@ -1,3 +1,13 @@
+## 2026-12-26 — OAgin 0.5.109 published with matching Quake 4 Core provenance
+
+The corrected package-only workflow [#51937029145](https://github.com/Lacee5210/OAgin/actions/runs/51937029145) completed successfully. Its 619-test clean-source suite and Quake 4 Android host unit tests passed. It restored the thirteen already verified Engine Core Releases (including Quake 4 #51932001523), passed the full ARM64 runtime matrix and native SHA-256 attestation, assembled OAgin 0.5.109 / versionCode 117, and passed the APK/runtime and 16 KB alignment verifiers.
+
+Published stable versioned APK: [OAgin 0.5.109](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.109). Asset: [OAgin-v0.5.109-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/v0.5.109/OAgin-v0.5.109-Android-ARM64-debug.apk). SHA-256: `04299743b26280b32d0f23559681c333fbe023ff3673c6752cce6405e53f2960`. Sidecar: [APK SHA-256 file](https://github.com/Lacee5210/OAgin/releases/download/v0.5.109/OAgin-v0.5.109-Android-ARM64-debug.apk.sha256).
+
+The app is paired with the latest successful Quake 4 Core [run #51932001523](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-51932001523). Isolated workflow [#51937029226](https://github.com/Lacee5210/OAgin/actions/runs/51937029226) completed package-only handoff successfully; its native build and engine release jobs were skipped. No native engine was rebuilt for this correction; all other Core artifacts were restored from their previous verified Releases.
+
+Final device acceptance is pending. Install OAgin 0.5.109 and ensure Quake 4 Core #51932001523 is the active installed version. Then confirm that the `libquake4.so` hash warning disappears and test the menu, touch, single-player launch and actual audio output.
+
 ## 2026-12-26 — Package-only run #51936400068: update legacy release-version and Q4 artifact assertions
 
 The 0.5.109 package-only run [#51936400068](https://github.com/Lacee5210/OAgin/actions/runs/51936400068) successfully validated all thirteen engine artifact source runs, checked out the source and passed the host/JDK/Python setup. The clean-source suite ran 619 tests and stopped on four stale test expectations before SDK setup, Core restoration or APK assembly:
