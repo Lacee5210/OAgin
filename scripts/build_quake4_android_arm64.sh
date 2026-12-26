@@ -170,7 +170,7 @@ echo "Quake 4 cache/storage breakdown after safe cleanup:"
 for report_root in "$ROOT/.cache" "$ROOT/.tmp" "$HOME/.cache"; do
   [[ -d "$report_root" && ! -L "$report_root" ]] || continue
   echo "--- $report_root ---"
-  du -x -h --max-depth=1 "$report_root" 2>/dev/null | sort -h | tail -n 25
+  du -x -h --max-depth=1 "$report_root" 2>/dev/null | sort -h | tail -n 25 || true
 done
 [[ "$AVAILABLE_BYTES" =~ ^[0-9]+$ && "$AVAILABLE_BYTES" -ge 3221225472 ]] || fail "At least 3 GiB of free space is required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
 [[ "$AVAILABLE_INODES" =~ ^[0-9]+$ && "$AVAILABLE_INODES" -ge 30000 ]] || fail "At least 30000 free inodes are required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
