@@ -43,3 +43,7 @@ Install OAgin 0.5.110, then make sure Quake 4 Core run 51957578002 is the active
 ## Device update — 2026-12-26
 
 The supplied follow-up `oagin.log` confirms OAgin 0.5.110-debug / versionCode 118, active Quake 4 Core #51957578002, successful Core content verification and successful loading of the APK-owned `OQ4Cxx`, `SDL3` and `quake4` libraries. The launch is no longer blocked by the earlier `libquake4.so` mismatch. Full device details and remaining acceptance gates are recorded in [VALIDATION_QUAKE4_DEVICE_0.5.110_2026-12-26.md](VALIDATION_QUAKE4_DEVICE_0.5.110_2026-12-26.md).
+
+## Superseding update — Quake 4 Core #341 and OAgin 0.5.111
+
+After the 0.5.110/#329 pairing documented above, isolated native build #341 (run 52003219231) produced and published a newer Quake 4 Core. The newly supplied 0.5.110-debug screenshot again reports a `libquake4.so` mismatch. The 0.5.110 APK still embeds the #329 library bytes, so it must not be paired with Core #341. The repository has now selected Core #341 and requested a package-only OAgin 0.5.111 / versionCode 119 rebuild. See [the 0.5.111 synchronization record](VALIDATION_QUAKE4_RUNTIME_HASH_SYNC_0.5.111_2026-12-26.md). Package and device verification are pending; the native hash guard remains unchanged.

@@ -42,8 +42,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 118", app)
-        self.assertIn("versionName '0.5.110'", app)
+        self.assertIn("versionCode 119", app)
+        self.assertIn("versionName '0.5.111'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -61,8 +61,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         version = self.read("app/build.gradle")
 
-        self.assertIn("versionCode 118", version)
-        self.assertIn("versionName '0.5.110'", version)
+        self.assertIn("versionCode 119", version)
+        self.assertIn("versionName '0.5.111'", version)
         # The manifest pairing is invariant in both package-only and isolated
         # Quake 4 builds; the matrix marker is intentionally per-run.
         self.assertIn(marker.get("engine"), (
@@ -70,8 +70,8 @@ class Quake4IntegrationTests(unittest.TestCase):
             "quakespasm", "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom",
             "openjk", "outlast", "rtcw", "doom3bfg", "nfsmw-xbox", "nfsmw-pc",
         ))
-        self.assertEqual(artifact_runs["quake4"], 51957578002)
-        self.assertIn("0.5.110", artifact_runs["package_request"])
+        self.assertEqual(artifact_runs["quake4"], 52003219231)
+        self.assertIn("0.5.111", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)

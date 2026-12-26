@@ -1,3 +1,12 @@
+## 2026-12-26 — Quake 4 Core #341 success and OAgin 0.5.111 package-only hash synchronization
+
+The dedicated Quake 4 ARM64 workflow [#341](https://github.com/Lacee5210/OAgin/actions/runs/52003219231) completed successfully. Its regression/source checks, Android toolchain preparation, native build and runtime packaging all passed. The build log verifies the pinned openQ4 source and bounded Android patch worktree, all seven ARM64 libraries, ELF64/AArch64 architecture, SONAMEs, dependency closure and 16 KB PT_LOAD alignment. The standalone [Quake 4 Core #341 Release](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52003219231) was published with a 769,045,002-byte archive and SHA-256 sidecar. No other Engine Core was rebuilt. The combined-APK job in #341 was intentionally skipped.
+
+The supplied OAgin 0.5.110-debug screenshot detects the retail game-data signature but reports `Quake 4 library SHA-256 mismatch: libquake4.so`. The app source still pins Quake 4 run 51957578002 (#329), whereas the new #341 Core carries a newer native library set. If #341 is the active installed Core, pairing it with the older 0.5.110 APK is expected to trip the fail-closed hash check. The screenshot does not expose the active Core ID or raw hashes, so that exact installed pair is not assumed as proven.
+
+The artifact manifest now selects Quake 4 run 52003219231 and retains the other twelve verified engine run IDs unchanged. The app advances to OAgin 0.5.111 / versionCode 119 and the build matrix selects `engine=package`. This is a package-only synchronization: the existing 13 Core Releases are restored and verified, the seven Quake 4 native hashes are checked against the #341 Core, and the APK is assembled and published without rebuilding any engine. Runtime SHA-256 checks remain enabled. Package CI and on-device runtime verification are pending.
+
+
 ## 2026-12-26 — Quake 4 isolated build #340 EventLoop cache migration
 
 The isolated ARM64 run [#340](https://github.com/Lacee5210/OAgin/actions/runs/51997892189) selected only quake4. Checkout, runner/toolchain setup, source/provenance checks and all 622 repository regression tests (two skipped) passed. Ninja began the native build and failed at src/framework/EventLoop.cpp before the remaining 332 targets could complete. The emitted source still contained the old const bool sessionHandled = session->ProcessEvent(...) patch and literal backslash-t text.

@@ -1,3 +1,12 @@
+## 2026-12-26 — Quake 4 Core #341 / OAgin 0.5.111 APK hash synchronization
+
+The Quake 4-only native build [#341](https://github.com/Lacee5210/OAgin/actions/runs/52003219231) succeeded and published [Core #341](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52003219231). The verified build contains the exact seven-library ARM64 inventory, closed SONAME/dependency checks and 16 KB PT_LOAD alignment. No other engine was rebuilt.
+
+The supplied OAgin 0.5.110-debug screenshot reports a `libquake4.so` SHA-256 mismatch while detecting the retail data signature. OAgin 0.5.110 is still paired to Core #329 (run 51957578002), so it does not contain the new #341 native bytes. If #341 is active in CORES, the existing APK/Core mismatch is expected; the screenshot itself does not show the active Core ID or hash values. Do not remove or bypass the fail-closed check.
+
+The artifact manifest now points to Core run 52003219231, all other engine run IDs are unchanged, the app advances to 0.5.111 / versionCode 119, and the matrix selects package-only. The package workflow must restore all thirteen independently verified Core Releases, verify the seven exact Quake 4 native hashes in the #341 asset, assemble the combined APK and publish v0.5.111. No engine builder is selected. Device acceptance remains pending until v0.5.111 is installed with Core #341 active and the runtime status clears the mismatch. Touch/menu, single-player gameplay and audio remain separate acceptance checks.
+
+
 # Quake 4 Android runtime — openQ4 0.15.0
 
 ## Status
