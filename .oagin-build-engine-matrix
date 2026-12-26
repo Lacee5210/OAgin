@@ -1,3 +1,3 @@
 engine=quake4
-reason=2026-12-26-quake4-only-native-click-callsite-trace-and-v2-manifest-sync
-revision=115
+reason=2026-12-26-quake4-only-remove-undeclared-loading-helper-v3
+revision=116
