@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Stage OAgin viewport and Quake 4 diagnostics helpers into SDL3's temporary Java-jar build.
+"""Stage OAgin runtime helpers into SDL3's temporary Java-jar build.
 
-SDL 3.4.18's CMakeLists.txt only globs org/libsdl/app/*.java. Quake 4's
-patched SDLSurface needs OaginGameViewport and Quake4ProcessDiagnostics for its
-runtime geometry contract. This patch adds those three sources to SDL3-jar only.
-SDL_JAVA_SOURCES is not modified and the helpers are not copied into SDL's
-source inventory.
+SDL 3.4.18's CMakeLists.txt only globs org/libsdl/app/*.java. The patched
+SDLSurface directly references Quake4TouchCoordinates and
+Quake4ProcessDiagnostics; the latter also supports the OAgin viewport helpers.
+The SDL3-jar target is built before the Quake 4 Android runtime module is
+compiled, so these Java sources must be added explicitly to this isolated
+compile target. They are not appended to SDL_JAVA_SOURCES or copied into the
+SDL source inventory.
 """
 from __future__ import annotations
 
@@ -18,10 +20,15 @@ VIEWPORT_STAGE_RELATIVE = Path("android-project/oagin-touchcontrols")
 DIAGNOSTICS_STAGE_RELATIVE = Path("android-project/oagin-quake4")
 HELPERS = ("OaginGameViewport.java", "OaginViewportGeometry.java")
 DIAGNOSTICS_HELPER = "Quake4ProcessDiagnostics.java"
+TOUCH_COORDINATES_HELPER = "Quake4TouchCoordinates.java"
 CMAKE_RELATIVE = Path("CMakeLists.txt")
 
 
-def _read_helper_sources(touchcontrols_source: Path, diagnostics_source: Path) -> dict[str, str]:
+def _read_helper_sources(
+    touchcontrols_source: Path,
+    diagnostics_source: Path,
+    touch_coordinates_source: Path,
+) -> dict[str, str]:
     result: dict[str, str] = {}
     for name in HELPERS:
         path = touchcontrols_source / name
@@ -46,6 +53,19 @@ def _read_helper_sources(touchcontrols_source: Path, diagnostics_source: Path) -
     if "public final class Quake4ProcessDiagnostics" not in diagnostics or "public static void info(" not in diagnostics:
         raise SystemExit("Quake4ProcessDiagnostics no longer exposes the required public info bridge.")
     result[DIAGNOSTICS_HELPER] = diagnostics
+
+    if touch_coordinates_source.is_symlink() or not touch_coordinates_source.is_file():
+        raise SystemExit(
+            f"Quake 4 touch-coordinate Java source is missing or unsafe: {touch_coordinates_source}"
+        )
+    touch_coordinates_path = touch_coordinates_source.resolve(strict=True)
+    touch_coordinates = touch_coordinates_path.read_text(encoding="utf-8")
+    if "package com.oagin.quake4;" not in touch_coordinates:
+        raise SystemExit("Quake4TouchCoordinates must remain in package com.oagin.quake4.")
+    if ("public final class Quake4TouchCoordinates" not in touch_coordinates
+            or "public static float normalize(" not in touch_coordinates):
+        raise SystemExit("Quake4TouchCoordinates no longer exposes the required public normalize helper.")
+    result[TOUCH_COORDINATES_HELPER] = touch_coordinates
     return result
 
 
@@ -55,6 +75,7 @@ def _patch_cmake(source: str) -> str:
         staged_prefix + "oagin-touchcontrols/OaginGameViewport.java",
         staged_prefix + "oagin-touchcontrols/OaginViewportGeometry.java",
         staged_prefix + "oagin-quake4/Quake4ProcessDiagnostics.java",
+        staged_prefix + "oagin-quake4/Quake4TouchCoordinates.java",
     )
     source_pattern = re.compile(
         r"(?m)^[ \t]*set\(OAGIN_QUAKE4_ANDROID_JAVA_SOURCES[ \t]*\r?\n"
@@ -104,12 +125,20 @@ def _patch_cmake(source: str) -> str:
     return patched
 
 
-def patch_source_tree(sdl_source: Path, touchcontrols_source: Path, diagnostics_source: Path) -> None:
+def patch_source_tree(
+    sdl_source: Path,
+    touchcontrols_source: Path,
+    diagnostics_source: Path,
+    touch_coordinates_source: Path,
+) -> None:
     sdl_source = sdl_source.resolve(strict=True)
     touchcontrols_source = touchcontrols_source.resolve(strict=True)
     if diagnostics_source.is_symlink() or not diagnostics_source.is_file():
         raise SystemExit("Quake 4 process diagnostics Java source must be a regular, non-symlinked file.")
     diagnostics_source = diagnostics_source.resolve(strict=True)
+    if touch_coordinates_source.is_symlink() or not touch_coordinates_source.is_file():
+        raise SystemExit("Quake 4 touch-coordinate Java source must be a regular, non-symlinked file.")
+    touch_coordinates_source = touch_coordinates_source.resolve(strict=True)
     if not sdl_source.is_dir() or not touchcontrols_source.is_dir():
         raise SystemExit("SDL source and OAgin touch-controls source directories must exist.")
 
@@ -117,7 +146,9 @@ def patch_source_tree(sdl_source: Path, touchcontrols_source: Path, diagnostics_
     if not cmake_path.is_file() or cmake_path.is_symlink():
         raise SystemExit(f"Pinned SDL3 CMakeLists.txt is missing or unsafe: {cmake_path}")
 
-    helper_sources = _read_helper_sources(touchcontrols_source, diagnostics_source)
+    helper_sources = _read_helper_sources(
+        touchcontrols_source, diagnostics_source, touch_coordinates_source
+    )
     cmake_before = cmake_path.read_text(encoding="utf-8")
     cmake_after = _patch_cmake(cmake_before)
 
@@ -138,14 +169,15 @@ def patch_source_tree(sdl_source: Path, touchcontrols_source: Path, diagnostics_
             temporary.write_text(value, encoding="utf-8")
             temporary.replace(destination)
 
-    diagnostics_destination = diagnostics_stage / DIAGNOSTICS_HELPER
-    diagnostics_value = helper_sources[DIAGNOSTICS_HELPER]
-    if diagnostics_destination.exists() and diagnostics_destination.is_symlink():
-        raise SystemExit(f"Refusing to overwrite a symlinked SDL3 diagnostics destination: {diagnostics_destination}")
-    if not diagnostics_destination.is_file() or diagnostics_destination.read_text(encoding="utf-8") != diagnostics_value:
-        temporary = diagnostics_destination.with_suffix(diagnostics_destination.suffix + ".tmp")
-        temporary.write_text(diagnostics_value, encoding="utf-8")
-        temporary.replace(diagnostics_destination)
+    for helper_name in (DIAGNOSTICS_HELPER, TOUCH_COORDINATES_HELPER):
+        destination = diagnostics_stage / helper_name
+        value = helper_sources[helper_name]
+        if destination.exists() and destination.is_symlink():
+            raise SystemExit(f"Refusing to overwrite a symlinked SDL3 helper destination: {destination}")
+        if not destination.is_file() or destination.read_text(encoding="utf-8") != value:
+            temporary = destination.with_suffix(destination.suffix + ".tmp")
+            temporary.write_text(value, encoding="utf-8")
+            temporary.replace(destination)
 
     # CMake is written last: a failed source copy never leaves a half-enabled target.
     if cmake_after != cmake_before:
@@ -159,12 +191,14 @@ def patch_source_tree(sdl_source: Path, touchcontrols_source: Path, diagnostics_
         staged = viewport_stage / name
         if not staged.is_file() or staged.read_text(encoding="utf-8") != helper_sources[name]:
             raise SystemExit(f"Staged OAgin viewport Java source verification failed: {staged}")
-    if not diagnostics_destination.is_file() or diagnostics_destination.read_text(encoding="utf-8") != diagnostics_value:
-        raise SystemExit(f"Staged Quake 4 diagnostics Java source verification failed: {diagnostics_destination}")
+    for helper_name in (DIAGNOSTICS_HELPER, TOUCH_COORDINATES_HELPER):
+        staged = diagnostics_stage / helper_name
+        if not staged.is_file() or staged.read_text(encoding="utf-8") != helper_sources[helper_name]:
+            raise SystemExit(f"Staged Quake 4 Java helper verification failed: {staged}")
 
     print(
-        "PASS: OaginGameViewport, OaginViewportGeometry and Quake4ProcessDiagnostics "
-        "are compiled by SDL3-jar without changing SDL_JAVA_SOURCES."
+        "PASS: OaginGameViewport, OaginViewportGeometry, Quake4ProcessDiagnostics and "
+        "Quake4TouchCoordinates are compiled by SDL3-jar without changing SDL_JAVA_SOURCES."
     )
 
 
@@ -183,8 +217,19 @@ def main() -> int:
         type=Path,
         help="Quake4ProcessDiagnostics.java from quake4-runtime/src/main/java/com/oagin/quake4",
     )
+    parser.add_argument(
+        "--touch-coordinates-source",
+        required=True,
+        type=Path,
+        help="Quake4TouchCoordinates.java from quake4-runtime/src/main/java/com/oagin/quake4",
+    )
     args = parser.parse_args()
-    patch_source_tree(args.sdl_source, args.touchcontrols_source, args.diagnostics_source)
+    patch_source_tree(
+        args.sdl_source,
+        args.touchcontrols_source,
+        args.diagnostics_source,
+        args.touch_coordinates_source,
+    )
     return 0
 
 

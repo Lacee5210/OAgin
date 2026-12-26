@@ -258,7 +258,8 @@ python3 "$ROOT/tools/patch_quake4_sdl_surface_touch_coords.py" --surface "$SDL_J
 python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" \
   --sdl-source "$SDL_SOURCE" \
   --touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" \
-  --diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
+  --diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java" \
+  --touch-coordinates-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java"
 
 OPENAL_SHA256="fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894"
 mkdir -p "$BUILD_CACHE/downloads" "$BUILD_CACHE/sources"
@@ -383,10 +384,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$ROOT/tools/patch_quake4_android_touch_menu_route.py" "$ROOT/tools/patch_quake4_openal_android_backend.py" "$OPENAL_SOURCE" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$ROOT/tools/patch_quake4_android_touch_menu_route.py" "$ROOT/tools/patch_quake4_openal_android_backend.py" "$OPENAL_SOURCE" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher, touch_menu_patcher, openal_backend_patcher, openal_source = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher, touch_menu_patcher, openal_backend_patcher, openal_source, touch_coordinates_source = sys.argv[2:]
 viewport_digest = hashlib.sha256()
 for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
     data = (pathlib.Path(viewport_source) / name).read_bytes()
@@ -420,6 +421,7 @@ manifest = {
     "androidSurfaceContractPatchSha256": hashlib.sha256(pathlib.Path(surface_contract_patcher).read_bytes()).hexdigest(),
     "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
+    "oaginTouchCoordinatesSourceSha256": hashlib.sha256(pathlib.Path(touch_coordinates_source).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
     "androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v1",
     "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),

@@ -1,3 +1,11 @@
+## 2026-12-26 — Quake 4 #51875133444: SDL3 Java helper missing from standalone jar classpath
+
+The Quake 4-only run [#51875133444](https://github.com/Lacee5210/OAgin/actions/runs/51875133444) selected the correct engine and passed the full source/regression gate. It then failed before openQ4's native C/C++ compilation, while CMake built SDL3's `SDL3-jar` Java target. `SDLSurface.java` imported and called `com.oagin.quake4.Quake4TouchCoordinates`, but the build patcher staged only the viewport helpers and `Quake4ProcessDiagnostics.java`; therefore `javac` reported two unresolved-symbol errors for `Quake4TouchCoordinates`.
+
+The fix extends `tools/patch_quake4_sdl_viewport_java_build.py` to validate and stage `Quake4TouchCoordinates.java` alongside `Quake4ProcessDiagnostics.java` in the isolated `android-project/oagin-quake4` directory, and adds that source path to the exact `SDL3-jar` CMake source list. `SDL_JAVA_SOURCES` remains unchanged. The builder passes the source explicitly and records its SHA-256 in `oagin-quake4-runtime.json`. A focused regression now invokes the patcher twice against a clean synthetic SDL3 CMake project and verifies exact staging, one CMake entry and idempotence.
+
+No C++ translation unit or Quake 4 native library was compiled in #51875133444; no Core was packaged or published. The retry remains Quake 4-only, with revision 103. Existing successful Engine Core artifacts and commit-keyed build caches are preserved.
+
 ## 2026-12-26 — Trigger Quake 4-only retry after patcher regex correction
 
 The route patcher was corrected in commit `0a5708cb408bc2e88312958064f4727942314072`. That patcher-only commit did not match the isolated ARM64 workflow's path filters, so it did not create a new native-build run. Updated `.oagin-build-engine-matrix` to `engine=quake4`, revision 102, to invoke the same Quake 4-only preflight and ARM64 build. The previous #51874602552 preflight failure occurred before dependency setup and native compilation; it did not modify any Core artifact.

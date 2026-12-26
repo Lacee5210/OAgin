@@ -633,7 +633,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
             'python3 "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" '
             '--sdl-source "$SDL_SOURCE" '
             '--touchcontrols-source "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" '
-            '--diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"'
+            '--diagnostics-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java" '
+            '--touch-coordinates-source "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java"'
         )
         # The builder intentionally uses shell line continuations for readability.
         # Normalize them before comparing, while retaining the complete command
@@ -654,6 +655,9 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn("OaginViewportGeometry.java", patcher)
         self.assertIn("SDL_JAVA_SOURCES is not modified", patcher)
         self.assertIn("Quake4ProcessDiagnostics.java", patcher)
+        self.assertIn("Quake4TouchCoordinates.java", patcher)
+        self.assertIn("--touch-coordinates-source", patcher)
+        self.assertIn('"oaginTouchCoordinatesSourceSha256"', builder)
         self.assertIn("android-project/oagin-quake4", patcher)
         self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
         self.assertIn('"oaginViewportJavaSourceSha256": viewport_digest.hexdigest()', builder)
@@ -661,6 +665,48 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         # Only the SDL host package is copied to the Core; the shared viewport
         # classes remain supplied by the existing Android library dependency.
         self.assertIn('cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"', builder)
+
+    def test_quake4_sdl3_jar_stages_touch_coordinates_class_and_is_idempotent(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        patcher = ROOT / "tools/patch_quake4_sdl_viewport_java_build.py"
+        touchcontrols = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols"
+        diagnostics = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java"
+        coordinates = ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java"
+
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-sdl3-jar-") as temporary:
+            sdl_source = Path(temporary) / "sdl3"
+            sdl_source.mkdir()
+            cmake = sdl_source / "CMakeLists.txt"
+            cmake.write_text(
+                "add_jar(SDL3-jar\n"
+                "    SOURCES " + chr(36) + "{SDL_JAVA_SOURCES}\n"
+                ")\n",
+                encoding="utf-8",
+            )
+            command = [
+                sys.executable, str(patcher),
+                "--sdl-source", str(sdl_source),
+                "--touchcontrols-source", str(touchcontrols),
+                "--diagnostics-source", str(diagnostics),
+                "--touch-coordinates-source", str(coordinates),
+            ]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True, check=False)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+            staged = sdl_source / "android-project/oagin-quake4/Quake4TouchCoordinates.java"
+            self.assertEqual(coordinates.read_text(encoding="utf-8"), staged.read_text(encoding="utf-8"))
+            cmake_text = cmake.read_text(encoding="utf-8")
+            self.assertEqual(1, cmake_text.count("Quake4TouchCoordinates.java"))
+            expected_sources = (
+                "SOURCES " + chr(36) + "{SDL_JAVA_SOURCES} "
+                + chr(36) + "{OAGIN_QUAKE4_ANDROID_JAVA_SOURCES}"
+            )
+            self.assertIn(expected_sources, cmake_text)
+            self.assertNotIn("list(APPEND SDL_JAVA_SOURCES", cmake_text)
 
     def test_quake4_builder_patches_android_activity_owned_sdl3_window_and_runs_platform_tests(self):
         builder = self.read("scripts/build_quake4_android_arm64.sh")
