@@ -968,3 +968,10 @@ Run #320 (51955361404) ran 619 regression tests: 618 passed, one failed. The onl
 Run #321 (51955556512) completed all 619 regression tests and executed the bounded runner-cache cleanup. It reclaimed the selected Yarn, Puppeteer, Electron, Node-Gyp, pip and Go caches and raised free disk space from 1,204 MiB to 3,295 MiB, above the 3 GiB build minimum. The run then exited in the diagnostic size-report loop: one `du` invocation returned a non-zero status (for example, because a cache entry changed while being enumerated) and `set -o pipefail` promoted that informational report failure to a build failure.
 
 The top-level cache-size report is now best-effort (`|| true`). The numeric free-space measurement and the 3 GiB guard remain mandatory and unchanged. This allows the native Quake 4 build to proceed when storage is sufficient even if one diagnostic directory cannot be fully traversed. The current Quake 4 Ninja cache and every other engine cache remain preserved.
+
+
+## 2026-12-26 — Isolated build #322: retain the reviewed Retained UI patch in the persistent worktree
+
+Run #322 (51955781359) passed all 619 regression tests, the selected Android toolchain setup and the 3 GiB disk-space guard (3,264 MiB free after safe cache cleanup). It then stopped at the persistent Quake 4 worktree integrity gate because the worktree contained the expected modified file `src/ui/RetainedUI.cpp` from the previously reviewed Android touch-route v2/v3 instrumentation. The provenance builder already hashes this file, declares it in `androidPatchedSourceFiles`, and the patcher reapplies/validates its unique marker. The retry allowlist had only permitted `src/sys/sdl3/sdl3_backend.cpp` and the two SDL window test files, so it incorrectly classified the documented Retained UI patch as unreviewed.
+
+The allowlist now includes `src/ui/RetainedUI.cpp`. All other modified, staged, added or untracked paths remain rejected; the clean upstream history cache is still separate. This does not reset, discard or rewrite the existing Quake 4 worktree and does not change native touch behavior. The next Quake 4-only run is revision 123.
