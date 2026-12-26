@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #320 cache-protection test capitalization
+
+Run [#51955361404](https://github.com/Lacee5210/OAgin/actions/runs/51955361404) ran 619 tests: 618 passed, one failed. The lone failure was a case-sensitive regression assertion expecting the phrase `do not touch Google,` in lower case while the builder documentation correctly begins `Do not touch Google,`. The assertion capitalization is corrected; no builder or native source change is needed.
+
 ## 2026-12-26 — Quake 4 isolated build #319 storage-guard test correction
 
 Run [#51955170460](https://github.com/Lacee5210/OAgin/actions/runs/51955170460) ran 619 regression tests: 618 passed, one failed. The lone failure was a stale regression assertion expecting the old standalone free-space comparison, while the builder now validates numeric input and then enforces the same 3 GiB threshold in one compound condition. The test now asserts that exact guard. The cache cleanup itself, native source patcher and engine build script are unchanged in this follow-up.
