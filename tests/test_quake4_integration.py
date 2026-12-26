@@ -73,8 +73,13 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertNotIn("OaginTouchControlsView", host)
         self.assertNotIn("setCursorVisibleForActiveView", sdl)
         self.assertIn("SDLActivity.onNativeTouch(touchDevId, pointerId, action, x, y, p)", surface)
-        self.assertIn('setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "1")', host)
+        self.assertIn('setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "0")', host)
         self.assertIn('setEnvironmentVariable("SDL_MOUSE_TOUCH_EVENTS", "0")', host)
+        self.assertIn('setEnvironmentVariable("ALSOFT_DRIVERS", "opensl")', host)
+        self.assertIn('"s_useOpenAL", "1"', host)
+        self.assertIn('"s_muteUnfocused", "0"', host)
+        self.assertIn("SDL_TOUCH_MOUSE_EVENTS=0 SDL_MOUSE_TOUCH_EVENTS=0", host)
+        self.assertIn("ALSOFT_DRIVERS=opensl", host)
         self.assertIn('setEnvironmentVariable("SDL_EVENT_LOGGING", "2")', host)
         self.assertIn("QUAKE4_INPUT_AUDIO_POLICY", host)
         self.assertIn('setEnvironmentVariable("ALSOFT_LOGLEVEL", "3")', host)
@@ -102,6 +107,100 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("patch_quake4_sdl_surface_touch_coords.py", builder)
         self.assertNotIn("patch_quake4_sdl_touch_controls.py", builder)
         self.assertIn("class Quake4TouchCoordinates", coordinates)
+
+
+    def test_quake4_native_touch_menu_route_is_independent_of_physical_mouse_preference(self):
+        import subprocess
+        import sys
+        import tempfile
+        import textwrap
+
+        patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        fixture = textwrap.dedent("""
+            static bool SDL3_ShouldRouteMenuMouse(void) {
+                if (!s_sdlWindow || !win32.in_mouse.GetBool()
+                        || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) {
+                    return false;
+                }
+                return (session != NULL && session->IsGUIActive())
+                        || (console != NULL && console->Active());
+            }
+
+            static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
+                if (!in_touchscreen.GetBool() || !s_sdlWindow) return;
+                const bool routed = SDL3_ShouldRouteMenuMouse()
+                    && SDL3_SetRoutedCursorFromWindowPosition(event.x, event.y, dx, dy);
+                if (down && routed) SDL3_QueueMouseButtonEvent(K_MOUSE1, true, eventTime, routed);
+            }
+        """)
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-menu-") as temporary:
+            root = Path(temporary)
+            backend = root / "src/sys/sdl3/sdl3_backend.cpp"
+            backend.parent.mkdir(parents=True)
+            backend.write_text(fixture, encoding="utf-8")
+            command = [sys.executable, str(patcher), "--source", str(root)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True, check=False)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            patched = backend.read_text(encoding="utf-8")
+            mouse = patched.split("static bool SDL3_ShouldRouteMenuMouse(void)", 1)[1].split(
+                "static bool SDL3_ShouldRouteMenuTouch(void)", 1
+            )[0]
+            touch = patched.split("static bool SDL3_ShouldRouteMenuTouch(void)", 1)[1].split(
+                "static void SDL3_HandleFingerEvent", 1
+            )[0]
+            finger = patched.split("static void SDL3_HandleFingerEvent", 1)[1]
+            self.assertIn("!win32.in_mouse.GetBool()", mouse)
+            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1", touch)
+            self.assertNotIn("in_mouse.GetBool()", touch)
+            self.assertIn("SDL3_ShouldRouteMenuTouch()", finger)
+            self.assertNotIn("SDL3_ShouldRouteMenuMouse()", finger)
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1"))
+
+    def test_quake4_openal_android_patch_requires_the_actual_open_sl_backend(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        patcher = ROOT / "tools/patch_quake4_openal_android_backend.py"
+        fixture = """project(OpenAL
+    VERSION 1.25.2
+    LANGUAGES C CXX)
+
+option(ALSOFT_BACKEND_OBOE "Enable Oboe backend" ON)
+option(ALSOFT_REQUIRE_OBOE "Require Oboe backend" OFF)
+option(ALSOFT_BACKEND_OPENSL "Enable OpenSL backend" ON)
+option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
+
+# Check for Oboe (Android) backend
+"""
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-openal-") as temporary:
+            root = Path(temporary)
+            cmake = root / "CMakeLists.txt"
+            cmake.write_text(fixture, encoding="utf-8")
+            command = [sys.executable, str(patcher), "--source", str(root)]
+            for _ in range(2):
+                result = subprocess.run(command, text=True, capture_output=True, check=False)
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            patched = cmake.read_text(encoding="utf-8")
+            self.assertIn("ALSOFT_BACKEND_OBOE OFF CACHE BOOL", patched)
+            self.assertIn("ALSOFT_BACKEND_OPENSL ON CACHE BOOL", patched)
+            self.assertIn("ALSOFT_REQUIRE_OPENSL ON CACHE BOOL", patched)
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_OPENSL_REQUIRED_V1"))
+
+    def test_quake4_builder_runs_only_quake4_touch_and_openal_source_patches_before_build(self):
+        builder = self.read("scripts/build_quake4_android_arm64.sh")
+        self.assertIn("patch_quake4_android_touch_menu_route.py", builder)
+        self.assertIn("patch_quake4_openal_android_backend.py", builder)
+        self.assertLess(builder.index("patch_quake4_android_touch_menu_route.py"),
+                        builder.index("mesonbuild.mesonmain subprojects download sdl3"))
+        self.assertLess(builder.index('OPENAL_SOURCE="$OPENAL_CACHE"'),
+                        builder.index("patch_quake4_openal_android_backend.py"))
+        self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
+                        builder.index("prepare_android_deps.py"))
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v1"', builder)
+        self.assertIn('"openalAndroidBackendPatchId": "android-opensl-required-v1"', builder)
+        self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
 
     def test_quake4_native_touch_coordinate_patcher_transforms_clean_sdl_source_and_is_idempotent(self):
         import subprocess

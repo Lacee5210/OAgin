@@ -822,3 +822,32 @@ The target-device 0.5.107-debug log confirms Android MotionEvent delivery to the
 ## 2026-12-26 — 0.5.108-debug device log review and native log routing
 
 The 0.5.108-debug device log confirms Java `MotionEvent` delivery and the correct SurfaceView-local coordinate contract, as well as native Core #281 loading. It records `SDL_EVENT_LOGGING=2` in the Quake 4 host's pre-SDL environment policy. SDL event-queue diagnostics use `SDL_Log()`; on Android these are written to the system log/logcat, not the app's custom `oagin.log`. Absence of `SDL_EVENT_FINGER_*` and `SDL_EVENT_MOUSE_*` in `oagin.log` is therefore inconclusive. The next test must capture Android logcat while tapping and dragging in the menu, and include the profile's `user-data/logs/openq4.log` and `openal-soft.log`. Only after correlating Android MotionEvents, SDL native events and openQ4 menu handling may we decide whether to modify the Java/JNI host or the Quake 4 native engine. Reuse all unrelated Core artifacts.
+
+
+## 2026-12-26 — Quake 4 source audit: native touch routing and Android audio policy
+
+The pinned engine was audited at openQ4 v0.15.0 / 0fc858e6e7ea771859c122249a255a402f9c6363, together with OAgin's SDL3 Java host and the Quake 4-only #281 build logs.
+
+### Touch/menu root cause
+
+The Java SDLSurface already delivers native SDL_EVENT_FINGER_* events, and the openQ4 SDL3 backend already implements a direct finger-to-menu-cursor/click route. However, the Android Activity forced SDL_TOUCH_MOUSE_EVENTS=1, overriding openQ4's SDL default hint SDL_HINT_TOUCH_MOUSE_EVENTS=0. That enabled a second, SDL-synthesized mouse stream in parallel with the engine's native finger route.
+
+A second native gate compounded the problem: SDL3_HandleFingerEvent() used SDL3_ShouldRouteMenuMouse(), which rejects menu input whenever the archived physical-mouse CVar in_mouse is false. Touchscreen input is separately enabled by in_touchscreen; it must not depend on a USB/Bluetooth mouse preference.
+
+The Android host now sets both SDL synthesis directions to 0. A bounded, idempotent patch adds SDL3_ShouldRouteMenuTouch() and uses it only in the finger handler. The existing physical mouse path retains its in_mouse gate. Gameplay fingers are still claimed first by AndroidTouchControls_HandleFinger(), so this change affects menu/console cursor routing, not the gameplay control overlay.
+
+### Audio findings and correction
+
+The #281 Quake 4-only runner log was checked rather than inferring backend availability from the build script. Its OpenAL Soft 1.25.2 CMake summary included OpenSL, and the build compiled alc/backends/opensl.cpp. Therefore the previous hypothesis that the packaged Core simply lacked OpenSL is not supported by this build evidence.
+
+The runtime must nevertheless make the intended Android output deterministic. OAgin now sets ALSOFT_DRIVERS=opensl and explicitly starts the engine with s_useOpenAL 1, s_noSound 0 and s_volume 0.5. It also sets s_muteUnfocused 0: openQ4's default is 1, and its focus policy can remove the active sound world when SDL does not report SDL_WINDOW_INPUT_FOCUS. Android Activity foreground/background suspension is already handled by the dedicated lifecycle pause path, so a desktop window-focus bit must not be a second Android mute authority.
+
+The build's OpenAL Soft source patch now disables Oboe for this Quake 4 build, enables OpenSL and sets ALSOFT_REQUIRE_OPENSL=ON. The build therefore fails during CMake configuration rather than packaging a runtime if the NDK cannot provide OpenSL. The patch and resulting CMake source hash are recorded in the Core provenance manifest.
+
+The lifecycle pause path itself was checked and deliberately left unchanged. SDL3_HandleAppForegroundTransition() publishes the foreground state; idSessionLocal::HandleAppResume() consumes the suspension, opens the single-player pause menu when appropriate, and then calls S_SetDevicePaused(false). The existing tools/tests/android_lifecycle.py test covers this order. Moving unmute into the SDL event watch would bypass the session handoff and is not a valid correction.
+
+### Acceptance boundary
+
+The static source corrections are not proof that audio is audible on the target device. The next Quake 4 Core build must pass the source patcher tests, full repository regression gate, native ARM64 compilation, ELF/16 KB alignment verification and manifest verification. On-device acceptance must then correlate QUAKE4_INPUT_AUDIO_POLICY, openq4.log, openal-soft.log, actual menu taps and audible in-game playback. A log line saying that the sound system initialized or that an OpenSL device was enumerated is not, by itself, proof of audible output.
+
+Only the Quake 4 engine is selected for the native rebuild. Other Engine Core artifacts and their caches remain untouched.

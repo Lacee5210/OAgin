@@ -203,3 +203,12 @@ The 0.5.107 log's DOWN/UP records show Java delivery, not a successful menu clic
 The latest uploaded `oagin.log` is from version 0.5.108-debug / versionCode 116. It confirms the Quake 4 process and the three primary shared libraries load, Core #281 passes its content manifest, the 1920x1080 SDL SurfaceView is correctly centered within the 2388x1080 display at x=234, and 40 Android finger DOWN/UP pairs plus 11 secondary-pointer DOWN/UP pairs reach Java `SDLSurface.onTouch()`. The launch policy record confirms `SDL_TOUCH_MOUSE_EVENTS=1`, `SDL_MOUSE_TOUCH_EVENTS=0`, `SDL_EVENT_LOGGING=2`, and the engine launch argument `in_touchscreen 1`.
 
 The file contains no native SDL event trace because SDL3 sends event-logging messages through `SDL_Log()`; Android's SDL log output is the system log/logcat, not the OAgin app's private `oagin.log`. Do not infer native event loss from this omission. The uploaded file also does not include the engine's `openq4.log` or OpenAL's `openal-soft.log`. The current evidence therefore confirms Java-side delivery but cannot yet choose between an SDL JNI issue and an openQ4 menu-cursor/click issue. Capture logcat during a menu tap and drag, plus both engine/audio log files, before changing native code. If a native engine fix is needed, rebuild only Quake 4 Core #281.
+
+
+## 2026-12-26 — Quake 4 native finger route correction
+
+The earlier 0.5.108 note describing SDL touch-to-mouse synthesis as enabled is historical and is superseded for the Quake 4 host by the source audit recorded in docs/QUAKE4_OPENQ4_ANDROID_RUNTIME.md.
+
+Quake 4 already receives native SDL_EVENT_FINGER_* events and converts them to absolute menu cursor movement and K_MOUSE1 down/up events in openQ4's SDL3 backend. Its Android host must therefore set SDL_TOUCH_MOUSE_EVENTS=0 and SDL_MOUSE_TOUCH_EVENTS=0: enabling the first hint creates a second mouse stream alongside the engine-owned finger path. The Quake 4 source patch also makes the menu finger predicate independent of the physical-mouse CVar in_mouse. The common SDL2 touch overlay patcher and other engine hosts are not changed by this Quake 4-only correction.
+
+The correction is covered by tests/test_quake4_integration.py and is built only by scripts/build_quake4_android_arm64.sh. Target-device acceptance still requires the menu cursor to follow a finger, menu taps to activate controls, and a real gameplay touch test.

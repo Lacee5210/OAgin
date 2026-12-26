@@ -122,18 +122,22 @@ public final class Quake4Activity extends SDLActivity {
             setEnvironmentVariable("OPENQ4_SAVE_ROOT", user.getAbsolutePath());
             setEnvironmentVariable("OPENQ4_NATIVE_LIBS", nativeLibraryDirectory);
             setEnvironmentVariable("OPENQ4_CONTENT_ROOT", contentRoot.getAbsolutePath());
-            // Make SDL's touch-to-mouse menu behavior explicit before SDL_Init.
-            setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "1");
+            // openQ4 handles native SDL_EVENT_FINGER_* events itself. Disable SDL's
+            // synthesized touch/mouse and reverse mouse/touch streams so one finger
+            // cannot generate two competing menu pointers or clicks.
+            setEnvironmentVariable("SDL_TOUCH_MOUSE_EVENTS", "0");
             setEnvironmentVariable("SDL_MOUSE_TOUCH_EVENTS", "0");
             setEnvironmentVariable("SDL_EVENT_LOGGING", "2");
 
-            // Capture OpenAL Soft backend diagnostics instead of inferring audible
-            // output from the engine's "sound system initialized" message.
+            // Pin Android playback to the platform backend. The Core build requires
+            // OpenSL, preventing a silent fallback to WaveFile or Null output.
+            setEnvironmentVariable("ALSOFT_DRIVERS", "opensl");
             setEnvironmentVariable("ALSOFT_LOGLEVEL", "3");
             setEnvironmentVariable("ALSOFT_LOGFILE", new File(logs, "openal-soft.log").getAbsolutePath());
             logAndroidAudioDevices();
             Quake4ProcessDiagnostics.info("QUAKE4_INPUT_AUDIO_POLICY",
-                    "SDL_TOUCH_MOUSE_EVENTS=1 SDL_MOUSE_TOUCH_EVENTS=0 SDL_EVENT_LOGGING=2"
+                    "SDL_TOUCH_MOUSE_EVENTS=0 SDL_MOUSE_TOUCH_EVENTS=0 SDL_EVENT_LOGGING=2"
+                            + " ALSOFT_DRIVERS=opensl"
                             + " ALSOFT_LOGLEVEL=3"
                             + " ALSOFT_LOGFILE=" + new File(logs, "openal-soft.log").getAbsolutePath());
 
@@ -151,6 +155,11 @@ public final class Quake4Activity extends SDLActivity {
                     // or a muted master level. The requested Android runtime must be audible.
                     "+set", "s_noSound", "0",
                     "+set", "s_volume", "0.5",
+                    "+set", "s_useOpenAL", "1",
+                    // Android foreground/background is controlled by the Activity lifecycle,
+                    // not SDL's desktop INPUT_FOCUS flag. Avoid nulling the sound world when
+                    // Android does not report that desktop-style window flag.
+                    "+set", "s_muteUnfocused", "0",
                     "+set", "r_renderApi", "gles",
                     "+set", "r_renderer", "glesd3",
                     // Android already owns an immersive fullscreen Surface. Keep SDL's

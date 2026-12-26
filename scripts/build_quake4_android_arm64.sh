@@ -184,6 +184,7 @@ cd "$SOURCE"
 # Patch only this detached Quake 4 worktree and compile its platform contract
 # tests before Meson builds Quake 4. The clean provenance cache stays untouched.
 python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"
+python3 "$ROOT/tools/patch_quake4_android_touch_menu_route.py" --source "$SOURCE"
 python3 tools/tests/sdl3_strict_window.py
 python3 tools/tests/sdl3_multidisplay_windowing.py
 
@@ -272,6 +273,8 @@ if [[ ! -f "$OPENAL_SOURCE/CMakeLists.txt" ]]; then
   mkdir -p "$OPENAL_SOURCE"
   tar -xzf "$OPENAL_ARCHIVE" --strip-components=1 -C "$OPENAL_SOURCE"
 fi
+
+python3 "$ROOT/tools/patch_quake4_openal_android_backend.py" --source "$OPENAL_SOURCE"
 
 echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Preparing/reusing pinned SDL3 and OpenAL Android dependency caches."
 python3 tools/build/prepare_android_deps.py --ndk "$NDK" \
@@ -380,10 +383,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$ROOT/tools/patch_quake4_android_touch_menu_route.py" "$ROOT/tools/patch_quake4_openal_android_backend.py" "$OPENAL_SOURCE" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher, touch_menu_patcher, openal_backend_patcher, openal_source = sys.argv[2:]
 viewport_digest = hashlib.sha256()
 for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
     data = (pathlib.Path(viewport_source) / name).read_bytes()
@@ -418,6 +421,11 @@ manifest = {
     "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
+    "androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v1",
+    "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),
+    "openalAndroidBackendPatchId": "android-opensl-required-v1",
+    "openalAndroidBackendPatchSha256": hashlib.sha256(pathlib.Path(openal_backend_patcher).read_bytes()).hexdigest(),
+    "patchedOpenALCMakeListsSha256": hashlib.sha256((pathlib.Path(openal_source) / "CMakeLists.txt").read_bytes()).hexdigest(),
     "patchedOpenQ4Sdl3BackendSha256": hashlib.sha256((pathlib.Path(openq4_source) / "src/sys/sdl3/sdl3_backend.cpp").read_bytes()).hexdigest(),
     "androidPatchedSourceFiles": [
         "src/sys/sdl3/sdl3_backend.cpp",
@@ -439,7 +447,7 @@ manifest = {
     "overlayPackageVersion": (assets / "openq4-package-version.txt").read_text(encoding="ascii"),
     "buildCacheMode": "persistent-incremental-worktree",
     "buildCacheDirectory": f"quake4-android-arm64-{commit}",
-    "buildNotes": "Built from the pinned openQ4 source with persistent commit-keyed Meson/Ninja and dependency caches. The SDL3 Android host applies the centered 16:9 contain viewport and validates orientation, SurfaceView, measured viewport and SurfaceHolder buffer before publishing native drawable dimensions. The NDK r30 C++ runtime has a private SONAME and is loaded only in the isolated :quake4 process. Retail Quake 4 assets are not bundled."
+    "buildNotes": "Built from pinned openQ4 with persistent commit-keyed caches. Android menu fingers use a dedicated touch route independent of in_mouse; SDL touch-to-mouse synthesis is disabled to prevent duplicate pointer events. OpenAL Soft 1.25.2 is built with OpenSL required and Oboe disabled, and the isolated Quake 4 process selects the opensl runtime driver with focus-based sound-world muting disabled; Android lifecycle suspension remains authoritative. Retail Quake 4 assets are not bundled."
 }
 (assets / "quake4").mkdir(parents=True, exist_ok=True)
 (assets / "quake4/oagin-quake4-runtime.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -456,6 +464,11 @@ assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
+assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v1"
+assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
+assert doc["openalAndroidBackendPatchId"] == "android-opensl-required-v1"
+assert len(doc["openalAndroidBackendPatchSha256"]) == 64
+assert len(doc["patchedOpenALCMakeListsSha256"]) == 64
 assert doc["androidPatchedSourceFiles"] == [
     "src/sys/sdl3/sdl3_backend.cpp",
     "tools/tests/sdl3_multidisplay_windowing.py",

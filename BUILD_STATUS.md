@@ -1,3 +1,14 @@
+## 2026-12-26 — Quake 4 native SDL touch route and Android OpenSL policy audit
+
+The current openQ4 source pin is v0.15.0 / 0fc858e6e7ea771859c122249a255a402f9c6363. Audit covered the OAgin Android Activity, SDL3 native event path, openQ4 menu/gameplay touch handler, OpenAL initialization/lifecycle code and the real #281 Quake 4 build log.
+
+- **Confirmed menu-input defects:** the Activity set SDL_TOUCH_MOUSE_EVENTS=1, overriding openQ4's default-off SDL hint and enabling a second synthesized mouse stream beside the engine's direct SDL_EVENT_FINGER_* route. In addition, the direct finger route called SDL3_ShouldRouteMenuMouse(), which rejects input when the saved physical-mouse CVar in_mouse is off. The fix disables both SDL synthesis directions and adds a separate touch-menu predicate that does not read in_mouse; the physical mouse path is unchanged.
+- **Audio build evidence:** Quake 4 build #281 did compile OpenAL Soft 1.25.2's alc/backends/opensl.cpp; its CMake summary reports OpenSL. A missing OpenSL binary is therefore not the supported explanation for the reported silence. The Android host now pins ALSOFT_DRIVERS=opensl, explicitly sets s_useOpenAL 1, s_noSound 0 and s_volume 0.5, and disables the desktop-focus mute CVar with s_muteUnfocused 0; Android lifecycle suspension remains authoritative.
+- **Build hardening:** only Quake 4's OpenAL Soft 1.25.2 source cache is patched: Oboe off, OpenSL on, ALSOFT_REQUIRE_OPENSL=ON. Missing NDK OpenSL now fails at configuration. Both the SDL menu-route patch and OpenAL CMake patch are idempotent and their IDs/hashes are written to the Quake 4 Core provenance manifest.
+- **Lifecycle was not changed:** source and tools/tests/android_lifecycle.py confirm that the foreground session handoff deliberately opens the SP pause menu before unpausing hardware. Moving S_SetDevicePaused(false) into the SDL foreground callback would be incorrect.
+- **Verification boundary:** build #281 is the prior successful Quake 4-only build; it predates these patches. This commit requires a new Quake 4-only build and physical-device verification. No audible-output success is claimed until openal-soft.log, openq4.log, menu tap response and actual game sound are checked on the target Android device. Other engine artifacts/caches are not selected for rebuild.
+
+
 ## 2026-12-25 — Runner cleanup #6: pip cache purged and Quake 4 retry unblocked
 
 Runner cleanup [#6](https://github.com/Lacee5210/OAgin/actions/runs/51810128981) completed successfully. The run-ID-scoped temporary venv supplied pip without modifying `/usr/bin/python3`; `pip cache purge` removed 1,117 cache entries (8,244.7 MB), reducing `/home/ghost/.cache/pip` from 7.7 GiB to 32 KiB. Available filesystem space increased from 0.88 GiB to 8.57 GiB.
