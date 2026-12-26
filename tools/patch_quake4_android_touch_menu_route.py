@@ -192,26 +192,62 @@ def instrument_finger_handler(source: str) -> str:
     replacement = (
         f"{indent}const bool touchRoute = SDL3_ShouldRouteMenuTouch();\n"
         f"{indent}const bool routed = touchRoute && {call};\n"
-        f'{indent}SDL3_LogAndroidTouchRoute("route", event, touchRoute, routed, windowMouseX, windowMouseY);'
+        f'{indent}SDL3_LogAndroidTouchRoute("route", event, touchRoute, routed, windowMouseX, windowMouseY);\n'
+        f'{indent}if (!routed && (down || up)) {{ SDL3_LogAndroidTouchRoute("menu-route-rejected", event, touchRoute, routed, windowMouseX, windowMouseY); }}'
     )
     finger = ROUTE_LINE.sub(lambda _match: replacement, finger, count=1)
 
-    finger = replace_once(
-        finger,
-        """\t\tif (routed || acceptsLoadingInput || (up && wasPressed)) {
-\t\t\tSDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
-\t\t}""",
-        """\t\tbool clickQueued = false;
-\t\tif (routed || acceptsLoadingInput || (up && wasPressed)) {
-\t\t\tSDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
-\t\t\tclickQueued = true;
-\t\t}
-\t\tif (down || up) {
-\t\t\tSDL3_LogAndroidTouchRoute(clickQueued ? "click-queued" : "click-suppressed",
-\t\t\t\t\tevent, touchRoute, routed, windowMouseX, windowMouseY);
-\t\t}""",
-        "native mouse-button enqueue branch",
+    # Instrument the actual queue call, not the surrounding if/else formatting.
+    # Upstream has changed the menu acceptance block over time; wrapping the
+    # unique K_MOUSE1 enqueue expression preserves its original condition and
+    # records only calls that really execute.
+    queue_calls = list(re.finditer(r"\bSDL3_QueueMouseButtonEvent\s*\(", finger))
+    if len(queue_calls) != 1:
+        raise ValueError(
+            "Expected exactly one native K_MOUSE1 queue call in the finger handler; "
+            f"found {len(queue_calls)}."
+        )
+    queue_match = queue_calls[0]
+    opening = finger.find("(", queue_match.start())
+    depth = 0
+    quote = None
+    escaped = False
+    closing = -1
+    for index in range(opening, len(finger)):
+        char = finger[index]
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ("'", '"'):
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                closing = index
+                break
+    if closing < 0:
+        raise ValueError("Unclosed SDL3_QueueMouseButtonEvent call in the finger handler.")
+    call = finger[queue_match.start():closing + 1]
+    if "K_MOUSE1" not in call:
+        raise ValueError("The unique native queue call is not a primary mouse-button event.")
+    after_call = closing + 1
+    while after_call < len(finger) and finger[after_call].isspace():
+        after_call += 1
+    if after_call >= len(finger) or finger[after_call] != ";":
+        raise ValueError("The native mouse-button queue call is not a standalone statement.")
+    wrapped_call = (
+        '(SDL3_LogAndroidTouchRoute("click-queued", event, touchRoute, routed, '
+        'windowMouseX, windowMouseY), ' + call + ')'
     )
+    finger = finger[:queue_match.start()] + wrapped_call + finger[closing + 1:]
+
 
     return source[:start] + finger + source[end:]
 
@@ -235,7 +271,7 @@ def transform_backend(source: str) -> str:
             raise ValueError("The finger handler does not use the dedicated Android touch route.")
         if LOG_MARKER not in source[log_start:log_end]:
             raise ValueError("The native touch-route diagnostic helper is incomplete.")
-        for stage in ('"route"', '"click-queued"', '"click-suppressed"'):
+        for stage in ('"route"', '"click-queued"', '"menu-route-rejected"'):
             if stage not in finger:
                 raise ValueError(f"Missing native touch-route diagnostic stage: {stage}")
         return source
