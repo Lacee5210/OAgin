@@ -310,6 +310,7 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn('if [[ ! "$AVAILABLE_BYTES" =~ ^[0-9]+$ || "$AVAILABLE_BYTES" -lt 3221225472 ]]; then', builder)
         self.assertIn('Do not touch Google,', builder)
         self.assertIn('Hugging Face, yay/AUR, ccache', builder)
+        self.assertIn('du -x -h --max-depth=1 "$report_root" 2>/dev/null | sort -h | tail -n 25 || true', builder)
         self.assertNotIn('rm -rf -- "$HOME/.cache"', builder)
 
     def test_quake4_native_touch_coordinate_patcher_transforms_clean_sdl_source_and_is_idempotent(self):
