@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #316 stale manifest test expectation
+
+Run [#51954413258](https://github.com/Lacee5210/OAgin/actions/runs/51954413258) ran 619 regression tests: 618 passed, 1 failed. The only failure was the Quake 4 builder regression test, which still asserted patch ID v2 at two locations while the manifest writer/verifier had already been updated to v3. The test now expects v3 in both places. No source-patcher or engine code change is made in this follow-up; retry remains isolated to Quake 4.
+
 ## 2026-12-26 — Quake 4 isolated build #315 C++ compile correction
 
 Run [#51945557030](https://github.com/Lacee5210/OAgin/actions/runs/51945557030) passed the source/regression gate and began native compilation, reaching 1,148/1,295 actions. The compile stopped because the Quake 4 touch patcher had introduced two calls to undeclared `SDL3_IsLoadingOrInitScreen()` in the patched SDL3 backend. V3 removes that unsupported helper and its diagnostic field, relying on the existing openQ4 `session->IsGUIActive()` and `console->Active()` state instead. The regression fixture no longer defines a fake helper and explicitly rejects the symbol. The build manifest writer and verifier now both require `android-touch-menu-pointer-v3`. Retry remains Quake 4-only and must preserve the incremental Quake 4 build cache; all other Engine Cores remain untouched.
