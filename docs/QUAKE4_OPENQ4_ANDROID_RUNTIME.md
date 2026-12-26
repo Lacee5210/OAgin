@@ -1003,3 +1003,8 @@ The migration fixture now locates `SDL3_ShouldRouteMenuTouch()` and inserts the 
 ## 2026-12-26 — Isolated build #326: emit real C++ newlines in the v2 migration fixture
 
 Run #326 (51956800219) ran 620 tests: 619 passed, one failed. The v2-to-v3 migration reached the intended patcher path but the test reconstructed the old helper using Python string literals containing escaped backslash-n text (`\\n`) instead of actual line breaks. The fail-closed migration correctly refused to remove a helper block that did not match the reviewed C++ source shape. The fixture now uses Python `\n` and `\t` escapes to generate actual newline and tab characters in the C++ helper and logger argument. Production patcher behavior and the persistent runner worktree remain unchanged. The next Quake 4-only run is revision 127.
+
+
+## 2026-12-26 — Isolated build #327: emit a real logger argument line break in v2 fixture
+
+Run #327 (51956987478) ran 620 tests: 619 passed, one failed. The migration test now reconstructed the previous loading helper correctly inside the touch route. Its logger reconstruction still emitted a literal backslash-n at the end of the inserted loading argument, while the production v2 source format uses an actual line break. The patcher correctly rejected the non-matching diagnostic argument. The fixture now uses a real newline for that logger call argument. No production patcher or native source change is made here; the next Quake 4-only run is revision 128.
