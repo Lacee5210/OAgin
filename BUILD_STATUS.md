@@ -1,3 +1,13 @@
+## 2026-12-26 — OAgin 0.5.109 package-only Quake 4 Core hash synchronization
+
+The supplied 0.5.108-debug screenshot reports `Quake 4 library SHA-256 mismatch: libquake4.so` while the retail data signature is present. Source inspection confirms that `Quake4RuntimeStatus.verifyNativeLibraries()` hashes the seven files in Android `nativeLibraryDir` and compares them with `nativeLibrarySha256` in the active installed Core manifest. Both Gradle modules use legacy JNI packaging, so the APK's extracted libraries must be byte-identical to the native libraries attested by the selected Core.
+
+The latest Quake 4-only native build [#51932001523](https://github.com/Lacee5210/OAgin/actions/runs/51932001523) completed successfully and published [`oagin-engine-quake4-51932001523`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-51932001523). The 0.5.108 APK was assembled before this Core was published and its artifact-run manifest still pointed to Quake 4 run 51810279726. The screenshot itself does not reveal the active installed Core build ID; therefore this is documented as the primary version-pairing cause, not a byte-for-byte diagnosis of the device file.
+
+To correct the mismatch without rebuilding any engine, the package manifest now points to run `51932001523`, `.oagin-build-engine-matrix` is set to `engine=package`, and `app/build.gradle` advances to version 0.5.109 / versionCode 117. The package workflow restores the thirteen existing successful engine Releases, verifies their provenance and assembles the APK; no native engine build is selected. The new regression checks that the package-only marker, Q4 artifact run ID, app version and runtime hash-verification contract stay aligned.
+
+The fix is not accepted until the package workflow publishes the 0.5.109 APK and the device has both that APK and Quake 4 Core run 51932001523 installed. Then confirm that the SHA-256 blocker clears and perform menu/touch/audio smoke tests. All previously successful native engine artifacts remain untouched.
+
 ## 2026-12-26 — Quake 4 #51930939236: regression callers not updated for the fourth SDL3 Java helper
 
 The Quake 4-only run [#51930939236](https://github.com/Lacee5210/OAgin/actions/runs/51930939236) selected Quake 4 correctly and passed source restoration, runner setup and LFS preparation. The 618-test source/regression gate then failed four tests, before host dependency installation, NDK setup or native compilation.

@@ -6,12 +6,12 @@
   "yamagi": 48358104203,
   "serioussam": 48358104203,
   "dhewm3": 48358104203,
-  "revision": 44,
-  "package_request": "2026-12-25-oagin-0.5.102-quake4-51810279726-package-only-no-native-rebuild",
+  "revision": 45,
+  "package_request": "2026-12-26-oagin-0.5.109-quake4-51932001523-package-only-native-sha256-sync",
   "fteqw": 50886566739,
   "openjk": 51317776322,
   "gzdoom": 49753493713,
-  "quake4": 51810279726,
+  "quake4": 51932001523,
   "doom3bfg": 50660928840,
   "rtcw": 51065013897
 }

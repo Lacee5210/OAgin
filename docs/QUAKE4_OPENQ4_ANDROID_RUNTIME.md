@@ -2,6 +2,17 @@
 
 ## Status
 
+## 2026-12-26 — Keep the APK's extracted Quake 4 libraries byte-identical to the active Core
+
+The supplied OAgin 0.5.108-debug screen reports that the retail data signature is found, but runtime readiness fails on `libquake4.so` SHA-256. This is a separate APK/Core provenance check; it does not indicate a missing or corrupt `q4base/pak001.pk4`.
+
+`Quake4RuntimeStatus.verifyNativeLibraries()` hashes each library in Android's extracted `nativeLibraryDir` and compares it with `nativeLibrarySha256` in the active installed Quake 4 Core runtime manifest. The app and runtime Gradle modules intentionally package their attested JNI libraries with `useLegacyPackaging = true`, so the APK's extracted files must be byte-identical to the libraries attested by the Core manifest. The 0.5.108 APK (versionCode 116) predates the new Quake 4 Core build [#51932001523](https://github.com/Lacee5210/OAgin/actions/runs/51932001523), which was compiled and published later on 2026-12-26. The older 0.5.108 package had been assembled from the previous artifact-run manifest entry, Quake 4 run 51810279726. The screenshot does not expose the active installed Core build number, so the exact installed pair cannot be read from the screenshot alone; however, the source-level contract and build chronology identify an APK/Core version mismatch as the primary explanation for the reported one-library discrepancy.
+
+The correction is a **package-only synchronization**, not a Quake 4 or multi-engine rebuild. The artifact manifest now selects Quake 4 Core run `51932001523`, the build matrix selects `engine=package`, and the app is advanced to OAgin 0.5.109 / versionCode 117. The packaging workflow restores all thirteen already verified engine Releases, including the new Quake 4 Core, then rebuilds and independently verifies the APK. No native engine compiler is selected by this package-only request.
+
+After the new APK is published, install OAgin 0.5.109 and make sure the active Quake 4 Core in CORES is the Core from run `51932001523`. The app's extracted `libquake4.so` and the active Core manifest must refer to the same build. Device acceptance then requires the runtime status to clear the SHA-256 blocker before checking the Quake 4 menu, touch input and audible output.
+
+
 The OAgin 0.5.49 test candidate was assembled and passed the 12-runtime APK/ELF/provenance checks in workflow 49231640207. The first device log then exposed a packaging/runtime contract mismatch: openQ4 calls `dlopen()` for `librenderer-gles_arm64.so` and the SP/MP game modules using `OPENQ4_NATIVE_LIBS`, which is set to Android's `nativeLibraryDir`. The candidate used `useLegacyPackaging = false`; therefore the APK verifier could find the ELF entries inside the APK even when those files were not extracted as ordinary files under `nativeLibraryDir`.
 
 The 0.5.50 correction switches the application and Quake 4 runtime packaging to `useLegacyPackaging = true`, requires the seven Quake 4 libraries to exist in `nativeLibraryDir` before launch, and checks that all seven Q4 ELF entries are ZIP-compressed for install-time extraction. The combined 0.5.51 package additionally restores the independently verified DOOM 3 BFG native-only bundle from run #125. This is package-only work: Quake 4 #120 and BFG #125 are both reused from their own Releases and neither engine is rebuilt.

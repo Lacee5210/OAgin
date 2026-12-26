@@ -42,11 +42,36 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 116", app)
-        self.assertIn("versionName '0.5.108'", app)
+        self.assertIn("versionCode 117", app)
+        self.assertIn("versionName '0.5.109'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
+
+    def test_quake4_apk_and_installed_core_native_hashes_are_synchronized_package_only(self):
+        import json
+
+        artifact_runs = json.loads(self.read(".oagin-engine-artifact-runs.json"))
+        marker = {}
+        for line in self.read(".oagin-build-engine-matrix").splitlines():
+            key, separator, value = line.partition("=")
+            if separator:
+                marker[key.strip()] = value.strip()
+        status = self.read("app/src/main/java/com/oagin/app/engine/quake4/Quake4RuntimeStatus.java")
+        package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
+        version = self.read("app/build.gradle")
+
+        self.assertIn("versionCode 117", version)
+        self.assertIn("versionName '0.5.109'", version)
+        self.assertEqual("package", marker.get("engine"))
+        self.assertGreater(artifact_runs["quake4"], 0)
+        self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
+        self.assertIn('new File(nativeDir, name)', status)
+        self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
+        self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
+        self.assertIn("scripts/download_engine_release_artifact.py", package_workflow)
+        self.assertIn("Assemble combined ARM64 debug APK", package_workflow)
+        self.assertIn("verify_oagin_arm64_apk.py", package_workflow)
 
     def test_quake4_archives_only_a_confirmed_stale_display_recovery_journal(self):
         host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
