@@ -158,6 +158,17 @@ class Quake4IntegrationTests(unittest.TestCase):
                         || (console != NULL && console->Active());
             }
 
+            static void SDL3_QueueMouseButtonEvent(int key, bool down, int eventTime, bool pollState) {
+                if (key == 0) {
+                    return;
+                }
+                if (!SDL3_QueueRetainedKey(key,down,false,4096+key,eventTime))
+                    Sys_QueEvent(eventTime, SE_KEY, key, down ? 1 : 0, 0, NULL);
+                if (pollState) {
+                    SDL3_QueueMouseInput(M_ACTION1 + (key - K_MOUSE1), down ? 1 : 0, eventTime);
+                }
+            }
+
             static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
                 if (!in_touchscreen.GetBool() || !s_sdlWindow) {
                     return;
@@ -331,6 +342,17 @@ class Quake4IntegrationTests(unittest.TestCase):
                 }
                 return (session != NULL && session->IsGUIActive())
                         || (console != NULL && console->Active());
+            }
+
+            static void SDL3_QueueMouseButtonEvent(int key, bool down, int eventTime, bool pollState) {
+                if (key == 0) {
+                    return;
+                }
+                if (!SDL3_QueueRetainedKey(key,down,false,4096+key,eventTime))
+                    Sys_QueEvent(eventTime, SE_KEY, key, down ? 1 : 0, 0, NULL);
+                if (pollState) {
+                    SDL3_QueueMouseInput(M_ACTION1 + (key - K_MOUSE1), down ? 1 : 0, eventTime);
+                }
             }
 
             static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
