@@ -1,3 +1,13 @@
+## 2026-12-26 — Package-only run #51936400068: update legacy release-version and Q4 artifact assertions
+
+The 0.5.109 package-only run [#51936400068](https://github.com/Lacee5210/OAgin/actions/runs/51936400068) successfully validated all thirteen engine artifact source runs, checked out the source and passed the host/JDK/Python setup. The clean-source suite ran 619 tests and stopped on four stale test expectations before SDK setup, Core restoration or APK assembly:
+
+- `tests/test_doom3bfg_packaging.py` still pinned Quake 4 to run 51810279726; it now verifies the latest successful Core source run 51932001523.
+- `tests/test_oagin_storage_lifecycle.py` still allowed unrelated engine selections and expected the preceding 0.5.108 / versionCode 116 state; it now expects the package-only marker and 0.5.109 / code 117.
+- `tests/test_oagin_terminal_theme.py` and `tests/test_public_oagin_storage.py` also hard-coded the preceding app version and now check 0.5.109 / code 117.
+
+These are regression expectations only. The package artifact manifest already points to the new Quake 4 Core and all other engine run IDs are unchanged. The marker remains `engine=package` with revision 107, so the next run cannot compile any engine. No native compiler was selected or started in #51936400068; no APK or new app Release was produced by that attempt.
+
 ## 2026-12-26 — OAgin 0.5.109 package-only Quake 4 Core hash synchronization
 
 The supplied 0.5.108-debug screenshot reports `Quake 4 library SHA-256 mismatch: libquake4.so` while the retail data signature is present. Source inspection confirms that `Quake4RuntimeStatus.verifyNativeLibraries()` hashes the seven files in Android `nativeLibraryDir` and compares them with `nativeLibrarySha256` in the active installed Core manifest. Both Gradle modules use legacy JNI packaging, so the APK's extracted libraries must be byte-identical to the native libraries attested by the selected Core.

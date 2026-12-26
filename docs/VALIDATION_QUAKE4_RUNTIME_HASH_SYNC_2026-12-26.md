@@ -33,7 +33,7 @@ The screenshot does not expose the installed Core build number or actual/expecte
 
 ## Correction
 
-The package-only request updates the engine artifact manifest to Quake 4 run 51932001523, sets `.oagin-build-engine-matrix` to `engine=package`, and advances the app to 0.5.109 / versionCode 117. The verified packaging workflow restores the thirteen previously successful engine Releases and assembles a new APK. It does not run any native engine compiler.
+The package-only request updates the engine artifact manifest to Quake 4 run 51932001523, sets `.oagin-build-engine-matrix` to `engine=package`, and advances the app to 0.5.109 / versionCode 117. The first package attempt exposed stale regression expectations for the old Quake 4 run ID and app version; these test assertions have been updated without changing any engine binaries. The verified packaging workflow restores the thirteen previously successful engine Releases and assembles a new APK. It does not run any native engine compiler.
 
 ## Device acceptance
 

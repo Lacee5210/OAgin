@@ -43,12 +43,12 @@ class OaginStorageLifecycleTests(unittest.TestCase):
         marker = MATRIX.read_text(encoding="utf-8")
         selected = next((line.split("=", 1)[1] for line in marker.splitlines()
                          if line.startswith("engine=")), "")
-        # The shared touch-input update uses package-only mode and reuses the
-        # already verified Engine Cores; it must not select a native engine build.
-        self.assertIn(selected, ("openjk", "quake4", "package"))
+        # The APK/Core SHA-256 pairing fix is package-only: it selects the
+        # already verified engine Releases and must not start any native builder.
+        self.assertEqual(selected, "package")
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 116", gradle)
-        self.assertIn("versionName '0.5.108'", gradle)
+        self.assertIn("versionCode 117", gradle)
+        self.assertIn("versionName '0.5.109'", gradle)
 
 
 if __name__ == "__main__":
