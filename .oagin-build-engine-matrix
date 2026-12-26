@@ -1,3 +1,3 @@
 engine=quake4
-reason=2026-12-26-native-touch-menu-and-android-audio-policy-fix
-revision=101
+reason=2026-12-26-retry-after-whitespace-tolerant-touch-route-regex-fix
+revision=102

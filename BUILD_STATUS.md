@@ -1,3 +1,7 @@
+## 2026-12-26 — Trigger Quake 4-only retry after patcher regex correction
+
+The route patcher was corrected in commit `0a5708cb408bc2e88312958064f4727942314072`. That patcher-only commit did not match the isolated ARM64 workflow's path filters, so it did not create a new native-build run. Updated `.oagin-build-engine-matrix` to `engine=quake4`, revision 102, to invoke the same Quake 4-only preflight and ARM64 build. The previous #51874602552 preflight failure occurred before dependency setup and native compilation; it did not modify any Core artifact.
+
 ## 2026-12-26 — Correct Python raw-regex escaping in Quake 4 touch patcher
 
 After changing the touch-route patcher to a whitespace-tolerant regular expression, a second inspection found that the raw-string pattern contained doubled backslashes before `s`, so it would search for a literal backslash instead of regex whitespace. Corrected both the physical-menu-route and touch-menu-route patterns to use the intended single `\s*` regex escape. The following Quake 4-only preflight must validate the multiline fixture and idempotent second invocation before any native compile begins.

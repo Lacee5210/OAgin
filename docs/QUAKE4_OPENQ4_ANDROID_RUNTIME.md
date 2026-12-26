@@ -863,3 +863,7 @@ The first Quake 4-only regression attempt #51874602552 ran 616 tests and exposed
 ## 2026-12-26 — Regex escape follow-up
 
 The whitespace-tolerant native touch route patcher now uses the correct Python raw-regex `\s*` escapes (one regex backslash) for both the original and transformed menu route. This follows the #51874602552 test-fixture failure and keeps the single-match and idempotence checks intact.
+
+## 2026-12-26 — Retry selector revision 102
+
+After the whitespace-tolerant patcher regex correction, the isolated ARM64 workflow needed a path-filter trigger. The matrix marker is revision 102 and still selects only `quake4`; the prior preflight failure happened before compilation and left the Quake 4 Core untouched.
