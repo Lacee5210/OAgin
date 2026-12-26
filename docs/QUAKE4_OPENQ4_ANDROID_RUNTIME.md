@@ -1068,3 +1068,7 @@ The patcher idempotence check now validates the concrete Session_LogAndroidTouch
 ## 2026-12-26 — Revision 133 regression gate: provenance passes; fix one menu-log assertion
 
 The Quake 4-only run 51987369045 passed the pinned checkout, LFS inputs and six-file pristine-source provenance verification. The verified game-source inventory remained unchanged. The regression gate ran 622 tests: 621 passed, one failed, two were skipped. The single failure expected a fully formatted menu log stage in the C++ helper, although the helper intentionally prints stage=%s and receives the stage label at its call sites. The regression now checks the format and the home-handoff/legacy-result call sites directly. No native engine compile or Core publication occurred in run 51987369045.
+
+## 2026-12-26 — Revision-133 menu logger assertion correction
+
+The revision-133 retry reached the full regression suite and passed provenance; 621 of 622 tests passed, with one failure caused by the menu trace test expecting an incorrectly delimited string. The logger format is OAGIN_TOUCH_MENU_V1 stage=%s down=%d..., so the test now validates that exact stable prefix before checking the per-branch call sites. Native Quake 4 compilation remained skipped because the regression gate had one failing assertion.
