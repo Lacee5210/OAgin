@@ -935,3 +935,12 @@ The runtime-manifest patch ID is advanced to `android-touch-menu-pointer-v3` in 
 ## 2026-12-26 — Isolated build #316: align the builder regression expectation with patcher v3
 
 Run #316 (51954413258) passed checkout and source preparation, then ran 619 regression tests: 618 passed and one failed. The only failure was `test_quake4_builder_runs_only_quake4_touch_and_openal_source_patches_before_build`, whose two literal expectations still required `android-touch-menu-pointer-v2` even though the runtime-manifest writer and verifier were both intentionally advanced to v3. This was a stale test assertion, not a native-source or compiler failure. Both expectations now require `android-touch-menu-pointer-v3`; the generated patcher and engine source are unchanged by this follow-up. The next run remains Quake 4-only, revision 117.
+
+
+## 2026-12-26 — Isolated build #317: disk-headroom guard and safe Quake 4 cache pruning
+
+Run #317 (51954584472) passed all 619 regression tests and the selected Android toolchain setup. The Quake 4 builder then stopped before touching its source worktree because the runner had only 1,204 MiB free; the filesystem had reached 100% usage and the builder requires at least 3 GiB before source/build operations.
+
+The storage recovery is deliberately scoped to obsolete `.cache/quake4-android-arm64-<old-commit>` directories. It never removes the active `quake4-android-arm64-0fc858e6e7ea771859c122249a255a402f9c6363` incremental cache, the pristine `openq4-v0.15.0` Git history clone, other engine caches, Android SDK/NDK or published Core assets. Before removing an older Quake 4 cache it checks that the directory is a real child of the repository cache root, skips a cache whose build lock is held, and unregisters its linked openQ4 source worktree if one exists. The builder also prints per-directory cache usage after cleanup so any remaining storage consumer can be identified before the 3 GiB guard is evaluated.
+
+The next retry remains Quake 4-only. If stale Quake 4 caches do not release enough space, the diagnostic breakdown is used to select the next narrowly scoped, verified cleanup; the free-space guard is not lowered.
