@@ -203,9 +203,8 @@ class Quake4IntegrationTests(unittest.TestCase):
                 if (down || up) {
                     const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
                     const bool wasPressed = (s_sdlRoutedMouseButtonDownMask & 1u) != 0u;
-                    if (routed || acceptsLoadingInput || (up && wasPressed)) {
+                    if (routed || acceptsLoadingInput || (up && wasPressed))
                         SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
-                    }
                 }
             }
         """).replace("    ", "\t")
@@ -252,7 +251,10 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertNotIn("SDL3_ShouldRouteMenuMouse()", finger)
             self.assertIn("OAGIN_TOUCH_ROUTE_V2 stage=%s", patched)
             self.assertIn('"click-queued"', finger)
-            self.assertIn('"click-suppressed"', finger)
+            self.assertIn('"menu-route-rejected"', finger)
+            self.assertIn('(SDL3_LogAndroidTouchRoute("click-queued", event, touchRoute, routed, windowMouseX, windowMouseY), SDL3_QueueMouseButtonEvent(', finger)
+            self.assertIn("if (routed || acceptsLoadingInput || (up && wasPressed))", finger)
+            self.assertNotIn('"click-suppressed"', finger)
             self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"))
             self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"))
             self.assertIn("OAGIN_TOUCH_RETAINED_INPUT_V1", retained_patched)
@@ -302,6 +304,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("prepare_android_deps.py"))
         self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v2"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v2"', builder)
+        self.assertIn('"src/ui/RetainedUI.cpp",', builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1])
         self.assertIn('"openalAndroidBackendPatchId": "android-opensl-required-v1"', builder)
         self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
 
