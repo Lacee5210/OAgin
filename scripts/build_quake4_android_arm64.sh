@@ -64,7 +64,8 @@ WORK="$ROOT/.tmp/quake4-openq4-$UPSTREAM_COMMIT-$RUN_KEY"
 SOURCE="$BUILD_CACHE/openq4-source"
 DEPS_ROOT="$BUILD_CACHE/android-deps"
 OPENAL_CACHE="$BUILD_CACHE/openal-soft-$OPENAL_VERSION"
-mkdir -p "$WORK/sources" "$WORK/output" "$BUILD_CACHE" "$DEPS_ROOT"
+CROSS_FILE="$BUILD_CACHE/meson-cross-files/arm64.ini"
+mkdir -p "$WORK/sources" "$WORK/output" "$BUILD_CACHE" "$DEPS_ROOT" "$(dirname "$CROSS_FILE")"
 
 # A failed or timed-out attempt can leave large staging/output directories.
 # Remove only this engine's run-ID-keyed temporary workspaces; never touch its
@@ -341,15 +342,17 @@ echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Preparing/reusing pinned SDL3 and OpenAL 
 python3 tools/build/prepare_android_deps.py --ndk "$NDK" \
   --sdl-source "$SDL_SOURCE" --openal-source "$OPENAL_SOURCE" \
   --prefix "$DEPS_ROOT/prefix" --build-root "$DEPS_ROOT/build" --api 24 --jobs "$JOBS"
-python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$WORK/arm64.ini"
-
 BUILD_DIR="$SOURCE/builddir/android-arm64-oagin"
+python3 tools/build/android_cross.py --ndk "$NDK" --api 24 --out "$CROSS_FILE"
+
 MESON_ARGS=(
-  --cross-file "$WORK/arm64.ini" --buildtype=release -Db_ndebug=true
+  --cross-file "$CROSS_FILE" --buildtype=release -Db_ndebug=true
   --wrap-mode=forcefallback "-Dandroid_deps_root=$DEPS_ROOT/prefix"
   -Dversion_track=stable -Dversion_base_override=0.15.0
 )
 if [[ -s "$BUILD_DIR/build.ninja" ]]; then
+  python3 "$ROOT/tools/repair_quake4_meson_crossfiles.py" \
+    --build-dir "$BUILD_DIR" --root "$ROOT" --commit "$UPSTREAM_COMMIT" --cross-file "$CROSS_FILE"
   echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Reconfiguring the persistent Quake 4 Meson build directory."
   bash tools/build/meson_setup.sh setup --reconfigure "$BUILD_DIR" "${MESON_ARGS[@]}"
 else
