@@ -7,13 +7,13 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-pointer-v2"
+PATCH_ID = "android-touch-menu-pointer-v3"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
-MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"
+MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
 LEGACY_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1"
-LOG_MARKER = "// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"
-LOG_TEXT = "OAGIN_TOUCH_ROUTE_V2"
+LOG_MARKER = "// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3"
+LOG_TEXT = "OAGIN_TOUCH_ROUTE_V3"
 RETAINED_LOG_MARKER = "OAGIN_TOUCH_RETAINED_INPUT_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 TOUCH_SIGNATURE = "static bool SDL3_ShouldRouteMenuTouch(void) {"
@@ -31,7 +31,7 @@ ROUTE_LINE = re.compile(
 TOUCH_HELPER = r"""
 
 static bool SDL3_ShouldRouteMenuTouch(void) {
-	// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2
+	// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3
 	// Android's visible SurfaceView is the visibility authority for native
 	// finger events. SDL_WINDOW_HIDDEN is a desktop window-management state
 	// and must not suppress touches delivered by the live Android SurfaceView.
@@ -43,9 +43,6 @@ static bool SDL3_ShouldRouteMenuTouch(void) {
 		return false;
 	}
 #endif
-	if (SDL3_IsLoadingOrInitScreen()) {
-		return false;
-	}
 	return (session != NULL && session->IsGUIActive()) || (console != NULL && console->Active());
 }
 """
@@ -54,7 +51,7 @@ LOG_HELPER = r"""
 
 static void SDL3_LogAndroidTouchRoute(const char *stage, const SDL_TouchFingerEvent &event,
 		bool predicate, bool routed, float windowX, float windowY) {
-	// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2
+	// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3
 #if defined(__ANDROID__)
 	if (event.type != SDL_EVENT_FINGER_DOWN && event.type != SDL_EVENT_FINGER_UP &&
 			event.type != SDL_EVENT_FINGER_CANCELED) {
@@ -66,9 +63,9 @@ static void SDL3_LogAndroidTouchRoute(const char *stage, const SDL_TouchFingerEv
 	const SDL_WindowFlags flags = s_sdlWindow ? SDL_GetWindowFlags(s_sdlWindow) : 0;
 	const SDL_WindowID activeWindow = s_sdlWindow ? SDL_GetWindowID(s_sdlWindow) : 0;
 	common->Printf(
-			"OAGIN_TOUCH_ROUTE_V2 stage=%s event=%u touch=%lld finger=%lld "
+			"OAGIN_TOUCH_ROUTE_V3 stage=%s event=%u touch=%lld finger=%lld "
 			"eventWindow=%u activeWindow=%u flags=0x%x hidden=%d "
-			"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d loading=%d "
+			"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d "
 			"predicate=%d routed=%d normalized=%.4f,%.4f windowPoint=%.1f,%.1f\n",
 			stage, static_cast<unsigned int>(event.type),
 			static_cast<long long>(event.touchID), static_cast<long long>(event.fingerID),
@@ -76,7 +73,7 @@ static void SDL3_LogAndroidTouchRoute(const char *stage, const SDL_TouchFingerEv
 			static_cast<unsigned int>(flags), (flags & SDL_WINDOW_HIDDEN) != 0,
 			in_touchscreen.GetBool(), win32.in_mouse.GetBool(),
 			session != NULL && session->IsGUIActive(), RetainedUI_IsOpen(),
-			console != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),
+			console != NULL && console->Active(),
 			predicate, routed, event.x, event.y, windowX, windowY);
 #else
 	(void)stage; (void)event; (void)predicate; (void)routed; (void)windowX; (void)windowY;
@@ -265,8 +262,8 @@ def transform_backend(source: str) -> str:
             raise ValueError("The physical mouse route must remain unchanged.")
         if MARKER not in touch or "in_mouse.GetBool()" in touch:
             raise ValueError("The Android touch predicate is incomplete or coupled to the mouse preference.")
-        if "#if !defined(__ANDROID__)" not in touch or "SDL3_IsLoadingOrInitScreen()" not in touch:
-            raise ValueError("The Android-specific hidden-window policy or loading guard is missing.")
+        if "#if !defined(__ANDROID__)" not in touch or "SDL3_IsLoadingOrInitScreen" in touch or "SDL3_IsLoadingOrInitScreen" in source[log_start:log_end]:
+            raise ValueError("The Android-specific hidden-window policy is missing or references a non-existent loading-state API.")
         if len(TOUCH_ROUTE.findall(finger)) != 1 or "SDL3_ShouldRouteMenuMouse()" in finger:
             raise ValueError("The finger handler does not use the dedicated Android touch route.")
         if LOG_MARKER not in source[log_start:log_end]:
