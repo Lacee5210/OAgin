@@ -38,3 +38,8 @@ The package manifest is updated to Quake 4 run 51957578002, and the matrix selec
 ## Device acceptance after publication
 
 Install OAgin 0.5.110, then make sure Quake 4 Core run 51957578002 is the active installed version in CORES. Reopen Quake 4 Runtime Info. The `libquake4.so` mismatch must be gone before checking the title/menu, touch input, single-player launch and actual audio playback. A successful package workflow is not a physical-device gameplay test.
+
+
+## Device update — 2026-12-26
+
+The supplied follow-up `oagin.log` confirms OAgin 0.5.110-debug / versionCode 118, active Quake 4 Core #51957578002, successful Core content verification and successful loading of the APK-owned `OQ4Cxx`, `SDL3` and `quake4` libraries. The launch is no longer blocked by the earlier `libquake4.so` mismatch. Full device details and remaining acceptance gates are recorded in [VALIDATION_QUAKE4_DEVICE_0.5.110_2026-12-26.md](VALIDATION_QUAKE4_DEVICE_0.5.110_2026-12-26.md).
