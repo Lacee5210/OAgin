@@ -8,7 +8,7 @@ The 0.5.109-debug / versionCode 117 device log confirms that Quake 4 Core #51932
 
 A source review found that the first Android-only touch predicate still inherited `SDL_WINDOW_HIDDEN` from the desktop mouse-window ownership guard. That state is not a reliable visibility test for an Android Activity-owned SurfaceView. The v2 touch predicate now uses the live SDL window plus the existing loading/menu/console state, and applies the hidden-window rejection only to non-Android hosts. The physical mouse predicate and desktop mouse behavior are unchanged.
 
-The same Quake 4-only native patch now writes `OAGIN_TOUCH_ROUTE_V2` records to `openq4.log` for rejected/accepted native finger events, window-ID mismatches, gameplay-control ownership, native route state, and click enqueue/suppression. `RetainedUI.cpp` also records whether the queued K_MOUSE1 event reaches the retained menu processor and whether that processor is ready/focused/suspended. These diagnostics distinguish Java-to-SDL loss, SDL window gating, menu-route rejection, and Retained UI input suspension in one reproducible device log.
+The same Quake 4-only native patch now writes `OAGIN_TOUCH_ROUTE_V2` records to `openq4.log` for rejected/accepted native finger events, window-ID mismatches, gameplay-control ownership, native route state, and actual click enqueue and menu-route rejection. `RetainedUI.cpp` also records whether the queued K_MOUSE1 event reaches the retained menu processor and whether that processor is ready/focused/suspended. These diagnostics distinguish Java-to-SDL loss, SDL window gating, menu-route rejection, and Retained UI input suspension in one reproducible device log.
 
 Only `src/sys/sdl3/sdl3_backend.cpp` and `src/ui/RetainedUI.cpp` are modified in the detached pinned openQ4 build worktree; the pristine upstream cache and game/game-module source inventory remain unchanged. The Core is built and published independently; OAgin 0.5.109 remains the APK and no other Engine Core is rebuilt. After installing the new Quake 4 Core, reproduce a menu tap, fully exit Quake 4 so OAgin captures the engine log, and inspect `OAGIN_TOUCH_ROUTE_V2` plus `OAGIN_TOUCH_RETAINED_INPUT_V1`. Device acceptance remains pending until menu taps activate visible controls.
 
@@ -908,3 +908,16 @@ The platform-guard regression uses a whitespace-independent regular expression s
 
 
 The platform guard test now inspects the body between `#if !defined(__ANDROID__)` and `#endif` directly, avoiding escaped-regex representation issues.
+
+
+## 2026-12-26 — Isolated build #314: make native click tracing resilient to upstream branch layout
+
+Quake 4 isolated build #314 (run 51942983341) passed checkout, LFS materialization, toolchain setup and all source/regression checks, then stopped in source preparation before Meson or native compilation. The immediate error was: `Expected exactly one native mouse-button enqueue branch; found 0.`
+
+The v2 patcher had matched the finger-handler entry, pointer ownership and cursor-route anchors, but its final diagnostic edit required one exact multi-line `if (routed || acceptsLoadingInput || (up && wasPressed))` block. The pinned openQ4 source no longer had that exact block layout. The synthetic regression fixture still copied the old layout, so the test did not represent the pinned source's changed statement context.
+
+The correction instruments the unique `SDL3_QueueMouseButtonEvent(K_MOUSE1, ...)` expression itself with a comma-expression diagnostic wrapper. This retains the existing surrounding condition and queue arguments; `click-queued` is written only when the actual queue call executes. A separate `menu-route-rejected` record identifies a false menu route without incorrectly claiming that all such events are suppressed (loading-screen input may still be accepted). The original physical-mouse route and desktop behavior remain unchanged.
+
+A second latent provenance mismatch was corrected in the same Quake 4 builder: the manifest writer emitted `android-touch-menu-pointer-v2`, while the post-build verifier still required v1; the verifier's patched-source list also now includes `src/ui/RetainedUI.cpp`, matching the files actually hashed into the manifest.
+
+The next run remains isolated to `engine=quake4`. No other Engine Core is rebuilt or republished. The builder already removes per-run scratch output on failure while preserving the pinned openQ4 cache and native diagnostics; these caches are retained to avoid an unnecessary full rebuild. The self-hosted runner reported only about 6.9 GiB free before openQ4 source preparation, so disk headroom must be rechecked before native compilation.
