@@ -469,13 +469,14 @@ assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
-assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v1"
+assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-pointer-v2"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
 assert doc["openalAndroidBackendPatchId"] == "android-opensl-required-v1"
 assert len(doc["openalAndroidBackendPatchSha256"]) == 64
 assert len(doc["patchedOpenALCMakeListsSha256"]) == 64
 assert doc["androidPatchedSourceFiles"] == [
     "src/sys/sdl3/sdl3_backend.cpp",
+    "src/ui/RetainedUI.cpp",
     "tools/tests/sdl3_multidisplay_windowing.py",
     "tools/tests/sdl3_strict_window.py"
 ]
