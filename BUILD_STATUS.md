@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #327 logger fixture newline correction
+
+Run [#51956987478](https://github.com/Lacee5210/OAgin/actions/runs/51956987478) ran 620 tests: 619 passed, one failed. The v2 migration test reconstructed the obsolete loading-state helper correctly inside the touch function, but its logger argument used literal backslash-n instead of an actual newline, so the exact migration anchor did not match. The test now emits a real line break. Production migration logic and engine source are unchanged.
+
 ## 2026-12-26 — Quake 4 isolated build #326 migration fixture newline correction
 
 Run [#51956800219](https://github.com/Lacee5210/OAgin/actions/runs/51956800219) ran 620 tests: 619 passed and the migration test failed. The reconstructed v2 helper used literal backslash-n sequences instead of actual C++ newlines, so its exact, fail-closed patcher anchor could not match. The test now emits real newlines/tabs and matches the actual logger-argument line break. The production patcher, native source and build cache are unchanged.
