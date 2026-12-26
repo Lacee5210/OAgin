@@ -1810,3 +1810,13 @@ The new source is on fix/quak4-touch-event-dispatch-v4; it has not yet been merg
 A compile review against the pinned openQ4 v0.15.0 headers found that idUserInterface::CursorX() and CursorY() are non-const virtual methods. The new Android MenuEvent diagnostic helper originally accepted a const idUserInterface pointer, which would make its cursor-coordinate read fail C++ compilation. The helper now accepts the same mutable interface pointer used by MenuEvent, and the Quake 4 integration tests assert that the incompatible const signature cannot return.
 
 This correction changes only the Quake 4 touch diagnostic patcher and its regression tests. It does not change menu routing, pointer ownership, the physical mouse path, the retained-home handoff, or any other Engine Core. The previous queued workflow was created from the earlier merge commit; only a new Quake 4-only run using the corrected main revision can qualify the final source.
+
+## 2026-12-26 — Quake 4 touch v4 regression run #331: repair fixtures before native build
+
+The Quake 4-only workflow for matrix revision 131 (run 51986364104) completed checkout and LFS materialization, then stopped at the source/regression gate: 622 tests ran, with 2 failures and 5 errors (2 skipped). No NDK engine compilation or native Core packaging was started.
+
+Both patcher integration tests exposed an overly strict idempotence assertion. The MenuEvent helper intentionally emits a formatted stage field (stage=%s), so the second-run validator must check the actual Session_LogAndroidTouchMenuV1("legacy-result", ...) call rather than search for a fully formatted runtime log string. The validator now checks that exact call.
+
+The five provenance errors came from the synthetic pristine/build checkout fixture: the verifier's six-path allowlist was updated, but its source fixture still created only the earlier four patched files. It now includes both src/framework/EventLoop.cpp and src/framework/Session_menu.cpp before applying the six reviewed changes.
+
+This failure occurred before Meson/Ninja. The existing pinned openQ4 worktree, commit-keyed Meson/Ninja cache and prior Engine Core releases were not compiled or replaced. The fix is limited to the Quake 4 patcher and regression fixtures; retry with engine=quake4 only.
