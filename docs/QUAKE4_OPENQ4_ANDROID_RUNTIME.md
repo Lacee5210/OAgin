@@ -1054,3 +1054,7 @@ The Quake 4-only patcher has been extended with Android-guarded diagnostics:
 The patcher version is android-touch-menu-event-consumer-v4. Its provenance allowlist now includes only the pinned SDL3 backend, Retained UI, EventLoop and Session-menu source files, plus the two existing SDL windowing test files. Game and multiplayer sources remain byte-identical to the pristine pin. Only the Quake 4 ARM64 Core is selected for the next build; the other Core releases and their build caches are not touched.
 
 This is diagnostic work, not a confirmed fix. Acceptance remains pending until the next device log establishes which stage receives K_MOUSE1 and a real menu tap activates the selected item. Audio and single-player gameplay acceptance remain separate checks.
+
+## 2026-12-26 — v4 diagnostic compile contract
+
+The Android MenuEvent diagnostic helper uses the pinned openQ4 idUserInterface API as declared: Name() is const, while CursorX() and CursorY() are non-const virtual methods. Its target parameter is therefore a mutable idUserInterface pointer. Regression assertions now reject the old const pointer signature before the Android Core build is selected. This is diagnostic-only; it does not change input routing or the physical-device acceptance criteria.
