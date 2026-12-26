@@ -921,3 +921,12 @@ The correction instruments the unique `SDL3_QueueMouseButtonEvent(K_MOUSE1, ...)
 A second latent provenance mismatch was corrected in the same Quake 4 builder: the manifest writer emitted `android-touch-menu-pointer-v2`, while the post-build verifier still required v1; the verifier's patched-source list also now includes `src/ui/RetainedUI.cpp`, matching the files actually hashed into the manifest.
 
 The next run remains isolated to `engine=quake4`. No other Engine Core is rebuilt or republished. The builder already removes per-run scratch output on failure while preserving the pinned openQ4 cache and native diagnostics; these caches are retained to avoid an unnecessary full rebuild. The self-hosted runner reported only about 6.9 GiB free before openQ4 source preparation, so disk headroom must be rechecked before native compilation.
+
+
+## 2026-12-26 — Isolated build #315: remove undeclared SDL loading-state helper
+
+Quake 4 isolated build #315 (run 51945557030) passed the full regression gate, installed its selected host dependencies and Android NDK, and began native ARM64 compilation. Ninja reached 1,148 of 1,295 compile/link actions before `src/sys/android/android_sdl3.cpp` failed while including the patched `src/sys/sdl3/sdl3_backend.cpp`. Clang reported two instances of `use of undeclared identifier 'SDL3_IsLoadingOrInitScreen'`: one in the touch-route predicate and one in its diagnostic formatter.
+
+That helper name was introduced by the OAgin patch itself; it is not declared by the pinned openQ4 translation unit. The v3 correction removes the unsupported call and the corresponding `loading` diagnostic field. Menu routing continues to use the real openQ4 state already referenced by the backend, `session->IsGUIActive()` and `console->Active()`, after the Android-only hidden-window exception. The physical mouse route and the native K_MOUSE1 enqueue condition are not changed. The regression fixture no longer supplies a fabricated loading helper and explicitly rejects its presence in generated native source.
+
+The runtime-manifest patch ID is advanced to `android-touch-menu-pointer-v3` in both the manifest writer and its post-build verifier. This is still a Quake 4-only native source correction. The next isolated run must repeat the Quake 4 source/regression gate and continue the existing incremental Quake 4 build cache; no other Engine Core or APK is selected.
