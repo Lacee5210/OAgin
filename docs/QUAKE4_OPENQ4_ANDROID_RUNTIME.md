@@ -998,3 +998,8 @@ The test now reuses the same complete, upstream-shaped SDL3 finger-handler and R
 Run #325 (51956614107) ran 620 tests: 619 passed, one failed. The complete SDL3 fixture successfully passed the initial v3 patcher run. The remaining test failure came from the v2-state reconstruction: both the original physical-mouse helper and the new touch helper contain the same GUI-active return expression, but the test asserted a global single occurrence and inserted the obsolete loading guard with a global string replacement. That would have modified the physical mouse path as well.
 
 The migration fixture now locates `SDL3_ShouldRouteMenuTouch()` and inserts the reconstructed v2 loading guard only inside that function. The original `SDL3_ShouldRouteMenuMouse()` remains byte-for-byte unchanged. No production patcher or native source change is made by this follow-up; the existing migration function continues to remove the unsupported helper from the touch route and logger.
+
+
+## 2026-12-26 — Isolated build #326: emit real C++ newlines in the v2 migration fixture
+
+Run #326 (51956800219) ran 620 tests: 619 passed, one failed. The v2-to-v3 migration reached the intended patcher path but the test reconstructed the old helper using Python string literals containing escaped backslash-n text (`\\n`) instead of actual line breaks. The fail-closed migration correctly refused to remove a helper block that did not match the reviewed C++ source shape. The fixture now uses Python `\n` and `\t` escapes to generate actual newline and tab characters in the C++ helper and logger argument. Production patcher behavior and the persistent runner worktree remain unchanged. The next Quake 4-only run is revision 127.
