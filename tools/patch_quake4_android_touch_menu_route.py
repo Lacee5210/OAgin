@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 from pathlib import Path
+import re
 import sys
 
 PATCH_ID = "android-touch-menu-pointer-v1"
@@ -10,6 +11,9 @@ BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 FINGER_SIGNATURE = "static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {"
+
+MOUSE_ROUTE = re.compile(r"SDL3_ShouldRouteMenuMouse\(\)\\s*&&\\s*SDL3_SetRoutedCursorFromWindowPosition")
+TOUCH_ROUTE = re.compile(r"SDL3_ShouldRouteMenuTouch\(\)\\s*&&\\s*SDL3_SetRoutedCursorFromWindowPosition")
 
 
 def function_span(source: str, signature: str) -> tuple[int, int]:
@@ -42,7 +46,7 @@ def transform(source: str) -> str:
             raise ValueError("The original physical-mouse gate changed unexpectedly.")
         if MARKER not in touch or "in_mouse.GetBool()" in touch:
             raise ValueError("The Android touch route is incomplete or still depends on in_mouse.")
-        if finger.count("SDL3_ShouldRouteMenuTouch() && SDL3_SetRoutedCursorFromWindowPosition") != 1:
+        if len(TOUCH_ROUTE.findall(finger)) != 1:
             raise ValueError("The finger handler does not use the dedicated Android touch route.")
         if "SDL3_ShouldRouteMenuMouse()" in finger:
             raise ValueError("The finger handler still uses the physical-mouse route.")
@@ -54,8 +58,7 @@ def transform(source: str) -> str:
     finger = source[finger_start:finger_end]
     if "!win32.in_mouse.GetBool()" not in mouse:
         raise ValueError("The original physical-mouse gate was not found.")
-    old_route = "SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition"
-    if finger.count(old_route) != 1:
+    if len(MOUSE_ROUTE.findall(finger)) != 1:
         raise ValueError("Expected exactly one menu-finger route using SDL3_ShouldRouteMenuMouse().")
     helper = """
 
@@ -73,10 +76,13 @@ static bool SDL3_ShouldRouteMenuTouch(void) {
     source = source[:mouse_end] + helper + source[mouse_end:]
     finger_start, finger_end = function_span(source, FINGER_SIGNATURE)
     finger = source[finger_start:finger_end]
-    if finger.count(old_route) != 1:
+    if len(MOUSE_ROUTE.findall(finger)) != 1:
         raise ValueError("The finger route changed while adding the dedicated touch predicate.")
-    finger = finger.replace(old_route,
-        "SDL3_ShouldRouteMenuTouch() && SDL3_SetRoutedCursorFromWindowPosition", 1)
+    finger, replacements = MOUSE_ROUTE.subn(
+        "SDL3_ShouldRouteMenuTouch() && SDL3_SetRoutedCursorFromWindowPosition", finger, count=1
+    )
+    if replacements != 1:
+        raise ValueError("The dedicated Android touch menu route could not be installed.")
     source = source[:finger_start] + finger + source[finger_end:]
     return transform(source)
 

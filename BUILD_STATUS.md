@@ -1,3 +1,8 @@
+## 2026-12-26 — Quake 4 touch patcher regression-fixture correction
+
+The Quake 4-only retry #51874602552 reached the complete 616-test source/regression gate and found one failure in the newly added touch-patcher fixture. The fixture placed a newline between `SDL3_ShouldRouteMenuMouse()` and `&& SDL3_SetRoutedCursorFromWindowPosition`, while the patcher required one exact contiguous string. The pinned upstream production handler has the same route expression on one line, but whitespace-sensitive patching was unnecessarily brittle. The patcher now uses anchored whitespace-tolerant regular expressions, still rejects zero or multiple matches, and checks the transformed path on a second idempotent invocation. The native build was correctly stopped before dependency/NDK setup; no compiler ran and no Core artifact was replaced.
+
+
 ## 2026-12-26 — Correct Quake 4 retry selection after package-only marker override
 
 The first push of the native touch/audio correction produced workflow run [#51874432849](https://github.com/Lacee5210/OAgin/actions/runs/51874432849), but the selector correctly honored the existing `.oagin-build-engine-matrix` value `engine=package` from the prior #281 APK hash synchronization. The run therefore selected the package-only sentinel and skipped native engine compilation. This was a build selection issue, not a source/compiler result.

@@ -855,3 +855,7 @@ Only the Quake 4 engine is selected for the native rebuild. Other Engine Core ar
 ## 2026-12-26 — Build matrix override correction
 
 The earlier Android ARM64 isolated workflow run #51874432849 honored the pre-existing `.oagin-build-engine-matrix` value `engine=package`, which was retained from the previous Quake 4 #281 APK hash synchronization. It therefore skipped the native Quake 4 job. The marker is now set to `engine=quake4` (revision 101) so the touch/audio source correction receives a Quake 4-only native rebuild. Other Engine Core artifacts and build caches remain untouched.
+
+## 2026-12-26 — Whitespace-tolerant route patcher validation
+
+The first Quake 4-only regression attempt #51874602552 ran 616 tests and exposed one failure in the newly introduced native touch patcher test fixture: the fixture split the menu-route expression across a line break, while the initial patcher expected contiguous whitespace. The patcher now recognizes the exact single route with a whitespace-tolerant regex and keeps exact-count plus idempotence checks. Native compilation was not started by that failed preflight. The follow-up run must pass the full regression gate before compiling Quake 4.
