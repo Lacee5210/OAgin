@@ -961,3 +961,10 @@ Run #319 (51955170460) passed checkout and toolchain preparation, then ran 619 r
 ## 2026-12-26 — Isolated build #320: correct case-sensitive cache-protection assertion
 
 Run #320 (51955361404) ran 619 regression tests: 618 passed, one failed. The only failure was the test's case-sensitive lookup for `do not touch Google,`; the builder comment correctly uses `Do not touch Google,`. This follow-up corrects the expected capitalization only. The safe home-cache cleanup implementation, protected cache list and 3 GiB guard remain unchanged. The next Quake 4-only run is revision 121.
+
+
+## 2026-12-26 — Isolated build #321: keep disk-usage reporting nonfatal
+
+Run #321 (51955556512) completed all 619 regression tests and executed the bounded runner-cache cleanup. It reclaimed the selected Yarn, Puppeteer, Electron, Node-Gyp, pip and Go caches and raised free disk space from 1,204 MiB to 3,295 MiB, above the 3 GiB build minimum. The run then exited in the diagnostic size-report loop: one `du` invocation returned a non-zero status (for example, because a cache entry changed while being enumerated) and `set -o pipefail` promoted that informational report failure to a build failure.
+
+The top-level cache-size report is now best-effort (`|| true`). The numeric free-space measurement and the 3 GiB guard remain mandatory and unchanged. This allows the native Quake 4 build to proceed when storage is sufficient even if one diagnostic directory cannot be fully traversed. The current Quake 4 Ninja cache and every other engine cache remain preserved.
