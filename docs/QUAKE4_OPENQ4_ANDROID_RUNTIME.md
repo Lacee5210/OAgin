@@ -859,3 +859,7 @@ The earlier Android ARM64 isolated workflow run #51874432849 honored the pre-exi
 ## 2026-12-26 — Whitespace-tolerant route patcher validation
 
 The first Quake 4-only regression attempt #51874602552 ran 616 tests and exposed one failure in the newly introduced native touch patcher test fixture: the fixture split the menu-route expression across a line break, while the initial patcher expected contiguous whitespace. The patcher now recognizes the exact single route with a whitespace-tolerant regex and keeps exact-count plus idempotence checks. Native compilation was not started by that failed preflight. The follow-up run must pass the full regression gate before compiling Quake 4.
+
+## 2026-12-26 — Regex escape follow-up
+
+The whitespace-tolerant native touch route patcher now uses the correct Python raw-regex `\s*` escapes (one regex backslash) for both the original and transformed menu route. This follows the #51874602552 test-fixture failure and keeps the single-match and idempotence checks intact.

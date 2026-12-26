@@ -1,3 +1,7 @@
+## 2026-12-26 — Correct Python raw-regex escaping in Quake 4 touch patcher
+
+After changing the touch-route patcher to a whitespace-tolerant regular expression, a second inspection found that the raw-string pattern contained doubled backslashes before `s`, so it would search for a literal backslash instead of regex whitespace. Corrected both the physical-menu-route and touch-menu-route patterns to use the intended single `\s*` regex escape. The following Quake 4-only preflight must validate the multiline fixture and idempotent second invocation before any native compile begins.
+
 ## 2026-12-26 — Quake 4 touch patcher regression-fixture correction
 
 The Quake 4-only retry #51874602552 reached the complete 616-test source/regression gate and found one failure in the newly added touch-patcher fixture. The fixture placed a newline between `SDL3_ShouldRouteMenuMouse()` and `&& SDL3_SetRoutedCursorFromWindowPosition`, while the patcher required one exact contiguous string. The pinned upstream production handler has the same route expression on one line, but whitespace-sensitive patching was unnecessarily brittle. The patcher now uses anchored whitespace-tolerant regular expressions, still rejects zero or multiple matches, and checks the transformed path on a second idempotent invocation. The native build was correctly stopped before dependency/NDK setup; no compiler ran and no Core artifact was replaced.
