@@ -259,6 +259,94 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("inputSuspended", retained_patched)
             self.assertEqual(1, retained_patched.count("OAGIN_TOUCH_RETAINED_INPUT_V1"))
 
+    def test_quake4_native_touch_patcher_upgrades_persistent_v2_worktree_to_v3(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-v2-upgrade-") as temporary:
+            root = Path(temporary)
+            backend = root / "src/sys/sdl3/sdl3_backend.cpp"
+            retained = root / "src/ui/RetainedUI.cpp"
+            backend.parent.mkdir(parents=True)
+            retained.parent.mkdir(parents=True)
+            source = (
+                """
+static bool SDL3_ShouldRouteMenuMouse(void) {
+    if (!s_sdlWindow || !win32.in_mouse.GetBool()
+            || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) return false;
+    return (session != NULL && session->IsGUIActive())
+            || (console != NULL && console->Active());
+}
+static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
+    if (!in_touchscreen.GetBool() || !s_sdlWindow) return;
+    if (event.windowID != 0 && SDL_GetWindowID(s_sdlWindow) != event.windowID) return;
+    const bool down = event.type == SDL_EVENT_FINGER_DOWN;
+    const bool up = event.type == SDL_EVENT_FINGER_UP;
+    const bool motion = event.type == SDL_EVENT_FINGER_MOTION;
+    if (down) s_touchscreenFingerActive = true;
+    const float windowMouseX = event.x * 1920.0f;
+    const float windowMouseY = event.y * 1080.0f;
+    int dx = 0, dy = 0;
+    const bool routed = SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition(windowMouseX, windowMouseY, dx, dy);
+    if (down || up) {
+        const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
+        const bool wasPressed = (s_sdlRoutedMouseButtonDownMask & 1u) != 0u;
+        if (routed || acceptsLoadingInput || (up && wasPressed))
+            SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
+    }
+}
+"""
+            ).replace("    ", "\\t")
+            retained.write_text(
+                "bool RetainedUI_ProcessEvent(const sysEvent_s* event) {\\n"
+                "\\tif (!RetainedUI_IsOpen() || !runtime) return false;\\n"
+                "\\treturn true;\\n}\\n",
+                encoding="utf-8",
+            )
+            backend.write_text(source, encoding="utf-8")
+            command = [sys.executable, str(patcher), "--source", str(root)]
+            first = subprocess.run(command, text=True, capture_output=True, check=False)
+            self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+            patched_v3 = backend.read_text(encoding="utf-8")
+
+            legacy_v2 = patched_v3.replace(
+                "OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3", "OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"
+            ).replace(
+                "OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3", "OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"
+            ).replace(
+                "OAGIN_TOUCH_ROUTE_V3 stage=%s", "OAGIN_TOUCH_ROUTE_V2 stage=%s"
+            )
+            self.assertEqual(1, legacy_v2.count("return (session != NULL && session->IsGUIActive())"))
+            legacy_v2 = legacy_v2.replace(
+                "return (session != NULL && session->IsGUIActive())",
+                "if (SDL3_IsLoadingOrInitScreen()) {\\n\\t\\treturn false;\\n\\t}\\n\\treturn (session != NULL && session->IsGUIActive())",
+            )
+            legacy_v2 = legacy_v2.replace(
+                '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d "',
+                '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d loading=%d "',
+            )
+            legacy_v2 = legacy_v2.replace(
+                "console != NULL && console->Active(),\\n",
+                "console != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),\\n",
+            )
+            backend.write_text(legacy_v2, encoding="utf-8")
+
+            upgraded = subprocess.run(command, text=True, capture_output=True, check=False)
+            self.assertEqual(0, upgraded.returncode, upgraded.stdout + upgraded.stderr)
+            result = backend.read_text(encoding="utf-8")
+            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3", result)
+            self.assertIn("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3", result)
+            self.assertIn("OAGIN_TOUCH_ROUTE_V3 stage=%s", result)
+            self.assertNotIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2", result)
+            self.assertNotIn("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2", result)
+            self.assertNotIn("SDL3_IsLoadingOrInitScreen", result)
+            self.assertEqual(1, result.count("SDL3_QueueMouseButtonEvent(K_MOUSE1"))
+            again = subprocess.run(command, text=True, capture_output=True, check=False)
+            self.assertEqual(0, again.returncode, again.stdout + again.stderr)
+            self.assertEqual(result, backend.read_text(encoding="utf-8"))
+
     def test_quake4_openal_android_patch_requires_the_actual_open_sl_backend(self):
         import subprocess
         import sys
