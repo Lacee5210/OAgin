@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #317 runner storage correction
+
+Run [#51954584472](https://github.com/Lacee5210/OAgin/actions/runs/51954584472) passed all 619 tests, then stopped before rebuilding because the runner had 1,204 MiB free and the Quake 4 builder requires at least 3 GiB. The builder now prunes only obsolete commit-keyed Quake 4 caches, preserves the active pinned incremental cache and pristine openQ4 source history, skips any stale cache with a held build lock, and reports top-level cache sizes after cleanup. Other engine caches and SDK/NDK installations are untouched.
+
 ## 2026-12-26 — Quake 4 isolated build #316 stale manifest test expectation
 
 Run [#51954413258](https://github.com/Lacee5210/OAgin/actions/runs/51954413258) ran 619 regression tests: 618 passed, 1 failed. The only failure was the Quake 4 builder regression test, which still asserted patch ID v2 at two locations while the manifest writer/verifier had already been updated to v3. The test now expects v3 in both places. No source-patcher or engine code change is made in this follow-up; retry remains isolated to Quake 4.
