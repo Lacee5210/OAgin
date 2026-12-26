@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #328 persistent Meson cross-file correction
+
+Run [#51957181272](https://github.com/Lacee5210/OAgin/actions/runs/51957181272) passed all 620 tests, the v2-to-v3 source migration, storage cleanup and toolchain setup. Meson reconfigure then failed before Ninja because persistent `meson-private/coredata.dat` pointed at the deleted run-keyed `.tmp/.../arm64.ini` from #315. The builder now stores the generated cross file under the commit-keyed Quake 4 cache and restores only missing prior Q4 run-keyed cross-file paths discovered in Meson's coredata before reconfigure. A focused test checks path confinement, ignores unrelated refs and verifies idempotence. The existing Q4 source/build cache is preserved.
+
 ## 2026-12-26 — Quake 4 isolated build #327 logger fixture newline correction
 
 Run [#51956987478](https://github.com/Lacee5210/OAgin/actions/runs/51956987478) ran 620 tests: 619 passed, one failed. The v2 migration test reconstructed the obsolete loading-state helper correctly inside the touch function, but its logger argument used literal backslash-n instead of an actual newline, so the exact migration anchor did not match. The test now emits a real line break. Production migration logic and engine source are unchanged.
