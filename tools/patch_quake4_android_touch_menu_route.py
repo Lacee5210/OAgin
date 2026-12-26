@@ -437,7 +437,7 @@ def transform_event_loop(source: str) -> str:
 SESSION_MENU_HELPER = r"""
 // OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1
 static void Session_LogAndroidTouchMenuV1(const char *stage, const sysEvent_t *event,
-        const idUserInterface *target, bool blocked, bool command) {
+        idUserInterface *target, bool blocked, bool command) {
 #if defined(__ANDROID__)
     if (event == NULL || event->evType != SE_KEY || event->evValue != K_MOUSE1 || common == NULL) return;
     common->Printf(
