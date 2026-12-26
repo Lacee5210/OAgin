@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #323 persistent v2 source migration
+
+Run [#51956046523](https://github.com/Lacee5210/OAgin/actions/runs/51956046523) passed 619 tests, toolchain setup and the 3 GiB disk gate (3,263 MiB free), but the native preparation step rejected the already-patched persistent source as an unknown touch-route version. The runner's worktree contained v2 markers from the earlier #315 attempt. The patcher now explicitly migrates exactly one v2 helper/logger marker set to v3, removing the obsolete undeclared loading helper and its diagnostic argument, then validates the resulting source. A dedicated test covers v2-to-v3 migration and idempotence. The current Q4 worktree and Meson/Ninja cache are preserved; the next run remains Quake 4-only.
+
 ## 2026-12-26 — Quake 4 isolated build #322 Retained UI worktree allowlist
 
 Run [#51955781359](https://github.com/Lacee5210/OAgin/actions/runs/51955781359) passed all 619 tests and reached the Quake 4 source-cache integrity gate with 3,264 MiB free. It stopped because `src/ui/RetainedUI.cpp`, a reviewed and provenance-hashed file modified by the touch-route patcher, was missing from the persistent worktree's allowed modified-path list. The builder now allows that exact file alongside the SDL3 backend and the two existing SDL windowing regression files. Unknown changes remain rejected; the current Q4 source/build cache is preserved.
