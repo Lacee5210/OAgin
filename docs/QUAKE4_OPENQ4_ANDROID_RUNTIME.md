@@ -891,3 +891,6 @@ The whitespace-tolerant native touch route patcher now uses the correct Python r
 ## 2026-12-26 — Retry selector revision 102
 
 After the whitespace-tolerant patcher regex correction, the isolated ARM64 workflow needed a path-filter trigger. The matrix marker is revision 102 and still selects only `quake4`; the prior preflight failure happened before compilation and left the Quake 4 Core untouched.
+
+
+The touch-route v2 regression fixture now normalizes its synthetic C++ indentation to the tab convention used by the pinned SDL3 upstream source before applying the exact-anchor patcher. This keeps the test representative of the reviewed source rather than failing on fixture-only whitespace.

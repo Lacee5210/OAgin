@@ -202,7 +202,7 @@ class Quake4IntegrationTests(unittest.TestCase):
                     }
                 }
             }
-        """)
+        """).replace("    ", "\t")
         retained_fixture = textwrap.dedent("""
             bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
                 const bool transport = event && event->evType == SE_RETAINED_UI;
@@ -211,7 +211,7 @@ class Quake4IntegrationTests(unittest.TestCase):
                 if (!RetainedUI_IsOpen() || !runtime) return transport;
                 return true;
             }
-        """)
+        """).replace("    ", "\t")
         with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-menu-") as temporary:
             root = Path(temporary)
             backend = root / "src/sys/sdl3/sdl3_backend.cpp"

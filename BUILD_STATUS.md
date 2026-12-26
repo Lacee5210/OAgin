@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 touch route v2 regression fixture whitespace alignment
+
+The Quake 4-only run [#51941217261](https://github.com/Lacee5210/OAgin/actions/runs/51941217261) was triggered with the Android touch-route v2 native patch. The new patcher intentionally matches exact reviewed SDL3 handler blocks and the pinned upstream uses tabs, while the initial synthetic fixture retained spaces after text dedenting. The fixture now converts its indentation to the pinned source's tab form before invoking the patcher; it still verifies the second idempotent invocation, Android-only hidden-window exception, click queue trace and Retained UI diagnostic. This is a regression-fixture correction only; no native source, runtime policy or engine artifact changes. The next Quake 4-only run remains revision 109.
+
 ## 2026-12-26 — Quake 4 touch-click route v2 after OAgin 0.5.109 device log
 
 The uploaded device log reports OAgin 0.5.109-debug / versionCode 117 and Quake 4 Core #51932001523. Native libraries and Core content verification succeed, the 1920x1080 SurfaceView is accepted, and the Java SDL surface logs 46 touchscreen DOWN/UP pairs. The app-private log does not include the current process's native `openq4.log`, so it cannot establish native SDL event receipt or K_MOUSE1 delivery.
