@@ -11,9 +11,12 @@ PATCH_ID = "android-touch-menu-pointer-v3"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
+V2_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"
 LEGACY_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1"
 LOG_MARKER = "// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3"
+V2_LOG_MARKER = "// OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"
 LOG_TEXT = "OAGIN_TOUCH_ROUTE_V3"
+V2_LOG_TEXT = "OAGIN_TOUCH_ROUTE_V2"
 RETAINED_LOG_MARKER = "OAGIN_TOUCH_RETAINED_INPUT_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 TOUCH_SIGNATURE = "static bool SDL3_ShouldRouteMenuTouch(void) {"
@@ -249,7 +252,49 @@ def instrument_finger_handler(source: str) -> str:
     return source[:start] + finger + source[end:]
 
 
+def upgrade_v2_backend_source(source: str) -> str:
+    """Upgrade the persisted v2 native patch without resetting its worktree."""
+    if source.count(V2_MARKER) != 1 or source.count(V2_LOG_MARKER) != 1:
+        raise ValueError("The previous Android touch-route v2 markers are missing or duplicated.")
+
+    touch_start, touch_end = function_span(source, TOUCH_SIGNATURE)
+    touch = source[touch_start:touch_end]
+    touch = replace_once(
+        touch,
+        """\tif (SDL3_IsLoadingOrInitScreen()) {
+\t\treturn false;
+\t}
+""",
+        "",
+        "obsolete v2 loading-state helper",
+    )
+    source = source[:touch_start] + touch + source[touch_end:]
+
+    log_start, log_end = function_span(source, LOG_SIGNATURE)
+    log = source[log_start:log_end]
+    log = replace_once(
+        log,
+        '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d loading=%d "',
+        '"touchCvar=%d mouseCvar=%d gui=%d retained=%d console=%d "',
+        "obsolete v2 loading diagnostic field",
+    )
+    log = replace_once(
+        log,
+        "\t\t\tconsole != NULL && console->Active(), SDL3_IsLoadingOrInitScreen(),\n",
+        "\t\t\tconsole != NULL && console->Active(),\n",
+        "obsolete v2 loading diagnostic argument",
+    )
+    source = source[:log_start] + log + source[log_end:]
+
+    source = replace_once(source, V2_MARKER, MARKER, "v2 touch-route marker")
+    source = replace_once(source, V2_LOG_MARKER, LOG_MARKER, "v2 diagnostic marker")
+    source = replace_once(source, V2_LOG_TEXT, LOG_TEXT, "v2 diagnostic log text")
+    return source
+
+
 def transform_backend(source: str) -> str:
+    if V2_MARKER in source:
+        source = upgrade_v2_backend_source(source)
     if MARKER in source:
         touch_start, touch_end = function_span(source, TOUCH_SIGNATURE)
         finger_start, finger_end = function_span(source, FINGER_SIGNATURE)
