@@ -51,7 +51,7 @@ class Doom3BfgPackagePreviewTests(unittest.TestCase):
         workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
-        self.assertEqual(runs["quake4"], 51932001523)  # Latest verified Quake 4 Core; package-only APK must embed these exact libraries.
+        self.assertEqual(runs["quake4"], 51957578002)  # Latest verified Quake 4 Core (#329); package-only APK must embed these exact libraries.
         self.assertEqual(runs["doom3bfg"], 50660928840)  # Current user-confirmed BFG ARM64 Core with the SDL JNI void-call correction.
         self.assertIn('"quake4": "quake4"', workflow)
         self.assertIn('"doom3bfg": "doom3bfg"', workflow)
