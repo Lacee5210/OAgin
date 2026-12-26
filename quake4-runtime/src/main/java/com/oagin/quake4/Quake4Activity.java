@@ -235,14 +235,16 @@ public final class Quake4Activity extends SDLActivity {
                 return;
             }
             StringBuilder details = new StringBuilder();
+            int musicStreamVolume = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+            int musicStreamMax = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
             details.append("outputSampleRate=")
                     .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))
                     .append(" outputFramesPerBuffer=")
                     .append(audioManager.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER))
                     .append(" musicStreamVolume=")
-                    .append(audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC))
+                    .append(musicStreamVolume)
                     .append(" musicStreamMax=")
-                    .append(audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC))
+                    .append(musicStreamMax)
                     .append(" musicActive=")
                     .append(audioManager.isMusicActive())
                     .append(" audioMode=")
@@ -258,6 +260,11 @@ public final class Quake4Activity extends SDLActivity {
                         .append("]");
             }
             Quake4ProcessDiagnostics.info("QUAKE4_ANDROID_AUDIO_DEVICES", details.toString());
+            if (musicStreamVolume == 0) {
+                Quake4ProcessDiagnostics.warn("QUAKE4_ANDROID_MEDIA_MUTED",
+                        "Android STREAM_MUSIC volume is 0/" + musicStreamMax
+                                + "; press Volume Up while Quake 4 is foregrounded.");
+            }
         } catch (RuntimeException failure) {
             Quake4ProcessDiagnostics.error("QUAKE4_ANDROID_AUDIO_DEVICES",
                     "Could not enumerate Android output devices", failure);
@@ -311,6 +318,9 @@ public final class Quake4Activity extends SDLActivity {
                         + " process=" + android.os.Process.myPid()
                         + " nativeLibraryDir=" + getApplicationInfo().nativeLibraryDir);
         super.onCreate(state);
+        // Keep Android's hardware volume keys on the media stream while the game is active.
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        Quake4ProcessDiagnostics.info("QUAKE4_MEDIA_VOLUME_CONTROL_STREAM", "stream=STREAM_MUSIC");
         applyLandscapeOrientation();
         getWindow().getDecorView().setSystemUiVisibility(5894 | 512 | 1024);
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_CREATE_RETURNED", "sdlActivitySetupReturned=true");

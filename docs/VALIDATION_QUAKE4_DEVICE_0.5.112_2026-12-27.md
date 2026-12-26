@@ -1,0 +1,26 @@
+# Quake 4 device follow-up — OAgin 0.5.112 / 2026-12-27
+
+## What changed
+
+The preceding OAgin 0.5.111 device log reported Android `STREAM_MUSIC` volume 0 of 16 while the Quake 4 Activity was active. The app requested `s_noSound=0`, `s_volume=0.5`, `s_useOpenAL=1` and forced OpenAL Soft's OpenSL backend, but the Activity did not explicitly assign the hardware volume buttons to the media stream.
+
+OAgin 0.5.112 sets `AudioManager.STREAM_MUSIC` as the Activity volume-control stream and emits a `QUAKE4_ANDROID_MEDIA_MUTED` warning when the media stream remains at zero. This routes physical volume-button presses to the relevant stream but does not automatically change or override the user's system volume.
+
+## Native engine and Core
+
+- Quake 4 Core: unchanged, run 52003219231 (#341).
+- Other twelve engine Core run IDs: unchanged.
+- Build matrix: `engine=package`, revision 140.
+- No native engine build is selected or performed by this update.
+
+## Menu status
+
+The prior 0.5.111 log confirms the native touch path reaches the title RUI handler, but no actual menu item activation has been proven. The menu coordinate transform is unchanged; a screenshot of the live title menu and a tap on the center of a visible button are needed before deciding whether a hit-test transform fix is justified. See `VALIDATION_QUAKE4_DEVICE_0.5.111_2026-12-27.md`.
+
+## Acceptance after installation
+
+- [ ] Install OAgin 0.5.112 and keep Quake 4 Core #341 active.
+- [ ] While Quake 4 is foregrounded, press Volume Up and verify the Android media stream increases above zero.
+- [ ] Export `openal-soft.log` and `openq4.log`; check OpenSL/OpenAL initialization and audible playback.
+- [ ] Tap a visible title-menu button and verify the UI changes; include a screenshot and the matching logs.
+- [ ] Start single-player gameplay and verify renderer, input and sound separately.

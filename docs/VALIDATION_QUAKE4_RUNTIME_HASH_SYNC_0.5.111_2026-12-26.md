@@ -48,3 +48,7 @@ The package workflow must restore all thirteen verified Core Releases, verify th
 ## Device acceptance
 
 After publication, install OAgin 0.5.111 and confirm Quake 4 Core #341 / run 52003219231 is the active installed version. Reopen Quake 4 Runtime Info. The `libquake4.so` mismatch must be cleared before testing the menu, touch controls, single-player launch and actual audio playback. A successful package workflow is not evidence of physical-device gameplay acceptance. If the mismatch remains with this exact pair, collect the updated `oagin.log` and native `openq4.log` for the next diagnosis.
+
+## Device result and audio-control follow-up — 2026-12-27
+
+OAgin 0.5.111 on HONOR CRT-NX1 confirms that the #341 Core hash pair is valid and that the native touch path reaches `guis/menu/title.rui`, but no menu activation is recorded. The next controlled tap must target the center of a visible button; retain a screenshot because all seven logged down events have cursor X values from -57.8 to 190.4 in the 640-wide menu coordinate space. The same log shows `STREAM_MUSIC` volume 0/16 and does not include `openal-soft.log`. OAgin 0.5.112 therefore binds hardware volume keys to `STREAM_MUSIC` and warns when it remains muted; it does not force the system volume. The Quake 4 Core and all other engine artifacts remain unchanged, and the package matrix is package-only.

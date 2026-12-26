@@ -59,3 +59,7 @@ The process exit is recorded with reason `UNKNOWN`, reason code 10, status 0, an
 - [ ] A visible title-menu item activates.
 - [ ] OpenAL playback is confirmed with non-zero Android media volume and `openal-soft.log`.
 - [ ] Single-player gameplay starts and renders correctly.
+
+## Superseding audio-control update — OAgin 0.5.112
+
+The uploaded 0.5.111 log reports `musicStreamVolume=0` of 16. Quake 4 already requests OpenAL playback and the OpenSL backend, but its Activity did not explicitly bind the hardware volume keys to the media stream. OAgin 0.5.112 adds `setVolumeControlStream(AudioManager.STREAM_MUSIC)` and warns when the media stream remains muted. It does not change system volume automatically and does not change the Quake 4 touch/menu route. Version 0.5.112 / versionCode 120 is a package-only update with the same Quake 4 Core #341. Package CI and on-device retest are pending.

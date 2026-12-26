@@ -1,3 +1,11 @@
+## 2026-12-27 — OAgin 0.5.112: media volume key routing and Quake 4 device findings
+
+The 0.5.111 device log confirms Quake 4 Core #341 (run 52003219231) loads and verifies, and the touch path reaches `guis/menu/title.rui`. It does not show a menu item activation: 15 home-result records report `blocked=0 command=0`. The seven recorded down points map to cursor X=-57.8..190.4 in the 640-wide menu coordinate space, all in the left portion; this is insufficient to conclude that an actual visible button was hit. The native coordinate transform is intentionally unchanged pending a screenshot/controlled tap on the visible button.
+
+The same log reports Android `STREAM_MUSIC` volume 0/16. The Quake 4 Activity previously did not bind the device hardware volume buttons to the music stream, making it easy for the player to change another stream while the game remained muted. OAgin 0.5.112 now calls `setVolumeControlStream(AudioManager.STREAM_MUSIC)` while the Quake 4 Activity is active and records `QUAKE4_MEDIA_VOLUME_CONTROL_STREAM`. If the media stream is still at zero, `QUAKE4_ANDROID_MEDIA_MUTED` warns the user to press Volume Up. The app does not change the device's global volume automatically.
+
+The app advances to version 0.5.112 / versionCode 120. The build matrix remains `engine=package` and the manifest keeps Quake 4 Core run 52003219231 plus the other twelve verified Core run IDs unchanged. This is package-only; no engine builder is selected. Native menu activation, OpenAL playback and single-player gameplay remain pending physical-device acceptance.
+
 ## 2026-12-27 — OAgin 0.5.111 device log: touch reaches title UI, activation not proven
 
 The supplied `oagin.log` is from HONOR CRT-NX1 / Android SDK 35 running OAgin 0.5.111-debug (versionCode 119) with Quake 4 Core run 52003219231 (#341). The three APK-owned libraries `OQ4Cxx`, `SDL3` and `quake4` load successfully; the installed Core content manifest verifies; the accepted Android SurfaceView is 1920×1080 and is centered at screen X=234 on the 2388×1080 display. The former APK/Core `libquake4.so` SHA-256 blocker is absent in this launch.

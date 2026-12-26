@@ -42,8 +42,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 119", app)
-        self.assertIn("versionName '0.5.111'", app)
+        self.assertIn("versionCode 120", app)
+        self.assertIn("versionName '0.5.112'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -61,8 +61,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         version = self.read("app/build.gradle")
 
-        self.assertIn("versionCode 119", version)
-        self.assertIn("versionName '0.5.111'", version)
+        self.assertIn("versionCode 120", version)
+        self.assertIn("versionName '0.5.112'", version)
         # The manifest pairing is invariant in both package-only and isolated
         # Quake 4 builds; the matrix marker is intentionally per-run.
         self.assertIn(marker.get("engine"), (
@@ -117,6 +117,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('setEnvironmentVariable("ALSOFT_LOGLEVEL", "3")', host)
         self.assertIn('new File(logs, "openal-soft.log").getAbsolutePath()', host)
         self.assertIn("logAndroidAudioDevices()", host)
+        self.assertIn("setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);", host)
+        self.assertIn("QUAKE4_MEDIA_VOLUME_CONTROL_STREAM", host)
+        self.assertIn("QUAKE4_ANDROID_MEDIA_MUTED", host)
         self.assertIn("import com.oagin.quake4.Quake4TouchCoordinates;", surface)
         self.assertIn("getNormalizedSurfaceCoordinate(x, true)", surface)
         self.assertIn("getNormalizedSurfaceCoordinate(y, false)", surface)
