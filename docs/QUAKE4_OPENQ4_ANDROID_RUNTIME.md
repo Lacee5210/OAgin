@@ -2,6 +2,12 @@
 
 ## Status
 
+## 2026-12-26 — Quake 4 #340 persistent EventLoop cache migration
+
+The isolated Quake 4 run [#340](https://github.com/Lacee5210/OAgin/actions/runs/51997892189) passed the repository regression gate and reached native compilation, then failed on the first EventLoop object. The compiler received a stale cached V1 patch containing a sessionHandled assignment and literal backslash-t indentation. The earlier V1 idempotency check saw its marker and returned without applying the corrected dispatch generator. This was a persistent patched-source cache migration bug, not an upstream Quake 4 source failure.
+
+The V5 patcher now upgrades the cached V1 EventLoop block to V2, replaces either legacy sessionHandled or post-call V1 dispatch with a plain statement plus trace, and validates the emitted C++ before accepting an already-patched V2 source. A focused regression test reconstructs the stale cache form, verifies the migration removes the literal escapes/boolean assignment, and checks a second pass is idempotent. The pinned upstream clone and incremental Meson/Ninja build cache are preserved; the next workflow selects only quake4.
+
 ## 2026-12-26 — Android touch route v2: remove desktop hidden-window gate and trace click delivery
 
 The 0.5.109-debug / versionCode 117 device log confirms that Quake 4 Core #51932001523 loads, its content manifest passes, and the 1920x1080 SDL SurfaceView is accepted. During the reported test, the Java SDL surface received 46 touchscreen DOWN/UP pairs (Android source 4098, finger tool), with normalized SurfaceView-local coordinates in range. The host policy is the intended Quake 4 policy: `SDL_TOUCH_MOUSE_EVENTS=0`, `SDL_MOUSE_TOUCH_EVENTS=0`, and `in_touchscreen=1`. The app-private log does not contain current native SDL events or the current process's `openq4.log`; the collected engine log belongs to a previous process. Therefore the upload proves Java delivery but cannot prove native SDL event receipt, cursor routing, or Retained UI dispatch.
@@ -1051,7 +1057,7 @@ The Quake 4-only patcher has been extended with Android-guarded diagnostics:
 - EventLoop dequeue and native-session acceptance, plus the result of session->ProcessEvent();
 - the exact MenuEvent() branch and receiving GUI, including the retained-home handoff guard and the GUI cursor coordinates before/after dispatch.
 
-The patcher version is android-touch-menu-event-consumer-v4. Its provenance allowlist now includes only the pinned SDL3 backend, Retained UI, EventLoop and Session-menu source files, plus the two existing SDL windowing test files. Game and multiplayer sources remain byte-identical to the pristine pin. Only the Quake 4 ARM64 Core is selected for the next build; the other Core releases and their build caches are not touched.
+The patcher version is android-touch-menu-event-consumer-v5; its EventLoop trace is versioned independently as V2 so persistent V1 source worktrees are explicitly migrated rather than silently accepted. Its provenance allowlist now includes only the pinned SDL3 backend, Retained UI, EventLoop and Session-menu source files, plus the two existing SDL windowing test files. Game and multiplayer sources remain byte-identical to the pristine pin. Only the Quake 4 ARM64 Core is selected for the next build; the other Core releases and their build caches are not touched.
 
 This is diagnostic work, not a confirmed fix. Acceptance remains pending until the next device log establishes which stage receives K_MOUSE1 and a real menu tap activates the selected item. Audio and single-player gameplay acceptance remain separate checks.
 

@@ -327,8 +327,8 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("retainedKey ? \"retained-key\" : \"event-loop\"", patched)
             event_loop_patched = event_loop.read_text(encoding="utf-8")
             menu_patched = session_menu.read_text(encoding="utf-8")
-            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=dequeue", event_loop_patched)
-            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return down=%d", event_loop_patched)
+            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V2 stage=dequeue", event_loop_patched)
+            self.assertIn("OAGIN_TOUCH_EVENTLOOP_V2 stage=session-return down=%d", event_loop_patched)
             self.assertIn("\t\tsession->ProcessEvent( &ev );", event_loop_patched)
             self.assertNotIn(r"\t\tsession->ProcessEvent", event_loop_patched)
             self.assertIn("OAGIN_TOUCH_MENU_V1 stage=%s down=%d", menu_patched)
@@ -339,8 +339,48 @@ class Quake4IntegrationTests(unittest.TestCase):
             # pinned MenuEvent body has multiple identical guard statements.
             self.assertEqual(5, menu_patched.count("if (!NativeInput_SessionCurrent()) return;"))
             self.assertEqual(1, menu_patched.count('Session_LogAndroidTouchMenuV1("entry"'))
-            self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"))
+            self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2"))
             self.assertEqual(1, menu_patched.count("OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"))
+
+
+    def test_quake4_event_loop_patcher_migrates_persistent_v1_cache_and_is_idempotent(self):
+        import importlib.util
+
+        patcher_path = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_event_loop_patcher", patcher_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        import sys
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+
+        legacy_dispatch = r"""\t\tconst bool sessionHandled = session->ProcessEvent( &ev );
+#if defined(__ANDROID__)
+\t\tif (oaginTouchMouseKey && common != NULL) {
+\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return down=%d handled=%d\n", ev.evValue2, sessionHandled ? 1 : 0);
+\t\t}
+#endif"""
+        legacy_source = (
+            "void idEventLoop::ProcessEvent( sysEvent_t ev ) {\n"
+            "\tidScopedEventPayload payload( ev, true );\n"
+            + module.EVENT_LOOP_INSERTION_V1
+            + "\n\telse {\n"
+            + legacy_dispatch
+            + "\n\t}\n}\n"
+        )
+
+        migrated = module.transform_event_loop(legacy_source)
+        self.assertIn(module.EVENT_LOOP_MARKER, migrated)
+        self.assertEqual(1, migrated.count(module.EVENT_LOOP_MARKER))
+        self.assertNotIn(module.EVENT_LOOP_MARKER_V1, migrated)
+        self.assertIn("OAGIN_TOUCH_EVENTLOOP_V2 stage=dequeue", migrated)
+        self.assertIn("OAGIN_TOUCH_EVENTLOOP_V2 stage=session-return down=%d", migrated)
+        self.assertIn("\t\tsession->ProcessEvent( &ev );", migrated)
+        self.assertNotIn(r"\t\tsession->ProcessEvent", migrated)
+        self.assertNotIn("sessionHandled", migrated)
+        self.assertEqual(migrated, module.transform_event_loop(migrated))
+
 
     def test_quake4_native_touch_patcher_upgrades_persistent_v2_worktree_to_v3(self):
         import subprocess
@@ -576,11 +616,11 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v4"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v5"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
         self.assertIn('"patchedOpenQ4EventLoopSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionMenuSha256"', builder)
-        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v4"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v5"', builder)
         paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
         self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
         self.assertIn('"src/framework/Session_menu.cpp",', paths_block)

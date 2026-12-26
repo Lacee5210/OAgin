@@ -486,7 +486,7 @@ manifest = {
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
     "oaginTouchCoordinatesSourceSha256": hashlib.sha256(pathlib.Path(touch_coordinates_source).read_bytes()).hexdigest(),
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
-    "androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v4",
+    "androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v5",
     "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),
     "openalAndroidBackendPatchId": "android-opensl-required-v1",
     "openalAndroidBackendPatchSha256": hashlib.sha256(pathlib.Path(openal_backend_patcher).read_bytes()).hexdigest(),
@@ -538,7 +538,7 @@ assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
-assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v4"
+assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v5"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
 assert doc["openalAndroidBackendPatchId"] == "android-opensl-required-v1"
 assert len(doc["openalAndroidBackendPatchSha256"]) == 64

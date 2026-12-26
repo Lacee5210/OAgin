@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-event-consumer-v4"
+PATCH_ID = "android-touch-menu-event-consumer-v5"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
@@ -20,7 +20,8 @@ V2_LOG_TEXT = "OAGIN_TOUCH_ROUTE_V2"
 RETAINED_LOG_MARKER = "OAGIN_TOUCH_RETAINED_INPUT_V1"
 QUEUE_MARKER = "// OAGIN_ANDROID_TOUCH_QUEUE_DIAGNOSTICS_V1"
 EVENT_LOOP = Path("src/framework/EventLoop.cpp")
-EVENT_LOOP_MARKER = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"
+EVENT_LOOP_MARKER_V1 = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"
+EVENT_LOOP_MARKER = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2"
 SESSION_MENU = Path("src/framework/Session_menu.cpp")
 SESSION_MENU_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
@@ -394,7 +395,7 @@ def instrument_mouse_button_queue(source: str) -> str:
     return source[:start] + body + source[end:]
 
 
-EVENT_LOOP_INSERTION = r"""#if defined(__ANDROID__)
+EVENT_LOOP_INSERTION_V1 = r"""#if defined(__ANDROID__)
     // OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1
     const bool oaginTouchMouseKey = ev.evType == SE_KEY && ev.evValue == K_MOUSE1;
     const bool oaginSessionCurrent = NativeInput_SessionCurrent();
@@ -411,25 +412,67 @@ EVENT_LOOP_INSERTION = r"""#if defined(__ANDROID__)
     if (!NativeInput_SessionCurrent()) return;
 #endif"""
 
+EVENT_LOOP_INSERTION = (
+    EVENT_LOOP_INSERTION_V1
+    .replace("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1",
+             "OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2")
+    .replace("OAGIN_TOUCH_EVENTLOOP_V1", "OAGIN_TOUCH_EVENTLOOP_V2")
+)
+
+EVENT_LOOP_DISPATCH = r"""\t\tsession->ProcessEvent( &ev );
+#if defined(__ANDROID__)
+\t\tif (oaginTouchMouseKey && common != NULL) {
+\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V2 stage=session-return down=%d\n", ev.evValue2);
+\t\t}
+#endif""".replace(r"\t", "\t")
+
+
 def transform_event_loop(source: str) -> str:
     signature = "void idEventLoop::ProcessEvent( sysEvent_t ev ) {"
     start, end = function_span(source, signature)
     body = source[start:end]
+
     if EVENT_LOOP_MARKER in body:
-        if body.count(EVENT_LOOP_MARKER) != 1 or "OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return" not in body:
-            raise ValueError("The Android event-loop diagnostic is incomplete or duplicated.")
+        valid_dispatch = (
+            body.count(EVENT_LOOP_MARKER) == 1
+            and "OAGIN_TOUCH_EVENTLOOP_V2 stage=session-return down=%d" in body
+            and "\t\tsession->ProcessEvent( &ev );" in body
+            and r"\t\tsession->ProcessEvent( &ev );" not in body
+            and "sessionHandled" not in body
+        )
+        if not valid_dispatch:
+            raise ValueError("The Android EventLoop V2 diagnostic is incomplete or malformed.")
         return source
+
+    if EVENT_LOOP_MARKER_V1 in body:
+        if body.count(EVENT_LOOP_MARKER_V1) != 1:
+            raise ValueError("The persistent Android EventLoop V1 marker is duplicated.")
+        body = replace_once(
+            body, EVENT_LOOP_INSERTION_V1, EVENT_LOOP_INSERTION,
+            "event-loop diagnostics V1-to-V2 cache migration",
+        )
+        legacy_dispatch = re.compile(
+            r"(?m)^(?:\\t|\t){2}(?:const bool sessionHandled = )?"
+            r"session->ProcessEvent\( &ev \);\r?\n"
+            r"#if defined\(__ANDROID__\)\r?\n.*?^#endif",
+            re.DOTALL,
+        )
+        matches = list(legacy_dispatch.finditer(body))
+        if len(matches) != 1:
+            raise ValueError(
+                "Expected exactly one cached EventLoop V1 session-dispatch block; "
+                f"found {len(matches)}."
+            )
+        body = legacy_dispatch.sub(lambda _match: EVENT_LOOP_DISPATCH, body, count=1)
+        if "sessionHandled" in body or r"\t\tsession->ProcessEvent" in body:
+            raise ValueError("The EventLoop V1-to-V2 migration left stale generated C++.")
+        return source[:start] + body + source[end:]
+
     anchor = "\tidScopedEventPayload payload( ev, true );\n    if (!NativeInput_SessionCurrent()) return;"
     replacement = "\tidScopedEventPayload payload( ev, true );\n" + EVENT_LOOP_INSERTION
     body = replace_once(body, anchor, replacement, "event-loop Session ownership gate")
     old_dispatch = "\t\tsession->ProcessEvent( &ev );"
-    new_dispatch = r"""\t\tsession->ProcessEvent( &ev );
-#if defined(__ANDROID__)
-\t\tif (oaginTouchMouseKey && common != NULL) {
-\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return down=%d\n", ev.evValue2);
-\t\t}
-#endif""".replace(r"\t", "\t")
-    body = replace_once(body, old_dispatch, new_dispatch, "event-loop Session dispatch")
+    body = replace_once(body, old_dispatch, EVENT_LOOP_DISPATCH, "event-loop Session dispatch")
     return source[:start] + body + source[end:]
 
 

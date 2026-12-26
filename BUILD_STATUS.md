@@ -1,3 +1,10 @@
+## 2026-12-26 — Quake 4 isolated build #340 EventLoop cache migration
+
+The isolated ARM64 run [#340](https://github.com/Lacee5210/OAgin/actions/runs/51997892189) selected only quake4. Checkout, runner/toolchain setup, source/provenance checks and all 622 repository regression tests (two skipped) passed. Ninja began the native build and failed at src/framework/EventLoop.cpp before the remaining 332 targets could complete. The emitted source still contained the old const bool sessionHandled = session->ProcessEvent(...) patch and literal backslash-t text.
+
+The root cause was the persistent Quake 4 source worktree: its V1 EventLoop marker caused the patcher to return early, even though its generated dispatch was stale and invalid. The #137 correction fixed generation for pristine source but had not migrated the runner's already-patched cache. The patcher now advances to V5 and explicitly migrates V1 EventLoop instrumentation to V2, replacing the cached dispatch with a plain session->ProcessEvent(&ev) statement and valid tab indentation. A new focused regression test recreates the stale V1 cache, checks the migration and verifies idempotence. The native source/build cache is retained; no other Engine Core is selected.
+
+
 ## 2026-12-26 — OAgin 0.5.110 and Quake 4 Core #329 device confirmation
 
 Package workflow [#1224](https://github.com/Lacee5210/OAgin/actions/runs/51962208853) completed successfully. It restored all thirteen independently built Core Releases, verified the fourteen-engine ARM64 matrix, attested native-library SHA-256 inventories, assembled OAgin 0.5.110 / versionCode 118, and passed APK and 16 KB alignment verification. The stable [v0.5.110 Release](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.110) is published; its APK SHA-256 is `5c351b3519869219e99854ece7970e3770edcda9e8440c0d3296e853488d3211`. The isolated selector [#330](https://github.com/Lacee5210/OAgin/actions/runs/51962123934) completed successfully with the native build and native publication jobs skipped; no Core was recompiled.
