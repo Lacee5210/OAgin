@@ -257,6 +257,10 @@ class Quake4IntegrationTests(unittest.TestCase):
             "\t\treturn;\n"
             "\t}\n"
             "\tmenuCommand = guiActive->HandleEvent( event, common->GetPresentationTime() );\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
+            "    if (!NativeInput_SessionCurrent()) return;\n"
             "}\n"
         )
         retained_fixture = textwrap.dedent("""
@@ -328,6 +332,11 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("OAGIN_TOUCH_MENU_V1 stage=%s down=%d", menu_patched)
             self.assertIn('Session_LogAndroidTouchMenuV1("home-handoff-blocked"', menu_patched)
             self.assertIn('Session_LogAndroidTouchMenuV1("legacy-result"', menu_patched)
+            self.assertIn('Session_LogAndroidTouchMenuV1("entry"', menu_patched)
+            # Four non-entry guards intentionally remain untouched: the real
+            # pinned MenuEvent body has multiple identical guard statements.
+            self.assertEqual(5, menu_patched.count("if (!NativeInput_SessionCurrent()) return;"))
+            self.assertEqual(1, menu_patched.count('Session_LogAndroidTouchMenuV1("entry"'))
             self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"))
             self.assertEqual(1, menu_patched.count("OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"))
 

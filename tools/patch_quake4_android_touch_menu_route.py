@@ -465,7 +465,6 @@ def transform_session_menu(source: str) -> str:
     start, end = function_span(source, signature)
     body = source[start:end]
 
-    old = "    if (!NativeInput_SessionCurrent()) return;"
     new = r"""#if defined(__ANDROID__)
     const bool oaginMenuSessionCurrent = NativeInput_SessionCurrent();
     Session_LogAndroidTouchMenuV1("entry", event, guiActive, !oaginMenuSessionCurrent, false);
@@ -476,7 +475,27 @@ def transform_session_menu(source: str) -> str:
 #else
     if (!NativeInput_SessionCurrent()) return;
 #endif"""
-    body = replace_once(body, old, new, "legacy menu Session ownership gate")
+    # MenuEvent contains additional Session-current guards in nested input
+    # paths. Instrument only the entry guard immediately after the function
+    # signature; changing the later guards would alter native menu behavior.
+    entry_guard = re.match(
+        r"\A" + re.escape(signature)
+        + r"(?P<newline>\r?\n)(?P<indent>[ \t]*)"
+        + r"if \(!NativeInput_SessionCurrent\(\)\) return;",
+        body,
+    )
+    if entry_guard is None:
+        raise ValueError(
+            "Expected the first MenuEvent statement to be the native Session ownership guard."
+        )
+    newline = entry_guard.group("newline")
+    body = (
+        body[:entry_guard.start()]
+        + signature
+        + newline
+        + new.replace("\n", newline)
+        + body[entry_guard.end():]
+    )
 
     old = """\tif ( guiActive == NULL ) {
 \t\treturn;

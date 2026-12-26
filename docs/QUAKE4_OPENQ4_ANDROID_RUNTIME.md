@@ -1072,3 +1072,12 @@ The Quake 4-only run 51987369045 passed the pinned checkout, LFS inputs and six-
 ## 2026-12-26 — Revision-133 menu logger assertion correction
 
 The revision-133 retry reached the full regression suite and passed provenance; 621 of 622 tests passed, with one failure caused by the menu trace test expecting an incorrectly delimited string. The logger format is OAGIN_TOUCH_MENU_V1 stage=%s down=%d..., so the test now validates that exact stable prefix before checking the per-branch call sites. Native Quake 4 compilation remained skipped because the regression gate had one failing assertion.
+
+
+## 2026-12-26 — Isolated build #338 patcher correction: target only MenuEvent's entry guard
+
+Quake 4 workflow #338 (run 51988402233) passed its checkout, LFS verification, host/toolchain setup and all 622 Python regression tests, then failed in the pre-build Android touch-menu source patcher. The exact error was: Expected exactly one legacy menu Session ownership gate; found 5.
+
+The pinned idSessionLocal::MenuEvent function has multiple identical if (!NativeInput_SessionCurrent()) return; statements: one entry guard and additional guards in its menu-input paths. The old patcher counted all five within the function and incorrectly required a globally unique statement. The corrected patcher now anchors the replacement to the first executable statement immediately following the exact MenuEvent signature. It instruments only that entry guard and leaves later ownership checks byte-for-byte unchanged. The integration fixture reproduces the repeated-guard shape and verifies the other four remain.
+
+This is a patcher/test compatibility correction only. It does not change the native touch route, menu dispatch or other engines. Build #338 stopped before Meson/Ninja, so the existing incremental Quake 4 build cache and prior Core releases remain reusable. The next attempt must select only Quake 4 and must pass source provenance and regression checks before native compilation resumes.

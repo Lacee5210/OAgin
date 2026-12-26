@@ -1834,3 +1834,18 @@ The Quake 4 native source, touch-routing behavior and persistent Ninja objects w
 The revision-133 rerun after the prior corrections again ran 622 tests: 621 passed, one failed, two were skipped. The six-file provenance verification passed; the pristine game-source inventory remained unchanged. The final assertion failure was limited to the expected log-format substring: the test required a closing quote immediately after stage=%s, but the actual format continues with down=%d and the remaining diagnostic fields. The assertion now checks the stable prefix OAGIN_TOUCH_MENU_V1 stage=%s down=%d instead.
 
 No native engine build was started by run 51987897169. Only the Quake 4 path was selected, and the next retry remains engine=quake4.
+
+
+## 2026-12-26 — Quake 4 isolated build #338: scope the MenuEvent entry guard
+
+The successful workflow #1233 (run 51988402138) validated the selected verified-runtime artifact manifest. Its combined-APK assembly job was skipped, so this run does not establish that a new APK was assembled. The separate Quake 4 build workflow #338 (run 51988402233, job 160740803604) selected only Build quake4 (ARM64); all source checkout, LFS verification, runner preparation, NDK/SDK setup and the 622-test regression gate completed successfully.
+
+The Quake 4 job stopped before SDL dependency preparation and before Meson/Ninja native compilation. The failing source patcher reported:
+
+ERROR: Android touch-menu patch failed: Expected exactly one legacy menu Session ownership gate; found 5.
+
+The failing assertion was in tools/patch_quake4_android_touch_menu_route.py::transform_session_menu. The pinned idSessionLocal::MenuEvent implementation contains five identical NativeInput_SessionCurrent() early-return statements. Only the first statement is the function-entry/session-ownership guard that needs Android diagnostic instrumentation; the later guards protect their own menu branches and must remain unchanged.
+
+The patcher now matches that guard only when it is the first executable statement directly after the exact MenuEvent signature. It fails closed if that entry layout changes and leaves all later Session-current checks intact. The integration fixture now includes five identical guard statements and asserts that only the entry guard receives the Android diagnostic wrapper. This changes neither event routing nor native menu behavior; it only makes the diagnostic patch target unambiguous.
+
+No C++ compilation, new Quake 4 Core publication, APK assembly or other Engine Core build occurred in #338. The runner preserved the pinned openQ4 cache and existing Quake 4 build cache; the job reported 9,356 MiB free after its bounded cleanup. Retry only engine=quake4; reuse all other verified Engine Core artifacts and do not select an aggregate/all-engine build.
