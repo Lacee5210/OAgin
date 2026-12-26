@@ -1064,3 +1064,7 @@ The Android MenuEvent diagnostic helper uses the pinned openQ4 idUserInterface A
 The first v4 Quake 4-only run (GitHub Actions run 51986364104) ran 622 regression tests and stopped before the native build: two patcher tests failed, and five provenance-fixture tests raised FileNotFoundError for the newly added EventLoop and Session-menu source paths. The engine's existing build cache was not compiled or reset, and no Core artifact was produced.
 
 The patcher idempotence check now validates the concrete Session_LogAndroidTouchMenuV1("legacy-result", ...) call. The source-provenance test fixture now materializes both added native files, matching the six-path allowlist enforced by scripts/verify_quake4_source_provenance.py. These are test/patcher corrections only. The retry remains strictly engine=quake4.
+
+## 2026-12-26 — Revision 133 regression gate: provenance passes; fix one menu-log assertion
+
+The Quake 4-only run 51987369045 passed the pinned checkout, LFS inputs and six-file pristine-source provenance verification. The verified game-source inventory remained unchanged. The regression gate ran 622 tests: 621 passed, one failed, two were skipped. The single failure expected a fully formatted menu log stage in the C++ helper, although the helper intentionally prints stage=%s and receives the stage label at its call sites. The regression now checks the format and the home-handoff/legacy-result call sites directly. No native engine compile or Core publication occurred in run 51987369045.
