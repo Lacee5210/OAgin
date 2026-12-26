@@ -245,7 +245,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2", touch)
             self.assertNotIn("in_mouse.GetBool()", touch)
             self.assertIn("#if !defined(__ANDROID__)", touch)
-            self.assertLess(touch.index("#if !defined(__ANDROID__)"), touch.index("SDL_WINDOW_HIDDEN"))
+            self.assertIn("#if !defined(__ANDROID__)\\n\\tif (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)", touch)
             self.assertIn("SDL3_IsLoadingOrInitScreen()", touch)
             self.assertIn("SDL3_ShouldRouteMenuTouch()", finger)
             self.assertNotIn("SDL3_ShouldRouteMenuMouse()", finger)

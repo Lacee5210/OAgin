@@ -899,3 +899,6 @@ The regression harness for the bounded Android source worktree now includes a sy
 
 
 The v2 patcher's idempotence validator now recognizes the two-line local predicate form introduced by the first transformation, as well as the original inline touch predicate used by the V1 migration path. This changes validation only; the compiled handler continues to evaluate and route through the same Android-specific predicate.
+
+
+The v2 source regression now checks the full `#if !defined(__ANDROID__)` guard around the desktop-only `SDL_WINDOW_HIDDEN` check, rather than relying on the first occurrence of that token (which also appears in the explanatory comment).
