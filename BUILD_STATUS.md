@@ -1849,3 +1849,18 @@ The failing assertion was in tools/patch_quake4_android_touch_menu_route.py::tra
 The patcher now matches that guard only when it is the first executable statement directly after the exact MenuEvent signature. It fails closed if that entry layout changes and leaves all later Session-current checks intact. The integration fixture now includes five identical guard statements and asserts that only the entry guard receives the Android diagnostic wrapper. This changes neither event routing nor native menu behavior; it only makes the diagnostic patch target unambiguous.
 
 No C++ compilation, new Quake 4 Core publication, APK assembly or other Engine Core build occurred in #338. The runner preserved the pinned openQ4 cache and existing Quake 4 build cache; the job reported 9,356 MiB free after its bounded cleanup. Retry only engine=quake4; reuse all other verified Engine Core artifacts and do not select an aggregate/all-engine build.
+
+
+## 2026-12-26 — Quake 4 isolated build #339: fix generated EventLoop C++ diagnostics
+
+Quake 4-only workflow #339 (run 51995959928) passed checkout, LFS verification, host/toolchain setup, all 622 Python regression tests, source provenance and native dependency preparation. It resumed the incremental ARM64 build and compiled through action 968 of 1,295 before Clang rejected the new diagnostics in src/framework/EventLoop.cpp:
+
+ERROR: expected expression at the two inserted lines:
+\t\tconst bool sessionHandled = session->ProcessEvent( &ev );
+\t\tif (oaginTouchMouseKey && common != NULL) {
+
+The EventLoop patch template was a raw Python string containing literal backslash-t sequences. They were copied into generated C++ instead of becoming indentation characters. The same expression also attempted to assign the result of session->ProcessEvent() to a bool even though this dispatch call is used as a statement and its return value is not part of this hook's contract.
+
+The patcher now converts only the template's escaped tab indentation into actual tab characters and leaves its C++ newline format-string escapes intact. It calls session->ProcessEvent(&ev) normally, then emits a stage=session-return diagnostic after the call without inventing a handled/boolean result. The regression test now verifies the generated statement contains real indentation, explicitly rejects a literal backslash-t prefix and checks the exact post-call diagnostic format.
+
+This failure occurred after incremental native compilation had reached 968/1,295 actions. The build script retained the commit-keyed Meson/Ninja cache and the runner's failure cleanup removed only per-run scratch output. The native Core was not installed or published; no APK was assembled and no other Engine Core was selected. The next retry remains strictly engine=quake4 and should reuse already completed object files.

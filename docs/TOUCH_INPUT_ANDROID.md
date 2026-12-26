@@ -240,7 +240,7 @@ Important distinction: retained=0 is the state of RetainedUI_IsOpen() (the RmlUi
 The v4 diagnostic patch adds Android-only records at three further boundaries:
 
 - OAGIN_TOUCH_QUEUE_V1 distinguishes an actual SE_KEY event-loop enqueue from a SDL3_QueueRetainedKey() ownership consume.
-- OAGIN_TOUCH_EVENTLOOP_V1 records dequeue, native-session rejection and the return from session->ProcessEvent().
+- OAGIN_TOUCH_EVENTLOOP_V1 records dequeue, native-session rejection and a post-call trace after session->ProcessEvent().
 - OAGIN_TOUCH_MENU_V1 records the active legacy/retained menu target, pointer coordinates, and the precise subpage, home-handoff, multiplayer, controls-capture or normal GUI branch.
 
 The touch predicate, physical-mouse route, menu handoff timers and input-owner protections remain unchanged. The event-loop/menu instrumentation is compiled only for Android. The pristine openQ4 cache and src/game / src/mpgame source inventories remain protected by the provenance verifier. The build selector must be engine=quake4; no other Engine Core is rebuilt.

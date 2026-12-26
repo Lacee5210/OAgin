@@ -1081,3 +1081,10 @@ Quake 4 workflow #338 (run 51988402233) passed its checkout, LFS verification, h
 The pinned idSessionLocal::MenuEvent function has multiple identical if (!NativeInput_SessionCurrent()) return; statements: one entry guard and additional guards in its menu-input paths. The old patcher counted all five within the function and incorrectly required a globally unique statement. The corrected patcher now anchors the replacement to the first executable statement immediately following the exact MenuEvent signature. It instruments only that entry guard and leaves later ownership checks byte-for-byte unchanged. The integration fixture reproduces the repeated-guard shape and verifies the other four remain.
 
 This is a patcher/test compatibility correction only. It does not change the native touch route, menu dispatch or other engines. Build #338 stopped before Meson/Ninja, so the existing incremental Quake 4 build cache and prior Core releases remain reusable. The next attempt must select only Quake 4 and must pass source provenance and regression checks before native compilation resumes.
+
+
+## 2026-12-26 — Quake 4 build #339 follow-up: valid EventLoop diagnostic source
+
+Run #339 advanced to 968/1,295 native compile actions after the MenuEvent patcher correction, then failed compiling src/framework/EventLoop.cpp. The generated C++ contained literal backslash-t text at the beginning of two injected statements because the patcher treated a raw Python template as if its indentation escapes were decoded. The diagnostic also tried to store session->ProcessEvent() in a bool, although this hook only needs to trace that the normal dispatch call completed.
+
+The patcher now converts the template's literal tab escapes to real indentation and records stage=session-return after the unchanged session->ProcessEvent(&ev) statement. The test asserts the generated code has an actual tab-indented call and no literal backslash-t prefix. This is diagnostic-only; the event dispatch order and native mouse/keyboard behavior remain unchanged. The next retry is Quake 4 only and reuses the already compiled Ninja objects.

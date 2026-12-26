@@ -423,13 +423,12 @@ def transform_event_loop(source: str) -> str:
     replacement = "\tidScopedEventPayload payload( ev, true );\n" + EVENT_LOOP_INSERTION
     body = replace_once(body, anchor, replacement, "event-loop Session ownership gate")
     old_dispatch = "\t\tsession->ProcessEvent( &ev );"
-    new_dispatch = r"""\t\tconst bool sessionHandled = session->ProcessEvent( &ev );
+    new_dispatch = r"""\t\tsession->ProcessEvent( &ev );
 #if defined(__ANDROID__)
 \t\tif (oaginTouchMouseKey && common != NULL) {
-\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return handled=%d down=%d\n",
-\t\t\t\tsessionHandled ? 1 : 0, ev.evValue2);
+\t\t\tcommon->Printf("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return down=%d\n", ev.evValue2);
 \t\t}
-#endif"""
+#endif""".replace(r"\t", "\t")
     body = replace_once(body, old_dispatch, new_dispatch, "event-loop Session dispatch")
     return source[:start] + body + source[end:]
 
