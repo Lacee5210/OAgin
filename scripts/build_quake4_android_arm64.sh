@@ -216,7 +216,7 @@ while IFS= read -r status_line; do
   fi
   [[ "$status_code" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
   case "$changed_path" in
-    src/sys/sdl3/sdl3_backend.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
+    src/sys/sdl3/sdl3_backend.cpp|src/ui/RetainedUI.cpp|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
     *) fail "Persistent Quake 4 worktree contains an unreviewed change: $status_line" ;;
   esac
 done <<< "$SOURCE_STATUS"
