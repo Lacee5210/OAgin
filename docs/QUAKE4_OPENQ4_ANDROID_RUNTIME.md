@@ -1008,3 +1008,12 @@ Run #326 (51956800219) ran 620 tests: 619 passed, one failed. The v2-to-v3 migra
 ## 2026-12-26 — Isolated build #327: emit a real logger argument line break in v2 fixture
 
 Run #327 (51956987478) ran 620 tests: 619 passed, one failed. The migration test now reconstructed the previous loading helper correctly inside the touch route. Its logger reconstruction still emitted a literal backslash-n at the end of the inserted loading argument, while the production v2 source format uses an actual line break. The patcher correctly rejected the non-matching diagnostic argument. The fixture now uses a real newline for that logger call argument. No production patcher or native source change is made here; the next Quake 4-only run is revision 128.
+
+
+## 2026-12-26 — Isolated build #328: keep the Meson cross file persistent across retries
+
+Run #328 (51957181272) passed the 620-test regression gate, restored the reviewed v2-to-v3 touch patch, repaired the persistent worktree allowlist, and passed the 3 GiB disk gate. Meson then failed before Ninja compilation because its persistent `meson-private/coredata.dat` still referenced the old run-keyed cross file `.tmp/quake4-openq4-...-51945557030-1/arm64.ini`. The #315 failure cleanup had removed that per-run workspace, so reconfigure raised `FileNotFoundError` even though the new run had generated its own current cross file.
+
+The builder now generates `arm64.ini` at the commit-keyed path `.cache/quake4-android-arm64-<commit>/meson-cross-files/arm64.ini`, which is retained alongside the existing Ninja build cache. Before reconfiguring an existing Meson build, `tools/repair_quake4_meson_crossfiles.py` scans only its serialized `meson-private/coredata.dat` for missing prior run-keyed Q4 cross-file paths matching this repository, pinned commit and `.tmp/quake4-openq4-<commit>-<run>-<attempt>/arm64.ini` structure. It restores those tiny machine files from the newly generated current NDK cross file, with direct-child, SHA-pattern and symlink/path-containment checks. Unrelated paths and all other engines are ignored. After Meson rewrites the cross-file setting to the persistent path, the following retries no longer depend on deleted run scratch space.
+
+A unit regression verifies exact-path recovery, ignores unrelated references, and is idempotent. A builder regression asserts the stable path is used by both the Android cross-file generator and Meson reconfigure. The existing pinned Quake 4 worktree, SDL3/OpenAL dependency cache and Ninja objects are preserved; no other Engine Core is rebuilt.
