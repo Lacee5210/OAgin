@@ -1820,3 +1820,11 @@ Both patcher integration tests exposed an overly strict idempotence assertion. T
 The five provenance errors came from the synthetic pristine/build checkout fixture: the verifier's six-path allowlist was updated, but its source fixture still created only the earlier four patched files. It now includes both src/framework/EventLoop.cpp and src/framework/Session_menu.cpp before applying the six reviewed changes.
 
 This failure occurred before Meson/Ninja. The existing pinned openQ4 worktree, commit-keyed Meson/Ninja cache and prior Engine Core releases were not compiled or replaced. The fix is limited to the Quake 4 patcher and regression fixtures; retry with engine=quake4 only.
+
+## 2026-12-26 — Quake 4 touch v4 regression run #335: correct the menu-stage assertion
+
+The revision-133 Quake 4-only workflow (run 51987369045) passed checkout, LFS materialization, persistent worktree recovery, host inspection and the expanded six-file provenance verification. The provenance test reported that all six reviewed Android patch files matched and the src/game / src/mpgame source inventory remained unchanged. Of 622 regression tests, 621 passed and one failed; two were skipped. Native NDK installation and C++ compilation were correctly skipped because the regression gate had not fully passed.
+
+The remaining failure was a test expectation, not a native source error. The menu logger formats its output with stage=%s and passes stage names as arguments; the test incorrectly searched the generated helper for a fully formatted literal such as OAGIN_TOUCH_MENU_V1 stage=home-handoff-blocked. The test now checks the format string and the concrete Session_LogAndroidTouchMenuV1("home-handoff-blocked", ...) / ("legacy-result", ...) call sites separately.
+
+The Quake 4 native source, touch-routing behavior and persistent Ninja objects were not compiled or altered by run #335. Retry only engine=quake4 after this test correction.
