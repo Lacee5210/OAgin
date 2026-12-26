@@ -1804,3 +1804,9 @@ Source review found two distinct downstream possibilities: SDL3_QueueRetainedKey
 A Quake 4-only v4 patch now logs queue ownership, EventLoop dequeue/session delivery, and the exact MenuEvent() consumer branch and GUI cursor. Updated files: the Quake 4 touch patcher and integration regression fixtures, the isolated ARM64 builder/provenance allowlist and manifest, and the touch/runtime investigation documents. The Android-only diagnostics preserve the existing event-routing guards and leave the physical-mouse implementation unchanged.
 
 The new source is on fix/quak4-touch-event-dispatch-v4; it has not yet been merged or built. After source validation, select only engine=quake4 and preserve the existing commit-keyed Meson/Ninja cache. Do not select all-pending or package. The touchscreen bug is not marked fixed until a physical-device tap activates a menu item; native build success is not sufficient.
+
+## 2026-12-26 — Quake 4 touch v4: match cursor diagnostics to the UI interface
+
+A compile review against the pinned openQ4 v0.15.0 headers found that idUserInterface::CursorX() and CursorY() are non-const virtual methods. The new Android MenuEvent diagnostic helper originally accepted a const idUserInterface pointer, which would make its cursor-coordinate read fail C++ compilation. The helper now accepts the same mutable interface pointer used by MenuEvent, and the Quake 4 integration tests assert that the incompatible const signature cannot return.
+
+This correction changes only the Quake 4 touch diagnostic patcher and its regression tests. It does not change menu routing, pointer ownership, the physical mouse path, the retained-home handoff, or any other Engine Core. The previous queued workflow was created from the earlier merge commit; only a new Quake 4-only run using the corrected main revision can qualify the final source.
