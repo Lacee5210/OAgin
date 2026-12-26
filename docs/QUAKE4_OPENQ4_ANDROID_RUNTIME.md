@@ -991,3 +991,10 @@ The next isolated run remains engine=quake4 only, revision 124. All other engine
 Run #324 (51956341793) ran 620 tests: 619 passed, one failed. The new persistent v2-to-v3 migration test used a reduced synthetic SDL3 handler that omitted several exact, intentionally fail-closed touch patcher anchors (the braced entry gate, Android gameplay touch-consumer branch and pointer ownership checks). The patcher correctly rejected this incomplete fixture with `Expected exactly one touch entry gate; found 0.`
 
 The test now reuses the same complete, upstream-shaped SDL3 finger-handler and Retained UI fixtures as the already passing v3 patcher integration test. It first patches that fixture to v3, reconstructs the persisted v2 route/logger markers plus the exact obsolete loading helper and log argument, then runs the migration. It still verifies that all v2 markers and the undeclared helper disappear, the K_MOUSE1 queue call remains unique, and a second invocation is byte-identical. This is a regression-fixture correction only; the migration patcher and native engine sources are unchanged. The next Quake 4-only run is revision 125.
+
+
+## 2026-12-26 — Isolated build #325: scope the reconstructed v2 loading guard to the touch helper
+
+Run #325 (51956614107) ran 620 tests: 619 passed, one failed. The complete SDL3 fixture successfully passed the initial v3 patcher run. The remaining test failure came from the v2-state reconstruction: both the original physical-mouse helper and the new touch helper contain the same GUI-active return expression, but the test asserted a global single occurrence and inserted the obsolete loading guard with a global string replacement. That would have modified the physical mouse path as well.
+
+The migration fixture now locates `SDL3_ShouldRouteMenuTouch()` and inserts the reconstructed v2 loading guard only inside that function. The original `SDL3_ShouldRouteMenuMouse()` remains byte-for-byte unchanged. No production patcher or native source change is made by this follow-up; the existing migration function continues to remove the unsupported helper from the touch route and logger.
