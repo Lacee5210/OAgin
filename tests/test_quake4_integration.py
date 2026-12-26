@@ -157,10 +157,6 @@ class Quake4IntegrationTests(unittest.TestCase):
                         || (console != NULL && console->Active());
             }
 
-            static bool SDL3_IsLoadingOrInitScreen(void) {
-                return Session_IsLoadingOrInitScreen();
-            }
-
             static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
                 if (!in_touchscreen.GetBool() || !s_sdlWindow) {
                     return;
@@ -241,22 +237,24 @@ class Quake4IntegrationTests(unittest.TestCase):
             finger = patched.split("static void SDL3_HandleFingerEvent", 1)[1]
 
             self.assertIn("!win32.in_mouse.GetBool()", mouse)
-            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2", touch)
+            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3", touch)
             self.assertNotIn("in_mouse.GetBool()", touch)
             self.assertIn("#if !defined(__ANDROID__)", touch)
             hidden_guard = touch.split("#if !defined(__ANDROID__)", 1)[1].split("#endif", 1)[0]
             self.assertIn("SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN", hidden_guard)
-            self.assertIn("SDL3_IsLoadingOrInitScreen()", touch)
+            self.assertNotIn("SDL3_IsLoadingOrInitScreen", patched)
+            self.assertIn("session != NULL && session->IsGUIActive()", touch)
+            self.assertIn("console != NULL && console->Active()", touch)
             self.assertIn("SDL3_ShouldRouteMenuTouch()", finger)
             self.assertNotIn("SDL3_ShouldRouteMenuMouse()", finger)
-            self.assertIn("OAGIN_TOUCH_ROUTE_V2 stage=%s", patched)
+            self.assertIn("OAGIN_TOUCH_ROUTE_V3 stage=%s", patched)
             self.assertIn('"click-queued"', finger)
             self.assertIn('"menu-route-rejected"', finger)
             self.assertIn('(SDL3_LogAndroidTouchRoute("click-queued", event, touchRoute, routed, windowMouseX, windowMouseY), SDL3_QueueMouseButtonEvent(', finger)
             self.assertIn("if (routed || acceptsLoadingInput || (up && wasPressed))", finger)
             self.assertNotIn('"click-suppressed"', finger)
-            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"))
-            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"))
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"))
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V3"))
             self.assertIn("OAGIN_TOUCH_RETAINED_INPUT_V1", retained_patched)
             self.assertIn("inputSuspended", retained_patched)
             self.assertEqual(1, retained_patched.count("OAGIN_TOUCH_RETAINED_INPUT_V1"))
