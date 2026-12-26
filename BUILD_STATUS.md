@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #326 migration fixture newline correction
+
+Run [#51956800219](https://github.com/Lacee5210/OAgin/actions/runs/51956800219) ran 620 tests: 619 passed and the migration test failed. The reconstructed v2 helper used literal backslash-n sequences instead of actual C++ newlines, so its exact, fail-closed patcher anchor could not match. The test now emits real newlines/tabs and matches the actual logger-argument line break. The production patcher, native source and build cache are unchanged.
+
 ## 2026-12-26 — Quake 4 isolated build #325 migration test scopes the v2 guard
 
 Run [#51956614107](https://github.com/Lacee5210/OAgin/actions/runs/51956614107) ran 620 tests: 619 passed, one failed. The complete SDL3 fixture passed the initial patcher run. The remaining failure was in the test's reconstruction of a v2 source: it found two identical GUI-active return expressions (physical-mouse and touch helpers) and assumed one global occurrence. The test now inserts the old loading guard only inside `SDL3_ShouldRouteMenuTouch()`, leaving the physical mouse route unchanged.
