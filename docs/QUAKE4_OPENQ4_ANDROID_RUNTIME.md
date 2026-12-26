@@ -984,3 +984,10 @@ Run #323 (51956046523) passed the full 619-test gate and the disk-space check (3
 The patcher now has a narrow upgrade_v2_backend_source migration. It requires exactly one v2 route marker and one v2 diagnostic marker, removes exactly one obsolete loading-helper block and its diagnostic field/argument, then upgrades the three v2 markers/log format strings to v3. The normal v3 post-migration checks still verify the dedicated Android touch route, physical-mouse isolation, queue-call trace and Retained UI source. The migration is applied in the existing detached worktree; it does not reset the source checkout or delete/recreate the Meson/Ninja build directory. A dedicated regression test reconstructs the v2 state, upgrades it, and verifies that the second patcher invocation is idempotent.
 
 The next isolated run remains engine=quake4 only, revision 124. All other engine Core artifacts and build caches remain untouched.
+
+
+## 2026-12-26 — Isolated build #324: use the full SDL3 touch fixture for v2 migration tests
+
+Run #324 (51956341793) ran 620 tests: 619 passed, one failed. The new persistent v2-to-v3 migration test used a reduced synthetic SDL3 handler that omitted several exact, intentionally fail-closed touch patcher anchors (the braced entry gate, Android gameplay touch-consumer branch and pointer ownership checks). The patcher correctly rejected this incomplete fixture with `Expected exactly one touch entry gate; found 0.`
+
+The test now reuses the same complete, upstream-shaped SDL3 finger-handler and Retained UI fixtures as the already passing v3 patcher integration test. It first patches that fixture to v3, reconstructs the persisted v2 route/logger markers plus the exact obsolete loading helper and log argument, then runs the migration. It still verifies that all v2 markers and the undeclared helper disappear, the K_MOUSE1 queue call remains unique, and a second invocation is byte-identical. This is a regression-fixture correction only; the migration patcher and native engine sources are unchanged. The next Quake 4-only run is revision 125.
