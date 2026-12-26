@@ -1,3 +1,7 @@
+## 2026-12-26 — Quake 4 isolated build #325 migration test scopes the v2 guard
+
+Run [#51956614107](https://github.com/Lacee5210/OAgin/actions/runs/51956614107) ran 620 tests: 619 passed, one failed. The complete SDL3 fixture passed the initial patcher run. The remaining failure was in the test's reconstruction of a v2 source: it found two identical GUI-active return expressions (physical-mouse and touch helpers) and assumed one global occurrence. The test now inserts the old loading guard only inside `SDL3_ShouldRouteMenuTouch()`, leaving the physical mouse route unchanged.
+
 ## 2026-12-26 — Quake 4 isolated build #324 migration fixture correction
 
 Run [#51956341793](https://github.com/Lacee5210/OAgin/actions/runs/51956341793) ran 620 tests: 619 passed and the new v2-to-v3 migration test failed. The test's abbreviated C++ fixture lacked the native patcher's exact, fail-closed Android touch anchors, so the patcher correctly rejected it before migration. The test now uses the same complete SDL3 finger-handler and Retained UI fixture as the passing v3 integration test, then reconstructs v2 markers, loading helper and logger field before verifying the migration and idempotence. The native patcher and engine source are not changed in this follow-up.
