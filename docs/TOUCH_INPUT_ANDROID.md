@@ -196,3 +196,10 @@ OAgin 0.5.108 / versionCode 116 adds SDL_EVENT_LOGGING=2 before SDL_Init. Level 
 The 0.5.107 log's DOWN/UP records show Java delivery, not a successful menu click. Device acceptance remains false until the menu cursor visibly follows the finger and tapping a menu item activates it.
 
 
+
+
+## 2026-12-26 — 0.5.108-debug device log review: request Android logcat for native SDL events
+
+The latest uploaded `oagin.log` is from version 0.5.108-debug / versionCode 116. It confirms the Quake 4 process and the three primary shared libraries load, Core #281 passes its content manifest, the 1920x1080 SDL SurfaceView is correctly centered within the 2388x1080 display at x=234, and 40 Android finger DOWN/UP pairs plus 11 secondary-pointer DOWN/UP pairs reach Java `SDLSurface.onTouch()`. The launch policy record confirms `SDL_TOUCH_MOUSE_EVENTS=1`, `SDL_MOUSE_TOUCH_EVENTS=0`, `SDL_EVENT_LOGGING=2`, and the engine launch argument `in_touchscreen 1`.
+
+The file contains no native SDL event trace because SDL3 sends event-logging messages through `SDL_Log()`; Android's SDL log output is the system log/logcat, not the OAgin app's private `oagin.log`. Do not infer native event loss from this omission. The uploaded file also does not include the engine's `openq4.log` or OpenAL's `openal-soft.log`. The current evidence therefore confirms Java-side delivery but cannot yet choose between an SDL JNI issue and an openQ4 menu-cursor/click issue. Capture logcat during a menu tap and drag, plus both engine/audio log files, before changing native code. If a native engine fix is needed, rebuild only Quake 4 Core #281.
