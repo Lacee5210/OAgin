@@ -88,6 +88,32 @@ done
 git -C "$CACHE" worktree prune --expire=now
 shopt -u nullglob
 
+# Reclaim only obsolete, commit-keyed Quake 4 work caches. The current pinned
+# cache (including its incremental Ninja objects and dependency prefix) is
+# preserved. No other engine cache or the pristine openQ4 history clone is
+# eligible for removal. A lock check protects an older cache if another
+# self-hosted job is still using it.
+shopt -s nullglob
+for stale_q4_cache in "$ROOT"/.cache/quake4-android-arm64-*; do
+  [[ "$stale_q4_cache" == "$BUILD_CACHE" ]] && continue
+  [[ -d "$stale_q4_cache" && ! -L "$stale_q4_cache" ]] || continue
+  stale_q4_real="$(realpath -m "$stale_q4_cache")"
+  cache_root_real="$(realpath "$ROOT/.cache")"
+  [[ "$(dirname "$stale_q4_real")" == "$cache_root_real" ]] || fail "Refusing to prune an out-of-cache Quake 4 directory: $stale_q4_cache"
+  stale_lock="$stale_q4_cache/build.lock"
+  if [[ -e "$stale_lock" ]] && ! flock -n "$stale_lock" -c true; then
+    echo "Keeping an active older Quake 4 cache: $stale_q4_cache"
+    continue
+  fi
+  stale_source="$stale_q4_cache/openq4-source"
+  if git -C "$CACHE" worktree list --porcelain | grep -Fqx "worktree $stale_source"; then
+    git -C "$CACHE" worktree remove --force "$stale_source"
+  fi
+  echo "Removing obsolete Quake 4 cache (not the active pinned build cache): $stale_q4_cache ($(du -sh "$stale_q4_cache" 2>/dev/null | cut -f1 || echo unknown))"
+  rm -rf -- "$stale_q4_cache"
+done
+shopt -u nullglob
+
 # Preserve one detached Android-patched worktree and its Meson/Ninja builddir
 # between retries. The pristine cache remains a separate provenance anchor.
 CACHE_STATUS="$(git -C "$CACHE" status --porcelain=v1 --untracked-files=all)"
@@ -112,6 +138,12 @@ AVAILABLE_INODES="$(df -Pi "$ROOT" | awk 'NR==2 {print $4}')"
 echo "Quake 4 pre-build free storage: $((AVAILABLE_BYTES / 1024 / 1024)) MiB; free inodes: $AVAILABLE_INODES."
 df -h "$ROOT"
 df -i "$ROOT"
+echo "Quake 4 cache/storage breakdown after safe cleanup:"
+for report_root in "$ROOT/.cache" "$ROOT/.tmp" "$HOME/.cache"; do
+  [[ -d "$report_root" && ! -L "$report_root" ]] || continue
+  echo "--- $report_root ---"
+  du -x -h --max-depth=1 "$report_root" 2>/dev/null | sort -h | tail -n 25
+done
 [[ "$AVAILABLE_BYTES" =~ ^[0-9]+$ && "$AVAILABLE_BYTES" -ge 3221225472 ]] || fail "At least 3 GiB of free space is required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
 [[ "$AVAILABLE_INODES" =~ ^[0-9]+$ && "$AVAILABLE_INODES" -ge 30000 ]] || fail "At least 30000 free inodes are required for the Quake 4 source/build workspace; refusing to continue before a partial checkout."
 
