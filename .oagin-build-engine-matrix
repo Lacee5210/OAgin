@@ -1,3 +1,3 @@
-engine=package
-reason=2026-12-26-oagin-0.5.109-package-only-pair-apk-with-quake4-core-51932001523-regression-updates
-revision=107
+engine=quake4
+reason=2026-12-26-quake4-only-android-touch-route-v2-remove-desktop-hidden-gate-and-trace-native-menu-click
+revision=108

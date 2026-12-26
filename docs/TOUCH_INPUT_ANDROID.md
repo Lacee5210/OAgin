@@ -212,3 +212,12 @@ The earlier 0.5.108 note describing SDL touch-to-mouse synthesis as enabled is h
 Quake 4 already receives native SDL_EVENT_FINGER_* events and converts them to absolute menu cursor movement and K_MOUSE1 down/up events in openQ4's SDL3 backend. Its Android host must therefore set SDL_TOUCH_MOUSE_EVENTS=0 and SDL_MOUSE_TOUCH_EVENTS=0: enabling the first hint creates a second mouse stream alongside the engine-owned finger path. The Quake 4 source patch also makes the menu finger predicate independent of the physical-mouse CVar in_mouse. The common SDL2 touch overlay patcher and other engine hosts are not changed by this Quake 4-only correction.
 
 The correction is covered by tests/test_quake4_integration.py and is built only by scripts/build_quake4_android_arm64.sh. Target-device acceptance still requires the menu cursor to follow a finger, menu taps to activate controls, and a real gameplay touch test.
+
+
+## 2026-12-26 — Quake 4 Core touch route v2 and native click trace
+
+The OAgin 0.5.109-debug / versionCode 117 device log records 46 Android touchscreen DOWN/UP pairs on the Quake 4 SDL SurfaceView. Coordinates are normalized locally to the accepted 1920x1080 surface and the runtime is using `in_touchscreen=1`, with both SDL touch/mouse synthesis hints disabled. The upload lacks the current process's native `openq4.log`, so it cannot show whether SDL accepted a finger event or whether the native menu queued a click.
+
+The Quake 4-only Core patch v2 removes SDL's desktop `SDL_WINDOW_HIDDEN` state as an Android touch visibility gate while retaining it for non-Android hosts. It leaves the physical mouse path unchanged. Native `openq4.log` diagnostics now trace each touch DOWN/UP through Android touch ownership, SDL window-ID validation, menu route selection, K_MOUSE1 queueing, and Retained UI input readiness/focus/suspension. The Core builder's pristine source provenance gate allows only the reviewed SDL3 backend and Retained UI input files in addition to the two already reviewed SDL window test files; the original game and multiplayer source inventories must remain byte-identical.
+
+Build and publish only the Quake 4 ARM64 Core. After updating that Core on device, reproduce a tap and fully exit the game so OAgin can capture `openq4.log`. The next log will identify whether the remaining blocker is before native SDL, at the route predicate, or inside Retained UI processing. The reported menu click is not accepted as fixed until actual menu activation is confirmed on device.

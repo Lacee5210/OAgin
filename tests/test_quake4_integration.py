@@ -151,36 +151,106 @@ class Quake4IntegrationTests(unittest.TestCase):
                         || (console != NULL && console->Active());
             }
 
+            static bool SDL3_IsLoadingOrInitScreen(void) {
+                return Session_IsLoadingOrInitScreen();
+            }
+
             static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {
-                if (!in_touchscreen.GetBool() || !s_sdlWindow) return;
-                const bool routed = SDL3_ShouldRouteMenuMouse()
-                    && SDL3_SetRoutedCursorFromWindowPosition(event.x, event.y, dx, dy);
-                if (down && routed) SDL3_QueueMouseButtonEvent(K_MOUSE1, true, eventTime, routed);
+                if (!in_touchscreen.GetBool() || !s_sdlWindow) {
+                    return;
+                }
+                const SDL_WindowID windowId = SDL_GetWindowID(s_sdlWindow);
+                if (event.windowID != 0 && windowId != 0 && event.windowID != windowId) {
+                    return;
+                }
+                const bool down = event.type == SDL_EVENT_FINGER_DOWN;
+                const bool up = event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED;
+                const bool motion = event.type == SDL_EVENT_FINGER_MOTION;
+            #if defined(__ANDROID__) && !defined(OPENQ4_SIGMATOUCH)
+                const androidTouchPhase_t phase = down ? ANDROID_TOUCH_DOWN :
+                    event.type == SDL_EVENT_FINGER_CANCELED ? ANDROID_TOUCH_CANCEL : up ? ANDROID_TOUCH_UP : ANDROID_TOUCH_MOVE;
+                if (AndroidTouchControls_HandleFinger(phase, static_cast<long long>(event.touchID),
+                        static_cast<long long>(event.fingerID), event.x, event.y)) return;
+            #endif
+                if (down) {
+                    if (s_touchscreenFingerActive) {
+                        return;
+                    }
+                    s_touchscreenFingerActive = true;
+                    s_touchscreenFingerId = event.fingerID;
+                    s_touchscreenDeviceId = event.touchID;
+                } else if (!s_touchscreenFingerActive || event.fingerID != s_touchscreenFingerId || event.touchID != s_touchscreenDeviceId) {
+                    return;
+                }
+                idKeyInput::NotePointerSource(true);
+                int windowWidth = SCREEN_WIDTH;
+                int windowHeight = SCREEN_HEIGHT;
+                (void)SDL_GetWindowSize(s_sdlWindow, &windowWidth, &windowHeight);
+                const float windowMouseX = event.x * static_cast<float>(windowWidth);
+                const float windowMouseY = event.y * static_cast<float>(windowHeight);
+                int dx = 0;
+                int dy = 0;
+                const bool routed = SDL3_ShouldRouteMenuMouse() && SDL3_SetRoutedCursorFromWindowPosition(windowMouseX, windowMouseY, dx, dy);
+                if (motion && routed && !RetainedUI_IsOpen() && !(console && console->Active())) {
+                    Sys_QueEvent(eventTime, SE_MOUSE, 0, 0, 0, NULL);
+                }
+                if (down || up) {
+                    const bool acceptsLoadingInput = openQ4_AcceptingLoadingContinueInput();
+                    const bool wasPressed = (s_sdlRoutedMouseButtonDownMask & 1u) != 0u;
+                    if (routed || acceptsLoadingInput || (up && wasPressed)) {
+                        SDL3_QueueMouseButtonEvent(K_MOUSE1, down, eventTime, routed);
+                    }
+                }
+            }
+        """)
+        retained_fixture = textwrap.dedent("""
+            bool RetainedUI_ProcessEvent(const sysEvent_s* event) {
+                const bool transport = event && event->evType == SE_RETAINED_UI;
+                retainedUIInput_t decoded;
+                const bool ready = RetainedUI_IsOpen() && PreviewInputReady();
+                if (!RetainedUI_IsOpen() || !runtime) return transport;
+                return true;
             }
         """)
         with tempfile.TemporaryDirectory(prefix="oagin-quake4-touch-menu-") as temporary:
             root = Path(temporary)
             backend = root / "src/sys/sdl3/sdl3_backend.cpp"
+            retained = root / "src/ui/RetainedUI.cpp"
             backend.parent.mkdir(parents=True)
+            retained.parent.mkdir(parents=True)
             backend.write_text(fixture, encoding="utf-8")
+            retained.write_text(retained_fixture, encoding="utf-8")
             command = [sys.executable, str(patcher), "--source", str(root)]
             for _ in range(2):
                 result = subprocess.run(command, text=True, capture_output=True, check=False)
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
             patched = backend.read_text(encoding="utf-8")
+            retained_patched = retained.read_text(encoding="utf-8")
             mouse = patched.split("static bool SDL3_ShouldRouteMenuMouse(void)", 1)[1].split(
                 "static bool SDL3_ShouldRouteMenuTouch(void)", 1
             )[0]
             touch = patched.split("static bool SDL3_ShouldRouteMenuTouch(void)", 1)[1].split(
-                "static void SDL3_HandleFingerEvent", 1
+                "static void SDL3_LogAndroidTouchRoute(", 1
             )[0]
             finger = patched.split("static void SDL3_HandleFingerEvent", 1)[1]
+
             self.assertIn("!win32.in_mouse.GetBool()", mouse)
-            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1", touch)
+            self.assertIn("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2", touch)
             self.assertNotIn("in_mouse.GetBool()", touch)
+            self.assertIn("#if !defined(__ANDROID__)", touch)
+            self.assertLess(touch.index("#if !defined(__ANDROID__)"), touch.index("SDL_WINDOW_HIDDEN"))
+            self.assertIn("SDL3_IsLoadingOrInitScreen()", touch)
             self.assertIn("SDL3_ShouldRouteMenuTouch()", finger)
             self.assertNotIn("SDL3_ShouldRouteMenuMouse()", finger)
-            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V1"))
+            self.assertIn("OAGIN_TOUCH_ROUTE_V2 stage=%s", patched)
+            self.assertIn('"click-queued"', finger)
+            self.assertIn('"click-suppressed"', finger)
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_MENU_ROUTE_V2"))
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_TOUCH_ROUTE_DIAGNOSTICS_V2"))
+            self.assertIn("OAGIN_TOUCH_RETAINED_INPUT_V1", retained_patched)
+            self.assertIn("inputSuspended", retained_patched)
+            self.assertEqual(1, retained_patched.count("OAGIN_TOUCH_RETAINED_INPUT_V1"))
 
     def test_quake4_openal_android_patch_requires_the_actual_open_sl_backend(self):
         import subprocess
@@ -223,7 +293,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v1"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-pointer-v2"', builder)
+        self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
         self.assertIn('"openalAndroidBackendPatchId": "android-opensl-required-v1"', builder)
         self.assertIn('"patchedOpenALCMakeListsSha256"', builder)
 
@@ -861,6 +932,7 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn('native_reference_count == 0 and relocated_reference_count == 0', builder)
         self.assertIn("EXPECTED_PATCHED_PATHS = {", verifier)
         self.assertIn("src/sys/sdl3/sdl3_backend.cpp", verifier)
+        self.assertIn("src/ui/RetainedUI.cpp", verifier)
         self.assertIn("tools/tests/sdl3_strict_window.py", verifier)
         self.assertIn("tools/tests/sdl3_multidisplay_windowing.py", verifier)
         self.assertIn("Android patch worktree changed src/game or src/mpgame source contents", verifier)

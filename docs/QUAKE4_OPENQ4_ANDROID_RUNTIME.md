@@ -2,6 +2,17 @@
 
 ## Status
 
+## 2026-12-26 — Android touch route v2: remove desktop hidden-window gate and trace click delivery
+
+The 0.5.109-debug / versionCode 117 device log confirms that Quake 4 Core #51932001523 loads, its content manifest passes, and the 1920x1080 SDL SurfaceView is accepted. During the reported test, the Java SDL surface received 46 touchscreen DOWN/UP pairs (Android source 4098, finger tool), with normalized SurfaceView-local coordinates in range. The host policy is the intended Quake 4 policy: `SDL_TOUCH_MOUSE_EVENTS=0`, `SDL_MOUSE_TOUCH_EVENTS=0`, and `in_touchscreen=1`. The app-private log does not contain current native SDL events or the current process's `openq4.log`; the collected engine log belongs to a previous process. Therefore the upload proves Java delivery but cannot prove native SDL event receipt, cursor routing, or Retained UI dispatch.
+
+A source review found that the first Android-only touch predicate still inherited `SDL_WINDOW_HIDDEN` from the desktop mouse-window ownership guard. That state is not a reliable visibility test for an Android Activity-owned SurfaceView. The v2 touch predicate now uses the live SDL window plus the existing loading/menu/console state, and applies the hidden-window rejection only to non-Android hosts. The physical mouse predicate and desktop mouse behavior are unchanged.
+
+The same Quake 4-only native patch now writes `OAGIN_TOUCH_ROUTE_V2` records to `openq4.log` for rejected/accepted native finger events, window-ID mismatches, gameplay-control ownership, native route state, and click enqueue/suppression. `RetainedUI.cpp` also records whether the queued K_MOUSE1 event reaches the retained menu processor and whether that processor is ready/focused/suspended. These diagnostics distinguish Java-to-SDL loss, SDL window gating, menu-route rejection, and Retained UI input suspension in one reproducible device log.
+
+Only `src/sys/sdl3/sdl3_backend.cpp` and `src/ui/RetainedUI.cpp` are modified in the detached pinned openQ4 build worktree; the pristine upstream cache and game/game-module source inventory remain unchanged. The Core is built and published independently; OAgin 0.5.109 remains the APK and no other Engine Core is rebuilt. After installing the new Quake 4 Core, reproduce a menu tap, fully exit Quake 4 so OAgin captures the engine log, and inspect `OAGIN_TOUCH_ROUTE_V2` plus `OAGIN_TOUCH_RETAINED_INPUT_V1`. Device acceptance remains pending until menu taps activate visible controls.
+
+
 ## 2026-12-26 — Keep the APK's extracted Quake 4 libraries byte-identical to the active Core
 
 The supplied OAgin 0.5.108-debug screen reports that the retail data signature is found, but runtime readiness fails on `libquake4.so` SHA-256. This is a separate APK/Core provenance check; it does not indicate a missing or corrupt `q4base/pak001.pk4`.

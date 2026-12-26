@@ -1,3 +1,11 @@
+## 2026-12-26 — Quake 4 touch-click route v2 after OAgin 0.5.109 device log
+
+The uploaded device log reports OAgin 0.5.109-debug / versionCode 117 and Quake 4 Core #51932001523. Native libraries and Core content verification succeed, the 1920x1080 SurfaceView is accepted, and the Java SDL surface logs 46 touchscreen DOWN/UP pairs. The app-private log does not include the current process's native `openq4.log`, so it cannot establish native SDL event receipt or K_MOUSE1 delivery.
+
+The new Quake 4-only source patch updates `tools/patch_quake4_android_touch_menu_route.py` to v2. The Android touch route no longer rejects the visible Activity-owned SurfaceView based on SDL's desktop `SDL_WINDOW_HIDDEN` flag; non-Android touch/desktop window handling and the physical mouse predicate remain unchanged. The builder additionally instruments the native touch route and `RetainedUI_ProcessEvent`, records a new `android-touch-menu-pointer-v2` patch ID and hashes the modified `src/ui/RetainedUI.cpp`. The pristine openQ4 provenance checker expands its permitted patch set by that single reviewed file and continues to verify that `src/game` and `src/mpgame` source bytes are identical to the pinned upstream commit.
+
+The build matrix is Quake 4-only (revision 108). Do not rebuild or package any other engine and do not change the OAgin APK version for this Core-only input fix. After the Core is published and updated on device, reproduce a menu tap and fully exit Quake 4 to capture the new native click diagnostics. Device acceptance remains open until an actual menu item activates.
+
 ## 2026-12-26 — OAgin 0.5.109 published with matching Quake 4 Core provenance
 
 The corrected package-only workflow [#51937029145](https://github.com/Lacee5210/OAgin/actions/runs/51937029145) completed successfully. Its 619-test clean-source suite and Quake 4 Android host unit tests passed. It restored the thirteen already verified Engine Core Releases (including Quake 4 #51932001523), passed the full ARM64 runtime matrix and native SHA-256 attestation, assembled OAgin 0.5.109 / versionCode 117, and passed the APK/runtime and 16 KB alignment verifiers.
