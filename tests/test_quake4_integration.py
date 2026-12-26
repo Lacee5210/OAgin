@@ -325,7 +325,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             menu_patched = session_menu.read_text(encoding="utf-8")
             self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=dequeue", event_loop_patched)
             self.assertIn("OAGIN_TOUCH_EVENTLOOP_V1 stage=session-return", event_loop_patched)
-            self.assertIn('"OAGIN_TOUCH_MENU_V1 stage=%s"', menu_patched)
+            self.assertIn("OAGIN_TOUCH_MENU_V1 stage=%s down=%d", menu_patched)
             self.assertIn('Session_LogAndroidTouchMenuV1("home-handoff-blocked"', menu_patched)
             self.assertIn('Session_LogAndroidTouchMenuV1("legacy-result"', menu_patched)
             self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V1"))
