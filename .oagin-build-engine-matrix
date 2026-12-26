@@ -1,3 +1,3 @@
-engine=quake4
-reason=2026-12-26-quake4-only-persist-meson-crossfile-path
-revision=129
+engine=package
+reason=2026-12-26-oagin-0.5.110-pair-quake4-core-51957578002-apk-hashes
+revision=130
