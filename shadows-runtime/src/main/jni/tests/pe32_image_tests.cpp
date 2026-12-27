@@ -107,6 +107,31 @@ std::vector<std::uint8_t> make_pe32() {
     return bytes;
 }
 
+std::vector<std::uint8_t> make_pe32_with_data_section() {
+    auto bytes = make_pe32();
+    bytes.resize(0x1400, 0);
+    put16(bytes, kNtOffset + 4 + 2, 2);  // Two sections.
+    put32(bytes, kOptionalOffset + 56, 0x3000);  // SizeOfImage.
+
+    const std::size_t section = kSectionOffset + 40;
+    const std::string name = ".data";
+    for (std::size_t index = 0; index < name.size(); ++index) {
+        bytes[section + index] = static_cast<std::uint8_t>(name[index]);
+    }
+    put32(bytes, section + 8, 0x0200);   // VirtualSize.
+    put32(bytes, section + 12, 0x2000);  // VirtualAddress.
+    put32(bytes, section + 16, 0x0200);  // SizeOfRawData.
+    put32(bytes, section + 20, 0x1200);  // PointerToRawData.
+    put32(bytes, section + 36, 0xc0000040u);  // Readable, writable, non-executable.
+
+    put32(bytes, 0x1200, 0x00402050u);  // Absolute VA to readable data.
+    put32(bytes, 0x1204, 0x2060u);      // Image-base-relative target RVA.
+    put32(bytes, 0x1208, 0x00401000u);  // Points to executable code; ignored.
+    put32(bytes, 0x120c, 0x2900u);      // Not backed by a readable section; ignored.
+    put32(bytes, 0x1210, 0xfffffff0u);  // Outside image; ignored.
+    return bytes;
+}
+
 std::string data_name(unsigned index) {
     std::ostringstream stream;
     stream << "DATA";
@@ -160,6 +185,49 @@ int main() {
         }
         if (image.rva_to_file_offset(0x1200) != 0x400) {
             throw std::runtime_error("RVA-to-file mapping is incorrect");
+        }
+    });
+
+    runner.check("finds absolute and image-base-relative pointers in readable data", [] {
+        const bytes = make_pe32_with_data_section();
+        const image = Pe32Image::parse("DATA00.DLL", bytes.data(), bytes.size());
+        const scan = image.scan_readable_data_pointers();
+        if (scan.truncated || scan.bytes_scanned != 0x200 ||
+            scan.candidates.size() != 2 || scan.absolute_candidates != 1 ||
+            scan.image_base_relative_candidates != 1) {
+            throw std::runtime_error("pointer scan counts differ from the synthetic fixture");
+        }
+        if (scan.candidates[0].source_rva != 0x2000 ||
+            scan.candidates[0].target_rva != 0x2050 ||
+            scan.candidates[0].encoding != oagin::shadows::Pe32PointerEncoding::AbsoluteVirtualAddress ||
+            scan.candidates[1].source_rva != 0x2004 ||
+            scan.candidates[1].target_rva != 0x2060 ||
+            scan.candidates[1].encoding != oagin::shadows::Pe32PointerEncoding::ImageBaseRelative) {
+            throw std::runtime_error("pointer scan resolved unexpected source/target RVAs");
+        }
+    });
+
+    runner.check("bounds pointer scan work and candidate count", [] {
+        const auto bytes = make_pe32_with_data_section();
+        const auto image = Pe32Image::parse("DATA00.DLL", bytes.data(), bytes.size());
+        const auto scan = image.scan_readable_data_pointers(8, 1);
+        if (!scan.truncated || scan.bytes_scanned > 8 ||
+            scan.candidates.size() != 1) {
+            throw std::runtime_error("pointer scan did not respect configured limits");
+        }
+        const auto empty = image.scan_readable_data_pointers(0, 0);
+        if (!empty.truncated || empty.bytes_scanned != 0 || !empty.candidates.empty()) {
+            throw std::runtime_error("zero-budget scan was not safely rejected as truncated");
+        }
+    });
+
+    runner.check("ignores non-readable data sections as pointer scan sources", [] {
+        auto bytes = make_pe32_with_data_section();
+        put32(bytes, kSectionOffset + 40 + 36, 0x80000040u);  // No IMAGE_SCN_MEM_READ flag.
+        const auto image = Pe32Image::parse("DATA00.DLL", bytes.data(), bytes.size());
+        const auto scan = image.scan_readable_data_pointers();
+        if (scan.bytes_scanned != 0 || !scan.candidates.empty()) {
+            throw std::runtime_error("non-readable data section was scanned");
         }
     });
 

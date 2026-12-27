@@ -14,6 +14,7 @@ namespace {
 constexpr std::uint16_t kMachineI386 = 0x014c;
 constexpr std::uint16_t kPe32Magic = 0x010b;
 constexpr std::uint32_t kImageScnMemExecute = 0x20000000u;
+constexpr std::uint32_t kImageScnMemRead = 0x40000000u;
 constexpr std::size_t kDosHeaderMinimum = 64;
 constexpr std::size_t kFileHeaderSize = 20;
 constexpr std::size_t kSectionHeaderSize = 40;
@@ -314,6 +315,114 @@ std::size_t Pe32Image::rva_to_file_offset(std::uint32_t rva, std::size_t length)
         return static_cast<std::size_t>(file_offset);
     }
     fail("PE32 RVA does not belong to a file-backed header or section.");
+}
+
+Pe32PointerScanResult Pe32Image::scan_readable_data_pointers(
+    std::size_t maximum_scan_bytes,
+    std::size_t maximum_candidates) const {
+    Pe32PointerScanResult result;
+    if (maximum_scan_bytes == 0 || maximum_candidates == 0) {
+        result.truncated = std::any_of(sections_.begin(), sections_.end(),
+            [](const Pe32Section& section) {
+                return section.raw_data_size >= sizeof(std::uint32_t) &&
+                    (section.characteristics & kImageScnMemRead) != 0 &&
+                    (section.characteristics & kImageScnMemExecute) == 0;
+            });
+        return result;
+    }
+
+    const auto is_readable_data_target = [this](std::uint32_t target_rva) noexcept {
+        if (target_rva < size_of_headers_ || target_rva >= size_of_image_) return false;
+        for (const Pe32Section& section : sections_) {
+            if (target_rva < section.virtual_address) continue;
+            const std::uint64_t delta =
+                static_cast<std::uint64_t>(target_rva) - section.virtual_address;
+            if (delta >= section.raw_data_size) continue;
+            if ((section.characteristics & kImageScnMemRead) == 0 ||
+                (section.characteristics & kImageScnMemExecute) != 0) {
+                return false;
+            }
+            return true;
+        }
+        return false;
+    };
+
+    for (const Pe32Section& section : sections_) {
+        if ((section.characteristics & kImageScnMemRead) == 0 ||
+            (section.characteristics & kImageScnMemExecute) != 0 ||
+            section.raw_data_size < sizeof(std::uint32_t)) {
+            continue;
+        }
+        if (result.bytes_scanned >= maximum_scan_bytes) {
+            result.truncated = true;
+            break;
+        }
+
+        const std::size_t remaining_budget = maximum_scan_bytes - result.bytes_scanned;
+        const std::size_t permitted_bytes = std::min<std::size_t>(
+            section.raw_data_size, remaining_budget);
+        const std::size_t scan_bytes =
+            permitted_bytes - (permitted_bytes % sizeof(std::uint32_t));
+        std::size_t section_bytes_scanned = 0;
+
+        for (std::size_t offset = 0;
+             offset + sizeof(std::uint32_t) <= scan_bytes;
+             offset += sizeof(std::uint32_t)) {
+            const std::size_t file_offset =
+                static_cast<std::size_t>(section.raw_data_offset) + offset;
+            const std::uint32_t value = read_u32(bytes_, byte_count_, file_offset);
+            section_bytes_scanned += sizeof(std::uint32_t);
+            if (value == 0) continue;
+
+            std::uint32_t target_rva = 0;
+            Pe32PointerEncoding encoding =
+                Pe32PointerEncoding::AbsoluteVirtualAddress;
+            bool resolved = false;
+
+            if (value >= image_base_) {
+                const std::uint32_t candidate = value - image_base_;
+                if (candidate < size_of_image_ && is_readable_data_target(candidate)) {
+                    target_rva = candidate;
+                    encoding = Pe32PointerEncoding::AbsoluteVirtualAddress;
+                    resolved = true;
+                }
+            }
+
+            if (!resolved && value < size_of_image_ && is_readable_data_target(value)) {
+                target_rva = value;
+                encoding = Pe32PointerEncoding::ImageBaseRelative;
+                resolved = true;
+            }
+            if (!resolved) continue;
+
+            const std::uint64_t source_rva =
+                static_cast<std::uint64_t>(section.virtual_address) + offset;
+            if (source_rva > std::numeric_limits<std::uint32_t>::max()) {
+                result.truncated = true;
+                break;
+            }
+
+            result.candidates.push_back(Pe32PointerCandidate{
+                static_cast<std::uint32_t>(source_rva), target_rva, encoding});
+            if (encoding == Pe32PointerEncoding::AbsoluteVirtualAddress) {
+                result.absolute_candidates++;
+            } else {
+                result.image_base_relative_candidates++;
+            }
+            if (result.candidates.size() >= maximum_candidates) {
+                result.truncated = true;
+                break;
+            }
+        }
+
+        result.bytes_scanned += section_bytes_scanned;
+        if (result.candidates.size() >= maximum_candidates ||
+            section_bytes_scanned < section.raw_data_size) {
+            result.truncated = true;
+            break;
+        }
+    }
+    return result;
 }
 
 DataModuleInfo inspect_data_module(std::string_view filename,

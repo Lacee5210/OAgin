@@ -1,5 +1,6 @@
 #include "oagin/shadows/pe32_image.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -48,13 +49,21 @@ int main(int argc, char** argv) {
     try {
         const auto info = oagin::shadows::inspect_data_module(
             input_path.filename().string(), bytes.data(), bytes.size());
+        const auto image = oagin::shadows::Pe32Image::parse(
+            input_path.filename().string(), bytes.data(), bytes.size());
+        const auto pointers = image.scan_readable_data_pointers();
         std::cout << "PASS: DATA";
         if (info.module_index < 10) {
             std::cout << '0';
         }
         std::cout << static_cast<unsigned>(info.module_index)
                   << ".DLL is PE32/I386; named exports=" << info.named_export_count
-                  << "; both required loader exports are valid.\n";
+                  << "; both required loader exports are valid"
+                  << "; data_pointer_candidates=" << pointers.candidates.size()
+                  << "; absolute=" << pointers.absolute_candidates
+                  << "; image_base_relative=" << pointers.image_base_relative_candidates
+                  << "; scanned_bytes=" << pointers.bytes_scanned
+                  << "; truncated=" << (pointers.truncated ? "true" : "false") << ".\n";
     } catch (const oagin::shadows::Pe32Error& error) {
         return fail(std::string("PE32/DATA validation rejected the input: ") + error.what());
     } catch (const std::exception&) {

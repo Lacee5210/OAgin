@@ -18,7 +18,7 @@ Therefore this plan does not hard-code a C struct from the aggregate counts. Any
 
 `shadows-runtime/src/main/jni` now contains a portable C++17 PE32 metadata reader. It accepts a byte buffer, checks MZ/PE32/I386, validates optional headers/section bounds and maps RVAs with strict bounds. It enumerates named exports, rejects malformed/duplicate names and invalid ordinals, detects forwarded exports, and requires `GetTheDataStub` plus `GetLevelStub` to be executable non-forwarded exports for a DATA module.
 
-The parser treats each Windows DLL strictly as an inert byte sequence. It never uses the operating system loader and does not execute x86 code. Synthetic tests cover valid DATA modules, all 32 module identifiers, PE32+/wrong-machine rejection, malformed headers/sections/export tables, out-of-range ordinals, duplicate or missing exports, forwarders, non-executable export targets and truncated inputs. A host-only `oagin_shadows_data_probe` executable provides bounded, read-only validation of individually supplied DATA modules; it caps input size at 512 MiB and does not print private addresses or strings.
+The parser treats each Windows DLL strictly as an inert byte sequence. It never uses the operating system loader and does not execute x86 code. Synthetic tests cover valid DATA modules, all 32 module identifiers, PE32+/wrong-machine rejection, malformed headers/sections/export tables, out-of-range ordinals, duplicate or missing exports, forwarders, non-executable export targets and truncated inputs. A host-only `oagin_shadows_data_probe` executable provides bounded, read-only validation of individually supplied DATA modules; it caps input size at 512 MiB and does not print private addresses or strings. Its pointer-candidate census scans only readable, non-executable, file-backed sections, distinguishes absolute addresses from image-base-relative values, and stops at 16 MiB or 65,536 candidates. These are candidates for further Ghidra correlation, not asserted game fields.
 
 An isolated runner script builds host tests and an Android `arm64-v8a` static archive using NDK `28.2.13676358`. Its cache is confined to `.cache/shadows-data-reader`; it has an 8 GiB free-space guard and does not clean other engines. The accompanying workflow triggers only on this feature branch and these source/doc paths. This milestone is not an installable Engine Core.
 
@@ -37,5 +37,6 @@ An isolated runner script builds host tests and an Android `arm64-v8a` static ar
 - Portable PE32/DATA metadata reader: implemented; local synthetic host tests pass.
 - Android ARM64 static-library build: isolated runner workflow passed (NDK 28.2.13676358 / API 29, ELF64/AArch64 verified).
 - Host-only real-DATA probe: passed all 32 private modules on reverse runner workflow #7 (512-MiB per-file cap; read-only validation).
+- Bounded pointer-candidate census: implemented with synthetic tests; private-runner counts are next to be correlated with Ghidra's pointer-reference census.
 - DATA semantic decoder, game runtime, renderer/audio/input/save and Core Host plugin: not yet implemented.
 - Installable OAgin Core / APK: not yet produced.

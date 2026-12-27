@@ -32,6 +32,25 @@ struct Pe32Export {
     bool executable = false;
 };
 
+enum class Pe32PointerEncoding : std::uint8_t {
+    AbsoluteVirtualAddress,
+    ImageBaseRelative
+};
+
+struct Pe32PointerCandidate {
+    std::uint32_t source_rva = 0;
+    std::uint32_t target_rva = 0;
+    Pe32PointerEncoding encoding = Pe32PointerEncoding::AbsoluteVirtualAddress;
+};
+
+struct Pe32PointerScanResult {
+    std::size_t bytes_scanned = 0;
+    std::size_t absolute_candidates = 0;
+    std::size_t image_base_relative_candidates = 0;
+    bool truncated = false;
+    std::vector<Pe32PointerCandidate> candidates;
+};
+
 class Pe32Image final {
 public:
     static Pe32Image parse(std::string_view source_name,
@@ -49,6 +68,12 @@ public:
     bool is_executable_rva(std::uint32_t rva) const noexcept;
     std::size_t rva_to_file_offset(std::uint32_t rva,
                                    std::size_t length = 1) const;
+
+    // Scans only readable, non-executable, file-backed sections. Returned RVAs
+    // are candidates for further inspection, not proof of semantic pointer fields.
+    Pe32PointerScanResult scan_readable_data_pointers(
+        std::size_t maximum_scan_bytes = 16u * 1024u * 1024u,
+        std::size_t maximum_candidates = 65536u) const;
 
 private:
     std::uint16_t machine_ = 0;
