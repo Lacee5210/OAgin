@@ -1,3 +1,15 @@
+
+## 2026-12-27 — Quake 4 Core #355: native build and ARM64 verification passed
+
+Quake 4-only workflow [#355](https://github.com/Lacee5210/OAgin/actions/runs/52116028234) completed its native build job successfully after the runner cleanup restored sufficient free space. The previous #352 attempt had stopped at 2,971 MiB, below the unchanged 3 GiB preflight floor; #355 measured 23,991 MiB available and passed the full source/regression, host-dependency and NDK r30 preparation gates.
+
+The current v8 Android touch patcher applied successfully: `android-touch-menu-event-consumer-v8`. The build log confirms an independent Android touch-menu route, the upstream retained-home/multiplayer/legacy menu resolver, SDL3 SurfaceView-local input, and K_MOUSE1 delivery diagnostics. No speculative screen-origin offset was added and the physical-mouse route remains separate.
+
+The native verifier passed the exact seven-library ARM64 inventory, ELF64/AArch64 identity, SONAMEs, dependency closure, SDL_main and 16 KB PT_LOAD alignment. The pristine pinned openQ4 v0.15.0 source and the 732-file game source inventory remained unchanged outside the eight reviewed Android patch targets. The other OAgin Engine Cores were not rebuilt.
+
+The native archive was packed and its SHA-256 sidecar was uploaded to Core Release tag `oagin-engine-quake4-52116028234`. At the time of this note, the GitHub Release publisher is still uploading the large `.tar.gz` archive; the Release API currently exposes only the `.sha256` sidecar. Therefore the Core is not yet considered downloadable or published-complete, and the OAgin APK artifact manifest still correctly points to the prior Core #341 until the archive appears.
+
+Next gate: confirm the archive and checksum are both present in the new Core Release, then package-only synchronize OAgin to version 0.5.113 / versionCode 121 with Quake 4 run 52116028234. The package-only workflow must reuse the other twelve verified Engine Core Releases unchanged. Physical-device title-menu click activation, audible OpenAL playback and single-player gameplay remain pending after installing the synchronized APK/Core.
 ## 2026-12-27 — Quake 4 Core #346: update the pointer-target marker assertion
 
 The v7 patcher correctly rewrote the synthetic SDL backend's session->GetActiveGUI() call to session->GetMenuInputGUI() and inserted the v2 pointer-target marker. Run [#346](https://github.com/Lacee5210/OAgin/actions/runs/52098052749) passed checkout/LFS/provenance and 622 of 623 regression tests; its sole failure was a stale integration assertion still expecting OAGIN_MENU_POINTER_TARGET_V1. Native compilation did not start.

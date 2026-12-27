@@ -1981,3 +1981,12 @@ The runner helper logged approximately 19.1 GiB of AUR cleanup in the first part
 Preserved throughout: Android SDK/NDK (9.2 GiB), Gradle caches (2.2 GiB), Temurin JDK 17/21, Hugging Face model cache (3.1 GiB), Google cache (3.0 GiB), JetBrains cache (1.7 GiB), ccache, openQ4 provenance/source cache (4.5 GiB), Quake 4 Meson/Ninja build cache (5.7 GiB), all other per-engine build caches, diagnostics and verified native Core payloads. Pip cache and the three package-only scratch candidates were already absent. No `git clean`, package uninstall, engine compiler, Gradle task or Release publisher was invoked.
 
 The engine matrix remained `engine=package`; the associated ARM64 workflow selected the package-only handoff. Its native `build-engine`, Release publish and APK assembly jobs were skipped. Quake 4 and all other engines therefore were not rebuilt or altered by this cleanup.
+
+
+## 2026-12-27 — Quake 4 Core #355 native ARM64 build complete; Release upload pending
+
+Quake 4-only workflow [#355](https://github.com/Lacee5210/OAgin/actions/runs/52116028234) passed source/LFS verification, the full repository regression suite, host and NDK r30 setup, native ARM64 build, runtime verification and local archive/checksum creation. The build host reported 23,991 MiB free before native compilation. The log verifies the pinned openQ4 v0.15.0 source, bounded eight-file v8 Android patch set, 732 unchanged game-source files, exact seven ARM64 libraries, ELF64/AArch64, SONAME/dependency closure, SDL_main and 16 KB PT_LOAD alignment.
+
+The Core Release tag `oagin-engine-quake4-52116028234` exists and its checksum sidecar has uploaded, but the large `.tar.gz` asset is not yet visible in the Release API. Keep the prior APK/Core pairing intact until the archive itself is downloadable. No combined APK was built by #355; the package workflow was skipped.
+
+The build matrix is reset to `engine=package` revision 153 with package execution intentionally suppressed on this documentation commit. This prevents a future push from accidentally compiling any native engine. The next real packaging request must be package-only, advance OAgin to 0.5.113 / versionCode 121, select Quake 4 run 52116028234 in the artifact manifest, and reuse every other existing verified Core. On-device touch activation/audio/gameplay remain unverified.
