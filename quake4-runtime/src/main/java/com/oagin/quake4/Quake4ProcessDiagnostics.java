@@ -29,6 +29,7 @@ public final class Quake4ProcessDiagnostics {
     private static final long MAX_LOG_BYTES = 5L * 1024L * 1024L;
     private static volatile Context appContext;
     private static volatile File engineLogDirectory;
+    private static volatile File engineUserDataDirectory;
     private static volatile long processStartedAtMillis;
     private static final long MAX_LIVE_ENGINE_LOG_BYTES = 192L * 1024L;
     private static final int MAX_LIVE_ENGINE_LOG_LINES = 180;
@@ -74,8 +75,11 @@ public final class Quake4ProcessDiagnostics {
             return;
         }
         try {
-            if (Files.isSymbolicLink(directory.toPath())) {
-                throw new IOException("Refusing symbolic-link Quake 4 engine log directory.");
+            File requestedUserData = directory.getParentFile();
+            if (requestedUserData == null
+                    || Files.isSymbolicLink(directory.toPath())
+                    || Files.isSymbolicLink(requestedUserData.toPath())) {
+                throw new IOException("Refusing symbolic-link Quake 4 profile/log directory.");
             }
             File candidate = directory.getCanonicalFile();
             File allowedRoot = new File(context.getFilesDir(),
@@ -89,7 +93,11 @@ public final class Quake4ProcessDiagnostics {
                 throw new IOException("Quake 4 engine log directory is outside the validated private profile.");
             }
             engineLogDirectory = candidate;
-            info("QUAKE4_ENGINE_LOG_DIRECTORY_READY", "path=" + candidate.getAbsolutePath());
+            engineUserDataDirectory = userData.getCanonicalFile();
+            info("QUAKE4_ENGINE_LOG_DIRECTORY_READY",
+                    "openAlPath=" + new File(candidate, "openal-soft.log").getAbsolutePath()
+                            + " openQ4Path=" + new File(engineUserDataDirectory,
+                                    "baseoq4/logs/openq4.log").getAbsolutePath());
         } catch (IOException | SecurityException failure) {
             error("QUAKE4_ENGINE_LOG_DIRECTORY_REJECTED", "directory=" + directory, failure);
         }
@@ -97,34 +105,40 @@ public final class Quake4ProcessDiagnostics {
 
     /** Copy bounded tails of the separate native engine/audio logs into the exported app log. */
     static void captureLiveEngineLogs(String stage) {
-        File directory = engineLogDirectory;
-        if (directory == null) {
+        File userDataDirectory = engineUserDataDirectory;
+        if (engineLogDirectory == null || userDataDirectory == null) {
             warn("QUAKE4_LIVE_ENGINE_LOGS_UNAVAILABLE",
                     "stage=" + clean(stage) + " reason=engine-log-directory-not-registered");
             return;
         }
-        captureLiveEngineLog(directory, "openq4.log", stage);
-        captureLiveEngineLog(directory, "openal-soft.log", stage);
+        // openQ4 resolves logFileName relative to its baseoq4 save-game tree:
+        // <fs_savepath>/baseoq4/logs/openq4.log. OpenAL uses the explicit
+        // ALSOFT_LOGFILE path directly under <fs_savepath>/logs/.
+        captureLiveEngineLog(userDataDirectory, "baseoq4/logs/openq4.log", stage);
+        captureLiveEngineLog(userDataDirectory, "logs/openal-soft.log", stage);
     }
 
-    private static void captureLiveEngineLog(File directory, String name, String stage) {
-        File source = new File(directory, name);
+    private static void captureLiveEngineLog(File userDataDirectory, String relativePath, String stage) {
+        File source = new File(userDataDirectory, relativePath);
+        File directory = source.getParentFile();
         try {
-            if (Files.isSymbolicLink(directory.toPath()) || Files.isSymbolicLink(source.toPath())) {
-                throw new IOException("Refusing symbolic-link Quake 4 engine log.");
-            }
+            verifyNoSymlinksWithinProfile(userDataDirectory, source);
+            File canonicalUserData = userDataDirectory.getCanonicalFile();
             File canonicalDirectory = directory.getCanonicalFile();
             File canonicalSource = source.getCanonicalFile();
-            if (!canonicalDirectory.equals(canonicalSource.getParentFile())
+            String profilePrefix = canonicalUserData.getPath() + File.separator;
+            if (!canonicalSource.getPath().startsWith(profilePrefix)
+                    || !canonicalDirectory.equals(canonicalSource.getParentFile())
                     || !canonicalSource.isFile() || !canonicalSource.canRead()) {
                 warn("QUAKE4_LIVE_ENGINE_LOG_UNAVAILABLE",
-                        "stage=" + clean(stage) + " file=" + name + " reason=missing-or-outside-log-directory");
+                        "stage=" + clean(stage) + " file=" + relativePath
+                                + " reason=missing-or-outside-profile");
                 return;
             }
             long modified = canonicalSource.lastModified();
             if (modified <= 0L || modified + 30_000L < processStartedAtMillis) {
                 warn("QUAKE4_LIVE_ENGINE_LOG_STALE",
-                        "stage=" + clean(stage) + " file=" + name
+                        "stage=" + clean(stage) + " file=" + relativePath
                                 + " modified=" + modified + " processStarted=" + processStartedAtMillis);
                 return;
             }
@@ -144,17 +158,39 @@ public final class Quake4ProcessDiagnostics {
                 String line = clean(lines[index]);
                 if (line.isEmpty()) continue;
                 info("QUAKE4_LIVE_ENGINE_LOG",
-                        "stage=" + clean(stage) + " file=" + name
+                        "stage=" + clean(stage) + " file=" + relativePath
                                 + " tailLine=" + (index + 1) + " text=" + line);
                 captured++;
             }
             info("QUAKE4_LIVE_ENGINE_LOG_SUMMARY",
-                    "stage=" + clean(stage) + " file=" + name + " bytes=" + length
+                    "stage=" + clean(stage) + " file=" + relativePath + " bytes=" + length
                             + " capturedBytes=" + bytes.length + " offset=" + offset
                             + " capturedLines=" + captured + " truncatedLines=" + first);
         } catch (IOException | SecurityException failure) {
             error("QUAKE4_LIVE_ENGINE_LOG_CAPTURE_FAILED",
-                    "stage=" + clean(stage) + " file=" + name, failure);
+                    "stage=" + clean(stage) + " file=" + relativePath, failure);
+        }
+    }
+
+    /** Refuse symlink path components and paths that escape this private Quake 4 profile. */
+    private static void verifyNoSymlinksWithinProfile(File userDataDirectory, File target) throws IOException {
+        File canonicalRoot = userDataDirectory.getCanonicalFile();
+        File absoluteTarget = target.getAbsoluteFile();
+        String rootPath = canonicalRoot.getPath();
+        String prefix = rootPath + File.separator;
+        String targetPath = absoluteTarget.getPath();
+        if (!targetPath.startsWith(prefix) || Files.isSymbolicLink(canonicalRoot.toPath())) {
+            throw new IOException("Quake 4 engine log path escaped its private profile.");
+        }
+        File component = absoluteTarget;
+        while (component != null && !component.equals(canonicalRoot)) {
+            if (Files.isSymbolicLink(component.toPath())) {
+                throw new IOException("Refusing symbolic-link component in Quake 4 engine log path.");
+            }
+            component = component.getParentFile();
+        }
+        if (component == null) {
+            throw new IOException("Quake 4 engine log path is not inside its private profile.");
         }
     }
 

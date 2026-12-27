@@ -21,3 +21,10 @@ This is APK-owned Java diagnostics only. It does not change `android-touch-menu-
 ## Next decision
 
 After installing 0.5.114, make one deliberate tap at the center of the visible `EGYJÁTÉKOS` menu row, then press Home or otherwise pause Quake 4 and export `oagin.log`. Check the captured stages in order: `OAGIN_TOUCH_ROUTE_V3 stage=route`, `click-queued`, `OAGIN_TOUCH_QUEUE_V1`, `OAGIN_TOUCH_EVENTLOOP_V2`, `OAGIN_TOUCH_MENU_V1 stage=home-dispatch/home-result`, or the retained-input diagnostic. The first missing stage identifies the subsystem to fix. If a click reaches `home-result` with `command=0`, investigate hit-testing and cursor coordinates; if the route is rejected, fix the SDL touch predicate/event bridge; if the event stops at EventLoop/Session ownership, fix only that delivery boundary.
+
+
+## 2026-12-27 — OAgin 0.5.115 openQ4 log path correction
+
+The 0.5.114 device export showed native Android touch callbacks arriving at coordinates corresponding to the visible title rows, and OpenAL's log tail was successfully captured. `openq4.log` was unavailable because the collector expected `user-data/logs/openq4.log`. Upstream openQ4 documentation states that `logFileName logs/openq4.log` resolves beneath `fs_savepath/baseoq4/`; with OAgin's `fs_savepath=user-data`, the correct path is `user-data/baseoq4/logs/openq4.log`. The app already passes `logFile 2` and `logFileName logs/openq4.log` to the engine.
+
+OAgin 0.5.115 / versionCode 123 changes the collector to read `baseoq4/logs/openq4.log` and `logs/openal-soft.log` independently beneath the validated Quake 4 profile. It rejects symlink path components and profile escapes. It does not change SDL touch normalization, the v8 native pointer route, Quake 4 Core #355 or any native build inputs. The package-only manifest keeps Core run 52116028234 and all twelve other Core IDs; no engine is rebuilt. After installation, one tap on `EGYJÁTÉKOS` followed by pausing the Activity should include the native route/queue/EventLoop/MenuEvent stages in the exported `oagin.log`.
