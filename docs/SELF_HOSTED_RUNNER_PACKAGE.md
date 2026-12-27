@@ -106,3 +106,21 @@ Runner cleanup #12 passed all five helper unit tests but conservatively refused 
 ## 2026-12-27 — targeted AUR pruning partial result and VS Code allowlist refinement
 
 Runner cleanup #13 removed the generated OrcaSlicer `deps/build` directory (7.50 GiB), its obsolete 2.4.2 source archive (125.2 MiB), four superseded Android Studio archives (5,690.2 MiB), and six superseded LM Studio archives (6,087.7 MiB). The helper then stopped safely at VS Code because its inventory contained an old 1.130.0 RPM and the currently installed 1.149.0 yay package archive. The current 1.149.0 package tarball is now explicitly preserved; only the 1.130.0 RPM has been added to the old-artifact deletion allowlist. The already-removed entries total approximately 19.1 GiB by the logged `du` measurements; final filesystem free space still needs to be measured after the remaining VS Code and validation stages complete. No Android SDK/NDK, Gradle, Hugging Face model, engine build cache, current application package or verified Core was deleted.
+
+
+
+## 2026-12-27 — runner cleanup #14 completed successfully
+
+Runner maintenance [#14](https://github.com/Lacee5210/OAgin/actions/runs/52113826602) completed every step successfully. The root filesystem increased from 3.1 GiB free before cleanup to 24 GiB free afterward (about 20.9 GiB additional free space; 95% used instead of 100%).
+
+Verified removals from the validated AUR cache:
+- OrcaSlicer was not installed. Removed only its generated `src/OrcaSlicer-2.5.3/deps/build` directory (7.50 GiB) and obsolete 2.4.2 source archive (125.2 MiB); retained the 2.5.3 source tree and current 2.5.3 source archive.
+- Android Studio: removed four superseded 2026.1 / Quail archives (about 5.55 GiB); retained installed 2026.2.2.11-1 and its current package/source artifacts.
+- LM Studio: removed six superseded 0.4.19 / 0.4.20 / 0.4.24 AppImage/package archives (about 5.95 GiB); retained installed 0.4.30-2 and its current artifacts.
+- Visual Studio Code: removed six superseded 1.125 / 1.128 / 1.130 / 1.137 RPM/package archives (about 1.54 GiB); retained installed 1.149.0-1 and the current 1.149.0 package archive.
+
+The runner helper logged approximately 19.1 GiB of AUR cleanup in the first partial pass and a further 1.54 GiB in the successful final pass; the filesystem reports the cumulative increase as about 20.9 GiB. The earlier failed attempts #8, #9, #11 and #12 stopped before some cleanup stages or stopped after partial, explicitly logged removals; the successful #14 run revalidated the allowlists and confirmed the final disk state.
+
+Preserved throughout: Android SDK/NDK (9.2 GiB), Gradle caches (2.2 GiB), Temurin JDK 17/21, Hugging Face model cache (3.1 GiB), Google cache (3.0 GiB), JetBrains cache (1.7 GiB), ccache, openQ4 provenance/source cache (4.5 GiB), Quake 4 Meson/Ninja build cache (5.7 GiB), all other per-engine build caches, diagnostics and verified native Core payloads. Pip cache and the three package-only scratch candidates were already absent. No `git clean`, package uninstall, engine compiler, Gradle task or Release publisher was invoked.
+
+The engine matrix remained `engine=package`; the associated ARM64 workflow selected the package-only handoff. Its native `build-engine`, Release publish and APK assembly jobs were skipped. Quake 4 and all other engines therefore were not rebuilt or altered by this cleanup.
