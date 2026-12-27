@@ -1990,3 +1990,10 @@ Quake 4-only workflow [#355](https://github.com/Lacee5210/OAgin/actions/runs/521
 The Core Release tag `oagin-engine-quake4-52116028234` exists and its checksum sidecar has uploaded, but the large `.tar.gz` asset is not yet visible in the Release API. Keep the prior APK/Core pairing intact until the archive itself is downloadable. No combined APK was built by #355; the package workflow was skipped.
 
 The build matrix is reset to `engine=package` revision 153 with package execution intentionally suppressed on this documentation commit. This prevents a future push from accidentally compiling any native engine. The next real packaging request must be package-only, advance OAgin to 0.5.113 / versionCode 121, select Quake 4 run 52116028234 in the artifact manifest, and reuse every other existing verified Core. On-device touch activation/audio/gameplay remain unverified.
+
+
+## 2026-12-27 — OAgin 0.5.113 package run #1254: correct three stale clean-source test expectations
+
+Package workflow [#1254](https://github.com/Lacee5210/OAgin/actions/runs/52118291327) validated all thirteen isolated Engine Core run IDs, then stopped at the clean-source regression gate before restoring native artifacts or running Gradle. The 628-test suite reported 625 passed, 2 skipped and 3 failures. All three failures were stale test expectations introduced by the package-only version/Core synchronization: `test_package_restores_q4_and_bfg_releases_without_running_native_builders` still expected Quake 4 run #341 (`52003219231`) instead of #355 (`52116028234`); the current terminal-theme test still expected versionCode 120; and the public-storage release-version test still expected versionCode 120. The production version, artifact manifest, native Core, SDK and runner caches were not at fault.
+
+The tests now expect Quake 4 run 52116028234 and OAgin versionCode 121. The matrix remains `engine=package` (revision 155); the retry must rerun the full clean-source suite and package the APK only. No native engine builder, source compiler or other Core is selected.
