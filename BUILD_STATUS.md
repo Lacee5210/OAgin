@@ -1,3 +1,19 @@
+## 2026-12-28 — Quake 4 Balanced graphics preset caused OpenGL display-recovery failure
+
+The user reports that increasing Quake 4's graphics quality to **Balanced** caused the game to exit back to the OAgin Library. On the next launch, the game displayed:
+
+`Settings display recovery failed: Unable to initialize OpenGL. Recovery data was retained.`
+
+The terminal identifies the retained journal as `user-data/baseoq4/ui-settings-recovery.dat` under the persistent `runtime-staging/quake4_quake4/<profileId>/` session. The failure is in the renderer/display-settings recovery path. The screenshot does not expose the EGL/GL driver error, selected MSAA/texture options, or the exact cvar that failed, so it is not sufficient to attribute the failure to a specific graphics option or to the GPU driver.
+
+OAgin 0.5.116 already contains `Quake4SettingsRecovery`. At the beginning of the next native Quake 4 startup, it reads the previous `baseoq4/logs/openq4.log`; when an explicit display/startup recovery fatal is newer than the latest renderer-start marker, it atomically moves only `baseoq4/ui-settings-recovery.dat` to a timestamped `baseoq4/logs/ui-settings-recovery.failed-<timestamp>.dat` backup. The file bytes are preserved for diagnosis. Saved settings, saves, retail PK4 data and Engine Core files are not deleted or rewritten.
+
+The next device check is to Quit this error screen and launch Quake 4 once more. Expected evidence is `QUAKE4_SETTINGS_RECOVERY_ARCHIVED` followed by successful OpenGL/GLES renderer initialization and menu entry using the last saved settings. If the same failure repeats, collect the fresh exported `oagin.log`; check both `QUAKE4_SETTINGS_RECOVERY_ARCHIVED` and the captured `openq4.log` around `R_InitOpenGL`. Do not manually delete the journal before the log has been captured.
+
+This is an APK/graphics-settings recovery incident, not evidence that the Quake 4 Core #364 binary is corrupt. No native engine source or Core artifact was changed and no engine rebuild is selected. Retest the Balanced preset only after baseline startup is stable; if it reproduces the failure, compare the pre/post settings and renderer log before changing native code.
+
+---
+
 ## 2026-12-28 — Quake 4 device confirmation: current build works and cursor is visible
 
 The user reports that the current Quake 4 version is working on the device and that the in-game cursor is visible. This is a user-confirmed device result, not an inference from CI: Quake 4 has reached a running/rendered state and the cursor is now visibly rendered. This supersedes the earlier pending status for basic launch/cursor visibility.

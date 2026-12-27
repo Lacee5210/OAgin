@@ -40,3 +40,14 @@ The report does not include a separate trace proving each individual touchscreen
 ## Decision
 
 Keep Quake 4 Core #364 and OAgin 0.5.116 as the current verified pairing. No additional Quake 4 native rebuild is justified by this report.
+
+
+## Balanced graphics preset regression report — 2026-12-28
+
+The user reports that raising Quake 4 graphics quality to **Balanced** caused the game to exit to the OAgin Library. On the next launch, the screen showed `Settings display recovery failed: Unable to initialize OpenGL. Recovery data was retained.` and named `user-data/baseoq4/ui-settings-recovery.dat` in the persistent profile staging path.
+
+This confirms a display-settings/OpenGL recovery failure after the graphics change. The screenshot alone does not identify which renderer option or GL/EGL operation failed. OAgin 0.5.116 already runs `Quake4SettingsRecovery` before native startup; on the next launch after this failure it should detect the explicit fatal in the previous `baseoq4/logs/openq4.log` and atomically quarantine only the failed recovery journal to `baseoq4/logs/ui-settings-recovery.failed-<timestamp>.dat`. Its bytes remain available. No game saves, normal settings, retail archives or Core data are deleted.
+
+Device recovery step: Quit the error screen and launch Quake 4 once more. Confirm `QUAKE4_SETTINGS_RECOVERY_ARCHIVED`, renderer startup and menu entry. If the fatal repeats, export a fresh `oagin.log` so the recovery event and native `R_InitOpenGL` diagnostics can be checked. Keep the Balanced preset unselected until the baseline configuration starts reliably.
+
+The existing report that Quake 4 launches and displays its cursor remains valid for the previous working configuration. The Balanced-preset failure is a separate regression report and does not invalidate the verified OAgin 0.5.116 / Core #364 provenance pairing. No native rebuild has been performed or requested by this report.
