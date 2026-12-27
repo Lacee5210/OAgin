@@ -45,6 +45,7 @@ cmake -S "$SOURCE" -B "$HOST_BUILD" \
   -DOAGIN_SHADOWS_BUILD_TESTS=ON \
   -DCMAKE_BUILD_TYPE=Release
 cmake --build "$HOST_BUILD" --target oagin_shadows_data_reader_tests --parallel "$JOBS"
+cmake --build "$HOST_BUILD" --target oagin_shadows_data_probe --parallel "$JOBS"
 ctest --test-dir "$HOST_BUILD" --output-on-failure
 
 # Cross-compile the same parser as a position-independent Android ARM64 static archive.
