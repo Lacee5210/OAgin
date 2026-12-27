@@ -1258,3 +1258,20 @@ The latest CORES screenshot shows Quake 4 installed build 52170104855, which is 
 The OAgin 0.5.115 APK manifest still referenced Core #355 / run 52116028234. Pairing that APK with the installed #364 Core explains the `libquake4.so` SHA-256 readiness failure. OAgin 0.5.116 / versionCode 124 updates only the package artifact manifest to #364 and sets the isolated-build selector to `engine=package`. All other Core run IDs remain unchanged. The package workflow must restore the immutable Core Releases and assemble the new APK; it must not start any native engine compiler.
 
 Keep the per-library SHA-256 verification enabled. After installing 0.5.116 with Core #364 active, verify Runtime Info first; only then resume physical menu, touch, single-player and audio acceptance.
+
+
+## 2026-12-28 — Quake 4 device confirmation: current build works and cursor is visible
+
+The user reports that the current Quake 4 version is working on the device and that the in-game cursor is visible. This is a user-confirmed device result, not an inference from CI: Quake 4 has reached a running/rendered state and the cursor is now visibly rendered. This supersedes the earlier pending status for basic launch/cursor visibility.
+
+The current repository release pairing is OAgin **0.5.116** / versionCode **124** with Quake 4 Engine Core **#364** / run **52170104855**. Package workflow [#1264](https://github.com/Lacee5210/OAgin/actions/runs/52182609285) completed successfully and published [OAgin v0.5.116](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.116). It passed all **630 regression tests** (2 skipped), Quake 4 Android host unit tests, restoration and verification of the thirteen immutable Core Releases, Quake 4's exact seven-library ARM64 inventory, native provenance SHA-256 checks and 16 KB alignment verification. No native engine was rebuilt during package-only workflow #1264.
+
+APK: `OAgin-v0.5.116-Android-ARM64-debug.apk` (212,286,845 bytes)  
+APK SHA-256: `a58ade0858f3577cccd5ece99314685ca70fef2452672db851bd3400f13d5164`
+
+The user report confirms the game is working and the cursor is visible. It does not provide a separate event trace for every touchscreen tap, menu hit-test or button action, nor a separate audio test result. Those finer-grained checks must not be inferred solely from cursor visibility; retain them as distinct diagnostics only where they are still relevant.
+
+---
+
+
+The earlier v9 focus-policy work is now followed by a user-confirmed running build with a visible cursor. Keep the existing Android/desktop focus-policy split and native touch route intact; do not make speculative coordinate or hit-test changes without a new device trace showing a concrete remaining defect.

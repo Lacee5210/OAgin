@@ -1,3 +1,17 @@
+## 2026-12-28 — Quake 4 device confirmation: current build works and cursor is visible
+
+The user reports that the current Quake 4 version is working on the device and that the in-game cursor is visible. This is a user-confirmed device result, not an inference from CI: Quake 4 has reached a running/rendered state and the cursor is now visibly rendered. This supersedes the earlier pending status for basic launch/cursor visibility.
+
+The current repository release pairing is OAgin **0.5.116** / versionCode **124** with Quake 4 Engine Core **#364** / run **52170104855**. Package workflow [#1264](https://github.com/Lacee5210/OAgin/actions/runs/52182609285) completed successfully and published [OAgin v0.5.116](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.116). It passed all **630 regression tests** (2 skipped), Quake 4 Android host unit tests, restoration and verification of the thirteen immutable Core Releases, Quake 4's exact seven-library ARM64 inventory, native provenance SHA-256 checks and 16 KB alignment verification. No native engine was rebuilt during package-only workflow #1264.
+
+APK: `OAgin-v0.5.116-Android-ARM64-debug.apk` (212,286,845 bytes)  
+APK SHA-256: `a58ade0858f3577cccd5ece99314685ca70fef2452672db851bd3400f13d5164`
+
+The user report confirms the game is working and the cursor is visible. It does not provide a separate event trace for every touchscreen tap, menu hit-test or button action, nor a separate audio test result. Those finer-grained checks must not be inferred solely from cursor visibility; retain them as distinct diagnostics only where they are still relevant.
+
+---
+
+
 ## 2026-12-27 — OAgin 0.5.116 package workflow #1263: three stale regression assertions corrected
 
 Package-only workflow [#1263](https://github.com/Lacee5210/OAgin/actions/runs/52181118103) successfully validated the 13 immutable Core run IDs, checked out the exact source commit and completed Python/shell syntax checks. The 630-test clean-source suite then reported 627 passed, 2 skipped and 3 failures. No SDK/NDK installation, Core restoration, Gradle build, APK assembly or native engine compilation started.

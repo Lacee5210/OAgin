@@ -39,9 +39,11 @@ The package-only workflow must restore and verify the thirteen immutable Core Re
 
 ## Acceptance
 
-CI acceptance is pending until the package-only workflow succeeds and publishes OAgin 0.5.116 with its SHA-256 sidecar.
+CI acceptance: **passed**. Package-only workflow [#1264](https://github.com/Lacee5210/OAgin/actions/runs/52182609285) published [OAgin v0.5.116](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.116) with versionCode 124. All 630 regression tests passed (2 skipped); the thirteen immutable Core releases were restored, the Quake 4 seven-library native hashes matched provenance, and APK/native 16 KB alignment checks passed.
 
-Device acceptance is pending until OAgin 0.5.116 is installed with Quake 4 Core #364 active and Runtime Info no longer shows a library SHA-256 mismatch. A successful package workflow alone does not establish physical-device gameplay. After the hash blocker clears, separately verify title-menu taps, single-player map loading and audible audio.
+Device acceptance: **user-confirmed working state and visible cursor**. On 2026-12-28 the user reported that the current Quake 4 version works and the in-game cursor is visible. The current repository release pair is OAgin 0.5.116 / Quake 4 Core #364 (run 52170104855). This supersedes the earlier pending status for basic launch and cursor visibility.
+
+The report does not include an individual touchscreen-event trace or a separate audio test result. Cursor visibility must not be treated as proof that every menu hit-test or touch-to-click action was validated; retain those as separate checks only if a remaining device problem is observed.
 
 
 ## Package workflow #1263 regression result and correction
