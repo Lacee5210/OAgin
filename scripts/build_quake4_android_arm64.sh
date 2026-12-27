@@ -147,7 +147,7 @@ if [[ ! "$AVAILABLE_BYTES" =~ ^[0-9]+$ || "$AVAILABLE_BYTES" -lt 3221225472 ]]; 
     HOME_REAL="$(realpath "$HOME")"
     HOME_CACHE_REAL="$(realpath "$HOME_CACHE")"
     [[ "$HOME_CACHE_REAL" == "$HOME_REAL/.cache" ]] || fail "Refusing to clean a redirected home cache: $HOME_CACHE"
-    for cache_name in yarn puppeteer electron electron-builder node-gyp pip go-build; do
+    for cache_name in yarn puppeteer electron electron-builder node-gyp pip go-build appstream thumbnails; do
       disposable_cache="$HOME_CACHE_REAL/$cache_name"
       [[ -e "$disposable_cache" ]] || continue
       if [[ -L "$disposable_cache" || ! -d "$disposable_cache" ]]; then
