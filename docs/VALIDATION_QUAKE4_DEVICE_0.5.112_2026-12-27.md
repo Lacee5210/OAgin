@@ -24,3 +24,7 @@ The prior 0.5.111 log confirms the native touch path reaches the title RUI handl
 - [ ] Export `openal-soft.log` and `openq4.log`; check OpenSL/OpenAL initialization and audible playback.
 - [ ] Tap a visible title-menu button and verify the UI changes; include a screenshot and the matching logs.
 - [ ] Start single-player gameplay and verify renderer, input and sound separately.
+
+## CI retry update — 2026-12-27
+
+Package attempt #1238 stopped before artifact restore/APK assembly because one clean-source regression still expected `0.5.111` in the package request marker after the app had advanced to 0.5.112. The other 622 tests passed. The assertion now expects `0.5.112`; the retry is package-only, revision 141, and reuses the same Quake 4 Core #341 and all other independently verified Core artifacts.

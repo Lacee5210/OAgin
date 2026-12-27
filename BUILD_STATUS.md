@@ -1,3 +1,9 @@
+## 2026-12-27 — OAgin 0.5.112 package retry: stale regression expectation corrected
+
+Package workflow [#1238](https://github.com/Lacee5210/OAgin/actions/runs/52028039175) successfully validated all thirteen isolated Core run IDs, then stopped at the clean-source regression gate before SDK installation, artifact restore or APK assembly. The suite ran 623 tests: 622 passed and one failed. The sole failure was `test_quake4_apk_and_installed_core_native_hashes_are_synchronized_package_only`, which still asserted that `package_request` contains the previous app version `0.5.111`; the current request correctly targets `0.5.112`. This was a stale test expectation, not a Core hash, Android compilation or engine build failure.
+
+The test now checks for `0.5.112`. The artifact manifest revision advances to 50 and records a package-only regression retry; the build selector advances to revision 141 and remains `engine=package`. Quake 4 Core #341 (run 52003219231), and the other twelve verified Core artifacts, remain unchanged. The next package workflow must pass all 623 regression tests before restoring Core artifacts and building OAgin 0.5.112 / versionCode 120. No native engine build is selected.
+
 ## 2026-12-27 — OAgin 0.5.112: media volume key routing and Quake 4 device findings
 
 The 0.5.111 device log confirms Quake 4 Core #341 (run 52003219231) loads and verifies, and the touch path reaches `guis/menu/title.rui`. It does not show a menu item activation: 15 home-result records report `blocked=0 command=0`. The seven recorded down points map to cursor X=-57.8..190.4 in the 640-wide menu coordinate space, all in the left portion; this is insufficient to conclude that an actual visible button was hit. The native coordinate transform is intentionally unchanged pending a screenshot/controlled tap on the visible button.

@@ -71,7 +71,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             "openjk", "outlast", "rtcw", "doom3bfg", "nfsmw-xbox", "nfsmw-pc",
         ))
         self.assertEqual(artifact_runs["quake4"], 52003219231)
-        self.assertIn("0.5.111", artifact_runs["package_request"])
+        self.assertIn("0.5.112", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
