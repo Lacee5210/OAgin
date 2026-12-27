@@ -1249,3 +1249,12 @@ Isolated Quake 4 workflow [#352](https://github.com/Lacee5210/OAgin/actions/runs
 Runner cleanup [#14](https://github.com/Lacee5210/OAgin/actions/runs/52113826602) subsequently completed successfully and measured approximately 24 GiB free. It preserved the pristine openQ4 v0.15.0 provenance clone, the 5.7 GiB commit-keyed Quake 4 incremental build cache, all SDK/NDK packages, Gradle data, and every other Engine Core/cache. The #352 blocker is therefore addressed by reclaimed host space, not by weakening the builder's safety check.
 
 The current checked-in Quake 4 touch patcher is v7 (retained-menu input target resolver) and the regression suite verifies that SDL's cursor setter and menu click dispatch resolve the same retained home/multiplayer GUI. Keep the existing Android touch predicate, screen-coordinate normalization, event queue, retained-menu dispatch and source-provenance checks intact. The next attempt is revision 152 with `engine=quake4` only; no other Core or APK packaging job is requested. Native build success, Core Release verification and physical-device title-menu activation remain separate acceptance gates.
+
+
+## 2026-12-27 — Core #364 published; package-only APK hash synchronization
+
+The latest CORES screenshot shows Quake 4 installed build 52170104855, which is isolated native workflow #364. That run completed successfully and published the seven-library ARM64 Core with the Android SDL focus policy v9 patch. The release archive SHA-256 is `81ef302e6142125e2c5e732e2d4b58f9b62cb3882382eacfdf5eb263e08475be`; the build verified ELF64/AArch64, SONAME/dependency closure, SDL_main and 16 KB segment alignment.
+
+The OAgin 0.5.115 APK manifest still referenced Core #355 / run 52116028234. Pairing that APK with the installed #364 Core explains the `libquake4.so` SHA-256 readiness failure. OAgin 0.5.116 / versionCode 124 updates only the package artifact manifest to #364 and sets the isolated-build selector to `engine=package`. All other Core run IDs remain unchanged. The package workflow must restore the immutable Core Releases and assemble the new APK; it must not start any native engine compiler.
+
+Keep the per-library SHA-256 verification enabled. After installing 0.5.116 with Core #364 active, verify Runtime Info first; only then resume physical menu, touch, single-player and audio acceptance.

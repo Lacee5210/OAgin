@@ -1,3 +1,15 @@
+## 2026-12-27 — Quake 4 Core #364 / OAgin 0.5.116 APK hash synchronization
+
+The supplied CORES screenshot identifies Quake 4 Core build **52170104855** (#364) as installed. Isolated workflow #364 completed successfully: the Quake 4-only native build passed the v9 Android Activity-focus policy patch, exact seven-library ARM64 inventory, ELF64/AArch64 identity, SONAME/dependency closure, SDL_main and 16 KB PT_LOAD alignment checks, and published Release [oagin-engine-quake4-52170104855](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52170104855). No other Engine Core was rebuilt.
+
+The published OAgin 0.5.115 APK was assembled earlier by package workflow #1259 using Quake 4 Core #355 (run 52116028234). The screenshot reports the 0.5.115-debug app together with the newer #364 Core. This is the exact APK/Core provenance split that produces `Quake 4 library SHA-256 mismatch: libquake4.so`: `Quake4RuntimeStatus` reads each expected digest from the active Core's `nativeLibrarySha256` map and compares it with the corresponding extracted APK library. The fail-closed hash guard is correct and must remain enabled.
+
+The package inputs now select Quake 4 run 52170104855, retain every other twelve verified Engine Core run ID, advance the APK to 0.5.116 / versionCode 124, and set `engine=package`. This schedules only a package restore/verification and combined APK assembly. The isolated Quake 4 Core and all other engines must not be rebuilt during that workflow.
+
+The package CI must verify the Core #364 Release archive and sidecar, all seven Quake 4 native hashes, the complete 14-runtime ARM64 matrix, APK provenance and 16 KB alignment before publishing. Device acceptance remains pending until OAgin 0.5.116 is installed with Core #364 active and Runtime Info no longer reports a native-library SHA-256 mismatch. Menu/touch activation, single-player map loading and audible audio remain separate device acceptance checks.
+
+---
+
 ## 2026-12-27 — Quake 4 v9 regression assertion refinement after run #363
 
 Run [#363](https://github.com/Lacee5210/OAgin/actions/runs/52169716395) completed the revised 630-test source gate with 629 passing and 2 skipped; the remaining single failure was the Android focus-policy source assertion matching `SDL_WINDOW_HIDDEN` in an explanatory C++ comment. The actual generated Android branch contains no SDL window-flag check, and the standalone C++ policy test compiled and ran for both Android and desktop. The test now strips C++ line comments before asserting that the Android executable branch excludes the hidden-window flag. No production C++ behavior changed. Native compilation remained correctly skipped behind the source gate.
