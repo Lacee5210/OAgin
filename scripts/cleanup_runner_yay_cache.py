@@ -95,7 +95,7 @@ def package_repo(
     top = run(["git", "-C", str(root), "rev-parse", "--show-toplevel"])
     remote = run(["git", "-C", str(root), "remote", "get-url", "origin"])
     tracked = run(["git", "-C", str(root), "status", "--porcelain=v1", "--untracked-files=no"])
-    others = run(["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"])
+    others = run(["git", "-C", str(root), "-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard"])
     if top.returncode or Path(top.stdout.strip()).resolve() != root:
         raise RuntimeError(f"AUR cache is not its own Git root: {root}")
     if remote.returncode or "aur.archlinux.org" not in remote.stdout.lower() or package not in remote.stdout.lower():

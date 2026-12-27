@@ -98,3 +98,7 @@ Runner cleanup #11 stopped before deletion because AUR `src/` trees are normal u
 ## 2026-12-27 — targeted runner cleanup retry
 
 Run #11 stopped before deletion because normal AUR `src/` download/extraction files were mistakenly treated as unexpected untracked files. No data was removed. The helper now accepts only untracked paths rooted under `src/`, the fixed old-package artifact allowlist, or source basenames referenced by the clean current PKGBUILD/.SRCINFO; modified tracked recipes and unknown untracked files still block cleanup. The Linux maintenance workflow is now triggered by changes to the helper and its unit test as well as by changes to the workflow file itself. Its regression invocation uses unittest discovery to avoid relying on tests being an importable Python package. Revision 151 retains `engine=package`, so no native engine build is selected.
+
+## 2026-12-27 — AUR source-path encoding correction
+
+Runner cleanup #12 passed all five helper unit tests but conservatively refused the AUR cleanup because Git quoted non-ASCII paths in the OrcaSlicer source tree (for example file names containing Hungarian/German accented characters), making valid `src/` paths appear to start with a quote. No files were deleted. The untracked-path inventory now invokes `git ls-files` with `core.quotePath=false`, so it receives real UTF-8 paths before applying the allowlist. Unknown paths remain blocked; this does not widen the deletion allowlist.
