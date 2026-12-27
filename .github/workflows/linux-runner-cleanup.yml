@@ -77,6 +77,29 @@ jobs:
             fi
           done
 
+          echo "Detailed read-only inventory: yay/AUR build cache"
+          if [[ -d "$HOME/.cache/yay" && ! -L "$HOME/.cache/yay" ]]; then
+            du -x -h -d2 -- "$HOME/.cache/yay" 2>/dev/null | sort -h | tail -n 60 || true
+            echo "Top-level yay cache entries:"
+            find "$HOME/.cache/yay" -mindepth 1 -maxdepth 1 -type d -printf '%TY-%Tm-%Td %TH:%TM %f\\n' | sort
+          else
+            echo "No regular HOME/.cache/yay directory was found."
+          fi
+
+          echo "Detailed read-only inventory: Actions temporary/action/tool directories"
+          for path in "$RUNNER_TEMP" "$RUNNER_WORKSPACE/_actions" "$RUNNER_WORKSPACE/_tool"; do
+            if [[ -d "$path" && ! -L "$path" ]]; then
+              echo "Directory sizes, at most two levels: $path"
+              du -x -h -d2 -- "$path" 2>/dev/null | sort -h | tail -n 40 || true
+              if [[ "$path" == "$RUNNER_TEMP" ]]; then
+                echo "Temporary entry timestamps:"
+                find "$path" -mindepth 1 -maxdepth 1 -printf '%TY-%Tm-%Td %TH:%TM %f\\n' | sort | tail -n 80
+              fi
+            else
+              echo "absent: $path"
+            fi
+          done
+
       - name: Purge only regenerable Python pip download and wheel cache
         shell: bash
         run: |

@@ -70,3 +70,7 @@ Run #5 initially stopped before cache inspection because the runner's system Pyt
 ### 2026-12-25 runner cleanup #6 — measured result
 
 The maintenance run [#6](https://github.com/Lacee5210/OAgin/actions/runs/51810128981) cleared 1,117 entries (8,244.7 MB) from the exact `~/.cache/pip` directory, taking it from 7.7 GiB to 32 KiB. Available free space increased from 0.88 GiB to 8.57 GiB. The SDK/NDK, Gradle cache, OAgin openQ4 source cache, native engine caches, ccache and all other user caches were preserved. The three package-only scratch paths were absent and nothing was removed from them.
+
+## 2026-12-27 — runner cleanup detailed inventory run
+
+The existing safe maintenance workflow is triggered from this change. Its read-only inventory now expands the 32 GB HOME/.cache/yay directory to two levels and lists its top-level entries, and reports detailed sizes/timestamps under RUNNER_TEMP plus two-level size breakdowns of the Actions _actions and _tool directories. No new deletion candidates have been authorized from these areas yet. The workflow retains its existing allowlist-only pip cache purge and validated package-scratch cleanup; no `git clean`, SDK/NDK pruning, Gradle cache pruning, model-cache deletion or native engine build-cache deletion is added. `.oagin-build-engine-matrix` selects `package` solely to prevent the Android engine matrix from starting a compiler while this maintenance run executes; the package workflow is skipped by `[skip-package-run]`.
