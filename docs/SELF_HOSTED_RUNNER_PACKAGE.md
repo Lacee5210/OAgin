@@ -82,3 +82,7 @@ Maintenance run [#7](https://github.com/Lacee5210/OAgin/actions/runs/52112772998
 ## 2026-12-27 — runner cleanup #8 inventory pipeline correction
 
 Runner cleanup [#8](https://github.com/Lacee5210/OAgin/actions/runs/52112905613) completed its source sync, then the expanded AUR inventory exited early because `head` closed a pipe under `set -o pipefail`. No cleanup/purge stages ran and no files were deleted. The listing now uses `sed -n` so `find` and `sort` consume the complete input without SIGPIPE. The next run will also read the actual `_work/_actions` and `_work/_tool` sibling directories, then report installed-package versions before any AUR build-cache pruning.
+
+## 2026-12-27 — runner cleanup #9 inventory guard correction
+
+Runner cleanup [#9](https://github.com/Lacee5210/OAgin/actions/runs/52113004318) also stopped in the read-only inventory stage; no purge or deletion step ran. The previous listing walked every regular file and still failed on a source-tree traversal error under `pipefail`. The updated inventory lists only files over 100 MiB, tolerates read-only `find` errors, prints PKGBUILD/.SRCINFO package identity, and queries the installed pacman package version. This is diagnostic only and keeps all AUR source/build directories untouched until package/version/source-reference checks establish a safe stale-file candidate.
