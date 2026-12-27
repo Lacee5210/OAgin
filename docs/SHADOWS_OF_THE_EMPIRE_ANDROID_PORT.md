@@ -37,6 +37,6 @@ An isolated runner script builds host tests and an Android `arm64-v8a` static ar
 - Portable PE32/DATA metadata reader: implemented; local synthetic host tests pass.
 - Android ARM64 static-library build: isolated runner workflow passed (NDK 28.2.13676358 / API 29, ELF64/AArch64 verified).
 - Host-only real-DATA probe: passed all 32 private modules on reverse runner workflow #7 (512-MiB per-file cap; read-only validation).
-- Bounded pointer-candidate census: implemented with synthetic tests; private-runner counts are next to be correlated with Ghidra's pointer-reference census.
+- Bounded pointer-candidate census: OAgin workflow #7 passed; private workflow #9 scanned all 32 modules without truncation (307,841 aggregate candidates). Five low-density modules match the five Ghidra reports with one unresolved loader pointer; cause diagnostics remain the next step.
 - DATA semantic decoder, game runtime, renderer/audio/input/save and Core Host plugin: not yet implemented.
 - Installable OAgin Core / APK: not yet produced.
