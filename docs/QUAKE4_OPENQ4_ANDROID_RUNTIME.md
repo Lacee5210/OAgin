@@ -1183,3 +1183,12 @@ The native Quake 4 ARM64 build completed its compile and install stages in runs 
 ## 2026-12-27 — Quake 4 revision 149 safe runner-cache space recovery
 
 Run #351 stopped before native compilation because the self-hosted runner had only 3052 MiB free after the existing cleanup, 20 MiB below the strict 3 GiB build precondition. The disk report showed 55 MiB in ~/.cache/thumbnails and 27 MiB in ~/.cache/appstream. Both are regenerable presentation/metadata caches, not source, models, packages, SDKs or engine outputs. The Quake 4 builder now includes only these two exact directories in its existing symlink-checked, canonical-HOME/.cache allowlist. It continues to preserve Google, JetBrains, Hugging Face, yay/AUR, ccache and all engine-specific build/dependency caches. The 3 GiB safety gate is unchanged. Integration tests assert both additions. Revision 149 remains Quake 4-only.
+
+
+## 2026-12-27 — Quake 4 Core #352: rebuild blocked before compilation by runner disk floor
+
+Isolated Quake 4 workflow [#352](https://github.com/Lacee5210/OAgin/actions/runs/52108328416) passed checkout/LFS verification, source regression tests, host dependency setup, and NDK 30.0.16248370 setup. `scripts/build_quake4_android_arm64.sh` then stopped at its intentional preflight: the filesystem had 2,971 MiB available, below its 3,072 MiB (3 GiB) minimum. No source worktree patching, Meson/Ninja compile, native object generation or Core publication occurred. The runner's 3 GiB guard remains unchanged.
+
+Runner cleanup [#14](https://github.com/Lacee5210/OAgin/actions/runs/52113826602) subsequently completed successfully and measured approximately 24 GiB free. It preserved the pristine openQ4 v0.15.0 provenance clone, the 5.7 GiB commit-keyed Quake 4 incremental build cache, all SDK/NDK packages, Gradle data, and every other Engine Core/cache. The #352 blocker is therefore addressed by reclaimed host space, not by weakening the builder's safety check.
+
+The current checked-in Quake 4 touch patcher is v7 (retained-menu input target resolver) and the regression suite verifies that SDL's cursor setter and menu click dispatch resolve the same retained home/multiplayer GUI. Keep the existing Android touch predicate, screen-coordinate normalization, event queue, retained-menu dispatch and source-provenance checks intact. The next attempt is revision 152 with `engine=quake4` only; no other Core or APK packaging job is requested. Native build success, Core Release verification and physical-device title-menu activation remain separate acceptance gates.
