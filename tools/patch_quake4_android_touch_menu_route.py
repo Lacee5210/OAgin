@@ -304,25 +304,37 @@ def upgrade_v2_backend_source(source: str) -> str:
 
 
 def transform_session_header(source: str) -> str:
-    """Validate the pinned upstream menu-input resolver declaration without rewriting its ABI."""
+    """Validate the real session resolver declaration and attest this header without changing its ABI."""
     declarations = re.findall(
         r"\bidUserInterface\s*\*\s*Session_MenuInputGUI\s*\(\s*void\s*\)\s*;",
         source,
     )
     if len(declarations) != 1 or "GetMenuInputGUI" in source:
         raise ValueError("Pinned Session.h must declare Session_MenuInputGUI(void) exactly once.")
-    return source
+    marker = "// OAGIN_ANDROID_TOUCH_SESSION_HEADER_V1"
+    if marker in source:
+        if source.count(marker) != 1:
+            raise ValueError("Session.h Android input attestation marker is duplicated.")
+        return source
+    # Comment-only attestation keeps the pinned upstream declaration and ABI intact.
+    return source.rstrip() + "\n\n" + marker + "\n"
 
 
 def transform_session_local_header(source: str) -> str:
-    """Validate the existing idSessionLocal resolver method and keep the upstream vtable unchanged."""
+    """Validate the real local menu resolver and attest this header without changing its ABI."""
     declarations = re.findall(
         r"\bidUserInterface\s*\*\s*MenuInputGUI\s*\(\s*\)\s*const\s*;",
         source,
     )
     if len(declarations) != 1 or "GetMenuInputGUI" in source:
         raise ValueError("Pinned Session_local.h must declare MenuInputGUI() const exactly once.")
-    return source
+    marker = "// OAGIN_ANDROID_TOUCH_SESSION_LOCAL_HEADER_V1"
+    if marker in source:
+        if source.count(marker) != 1:
+            raise ValueError("Session_local.h Android input attestation marker is duplicated.")
+        return source
+    # Comment-only attestation keeps the pinned class layout and vtable intact.
+    return source.rstrip() + "\n\n" + marker + "\n"
 
 
 def transform_menu_pointer_target(source: str) -> str:

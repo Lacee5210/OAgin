@@ -384,8 +384,14 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("if ( guiRetainedHome != NULL && guiActive != NULL && guiActive == guiMainMenu )", menu_patched)
             self.assertIn("if ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL )", menu_patched)
             self.assertIn("return sessLocal.MenuInputGUI();", menu_patched)
-            self.assertEqual(session_header_fixture, session_header.read_text(encoding="utf-8"))
-            self.assertEqual(session_local_header_fixture, session_local_header.read_text(encoding="utf-8"))
+            session_header_patched = session_header.read_text(encoding="utf-8")
+            session_local_header_patched = session_local_header.read_text(encoding="utf-8")
+            self.assertTrue(session_header_patched.startswith(session_header_fixture.rstrip()))
+            self.assertTrue(session_local_header_patched.startswith(session_local_header_fixture.rstrip()))
+            self.assertEqual(1, session_header_patched.count("OAGIN_ANDROID_TOUCH_SESSION_HEADER_V1"))
+            self.assertEqual(1, session_local_header_patched.count("OAGIN_ANDROID_TOUCH_SESSION_LOCAL_HEADER_V1"))
+            self.assertNotIn("GetMenuInputGUI", session_header_patched + session_local_header_patched)
+            self.assertNotIn("virtual idUserInterface *", session_header_patched + session_local_header_patched)
 
 
     def test_quake4_event_loop_patcher_migrates_persistent_v1_cache_and_is_idempotent(self):
@@ -653,8 +659,14 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertEqual(result, backend.read_text(encoding="utf-8"))
             self.assertIn("Session_MenuInputGUI()", result)
             self.assertNotIn("session->GetActiveGUI()", result)
-            self.assertEqual(session_header_fixture, session_header.read_text(encoding="utf-8"))
-            self.assertEqual(session_local_header_fixture, session_local_header.read_text(encoding="utf-8"))
+            session_header_patched = session_header.read_text(encoding="utf-8")
+            session_local_header_patched = session_local_header.read_text(encoding="utf-8")
+            self.assertTrue(session_header_patched.startswith(session_header_fixture.rstrip()))
+            self.assertTrue(session_local_header_patched.startswith(session_local_header_fixture.rstrip()))
+            self.assertEqual(1, session_header_patched.count("OAGIN_ANDROID_TOUCH_SESSION_HEADER_V1"))
+            self.assertEqual(1, session_local_header_patched.count("OAGIN_ANDROID_TOUCH_SESSION_LOCAL_HEADER_V1"))
+            self.assertNotIn("GetMenuInputGUI", session_header_patched + session_local_header_patched)
+            self.assertNotIn("virtual idUserInterface *", session_header_patched + session_local_header_patched)
 
     def test_quake4_openal_android_patch_requires_the_actual_open_sl_backend(self):
         import subprocess
