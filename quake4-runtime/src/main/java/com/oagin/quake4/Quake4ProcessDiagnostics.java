@@ -7,6 +7,7 @@ import android.os.Environment;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,10 @@ public final class Quake4ProcessDiagnostics {
     // Match OAginLogger's 5 MiB limit so the isolated process never rotates the shared log early.
     private static final long MAX_LOG_BYTES = 5L * 1024L * 1024L;
     private static volatile Context appContext;
+    private static volatile File engineLogDirectory;
+    private static volatile long processStartedAtMillis;
+    private static final long MAX_LIVE_ENGINE_LOG_BYTES = 192L * 1024L;
+    private static final int MAX_LIVE_ENGINE_LOG_LINES = 180;
     private static boolean crashHandlerInstalled;
 
     private Quake4ProcessDiagnostics() { }
@@ -34,6 +39,7 @@ public final class Quake4ProcessDiagnostics {
     static void initialize(Context context) {
         synchronized (LOCK) {
             appContext = context == null ? null : context.getApplicationContext();
+            processStartedAtMillis = System.currentTimeMillis();
             if (!crashHandlerInstalled) {
                 final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
                 Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> {
@@ -58,6 +64,98 @@ public final class Quake4ProcessDiagnostics {
 
     static void error(String event, String details, Throwable failure) {
         append("ERROR", event, details, failure);
+    }
+
+    /** Register only the validated app-private Quake 4 profile logs directory. */
+    static void setEngineLogDirectory(File directory) {
+        Context context = appContext;
+        if (context == null || directory == null) {
+            warn("QUAKE4_ENGINE_LOG_DIRECTORY_UNAVAILABLE", "contextOrDirectoryMissing=true");
+            return;
+        }
+        try {
+            if (Files.isSymbolicLink(directory.toPath())) {
+                throw new IOException("Refusing symbolic-link Quake 4 engine log directory.");
+            }
+            File candidate = directory.getCanonicalFile();
+            File allowedRoot = new File(context.getFilesDir(),
+                    "oagin/runtime-staging/quake4_quake4").getCanonicalFile();
+            String prefix = allowedRoot.getPath() + File.separator;
+            File userData = candidate.getParentFile();
+            if (!candidate.getName().equals("logs") || userData == null
+                    || !"user-data".equals(userData.getName())
+                    || !candidate.getPath().startsWith(prefix)
+                    || !candidate.isDirectory() || !candidate.canRead()) {
+                throw new IOException("Quake 4 engine log directory is outside the validated private profile.");
+            }
+            engineLogDirectory = candidate;
+            info("QUAKE4_ENGINE_LOG_DIRECTORY_READY", "path=" + candidate.getAbsolutePath());
+        } catch (IOException | SecurityException failure) {
+            error("QUAKE4_ENGINE_LOG_DIRECTORY_REJECTED", "directory=" + directory, failure);
+        }
+    }
+
+    /** Copy bounded tails of the separate native engine/audio logs into the exported app log. */
+    static void captureLiveEngineLogs(String stage) {
+        File directory = engineLogDirectory;
+        if (directory == null) {
+            warn("QUAKE4_LIVE_ENGINE_LOGS_UNAVAILABLE",
+                    "stage=" + clean(stage) + " reason=engine-log-directory-not-registered");
+            return;
+        }
+        captureLiveEngineLog(directory, "openq4.log", stage);
+        captureLiveEngineLog(directory, "openal-soft.log", stage);
+    }
+
+    private static void captureLiveEngineLog(File directory, String name, String stage) {
+        File source = new File(directory, name);
+        try {
+            if (Files.isSymbolicLink(directory.toPath()) || Files.isSymbolicLink(source.toPath())) {
+                throw new IOException("Refusing symbolic-link Quake 4 engine log.");
+            }
+            File canonicalDirectory = directory.getCanonicalFile();
+            File canonicalSource = source.getCanonicalFile();
+            if (!canonicalDirectory.equals(canonicalSource.getParentFile())
+                    || !canonicalSource.isFile() || !canonicalSource.canRead()) {
+                warn("QUAKE4_LIVE_ENGINE_LOG_UNAVAILABLE",
+                        "stage=" + clean(stage) + " file=" + name + " reason=missing-or-outside-log-directory");
+                return;
+            }
+            long modified = canonicalSource.lastModified();
+            if (modified <= 0L || modified + 30_000L < processStartedAtMillis) {
+                warn("QUAKE4_LIVE_ENGINE_LOG_STALE",
+                        "stage=" + clean(stage) + " file=" + name
+                                + " modified=" + modified + " processStarted=" + processStartedAtMillis);
+                return;
+            }
+            long length = canonicalSource.length();
+            long offset = Math.max(0L, length - MAX_LIVE_ENGINE_LOG_BYTES);
+            byte[] bytes;
+            try (RandomAccessFile input = new RandomAccessFile(canonicalSource, "r")) {
+                input.seek(offset);
+                bytes = new byte[(int) (length - offset)];
+                input.readFully(bytes);
+            }
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            String[] lines = text.split("\\r\\n|\\n|\\r", -1);
+            int first = Math.max(0, lines.length - MAX_LIVE_ENGINE_LOG_LINES);
+            int captured = 0;
+            for (int index = first; index < lines.length; index++) {
+                String line = clean(lines[index]);
+                if (line.isEmpty()) continue;
+                info("QUAKE4_LIVE_ENGINE_LOG",
+                        "stage=" + clean(stage) + " file=" + name
+                                + " tailLine=" + (index + 1) + " text=" + line);
+                captured++;
+            }
+            info("QUAKE4_LIVE_ENGINE_LOG_SUMMARY",
+                    "stage=" + clean(stage) + " file=" + name + " bytes=" + length
+                            + " capturedBytes=" + bytes.length + " offset=" + offset
+                            + " capturedLines=" + captured + " truncatedLines=" + first);
+        } catch (IOException | SecurityException failure) {
+            error("QUAKE4_LIVE_ENGINE_LOG_CAPTURE_FAILED",
+                    "stage=" + clean(stage) + " file=" + name, failure);
+        }
     }
 
     private static void append(String level, String event, String details, Throwable failure) {

@@ -88,6 +88,7 @@ public final class Quake4Activity extends SDLActivity {
             File logs = new File(user, "logs");
             File cache = new File(getCacheDir(), "quake4");
             requireDirectory(save); requireDirectory(logs); requireDirectory(cache);
+            Quake4ProcessDiagnostics.setEngineLogDirectory(logs);
 
             // openQ4 keeps a failed display transaction for diagnosis. If the previous
             // engine log proves that exact recovery failed, quarantine only that journal
@@ -345,5 +346,15 @@ public final class Quake4Activity extends SDLActivity {
     @Override protected void onPause() {
         Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_PAUSING", "finishing=" + isFinishing());
         super.onPause();
+        Quake4ProcessDiagnostics.captureLiveEngineLogs("activity-paused");
+    }
+
+    @Override protected void onDestroy() {
+        Quake4ProcessDiagnostics.info("QUAKE4_ACTIVITY_DESTROYING", "finishing=" + isFinishing());
+        try {
+            super.onDestroy();
+        } finally {
+            Quake4ProcessDiagnostics.captureLiveEngineLogs("activity-destroyed");
+        }
     }
 }

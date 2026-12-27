@@ -42,8 +42,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 121", app)
-        self.assertIn("versionName '0.5.113'", app)
+        self.assertIn("versionCode 122", app)
+        self.assertIn("versionName '0.5.114'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -61,8 +61,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         version = self.read("app/build.gradle")
 
-        self.assertIn("versionCode 121", version)
-        self.assertIn("versionName '0.5.113'", version)
+        self.assertIn("versionCode 122", version)
+        self.assertIn("versionName '0.5.114'", version)
         # The manifest pairing is invariant in both package-only and isolated
         # Quake 4 builds; the matrix marker is intentionally per-run.
         self.assertIn(marker.get("engine"), (
@@ -71,7 +71,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             "openjk", "outlast", "rtcw", "doom3bfg", "nfsmw-xbox", "nfsmw-pc",
         ))
         self.assertEqual(artifact_runs["quake4"], 52116028234)
-        self.assertIn("0.5.113", artifact_runs["package_request"])
+        self.assertIn("0.5.114", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
@@ -126,6 +126,9 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn("QUAKE4_SDL_TOUCH_EVENT", surface)
         self.assertIn("Quake4TouchCoordinates.normalize(coordinate, surfaceExtent)", surface)
         self.assertIn("normalization=surface-local", surface)
+        self.assertIn("rootView=", surface)
+        self.assertIn("surfaceOffsetInRoot=", surface)
+        self.assertNotIn("nativeWindow=", surface)
         normalization = surface.split("private float getNormalizedSurfaceCoordinate(", 1)[1].split(
             "private void logOaginTouchEvent(", 1
         )[0]
@@ -851,6 +854,25 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn("--diagnostics-source", builder)
         self.assertIn("androidSurfaceContractPatchId", builder)
         self.assertIn("androidSurfaceContractPatchSha256", builder)
+
+    def test_quake4_native_engine_logs_are_captured_into_oagin_log_on_pause_and_destroy(self):
+        host = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4Activity.java")
+        diagnostics = self.read("quake4-runtime/src/main/java/com/oagin/quake4/Quake4ProcessDiagnostics.java")
+        self.assertIn("Quake4ProcessDiagnostics.setEngineLogDirectory(logs)", host)
+        pause = host.index("    @Override protected void onPause()")
+        pause_super = host.index("        super.onPause();", pause)
+        pause_capture = host.index('captureLiveEngineLogs("activity-paused")', pause)
+        self.assertLess(pause_super, pause_capture)
+        destroy = host.index("    @Override protected void onDestroy()")
+        destroy_super = host.index("            super.onDestroy();", destroy)
+        destroy_capture = host.index('captureLiveEngineLogs("activity-destroyed")', destroy)
+        self.assertLess(destroy_super, destroy_capture)
+        self.assertIn('captureLiveEngineLog(directory, "openq4.log", stage)', diagnostics)
+        self.assertIn('captureLiveEngineLog(directory, "openal-soft.log", stage)', diagnostics)
+        self.assertIn("QUAKE4_LIVE_ENGINE_LOG_SUMMARY", diagnostics)
+        self.assertIn("Files.isSymbolicLink", diagnostics)
+        self.assertIn("MAX_LIVE_ENGINE_LOG_BYTES", diagnostics)
+        self.assertIn("canonicalDirectory.equals(canonicalSource.getParentFile())", diagnostics)
 
     def test_quake4_dynamic_modules_are_extracted_for_native_library_dir_dlopen(self):
         app = self.read("app/build.gradle")

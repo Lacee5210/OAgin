@@ -75,7 +75,7 @@ class OaginTerminalThemeTests(unittest.TestCase):
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
         self.assertEqual("121", code.group(1))
-        self.assertEqual("0.5.113", name.group(1))
+        self.assertEqual("0.5.114", name.group(1))
 
 
 if __name__ == "__main__":

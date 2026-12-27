@@ -340,7 +340,10 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
                         + " normalized=" + normalizedX + "," + normalizedY
                         + " surfaceOrigin=" + surfaceOrigin[0] + "," + surfaceOrigin[1]
                         + " windowOrigin=" + windowOrigin[0] + "," + windowOrigin[1]
-                        + " nativeWindow=" + windowWidth + "x" + windowHeight
+                        + " rootView=" + windowWidth + "x" + windowHeight
+                        + " surfaceOffsetInRoot="
+                        + (surfaceOrigin[0] - windowOrigin[0]) + ","
+                        + (surfaceOrigin[1] - windowOrigin[1])
                         + " surface=" + getWidth() + "x" + getHeight()
                         + " normalization=surface-local");
     }
