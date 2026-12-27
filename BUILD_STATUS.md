@@ -1,3 +1,8 @@
+## 2026-12-27 — OAgin 0.5.115 package workflow #1258: two stale versionCode assertions corrected
+
+Package-only workflow [#1258](https://github.com/Lacee5210/OAgin/actions/runs/52155846644) passed artifact selection and pristine checkout, then stopped at the clean-source regression suite before SDK install, Core restore, Gradle or APK publication. The 629-test suite reported 625 passed, 2 skipped and 2 failed. The failures were exclusively stale test expectations: `test_current_app_version_retains_the_oagin_terminal_theme` expected versionCode 122 and `test_app_release_version_is_incremented_for_the_feature` also expected 122, while the app Gradle configuration correctly declares versionCode 123 / versionName 0.5.115. All other tests, including the Quake 4 log-path collector test and source checks, passed.
+
+Both expectations now require versionCode 123. No production source, app version, Engine Core manifest, or build selector was changed by this correction. The next attempt remains `engine=package` and reuses Quake 4 Core #355 (run 52116028234) plus the other twelve verified Core artifacts; no native engine compilation is selected.
 ## 2026-12-27 — Quake 4 v0.5.115 correct openQ4 log path, package-only
 
 The new 0.5.114 device capture confirms several taps correspond to visible title-menu rows in the 1920×1080 SurfaceView; the screen-origin offset remains X=234 and no extra coordinate correction is justified. OpenAL logging is captured successfully. The reason `openq4.log` was absent is now established from the pinned upstream openQ4 documentation: `logFileName logs/openq4.log` is resolved beneath `fs_savepath/baseoq4/`, producing `user-data/baseoq4/logs/openq4.log`; OAgin 0.5.114 incorrectly searched `user-data/logs/openq4.log`.
