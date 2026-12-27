@@ -1,3 +1,11 @@
+## 2026-12-27 — Quake 4 Core #345: adapt retained-menu pointer patch to the pinned v0.15.0 SDL source
+
+The #345 workflow [run 52096804778](https://github.com/Lacee5210/OAgin/actions/runs/52096804778) passed source/provenance validation and all 623 regression tests (two skipped), but stopped before native compilation. The Android touch patcher failed with `Expected exactly one SDL active menu pointer target; found 0.` The initial v6 patch depended on the later `SDL3_GetActiveMenuGui()` wrapper, which is not present in the repository's pinned openQ4 v0.15.0 SDL source. No Quake 4 native object was rebuilt or Core artifact published by #345.
+
+The v7 patcher removes that newer-helper assumption. It now finds the actual `session->GetActiveGUI()` call sites in the pinned SDL backend and redirects them to `session->GetMenuInputGUI()`, adding an inline migration marker at each call and validating that every active-GUI lookup is migrated exactly once. The existing `idSession::GetMenuInputGUI()` interface and `idSessionLocal` implementation still resolve the same retained title/multiplayer GUI targets as `MenuEvent()`. The physical mouse gate, Android touch gate, coordinate conversion and event queue remain unchanged.
+
+The pristine upstream checkout and commit-keyed Meson/Ninja cache are preserved. The next retry remains strictly `engine=quake4`, revision 143. No other Engine Core is selected, and package-only APK synchronization must wait for a successful Quake 4 Core build and Release.
+
 ## 2026-12-27 — Quake 4 title-menu touch target mismatch (OAgin 0.5.112)
 
 The new OAgin 0.5.112 device log and supplied title-screen screenshot show the game renders its title menu, and Android MotionEvent callbacks reach the SDL3 SurfaceView. The accepted SurfaceView/buffer is 1920×1080 at screen origin X=234; the root view reports 2388×1080. The tap at SurfaceView-local (651,499) aligns with the visible title menu area after placing the SurfaceView at its screen origin. The local-coordinate normalization remains intentional: the root view width is not proof of the SDL window width, and adding 234 to SurfaceView-local values would risk double-applying the offset.

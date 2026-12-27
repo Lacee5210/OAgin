@@ -156,6 +156,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertNotIn("const idUserInterface *target", patcher_source)
         self.assertIn("GetMenuInputGUI()", patcher_source)
         self.assertIn("MENU_POINTER_TARGET_MARKER", patcher_source)
+        self.assertIn("OAGIN_MENU_POINTER_TARGET_V2", patcher_source)
+        self.assertIn("SESSION_ACTIVE_GUI_CALL", patcher_source)
         fixture = textwrap.dedent("""
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
@@ -696,13 +698,13 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v6"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v7"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
         self.assertIn('"patchedOpenQ4EventLoopSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionMenuSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionHeaderSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionLocalHeaderSha256"', builder)
-        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v6"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v7"', builder)
         paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
         self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
         self.assertIn('"src/framework/Session_menu.cpp",', paths_block)

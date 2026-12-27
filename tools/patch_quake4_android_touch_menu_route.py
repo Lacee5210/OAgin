@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-event-consumer-v6"
+PATCH_ID = "android-touch-menu-event-consumer-v7"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
@@ -25,7 +25,7 @@ EVENT_LOOP_MARKER = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2"
 SESSION_MENU = Path("src/framework/Session_menu.cpp")
 SESSION_HEADER = Path("src/framework/Session.h")
 SESSION_LOCAL_HEADER = Path("src/framework/Session_local.h")
-MENU_POINTER_TARGET_MARKER = "// OAGIN_MENU_POINTER_TARGET_V1"
+MENU_POINTER_TARGET_MARKER = "// OAGIN_MENU_POINTER_TARGET_V2"
 MENU_POINTER_INTERFACE_MARKER = "// OAGIN_MENU_POINTER_INTERFACE_V1"
 MENU_POINTER_IMPLEMENTATION_MARKER = "// OAGIN_MENU_POINTER_IMPLEMENTATION_V1"
 SESSION_MENU_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"
@@ -354,23 +354,39 @@ def transform_session_local_header(source: str) -> str:
 
 
 
+SESSION_ACTIVE_GUI_CALL = re.compile(r"\bsession\s*->\s*GetActiveGUI\s*\(\s*\)")
+
+
 def transform_menu_pointer_target(source: str) -> str:
-    """Make SDL cursor positioning use the exact GUI that consumes the click."""
-    signature = "static idUserInterface *SDL3_GetActiveMenuGui(void) {"
-    start, end = function_span(source, signature)
-    body = source[start:end]
-    if MENU_POINTER_TARGET_MARKER in body:
-        if body.count(MENU_POINTER_TARGET_MARKER) != 1 or \
-                "session->GetMenuInputGUI()" not in body or "session->GetActiveGUI()" in body:
-            raise ValueError("The SDL retained-menu pointer target is incomplete or duplicated.")
+    """Redirect SDL's active-GUI pointer lookups to MenuEvent's actual input target.
+
+    The pinned v0.15.0 source does not necessarily have the later
+    SDL3_GetActiveMenuGui() wrapper, so patch the session getter at its real
+    call sites instead of relying on that newer helper's name/signature.
+    """
+    matches = list(SESSION_ACTIVE_GUI_CALL.finditer(source))
+    marker_count = source.count(MENU_POINTER_TARGET_MARKER)
+    if marker_count:
+        routed_count = source.count("session->GetMenuInputGUI()")
+        if SESSION_ACTIVE_GUI_CALL.search(source) or marker_count != routed_count:
+            raise ValueError("The SDL retained-menu pointer target migration is incomplete or duplicated.")
         return source
-    old = "return ( session != NULL ) ? session->GetActiveGUI() : NULL;"
-    new = (
-        MENU_POINTER_TARGET_MARKER + "\n"
-        "\treturn ( session != NULL ) ? session->GetMenuInputGUI() : NULL;"
+
+    if not matches:
+        raise ValueError(
+            "Expected at least one SDL session GetActiveGUI() pointer lookup "
+            "in the pinned backend; found 0."
+        )
+
+    updated, replacements = SESSION_ACTIVE_GUI_CALL.subn(
+        lambda _match: f"/* {MENU_POINTER_TARGET_MARKER} */ session->GetMenuInputGUI()",
+        source,
     )
-    body = replace_once(body, old, new, "SDL active menu pointer target")
-    return source[:start] + body + source[end:]
+    if replacements != len(matches) or SESSION_ACTIVE_GUI_CALL.search(updated):
+        raise ValueError("The SDL session active-GUI pointer lookup could not be migrated completely.")
+    if updated.count(MENU_POINTER_TARGET_MARKER) != len(matches):
+        raise ValueError("The SDL retained-menu pointer marker count does not match migrated lookups.")
+    return updated
 
 
 def transform_backend(source: str) -> str:
