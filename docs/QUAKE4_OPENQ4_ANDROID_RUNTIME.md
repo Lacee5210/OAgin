@@ -1,3 +1,12 @@
+## 2026-12-27 — Quake 4 Core #355 published; OAgin 0.5.113 package-only synchronization
+
+Quake 4-only native workflow [#355](https://github.com/Lacee5210/OAgin/actions/runs/52116028234) completed successfully. Its Release `oagin-engine-quake4-52116028234` contains the 769,045,280-byte ARM64 Core archive and SHA-256 sidecar. The native verification passed for the exact seven-library inventory, ELF64/AArch64, SONAMEs, dependency closure, SDL_main and 16 KB PT_LOAD alignment. The pinned openQ4 v0.15.0 source and the 732-file game source inventory remain unchanged outside the eight reviewed Android patch targets.
+
+The successful Core was built with `android-touch-menu-event-consumer-v8`. This implementation uses a dedicated Android touch route rather than the desktop mouse gate, while preserving the existing upstream retained-home/multiplayer/legacy menu-input target resolver and the SurfaceView-local coordinate conversion. No speculative screen-origin adjustment was introduced. The native route/click diagnostics remain enabled.
+
+The combined APK is now advanced to OAgin 0.5.113 / versionCode 121 and the artifact manifest points only the Quake 4 entry to run 52116028234. The other twelve previously verified Engine Core run IDs are unchanged. This commit selects `engine=package`; it must restore the immutable Core Releases and assemble the APK without invoking any native engine compiler.
+
+Physical-device acceptance is not implied by the successful build. Install OAgin 0.5.113 and the Quake 4 Core from run 52116028234, then verify that a tap on the center of a visible title-menu item activates it. Export `oagin.log`, the current process's `openq4.log`, and `openal-soft.log`. Raise Android media volume above zero while testing audio; the previous device capture reported STREAM_MUSIC at 0/16. Single-player gameplay and audible OpenAL playback remain pending until observed on device.
 
 ## 2026-12-27 — Quake 4 Core #355: native build and ARM64 verification passed
 
