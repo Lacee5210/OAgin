@@ -1943,3 +1943,8 @@ The actual defect is the finger handler's call to the desktop SDL3_ShouldRouteMe
 The 0.5.112 device log confirms Java touch delivery and the centered 1920x1080 SurfaceView but lacks openq4.log and openal-soft.log. Native SDL logs must be captured with Android logcat. STREAM_MUSIC was 0/16 in the capture. Physical-device touch and audio acceptance remain pending.
 
 Only engine=quake4 is selected in .oagin-build-engine-matrix revision 145. The incremental Quake 4 Meson/Ninja cache is preserved; no other Core is selected.
+
+
+## 2026-12-27 — Quake 4 revision 145 repository integrity correction
+
+Post-commit verification detected that scripts/build_quake4_android_arm64.sh had been truncated to a single hash character in commit 342f14765ff7ee48684b89ba0feeb8b87d2aff20. This was caught before any new Quake 4 native compilation and the ARM64 build script is restored in full from the preceding verified revision, with only the intended v8 patcher-manifest ID updated. The restored file is checked for its full 37 KB content, terminal build steps, and exactly two v8 manifest references. Revision 146 remains Quake 4-only. The first run against revision 145 is not a valid engine build and must not be used as evidence of success.
