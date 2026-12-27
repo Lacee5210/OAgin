@@ -36,6 +36,6 @@ An isolated runner script builds host tests and an Android `arm64-v8a` static ar
 - Ghidra inventory/analysis: complete for `Shadows.exe` and DATA00–DATA31, with 33 accepted per-target report sets.
 - Portable PE32/DATA metadata reader: implemented; local synthetic host tests pass.
 - Android ARM64 static-library build: isolated runner workflow passed (NDK 28.2.13676358 / API 29, ELF64/AArch64 verified).
-- Host-only real-DATA probe: implemented; private 32-module file verification is a separate acceptance step.
+- Host-only real-DATA probe: passed all 32 private modules on reverse runner workflow #7 (512-MiB per-file cap; read-only validation).
 - DATA semantic decoder, game runtime, renderer/audio/input/save and Core Host plugin: not yet implemented.
 - Installable OAgin Core / APK: not yet produced.
