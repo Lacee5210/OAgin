@@ -1155,3 +1155,16 @@ This is a patcher/test compatibility correction only. It does not change the nat
 Run #339 advanced to 968/1,295 native compile actions after the MenuEvent patcher correction, then failed compiling src/framework/EventLoop.cpp. The generated C++ contained literal backslash-t text at the beginning of two injected statements because the patcher treated a raw Python template as if its indentation escapes were decoded. The diagnostic also tried to store session->ProcessEvent() in a bool, although this hook only needs to trace that the normal dispatch call completed.
 
 The patcher now converts the template's literal tab escapes to real indentation and records stage=session-return after the unchanged session->ProcessEvent(&ev) statement. The test asserts the generated code has an actual tab-indented call and no literal backslash-t prefix. This is diagnostic-only; the event dispatch order and native mouse/keyboard behavior remain unchanged. The next retry is Quake 4 only and reuses the already compiled Ninja objects.
+
+
+## 2026-12-27 — Quake 4 0.5.112 device capture and corrected native source diagnosis
+
+The new 0.5.112-debug / versionCode 120 capture confirms the Quake 4 SDL SurfaceView is 1920x1080 and centered in the 2388x1080 device window at screen X=234. Java receives touchscreen ACTION_DOWN/ACTION_UP and passes normalized SurfaceView-local coordinates. The X=234 value is the outer Activity offset only; do not add or subtract it from SDL finger coordinates.
+
+The upload does not contain the Quake 4 profile's current-process openq4.log. SDL native event-logging level 2 writes through SDL_Log and must be captured with Android logcat, not inferred from the absence of native events in the app-private oagin.log. The corresponding openal-soft.log was not uploaded either. The log shows Android STREAM_MUSIC volume 0/16 at capture time; raise media volume with Quake 4 in the foreground before evaluating game audio.
+
+A direct audit of the pinned openQ4 v0.15.0 source at 0fc858e6e7ea771859c122249a255a402f9c6363 supersedes the earlier pointer-target theory: SDL3_GetActiveMenuGui() already calls Session_MenuInputGUI(), and idSessionLocal::MenuInputGUI() selects the same test/retained-home/retained-multiplayer/legacy GUI that MenuEvent() dispatches to. The v7 attempt to add a new virtual GetMenuInputGUI() interface was incorrect for this pin and is removed. Session headers and the upstream vtable remain unchanged.
+
+The actual source defect is in SDL3_HandleFingerEvent(): it used SDL3_ShouldRouteMenuMouse(), which rejects input when the physical-mouse in_mouse preference is disabled or SDL reports the Android window as hidden. Android's visible SurfaceView is Activity-owned, so that desktop window flag is not an authoritative visibility test. Patch v8 adds a separate touch predicate that is independent of in_mouse, ignores SDL_WINDOW_HIDDEN on Android, and leaves the physical mouse path and SurfaceView-local coordinate conversion unchanged.
+
+Only the Quake 4 ARM64 Core is selected for revision 145. Device acceptance remains pending until the new Core is installed, a tap produces a native route/click trace in openq4.log, and a menu item visibly activates.

@@ -152,12 +152,10 @@ class Quake4IntegrationTests(unittest.TestCase):
 
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
         patcher_source = patcher.read_text(encoding="utf-8")
-        self.assertIn("idUserInterface *target", patcher_source)
-        self.assertNotIn("const idUserInterface *target", patcher_source)
-        self.assertIn("GetMenuInputGUI()", patcher_source)
-        self.assertIn("MENU_POINTER_TARGET_MARKER", patcher_source)
-        self.assertIn("OAGIN_MENU_POINTER_TARGET_V2", patcher_source)
-        self.assertIn("SESSION_ACTIVE_GUI_CALL", patcher_source)
+        self.assertIn("Session_MenuInputGUI()", patcher_source)
+        self.assertIn("MenuInputGUI() const", patcher_source)
+        self.assertIn("android-touch-menu-event-consumer-v8", patcher_source)
+        self.assertIn("MENU_POINTER_FUNCTION", patcher_source)
         fixture = textwrap.dedent("""
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
@@ -171,7 +169,7 @@ class Quake4IntegrationTests(unittest.TestCase):
 
             static idUserInterface *SDL3_GetActiveMenuGui(void) {
                 if (RetainedUI_IsOpen()) return NULL;
-                return ( session != NULL ) ? session->GetActiveGUI() : NULL;
+                return ( session != NULL ) ? Session_MenuInputGUI() : NULL;
             }
 
             static void SDL3_QueueMouseButtonEvent(int key, bool down, int eventTime, bool pollState) {
@@ -245,6 +243,15 @@ class Quake4IntegrationTests(unittest.TestCase):
             "}\n"
         )
         session_menu_fixture = (
+            "idUserInterface *idSessionLocal::MenuInputGUI() const {\n"
+            "\tif ( guiTest != NULL ) return guiTest;\n"
+            "\tif ( guiRetainedHome != NULL && guiActive != NULL && guiActive == guiMainMenu ) return guiRetainedHome;\n"
+            "\tif ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL ) return guiRetainedMultiplayer;\n"
+            "\treturn guiActive;\n"
+            "}\n"
+            "idUserInterface *Session_MenuInputGUI( void ) {\n"
+            "\treturn sessLocal.MenuInputGUI();\n"
+            "}\n"
             "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {\n"
             "    if (!NativeInput_SessionCurrent()) return;\n"
             "\tconst char *menuCommand;\n"
@@ -278,18 +285,13 @@ class Quake4IntegrationTests(unittest.TestCase):
         )
         session_header_fixture = (
             "class idUserInterface {};\n"
-            "class idSession {\n"
-            "public:\n"
-            "\tvirtual idUserInterface *GetActiveGUI() const = 0;\n"
-            "};\n"
+            "idUserInterface * Session_MenuInputGUI( void );\n"
         )
         session_local_header_fixture = (
-            "class idSessionLocal : public idSession {\n"
+            "class idSessionLocal {\n"
             "public:\n"
-            "\tvirtual idUserInterface *GetActiveGUI() const { return ( guiTest != NULL ) ? guiTest : guiActive; }\n"
+            "\tidUserInterface * MenuInputGUI() const;\n"
             "\tbool RetainedMultiplayerCovers() const;\n"
-            "private:\n"
-            "\tidUserInterface *guiTest, *guiActive, *guiMainMenu, *guiRetainedHome, *guiRetainedMultiplayer;\n"
             "};\n"
         )
 
@@ -376,22 +378,14 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertEqual(1, menu_patched.count('Session_LogAndroidTouchMenuV1("entry"'))
             self.assertEqual(1, event_loop_patched.count("OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2"))
             self.assertEqual(1, menu_patched.count("OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"))
-            self.assertIn("session->GetMenuInputGUI()", backend.read_text(encoding="utf-8"))
-            self.assertIn("OAGIN_MENU_POINTER_INTERFACE_V1", session_header.read_text(encoding="utf-8"))
-            self.assertIn("OAGIN_MENU_POINTER_IMPLEMENTATION_V1", session_local_header.read_text(encoding="utf-8"))
-            backend_pointer_target = patched.split("static idUserInterface *SDL3_GetActiveMenuGui(void)", 1)[1]
-            self.assertIn("OAGIN_MENU_POINTER_TARGET_V2", backend_pointer_target)
-            self.assertIn("session->GetMenuInputGUI()", backend_pointer_target)
-            self.assertNotIn("session->GetActiveGUI()", backend_pointer_target)
-            session_header_patched = session_header.read_text(encoding="utf-8")
-            session_local_header_patched = session_local_header.read_text(encoding="utf-8")
-            self.assertIn("OAGIN_MENU_POINTER_INTERFACE_V1", session_header_patched)
-            self.assertIn("virtual idUserInterface *GetMenuInputGUI() const = 0;", session_header_patched)
-            self.assertIn("OAGIN_MENU_POINTER_IMPLEMENTATION_V1", session_local_header_patched)
-            self.assertIn("if ( guiRetainedHome != NULL && guiActive == guiMainMenu ) return guiRetainedHome;", session_local_header_patched)
-            self.assertIn("if ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL ) return guiRetainedMultiplayer;", session_local_header_patched)
-            self.assertEqual(1, session_header_patched.count("OAGIN_MENU_POINTER_INTERFACE_V1"))
-            self.assertEqual(1, session_local_header_patched.count("OAGIN_MENU_POINTER_IMPLEMENTATION_V1"))
+            self.assertIn("Session_MenuInputGUI()", backend.read_text(encoding="utf-8"))
+            self.assertNotIn("session->GetActiveGUI()", backend.read_text(encoding="utf-8"))
+            self.assertIn("idSessionLocal::MenuInputGUI() const", menu_patched)
+            self.assertIn("if ( guiRetainedHome != NULL && guiActive != NULL && guiActive == guiMainMenu )", menu_patched)
+            self.assertIn("if ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL )", menu_patched)
+            self.assertIn("return sessLocal.MenuInputGUI();", menu_patched)
+            self.assertEqual(session_header_fixture, session_header.read_text(encoding="utf-8"))
+            self.assertEqual(session_local_header_fixture, session_local_header.read_text(encoding="utf-8"))
 
 
     def test_quake4_event_loop_patcher_migrates_persistent_v1_cache_and_is_idempotent(self):
@@ -441,8 +435,8 @@ class Quake4IntegrationTests(unittest.TestCase):
 
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
         patcher_source = patcher.read_text(encoding="utf-8")
-        self.assertIn("idUserInterface *target", patcher_source)
-        self.assertNotIn("const idUserInterface *target", patcher_source)
+        self.assertIn("Session_MenuInputGUI()", patcher_source)
+        self.assertIn("android-touch-menu-event-consumer-v8", patcher_source)
         fixture = textwrap.dedent("""
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
@@ -456,7 +450,7 @@ class Quake4IntegrationTests(unittest.TestCase):
 
             static idUserInterface *SDL3_GetActiveMenuGui(void) {
                 if (RetainedUI_IsOpen()) return NULL;
-                return ( session != NULL ) ? session->GetActiveGUI() : NULL;
+                return ( session != NULL ) ? Session_MenuInputGUI() : NULL;
             }
 
             static void SDL3_QueueMouseButtonEvent(int key, bool down, int eventTime, bool pollState) {
@@ -530,6 +524,15 @@ class Quake4IntegrationTests(unittest.TestCase):
             "}\n"
         )
         session_menu_fixture = (
+            "idUserInterface *idSessionLocal::MenuInputGUI() const {\n"
+            "\tif ( guiTest != NULL ) return guiTest;\n"
+            "\tif ( guiRetainedHome != NULL && guiActive != NULL && guiActive == guiMainMenu ) return guiRetainedHome;\n"
+            "\tif ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL ) return guiRetainedMultiplayer;\n"
+            "\treturn guiActive;\n"
+            "}\n"
+            "idUserInterface *Session_MenuInputGUI( void ) {\n"
+            "\treturn sessLocal.MenuInputGUI();\n"
+            "}\n"
             "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {\n"
             "    if (!NativeInput_SessionCurrent()) return;\n"
             "\tconst char *menuCommand;\n"
@@ -559,18 +562,13 @@ class Quake4IntegrationTests(unittest.TestCase):
         )
         session_header_fixture = (
             "class idUserInterface {};\n"
-            "class idSession {\n"
-            "public:\n"
-            "\tvirtual idUserInterface *GetActiveGUI() const = 0;\n"
-            "};\n"
+            "idUserInterface * Session_MenuInputGUI( void );\n"
         )
         session_local_header_fixture = (
-            "class idSessionLocal : public idSession {\n"
+            "class idSessionLocal {\n"
             "public:\n"
-            "\tvirtual idUserInterface *GetActiveGUI() const { return ( guiTest != NULL ) ? guiTest : guiActive; }\n"
+            "\tidUserInterface * MenuInputGUI() const;\n"
             "\tbool RetainedMultiplayerCovers() const;\n"
-            "private:\n"
-            "\tidUserInterface *guiTest, *guiActive, *guiMainMenu, *guiRetainedHome, *guiRetainedMultiplayer;\n"
             "};\n"
         )
 
@@ -653,9 +651,10 @@ class Quake4IntegrationTests(unittest.TestCase):
             again = subprocess.run(command, text=True, capture_output=True, check=False)
             self.assertEqual(0, again.returncode, again.stdout + again.stderr)
             self.assertEqual(result, backend.read_text(encoding="utf-8"))
-            self.assertIn("session->GetMenuInputGUI()", result)
-            self.assertIn("OAGIN_MENU_POINTER_INTERFACE_V1", session_header.read_text(encoding="utf-8"))
-            self.assertIn("OAGIN_MENU_POINTER_IMPLEMENTATION_V1", session_local_header.read_text(encoding="utf-8"))
+            self.assertIn("Session_MenuInputGUI()", result)
+            self.assertNotIn("session->GetActiveGUI()", result)
+            self.assertEqual(session_header_fixture, session_header.read_text(encoding="utf-8"))
+            self.assertEqual(session_local_header_fixture, session_local_header.read_text(encoding="utf-8"))
 
     def test_quake4_openal_android_patch_requires_the_actual_open_sl_backend(self):
         import subprocess
@@ -698,13 +697,13 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v7"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v8"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
         self.assertIn('"patchedOpenQ4EventLoopSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionMenuSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionHeaderSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionLocalHeaderSha256"', builder)
-        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v7"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v8"', builder)
         paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
         self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
         self.assertIn('"src/framework/Session_menu.cpp",', paths_block)

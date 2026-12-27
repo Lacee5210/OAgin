@@ -42,3 +42,16 @@ The pinned openQ4 source shows that SDL cursor placement selected `session->GetA
 ## Quake 4 #346 regression correction — 2026-12-27
 
 The #346 run (52098052749) passed 622 of 623 regression tests. Its only failure was the test expecting OAGIN_MENU_POINTER_TARGET_V1 after the v7 patcher correctly emitted OAGIN_MENU_POINTER_TARGET_V2. No native compile occurred. The assertion was updated, the marker formatting cleaned up, and the next retry remains engine=quake4 revision 144.
+
+
+## 2026-12-27 — Quake 4 0.5.112 device capture and corrected native source diagnosis
+
+The new 0.5.112-debug / versionCode 120 capture confirms the Quake 4 SDL SurfaceView is 1920x1080 and centered in the 2388x1080 device window at screen X=234. Java receives touchscreen ACTION_DOWN/ACTION_UP and passes normalized SurfaceView-local coordinates. The X=234 value is the outer Activity offset only; do not add or subtract it from SDL finger coordinates.
+
+The upload does not contain the Quake 4 profile's current-process openq4.log. SDL native event-logging level 2 writes through SDL_Log and must be captured with Android logcat, not inferred from the absence of native events in the app-private oagin.log. The corresponding openal-soft.log was not uploaded either. The log shows Android STREAM_MUSIC volume 0/16 at capture time; raise media volume with Quake 4 in the foreground before evaluating game audio.
+
+A direct audit of the pinned openQ4 v0.15.0 source at 0fc858e6e7ea771859c122249a255a402f9c6363 supersedes the earlier pointer-target theory: SDL3_GetActiveMenuGui() already calls Session_MenuInputGUI(), and idSessionLocal::MenuInputGUI() selects the same test/retained-home/retained-multiplayer/legacy GUI that MenuEvent() dispatches to. The v7 attempt to add a new virtual GetMenuInputGUI() interface was incorrect for this pin and is removed. Session headers and the upstream vtable remain unchanged.
+
+The actual source defect is in SDL3_HandleFingerEvent(): it used SDL3_ShouldRouteMenuMouse(), which rejects input when the physical-mouse in_mouse preference is disabled or SDL reports the Android window as hidden. Android's visible SurfaceView is Activity-owned, so that desktop window flag is not an authoritative visibility test. Patch v8 adds a separate touch predicate that is independent of in_mouse, ignores SDL_WINDOW_HIDDEN on Android, and leaves the physical mouse path and SurfaceView-local coordinate conversion unchanged.
+
+Only the Quake 4 ARM64 Core is selected for revision 145. Device acceptance remains pending until the new Core is installed, a tap produces a native route/click trace in openq4.log, and a menu item visibly activates.

@@ -1932,3 +1932,14 @@ The EventLoop patch template was a raw Python string containing literal backslas
 The patcher now converts only the template's escaped tab indentation into actual tab characters and leaves its C++ newline format-string escapes intact. It calls session->ProcessEvent(&ev) normally, then emits a stage=session-return diagnostic after the call without inventing a handled/boolean result. The regression test now verifies the generated statement contains real indentation, explicitly rejects a literal backslash-t prefix and checks the exact post-call diagnostic format.
 
 This failure occurred after incremental native compilation had reached 968/1,295 actions. The build script retained the commit-keyed Meson/Ninja cache and the runner's failure cleanup removed only per-run scratch output. The native Core was not installed or published; no APK was assembled and no other Engine Core was selected. The next retry remains strictly engine=quake4 and should reuse already completed object files.
+
+
+## 2026-12-27 — Quake 4 touch v8 source and regression correction
+
+The pinned openQ4 v0.15.0 source audit shows the SDL cursor and MenuEvent() already share Session_MenuInputGUI(). The earlier v7 patcher's attempted GetMenuInputGUI() virtual-interface addition was based on a false assumption about the pinned source and is removed. Session.h / Session_local.h remain byte-for-byte unchanged; no new virtual session ABI is added.
+
+The actual defect is the finger handler's call to the desktop SDL3_ShouldRouteMenuMouse() gate. That predicate depends on the physical mouse CVar and SDL_WINDOW_HIDDEN, both of which can reject Android SurfaceView touch input. v8 introduces a dedicated Android touch route, retains the desktop mouse gate unchanged, and validates the real upstream retained-home/multiplayer/legacy resolver before applying diagnostics. SurfaceView-local coordinates are unchanged; no 234-pixel screen-origin adjustment is allowed.
+
+The 0.5.112 device log confirms Java touch delivery and the centered 1920x1080 SurfaceView but lacks openq4.log and openal-soft.log. Native SDL logs must be captured with Android logcat. STREAM_MUSIC was 0/16 in the capture. Physical-device touch and audio acceptance remain pending.
+
+Only engine=quake4 is selected in .oagin-build-engine-matrix revision 145. The incremental Quake 4 Meson/Ninja cache is preserved; no other Core is selected.

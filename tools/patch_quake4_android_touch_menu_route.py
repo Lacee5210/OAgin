@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-event-consumer-v7"
+PATCH_ID = "android-touch-menu-event-consumer-v8"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
@@ -25,9 +25,7 @@ EVENT_LOOP_MARKER = "// OAGIN_ANDROID_TOUCH_EVENTLOOP_DIAGNOSTICS_V2"
 SESSION_MENU = Path("src/framework/Session_menu.cpp")
 SESSION_HEADER = Path("src/framework/Session.h")
 SESSION_LOCAL_HEADER = Path("src/framework/Session_local.h")
-MENU_POINTER_TARGET_MARKER = "OAGIN_MENU_POINTER_TARGET_V2"
-MENU_POINTER_INTERFACE_MARKER = "// OAGIN_MENU_POINTER_INTERFACE_V1"
-MENU_POINTER_IMPLEMENTATION_MARKER = "// OAGIN_MENU_POINTER_IMPLEMENTATION_V1"
+MENU_POINTER_FUNCTION = "static idUserInterface *SDL3_GetActiveMenuGui(void) {"
 SESSION_MENU_MARKER = "// OAGIN_ANDROID_TOUCH_MENU_DIAGNOSTICS_V1"
 MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 TOUCH_SIGNATURE = "static bool SDL3_ShouldRouteMenuTouch(void) {"
@@ -306,87 +304,38 @@ def upgrade_v2_backend_source(source: str) -> str:
 
 
 def transform_session_header(source: str) -> str:
-    """Expose the input GUI target through the idSession interface used by SDL."""
-    anchor = "virtual idUserInterface *GetActiveGUI() const = 0;"
-    if MENU_POINTER_INTERFACE_MARKER in source:
-        if source.count(MENU_POINTER_INTERFACE_MARKER) != 1 or \
-                "virtual idUserInterface *GetMenuInputGUI() const = 0;" not in source:
-            raise ValueError("The idSession menu-input target interface is incomplete or duplicated.")
-        return source
-    replacement = (
-        anchor + "\n"
-        "\t// The native pointer must be positioned on the GUI that ProcessEvent routes K_MOUSE1 to.\n"
-        f"\t{MENU_POINTER_INTERFACE_MARKER}\n"
-        "\tvirtual idUserInterface *GetMenuInputGUI() const = 0;"
+    """Validate the pinned upstream menu-input resolver declaration without rewriting its ABI."""
+    declarations = re.findall(
+        r"\bidUserInterface\s*\*\s*Session_MenuInputGUI\s*\(\s*void\s*\)\s*;",
+        source,
     )
-    return replace_once(source, anchor, replacement, "idSession active-GUI interface")
+    if len(declarations) != 1 or "GetMenuInputGUI" in source:
+        raise ValueError("Pinned Session.h must declare Session_MenuInputGUI(void) exactly once.")
+    return source
 
 
 def transform_session_local_header(source: str) -> str:
-    """Resolve the same retained GUI target selected by idSessionLocal::MenuEvent."""
-    anchor = (
-        "virtual idUserInterface *GetActiveGUI() const "
-        "{ return ( guiTest != NULL ) ? guiTest : guiActive; }"
+    """Validate the existing idSessionLocal resolver method and keep the upstream vtable unchanged."""
+    declarations = re.findall(
+        r"\bidUserInterface\s*\*\s*MenuInputGUI\s*\(\s*\)\s*const\s*;",
+        source,
     )
-    if MENU_POINTER_IMPLEMENTATION_MARKER in source:
-        required = (
-            "virtual idUserInterface *GetMenuInputGUI() const",
-            "if ( guiTest != NULL ) return guiTest;",
-            "if ( guiRetainedHome != NULL && guiActive == guiMainMenu ) return guiRetainedHome;",
-            "if ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL ) return guiRetainedMultiplayer;",
-            "return guiActive;",
-        )
-        if source.count(MENU_POINTER_IMPLEMENTATION_MARKER) != 1 or any(item not in source for item in required):
-            raise ValueError("The idSessionLocal menu-input target implementation is incomplete or duplicated.")
-        return source
-
-    accessor = (
-        "\t// Keep pointer hit-testing on the same retained/legacy GUI that MenuEvent() dispatches to.\n"
-        f"\t{MENU_POINTER_IMPLEMENTATION_MARKER}\n"
-        "\tvirtual idUserInterface *GetMenuInputGUI() const {\n"
-        "\t\tif ( guiTest != NULL ) return guiTest;\n"
-        "\t\tif ( guiRetainedHome != NULL && guiActive == guiMainMenu ) return guiRetainedHome;\n"
-        "\t\tif ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL ) return guiRetainedMultiplayer;\n"
-        "\t\treturn guiActive;\n"
-        "\t}"
-    )
-    return replace_once(source, anchor, anchor + "\n" + accessor, "idSessionLocal active-GUI accessor")
-
-
-
-SESSION_ACTIVE_GUI_CALL = re.compile(r"\bsession\s*->\s*GetActiveGUI\s*\(\s*\)")
+    if len(declarations) != 1 or "GetMenuInputGUI" in source:
+        raise ValueError("Pinned Session_local.h must declare MenuInputGUI() const exactly once.")
+    return source
 
 
 def transform_menu_pointer_target(source: str) -> str:
-    """Redirect SDL's active-GUI pointer lookups to MenuEvent's actual input target.
-
-    The pinned v0.15.0 source does not necessarily have the later
-    SDL3_GetActiveMenuGui() wrapper, so patch the session getter at its real
-    call sites instead of relying on that newer helper's name/signature.
-    """
-    matches = list(SESSION_ACTIVE_GUI_CALL.finditer(source))
-    marker_count = source.count(MENU_POINTER_TARGET_MARKER)
-    if marker_count:
-        routed_count = source.count("session->GetMenuInputGUI()")
-        if SESSION_ACTIVE_GUI_CALL.search(source) or marker_count != routed_count:
-            raise ValueError("The SDL retained-menu pointer target migration is incomplete or duplicated.")
-        return source
-
-    if not matches:
-        raise ValueError(
-            "Expected at least one SDL session GetActiveGUI() pointer lookup "
-            "in the pinned backend; found 0."
-        )
-
-    updated, replacements = SESSION_ACTIVE_GUI_CALL.subn(
-        lambda _match: f"/* {MENU_POINTER_TARGET_MARKER} */ session->GetMenuInputGUI()",
-        source,
+    """Fail closed unless SDL cursor hit-testing follows the upstream MenuEvent input target."""
+    start, end = function_span(source, MENU_POINTER_FUNCTION)
+    body = source[start:end]
+    expected = re.compile(
+        r"return\s*\(\s*session\s*!=\s*NULL\s*\)\s*\?\s*"
+        r"Session_MenuInputGUI\s*\(\s*\)\s*:\s*NULL\s*;"
     )
-    if replacements != len(matches) or SESSION_ACTIVE_GUI_CALL.search(updated):
-        raise ValueError("The SDL session active-GUI pointer lookup could not be migrated completely.")
-    if updated.count(MENU_POINTER_TARGET_MARKER) != len(matches):
-        raise ValueError("The SDL retained-menu pointer marker count does not match migrated lookups.")
-    return updated
+    if len(expected.findall(body)) != 1 or "session->GetActiveGUI()" in body or "GetMenuInputGUI" in body:
+        raise ValueError("Pinned SDL3_GetActiveMenuGui must delegate once to Session_MenuInputGUI().")
+    return source
 
 
 def transform_backend(source: str) -> str:
@@ -587,6 +536,24 @@ static void Session_LogAndroidTouchMenuV1(const char *stage, const sysEvent_t *e
 """
 
 def transform_session_menu(source: str) -> str:
+    # Validate that the SDL cursor helper and MenuEvent share the real upstream
+    # retained/legacy GUI resolver. Do not introduce a second virtual interface.
+    resolver_signature = "idUserInterface *idSessionLocal::MenuInputGUI() const {"
+    resolver_start, resolver_end = function_span(source, resolver_signature)
+    resolver = source[resolver_start:resolver_end]
+    required = (
+        "if ( guiTest != NULL )",
+        "if ( guiRetainedHome != NULL && guiActive != NULL && guiActive == guiMainMenu )",
+        "if ( RetainedMultiplayerCovers() && guiRetainedMultiplayer != NULL )",
+        "return guiActive;",
+    )
+    wrapper_signature = "idUserInterface *Session_MenuInputGUI( void ) {"
+    wrapper_start, wrapper_end = function_span(source, wrapper_signature)
+    wrapper = source[wrapper_start:wrapper_end]
+    if any(fragment not in resolver for fragment in required) or "return sessLocal.MenuInputGUI();" not in wrapper:
+        raise ValueError("Pinned Session_MenuInputGUI resolver no longer matches MenuEvent's retained/legacy input targets.")
+
+
     signature = "void idSessionLocal::MenuEvent( const sysEvent_t *event ) {"
     start, end = function_span(source, signature)
     body = source[start:end]
@@ -729,7 +696,7 @@ def main() -> int:
         print(f"ERROR: Android touch-menu patch failed: {error}", file=sys.stderr)
         return 2
     print(
-        f"PASS: {PATCH_ID} applied; SDL cursor target now matches retained/legacy MenuEvent dispatch and K_MOUSE1 delivery remains traced."
+        f"PASS: {PATCH_ID} applied; upstream SDL/MenuEvent target validated and Android touch uses its independent route; K_MOUSE1 delivery remains traced."
     )
     return 0
 
