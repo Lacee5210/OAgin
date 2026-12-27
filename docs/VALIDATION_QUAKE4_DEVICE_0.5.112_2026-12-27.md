@@ -28,3 +28,9 @@ The prior 0.5.111 log confirms the native touch path reaches the title RUI handl
 ## CI retry update — 2026-12-27
 
 Package attempt #1238 stopped before artifact restore/APK assembly because one clean-source regression still expected `0.5.111` in the package request marker after the app had advanced to 0.5.112. The other 622 tests passed. The assertion now expects `0.5.112`; the retry is package-only, revision 141, and reuses the same Quake 4 Core #341 and all other independently verified Core artifacts.
+
+## 2026-12-27 — Native title-menu target diagnosis
+
+The OAgin 0.5.112 log contains current Java-side SDL touch callbacks but no matching current-process `openq4.log`; native click consumption is therefore not proven for this capture. The first recorded tap is at SurfaceView-local (651,499). The View is 1920×1080 with screen origin X=234; the screenshot's menu area is centred inside that SurfaceView. Do not add a blanket 234 px offset to normalized touch data.
+
+The pinned openQ4 source shows that SDL cursor placement selected `session->GetActiveGUI()` while `MenuEvent()` routes title-screen input to `guiRetainedHome`. OAgin's Quake 4-only patch now introduces a shared `idSession::GetMenuInputGUI()` resolver and uses it for the SDL menu pointer target. It selects the same UI target as the menu event handler. The app remains 0.5.112; this native source update requires a new Quake 4 Core and then a package-only APK hash synchronization. No physical-device acceptance is claimed until a new `openq4.log` records a non-empty menu command and the screenshot shows the selected page/action.

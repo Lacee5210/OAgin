@@ -45,6 +45,8 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
             "src/ui/RetainedUI.cpp": "bool RetainedUI_ProcessEvent(const sysEvent_s* event) { return event != nullptr; }\n",
             "src/framework/EventLoop.cpp": "void idEventLoop_ProcessEvent() {}\n",
             "src/framework/Session_menu.cpp": "void idSessionLocal_MenuEvent() {}\n",
+            "src/framework/Session.h": "class idSession {};\n",
+            "src/framework/Session_local.h": "class idSessionLocal {};\n",
             "tools/tests/sdl3_strict_window.py": "STRICT = False\n",
             "tools/tests/sdl3_multidisplay_windowing.py": "MULTI = False\n",
         }
