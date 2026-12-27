@@ -37,6 +37,15 @@ class RunnerYayCacheCleanupTests(unittest.TestCase):
         self.assertTrue(metadata_references("current.tar.gz", "source = https://host/current.tar.gz"))
         self.assertFalse(metadata_references("old.tar.gz", "source = https://host/current.tar.gz"))
 
+    def test_untracked_source_cache_is_approved_but_unexpected_files_are_not(self):
+        from cleanup_runner_yay_cache import untracked_item_is_approved
+
+        self.assertTrue(untracked_item_is_approved("src/Project/file.cpp", (), ("pkgver=1", "")))
+        self.assertTrue(untracked_item_is_approved("OldApp-1.0.tar.gz", ("OldApp-1.0.tar.gz",), ("", "")))
+        self.assertTrue(untracked_item_is_approved("CurrentApp-2.0.tar.gz", (), ("source = CurrentApp-2.0.tar.gz", "")))
+        self.assertFalse(untracked_item_is_approved("notes.txt", (), ("pkgver=1", "")))
+        self.assertFalse(untracked_item_is_approved("custom/changes.patch", (), ("pkgver=1", "")))
+
     def test_recipe_version_parser(self):
         text = 'pkgname=demo\npkgver=1.2.3\npkgrel=4\n'
         self.assertEqual(parse_recipe_version(text), "1.2.3-4")

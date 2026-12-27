@@ -72,7 +72,20 @@ def require_idle_package_tools() -> None:
         if result.returncode not in (1,):
             raise RuntimeError(f"could not check for active {process} process: {result.stderr.strip()}")
 
-def package_repo(cache_root: Path, package: str) -> tuple[Path, str, str]:
+def untracked_item_is_approved(name: str, package_artifacts: tuple[str, ...], metadata: tuple[str, str]) -> bool:
+    # yay keeps downloaded/extracted source under src/ as untracked cache data.
+    # Preserve all of it except the one explicitly selected generated build subtree.
+    if name.startswith("src/"):
+        return True
+    basename = Path(name).name
+    return name in package_artifacts or any(basename in text for text in metadata)
+
+
+def package_repo(
+    cache_root: Path,
+    package: str,
+    package_artifacts: tuple[str, ...] = (),
+) -> tuple[Path, str, str]:
     root = cache_root / package
     if root.is_symlink() or not root.is_dir():
         raise RuntimeError(f"expected regular AUR package cache is absent or symlinked: {root}")
@@ -81,18 +94,30 @@ def package_repo(cache_root: Path, package: str) -> tuple[Path, str, str]:
         raise RuntimeError(f"AUR package cache escapes the approved root: {root}")
     top = run(["git", "-C", str(root), "rev-parse", "--show-toplevel"])
     remote = run(["git", "-C", str(root), "remote", "get-url", "origin"])
-    status = run(["git", "-C", str(root), "status", "--porcelain=v1", "--untracked-files=all"])
+    tracked = run(["git", "-C", str(root), "status", "--porcelain=v1", "--untracked-files=no"])
+    others = run(["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"])
     if top.returncode or Path(top.stdout.strip()).resolve() != root:
         raise RuntimeError(f"AUR cache is not its own Git root: {root}")
     if remote.returncode or "aur.archlinux.org" not in remote.stdout.lower() or package not in remote.stdout.lower():
         raise RuntimeError(f"unexpected AUR Git remote for {package}: {remote.stdout.strip()}")
-    if status.returncode or status.stdout.strip():
-        raise RuntimeError(f"AUR recipe checkout has local/untracked changes; preserving {root}: {status.stdout.strip()}")
+    if tracked.returncode or tracked.stdout.strip():
+        raise RuntimeError(f"AUR recipe checkout has modified tracked files; preserving {root}: {tracked.stdout.strip()}")
     pkgbuild = root / "PKGBUILD"
     srcinfo = root / ".SRCINFO"
     if pkgbuild.is_symlink() or srcinfo.is_symlink() or not pkgbuild.is_file() or not srcinfo.is_file():
         raise RuntimeError(f"missing or unsafe PKGBUILD/.SRCINFO for {package}")
-    return root, pkgbuild.read_text(encoding="utf-8"), srcinfo.read_text(encoding="utf-8")
+    pkgbuild_text = pkgbuild.read_text(encoding="utf-8")
+    srcinfo_text = srcinfo.read_text(encoding="utf-8")
+    metadata = (pkgbuild_text, srcinfo_text)
+    if others.returncode:
+        raise RuntimeError(f"could not enumerate untracked AUR cache files for {package}: {others.stderr.strip()}")
+    unexpected = [
+        name for name in others.stdout.splitlines()
+        if not untracked_item_is_approved(name, package_artifacts, metadata)
+    ]
+    if unexpected:
+        raise RuntimeError(f"unexpected untracked files in AUR cache {root}; preserving it: " + ", ".join(unexpected[:8]))
+    return root, pkgbuild_text, srcinfo_text
 
 def installed_version(package: str) -> str | None:
     result = run(["pacman", "-Q", package])
@@ -133,7 +158,7 @@ def clean_orca_build(cache_root: Path, now: float, apply: bool) -> int:
         print(f"KEEP OrcaSlicer cache because a related package is installed: {', '.join(similar)}")
         return 0
 
-    root, pkgbuild, srcinfo = package_repo(cache_root, package)
+    root, pkgbuild, srcinfo = package_repo(cache_root, package, ("OrcaSlicer-v2.4.2.tar.gz",))
     recipe_version = parse_recipe_version(pkgbuild)
     if recipe_version != "2.5.3-1" or "OrcaSlicer-v2.5.3.tar.gz" not in srcinfo:
         print("KEEP OrcaSlicer cache because current AUR recipe identity differs from the inspected 2.5.3 source.")
@@ -146,9 +171,8 @@ def clean_orca_build(cache_root: Path, now: float, apply: bool) -> int:
         return 0
     relative = target.relative_to(root).as_posix()
     tracked = run(["git", "-C", str(root), "ls-files", "--", relative])
-    ignored = run(["git", "-C", str(root), "check-ignore", "-q", relative])
-    if tracked.returncode or tracked.stdout.strip() or ignored.returncode != 0:
-        print("KEEP OrcaSlicer deps/build because Git does not prove it is untracked and ignored.")
+    if tracked.returncode or tracked.stdout.strip() or not relative.startswith("src/"):
+        print("KEEP OrcaSlicer deps/build because Git does not prove it is an untracked source-cache path.")
         return 0
     age = now - target.stat().st_mtime
     if age < MIN_AGE_SECONDS:
@@ -187,7 +211,7 @@ def cleanup(home: Path, apply: bool) -> int:
         if installed != expected:
             print(f"KEEP {package}: installed version {installed or 'not installed'} does not match expected current version {expected}.")
             continue
-        root, pkgbuild, srcinfo = package_repo(cache_root, package)
+        root, pkgbuild, srcinfo = package_repo(cache_root, package, candidates)
         recipe_version = parse_recipe_version(pkgbuild)
         if recipe_version != expected:
             print(f"KEEP {package}: PKGBUILD version {recipe_version!r} does not match installed {installed}.")
