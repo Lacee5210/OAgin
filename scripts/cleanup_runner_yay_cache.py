@@ -31,6 +31,7 @@ STALE_ARTIFACTS = {
     ),
     "visual-studio-code-electron-bin": (
         "visual-studio-code-electron-1.125.0-x86_64.rpm",
+        "visual-studio-code-electron-1.130.0-x86_64.rpm",
         "visual-studio-code-electron-1.128.0-x86_64.rpm",
         "visual-studio-code-electron-1.137.0-x86_64.rpm",
         "visual-studio-code-electron-bin-1.137.0-1-x86_64.pkg.tar.zst",
@@ -42,6 +43,14 @@ EXPECTED_INSTALLED = {
     "android-studio": "2026.2.2.11-1",
     "lmstudio-bin": "0.4.30-2",
     "visual-studio-code-electron-bin": "1.149.0-1",
+}
+
+# Keep the current installed VS Code package archive even though the current
+# PKGBUILD lists the upstream RPM as source rather than this yay package tarball.
+PRESERVED_ARTIFACTS = {
+    "visual-studio-code-electron-bin": (
+        "visual-studio-code-electron-bin-1.149.0-1-x86_64.pkg.tar.zst",
+    ),
 }
 
 def run(args: list[str], *, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -211,7 +220,9 @@ def cleanup(home: Path, apply: bool) -> int:
         if installed != expected:
             print(f"KEEP {package}: installed version {installed or 'not installed'} does not match expected current version {expected}.")
             continue
-        root, pkgbuild, srcinfo = package_repo(cache_root, package, candidates)
+        root, pkgbuild, srcinfo = package_repo(
+            cache_root, package, candidates + PRESERVED_ARTIFACTS.get(package, ())
+        )
         recipe_version = parse_recipe_version(pkgbuild)
         if recipe_version != expected:
             print(f"KEEP {package}: PKGBUILD version {recipe_version!r} does not match installed {installed}.")
