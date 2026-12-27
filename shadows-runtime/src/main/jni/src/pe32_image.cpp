@@ -331,21 +331,32 @@ Pe32PointerScanResult Pe32Image::scan_readable_data_pointers(
         return result;
     }
 
-    const auto is_readable_data_target = [this](std::uint32_t target_rva) noexcept {
-        if (target_rva < size_of_headers_ || target_rva >= size_of_image_) return false;
-        for (const Pe32Section& section : sections_) {
-            if (target_rva < section.virtual_address) continue;
+    std::vector<const Pe32Section*> target_sections;
+    target_sections.reserve(sections_.size());
+    for (const Pe32Section& section : sections_) {
+        target_sections.push_back(&section);
+    }
+    std::sort(target_sections.begin(), target_sections.end(),
+        [](const Pe32Section* left, const Pe32Section* right) {
+            return left->virtual_address < right->virtual_address;
+        });
+
+    const auto is_readable_data_target =
+        [this, &target_sections](std::uint32_t target_rva) noexcept {
+            if (target_rva < size_of_headers_ || target_rva >= size_of_image_) return false;
+            const auto upper = std::upper_bound(
+                target_sections.begin(), target_sections.end(), target_rva,
+                [](std::uint32_t rva, const Pe32Section* section) {
+                    return rva < section->virtual_address;
+                });
+            if (upper == target_sections.begin()) return false;
+            const Pe32Section& section = **std::prev(upper);
             const std::uint64_t delta =
                 static_cast<std::uint64_t>(target_rva) - section.virtual_address;
-            if (delta >= section.raw_data_size) continue;
-            if ((section.characteristics & kImageScnMemRead) == 0 ||
-                (section.characteristics & kImageScnMemExecute) != 0) {
-                return false;
-            }
-            return true;
-        }
-        return false;
-    };
+            if (delta >= section.raw_data_size) return false;
+            return (section.characteristics & kImageScnMemRead) != 0 &&
+                   (section.characteristics & kImageScnMemExecute) == 0;
+        };
 
     for (const Pe32Section& section : sections_) {
         if ((section.characteristics & kImageScnMemRead) == 0 ||
@@ -386,9 +397,7 @@ Pe32PointerScanResult Pe32Image::scan_readable_data_pointers(
                     encoding = Pe32PointerEncoding::AbsoluteVirtualAddress;
                     resolved = true;
                 }
-            }
-
-            if (!resolved && value < size_of_image_ && is_readable_data_target(value)) {
+            } else if (value < size_of_image_ && is_readable_data_target(value)) {
                 target_rva = value;
                 encoding = Pe32PointerEncoding::ImageBaseRelative;
                 resolved = true;
