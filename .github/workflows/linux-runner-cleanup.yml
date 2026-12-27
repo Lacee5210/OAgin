@@ -118,7 +118,7 @@ jobs:
               echo "### $package_cache"
               du -x -h -d4 -- "$path" 2>/dev/null | sort -h | tail -n 35 || true
               echo "Largest regular files:"
-              find "$path" -maxdepth 5 -type f -printf '%s %TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort -nr | head -n 25
+              find "$path" -maxdepth 5 -type f -printf '%s %TY-%Tm-%Td %TH:%TM %p\\n' 2>/dev/null | sort -nr | sed -n '1,25p'
               if command -v pacman >/dev/null 2>&1; then
                 pacman -Q "$package_cache" 2>&1 || true
               fi
