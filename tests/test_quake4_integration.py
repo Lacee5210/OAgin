@@ -361,7 +361,11 @@ class Quake4IntegrationTests(unittest.TestCase):
             desktop_focus = focus_function.split("#else", 1)[1].split("#endif", 1)[0]
             self.assertIn("SDL_GetAtomicInt(&s_sdlAppBackgrounded) == 0", android_focus)
             self.assertNotIn("SDL_GetWindowFlags", android_focus)
-            self.assertNotIn("SDL_WINDOW_HIDDEN", android_focus)
+            android_focus_code = "\n".join(
+                line for line in android_focus.splitlines()
+                if not line.lstrip().startswith("//")
+            )
+            self.assertNotIn("SDL_WINDOW_HIDDEN", android_focus_code)
             self.assertIn("SDL_WINDOW_INPUT_FOCUS", desktop_focus)
             self.assertIn("SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED", desktop_focus)
             mouse = patched.split("static bool SDL3_ShouldRouteMenuMouse(void)", 1)[1].split(

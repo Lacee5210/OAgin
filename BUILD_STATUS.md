@@ -1,3 +1,7 @@
+## 2026-12-27 — Quake 4 v9 regression assertion refinement after run #363
+
+Run [#363](https://github.com/Lacee5210/OAgin/actions/runs/52169716395) completed the revised 630-test source gate with 629 passing and 2 skipped; the remaining single failure was the Android focus-policy source assertion matching `SDL_WINDOW_HIDDEN` in an explanatory C++ comment. The actual generated Android branch contains no SDL window-flag check, and the standalone C++ policy test compiled and ran for both Android and desktop. The test now strips C++ line comments before asserting that the Android executable branch excludes the hidden-window flag. No production C++ behavior changed. Native compilation remained correctly skipped behind the source gate.
+
 ## 2026-12-27 — Quake 4 v9 regression-fixture correction after run #362
 
 Quake 4 isolated run [#362](https://github.com/Lacee5210/OAgin/actions/runs/52169306929) completed checkout, LFS verification, worktree/cache recovery and runner setup. The full 630-test source gate found three test-only issues (2 failures, 1 error); native dependencies and the Quake 4 compiler were correctly skipped. No Core artifact was rebuilt or replaced.
