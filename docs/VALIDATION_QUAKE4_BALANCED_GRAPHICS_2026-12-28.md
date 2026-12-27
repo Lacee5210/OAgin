@@ -48,3 +48,44 @@ The backup preserves the original bytes. Saved settings, save games, retail PK4 
 ## Scope / build decision
 
 This is a renderer-settings recovery issue, not evidence of an invalid Core or mismatched native-library provenance. Keep Quake 4 Core #364 and the verified OAgin 0.5.116 package unchanged while checking recovery. No native engine rebuild is justified by the screenshot alone. Do not retry the Balanced preset until the baseline launch has been restored and the failing renderer setting is identified.
+
+
+## Uploaded crash traces — 2026-12-28
+
+The uploaded oagin.log and protobuf tombstone establish two separate failures that must not be conflated.
+
+### 1. The display-recovery failure is a strict Android window-policy rejection
+
+In the earlier process PID 24622, SDL successfully creates a GLES 3.0 context with MSAA 0 and reports a 24-bit depth buffer plus 8-bit stencil. Immediately afterwards, the patched strict window-settings path emits:
+
+"SDL3: strict screen parameter application failed: Android Activity owns window visibility and maximization"
+
+It shuts down the already-created OpenGL subsystem and then emits the higher-level fatal:
+
+"FATAL: Settings display recovery failed: Unable to initialize OpenGL. Recovery data was retained."
+
+This is not evidence that EGL/GLES context creation itself failed. The specific failure is the Android Activity-owned visibility/maximization guard in tools/patch_quake4_android_window_placement.py, which currently rejects a recovered desktop hiddenWindow or maximized request before strict settings recovery can complete.
+
+The following process PID 25920 proves that OAgin 0.5.116's existing safe recovery executed successfully: it emitted QUAKE4_SETTINGS_RECOVERY_ARCHIVED, moved the 11,640-byte journal to baseoq4/logs/ui-settings-recovery.failed-1798415472455.dat, verified installed Core #364, and recreated a GLES 3.0 context. Thus the archive/recovery mechanism is working; the remaining issue is the native Android window-state policy.
+
+### 2. A separate native renderer SIGSEGV occurred in an earlier process
+
+The protobuf tombstone is from PID 23859 / TID 23900 (SDLThread) at 2026-12-28 00:44:38 +0100. It records SIGSEGV (signal 11), SEGV_MAPERR, and a null pointer dereference.
+
+The native stack begins inside the APK's librenderer-gles_arm64.so at module-relative PCs 0x304788 and 0x24f110, then enters libgame-sp_arm64.so at 0x260e78, 0x319374, 0x319dac and 0x23b560, followed by the named engine frames idSessionLocal::Draw(), idSessionLocal::UpdateScreen(bool) and idCommonLocal::Frame(). The fault therefore occurs on the SDL render thread during a game-frame draw path, not in Java startup or the Core installer.
+
+The current post-recovery PID 25920 log also repeats a renderer bootstrap inconsistency on the actual Core #364:
+- selected renderer tier: ModernGL41;
+- bridge=none, modernExecutor=no, defaultVisible=ARB2;
+- the GLES path reports that it has no ARB assembly programs/ARB2 bridge;
+- it then reports that the modern tier is routed through an ARB2 compatibility bridge even though that bridge is absent on the ES profile.
+
+This is a concrete compatibility warning on the current build and a diagnostic lead for the draw-path crash, but it does not by itself prove which null pointer was dereferenced. Do not assign fault to the Mali driver or alter renderer source until the two exact PCs are symbolized against the APK's matching ELF files.
+
+### 3. Exact-binary Ghidra analysis
+
+Added a diagnostics-only workflow at .github/workflows/quake4-renderer-crash-symbolication.yml. It downloads OAgin v0.5.116, verifies the published APK SHA-256, extracts the exact renderer/SP-game libraries, and uses the installed Ghidra headless analyzer on the self-hosted Linux runner. It analyzes the two renderer PCs and four SP-game caller PCs listed above. It does not configure Gradle, NDK, Meson or Ninja, and does not compile or publish any Engine Core. Its temporary APK/project directory is removed at the end; the persistent Quake 4 incremental build cache is untouched.
+
+### Current decision
+
+Keep OAgin 0.5.116 and Quake 4 Core #364 installed as the recovery baseline. The display-recovery policy has a source-level fix candidate: Android Activity-owned hide/maximize state should be treated as non-authoritative and ignored during strict recovery, while preserving the actual Activity Surface state. The independent SIGSEGV remains under symbol-level investigation; no speculative renderer/null-pointer patch has been applied yet.

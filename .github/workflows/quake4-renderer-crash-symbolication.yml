@@ -1,0 +1,147 @@
+name: Quake 4 renderer crash symbolication
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/quake4-renderer-crash-symbolication.yml'
+      - 'tools/ghidra/Quake4CrashAddressAnalysis.java'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oagin-quake4-renderer-symbolication
+  cancel-in-progress: false
+
+jobs:
+  symbolize-0-5-116-renderer:
+    name: Symbolize Quake 4 #364 crash addresses (no native build)
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 45
+    steps:
+      - name: Checkout OAgin analysis script
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 1
+          clean: false
+
+      - name: Download exact published OAgin 0.5.116 APK and verify digest
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          APK_URL="https://github.com/Lacee5210/OAgin/releases/download/v0.5.116/OAgin-v0.5.116-Android-ARM64-debug.apk"
+          APK_SHA256="a58ade0858f3577cccd5ece99314685ca70fef2452672db851bd3400f13d5164"
+          WORK="$(mktemp -d "${RUNNER_TEMP:-/tmp}/oagin-q4-ghidra.XXXXXX")"
+          echo "OAGIN_Q4_GHIDRA_WORK=$WORK" >> "$GITHUB_ENV"
+          echo "OAGIN_Q4_GHIDRA_APK=$WORK/OAgin-v0.5.116.apk" >> "$GITHUB_ENV"
+          df -h "$WORK"
+          curl --fail --location --retry 4 --retry-all-errors --connect-timeout 30 \
+            "$APK_URL" -o "$WORK/OAgin-v0.5.116.apk"
+          ACTUAL="$(sha256sum "$WORK/OAgin-v0.5.116.apk" | awk '{print $1}')"
+          [[ "$ACTUAL" == "$APK_SHA256" ]] || {
+            echo "APK SHA-256 mismatch: expected $APK_SHA256, got $ACTUAL" >&2
+            exit 1
+          }
+          echo "PASS: exact OAgin 0.5.116 release APK SHA-256 verified: $ACTUAL"
+
+      - name: Extract the exact Quake 4 renderer and SP game ELF libraries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - "$OAGIN_Q4_GHIDRA_APK" "$OAGIN_Q4_GHIDRA_WORK" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+          import zipfile
+
+          apk = pathlib.Path(sys.argv[1])
+          out = pathlib.Path(sys.argv[2])
+          required = (
+              "lib/arm64-v8a/librenderer-gles_arm64.so",
+              "lib/arm64-v8a/libgame-sp_arm64.so",
+          )
+          with zipfile.ZipFile(apk) as archive:
+              names = archive.namelist()
+              for relative in required:
+                  matches = [name for name in names if name == relative]
+                  if len(matches) != 1:
+                      raise SystemExit(f"Expected exactly one {relative}; found {len(matches)}")
+                  target = out / pathlib.Path(relative).name
+                  digest = hashlib.sha256()
+                  with archive.open(relative) as source, target.open("wb") as destination:
+                      while True:
+                          chunk = source.read(1024 * 1024)
+                          if not chunk:
+                              break
+                          digest.update(chunk)
+                          destination.write(chunk)
+                  print(f"PASS: extracted {relative}")
+                  print(f"  bytes={target.stat().st_size}")
+                  print(f"  sha256={digest.hexdigest()}")
+          PY
+
+      - name: Locate installed Ghidra and symbolize tombstone PCs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ANALYZE_HEADLESS="$(command -v analyzeHeadless 2>/dev/null || true)"
+          if [[ -z "$ANALYZE_HEADLESS" ]]; then
+            for ROOT in "$HOME" /opt /usr/local; do
+              [[ -d "$ROOT" ]] || continue
+              ANALYZE_HEADLESS="$(find "$ROOT" -maxdepth 7 -type f -name analyzeHeadless.sh -print -quit 2>/dev/null || true)"
+              [[ -n "$ANALYZE_HEADLESS" ]] && break
+            done
+          fi
+          [[ -n "$ANALYZE_HEADLESS" && -x "$ANALYZE_HEADLESS" ]] || {
+            echo "Ghidra analyzeHeadless was not found on the configured self-hosted runner." >&2
+            exit 1
+          }
+          echo "Ghidra headless: $ANALYZE_HEADLESS"
+          PROJECT="$OAGIN_Q4_GHIDRA_WORK/project"
+          SCRIPT="$GITHUB_WORKSPACE/tools/ghidra/Quake4CrashAddressAnalysis.java"
+          mkdir -p "$PROJECT"
+          {
+            echo "## Quake 4 Core #364 renderer crash symbolication"
+            echo ""
+            echo "APK: OAgin 0.5.116; SHA-256 verified."
+            echo ""
+            echo "Tombstone PCs are module-relative offsets from the uploaded Android crash trace."
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          while IFS='|' read -r LIB ADDRESSES; do
+            IFS=',' read -r -a ADDRESS_ARRAY <<< "$ADDRESSES"
+            echo "===== Ghidra analysis: $LIB ====="
+            "$ANALYZE_HEADLESS" "$PROJECT" "Q4_${LIB%.so}" \
+              -import "$OAGIN_Q4_GHIDRA_WORK/$LIB" -overwrite \
+              -analysisTimeoutPerFile 900 \
+              -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+              -postScript Quake4CrashAddressAnalysis.java "${ADDRESS_ARRAY[@]}" \
+              2>&1 | tee "$OAGIN_Q4_GHIDRA_WORK/${LIB}.ghidra.log"
+            {
+              echo "### $LIB"
+              echo ""
+              echo "--- Ghidra output begins ---"
+              cat "$OAGIN_Q4_GHIDRA_WORK/${LIB}.ghidra.log"
+              echo "--- Ghidra output ends ---"
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
+          done <<'TARGETS'
+          librenderer-gles_arm64.so|0x304788,0x24f110
+          libgame-sp_arm64.so|0x260e78,0x319374,0x319dac,0x23b560
+          TARGETS
+          echo "PASS: Ghidra analysis completed against the exact published APK binaries."
+
+      - name: Remove temporary APK and Ghidra project data
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${OAGIN_Q4_GHIDRA_WORK:-}" && -d "$OAGIN_Q4_GHIDRA_WORK" ]]; then
+            du -sh "$OAGIN_Q4_GHIDRA_WORK" || true
+            rm -rf -- "$OAGIN_Q4_GHIDRA_WORK"
+            echo "Removed temporary APK/Ghidra workspace; persistent engine caches were not touched."
+          fi
