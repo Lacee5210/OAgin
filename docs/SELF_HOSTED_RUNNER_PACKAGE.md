@@ -94,3 +94,7 @@ Runner cleanup #10 confirmed the four large AUR cache trees. OrcaSlicer 2.5.3 is
 ## 2026-12-27 — AUR source-cache validation rule correction
 
 Runner cleanup #11 stopped before deletion because AUR `src/` trees are normal untracked build-input directories, not tracked recipe edits. The helper now rejects all modified tracked files, but permits untracked paths only under `src/`, exact stale artifact names from its allowlist, or source basenames explicitly referenced by current PKGBUILD/.SRCINFO. Unknown untracked files still block cleanup. The OrcaSlicer target must also be under `src/`, contain no tracked files, belong to the clean `orca-slicer` AUR checkout, be older than 14 days, and the package must remain uninstalled. No files were removed by #11.
+
+## 2026-12-27 — targeted runner cleanup retry
+
+Run #11 stopped before deletion because normal AUR `src/` download/extraction files were mistakenly treated as unexpected untracked files. No data was removed. The helper now accepts only untracked paths rooted under `src/`, the fixed old-package artifact allowlist, or source basenames referenced by the clean current PKGBUILD/.SRCINFO; modified tracked recipes and unknown untracked files still block cleanup. The Linux maintenance workflow is now triggered by changes to the helper and its unit test as well as by changes to the workflow file itself. Its regression invocation uses unittest discovery to avoid relying on tests being an importable Python package. Revision 151 retains `engine=package`, so no native engine build is selected.
