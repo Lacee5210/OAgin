@@ -1,5 +1,15 @@
 # Android touch, mouse cursor and menu input
 
+## 2026-12-27 — Quake 4 Android SurfaceView focus policy (native Core v9)
+
+The 0.5.113 device trace proves Java-to-SDL delivery, native finger routing, K_MOUSE1 enqueue, EventLoop dequeue and retained-home MenuEvent dispatch. The retained-home hand-off guard reports `blocked=0`, but that field does not report the separate `idUserInterfaceRetained::Impl::AcceptInput()` result. That function calls `Sys_SDL_IsGameWindowFocused()`; the pinned SDL3 implementation treated `SDL_WINDOW_HIDDEN` as loss of focus even though Android owns the visible SurfaceView through its Activity. This caused the retained menu to return before processing the click.
+
+The Quake 4-only v9 source patch keeps the shared foreground/background, video-reference and window-existence guards. On Android it uses SDL's atomic Activity-background state as the focus authority and deliberately ignores SDL desktop window flags. On Windows/Linux/macOS the original `SDL_WINDOW_INPUT_FOCUS`, `SDL_WINDOW_HIDDEN` and `SDL_WINDOW_MINIMIZED` policy is unchanged. Android background/foreground transitions continue to set and clear the atomic state in the existing lifecycle event watch; no Java overlay, input ABI, coordinate offset or shared engine is changed.
+
+The regression suite now checks the transformed patch idempotently and compiles/runs the exact generated focus function for Android and desktop configurations. Android foreground with a hidden/minimized SDL flag is accepted; app-background, missing-window and released-video states are rejected. Desktop hidden/minimized/unfocused windows remain rejected. The existing surface-local coordinate path is intentionally unchanged because the available trace does not justify adding a 234-pixel screen-origin correction.
+
+Core build and physical-device acceptance are separate gates. The isolated Quake 4 ARM64 Core must pass source tests, native build, provenance and ELF/16 KB validation. After installation, a center tap on each visible title-menu item must activate it, and the same session's `openq4.log` must show `home-result` with the expected cursor coordinates and a resulting menu transition. A successful CI build alone is not proof of device interaction.
+
 ## 2026-12-25 — Correct SDL3 touch coordinate space and Android audio startup (OAgin 0.5.107)
 
 The 0.5.105 full-Activity-window coordinate correction was based on an incorrect assumption and has been removed. The pinned SDL 3.4.18 Android implementation was checked end to end:

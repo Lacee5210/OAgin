@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-touch-menu-event-consumer-v8"
+PATCH_ID = "android-touch-menu-event-consumer-v9"
 BACKEND = Path("src/sys/sdl3/sdl3_backend.cpp")
 RETAINED_UI = Path("src/ui/RetainedUI.cpp")
 MARKER = "// OAGIN_ANDROID_TOUCH_MENU_ROUTE_V3"
@@ -31,6 +31,8 @@ MOUSE_SIGNATURE = "static bool SDL3_ShouldRouteMenuMouse(void) {"
 TOUCH_SIGNATURE = "static bool SDL3_ShouldRouteMenuTouch(void) {"
 LOG_SIGNATURE = "static void SDL3_LogAndroidTouchRoute("
 FINGER_SIGNATURE = "static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventTime) {"
+FOCUS_SIGNATURE = "bool Sys_SDL_IsGameWindowFocused(void) {"
+FOCUS_MARKER = "// OAGIN_ANDROID_SURFACE_FOCUS_V1"
 
 MOUSE_ROUTE = re.compile(r"SDL3_ShouldRouteMenuMouse\(\)\s*&&\s*SDL3_SetRoutedCursorFromWindowPosition")
 TOUCH_ROUTE = re.compile(r"(?:SDL3_ShouldRouteMenuTouch\(\)|touchRoute)\s*&&\s*SDL3_SetRoutedCursorFromWindowPosition")
@@ -56,6 +58,26 @@ static bool SDL3_ShouldRouteMenuTouch(void) {
 	}
 #endif
 	return (session != NULL && session->IsGUIActive()) || (console != NULL && console->Active());
+}
+"""
+
+ANDROID_FOCUS_FUNCTION = r"""bool Sys_SDL_IsGameWindowFocused(void) {
+	if (s_sdlAppInBackground || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+		return false;
+	}
+
+#if defined(__ANDROID__)
+	// OAGIN_ANDROID_SURFACE_FOCUS_V1
+	// Android owns visibility and input focus through the Activity/SurfaceView
+	// lifecycle. SDL_WINDOW_HIDDEN is expected on this host and is not a focus
+	// signal. The atomic background state also closes the input gate before a
+	// queued SDL lifecycle event has been drained on the engine thread.
+	return SDL_GetAtomicInt(&s_sdlAppBackgrounded) == 0;
+#else
+	const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+	return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 &&
+		(flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+#endif
 }
 """
 
@@ -350,7 +372,38 @@ def transform_menu_pointer_target(source: str) -> str:
     return source
 
 
+def transform_android_window_focus(source: str) -> str:
+    """Use Android Activity lifecycle as focus authority; preserve desktop window semantics."""
+    start, end = function_span(source, FOCUS_SIGNATURE)
+    body = source[start:end]
+    if FOCUS_MARKER in body:
+        required = (
+            "#if defined(__ANDROID__)",
+            "SDL_GetAtomicInt(&s_sdlAppBackgrounded) == 0",
+            "#else",
+            "SDL_WINDOW_INPUT_FOCUS",
+            "SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED",
+            "#endif",
+        )
+        if source.count(FOCUS_MARKER) != 1 or any(item not in body for item in required):
+            raise ValueError("The Android SurfaceView focus policy is incomplete or duplicated.")
+        return source
+
+    # Fail closed if upstream changes the lifecycle guards or desktop policy.
+    required_upstream = (
+        "s_sdlAppInBackground",
+        "s_sdlVideoReferenceHeld",
+        "s_sdlWindow == NULL",
+        "SDL_WINDOW_INPUT_FOCUS",
+        "SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED",
+    )
+    if any(item not in body for item in required_upstream):
+        raise ValueError("Pinned SDL game-window focus implementation changed; review before patching.")
+    return source[:start] + ANDROID_FOCUS_FUNCTION + source[end:]
+
+
 def transform_backend(source: str) -> str:
+    source = transform_android_window_focus(source)
     source = transform_menu_pointer_target(source)
     if V2_MARKER in source:
         source = upgrade_v2_backend_source(source)

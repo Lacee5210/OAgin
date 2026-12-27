@@ -1,3 +1,9 @@
+## 2026-12-27 — Quake 4 Android touch focus correction v9 (build pending)
+
+The pinned openQ4 v0.15.0 audit found that `idUserInterfaceRetained::Impl::AcceptInput()` used `Sys_SDL_IsGameWindowFocused()`, which rejected Android input whenever SDL reported its Activity-owned window as hidden. The Android touch route already bypassed the desktop mouse gate, but that did not bypass the Retained UI focus gate. The v9 patch changes only the Quake 4 SDL backend: Android uses the existing atomic Activity-background state plus valid video/window ownership; desktop keeps its original SDL window-focus policy.
+
+Added an idempotent source patch and regressions that verify the Android/desktop branches and compile/run the exact generated focus function under both platform defines. The native coordinate transform and all other Engine Cores remain untouched. The per-engine selection marker is set to `engine=quake4`; no other engine is selected. Awaiting isolated Quake 4 ARM64 Core build and device validation.
+
 ## 2026-12-27 — OAgin 0.5.115 package workflow #1258: two stale versionCode assertions corrected
 
 Package-only workflow [#1258](https://github.com/Lacee5210/OAgin/actions/runs/52155846644) passed artifact selection and pristine checkout, then stopped at the clean-source regression suite before SDK install, Core restore, Gradle or APK publication. The 629-test suite reported 625 passed, 2 skipped and 2 failed. The failures were exclusively stale test expectations: `test_current_app_version_retains_the_oagin_terminal_theme` expected versionCode 122 and `test_app_release_version_is_incremented_for_the_feature` also expected 122, while the app Gradle configuration correctly declares versionCode 123 / versionName 0.5.115. All other tests, including the Quake 4 log-path collector test and source checks, passed.

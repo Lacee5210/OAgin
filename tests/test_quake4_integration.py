@@ -157,9 +157,18 @@ class Quake4IntegrationTests(unittest.TestCase):
         patcher_source = patcher.read_text(encoding="utf-8")
         self.assertIn("Session_MenuInputGUI()", patcher_source)
         self.assertIn("MenuInputGUI() const", patcher_source)
-        self.assertIn("android-touch-menu-event-consumer-v8", patcher_source)
+        self.assertIn("android-touch-menu-event-consumer-v9", patcher_source)
         self.assertIn("MENU_POINTER_FUNCTION", patcher_source)
         fixture = textwrap.dedent("""
+            bool Sys_SDL_IsGameWindowFocused(void) {
+                if (s_sdlAppInBackground || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+                    return false;
+                }
+                const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+                return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 &&
+                    (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+            }
+
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
                         || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) {
@@ -333,6 +342,17 @@ class Quake4IntegrationTests(unittest.TestCase):
 
             patched = backend.read_text(encoding="utf-8")
             retained_patched = retained.read_text(encoding="utf-8")
+            focus_start = patched.index("bool Sys_SDL_IsGameWindowFocused(void) {")
+            focus_end = patched.index("\n}\n\nstatic bool SDL3_ShouldRouteMenuMouse", focus_start) + 2
+            focus_function = patched[focus_start:focus_end]
+            self.assertEqual(1, patched.count("OAGIN_ANDROID_SURFACE_FOCUS_V1"))
+            android_focus = focus_function.split("#if defined(__ANDROID__)", 1)[1].split("#else", 1)[0]
+            desktop_focus = focus_function.split("#else", 1)[1].split("#endif", 1)[0]
+            self.assertIn("SDL_GetAtomicInt(&s_sdlAppBackgrounded) == 0", android_focus)
+            self.assertNotIn("SDL_GetWindowFlags", android_focus)
+            self.assertNotIn("SDL_WINDOW_HIDDEN", android_focus)
+            self.assertIn("SDL_WINDOW_INPUT_FOCUS", desktop_focus)
+            self.assertIn("SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED", desktop_focus)
             mouse = patched.split("static bool SDL3_ShouldRouteMenuMouse(void)", 1)[1].split(
                 "static bool SDL3_ShouldRouteMenuTouch(void)", 1
             )[0]
@@ -397,6 +417,109 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertNotIn("virtual idUserInterface *", session_header_patched + session_local_header_patched)
 
 
+
+    def test_quake4_android_surface_focus_policy_compiles_and_obeys_activity_lifecycle(self):
+        import importlib.util
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+        import textwrap
+
+        patcher_path = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_focus_policy_patcher", patcher_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+
+        upstream = textwrap.dedent("""
+            bool Sys_SDL_IsGameWindowFocused(void) {
+                if (s_sdlAppInBackground || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+                    return false;
+                }
+                const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+                return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 &&
+                    (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+            }
+        """)
+        generated = module.transform_android_window_focus(upstream)
+        self.assertEqual(generated, module.transform_android_window_focus(generated))
+        self.assertEqual(1, generated.count("OAGIN_ANDROID_SURFACE_FOCUS_V1"))
+
+        compiler = shutil.which("clang++") or shutil.which("g++") or shutil.which("c++")
+        if compiler is None:
+            self.skipTest("No host C++ compiler is installed for the native focus-policy behavior test.")
+
+        support = r"""
+#include <cassert>
+using SDL_WindowFlags = unsigned int;
+static constexpr SDL_WindowFlags SDL_WINDOW_INPUT_FOCUS = 1u;
+static constexpr SDL_WindowFlags SDL_WINDOW_HIDDEN = 2u;
+static constexpr SDL_WindowFlags SDL_WINDOW_MINIMIZED = 4u;
+static bool s_sdlAppInBackground = false;
+static bool s_sdlVideoReferenceHeld = true;
+static int windowStorage = 1;
+static int* s_sdlWindow = &windowStorage;
+static int s_sdlAppBackgrounded = 0;
+static SDL_WindowFlags currentWindowFlags = 0;
+static int SDL_GetAtomicInt(int* value) { return *value; }
+static SDL_WindowFlags SDL_GetWindowFlags(int*) { return currentWindowFlags; }
+"""
+        main = r"""
+int main() {
+    s_sdlAppInBackground = false;
+    s_sdlVideoReferenceHeld = true;
+    s_sdlWindow = &windowStorage;
+    s_sdlAppBackgrounded = 0;
+#if defined(__ANDROID__)
+    currentWindowFlags = SDL_WINDOW_HIDDEN;
+    assert(Sys_SDL_IsGameWindowFocused());
+    currentWindowFlags = SDL_WINDOW_MINIMIZED;
+    assert(Sys_SDL_IsGameWindowFocused());
+    currentWindowFlags = 0;
+    assert(Sys_SDL_IsGameWindowFocused());
+    s_sdlAppBackgrounded = 1;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    s_sdlAppBackgrounded = 0;
+    s_sdlAppInBackground = true;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    s_sdlAppInBackground = false;
+    s_sdlVideoReferenceHeld = false;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    s_sdlVideoReferenceHeld = true;
+    s_sdlWindow = nullptr;
+    assert(!Sys_SDL_IsGameWindowFocused());
+#else
+    currentWindowFlags = SDL_WINDOW_INPUT_FOCUS;
+    assert(Sys_SDL_IsGameWindowFocused());
+    currentWindowFlags = SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_HIDDEN;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    currentWindowFlags = SDL_WINDOW_INPUT_FOCUS | SDL_WINDOW_MINIMIZED;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    currentWindowFlags = 0;
+    assert(!Sys_SDL_IsGameWindowFocused());
+    s_sdlAppInBackground = true;
+    assert(!Sys_SDL_IsGameWindowFocused());
+#endif
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-focus-") as directory:
+            for platform in ("android", "desktop"):
+                cpp = Path(directory) / f"focus-{platform}.cpp"
+                exe = Path(directory) / f"focus-{platform}"
+                defines = ["-D__ANDROID__=1"] if platform == "android" else []
+                cpp.write_text(support + "\n" + generated + "\n" + main, encoding="utf-8")
+                compiled = subprocess.run(
+                    [compiler, "-std=c++17", *defines, str(cpp), "-o", str(exe)],
+                    text=True, capture_output=True, check=False,
+                )
+                self.assertEqual(0, compiled.returncode, compiled.stdout + compiled.stderr)
+                executed = subprocess.run([str(exe)], text=True, capture_output=True, check=False)
+                self.assertEqual(0, executed.returncode, executed.stdout + executed.stderr)
+
     def test_quake4_event_loop_patcher_migrates_persistent_v1_cache_and_is_idempotent(self):
         import importlib.util
 
@@ -445,8 +568,17 @@ class Quake4IntegrationTests(unittest.TestCase):
         patcher = ROOT / "tools/patch_quake4_android_touch_menu_route.py"
         patcher_source = patcher.read_text(encoding="utf-8")
         self.assertIn("Session_MenuInputGUI()", patcher_source)
-        self.assertIn("android-touch-menu-event-consumer-v8", patcher_source)
+        self.assertIn("android-touch-menu-event-consumer-v9", patcher_source)
         fixture = textwrap.dedent("""
+            bool Sys_SDL_IsGameWindowFocused(void) {
+                if (s_sdlAppInBackground || !s_sdlVideoReferenceHeld || s_sdlWindow == NULL) {
+                    return false;
+                }
+                const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+                return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 &&
+                    (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+            }
+
             static bool SDL3_ShouldRouteMenuMouse(void) {
                 if (!s_sdlWindow || !win32.in_mouse.GetBool()
                         || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) {
@@ -712,13 +844,13 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
                         builder.index("patch_quake4_openal_android_backend.py"))
         self.assertLess(builder.index("patch_quake4_openal_android_backend.py"),
                         builder.index("prepare_android_deps.py"))
-        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v8"', builder)
+        self.assertIn('"androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v9"', builder)
         self.assertIn('"patchedOpenQ4RetainedUiSha256"', builder)
         self.assertIn('"patchedOpenQ4EventLoopSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionMenuSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionHeaderSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionLocalHeaderSha256"', builder)
-        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v8"', builder)
+        self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v9"', builder)
         paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
         self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
         self.assertIn('"src/framework/Session_menu.cpp",', paths_block)
