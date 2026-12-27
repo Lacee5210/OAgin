@@ -343,7 +343,18 @@ class Quake4IntegrationTests(unittest.TestCase):
             patched = backend.read_text(encoding="utf-8")
             retained_patched = retained.read_text(encoding="utf-8")
             focus_start = patched.index("bool Sys_SDL_IsGameWindowFocused(void) {")
-            focus_end = patched.index("\n}\n\nstatic bool SDL3_ShouldRouteMenuMouse", focus_start) + 2
+            focus_open = patched.index("{", focus_start)
+            focus_depth = 0
+            focus_end = None
+            for focus_index in range(focus_open, len(patched)):
+                if patched[focus_index] == "{":
+                    focus_depth += 1
+                elif patched[focus_index] == "}":
+                    focus_depth -= 1
+                    if focus_depth == 0:
+                        focus_end = focus_index + 1
+                        break
+            self.assertIsNotNone(focus_end, "The patched SDL focus function must have balanced braces.")
             focus_function = patched[focus_start:focus_end]
             self.assertEqual(1, patched.count("OAGIN_ANDROID_SURFACE_FOCUS_V1"))
             android_focus = focus_function.split("#if defined(__ANDROID__)", 1)[1].split("#else", 1)[0]
@@ -454,6 +465,7 @@ class Quake4IntegrationTests(unittest.TestCase):
 
         support = r"""
 #include <cassert>
+#include <cstddef>
 using SDL_WindowFlags = unsigned int;
 static constexpr SDL_WindowFlags SDL_WINDOW_INPUT_FOCUS = 1u;
 static constexpr SDL_WindowFlags SDL_WINDOW_HIDDEN = 2u;

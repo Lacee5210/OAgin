@@ -1,5 +1,11 @@
 # Android touch, mouse cursor and menu input
 
+## 2026-12-27 — Quake 4 v9 regression-fixture correction after run #362
+
+Quake 4 isolated run [#362](https://github.com/Lacee5210/OAgin/actions/runs/52169306929) completed checkout, LFS verification, worktree/cache recovery and runner setup. The full 630-test source gate found three test-only issues (2 failures, 1 error); native dependencies and the Quake 4 compiler were correctly skipped. No Core artifact was rebuilt or replaced.
+
+The new focus-policy behavior test needed the standard `<cstddef>` declaration for `NULL` in its standalone C++ fixture. The native patch integration test also assumed the focus function was immediately adjacent to the mouse-route helper; the pinned upstream source keeps other SDL helpers between them, so the test now finds the function by balanced braces. Finally, the generated Core provenance verifier still contained the v8 route-patch ID in its assertion; it now verifies v9. These corrections preserve the production focus policy. The selector remains `engine=quake4`; retry is isolated to Quake 4.
+
 ## 2026-12-27 — Quake 4 Android SurfaceView focus policy (native Core v9)
 
 The 0.5.113 device trace proves Java-to-SDL delivery, native finger routing, K_MOUSE1 enqueue, EventLoop dequeue and retained-home MenuEvent dispatch. The retained-home hand-off guard reports `blocked=0`, but that field does not report the separate `idUserInterfaceRetained::Impl::AcceptInput()` result. That function calls `Sys_SDL_IsGameWindowFocused()`; the pinned SDL3 implementation treated `SDL_WINDOW_HIDDEN` as loss of focus even though Android owns the visible SurfaceView through its Activity. This caused the retained menu to return before processing the click.

@@ -1,3 +1,9 @@
+## 2026-12-27 — Quake 4 v9 regression-fixture correction after run #362
+
+Quake 4 isolated run [#362](https://github.com/Lacee5210/OAgin/actions/runs/52169306929) completed checkout, LFS verification, worktree/cache recovery and runner setup. The full 630-test source gate found three test-only issues (2 failures, 1 error); native dependencies and the Quake 4 compiler were correctly skipped. No Core artifact was rebuilt or replaced.
+
+The new focus-policy behavior test needed the standard `<cstddef>` declaration for `NULL` in its standalone C++ fixture. The native patch integration test also assumed the focus function was immediately adjacent to the mouse-route helper; the pinned upstream source keeps other SDL helpers between them, so the test now finds the function by balanced braces. Finally, the generated Core provenance verifier still contained the v8 route-patch ID in its assertion; it now verifies v9. These corrections preserve the production focus policy. The selector remains `engine=quake4`; retry is isolated to Quake 4.
+
 ## 2026-12-27 — Quake 4 Android touch focus correction v9 (build pending)
 
 The pinned openQ4 v0.15.0 audit found that `idUserInterfaceRetained::Impl::AcceptInput()` used `Sys_SDL_IsGameWindowFocused()`, which rejected Android input whenever SDL reported its Activity-owned window as hidden. The Android touch route already bypassed the desktop mouse gate, but that did not bypass the Retained UI focus gate. The v9 patch changes only the Quake 4 SDL backend: Android uses the existing atomic Activity-background state plus valid video/window ownership; desktop keeps its original SDL window-focus policy.

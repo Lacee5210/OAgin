@@ -562,7 +562,7 @@ assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
-assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v8"
+assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v9"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionHeaderSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionLocalHeaderSha256"]) == 64
