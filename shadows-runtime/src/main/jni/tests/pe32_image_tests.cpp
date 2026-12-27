@@ -189,9 +189,9 @@ int main() {
     });
 
     runner.check("finds absolute and image-base-relative pointers in readable data", [] {
-        const bytes = make_pe32_with_data_section();
-        const image = Pe32Image::parse("DATA00.DLL", bytes.data(), bytes.size());
-        const scan = image.scan_readable_data_pointers();
+        const auto bytes = make_pe32_with_data_section();
+        const auto image = Pe32Image::parse("DATA00.DLL", bytes.data(), bytes.size());
+        const auto scan = image.scan_readable_data_pointers();
         if (scan.truncated || scan.bytes_scanned != 0x200 ||
             scan.candidates.size() != 2 || scan.absolute_candidates != 1 ||
             scan.image_base_relative_candidates != 1) {
