@@ -38,3 +38,7 @@ The pinned openQ4 source shows that SDL cursor placement selected `session->GetA
 ## Quake 4 #345 patcher correction — 2026-12-27
 
 #345 (run 52096804778) passed the 623-test regression suite and source provenance, then failed before Ninja compilation because the pinned v0.15.0 backend did not contain the later `SDL3_GetActiveMenuGui()` wrapper assumed by patcher v6. The patcher now uses v7 and migrates the actual session GetActiveGUI pointer calls instead. No native Quake 4 object was rebuilt in #345; the existing cache is retained. The next build is still Quake 4-only, revision 143.
+
+## Quake 4 #346 regression correction — 2026-12-27
+
+The #346 run (52098052749) passed 622 of 623 regression tests. Its only failure was the test expecting OAGIN_MENU_POINTER_TARGET_V1 after the v7 patcher correctly emitted OAGIN_MENU_POINTER_TARGET_V2. No native compile occurred. The assertion was updated, the marker formatting cleaned up, and the next retry remains engine=quake4 revision 144.

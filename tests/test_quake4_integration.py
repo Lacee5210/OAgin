@@ -380,7 +380,7 @@ class Quake4IntegrationTests(unittest.TestCase):
             self.assertIn("OAGIN_MENU_POINTER_INTERFACE_V1", session_header.read_text(encoding="utf-8"))
             self.assertIn("OAGIN_MENU_POINTER_IMPLEMENTATION_V1", session_local_header.read_text(encoding="utf-8"))
             backend_pointer_target = patched.split("static idUserInterface *SDL3_GetActiveMenuGui(void)", 1)[1]
-            self.assertIn("OAGIN_MENU_POINTER_TARGET_V1", backend_pointer_target)
+            self.assertIn("OAGIN_MENU_POINTER_TARGET_V2", backend_pointer_target)
             self.assertIn("session->GetMenuInputGUI()", backend_pointer_target)
             self.assertNotIn("session->GetActiveGUI()", backend_pointer_target)
             session_header_patched = session_header.read_text(encoding="utf-8")

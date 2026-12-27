@@ -1,3 +1,9 @@
+## 2026-12-27 — Quake 4 Core #346: update the pointer-target marker assertion
+
+The v7 patcher correctly rewrote the synthetic SDL backend's session->GetActiveGUI() call to session->GetMenuInputGUI() and inserted the v2 pointer-target marker. Run [#346](https://github.com/Lacee5210/OAgin/actions/runs/52098052749) passed checkout/LFS/provenance and 622 of 623 regression tests; its sole failure was a stale integration assertion still expecting OAGIN_MENU_POINTER_TARGET_V1. Native compilation did not start.
+
+The test now expects OAGIN_MENU_POINTER_TARGET_V2. The patcher emits the marker as a clean block comment (/* OAGIN_MENU_POINTER_TARGET_V2 */) rather than nesting a line-comment token inside a block comment. The source change itself remains the v7 pinned-source-compatible getter migration. The next attempt remains Quake 4-only, revision 144, preserving the existing openQ4 and Meson/Ninja caches. No other Engine Core is selected.
+
 ## 2026-12-27 — Quake 4 Core #345: adapt retained-menu pointer patch to the pinned v0.15.0 SDL source
 
 The #345 workflow [run 52096804778](https://github.com/Lacee5210/OAgin/actions/runs/52096804778) passed source/provenance validation and all 623 regression tests (two skipped), but stopped before native compilation. The Android touch patcher failed with `Expected exactly one SDL active menu pointer target; found 0.` The initial v6 patch depended on the later `SDL3_GetActiveMenuGui()` wrapper, which is not present in the repository's pinned openQ4 v0.15.0 SDL source. No Quake 4 native object was rebuilt or Core artifact published by #345.

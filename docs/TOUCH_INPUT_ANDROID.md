@@ -268,3 +268,7 @@ The native source mismatch is now isolated: `SDL3_GetActiveMenuGui()` used `idSe
 ## 2026-12-27 — Quake 4 Core #345 patcher anchor correction
 
 The #345 run passed 623 regression tests and provenance checks, but the patcher stopped before native compilation because the pinned v0.15.0 SDL backend has no `SDL3_GetActiveMenuGui()` wrapper. The v7 patcher no longer depends on that newer helper; it migrates the actual `session->GetActiveGUI()` pointer lookups in the pinned SDL backend to `session->GetMenuInputGUI()`, marking and validating every replacement. The retained target resolver in the two Session headers is unchanged. The next retry is Quake 4-only, revision 143; no other Core is selected.
+
+## 2026-12-27 — Quake 4 Core #346 regression follow-up
+
+Run #346 reached the full 623-test suite and failed only because one integration assertion still expected marker v1 after the v7 pointer migration changed it to v2. The patcher fixture had already verified the GetMenuInputGUI() replacement; the native build was skipped because of the stale assertion. The test now expects marker v2, and the inline marker is emitted as a normal block comment. Quake 4-only retry revision 144; no other Core rebuild is selected.
