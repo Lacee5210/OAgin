@@ -1,3 +1,16 @@
+## 2026-12-27 — OAgin 0.5.116 package workflow #1263: three stale regression assertions corrected
+
+Package-only workflow [#1263](https://github.com/Lacee5210/OAgin/actions/runs/52181118103) successfully validated the 13 immutable Core run IDs, checked out the exact source commit and completed Python/shell syntax checks. The 630-test clean-source suite then reported 627 passed, 2 skipped and 3 failures. No SDK/NDK installation, Core restoration, Gradle build, APK assembly or native engine compilation started.
+
+All three failures were stale test fixtures, not production/runtime failures:
+- `test_package_restores_q4_and_bfg_releases_without_running_native_builders` still pinned Quake 4 run 52116028234 / Core #355; the package manifest correctly points to the installed and verified Core #364 / run 52170104855.
+- `test_current_app_version_retains_the_oagin_terminal_theme` still expected versionCode 123 although OAgin 0.5.116 correctly uses versionCode 124.
+- `test_app_release_version_is_incremented_for_the_feature` also still expected versionCode 123.
+
+The three expectations now match the current package inputs: Quake 4 Core #364 and OAgin 0.5.116 / versionCode 124. No production Java/C++/Gradle behavior, app version, Engine Core binaries or Core run IDs were changed by this test-only correction. The build selector remains `engine=package`; retry must restore the verified #364 Core and the other twelve immutable Core releases without compiling any engine.
+
+---
+
 ## 2026-12-27 — Quake 4 Core #364 / OAgin 0.5.116 APK hash synchronization
 
 The supplied CORES screenshot identifies Quake 4 Core build **52170104855** (#364) as installed. Isolated workflow #364 completed successfully: the Quake 4-only native build passed the v9 Android Activity-focus policy patch, exact seven-library ARM64 inventory, ELF64/AArch64 identity, SONAME/dependency closure, SDL_main and 16 KB PT_LOAD alignment checks, and published Release [oagin-engine-quake4-52170104855](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52170104855). No other Engine Core was rebuilt.

@@ -42,3 +42,10 @@ The package-only workflow must restore and verify the thirteen immutable Core Re
 CI acceptance is pending until the package-only workflow succeeds and publishes OAgin 0.5.116 with its SHA-256 sidecar.
 
 Device acceptance is pending until OAgin 0.5.116 is installed with Quake 4 Core #364 active and Runtime Info no longer shows a library SHA-256 mismatch. A successful package workflow alone does not establish physical-device gameplay. After the hash blocker clears, separately verify title-menu taps, single-player map loading and audible audio.
+
+
+## Package workflow #1263 regression result and correction
+
+Package run [#1263](https://github.com/Lacee5210/OAgin/actions/runs/52181118103) stopped at the clean-source regression suite, before Android SDK setup, Core artifact restoration or APK assembly. The suite ran 630 tests: 627 passed, 2 skipped and 3 failed. The failures were stale assertions only: the DOOM 3 BFG packaging contract still expected Quake 4 Core #341 / run 52116028234, and two version tests still expected versionCode 123. The active package manifest correctly selects Quake 4 Core #364 / run 52170104855 and OAgin 0.5.116 / versionCode 124.
+
+The expected Core ID and versionCode assertions have been corrected in the regression suite. Production runtime code, APK inputs, all thirteen Core run IDs, and the `engine=package` selector remain unchanged. The next package run must pass the full source gate before restoring immutable artifacts and assembling the APK. No native engine build is required.
