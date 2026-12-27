@@ -285,3 +285,8 @@ A direct audit of the pinned openQ4 v0.15.0 source at 0fc858e6e7ea771859c122249a
 The actual source defect is in SDL3_HandleFingerEvent(): it used SDL3_ShouldRouteMenuMouse(), which rejects input when the physical-mouse in_mouse preference is disabled or SDL reports the Android window as hidden. Android's visible SurfaceView is Activity-owned, so that desktop window flag is not an authoritative visibility test. Patch v8 adds a separate touch predicate that is independent of in_mouse, ignores SDL_WINDOW_HIDDEN on Android, and leaves the physical mouse path and SurfaceView-local coordinate conversion unchanged.
 
 Only the Quake 4 ARM64 Core is selected for revision 145. Device acceptance remains pending until the new Core is installed, a tap produces a native route/click trace in openq4.log, and a menu item visibly activates.
+
+
+## 2026-12-27 — Quake 4 revision 147 persistent worktree reset
+
+The Quake 4 builder reuses a commit-keyed openQ4 worktree, so Android patch changes from a previous build remain in its working tree. The v8 validator correctly rejects the v7-only GetMenuInputGUI virtual accessor. Before current patchers are reapplied, the builder now restores exactly the eight allowlisted openQ4 source/test patch targets to the pinned upstream commit. It verifies the resulting worktree is clean. This resets only tracked source patch files; the persistent Meson/Ninja build directory, Android dependency prefix, OpenAL cache, and pristine provenance clone are preserved. The regression suite asserts the reset happens before the patch commands. Revision 147 remains Quake 4-only.

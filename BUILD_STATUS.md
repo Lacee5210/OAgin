@@ -1948,3 +1948,8 @@ Only engine=quake4 is selected in .oagin-build-engine-matrix revision 145. The i
 ## 2026-12-27 — Quake 4 revision 145 repository integrity correction
 
 Post-commit verification detected that scripts/build_quake4_android_arm64.sh had been truncated to a single hash character in commit 342f14765ff7ee48684b89ba0feeb8b87d2aff20. This was caught before any new Quake 4 native compilation and the ARM64 build script is restored in full from the preceding verified revision, with only the intended v8 patcher-manifest ID updated. The restored file is checked for its full 37 KB content, terminal build steps, and exactly two v8 manifest references. Revision 146 remains Quake 4-only. The first run against revision 145 is not a valid engine build and must not be used as evidence of success.
+
+
+## 2026-12-27 — Quake 4 revision 147 persistent worktree reset
+
+The Quake 4 builder reuses a commit-keyed openQ4 worktree, so Android patch changes from a previous build remain in its working tree. The v8 validator correctly rejects the v7-only GetMenuInputGUI virtual accessor. Before current patchers are reapplied, the builder now restores exactly the eight allowlisted openQ4 source/test patch targets to the pinned upstream commit. It verifies the resulting worktree is clean. This resets only tracked source patch files; the persistent Meson/Ninja build directory, Android dependency prefix, OpenAL cache, and pristine provenance clone are preserved. The regression suite asserts the reset happens before the patch commands. Revision 147 remains Quake 4-only.

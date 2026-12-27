@@ -228,6 +228,24 @@ if [[ "$needs_checkout_repair" == "true" ]]; then
   [[ -z "$REPAIRED_STATUS" ]] || fail "Quake 4 source worktree is still incomplete after reset: $REPAIRED_STATUS"
 fi
 
+# Restore the known Android-patched files to the exact pinned upstream tree before
+# applying the current patchers. This also removes incompatible edits left by an
+# older patcher version while retaining Meson/Ninja objects and dependency caches.
+PATCHED_SOURCE_FILES=(
+  src/sys/sdl3/sdl3_backend.cpp
+  src/ui/RetainedUI.cpp
+  src/framework/EventLoop.cpp
+  src/framework/Session_menu.cpp
+  src/framework/Session.h
+  src/framework/Session_local.h
+  tools/tests/sdl3_strict_window.py
+  tools/tests/sdl3_multidisplay_windowing.py
+)
+git -C "$SOURCE" restore --source="$UPSTREAM_COMMIT" --worktree -- "${PATCHED_SOURCE_FILES[@]}"
+RESTORED_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
+[[ -z "$RESTORED_STATUS" ]] || fail "Quake 4 source is not pristine after restoring the reviewed patch files: $RESTORED_STATUS"
+echo "Restored the eight reviewed Quake 4 patch targets to pinned upstream before applying current Android patches."
+
 cleanup_run_workspace() {
   local exit_code=$?
   rm -rf -- "$WORK"
