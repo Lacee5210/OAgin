@@ -26,7 +26,7 @@ bash scripts/build_shadows_data_reader_arm64.sh
 
 The script first builds/runs synthetic host-side PE32 regression fixtures, then cross-compiles only `oagin_shadows_data_reader` for `arm64-v8a` with Android NDK `28.2.13676358` / API 29. The build directory is isolated at `.cache/shadows-data-reader/`; incremental results are retained. The script refuses to run below an 8 GiB free-space threshold and never deletes unrelated caches.
 
-The host build also produces `oagin_shadows_data_probe`, a bounded command-line verifier that reads one selected DATA module in place and prints only its module index, PE32/I386 result and export count. It rejects files larger than 512 MiB and never writes to the input. The probe is not part of the Android target.
+The host build also produces `oagin_shadows_data_probe`, a bounded command-line verifier that reads one selected DATA module in place and prints only its module index, PE32/I386 result and export count. It rejects files larger than 512 MiB and never writes to the input. The probe is not part of the Android target. The same probe was run against the 32 private DATA00.DLL-DATA31.DLL inputs on the self-hosted runner: all 32 passed the PE32/I386 and required-export checks.
 
 The Android output is a static parser archive, not an installable Core. No APK, Core Release, Java adapter, game renderer, audio backend, input layer, save system or playable game loop is claimed at this stage.
 
