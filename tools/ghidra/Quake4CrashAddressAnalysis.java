@@ -2,6 +2,7 @@ import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.listing.Data;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
@@ -106,6 +107,93 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
         }
     }
 
+    private void printDataAddressDetails(long offset, String label) {
+        Address address = currentProgram.getAddressFactory()
+                .getDefaultAddressSpace().getAddress(offset);
+        println("--- " + label + " ---");
+        println("Address: " + address);
+        MemoryBlock block = currentProgram.getMemory().getBlock(address);
+        println("Memory block: " + (block == null ? "outside imported memory" : block.getName()));
+        ghidra.program.model.symbol.Symbol symbol =
+                currentProgram.getSymbolTable().getPrimarySymbol(address);
+        println("Primary symbol: " + (symbol == null ? "none" : symbol.getName()
+                + " @ " + symbol.getAddress()));
+        Data data = currentProgram.getListing().getDataContaining(address);
+        println("Defined data: " + (data == null ? "not defined by auto-analysis"
+                : data.getDataType().getName() + " length=" + data.getLength()
+                + " start=" + data.getAddress()));
+        ReferenceIterator references =
+                currentProgram.getReferenceManager().getReferencesTo(address);
+        int count = 0;
+        while (references.hasNext() && count < 80) {
+            Reference reference = references.next();
+            Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(reference.getFromAddress());
+            println("xref " + reference.getFromAddress()
+                    + " type=" + reference.getReferenceType()
+                    + " from=" + (caller == null ? "unknown" : caller.getName()
+                    + "@" + caller.getEntryPoint()));
+            count++;
+        }
+        println("Data xrefs emitted: " + count);
+        if (block != null) {
+            printNearbyInstructions(address, block, 64, 64);
+        }
+    }
+
+    private void printControlFlowIntoCrashRegion(Function function, Address target) {
+        println("--- Branch destinations in the final 128 bytes before the fault ---");
+        Address regionStart = target.subtract(128);
+        InstructionIterator iterator = currentProgram.getListing()
+                .getInstructions(function.getBody(), true);
+        int matches = 0;
+        while (iterator.hasNext()) {
+            Instruction instruction = iterator.next();
+            if (instruction.getAddress().compareTo(target) >= 0) {
+                break;
+            }
+            Address[] flows = instruction.getFlows();
+            if (flows == null) {
+                continue;
+            }
+            for (Address flow : flows) {
+                if (flow != null && flow.compareTo(regionStart) >= 0
+                        && flow.compareTo(target) <= 0) {
+                    println(instructionText(instruction) + " -> " + flow);
+                    matches++;
+                }
+            }
+        }
+        println("Branch destinations in crash region: " + matches);
+    }
+
+    private void printCallerExpression(Function caller, Function callee,
+                                       DecompInterface decompiler) {
+        DecompileResults result = decompiler.decompileFunction(caller, 180, monitor);
+        if (result == null || !result.decompileCompleted()
+                || result.getDecompiledFunction() == null) {
+            println("Caller decompilation unavailable: "
+                    + (result == null ? "no result" : result.getErrorMessage()));
+            return;
+        }
+        String[] source = result.getDecompiledFunction().getC().split("\\\\r?\\\\n");
+        println("--- Decompiled caller expression for " + callee.getName() + " ---");
+        List<Integer> lines = new ArrayList<>();
+        for (int i = 0; i < source.length; i++) {
+            if (source[i].contains(callee.getName())) {
+                lines.add(i);
+            }
+        }
+        println("Call expressions matched: " + lines.size());
+        for (int line : lines) {
+            int start = Math.max(0, line - 8);
+            int end = Math.min(source.length - 1, line + 8);
+            for (int i = start; i <= end; i++) {
+                println((i == line ? ">> " : "   ") + (i + 1) + ": " + source[i]);
+            }
+        }
+    }
+
     private void printReferences(Function function) {
         println("--- References to containing function entry ---");
         ReferenceIterator references =
@@ -120,6 +208,7 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
                     + "@" + caller.getEntryPoint()));
             if (caller != null && reference.getReferenceType().isCall()) {
                 printCallSiteContext(from);
+                printCallerExpression(caller, function, decompiler);
             }
             count++;
         }
@@ -202,8 +291,11 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
             printReferences(function);
             if (target.compareTo(function.getEntryPoint()) >= 0
                     && function.getBody().contains(target)) {
-                printRegisterFlow(function, target, "x19", false);
+                printRegisterFlow(function, target, "x19", true);
                 printRegisterFlow(function, target, "x20", true);
+                printDataAddressDetails(0x38350bf3L, "x20 final add target");
+                printDataAddressDetails(0x38350bf0L, "x19 derived global address");
+                printControlFlowIntoCrashRegion(function, target);
             }
 
             DecompileResults result = decompiler.decompileFunction(function, 180, monitor);
