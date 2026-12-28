@@ -150,3 +150,12 @@ Build workflow #369: https://github.com/Lacee5210/OAgin/actions/runs/52303574005
 Source commit: `c55bc05f2e22df66b3c4f33d74598e8f4f3a01fa`. The verified native archive and SHA-256 were persisted on `Ghostware-laptop`; the separate native Release upload is still in progress at the time of this entry. No combined APK has been assembled from this Core yet, and no physical Android-device test has been performed. The separate renderer GLES SIGSEGV/Ghidra x20-producer investigation remains unresolved and must not be conflated with the now-passing SDL3 Activity-window regression.
 
 The runner retained the persistent Quake 4 Ninja/source/dependency caches and removed only the per-run scratch workspace. The build host reported about 27 GiB free before compilation; do not clear unrelated SDKs or engine caches as part of this Quake 4 result.
+
+
+## Android display-mode policy v6 — source fix candidate, device test pending
+
+The v5 source change fixed saved hidden/maximized window-state requests, but an additional audit found strict display recovery still used SDL fullscreen-mode transitions and PC exclusive-resolution readback on Android. Those paths conflicted with the Activity-owned immersive fullscreen Surface and could leave stale PC resolution requests in the strict transition path.
+
+The v6 candidate now no-ops SDL fullscreen and fullscreen-mode transitions only on Android, reports the Activity Surface as fullscreen-desktop, ignores saved PC desktop geometry/mode requests, and retains the actual 16:9 Surface dimensions as the renderer dimensions. Desktop/Wayland behavior remains delegated to SDL. The independent 3D resolution-scale control is not forcibly changed, and Balanced/MSAA settings are not silently downgraded.
+
+The strict SDL C++ harness now includes Android cases for windowed/fullscreen/exclusive/fullscreen-desktop, borderless, hidden, maximize and multi-display requests. The acceptance condition is that Android performs no unsupported desktop mode mutations and that the actual Surface geometry remains unchanged. Device acceptance is pending; this source-level fix does not prove that the graphics menu is fully operational on the phone.

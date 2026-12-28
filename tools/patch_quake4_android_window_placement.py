@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v5"
+PATCH_ID = "android-activity-owned-surface-v6"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -37,6 +37,11 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowSizeCompat(int width, int height)",
             "SDL3_SetWindowAspectRatioCompat(float minAspect, float maxAspect)",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
+            "SDL3_SetWindowFullscreenCompat(bool fullscreen)",
+            "SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode)",
+            "state.fullscreen = SDL3_IsAndroidActivityWindow()",
+            "androidActivityWindow || (parms.fullScreen && !spannedDesktop)",
+            "androidActivityWindow || request->fullscreenDesktop",
             "OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1",
             "request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement()",
             "!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow)",
@@ -50,6 +55,10 @@ def transform_backend(source: str) -> str:
             raise SystemExit("Patched SDL3 backend has an unexpected direct window-size call count.")
         if source.count("SDL_SetWindowAspectRatio(s_sdlWindow,") != 1:
             raise SystemExit("Patched SDL3 backend has an unexpected direct aspect-ratio call count.")
+        if source.count("SDL_SetWindowFullscreen(s_sdlWindow,") != 1:
+            raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen call count.")
+        if source.count("SDL_SetWindowFullscreenMode(s_sdlWindow,") != 1:
+            raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen-mode call count.")
         return source
 
     size_calls = source.count("SDL_SetWindowSize(s_sdlWindow,")
@@ -265,6 +274,117 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
         "skip Android desktop restore-coordinate comparison",
     )
 
+    # Android's Activity owns the actual immersive display mode. Keep SDL's
+    # fullscreen bookkeeping aligned with that host, but never attempt PC-style
+    # exclusive modes or a second native fullscreen transition on Android.
+    fullscreen_calls = source.count("SDL_SetWindowFullscreen(s_sdlWindow,")
+    fullscreen_mode_calls = source.count("SDL_SetWindowFullscreenMode(s_sdlWindow,")
+    if fullscreen_calls != 5 or fullscreen_mode_calls != 7:
+        raise SystemExit(
+            "Pinned openQ4 fullscreen call-site contract changed: "
+            f"fullscreen={fullscreen_calls}, fullscreen-mode={fullscreen_mode_calls}."
+        )
+    source = source.replace("SDL_SetWindowFullscreen(s_sdlWindow,", "SDL3_SetWindowFullscreenCompat(")
+    source = source.replace("SDL_SetWindowFullscreenMode(s_sdlWindow,", "SDL3_SetWindowFullscreenModeCompat(")
+
+    source = replace_once(
+        source,
+        """static bool SDL3_SetWindowVisibilityCompat(bool visible) {
+\tif (!s_sdlWindow) {
+\t\treturn false;
+\t}
+\t// Android's Activity owns Surface visibility; SDL has no Show/Hide callback.
+\tif (SDL3_IsAndroidActivityWindow()) {
+\t\treturn true;
+\t}
+\treturn visible ? SDL_ShowWindow(s_sdlWindow) : SDL_HideWindow(s_sdlWindow);
+}""",
+        """static bool SDL3_SetWindowVisibilityCompat(bool visible) {
+\tif (!s_sdlWindow) {
+\t\treturn false;
+\t}
+\t// Android's Activity owns Surface visibility; SDL has no Show/Hide callback.
+\tif (SDL3_IsAndroidActivityWindow()) {
+\t\treturn true;
+\t}
+\treturn visible ? SDL_ShowWindow(s_sdlWindow) : SDL_HideWindow(s_sdlWindow);
+}
+
+static bool SDL3_SetWindowFullscreenCompat(bool fullscreen) {
+\tif (!s_sdlWindow) return false;
+\t// Android's immersive Activity owns fullscreen state. Do not request a
+\t// second fullscreen transition from SDL's Activity-owned native window.
+\tif (SDL3_IsAndroidActivityWindow()) return true;
+\treturn SDL_SetWindowFullscreen(s_sdlWindow, fullscreen);
+}
+
+static bool SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode) {
+\tif (!s_sdlWindow) return false;
+\t// Android has no PC-style exclusive display modes in this host contract.
+\tif (SDL3_IsAndroidActivityWindow()) return true;
+\treturn SDL_SetWindowFullscreenMode(s_sdlWindow, mode);
+}""",
+        "install Android fullscreen compatibility helpers",
+    )
+    source = replace_once(
+        source,
+        """\tstate.fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+\tstate.fullscreenDesktop = state.fullscreen && SDL_GetWindowFullscreenMode(s_sdlWindow) == NULL;""",
+        """\tstate.fullscreen = SDL3_IsAndroidActivityWindow() || (flags & SDL_WINDOW_FULLSCREEN) != 0;
+\tstate.fullscreenDesktop = SDL3_IsAndroidActivityWindow() ||
+\t\t(state.fullscreen && SDL_GetWindowFullscreenMode(s_sdlWindow) == NULL);""",
+        "report Activity-owned fullscreen in strict window state",
+    )
+    source = replace_once(
+        source,
+        """\tif (parms.width < 320 || parms.width > 16384 || parms.height < 240 || parms.height > 16384 ||
+\t\tparms.displayHz < 0 || parms.displayHz > 1000 || (!request->displayId && request->displayIndex < -1) ||
+\t\t(parms.hiddenWindow && (parms.fullScreen || parms.borderless)))""",
+        """\tif (parms.width < 320 || parms.width > 16384 || parms.height < 240 || parms.height > 16384 ||
+\t\tparms.displayHz < 0 || parms.displayHz > 1000 || (!request->displayId && request->displayIndex < -1) ||
+\t\t(parms.hiddenWindow && !androidActivityWindow && (parms.fullScreen || parms.borderless)))""",
+        "ignore stale Android hidden desktop-window state",
+    )
+    source = replace_once(
+        source,
+        """\tconst bool spannedDesktop = parms.fullScreen && request->fullscreenDesktop && request->spanDisplays;
+\tconst bool borderless = (!parms.fullScreen && parms.borderless) || spannedDesktop;
+\tconst bool span = borderless && request->spanDisplays;""",
+        """\tconst bool spannedDesktop = !androidActivityWindow && parms.fullScreen && request->fullscreenDesktop && request->spanDisplays;
+\tconst bool borderless = !androidActivityWindow && ((!parms.fullScreen && parms.borderless) || spannedDesktop);
+\tconst bool span = !androidActivityWindow && borderless && request->spanDisplays;""",
+        "ignore Android desktop windowed/borderless/span modes",
+    )
+    source = replace_once(
+        source,
+        """\tconst bool exclusive = parms.fullScreen && !request->fullscreenDesktop;""",
+        """\tconst bool exclusive = !androidActivityWindow && parms.fullScreen && !request->fullscreenDesktop;""",
+        "disable Android exclusive display modes",
+    )
+    source = replace_once(
+        source,
+        """\tconst bool desktopFullscreen = parms.fullScreen && request->fullscreenDesktop && !span;""",
+        """\tconst bool desktopFullscreen = !androidActivityWindow && parms.fullScreen && request->fullscreenDesktop && !span;""",
+        "disable Android SDL desktop fullscreen readback",
+    )
+    source = replace_once(
+        source,
+        """\tconst bool fullscreen = parms.fullScreen && !spannedDesktop;
+\tif (actual.fullscreen != fullscreen || (fullscreen && actual.fullscreenDesktop != request->fullscreenDesktop) ||""",
+        """\tconst bool fullscreen = androidActivityWindow || (parms.fullScreen && !spannedDesktop);
+\tif (actual.fullscreen != fullscreen || (fullscreen && actual.fullscreenDesktop != (androidActivityWindow || request->fullscreenDesktop)) ||""",
+        "validate the Activity-owned fullscreen state",
+    )
+    fullscreen_state = """\twin32.cdsFullscreen = parms.fullScreen;
+\tSDL3_SetFullscreenState(parms.fullScreen);"""
+    if source.count(fullscreen_state) != 2:
+        raise SystemExit("Unexpected legacy/strict fullscreen-state assignment count.")
+    source = source.replace(
+        fullscreen_state,
+        """\twin32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();
+\tSDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());""",
+    )
+
     if source.count("SDL_SetWindowSize(s_sdlWindow,") != 1:
         raise SystemExit("Android SDL3 patch left unexpected direct SDL_SetWindowSize call sites.")
     if source.count("SDL_SetWindowAspectRatio(s_sdlWindow,") != 1:
@@ -280,6 +400,8 @@ def transform_strict_test(source: str) -> str:
             "static bool wayland=false,androidActivityWindow=false",
             "Android Activity Surface: position/size/borders/visibility stay Activity-owned",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
+            "SDL3_SetWindowFullscreenCompat(bool fullscreen)",
+            "SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode)",
             "auto baseline=Applied(Request());",
             "assert(hidden.hidden==baseline.hidden);",
             "assert(maximized.maximized==baseline.maximized);",
@@ -345,11 +467,47 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     std::puts("strict SDL Android Activity Surface: saved hidden/maximized requests do not mutate Activity-owned window state or dimensions passed");
 }
 """
-    source = replace_once(source, "static void Failures() {", android_test + "static void Failures() {", "add Android strict window regression")
+    android_display_test = """static void AndroidActivityDisplayModes() {
+    // Android is always presented through the Activity's immersive Surface.
+    // Saved desktop window sizes, fullscreen flags and exclusive display modes
+    // must not reach SDL or resize the measured 16:9 Surface.
+    for (bool fullscreen : {false,true}) {
+        for (bool fullscreenDesktop : {false,true}) {
+            Reset();androidActivityWindow=true;
+            window.w=1280;window.h=720;
+            window.flags|=SDL_WINDOW_HIDDEN|SDL_WINDOW_MAXIMIZED;
+            auto androidRequest=Request();
+            androidRequest.parms.width=800;androidRequest.parms.height=600;
+            androidRequest.parms.displayHz=60;
+            androidRequest.parms.fullScreen=fullscreen;
+            androidRequest.parms.hiddenWindow=true;
+            androidRequest.parms.borderless=true;
+            androidRequest.fullscreenDesktop=fullscreenDesktop;
+            androidRequest.spanDisplays=true;
+            androidRequest.maximized=true;
+            const auto initialFlags=window.flags;
+            const int initialWidth=window.w,initialHeight=window.h;
+            auto output=Applied(androidRequest);
+            assert(output.fullscreen && output.fullscreenDesktop);
+            assert(output.logicalWidth==initialWidth && output.logicalHeight==initialHeight);
+            assert(output.pixelWidth==initialWidth && output.pixelHeight==initialHeight);
+            assert(window.flags==initialFlags && window.w==initialWidth && window.h==initialHeight);
+            assert(mutations==1);
+            assert(win32.cdsFullscreen && engineWindowState.isFullscreen);
+        }
+    }
+    Reset();androidActivityWindow=true;auto androidRequest=Request();
+    renderWindowState_t actual={};
+    assert(SDL3_WindowServices_QueryWindowState(&actual));
+    assert(actual.fullscreen && actual.fullscreenDesktop);
+    std::puts("strict SDL Android display policy: requested desktop modes are ignored; Activity fullscreen and 16:9 Surface remain authoritative passed");
+}
+"""
+    source = replace_once(source, "static void Failures() {", android_display_test + "static void Failures() {", "add Android display-mode regression")
     source = replace_once(
         source,
         "int main() { Query();Preflight();Success();Failures();WaylandEmulation();VideoLifetime();FocusRequest();assert(allocations==0); }",
-        "int main() { Query();Preflight();Success();AndroidActivitySurface();Failures();WaylandEmulation();VideoLifetime();FocusRequest();assert(allocations==0); }",
+        "int main() { Query();Preflight();Success();AndroidActivitySurface();AndroidActivityDisplayModes();Failures();WaylandEmulation();VideoLifetime();FocusRequest();assert(allocations==0); }",
         "run Android Activity strict regression",
     )
     source = replace_once(
@@ -357,6 +515,8 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
         """        'static bool SDL3_SetWindowBorderedCompat(',
 """,
         """        'static bool SDL3_SetWindowBorderedCompat(',
+        'static bool SDL3_SetWindowFullscreenCompat(bool fullscreen) {',
+        'static bool SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode) {',
         'static bool SDL3_SetWindowSizeCompat(int width, int height) {',
         'static bool SDL3_SetWindowAspectRatioCompat(float minAspect, float maxAspect) {',
         'static bool SDL3_SetWindowVisibilityCompat(bool visible) {',
@@ -372,12 +532,12 @@ def transform_multidisplay_test(source: str) -> str:
     # but make it assert the platform-neutral call that remains in the patched
     # screen-parameter path rather than the unsupported direct SDL_ShowWindow.
     legacy_visibility_assertion = (
-        'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
+        'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", '
         '"SDL_ShowWindow(s_sdlWindow)", '
         '"fullscreen startup shows window only after mode transition")'
     )
     compatible_visibility_assertion = (
-        'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
+        'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", '
         '"SDL3_SetWindowVisibilityCompat(true)", '
         '"fullscreen startup routes visibility through platform compatibility after mode transition")'
     )

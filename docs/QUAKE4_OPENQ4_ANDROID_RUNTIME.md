@@ -1382,3 +1382,20 @@ The v5 Android Activity-owned SDL3 fix was built and verified in isolated Quake 
 The user's 2026-12-28 screenshot shows OAgin 0.5.116-debug / versionCode 124 reporting a libquake4.so SHA-256 mismatch. The 0.5.116 APK was synchronized with Core #364, not #369. The screenshot does not expose the active Core build number, but pairing this older APK with #369 will correctly fail its byte-for-byte provenance guard. Do not weaken the guard.
 
 Package-only synchronization is prepared for OAgin 0.5.117 / versionCode 125. The artifact manifest selects Quake 4 run 52303574005 and retains the other twelve Core IDs; the engine matrix is set to engine=package, so the package workflow reuses verified binaries and does not recompile any native engine. The device must install the matching APK and verify Runtime Info before further gameplay/graphics checks. The primary pak001.pk4 signature in the screenshot does not certify the full retail 1.4.2 set through pak022.pk4.
+
+
+## Quake 4 Android Activity-owned display-mode compatibility v6 — 2026-12-28
+
+A further source audit found that patch v5 correctly avoided Android's unsupported desktop size, position, visibility, border and maximize calls, but it still allowed the strict display-settings path to call SDL fullscreen-mode APIs. In particular, a saved PC resolution could still request an exclusive display mode, toggle SDL fullscreen, and then be compared against desktop mode flags. Those are not authoritative on OAgin: the Android Activity owns immersive fullscreen and the measured 16:9 child Surface.
+
+Patch v6 extends the same Android policy to both legacy and strict SDL fullscreen paths:
+
+- Route all SDL fullscreen and fullscreen-mode calls through Android-aware compatibility helpers. On Android these are successful no-ops; on desktop the original SDL operations remain unchanged.
+- Report the Activity-owned presentation as fullscreen-desktop in SDL's strict state query, even when the SDL Android backend does not expose a desktop window fullscreen flag.
+- Ignore stale saved PC width, height, refresh-rate, windowed/fullscreen, borderless, hidden, maximize and multi-display requests on Android. Keep the actual Activity Surface dimensions as the render dimensions.
+- Do not validate Android against an unavailable PC exclusive mode or mutate the native screen mode. OaginGameViewport remains the single source of the 16:9 geometry.
+- Preserve the renderer's separate 3D resolution-scale control; this patch does not force a quality preset, MSAA level, texture filter or render scale.
+
+The pinned SDL3 strict-window C++ harness now exercises stale desktop dimensions, both fullscreen-mode flags, hidden/maximized, borderless and multi-display requests on an Android Activity Surface. It asserts the real surface dimensions and Android fullscreen state remain stable and that no SDL display-mode/size/visibility/placement mutator is called. Existing desktop and Wayland cases remain in the same harness.
+
+This remains a Quake 4-only native source patch. The builder attests the new android-activity-owned-surface-v6 patch ID/hash in the immutable Core manifest. Physical-device verification is still required: confirm the new Core/APK pair reports the 16:9 1920x1080 SDL drawable on the 2388x1080 device Surface and can apply in-game screen settings without exiting or entering failed OpenGL recovery. Balanced-preset MSAA/reinitialization and the independent GLES renderer SIGSEGV remain separate unresolved test items; no causal claim or speculative renderer fix is made here.
