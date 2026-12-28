@@ -1482,3 +1482,8 @@ The Android build's bounded patch worktree now permits the eight existing SDL/in
 
 
 The retained System (RmlUi) subpage is also routed back to the patched stock System GUI on Android. This prevents the optional retained page from re-exposing desktop-only display controls while leaving the other retained screens available. The Android-only fallback is guarded by __ANDROID__; desktop retained System behavior and the ui_retained preference remain unchanged.
+
+
+## Quake 4 provenance-fixture expansion — 2026-12-28
+
+Run #383 passed checkout, LFS materialization, persistent-cache recovery, host inspection, JDK setup and isolated Python/CMake preparation, then stopped at the repository regression gate. Five errors came from tests/test_quake4_source_provenance.py: its synthetic worktree fixture still created only the original eight SDL/input patch paths, while the verified Android patch allowlist had correctly expanded to 21 paths (the System GUI plus twelve locale files). The verifier itself correctly refused to accept missing changed paths. The fixture now adds deterministic placeholders for all EXPECTED_PATCHED_PATHS before creating the synthetic dirty worktree, so the five acceptance/rejection tests exercise the expanded allowlist instead of failing during fixture setup. No native compiler was invoked in #383. The retry remains engine=quake4 only, matrix revision 178; the pinned source checkout, game SP/MP inventory and incremental Meson/Ninja cache are preserved.
