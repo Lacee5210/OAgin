@@ -21,6 +21,11 @@ SESSION_FIXTURE = """static bool Session_AndroidSetupAvailable() {
 #endif
 }
 
+static bool Session_RetainedSystemEnabled( void ) {
+\treturn ui_retainedSystem.GetBool() || ( Session_RetainedScreensEnabled() &&
+\t\tRETAINED_SYSTEM_MISSING_SETTINGS[0] == NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0] == NULL );
+}
+
 static void SetMainMenuVideoGuiVars( idUserInterface *gui ) {
 \tif ( gui == NULL ) {
 \t\treturn;
@@ -64,6 +69,8 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
     def test_session_patch_is_idempotent_and_blocks_physical_display_changes(self):
         patched = PATCHER.patch_session(SESSION_FIXTURE)
         self.assertIn("Session_AndroidDisplayManaged()", patched)
+        self.assertIn("OAGIN_ANDROID_DISPLAY_SETTINGS_RETAINED_SYSTEM_V1", patched)
+        self.assertIn("static bool Session_RetainedSystemEnabled( void )", patched)
         self.assertIn('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );', patched)
         self.assertIn("if ( Session_AndroidDisplayManaged() ) {", patched)
         self.assertIn('SetCVarInteger( "r_mode", -1 );', patched)

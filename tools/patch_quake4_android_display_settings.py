@@ -169,6 +169,24 @@ APPLY_CUSTOM_INSERTION = """static void ApplyMainMenuCustomDisplaySize( idUserIn
 \tcvarSystem->SetCVarInteger( "r_mode", -1 );"""
 
 
+RETAINED_SYSTEM_ANCHOR = """static bool Session_RetainedSystemEnabled( void ) {
+\treturn ui_retainedSystem.GetBool() || ( Session_RetainedScreensEnabled() &&
+\t\tRETAINED_SYSTEM_MISSING_SETTINGS[0] == NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0] == NULL );
+}"""
+
+RETAINED_SYSTEM_INSERTION = """static bool Session_RetainedSystemEnabled( void ) {
+#if defined( __ANDROID__ )
+\t// OAGIN_ANDROID_DISPLAY_SETTINGS_RETAINED_SYSTEM_V1
+\t// The retained page has desktop-only display-mode controls. Android uses
+\t// the patched stock System page, where Resolution Scale stays available.
+\treturn false;
+#else
+\treturn ui_retainedSystem.GetBool() || ( Session_RetainedScreensEnabled() &&
+\t\tRETAINED_SYSTEM_MISSING_SETTINGS[0] == NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0] == NULL );
+#endif
+}
+
+
 def replace_once(source: str, old: str, new: str, label: str) -> str:
     count = source.count(old)
     if count != 1:
@@ -198,6 +216,8 @@ def patch_session(source: str) -> str:
                                     "display-mode apply guard")
     source = replace_once_if_needed(source, APPLY_CUSTOM_ANCHOR, APPLY_CUSTOM_INSERTION,
                                     "custom display-size apply guard")
+    source = replace_once_if_needed(source, RETAINED_SYSTEM_ANCHOR, RETAINED_SYSTEM_INSERTION,
+                                    "retained System Android fallback")
     validate_session(source)
     return source
 
@@ -209,6 +229,7 @@ def validate_session(source: str) -> None:
         'gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );',
         "if ( Session_AndroidDisplayManaged() ) {",
         "RefreshMainMenuDisplayChoices( gui );",
+        "OAGIN_ANDROID_DISPLAY_SETTINGS_RETAINED_SYSTEM_V1",
     )
     missing = [item for item in required if item not in source]
     if missing:
@@ -219,6 +240,8 @@ def validate_session(source: str) -> None:
         raise ValueError("Android display-managed GUI state must be published exactly once.")
     if source.count(APPLY_DISPLAY_INSERTION) != 1 or source.count(APPLY_CUSTOM_INSERTION) != 1:
         raise ValueError("Android display-mode apply guards must occur exactly once.")
+    if source.count(RETAINED_SYSTEM_INSERTION) != 1:
+        raise ValueError("Android retained System fallback must occur exactly once.")
 
 
 def find_window_block(source: str, name: str) -> tuple[int, int]:
