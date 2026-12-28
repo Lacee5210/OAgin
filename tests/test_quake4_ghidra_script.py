@@ -36,6 +36,21 @@ class Quake4GhidraScriptTests(unittest.TestCase):
         for address in ("0x3d4d84", "0x3d4dbc", "0x3d5034", "0x3d54e8", "0x3d2b98"):
             self.assertIn(address, workflow)
 
+
+    def test_workflow_grep_error_gate_uses_single_shell_line_continuations(self):
+        workflow = (ROOT / ".github/workflows/quake4-renderer-crash-symbolication.yml").read_text(
+            encoding="utf-8"
+        )
+        lines = [
+            line.rstrip()
+            for line in workflow.splitlines()
+            if "grep -Fq" in line and "GHIDRA_LOG" in line and "ERROR" in line
+        ]
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            self.assertTrue(line.endswith("\\"), line)
+            self.assertFalse(line.endswith("\\\\"), line)
+
     def test_cfg_scan_covers_both_sides_of_fault_and_post_script_failure_is_fatal(self):
         source = SCRIPT.read_text(encoding="utf-8")
         workflow = (ROOT / ".github/workflows/quake4-renderer-crash-symbolication.yml").read_text(
