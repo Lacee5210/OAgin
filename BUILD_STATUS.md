@@ -21,5 +21,5 @@ package_mode=engine=package
 quake4_core_run=52384125038
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=187
-reason=Platform-split Resolution Scale controls preserve PC supersampling and expose GLES-supported Android values
+revision=188
+reason=Restore localized Android display strings; keep PC 10-200% and Android GLES 10-100% controls separate
