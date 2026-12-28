@@ -1404,3 +1404,12 @@ This remains a Quake 4-only native source patch. The builder attests the new and
 ## Quake 4 Android fullscreen transition lifecycle v7 — 2026-12-28
 
 The v6 Android display-mode policy is extended to avoid an unnecessary “leave fullscreen” transition during settings recovery. The strict SDL state query reports the real Activity-owned immersive fullscreen state; therefore the apply path must not interpret that synthetic state as an SDL fullscreen mode that needs to be exited. On Android the engine now skips the pre-transition leave-fullscreen call and its synchronization. The single final SDL synchronization and actual Activity Surface dimensions remain authoritative. Desktop and Wayland retain the original leave/apply behavior.
+
+
+## Quake 4 Android fullscreen-state patcher anchor correction v8 — 2026-12-28
+
+The v6 (#372) and v7 (#373) ARM64 workflow attempts both stopped before native compilation. The pinned upstream SDL3 backend source formats the function call as SDL3_SetFullscreenState( parms.fullScreen ); (spaces inside the parentheses), while the patcher expected SDL3_SetFullscreenState(parms.fullScreen);. The patcher therefore found zero complete assignment blocks and deliberately aborted before modifying/building the engine.
+
+v8 corrects the patch anchor to the exact pinned upstream spelling, requires exactly two call sites (legacy startup and strict display-settings apply), rewrites both to publish parms.fullScreen || SDL3_IsAndroidActivityWindow(), and verifies both rewritten calls before continuing. This changes only the Android fullscreen-state bookkeeping; desktop still publishes the original parms.fullScreen value. The v7 rule that skips an SDL fullscreen-exit transition for the Activity-owned Android surface remains in place.
+
+The failed build logs are preserved by GitHub Actions. No native compiler was run in #372 or #373, no Core Release was created from those commits, and no new APK was packaged. The v8 build is a Quake 4-only attempt.

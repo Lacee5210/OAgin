@@ -164,3 +164,8 @@ The strict SDL C++ harness now includes Android cases for windowed/fullscreen/ex
 ## Android fullscreen lifecycle refinement v7 — regression fix
 
 The strict Android window query intentionally reports fullscreen because the Activity is immersive. The previous candidate then attempted a redundant SDL fullscreen exit before applying settings. v7 skips that desktop-only pre-transition on Android and adds a harness assertion that the existing Activity fullscreen state is not mutated. The test continues to require exactly one final synchronization and unchanged Surface geometry.
+
+
+## v8 patcher anchor correction — 2026-12-28
+
+Builds #372 and #373 failed before native compilation because the patcher matched the SDL fullscreen-state helper without the spaces used in the pinned source. It now matches the exact pinned spelling, verifies precisely two legacy/strict assignments and checks that both are rewritten to the Activity-aware state. Native ARM64 compilation and device validation remain pending.

@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v7"
+PATCH_ID = "android-activity-owned-surface-v8"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -39,6 +39,7 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowVisibilityCompat(bool visible)",
             "SDL3_SetWindowFullscreenCompat(bool fullscreen)",
             "SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode)",
+            "SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );",
             "state.fullscreen = SDL3_IsAndroidActivityWindow()",
             "androidActivityWindow || (parms.fullScreen && !spannedDesktop)",
             "androidActivityWindow || request->fullscreenDesktop",
@@ -60,6 +61,8 @@ def transform_backend(source: str) -> str:
             raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen call count.")
         if source.count("SDL_SetWindowFullscreenMode(s_sdlWindow,") != 1:
             raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen-mode call count.")
+        if source.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );") != 2:
+            raise SystemExit("Patched SDL3 backend has an unexpected Android fullscreen-state write count.")
         return source
 
     size_calls = source.count("SDL_SetWindowSize(s_sdlWindow,")
@@ -388,15 +391,22 @@ static bool SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode) {
 \tif (actual.fullscreen != fullscreen || (fullscreen && actual.fullscreenDesktop != (androidActivityWindow || request->fullscreenDesktop)) ||""",
         "validate the Activity-owned fullscreen state",
     )
+    # Match the spacing used by the pinned openQ4 v0.15.0 source. The legacy
+    # startup and strict recovery paths each publish fullscreen state once.
     fullscreen_state = """\twin32.cdsFullscreen = parms.fullScreen;
-\tSDL3_SetFullscreenState(parms.fullScreen);"""
+\tSDL3_SetFullscreenState( parms.fullScreen );"""
     if source.count(fullscreen_state) != 2:
-        raise SystemExit("Unexpected legacy/strict fullscreen-state assignment count.")
+        raise SystemExit(
+            "Unexpected legacy/strict fullscreen-state assignment count: "
+            f"found {source.count(fullscreen_state)}, expected 2."
+        )
     source = source.replace(
         fullscreen_state,
         """\twin32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();
-\tSDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());""",
+\tSDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );""",
     )
+    if source.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );") != 2:
+        raise SystemExit("Android fullscreen state was not installed at both legacy and strict call sites.")
 
     if source.count("SDL_SetWindowSize(s_sdlWindow,") != 1:
         raise SystemExit("Android SDL3 patch left unexpected direct SDL_SetWindowSize call sites.")
