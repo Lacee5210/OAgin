@@ -517,83 +517,9 @@ def validate_gui(source: str) -> None:
 
 def replace_localization_value(source: str, key: str, value: str, path: Path) -> str:
     """Replace one existing openQ4 language value without changing its key or layout."""
-    pattern = re.compile(rf'(?m)^([ \\t]*"{re.escape(key)}"[ \\t]+")([^"]*)(".*)    if path.name not in TRANSLATIONS:
-        raise ValueError(f"Unexpected OpenQ4 language file: {path.name}")
-    source = path.read_text(encoding="utf-8")
-    label, hint = TRANSLATIONS[path.name]
-    label_count = source.count(NATIVE_LABEL)
-    hint_count = source.count(NATIVE_HINT)
-    if label_count == 1 and hint_count == 1:
-        source = replace_localization_value(source, NATIVE_LABEL, label, path)
-        source = replace_localization_value(source, NATIVE_HINT, hint, path)
-        return source
-    if label_count or hint_count:
-        raise ValueError(f"Partial Android display translation in {path.name}.")
-    anchor = '\t"#str_229973"'
-    if source.count(anchor) != 1:
-        raise ValueError(f"Expected one localization insertion point in {path.name}.")
-    insertion = (
-        f'\t"{NATIVE_LABEL}"\t"{label}"\n'
-        f'\t"{NATIVE_HINT}"\t"{hint}"\n'
+    pattern = re.compile(
+        rf'(?m)^([ \t]*"{re.escape(key)}"[ \t]+")([^"]*)(".*)$'
     )
-    return source.replace(anchor, insertion + anchor, 1)
-
-
-
-
-def patch_strings(directory: Path) -> None:
-    files = sorted(directory.glob("*_openq4.lang"))
-    expected = set(TRANSLATIONS)
-    actual = {path.name for path in files}
-    if actual != expected:
-        raise ValueError(
-            f"OpenQ4 locale inventory changed: missing={sorted(expected-actual)}, "
-            f"extra={sorted(actual-expected)}"
-        )
-    updated = {path: translated_text(path) for path in files}
-    for path, content in updated.items():
-        if path.read_text(encoding="utf-8") != content:
-            path.write_text(content, encoding="utf-8")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--session", required=True, type=Path)
-    parser.add_argument("--gui", required=True, type=Path)
-    parser.add_argument("--strings-dir", required=True, type=Path)
-    args = parser.parse_args()
-    session = args.session.resolve()
-    gui = args.gui.resolve()
-    strings_dir = args.strings_dir.resolve()
-    if not session.is_file() or not gui.is_file() or not strings_dir.is_dir():
-        raise SystemExit("Pinned openQ4 Android display-settings inputs are incomplete.")
-    session_source = session.read_text(encoding="utf-8")
-    gui_source = gui.read_text(encoding="utf-8")
-    session_new = patch_session(session_source)
-    gui_new = patch_gui(gui_source)
-    files = sorted(strings_dir.glob("*_openq4.lang"))
-    expected = set(TRANSLATIONS)
-    if {path.name for path in files} != expected:
-        raise SystemExit("Pinned openQ4 language inventory changed; refusing partial patch.")
-    translated = {path: translated_text(path) for path in files}
-    if session_new != session_source:
-        session.write_text(session_new, encoding="utf-8")
-    if gui_new != gui_source:
-        gui.write_text(gui_new, encoding="utf-8")
-    for path, content in translated.items():
-        if path.read_text(encoding="utf-8") != content:
-            path.write_text(content, encoding="utf-8")
-    print("PASS: android-activity-managed-display-settings-v2; Android exposes GLES-supported 10–100% scene scale only.")
-    return 0
-
-
-if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except (OSError, ValueError) as error:
-        print(f"Android display-settings patch failed: {error}", file=sys.stderr)
-        raise SystemExit(2)
-)
     matches = list(pattern.finditer(source))
     if len(matches) != 1:
         raise ValueError(
