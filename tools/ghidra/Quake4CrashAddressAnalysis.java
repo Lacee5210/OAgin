@@ -200,7 +200,7 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
         }
     }
 
-    private void printReferences(Function function) {
+    private void printReferences(Function function, DecompInterface decompiler) {
         println("--- References to containing function entry ---");
         ReferenceIterator references =
                 currentProgram.getReferenceManager().getReferencesTo(function.getEntryPoint());
@@ -294,7 +294,7 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
             println("Containing function: " + function.getName()
                     + " entry=" + function.getEntryPoint()
                     + " body=" + function.getBody());
-            printReferences(function);
+            printReferences(function, decompiler);
             if (target.compareTo(function.getEntryPoint()) >= 0
                     && function.getBody().contains(target)) {
                 printRegisterFlow(function, target, "x19", true);

@@ -121,12 +121,35 @@ jobs:
           while IFS='|' read -r LIB ADDRESSES; do
             IFS=',' read -r -a ADDRESS_ARRAY <<< "$ADDRESSES"
             echo "===== Ghidra analysis: $LIB ====="
+            GHIDRA_LOG="$OAGIN_Q4_GHIDRA_WORK/${LIB}.ghidra.log"
             "$ANALYZE_HEADLESS" "$PROJECT" "Q4_${LIB%.so}" \
               -import "$OAGIN_Q4_GHIDRA_WORK/$LIB" -overwrite \
               -analysisTimeoutPerFile 900 \
               -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
               -postScript Quake4CrashAddressAnalysis.java "${ADDRESS_ARRAY[@]}" \
-              2>&1 | tee "$OAGIN_Q4_GHIDRA_WORK/${LIB}.ghidra.log"
+              2>&1 | tee "$GHIDRA_LOG"
+            if grep -Eq 'ERROR Quake4CrashAddressAnalysis\\.java:|ERROR REPORT SCRIPT ERROR: Quake4CrashAddressAnalysis\\.java|The class could not be found' "$GHIDRA_LOG"; then
+              echo "Ghidra Java post-script did not compile or execute for $LIB." >&2
+              exit 1
+            fi
+            if ! grep -Fq "Q4 crash address symbolication complete." "$GHIDRA_LOG"; then
+              echo "Ghidra post-script completion marker is missing for $LIB." >&2
+              exit 1
+            fi
+            if [[ "$LIB" == "librenderer-gles_arm64.so" ]]; then
+              grep -Fq -- "--- x20 final add target ---" "$GHIDRA_LOG" || {
+                echo "Renderer x20 global-address diagnostics were not emitted." >&2
+                exit 1
+              }
+              grep -Fq -- "--- Branch destinations in the final 128 bytes before the fault ---" "$GHIDRA_LOG" || {
+                echo "Renderer crash-region control-flow diagnostics were not emitted." >&2
+                exit 1
+              }
+              grep -Fq -- "--- Decompiled caller expression for FUN_003034b8 ---" "$GHIDRA_LOG" || {
+                echo "Renderer direct-caller decompilation was not emitted." >&2
+                exit 1
+              }
+            fi
             {
               echo "### $LIB"
               echo ""

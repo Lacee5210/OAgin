@@ -14,8 +14,10 @@ class Quake4GhidraScriptTests(unittest.TestCase):
         self.assertIn(r'.split("\\r?\\n")', source)
         self.assertNotIn(r'.split("\\\\r?\\\\n")', source)
 
-    def test_direct_caller_is_decompiled_and_call_arguments_are_reported(self):
+    def test_direct_caller_is_decompiled_and_decompiler_is_passed_explicitly(self):
         source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("private void printReferences(Function function, DecompInterface decompiler)", source)
+        self.assertIn("printReferences(function, decompiler);", source)
         self.assertIn("printCallerExpression(caller, function, decompiler);", source)
         self.assertIn("--- Decompiled caller expression for ", source)
         self.assertIn("Call expressions matched: ", source)
@@ -25,11 +27,7 @@ class Quake4GhidraScriptTests(unittest.TestCase):
         self.assertIn("printControlFlowIntoCrashRegion(function, target);", source)
         self.assertIn("printDataAddressDetails(0x38350bf3L", source)
         self.assertIn("printDataAddressDetails(0x38350bf0L", source)
-
-
-if __name__ == "__main__":
-    unittest.main()
-
+        self.assertIn("printDataAddressDetails(0x435c798L", source)
 
     def test_analysis_covers_both_renderer_object_producers_and_shared_consumer(self):
         workflow = (ROOT / ".github/workflows/quake4-renderer-crash-symbolication.yml").read_text(
@@ -38,9 +36,18 @@ if __name__ == "__main__":
         for address in ("0x3d4d84", "0x3d4dbc", "0x3d5034", "0x3d54e8", "0x3d2b98"):
             self.assertIn(address, workflow)
 
-    def test_cfg_scan_covers_both_sides_of_fault_and_xrefs_alternate_context(self):
+    def test_cfg_scan_covers_both_sides_of_fault_and_post_script_failure_is_fatal(self):
         source = SCRIPT.read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/quake4-renderer-crash-symbolication.yml").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("target.subtract(0x1000)", source)
         self.assertIn("target.add(0x1000)", source)
         self.assertIn("instruction.getFallThrough()", source)
-        self.assertIn('printDataAddressDetails(0x435c798L, "alternate caller renderer context global")', source)
+        self.assertIn("ERROR REPORT SCRIPT ERROR", workflow)
+        self.assertIn("Q4 crash address symbolication complete.", workflow)
+        self.assertIn("--- x20 final add target ---", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
