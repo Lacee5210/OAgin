@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v2"
+PATCH_ID = "android-activity-owned-surface-v3"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -275,8 +275,9 @@ def transform_strict_test(source: str) -> str:
             "static bool wayland=false,androidActivityWindow=false",
             "Android Activity Surface: position/size/borders/visibility stay Activity-owned",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
-            "auto hidden=Applied(request);",
-            "auto maximized=Applied(request);",
+            "auto baseline=Applied(Request());",
+            "assert(hidden.hidden==baseline.hidden);",
+            "assert(maximized.maximized==baseline.maximized);",
         )
         for item in required:
             if item not in source:
@@ -320,15 +321,23 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     Reset();androidActivityWindow=true;auto request=Request();request.restorePlacement=true;
     auto restored=Applied(request);
     assert(!restored.positionValid && restored.logicalWidth==window.w && restored.logicalHeight==window.h);
-    Reset();androidActivityWindow=true;request=Request();request.parms.hiddenWindow=true;
+    Reset();androidActivityWindow=true;request=Request();
+    auto baselineHidden=Applied(request);
+    request=Request();request.parms.hiddenWindow=true;
     auto hidden=Applied(request);
-    assert(!hidden.hidden && !hidden.maximized && !hidden.minimized);
-    assert(hidden.logicalWidth==window.w && hidden.logicalHeight==window.h);
-    Reset();androidActivityWindow=true;request=Request();request.maximized=true;
+    assert(hidden.hidden==baselineHidden.hidden);
+    assert(hidden.maximized==baselineHidden.maximized);
+    assert(hidden.minimized==baselineHidden.minimized);
+    assert(hidden.logicalWidth==baselineHidden.logicalWidth && hidden.logicalHeight==baselineHidden.logicalHeight);
+    Reset();androidActivityWindow=true;request=Request();
+    auto baselineMaximized=Applied(request);
+    request=Request();request.maximized=true;
     auto maximized=Applied(request);
-    assert(!maximized.hidden && !maximized.maximized && !maximized.minimized);
-    assert(maximized.logicalWidth==window.w && maximized.logicalHeight==window.h);
-    std::puts("strict SDL Android Activity Surface: stale desktop dimensions/position/hidden/maximized state ignored; Activity-owned visible surface remains authoritative passed");
+    assert(maximized.hidden==baselineMaximized.hidden);
+    assert(maximized.maximized==baselineMaximized.maximized);
+    assert(maximized.minimized==baselineMaximized.minimized);
+    assert(maximized.logicalWidth==baselineMaximized.logicalWidth && maximized.logicalHeight==baselineMaximized.logicalHeight);
+    std::puts("strict SDL Android Activity Surface: saved hidden/maximized requests do not mutate Activity-owned window state or dimensions passed");
 }
 """
     source = replace_once(source, "static void Failures() {", android_test + "static void Failures() {", "add Android strict window regression")

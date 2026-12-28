@@ -1315,3 +1315,8 @@ The uploaded `oagin.log` contains more than one Quake 4 process; these events mu
 - **PID 23859 / TID 23900**: the separate protobuf tombstone is timestamped 00:44:38 +0100, before the PID 25920 log activity around 00:51. It reports a native SDLThread SIGSEGV in the GLES renderer. Do not claim that this tombstone belongs to PID 25920 or was caused by its specific MSAA=2 renderer reinitialization.
 
 The two confirmed issues are therefore: (1) the strict Android Activity-owned visibility/maximization guard, which is covered by the Q4-only v2 source fix and Core build #366; and (2) a separate renderer draw-path SIGSEGV in an earlier process, still requiring the expanded exact-binary Ghidra x19 data-flow analysis. The post-recovery MSAA=2 context creation is a separate observed event, not proof of the tombstone's cause.
+
+
+## v3 strict-window harness correction — 2026-12-28
+
+Quake 4 build #366 applied the v2 backend patch and passed all preceding regression gates, but its C++ harness failed because the new test required the mock SDL readback's hidden/maximized/minimized flags to be absolutely false. The SDL/Android mock may expose a pre-existing flag value. Patch v3 changes the acceptance condition to compare snapshots before and after each stale hidden/maximized request. The Android Activity-owned state and dimensions must remain unchanged, regardless of the initial flag report. The backend policy itself is unchanged from v2; this is a regression-test correctness refinement. Only Quake 4 is selected for the retry.

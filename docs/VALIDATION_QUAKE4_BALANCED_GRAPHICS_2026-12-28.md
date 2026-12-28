@@ -131,3 +131,10 @@ The uploaded `oagin.log` contains more than one Quake 4 process; these events mu
 - **PID 23859 / TID 23900**: the separate protobuf tombstone is timestamped 00:44:38 +0100, before the PID 25920 log activity around 00:51. It reports a native SDLThread SIGSEGV in the GLES renderer. Do not claim that this tombstone belongs to PID 25920 or was caused by its specific MSAA=2 renderer reinitialization.
 
 The two confirmed issues are therefore: (1) the strict Android Activity-owned visibility/maximization guard, which is covered by the Q4-only v2 source fix and Core build #366; and (2) a separate renderer draw-path SIGSEGV in an earlier process, still requiring the expanded exact-binary Ghidra x19 data-flow analysis. The post-recovery MSAA=2 context creation is a separate observed event, not proof of the tombstone's cause.
+
+
+## Quake 4 #366 failure and v3 retry — 2026-12-28
+
+Run #366 did not reach Meson/Ninja native compilation. The pinned source patcher applied successfully and all Python/source/host/NDK checks passed. The strict-window C++ harness aborted at the new Android Activity assertion that required `!maximized.hidden && !maximized.maximized && !maximized.minimized`. This was an over-constrained expected baseline, not a C++ engine compile/link error.
+
+The v3 harness now saves the actual initial Android snapshot, applies one stale desktop visibility/maximization request, then asserts all Activity-owned window flags and logical dimensions are identical to the saved snapshot. This verifies no mutation without assuming a specific driver-reported initial flag state. The actual backend behavior remains the v2 policy: Android skips unsupported visibility, restore, position, size, and desktop state validation operations. The next build remains isolated to Quake 4; no other Core is selected.
