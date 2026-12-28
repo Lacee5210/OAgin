@@ -138,3 +138,15 @@ The two confirmed issues are therefore: (1) the strict Android Activity-owned vi
 Run #366 did not reach Meson/Ninja native compilation. The pinned source patcher applied successfully and all Python/source/host/NDK checks passed. The strict-window C++ harness aborted at the new Android Activity assertion that required `!maximized.hidden && !maximized.maximized && !maximized.minimized`. This was an over-constrained expected baseline, not a C++ engine compile/link error.
 
 The v3 harness now saves the actual initial Android snapshot, applies one stale desktop visibility/maximization request, then asserts all Activity-owned window flags and logical dimensions are identical to the saved snapshot. This verifies no mutation without assuming a specific driver-reported initial flag state. The actual backend behavior remains the v2 policy: Android skips unsupported visibility, restore, position, size, and desktop state validation operations. The next build remains isolated to Quake 4; no other Core is selected.
+
+
+## Quake 4 #369 v5 successful ARM64 build — 2026-12-28
+
+The v5 Android Activity-owned Surface fix passed the previously failing strict SDL3 regression. The pinned openQ4 patcher reported `PASS: android-activity-owned-surface-v5 applied`; the C++ harness explicitly confirmed that saved hidden/maximized desktop requests do not mutate Android Activity-owned window flags or logical dimensions. The strict SDL query/preflight/apply/failure/Wayland/video-pin checks and the SDL3 multi-display test also passed.
+
+The isolated Quake 4 ARM64 native build then completed all 1,295 Ninja targets successfully. It linked `libquake4.so`, `librenderer-gles_arm64.so`, the single- and multiplayer game libraries, and the supporting runtime libraries. Independent verification passed for the exact seven-library ARM64 inventory, ELF64/AArch64 architecture, SONAMEs, dependency closure, SDL_main and 16 KiB PT_LOAD alignment. The pinned upstream openQ4 source was verified pristine apart from the eight reviewed patch targets; 732 game source files remained unchanged. No other OAgin engine was selected or rebuilt.
+
+Build workflow #369: https://github.com/Lacee5210/OAgin/actions/runs/52303574005
+Source commit: `c55bc05f2e22df66b3c4f33d74598e8f4f3a01fa`. The verified native archive and SHA-256 were persisted on `Ghostware-laptop`; the separate native Release upload is still in progress at the time of this entry. No combined APK has been assembled from this Core yet, and no physical Android-device test has been performed. The separate renderer GLES SIGSEGV/Ghidra x20-producer investigation remains unresolved and must not be conflated with the now-passing SDL3 Activity-window regression.
+
+The runner retained the persistent Quake 4 Ninja/source/dependency caches and removed only the per-run scratch workspace. The build host reported about 27 GiB free before compilation; do not clear unrelated SDKs or engine caches as part of this Quake 4 result.
