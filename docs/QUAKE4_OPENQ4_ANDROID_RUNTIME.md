@@ -1582,3 +1582,8 @@ The diagnostics-only workflow [#4](https://github.com/Lacee5210/OAgin/actions/ru
 - `libgame-sp_arm64.so+0x260e78` and `+0x23b560` fell in `.eh_frame` / `.eh_frame_hdr`; Ghidra could not decode instructions at those byte offsets, so they remain unclassified.
 
 This is stronger call-site evidence, but it does not yet prove the handset crash root cause. The earlier register transcription for the renderer x19 value still needs reconciliation with the code path that constructs x19. No renderer null-check or GLES source modification was made from this evidence. A decisive follow-up requires the current matching APK/Core pair and a fresh tombstone with module-relative PCs, complete register values, plus new `oagin.log` and `openq4.log` from the handset.
+
+
+## Ghidra #5 caller result and next producer targets — 2026-12-28
+
+The direct caller for renderer PC 0x304788 is FUN_003edfc0 at 0x3ee3f4. It invokes FUN_003034b8(puVar17, &local_afd0), where puVar17 is selected from either FUN_003d4d84() or the static object DAT_0435c798 (with FUN_003d5034 initializing the latter branch). The value is also passed through FUN_003d54e8, FUN_00342194 and FUN_003d2b98 before the crash callee. This is a more precise investigation target, but it does not prove puVar17 is null or explain the reported x19=0x30. See VALIDATION_QUAKE4_BALANCED_GRAPHICS_2026-12-28.md for the exact call-site data, branch condition and remaining binary/register discrepancy. Ghidra caller text splitting is corrected in commit b83d9fb; the next diagnostic run will trace both producers and the shared consumer against the exact 0.5.116 ELF.

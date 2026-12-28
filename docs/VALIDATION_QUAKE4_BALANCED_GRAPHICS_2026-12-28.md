@@ -205,3 +205,19 @@ The sequential x19 base derived from the static address (0x38350bf0) does not ag
 ## Ghidra caller-decompilation formatting correction — 2026-12-28
 
 The new Ghidra caller-analysis pass exposed a Java string-escaping error in `printCallerExpression`: the decompiled C text was split with a regex for literal backslash sequences rather than actual CR/LF line endings. The source now uses Java regex `"\\r?\\n"`, so each decompiled C line is searched separately and the call expression with its surrounding context can be printed accurately. A repository unit test checks the Java source spelling, the direct-caller invocation, and the crash-region/static-address analysis hooks. This is diagnostic tooling only; it does not modify any Quake 4 binary or renderer source. Ghidra run #5 was already running the previous script revision; run #7 will validate this correction after the runner queue clears.
+
+
+## Ghidra #5 — direct caller argument source, not a proven null dereference — 2026-12-28
+
+Ghidra run #5 completed successfully against the exact OAgin 0.5.116 APK and the matching extracted renderer/SP ELF files. It located the direct caller at renderer offset `0x003ee3f4`: `bl 0x003034b8`. Immediately before that call the caller moves `x20` to `x0` and sets `x1=sp+0x410`, matching the decompiler's `FUN_003034b8(puVar17, &local_afd0)` expression.
+
+The caller is stripped function `FUN_003edfc0(ulong *param_1)`. In its active initialization path, the first argument `puVar17` is assigned by one of two branches:
+
+- `puVar17 = (undefined *)FUN_003d4d84();` when `((local_b380 & 1) == 0) && ((FUN_003d4dbc() & 1) != 0)`.
+- Otherwise `puVar17 = &DAT_0435c798;` and `FUN_003d5034(param_1, &DAT_0435c798)` is called before the renderer handoff.
+
+Before the failing renderer function, the caller passes this same `puVar17` through `FUN_003d54e8`, `FUN_00342194`, `FUN_003d2b98`, and several optional backend callbacks. The second argument is a large stack-local render-state/configuration block initialized and populated in `local_afd0`.
+
+This narrows the next investigation to the two producers/initializers `FUN_003d4d84` and `FUN_003d5034`, plus the lifecycle/consumer `FUN_003d54e8`. It does **not** establish that `puVar17` is NULL or that it caused the `0x304788` fault. The faulting function separately writes `x19` from the static address `0x03835bf0`; that remains inconsistent with the tombstone's reported `x19=0x30`. The current evidence therefore still points to a binary/PC/register-state discrepancy or an untraced control-flow path, not a proven source-level null-pointer bug.
+
+The next Ghidra pass should decompile `FUN_003d4d84`, `FUN_003d5034`, `FUN_003d54e8` and `FUN_003d2b98`, inspect xrefs to `DAT_0435c798`, and trace whether either producer can return a low/tag value such as `0x30`. Do not patch `librenderer-gles` based on the `puVar17` handoff until that path and the tombstone/build identity are reconciled.
