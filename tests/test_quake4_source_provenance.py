@@ -50,6 +50,13 @@ class Quake4SourceProvenanceTests(unittest.TestCase):
             "tools/tests/sdl3_strict_window.py": "STRICT = False\n",
             "tools/tests/sdl3_multidisplay_windowing.py": "MULTI = False\n",
         }
+        # The provenance fixture mirrors the repository's complete reviewed
+        # Android patch inventory. The real patch targets are present in the
+        # build worktree; lightweight placeholders are sufficient here because
+        # this test is concerned with path authorization and game-source parity.
+        for relative in EXPECTED_PATCHED_PATHS:
+            files.setdefault(relative, "// reviewed Android patch fixture\\n")
+
         for relative, value in files.items():
             path = clean / relative
             path.parent.mkdir(parents=True, exist_ok=True)
