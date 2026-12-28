@@ -176,3 +176,20 @@ Builds #372 and #373 failed before native compilation because the patcher matche
 The newest Quake 4-only native build #391 / run 52384125038 completed successfully and published seven verified ARM64 libraries with 16 KiB PT_LOAD alignment. Its build gate passed 642 tests (2 skipped), including the GLES supersampling-safety test, Android display-settings unit tests and SDL3 strict/multi-display contracts. The 21-file Android provenance boundary passed and all 732 upstream SP/MP game source files remained unchanged. This fixes/validates the Android display-mode policy and keeps Resolution Scale available for 3D scene rendering.
 
 The previously released 0.5.117 APK manifest still pointed to Core #369, so a newer Core could be installed next to mismatched APK-owned libraries. A package-only OAgin 0.5.118 / versionCode 126 run is now requested with the artifact manifest pinned to Core #391; it reuses the other twelve successful Core artifacts and does not rebuild any engine. Even after package verification, the visual zoom/texture-proportion symptom and the separate SDLThread renderer SIGSEGV remain unproven fixed until the matching APK/Core is installed and tested on the physical handset with the relevant renderer log/tombstone.
+
+
+## Ghidra #4: renderer x19 data-flow and tombstone/ELF discrepancy — 2026-12-28
+
+The diagnostics-only workflow [Ghidra run #4](https://github.com/Lacee5210/OAgin/actions/runs/52398597249) completed successfully against the exact OAgin 0.5.116 APK: the APK SHA-256 was checked before extracting `librenderer-gles_arm64.so` and `libgame-sp_arm64.so`. The 420 MiB temporary APK/project directory was removed after analysis; the persistent engine caches were untouched.
+
+For renderer module-relative PC `0x304788`, Ghidra identifies `librenderer-gles_arm64.so` instruction `ldr w8,[x19,#0x428]` inside stripped function `FUN_003034b8`. Its decoded path sets the register as follows:
+
+- `0x003043fc: adrp x20,0x3835000`
+- `0x00304400: add x20,x20,#0xbf3`
+- `0x00304408: sub x19,x20,#0x3`
+
+That produces the image-relative address `0x03835bf0`. In the decoded instruction range from `0x00304408` up to the faulting `0x00304788`, Ghidra finds no further instruction writing `x19/w19`; the intervening code repeatedly reads fields through `x19`, including offsets `0x360` through `0x454`. The direct caller reference is `FUN_003edfc0` at call site `0x003ee3f4`; immediately before the call it places `x20` in `x0` and a stack address in `x1`.
+
+**Important discrepancy:** the earlier tombstone transcription recorded `x19=0x30` at this same renderer PC. That value is inconsistent with the register setup in the exact 0.5.116 ELF if the PC and module-relative offset are correct. This may indicate that the tombstone came from a different native binary/build, that the address/register transcription needs checking, or that runtime register state was corrupted after the decoded setup. It is not enough evidence to identify a specific source-level null pointer or safely patch the renderer. The next Ghidra pass therefore also decompiles the direct caller `FUN_003edfc0` to trace the two arguments passed into `FUN_003034b8`; the exact APK/Core build ID and the device tombstone must still be matched before changing renderer code.
+
+The other requested offsets do not resolve this mismatch by themselves: `0x24f110` is in `FUN_0024eff8`, where `x20` is copied from the second argument; SP game PC `0x319374` is in `FUN_003190f8` and uses `x20=x0` plus stack-local `x19); `0x319dac` is a branch-and-link site; and `0x23b560` falls inside `.eh_frame_hdr`, not decoded executable code. Keep these observations separate from the Android display-settings correction and from the successful #391 native build.

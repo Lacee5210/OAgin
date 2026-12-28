@@ -1554,3 +1554,8 @@ The next decision is based on the x20 writer and caller argument setup. No GLES 
 ## Quake 4 Core #391 / OAgin 0.5.118 pairing — 2026-12-28
 
 Core Store discovery selects the numerically newest non-draft Core release. After Quake 4 Core #391 (run 52384125038) was published, the source-controlled APK artifact map still pointed to #369 (52303574005). The APK/Core native SHA-256 guard must remain fail-closed; therefore the app is advanced to 0.5.118 / versionCode 126 and the Quake 4 entry in .oagin-engine-artifact-runs.json is updated to 52384125038. The other twelve Core run IDs remain unchanged. The package workflow uses engine=package and restores the thirteen verified Core releases; it must not start any native engine compilation. The previous 0.5.117 / #369 pairing remains historical, and device checks are still required for the new app/Core pair.
+
+
+## Ghidra #4 result and next caller pass — 2026-12-28
+
+The exact 0.5.116 renderer ELF decompilation identifies the 0x304788 faulting read inside FUN_003034b8. Its decoded path assigns x19 from the static-data address 0x03835bf0 at 0x304408 and contains no further x19 write before the fault. This disagrees with the previously transcribed tombstone value x19=0x30. No renderer source fix is justified until the exact APK/Core build identity and tombstone register/PC values are reconciled. The next diagnostics run adds the unique direct caller FUN_003edfc0 (call site 0x3ee3f4) to the same exact-binary Ghidra analysis. Full evidence is in VALIDATION_QUAKE4_BALANCED_GRAPHICS_2026-12-28.md.
