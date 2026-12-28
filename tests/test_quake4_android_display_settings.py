@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PATCHER_PATH = ROOT / "tools/patch_quake4_android_display_settings.py"
+SPEC = importlib.util.spec_from_file_location("oagin_quake4_android_display_settings", PATCHER_PATH)
+assert SPEC is not None and SPEC.loader is not None
+PATCHER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PATCHER)
+
+
+SESSION_FIXTURE = """static bool Session_AndroidSetupAvailable() {
+#if defined( __ANDROID__ ) && !defined( OPENQ4_SIGMATOUCH )
+\treturn true;
+#else
+\treturn false;
+#endif
+}
+
+static void SetMainMenuVideoGuiVars( idUserInterface *gui ) {
+\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tidStr choiceNames;
+}
+
+static void RefreshMainMenuDisplayChoices( idUserInterface *gui ) {
+\tif ( gui != NULL ) {
+\t\tSetMainMenuVideoGuiVars( gui );
+\t}
+}
+
+static void ApplyMainMenuDisplayModeChoice( idUserInterface *gui ) {
+\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tidList<mainMenuDisplayModeOption_t> displayModeOptions;
+}
+
+static void ApplyMainMenuCustomDisplaySize( idUserInterface *gui ) {
+\tcvarSystem->SetCVarInteger( "r_mode", -1 );
+}
+"""
+
+
+def gui_fixture() -> str:
+    blocks = []
+    for name in PATCHER.HIDDEN_CONTROLS:
+        blocks.append(f"windowDef {name}\n{{\n\tvisible 1\n}}")
+    blocks.append(
+        'choiceDef set_sys_supersample_val\n'
+        '{\n\tvisible 1\n\tcvar\t"r_screenFraction"\n}'
+    )
+    return "\n".join(blocks) + "\n"
+
+
+class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
+    def test_session_patch_is_idempotent_and_blocks_physical_display_changes(self):
+        patched = PATCHER.patch_session(SESSION_FIXTURE)
+        self.assertIn("Session_AndroidDisplayManaged()", patched)
+        self.assertIn('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );', patched)
+        self.assertIn("if ( Session_AndroidDisplayManaged() ) {", patched)
+        self.assertIn('SetCVarInteger( "r_mode", -1 );', patched)
+        self.assertEqual(PATCHER.patch_session(patched), patched)
+
+    def test_gui_patch_hides_only_pc_display_controls_and_keeps_render_scale(self):
+        source = gui_fixture()
+        patched = PATCHER.patch_gui(source)
+        self.assertIn(PATCHER.GUI_MARKER, patched)
+        self.assertIn('visible ( "gui::androidDisplayManaged" == 0 )', patched)
+        self.assertIn('visible ( "gui::androidDisplayManaged" == 1 )', patched)
+        self.assertIn('cvar\t"r_screenFraction"', patched)
+        self.assertEqual(PATCHER.patch_gui(patched), patched)
+
+    def test_gui_patch_fails_closed_when_a_pc_display_control_is_missing(self):
+        source = gui_fixture().replace("windowDef set_sys_b31\n{\n\tvisible 1\n}\n", "")
+        with self.assertRaises(ValueError):
+            PATCHER.patch_gui(source)
+
+    def test_all_twelve_locales_receive_both_android_display_strings_once(self):
+        with tempfile.TemporaryDirectory(prefix="oagin-quake4-android-locale-") as temporary:
+            directory = Path(temporary)
+            for name in PATCHER.TRANSLATIONS:
+                (directory / name).write_text('\t"#str_229973"\t"Native"\n', encoding="utf-8")
+            PATCHER.patch_strings(directory)
+            PATCHER.patch_strings(directory)
+            for name, (label, hint) in PATCHER.TRANSLATIONS.items():
+                text = (directory / name).read_text(encoding="utf-8")
+                self.assertEqual(text.count(PATCHER.NATIVE_LABEL), 1)
+                self.assertEqual(text.count(PATCHER.NATIVE_HINT), 1)
+                self.assertIn(label, text)
+                self.assertIn(hint, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Make the Android-owned display mode explicit in openQ4's legacy System menu.
+
+Android's Activity owns the physical drawable, orientation and immersive mode.
+The game may still change its internal 3D scene scale and supported quality
+settings. This patch is isolated to the pinned Quake 4 worktree.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+PATCH_ID = "android-activity-managed-display-settings-v1"
+SESSION_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
+GUI_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
+NATIVE_LABEL = "#str_43150"
+NATIVE_HINT = "#str_43151"
+
+TRANSLATIONS = {
+    "brazilian_openq4.lang": ("O Android gerencia a resolução da tela.",
+                               "Use a escala de resolução para ajustar a qualidade 3D."),
+    "czech_openq4.lang": ("Rozlišení obrazovky spravuje Android.",
+                          "Kvalitu 3D upravte pomocí měřítka rozlišení."),
+    "english_openq4.lang": ("Android manages the display resolution.",
+                            "Use Resolution Scale to adjust 3D quality."),
+    "french_openq4.lang": ("Android gère la résolution de l’écran.",
+                           "Réglez la qualité 3D avec l’échelle de résolution."),
+    "german_openq4.lang": ("Android verwaltet die Bildschirmauflösung.",
+                           "Die 3D-Qualität über die Renderauflösung anpassen."),
+    "hungarian_openq4.lang": ("A kijelző felbontását az Android kezeli.",
+                              "A 3D minőségét a Renderfelbontással módosíthatja."),
+    "italian_openq4.lang": ("Android gestisce la risoluzione dello schermo.",
+                            "Regola la qualità 3D con la scala di risoluzione."),
+    "polish_openq4.lang": ("Android zarządza rozdzielczością ekranu.",
+                           "Jakość 3D zmienisz przez skalę rozdzielczości."),
+    "russian_openq4.lang": ("Разрешением экрана управляет Android.",
+                            "Качество 3D настраивается масштабом рендеринга."),
+    "spanish_openq4.lang": ("Android gestiona la resolución de pantalla.",
+                            "Ajusta la calidad 3D con la escala de resolución."),
+    "turkish_openq4.lang": ("Ekran çözünürlüğünü Android yönetir.",
+                            "3D kalitesini Çözünürlük Ölçeği ile ayarlayın."),
+    "ukrainian_openq4.lang": ("Роздільністю екрана керує Android.",
+                              "Якість 3D налаштовуйте масштабом роздільності."),
+}
+
+# Each value/background belonging to a PC display-mode control is hidden as
+# one named widget. The 3D Resolution Scale, MSAA, Post AA, VSync and UI-aspect
+# controls are intentionally not in this list.
+HIDDEN_CONTROLS = (
+    "set_sys_screensize",
+    "set_sys_screensize_val_0",
+    "set_sys_b2",
+    "set_sys_fullscreen",
+    "set_sys_fullscreen_val",
+    "set_sys_b4",
+    "set_sys_fullscreen_policy",
+    "set_sys_fullscreen_policy_val",
+    "set_sys_b5",
+    "set_sys_borderless",
+    "set_sys_borderless_val",
+    "set_sys_b6",
+    "set_sys_display_device",
+    "set_sys_display_device_val",
+    "set_sys_b18",
+    "set_sys_multiscreen",
+    "set_sys_multiscreen_val",
+    "set_sys_b19",
+    "set_sys_refresh",
+    "set_sys_refresh_val",
+    "set_sys_b26",
+    "set_sys_window_width",
+    "set_sys_window_width_val",
+    "set_sys_b27",
+    "set_sys_window_height",
+    "set_sys_window_height_val",
+    "set_sys_b28",
+    "set_sys_custom_width",
+    "set_sys_custom_width_val",
+    "set_sys_b29",
+    "set_sys_custom_height",
+    "set_sys_custom_height_val",
+    "set_sys_b30",
+    "set_sys_b31",
+)
+
+ANDROID_NOTICE = """
+\t\t\t\twindowDef set_sys_android_display_notice
+\t\t\t\t{
+\t\t\t\t\trect\t259,166,370,18
+\t\t\t\t\tvisible ( "gui::androidDisplayManaged" == 1 )
+\t\t\t\t\tforecolor\t1,1,1,0.85
+\t\t\t\t\ttext\t"#str_43150"
+\t\t\t\t\ttextscale\t0.20
+\t\t\t\t\tfont\t"fonts/lowpixel"
+\t\t\t\t}
+\t\t\t\twindowDef set_sys_android_display_hint
+\t\t\t\t{
+\t\t\t\t\trect\t259,185,370,18
+\t\t\t\t\tvisible ( "gui::androidDisplayManaged" == 1 )
+\t\t\t\t\tforecolor\t1,0.745,0.137,0.9
+\t\t\t\t\ttext\t"#str_43151"
+\t\t\t\t\ttextscale\t0.18
+\t\t\t\t\tfont\t"fonts/lowpixel"
+\t\t\t\t}
+"""
+
+SESSION_SETUP_ANCHOR = """static bool Session_AndroidSetupAvailable() {
+#if defined( __ANDROID__ ) && !defined( OPENQ4_SIGMATOUCH )
+\treturn true;
+#else
+\treturn false;
+#endif
+}"""
+
+SESSION_HELPER = """
+
+// OAGIN_ANDROID_DISPLAY_SETTINGS_V1
+static bool Session_AndroidDisplayManaged() {
+#if defined( __ANDROID__ )
+\treturn true;
+#else
+\treturn false;
+#endif
+}
+"""
+
+VIDEO_GUI_ANCHOR = """\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tidStr choiceNames;"""
+
+VIDEO_GUI_INSERTION = """\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tgui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );
+
+\tidStr choiceNames;"""
+
+APPLY_DISPLAY_ANCHOR = """static void ApplyMainMenuDisplayModeChoice( idUserInterface *gui ) {
+\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tidList<mainMenuDisplayModeOption_t> displayModeOptions;"""
+
+APPLY_DISPLAY_INSERTION = """static void ApplyMainMenuDisplayModeChoice( idUserInterface *gui ) {
+\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+\tif ( Session_AndroidDisplayManaged() ) {
+\t\tRefreshMainMenuDisplayChoices( gui );
+\t\treturn;
+\t}
+
+\tidList<mainMenuDisplayModeOption_t> displayModeOptions;"""
+
+APPLY_CUSTOM_ANCHOR = """static void ApplyMainMenuCustomDisplaySize( idUserInterface *gui ) {
+\tcvarSystem->SetCVarInteger( "r_mode", -1 );"""
+
+APPLY_CUSTOM_INSERTION = """static void ApplyMainMenuCustomDisplaySize( idUserInterface *gui ) {
+\tif ( Session_AndroidDisplayManaged() ) {
+\t\tRefreshMainMenuDisplayChoices( gui );
+\t\treturn;
+\t}
+\tcvarSystem->SetCVarInteger( "r_mode", -1 );"""
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    count = source.count(old)
+    if count != 1:
+        raise ValueError(f"Expected exactly one {label}; found {count}.")
+    return source.replace(old, new, 1)
+
+
+def replace_once_if_needed(source: str, old: str, new: str, label: str) -> str:
+    if new in source:
+        if source.count(new) != 1:
+            raise ValueError(f"Duplicate patched {label}.")
+        return source
+    return replace_once(source, old, new, label)
+
+
+def patch_session(source: str) -> str:
+    if SESSION_MARKER not in source:
+        source = replace_once(
+            source,
+            SESSION_SETUP_ANCHOR,
+            SESSION_SETUP_ANCHOR + SESSION_HELPER,
+            "Android setup capability function",
+        )
+    source = replace_once_if_needed(source, VIDEO_GUI_ANCHOR, VIDEO_GUI_INSERTION,
+                                    "main-menu video GUI state")
+    source = replace_once_if_needed(source, APPLY_DISPLAY_ANCHOR, APPLY_DISPLAY_INSERTION,
+                                    "display-mode apply guard")
+    source = replace_once_if_needed(source, APPLY_CUSTOM_ANCHOR, APPLY_CUSTOM_INSERTION,
+                                    "custom display-size apply guard")
+    validate_session(source)
+    return source
+
+
+def validate_session(source: str) -> None:
+    required = (
+        SESSION_MARKER,
+        "static bool Session_AndroidDisplayManaged()",
+        'gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );',
+        "if ( Session_AndroidDisplayManaged() ) {",
+        "RefreshMainMenuDisplayChoices( gui );",
+    )
+    missing = [item for item in required if item not in source]
+    if missing:
+        raise ValueError(f"Android display settings source patch is incomplete: {missing}")
+    if source.count("static bool Session_AndroidDisplayManaged()") != 1:
+        raise ValueError("Android display capability helper is duplicated.")
+    if source.count('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );') != 1:
+        raise ValueError("Android display-managed GUI state must be published exactly once.")
+    if source.count(APPLY_DISPLAY_INSERTION) != 1 or source.count(APPLY_CUSTOM_INSERTION) != 1:
+        raise ValueError("Android display-mode apply guards must occur exactly once.")
+
+
+def find_window_block(source: str, name: str) -> tuple[int, int]:
+    pattern = re.compile(
+        rf"(?m)^[ \t]*(?:windowDef|choiceDef|editDef)\s+{re.escape(name)}\s*\r?\n[ \t]*\{{"
+    )
+    matches = list(pattern.finditer(source))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one System GUI control {name}; found {len(matches)}.")
+    match = matches[0]
+    opening = source.find("{", match.start(), match.end())
+    depth = 0
+    in_string = False
+    escaped = False
+    for index in range(opening, len(source)):
+        char = source[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return match.start(), index + 1
+    raise ValueError(f"Unclosed System GUI control block: {name}")
+
+
+def hide_gui_control(source: str, name: str) -> str:
+    start, end = find_window_block(source, name)
+    block = source[start:end]
+    expression = 'visible ( "gui::androidDisplayManaged" == 0 )'
+    if expression in block:
+        return source
+    pattern = re.compile(r"(?m)^([ \t]*)visible\s+1\s*$")
+    updated, count = pattern.subn(lambda match: match.group(1) + expression, block, count=1)
+    if count != 1:
+        raise ValueError(f"Expected one visible 1 property in {name}; found {count}.")
+    return source[:start] + updated + source[end:]
+
+
+def insert_android_notice(source: str) -> str:
+    if "windowDef set_sys_android_display_notice" in source:
+        if source.count("windowDef set_sys_android_display_notice") != 1:
+            raise ValueError("Android display notice is duplicated.")
+        if source.count("windowDef set_sys_android_display_hint") != 1:
+            raise ValueError("Android display hint is missing or duplicated.")
+        return source
+    _, end = find_window_block(source, "set_sys_screensize_val_0")
+    return source[:end] + "\n" + ANDROID_NOTICE + source[end:]
+
+
+def patch_gui(source: str) -> str:
+    if GUI_MARKER not in source:
+        for name in HIDDEN_CONTROLS:
+            source = hide_gui_control(source, name)
+        source = insert_android_notice(source)
+        source = replace_once(
+            source,
+            "windowDef set_sys_android_display_notice",
+            GUI_MARKER + "\n\t\t\t\twindowDef set_sys_android_display_notice",
+            "Android display notice marker",
+        )
+    validate_gui(source)
+    return source
+
+
+def validate_gui(source: str) -> None:
+    if source.count(GUI_MARKER) != 1:
+        raise ValueError("Android display GUI marker must occur exactly once.")
+    for name in HIDDEN_CONTROLS:
+        start, end = find_window_block(source, name)
+        if 'visible ( "gui::androidDisplayManaged" == 0 )' not in source[start:end]:
+            raise ValueError(f"Android PC-only display control remains visible: {name}")
+    for name in ("set_sys_android_display_notice", "set_sys_android_display_hint"):
+        start, end = find_window_block(source, name)
+        if 'visible ( "gui::androidDisplayManaged" == 1 )' not in source[start:end]:
+            raise ValueError(f"Android display explanation is not visible on Android: {name}")
+    start, end = find_window_block(source, "set_sys_supersample_val")
+    if 'cvar\t"r_screenFraction"' not in source[start:end]:
+        raise ValueError("Working Android Resolution Scale control was removed.")
+
+
+def translated_text(path: Path) -> str:
+    if path.name not in TRANSLATIONS:
+        raise ValueError(f"Unexpected OpenQ4 language file: {path.name}")
+    source = path.read_text(encoding="utf-8")
+    if source.count(NATIVE_LABEL) == 1 and source.count(NATIVE_HINT) == 1:
+        return source
+    if source.count(NATIVE_LABEL) or source.count(NATIVE_HINT):
+        raise ValueError(f"Partial Android display translation in {path.name}.")
+    anchor = '\t"#str_229973"'
+    if source.count(anchor) != 1:
+        raise ValueError(f"Expected one localization insertion point in {path.name}.")
+    label, hint = TRANSLATIONS[path.name]
+    insertion = (
+        f'\t"{NATIVE_LABEL}"\t"{label}"\n'
+        f'\t"{NATIVE_HINT}"\t"{hint}"\n'
+    )
+    return source.replace(anchor, insertion + anchor, 1)
+
+
+def patch_strings(directory: Path) -> None:
+    files = sorted(directory.glob("*_openq4.lang"))
+    expected = set(TRANSLATIONS)
+    actual = {path.name for path in files}
+    if actual != expected:
+        raise ValueError(
+            f"OpenQ4 locale inventory changed: missing={sorted(expected-actual)}, "
+            f"extra={sorted(actual-expected)}"
+        )
+    updated = {path: translated_text(path) for path in files}
+    for path, content in updated.items():
+        if path.read_text(encoding="utf-8") != content:
+            path.write_text(content, encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--session", required=True, type=Path)
+    parser.add_argument("--gui", required=True, type=Path)
+    parser.add_argument("--strings-dir", required=True, type=Path)
+    args = parser.parse_args()
+    session = args.session.resolve()
+    gui = args.gui.resolve()
+    strings_dir = args.strings_dir.resolve()
+    if not session.is_file() or not gui.is_file() or not strings_dir.is_dir():
+        raise SystemExit("Pinned openQ4 Android display-settings inputs are incomplete.")
+    session_source = session.read_text(encoding="utf-8")
+    gui_source = gui.read_text(encoding="utf-8")
+    session_new = patch_session(session_source)
+    gui_new = patch_gui(gui_source)
+    files = sorted(strings_dir.glob("*_openq4.lang"))
+    expected = set(TRANSLATIONS)
+    if {path.name for path in files} != expected:
+        raise SystemExit("Pinned openQ4 language inventory changed; refusing partial patch.")
+    translated = {path: translated_text(path) for path in files}
+    if session_new != session_source:
+        session.write_text(session_new, encoding="utf-8")
+    if gui_new != gui_source:
+        gui.write_text(gui_new, encoding="utf-8")
+    for path, content in translated.items():
+        if path.read_text(encoding="utf-8") != content:
+            path.write_text(content, encoding="utf-8")
+    print("PASS: android-activity-managed-display-settings-v1; PC display modes are hidden on Android and Resolution Scale remains available.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError) as error:
+        print(f"Android display-settings patch failed: {error}", file=sys.stderr)
+        raise SystemExit(2)

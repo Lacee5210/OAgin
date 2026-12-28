@@ -1468,3 +1468,14 @@ The shared viewport deliberately retains a centered 16:9 branch for existing eng
 ## Quake 4 viewport conditional-expression test correction — 2026-12-28
 
 Run #381 reached all repository regressions and reported only two assertions in the new shared-viewport coverage: one integration test still treated the 16:9 centering expression as forbidden even though it is retained exclusively behind the false/default branch, and one source assertion expected the ternary condition and method call to share a single source line. The #175 commit updates the first assertion to require the native-aspect zero-offset branch. This follow-up splits the source check into stable condition and true/false branch assertions so formatting cannot cause a false failure. No runtime source change is made by this test-only refinement.
+
+
+## Quake 4 Android display-settings and GLES resolution-scale correction — 2026-12-28
+
+The Android Activity owns the physical drawable size, immersive fullscreen and orientation. The legacy System page nevertheless exposed desktop-only display resolution, exclusive fullscreen policy, borderless window, display-device, multi-screen, refresh-rate, window-size and custom-size controls. Those settings are not a valid way to change an Android SurfaceView's physical resolution and could leave the user believing an in-game change had been applied when only archived desktop CVars changed.
+
+The new Android-only display-settings patch publishes a platform flag to the GUI, hides those PC-only rows and their row backgrounds, and shows a localized Android display notice in all twelve supported openQ4 languages. Resolution Scale (r_screenFraction), MSAA, Post AA, VSync and the UI-aspect control remain available. The C++ command handlers also refuse Android display-mode/custom-size writes, so hidden widgets or stale queued commands cannot change PC display CVars. Desktop behavior is unchanged.
+
+The Quake 4-only builder now runs upstream tools/tests/renderer_supersampling_safety.py before Meson. The test verifies the GLES scene-scale crop/resolve path, native-resolution HUD boundary, non-overlapping scratch framebuffer blits, MSAA safety guard, 10–200% scene-scale range and the single-sample offscreen target used for scaled scenes. This is distinct from changing the Android drawable resolution. Runtime device validation is still required to confirm the reported native drawable and the actual visual effect of each scale preset on the target device.
+
+The Android build's bounded patch worktree now permits the eight existing SDL/input patch files plus the System GUI and twelve localization files (21 paths total); the pristine provenance cache and src/game / src/mpgame source inventory remain unchanged. The build remains isolated to engine=quake4, matrix revision 177, and preserves the pinned openQ4 source and incremental Meson/Ninja caches.

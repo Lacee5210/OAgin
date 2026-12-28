@@ -217,7 +217,7 @@ while IFS= read -r status_line; do
   fi
   [[ "$status_code" == " M" ]] || fail "Persistent Quake 4 worktree has a staged, added or untracked change: $status_line"
   case "$changed_path" in
-    src/sys/sdl3/sdl3_backend.cpp|src/ui/RetainedUI.cpp|src/framework/EventLoop.cpp|src/framework/Session_menu.cpp|src/framework/Session.h|src/framework/Session_local.h|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py) ;;
+    src/sys/sdl3/sdl3_backend.cpp|src/ui/RetainedUI.cpp|src/framework/EventLoop.cpp|src/framework/Session_menu.cpp|src/framework/Session.h|src/framework/Session_local.h|tools/tests/sdl3_strict_window.py|tools/tests/sdl3_multidisplay_windowing.py|content/baseoq4/pak0/guis/menu/settings/system.gui|content/baseoq4/pak0/strings/brazilian_openq4.lang|content/baseoq4/pak0/strings/czech_openq4.lang|content/baseoq4/pak0/strings/english_openq4.lang|content/baseoq4/pak0/strings/french_openq4.lang|content/baseoq4/pak0/strings/german_openq4.lang|content/baseoq4/pak0/strings/hungarian_openq4.lang|content/baseoq4/pak0/strings/italian_openq4.lang|content/baseoq4/pak0/strings/polish_openq4.lang|content/baseoq4/pak0/strings/russian_openq4.lang|content/baseoq4/pak0/strings/spanish_openq4.lang|content/baseoq4/pak0/strings/turkish_openq4.lang|content/baseoq4/pak0/strings/ukrainian_openq4.lang) ;;
     *) fail "Persistent Quake 4 worktree contains an unreviewed change: $status_line" ;;
   esac
 done <<< "$SOURCE_STATUS"
@@ -240,11 +240,24 @@ PATCHED_SOURCE_FILES=(
   src/framework/Session_local.h
   tools/tests/sdl3_strict_window.py
   tools/tests/sdl3_multidisplay_windowing.py
+  content/baseoq4/pak0/guis/menu/settings/system.gui
+  content/baseoq4/pak0/strings/brazilian_openq4.lang
+  content/baseoq4/pak0/strings/czech_openq4.lang
+  content/baseoq4/pak0/strings/english_openq4.lang
+  content/baseoq4/pak0/strings/french_openq4.lang
+  content/baseoq4/pak0/strings/german_openq4.lang
+  content/baseoq4/pak0/strings/hungarian_openq4.lang
+  content/baseoq4/pak0/strings/italian_openq4.lang
+  content/baseoq4/pak0/strings/polish_openq4.lang
+  content/baseoq4/pak0/strings/russian_openq4.lang
+  content/baseoq4/pak0/strings/spanish_openq4.lang
+  content/baseoq4/pak0/strings/turkish_openq4.lang
+  content/baseoq4/pak0/strings/ukrainian_openq4.lang
 )
 git -C "$SOURCE" restore --source="$UPSTREAM_COMMIT" --worktree -- "${PATCHED_SOURCE_FILES[@]}"
 RESTORED_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
 [[ -z "$RESTORED_STATUS" ]] || fail "Quake 4 source is not pristine after restoring the reviewed patch files: $RESTORED_STATUS"
-echo "Restored the eight reviewed Quake 4 patch targets to pinned upstream before applying current Android patches."
+echo "Restored the twenty-one reviewed Quake 4 patch targets to pinned upstream before applying current Android patches."
 
 cleanup_run_workspace() {
   local exit_code=$?
@@ -264,6 +277,11 @@ cd "$SOURCE"
 # tests before Meson builds Quake 4. The clean provenance cache stays untouched.
 python3 "$ROOT/tools/patch_quake4_android_window_placement.py" --source "$SOURCE"
 python3 "$ROOT/tools/patch_quake4_android_touch_menu_route.py" --source "$SOURCE"
+python3 "$ROOT/tools/patch_quake4_android_display_settings.py" \
+  --session "$SOURCE/src/framework/Session_menu.cpp" \
+  --gui "$SOURCE/content/baseoq4/pak0/guis/menu/settings/system.gui" \
+  --strings-dir "$SOURCE/content/baseoq4/pak0/strings"
+python3 tools/tests/renderer_supersampling_safety.py
 python3 tools/tests/sdl3_strict_window.py
 python3 tools/tests/sdl3_multidisplay_windowing.py
 
@@ -466,10 +484,10 @@ manifest = ("openQ4-package-v1\n" + "".join(rows)).encode("ascii")
 PY
 
 python3 "$ROOT/scripts/verify_quake4_native.py" --directory "$LIB" --readelf "$READELF"
-python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$ROOT/tools/patch_quake4_android_touch_menu_route.py" "$ROOT/tools/patch_quake4_openal_android_backend.py" "$OPENAL_SOURCE" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java" <<'PY'
+python3 - "$OUT" "$UPSTREAM_COMMIT" "$ACTUAL_NDK" "$SDL_SOURCE" "$SOURCE" "$ROOT/tools/patch_quake4_android_window_placement.py" "$ROOT/tools/patch_quake4_sdl_surface_contract.py" "$ROOT/oagin-touchcontrols/src/main/java/com/oagin/touchcontrols" "$ROOT/tools/patch_quake4_sdl_viewport_java_build.py" "$ROOT/tools/patch_quake4_android_empty_rpath.py" "$ROOT/tools/patch_quake4_android_touch_menu_route.py" "$ROOT/tools/patch_quake4_openal_android_backend.py" "$OPENAL_SOURCE" "$ROOT/quake4-runtime/src/main/java/com/oagin/quake4/Quake4TouchCoordinates.java" "$ROOT/tools/patch_quake4_android_display_settings.py" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher, touch_menu_patcher, openal_backend_patcher, openal_source, touch_coordinates_source = sys.argv[2:]
+commit, ndk, sdl_source, openq4_source, patcher_path, surface_contract_patcher, viewport_source, viewport_build_patcher, empty_rpath_patcher, touch_menu_patcher, openal_backend_patcher, openal_source, touch_coordinates_source, display_settings_patcher = sys.argv[2:]
 viewport_digest = hashlib.sha256()
 for name in ("OaginGameViewport.java", "OaginViewportGeometry.java"):
     data = (pathlib.Path(viewport_source) / name).read_bytes()
@@ -507,6 +525,8 @@ manifest = {
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
     "androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v9",
     "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),
+    "androidDisplaySettingsPatchId": "android-activity-managed-display-settings-v1",
+    "androidDisplaySettingsPatchSha256": hashlib.sha256(pathlib.Path(display_settings_patcher).read_bytes()).hexdigest(),
     "openalAndroidBackendPatchId": "android-opensl-required-v1",
     "openalAndroidBackendPatchSha256": hashlib.sha256(pathlib.Path(openal_backend_patcher).read_bytes()).hexdigest(),
     "patchedOpenALCMakeListsSha256": hashlib.sha256((pathlib.Path(openal_source) / "CMakeLists.txt").read_bytes()).hexdigest(),
@@ -524,19 +544,45 @@ manifest = {
         "src/framework/Session.h",
         "src/framework/Session_local.h",
         "tools/tests/sdl3_multidisplay_windowing.py",
-        "tools/tests/sdl3_strict_window.py"
+        "tools/tests/sdl3_strict_window.py",
+        "content/baseoq4/pak0/guis/menu/settings/system.gui",
+        "content/baseoq4/pak0/strings/brazilian_openq4.lang",
+        "content/baseoq4/pak0/strings/czech_openq4.lang",
+        "content/baseoq4/pak0/strings/english_openq4.lang",
+        "content/baseoq4/pak0/strings/french_openq4.lang",
+        "content/baseoq4/pak0/strings/german_openq4.lang",
+        "content/baseoq4/pak0/strings/hungarian_openq4.lang",
+        "content/baseoq4/pak0/strings/italian_openq4.lang",
+        "content/baseoq4/pak0/strings/polish_openq4.lang",
+        "content/baseoq4/pak0/strings/russian_openq4.lang",
+        "content/baseoq4/pak0/strings/spanish_openq4.lang",
+        "content/baseoq4/pak0/strings/turkish_openq4.lang",
+        "content/baseoq4/pak0/strings/ukrainian_openq4.lang"
     ],
     "androidPatchedSourceSha256": {
         name: hashlib.sha256((pathlib.Path(openq4_source) / name).read_bytes()).hexdigest()
         for name in [
-            "src/sys/sdl3/sdl3_backend.cpp",
-            "src/ui/RetainedUI.cpp",
-            "src/framework/EventLoop.cpp",
-            "src/framework/Session_menu.cpp",
-            "src/framework/Session.h",
-            "src/framework/Session_local.h",
-            "tools/tests/sdl3_multidisplay_windowing.py",
-            "tools/tests/sdl3_strict_window.py"
+        "src/sys/sdl3/sdl3_backend.cpp",
+        "src/ui/RetainedUI.cpp",
+        "src/framework/EventLoop.cpp",
+        "src/framework/Session_menu.cpp",
+        "src/framework/Session.h",
+        "src/framework/Session_local.h",
+        "tools/tests/sdl3_multidisplay_windowing.py",
+        "tools/tests/sdl3_strict_window.py",
+        "content/baseoq4/pak0/guis/menu/settings/system.gui",
+        "content/baseoq4/pak0/strings/brazilian_openq4.lang",
+        "content/baseoq4/pak0/strings/czech_openq4.lang",
+        "content/baseoq4/pak0/strings/english_openq4.lang",
+        "content/baseoq4/pak0/strings/french_openq4.lang",
+        "content/baseoq4/pak0/strings/german_openq4.lang",
+        "content/baseoq4/pak0/strings/hungarian_openq4.lang",
+        "content/baseoq4/pak0/strings/italian_openq4.lang",
+        "content/baseoq4/pak0/strings/polish_openq4.lang",
+        "content/baseoq4/pak0/strings/russian_openq4.lang",
+        "content/baseoq4/pak0/strings/spanish_openq4.lang",
+        "content/baseoq4/pak0/strings/turkish_openq4.lang",
+        "content/baseoq4/pak0/strings/ukrainian_openq4.lang"
         ]
     },
     "nativeBuildCompleted": True, "native16kAligned": True, "nativeLibrariesPackagedVerified": True,
@@ -565,6 +611,8 @@ assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
 assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v9"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
+assert doc["androidDisplaySettingsPatchId"] == "android-activity-managed-display-settings-v1"
+assert len(doc["androidDisplaySettingsPatchSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionHeaderSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionLocalHeaderSha256"]) == 64
 assert doc["openalAndroidBackendPatchId"] == "android-opensl-required-v1"
@@ -578,7 +626,20 @@ assert doc["androidPatchedSourceFiles"] == [
     "src/framework/Session.h",
     "src/framework/Session_local.h",
     "tools/tests/sdl3_multidisplay_windowing.py",
-    "tools/tests/sdl3_strict_window.py"
+    "tools/tests/sdl3_strict_window.py",
+    "content/baseoq4/pak0/guis/menu/settings/system.gui",
+    "content/baseoq4/pak0/strings/brazilian_openq4.lang",
+    "content/baseoq4/pak0/strings/czech_openq4.lang",
+    "content/baseoq4/pak0/strings/english_openq4.lang",
+    "content/baseoq4/pak0/strings/french_openq4.lang",
+    "content/baseoq4/pak0/strings/german_openq4.lang",
+    "content/baseoq4/pak0/strings/hungarian_openq4.lang",
+    "content/baseoq4/pak0/strings/italian_openq4.lang",
+    "content/baseoq4/pak0/strings/polish_openq4.lang",
+    "content/baseoq4/pak0/strings/russian_openq4.lang",
+    "content/baseoq4/pak0/strings/spanish_openq4.lang",
+    "content/baseoq4/pak0/strings/turkish_openq4.lang",
+    "content/baseoq4/pak0/strings/ukrainian_openq4.lang"
 ]
 assert all(len(value) == 64 for value in doc["androidPatchedSourceSha256"].values())
 assert len(doc["patchedOpenQ4Sdl3BackendSha256"]) == 64

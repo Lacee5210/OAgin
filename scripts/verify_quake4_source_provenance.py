@@ -4,7 +4,7 @@
 The pristine repository cache is the release provenance anchor. Android-specific
 SDL3 and retained-menu input adaptations are applied only in a detached worktree.
 This checker proves that the cache remains clean at the approved commit, the build
-worktree differs only in the eight reviewed Android input/SDL adapter files, and
+worktree differs only in the twenty-one reviewed Android input/SDL/display-settings files, and
 the configured game source inventory is byte-identical to the pristine commit.
 """
 from __future__ import annotations
@@ -26,6 +26,19 @@ EXPECTED_PATCHED_PATHS = {
     "src/framework/Session_local.h",
     "tools/tests/sdl3_strict_window.py",
     "tools/tests/sdl3_multidisplay_windowing.py",
+    "content/baseoq4/pak0/guis/menu/settings/system.gui",
+    "content/baseoq4/pak0/strings/brazilian_openq4.lang",
+    "content/baseoq4/pak0/strings/czech_openq4.lang",
+    "content/baseoq4/pak0/strings/english_openq4.lang",
+    "content/baseoq4/pak0/strings/french_openq4.lang",
+    "content/baseoq4/pak0/strings/german_openq4.lang",
+    "content/baseoq4/pak0/strings/hungarian_openq4.lang",
+    "content/baseoq4/pak0/strings/italian_openq4.lang",
+    "content/baseoq4/pak0/strings/polish_openq4.lang",
+    "content/baseoq4/pak0/strings/russian_openq4.lang",
+    "content/baseoq4/pak0/strings/spanish_openq4.lang",
+    "content/baseoq4/pak0/strings/turkish_openq4.lang",
+    "content/baseoq4/pak0/strings/ukrainian_openq4.lang",
 }
 REQUIRED_LICENSES = (
     "src/game/LICENSE",
