@@ -89,3 +89,8 @@ Added a diagnostics-only workflow at .github/workflows/quake4-renderer-crash-sym
 ### Current decision
 
 Keep OAgin 0.5.116 and Quake 4 Core #364 installed as the recovery baseline. The display-recovery policy has a source-level fix candidate: Android Activity-owned hide/maximize state should be treated as non-authoritative and ignored during strict recovery, while preserving the actual Activity Surface state. The independent SIGSEGV remains under symbol-level investigation; no speculative renderer/null-pointer patch has been applied yet.
+
+
+## Ghidra locator retry — 2026-12-28
+
+The first diagnostics workflow run (#1) successfully downloaded the exact OAgin 0.5.116 APK and verified its SHA-256, extracted the renderer and SP game libraries, then stopped because analyzeHeadless was not found in PATH, the home-directory search (depth 7), /opt or /usr/local. The temporary 213 MB APK/workspace was removed successfully; persistent engine caches were not touched. The locator now searches deeper and includes /usr/share, /usr/lib, the runner's Dokumentumok and Downloads trees, plus locate's index. No APK, engine binary or source was changed.

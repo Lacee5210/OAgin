@@ -89,14 +89,20 @@ jobs:
           set -Eeuo pipefail
           ANALYZE_HEADLESS="$(command -v analyzeHeadless 2>/dev/null || true)"
           if [[ -z "$ANALYZE_HEADLESS" ]]; then
-            for ROOT in "$HOME" /opt /usr/local; do
+            for ROOT in "$HOME" /opt /usr/local /usr/share /usr/lib /home/ghost/Dokumentumok /home/ghost/Downloads; do
               [[ -d "$ROOT" ]] || continue
-              ANALYZE_HEADLESS="$(find "$ROOT" -maxdepth 7 -type f -name analyzeHeadless.sh -print -quit 2>/dev/null || true)"
+              ANALYZE_HEADLESS="$(find "$ROOT" -maxdepth 12 -type f \( -name analyzeHeadless.sh -o -name analyzeHeadless \) -print -quit 2>/dev/null || true)"
               [[ -n "$ANALYZE_HEADLESS" ]] && break
             done
           fi
-          [[ -n "$ANALYZE_HEADLESS" && -x "$ANALYZE_HEADLESS" ]] || {
-            echo "Ghidra analyzeHeadless was not found on the configured self-hosted runner." >&2
+          if [[ -z "$ANALYZE_HEADLESS" ]] && command -v locate >/dev/null 2>&1; then
+            ANALYZE_HEADLESS="$(locate -n 1 '/support/analyzeHeadless' 2>/dev/null | head -n1 || true)"
+          fi
+          [[ -n "$ANALYZE_HEADLESS" && -f "$ANALYZE_HEADLESS" ]] || {
+            echo "Ghidra analyzeHeadless was not found. Checked PATH, home, /opt, /usr/local, /usr/share, /usr/lib, Dokumentumok and Downloads." >&2
+            echo "Ghidra command candidates:" >&2
+            command -v ghidraRun >&2 || true
+            command -v ghidra >&2 || true
             exit 1
           }
           echo "Ghidra headless: $ANALYZE_HEADLESS"
