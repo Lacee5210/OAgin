@@ -1511,3 +1511,32 @@ The dedicated OAgin unit fixture `tests/test_quake4_fullscreen_state_patcher.py`
 ## Quake 4 runner diagnostic log-recovery step correction — 2026-12-28
 
 Run #390 successfully completed source checkout, exact Git LFS materialization and the tracked-source restore, then stopped before host preparation because the workflow's diagnostic recovery step used `ls -1t ... | head -n1` under `set -o pipefail`. On the self-hosted Arch Linux runner, `ls` received SIGPIPE when `head` exited after the first filename and the recovery step failed with a broken-pipe diagnostic (localized as a Hungarian write error). This is unrelated to the engine build and does not indicate damaged caches. The step now selects the newest preserved log with Bash's file `-nt` comparison over the existing glob array, without a subprocess pipeline. A workflow regression test requires this implementation and rejects the old pipeline. Matrix revision 184 remains engine=quake4 only; the pinned checkout and persistent build cache were not deleted or rebuilt.
+
+
+## Quake 4 Android ARM64 build and independently published Core — 2026-12-28
+
+The Quake 4-only Android build completed successfully in GitHub Actions run **#391** (run ID `52384125038`) from OAgin commit `033570cc62e002d42b6845b510eb1e39544a207b`. It built pinned openQ4 **v0.15.0** at upstream commit `0fc858e6e7ea771859c122249a255a402f9c6363`, using Android NDK `30.0.16248370`. No other engine was rebuilt or modified.
+
+The build gate completed **642 repository tests successfully (2 skipped)**. The Android display-settings patcher, all four dedicated display-settings unit tests, SDL3 strict-window and multi-display contracts, the GLES `renderer_supersampling_safety.py` test, and the 21-path source-provenance verifier passed. The provenance verifier confirmed the pinned upstream tree and bounded Android patch worktree; all **732** upstream single-player/multiplayer game-source files remained unchanged.
+
+The verified ARM64 native runtime contains exactly these seven shared libraries:
+
+- `libquake4.so`
+- `librenderer-gles_arm64.so`
+- `libgame-sp_arm64.so`
+- `libgame-mp_arm64.so`
+- `libSDL3.so`
+- `libOQ4Cxx.so`
+- `libOQ4OpenAL.so`
+
+All seven were verified as Android `arm64-v8a` ELF shared objects with their expected SONAME/dependency closure and **16 KiB PT_LOAD alignment**. The build verifier also checked the SDL entry point and the exact seven-library inventory. Minimum Android API levels are recorded by the build output (API 21 for `libOQ4Cxx.so`; API 24 for the other six libraries).
+
+The independent native Core Release was published successfully and its archive SHA-256 was checked again before upload:
+
+- Release: [`oagin-engine-quake4-52384125038`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52384125038)
+- Archive: `OAgin-ARM64-quake4-52384125038.tar.gz` (769,047,114 bytes)
+- Checksum sidecar: `OAgin-ARM64-quake4-52384125038.tar.gz.sha256`
+
+The archive includes the seven ARM64 libraries, the independently distributable openQ4 Android overlay/package assets and attribution material, the package manifest/version files, and the relocated SDL3 Java host. The Release publisher verified the persistent archive, its checksum, and safe archive paths before publication.
+
+**Runtime/device validation remains separate from build validation.** The ARM64 Core is built and published, and the Android display UI no longer presents desktop-only physical-resolution/window-mode controls. The Android Activity remains responsible for the physical drawable/fullscreen mode; the in-game Resolution Scale controls the 3D scene render target rather than changing the physical Android display mode. Actual visual checks of the scale presets, texture proportions, aspect ratio and menu interaction on the target handset are still required before declaring the original on-device zoom/distortion symptom fully resolved.
