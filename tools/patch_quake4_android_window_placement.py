@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v8"
+PATCH_ID = "android-activity-owned-surface-v9"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -30,6 +30,55 @@ def require_once(source: str, needle: str, label: str) -> None:
         raise SystemExit(f"{label}: expected exactly one occurrence, found {count}.")
 
 
+def patch_fullscreen_state_assignments(source: str) -> str:
+    """Patch the two pinned openQ4 fullscreen bookkeeping call sites.
+
+    The legacy startup branch has a space after the function name, while the
+    strict display-settings branch does not. Keep both exact forms explicit:
+    treating them as one shared text anchor silently misses the strict path.
+    """
+    legacy_old = (
+        "\twin32.cdsFullscreen = parms.fullScreen;\n"
+        "\tSDL3_SetFullscreenState( parms.fullScreen );"
+    )
+    strict_old = (
+        "\twin32.cdsFullscreen = parms.fullScreen;\n"
+        "\tSDL3_SetFullscreenState(parms.fullScreen);"
+    )
+    legacy_new = (
+        "\twin32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();\n"
+        "\tSDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );"
+    )
+    strict_new = (
+        "\twin32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();\n"
+        "\tSDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());"
+    )
+
+    legacy_new_count = source.count(legacy_new)
+    strict_new_count = source.count(strict_new)
+    legacy_old_count = source.count(legacy_old)
+    strict_old_count = source.count(strict_old)
+    if legacy_new_count == 1 and strict_new_count == 1 and not legacy_old_count and not strict_old_count:
+        return source
+    if legacy_new_count or strict_new_count:
+        raise SystemExit(
+            "Partial Android fullscreen bookkeeping patch: "
+            f"legacy-new={legacy_new_count}, strict-new={strict_new_count}, "
+            f"legacy-old={legacy_old_count}, strict-old={strict_old_count}."
+        )
+    if legacy_old_count != 1 or strict_old_count != 1:
+        raise SystemExit(
+            "Unexpected legacy/strict fullscreen-state anchor counts: "
+            f"legacy={legacy_old_count}, strict={strict_old_count}; expected one of each."
+        )
+
+    source = source.replace(legacy_old, legacy_new, 1)
+    source = source.replace(strict_old, strict_new, 1)
+    if source.count(legacy_new) != 1 or source.count(strict_new) != 1:
+        raise SystemExit("Android fullscreen bookkeeping did not patch both exact SDL call-site forms.")
+    return source
+
+
 def transform_backend(source: str) -> str:
     marker = "static bool SDL3_IsAndroidActivityWindow(void)"
     if marker in source:
@@ -38,6 +87,8 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowAspectRatioCompat(float minAspect, float maxAspect)",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
             "SDL3_SetWindowFullscreenCompat(bool fullscreen)",
+            "SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );",
+            "SDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());"
             "SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode)",
             "SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );",
             "state.fullscreen = SDL3_IsAndroidActivityWindow()",
@@ -61,8 +112,10 @@ def transform_backend(source: str) -> str:
             raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen call count.")
         if source.count("SDL_SetWindowFullscreenMode(s_sdlWindow,") != 1:
             raise SystemExit("Patched SDL3 backend has an unexpected direct fullscreen-mode call count.")
-        if source.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );") != 2:
-            raise SystemExit("Patched SDL3 backend has an unexpected Android fullscreen-state write count.")
+        if source.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );") != 1:
+            raise SystemExit("Patched SDL3 legacy fullscreen-state write is missing or duplicated.")
+        if source.count("SDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());") != 1:
+            raise SystemExit("Patched SDL3 strict fullscreen-state write is missing or duplicated.")
         return source
 
     size_calls = source.count("SDL_SetWindowSize(s_sdlWindow,")
@@ -391,22 +444,9 @@ static bool SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode) {
 \tif (actual.fullscreen != fullscreen || (fullscreen && actual.fullscreenDesktop != (androidActivityWindow || request->fullscreenDesktop)) ||""",
         "validate the Activity-owned fullscreen state",
     )
-    # Match the spacing used by the pinned openQ4 v0.15.0 source. The legacy
-    # startup and strict recovery paths each publish fullscreen state once.
-    fullscreen_state = """\twin32.cdsFullscreen = parms.fullScreen;
-\tSDL3_SetFullscreenState( parms.fullScreen );"""
-    if source.count(fullscreen_state) != 2:
-        raise SystemExit(
-            "Unexpected legacy/strict fullscreen-state assignment count: "
-            f"found {source.count(fullscreen_state)}, expected 2."
-        )
-    source = source.replace(
-        fullscreen_state,
-        """\twin32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();
-\tSDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );""",
-    )
-    if source.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );") != 2:
-        raise SystemExit("Android fullscreen state was not installed at both legacy and strict call sites.")
+    # Patch legacy startup and strict settings recovery independently because the
+    # pinned v0.15.0 source uses different whitespace at those two call sites.
+    source = patch_fullscreen_state_assignments(source)
 
     if source.count("SDL_SetWindowSize(s_sdlWindow,") != 1:
         raise SystemExit("Android SDL3 patch left unexpected direct SDL_SetWindowSize call sites.")

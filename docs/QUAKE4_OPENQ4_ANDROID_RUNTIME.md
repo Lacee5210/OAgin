@@ -1413,3 +1413,10 @@ The v6 (#372) and v7 (#373) ARM64 workflow attempts both stopped before native c
 v8 corrects the patch anchor to the exact pinned upstream spelling, requires exactly two call sites (legacy startup and strict display-settings apply), rewrites both to publish parms.fullScreen || SDL3_IsAndroidActivityWindow(), and verifies both rewritten calls before continuing. This changes only the Android fullscreen-state bookkeeping; desktop still publishes the original parms.fullScreen value. The v7 rule that skips an SDL fullscreen-exit transition for the Activity-owned Android surface remains in place.
 
 The failed build logs are preserved by GitHub Actions. No native compiler was run in #372 or #373, no Core Release was created from those commits, and no new APK was packaged. The v8 build is a Quake 4-only attempt.
+
+
+## Quake 4 Android fullscreen-state patcher correction v9 — 2026-12-28
+
+The #374 Quake 4-only attempt passed source checkout, exact Git LFS verification, Python regressions, host inspection, SDK/NDK setup and repository tests, but stopped before SDL platform harnesses or Meson/Ninja compilation. The pinned openQ4 v0.15.0 source has two fullscreen bookkeeping call sites with distinct whitespace: legacy startup uses `SDL3_SetFullscreenState( parms.fullScreen );`; strict display-settings recovery uses `SDL3_SetFullscreenState(parms.fullScreen);`. The v8 patcher incorrectly treated them as identical and failed closed after finding only one matching block. v9 factors this into a dedicated transformation that requires exactly one of each form, rewrites both with the Activity-owned Android fullscreen state, detects partial/duplicate patches and is idempotent. A separate unit test exercises both exact upstream forms and the fail-closed cases.
+
+The v9 policy retains the Android Activity as the sole fullscreen/display-mode owner. Renderer settings may update render quality and internal render scaling, but stale PC window sizes and PC exclusive display modes must not resize or reconfigure the native Android Surface. Native Quake 4 compilation remains pending on the next Quake 4-only run; no other engine is selected.

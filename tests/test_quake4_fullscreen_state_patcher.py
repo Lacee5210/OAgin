@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PATCHER_PATH = ROOT / "tools/patch_quake4_android_window_placement.py"
+SPEC = importlib.util.spec_from_file_location("oagin_quake4_window_patcher", PATCHER_PATH)
+assert SPEC is not None and SPEC.loader is not None
+PATCHER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PATCHER)
+
+
+class Quake4FullscreenStatePatcherTests(unittest.TestCase):
+    def test_patches_legacy_and_strict_call_sites_with_their_exact_spacing(self):
+        upstream = "\n".join([
+            "static void Legacy() {",
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState( parms.fullScreen );",
+            "}",
+            "static void Strict() {",
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState(parms.fullScreen);",
+            "}",
+        ]) + "\n"
+
+        patched = PATCHER.patch_fullscreen_state_assignments(upstream)
+
+        self.assertEqual(
+            patched.count("SDL3_SetFullscreenState( parms.fullScreen || SDL3_IsAndroidActivityWindow() );"),
+            1,
+        )
+        self.assertEqual(
+            patched.count("SDL3_SetFullscreenState(parms.fullScreen || SDL3_IsAndroidActivityWindow());"),
+            1,
+        )
+        self.assertEqual(patched.count("win32.cdsFullscreen = parms.fullScreen || SDL3_IsAndroidActivityWindow();"), 2)
+        self.assertNotIn("SDL3_SetFullscreenState( parms.fullScreen );", patched)
+        self.assertNotIn("SDL3_SetFullscreenState(parms.fullScreen);", patched)
+        self.assertEqual(PATCHER.patch_fullscreen_state_assignments(patched), patched)
+
+    def test_refuses_partial_or_duplicate_upstream_call_site_shapes(self):
+        legacy_only = "\n".join([
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState( parms.fullScreen );",
+        ]) + "\n"
+        with self.assertRaises(SystemExit):
+            PATCHER.patch_fullscreen_state_assignments(legacy_only)
+
+        duplicated = "\n".join([
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState( parms.fullScreen );",
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState(parms.fullScreen);",
+            "\twin32.cdsFullscreen = parms.fullScreen;",
+            "\tSDL3_SetFullscreenState(parms.fullScreen);",
+        ]) + "\n"
+        with self.assertRaises(SystemExit):
+            PATCHER.patch_fullscreen_state_assignments(duplicated)
+
+
+if __name__ == "__main__":
+    unittest.main()
