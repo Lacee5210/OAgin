@@ -1373,3 +1373,12 @@ Build workflow #369: https://github.com/Lacee5210/OAgin/actions/runs/52303574005
 Source commit: `c55bc05f2e22df66b3c4f33d74598e8f4f3a01fa`. The verified native archive and SHA-256 were persisted on `Ghostware-laptop`; the separate native Release upload is still in progress at the time of this entry. No combined APK has been assembled from this Core yet, and no physical Android-device test has been performed. The separate renderer GLES SIGSEGV/Ghidra x20-producer investigation remains unresolved and must not be conflated with the now-passing SDL3 Activity-window regression.
 
 The runner retained the persistent Quake 4 Ninja/source/dependency caches and removed only the per-run scratch workspace. The build host reported about 27 GiB free before compilation; do not clear unrelated SDKs or engine caches as part of this Quake 4 result.
+
+
+## 2026-12-28 — Quake 4 Core #369 published; APK/Core hash synchronization to 0.5.117
+
+The v5 Android Activity-owned SDL3 fix was built and verified in isolated Quake 4 workflow #369. The exact seven-library ARM64 Core is published at https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52303574005. Its archive is 769,045,799 bytes with SHA-256 64750a037eaaa58bb39bcf72c285f5464907f11f1416fdd6f21e7f72bbce95e8.
+
+The user's 2026-12-28 screenshot shows OAgin 0.5.116-debug / versionCode 124 reporting a libquake4.so SHA-256 mismatch. The 0.5.116 APK was synchronized with Core #364, not #369. The screenshot does not expose the active Core build number, but pairing this older APK with #369 will correctly fail its byte-for-byte provenance guard. Do not weaken the guard.
+
+Package-only synchronization is prepared for OAgin 0.5.117 / versionCode 125. The artifact manifest selects Quake 4 run 52303574005 and retains the other twelve Core IDs; the engine matrix is set to engine=package, so the package workflow reuses verified binaries and does not recompile any native engine. The device must install the matching APK and verify Runtime Info before further gameplay/graphics checks. The primary pak001.pk4 signature in the screenshot does not certify the full retail 1.4.2 set through pak022.pk4.

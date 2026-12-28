@@ -2175,3 +2175,12 @@ Build workflow #369: https://github.com/Lacee5210/OAgin/actions/runs/52303574005
 Source commit: `c55bc05f2e22df66b3c4f33d74598e8f4f3a01fa`. The verified native archive and SHA-256 were persisted on `Ghostware-laptop`; the separate native Release upload is still in progress at the time of this entry. No combined APK has been assembled from this Core yet, and no physical Android-device test has been performed. The separate renderer GLES SIGSEGV/Ghidra x20-producer investigation remains unresolved and must not be conflated with the now-passing SDL3 Activity-window regression.
 
 The runner retained the persistent Quake 4 Ninja/source/dependency caches and removed only the per-run scratch workspace. The build host reported about 27 GiB free before compilation; do not clear unrelated SDKs or engine caches as part of this Quake 4 result.
+
+
+## Quake 4 #369 Core published; OAgin 0.5.117 package-only hash synchronization requested — 2026-12-28
+
+The #369 isolated Quake 4 ARM64 build and native Core Release publication both completed successfully. Release https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-quake4-52303574005 contains OAgin-ARM64-quake4-52303574005.tar.gz (769,045,799 bytes; SHA-256 64750a037eaaa58bb39bcf72c285f5464907f11f1416fdd6f21e7f72bbce95e8) and its sidecar. The archive was verified against its local checksum before publication.
+
+The user's new screenshot shows the old OAgin 0.5.116-debug APK / versionCode 124 and Quake 4 library SHA-256 mismatch: libquake4.so. OAgin 0.5.116 was paired with Quake 4 Core #364; the new Core #369 is a different immutable native build. The screenshot does not show the installed Core build number, so the exact active Core cannot be inferred from the image alone. If #369 is installed, this is the expected fail-closed APK/Core provenance mismatch; the hash check must not be bypassed.
+
+The package-only repair advances the app to 0.5.117 / versionCode 125, updates only the Quake 4 artifact run ID to 52303574005, preserves the other twelve verified Core run IDs, and sets the isolated engine selector to engine=package. This intentionally selects no native engine compiler. The previous package run #1268 was skipped because the active matrix still selected engine=quake4; this update supplies the correct package-only marker and manifest. Physical-device acceptance remains pending until the new APK is installed and Runtime Info confirms all seven hashes. The screenshot's primary pak001.pk4 signature is not proof that the full retail pak001.pk4 through pak022.pk4 data set is present.
