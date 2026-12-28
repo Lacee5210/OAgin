@@ -2152,3 +2152,14 @@ Inspection of the exact pinned openQ4 source at `0fc858e6e7ea771859c122249a255a4
 Patch v4 gates that call with `!androidActivityWindow`. Android now leaves the Activity/Surface maximization state untouched; desktop continues to apply and verify the saved maximized state as before. The existing strict-window test remains a before/after state-and-dimensions comparison, so the fix is verified through behavior rather than by relaxing the assertion. The patcher now fails closed if the unguarded SDL maximize call remains, and the repository integration test checks the new guard and patch identity.
 
 The follow-up matrix selects only `engine=quake4`, revision 163. A successful strict-window harness, full native ARM64 compilation, runtime verification and Core publication are still pending. Core #364 remains the fallback; no new APK or Core has been published by #367. The separate renderer SIGSEGV/Ghidra x20 producer investigation is unchanged.
+
+
+## Quake 4 #368 patcher correction — Android maximize block replacement v5 — 2026-12-28
+
+Quake 4-only build #368 passed checkout, LFS verification, source/Python regressions, runner setup, SDK/NDK preparation and the repository-wide regression suite. It stopped before compilation in the OAgin patcher's postcondition: `Unguarded SDL maximize request remains in the Android strict recovery path.`
+
+The diagnostic exposed an incomplete patcher replacement rather than a new SDL/runtime issue. The v4 patcher replaced only the original visibility statement, then inserted a guarded maximize call after it, while leaving the original upstream `SDL_MaximizeWindow` statement intact. The patcher's own fail-closed postcondition correctly detected that duplicate unguarded call.
+
+Patch v5 now replaces the complete upstream visibility-plus-maximize block atomically. The resulting Android branch contains only the guarded `!androidActivityWindow && request->maximized` call, so saved desktop maximize state does not reach Android's Activity-owned Surface. The desktop branch still executes the same maximize operation and retains the original strict failure handling. The integration test checks the patch identity, guarded replacement and upstream source anchor. The runtime-behavior assertion is unchanged.
+
+The matrix remains restricted to `engine=quake4`, revision 164. The v4 failure occurred before the SDL C++ harness and before native ARM64 compilation; no Core was generated or published. Core #364 remains the fallback. No other engine was selected. Disk diagnostics showed 27 GiB free (94% usage); the 3.5 GiB Quake 4 incremental cache and 4.5 GiB pinned openQ4 cache were retained after safe cleanup.

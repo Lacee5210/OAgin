@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v4"
+PATCH_ID = "android-activity-owned-surface-v5"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -231,7 +231,9 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
     source = replace_once(
         source,
         """\tif (parms.hiddenWindow ? !SDL_HideWindow(s_sdlWindow) : !SDL_ShowWindow(s_sdlWindow))
-\t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);""",
+\t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);
+\tif (request->maximized && !SDL_MaximizeWindow(s_sdlWindow))
+\t\treturn SDL3_StrictWindowFailure("Cannot restore the maximized window state",error,errorSize,true);""",
         """\tif (!androidActivityWindow && !SDL3_SetWindowVisibilityCompat(!parms.hiddenWindow))
 \t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);
 \tif (!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow))
