@@ -2122,3 +2122,22 @@ The tests now expect Quake 4 run 52116028234 and OAgin versionCode 121. The matr
 The first Quake 4-only v2 build passed source checks, Python regressions, LFS, SDK/NDK setup, and applied the v2 patch successfully. Its C++ strict-window test then aborted only at the new assertion that the post-apply snapshot must have hidden/maximized/minimized all false. The mock SDL snapshot may expose a pre-existing Activity/driver flag state; assuming all three fields are false is not the correct invariant.
 
 The test now snapshots the state before applying each saved desktop request, then requires hidden/maximized/minimized flags and actual logical dimensions to be unchanged afterwards. This proves the Android code did not mutate Activity-owned state without inventing a driver-specific baseline. No native compiler error occurred; compilation stopped at the strict-window harness before the engine build. The Quake 4 cache and existing Core #364 remain intact. The next isolated run selects only Quake 4.
+
+
+## Ghidra #3 x19 data-flow result and Quake 4 build #366 — 2026-12-28
+
+The successful exact-APK Ghidra run #3 expanded the renderer function analysis beyond the first 220 decompiler lines. In stripped renderer function `FUN_003034b8`, the last instruction before the fault that writes x19 is:
+
+```asm
+00304408: sub x19, x20, #0x3
+...
+00304788: ldr w8, [x19, #0x428]
+```
+
+The tombstone records x19=0x30 at the fault PC. Subject to the normal callee-saved x19 preservation shown by the intervening instruction stream, this implies x20 held 0x33 when the tagged-pointer adjustment ran. The dereference at x19+0x428 therefore uses a near-null tagged object base. The producer/source of x20 is still unresolved; no null-pointer guard has been added from this inference alone. The next reverse-engineering pass must trace x20 backward through its last write and the incoming render-list/entity selection path.
+
+The same successful run #3 imported and analyzed the exact renderer and SP-game ELF files from the SHA-256-verified 0.5.116 APK and removed its 420 MB temporary Ghidra workspace successfully.
+
+Quake 4-only build #366 applied the v2 backend patch and passed the earlier source/Python/host/NDK gates, but its C++ strict-window harness failed at the newly added assertion that all three mock SDL flags must be false after the saved-maximized request. This assertion assumed an absolute mock/driver baseline instead of checking that Android-owned state is unchanged. The v3 test now captures a baseline snapshot before each stale hidden/maximized request and compares the returned state/dimensions against that baseline. This is a test invariant correction; the Android backend policy is unchanged from v2.
+
+The v3 change is commit `cab6e0cd8cd2a45005a45a8480935574904c9fa7`, matrix revision 162, with only `engine=quake4` selected. Build #367 is queued. Core #364 remains the active fallback; no new APK or native Core has been published by #366.
