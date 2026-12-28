@@ -460,7 +460,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         mSurface = createSDLSurface(this);
 
         mLayout = new RelativeLayout(this);
-        // The parent OaginGameViewport measures mLayout to a centered 16:9 rectangle.
+        // Quake 4 uses the complete Activity aspect; its renderer and touch HUD share the same bounds.
         // Force the actual Android SurfaceView to consume those exact bounds; do not
         // rely on RelativeLayout's implicit WRAP_CONTENT defaults for native buffers.
         RelativeLayout.LayoutParams surfaceLayoutParams = new RelativeLayout.LayoutParams(
@@ -495,7 +495,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         // Keep the 3D surface and native touch controls on the same centered 16:9 canvas.
-        setContentView(new OaginGameViewport(this, mLayout));
+        setContentView(new OaginGameViewport(this, mLayout, true));
 
         setWindowStyle(false);
 

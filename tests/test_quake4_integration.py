@@ -962,9 +962,10 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         patch_call = 'python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"'
         copy_call = 'cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"'
         self.assertIn("import com.oagin.touchcontrols.OaginGameViewport;", sdl)
-        self.assertIn("setContentView(new OaginGameViewport(this, mLayout));", sdl)
+        self.assertIn("setContentView(new OaginGameViewport(this, mLayout, true));", sdl)
         self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
-        self.assertIn(patch_call, builder)
+        self.assertIn(patch_call + " --native-aspect", builder)
+        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", viewport)
         self.assertIn(copy_call, builder)
         self.assertLess(builder.index(patch_call), builder.index(copy_call))
         self.assertIn("OaginViewportGeometry.fitToDisplay(availableWidth, availableHeight)", viewport)

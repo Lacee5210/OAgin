@@ -321,7 +321,7 @@ python3 "$ROOT/tools/patch_quake4_sdl_surface_layout.py" --activity "$SDL_JAVA/S
 # Give Quake 4 the full measured Android Activity display area. openQ4 derives
 # its FOV from the drawable, so the renderer and touch HUD must share the native
 # device aspect instead of being confined to a centered 16:9 pillarbox.
-python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"
+python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java" --native-aspect
 # Gate SDL's native resize on valid landscape dimensions and exact agreement
 # between the SurfaceHolder buffer, measured View and full native-aspect viewport.
 # The patcher also upgrades an older cached v1 contract on persistent retries.

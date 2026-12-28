@@ -73,18 +73,18 @@ class SdlAspectViewportTests(unittest.TestCase):
             self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
             self.assertIn("7 full-display geometries", executed.stdout)
 
-    def test_android_viewport_fills_the_measured_window_without_letterboxing(self):
+    def test_android_viewport_keeps_legacy_16_by_9_default_and_native_aspect_opt_in(self):
         source = self.read(
             "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginGameViewport.java"
         )
         self.assertIn("setBackgroundColor(Color.BLACK)", source)
+        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", source)
         self.assertIn("OaginViewportGeometry.fitToDisplay(availableWidth, availableHeight)", source)
-        self.assertIn("content.measure(childWidthSpec, childHeightSpec)", source)
-        self.assertIn("int childLeft = getPaddingLeft();", source)
-        self.assertIn("int childTop = getPaddingTop();", source)
-        self.assertIn("content.layout(childLeft, childTop", source)
-        self.assertNotIn("(availableWidth - viewportWidth) / 2", source)
-        self.assertNotIn("(availableHeight - viewportHeight) / 2", source)
+        self.assertIn("useDisplayAspect ? OaginViewportGeometry.fitToDisplay", source)
+        self.assertIn(": OaginViewportGeometry.fit(availableWidth, availableHeight)", source)
+        self.assertIn("(availableWidth - viewportWidth) / 2", source)
+        self.assertIn("(availableHeight - viewportHeight) / 2", source)
+        self.assertIn("this(context, content, false)", source)
 
     def test_sdl_aspect_viewport_patcher_is_idempotent_and_fails_closed(self):
         script = ROOT / "tools/patch_sdl_aspect_viewport.py"
@@ -111,6 +111,19 @@ class SdlAspectViewportTests(unittest.TestCase):
             self.assertEqual(patched.count("import com.oagin.touchcontrols.OaginGameViewport;"), 1)
             self.assertEqual(patched.count("new OaginGameViewport(this, mLayout)"), 1)
             self.assertNotIn("setContentView(mLayout);", patched)
+
+            native_command = command + ["--native-aspect"]
+            upgraded = subprocess.run(native_command, text=True, capture_output=True)
+            self.assertEqual(upgraded.returncode, 0, upgraded.stdout + upgraded.stderr)
+            native_patched = activity.read_text(encoding="utf-8")
+            self.assertEqual(native_patched.count("new OaginGameViewport(this, mLayout, true)"), 1)
+            repeated = subprocess.run(native_command, text=True, capture_output=True)
+            self.assertEqual(repeated.returncode, 0, repeated.stdout + repeated.stderr)
+            self.assertEqual(activity.read_text(encoding="utf-8"), native_patched)
+
+            legacy_again = subprocess.run(command, text=True, capture_output=True)
+            self.assertEqual(legacy_again.returncode, 0, legacy_again.stdout + legacy_again.stderr)
+            self.assertIn("new OaginGameViewport(this, mLayout)", activity.read_text(encoding="utf-8"))
 
             unexpected = pathlib.Path(temporary) / "UnexpectedActivity.java"
             unexpected.write_text(

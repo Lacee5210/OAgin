@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Wrap SDL's SurfaceView and touch HUD in the measured Android display area.
+"""Wrap SDL's SurfaceView and touch HUD in an OAgin viewport.
 
-The game surface keeps the Activity's full available landscape bounds. The
-native renderer can therefore derive its FOV from the real device aspect;
-this patch does not crop, letterbox or stretch the drawable.
+The default mode preserves the centered 16:9 behavior required by OpenJK and
+ioquake3. Quake 4 may opt in to the measured Activity aspect with --native-aspect.
 """
 from __future__ import annotations
 
@@ -13,10 +12,11 @@ from pathlib import Path
 IMPORT = "import com.oagin.touchcontrols.OaginGameViewport;"
 OLD_CONTENT = "setContentView(mLayout);"
 NEW_CONTENT = "setContentView(new OaginGameViewport(this, mLayout));"
+NATIVE_ASPECT_CONTENT = "setContentView(new OaginGameViewport(this, mLayout, true));"
 REQUIRED_SURFACE_LAYOUT = "RelativeLayout.LayoutParams.MATCH_PARENT"
 
 
-def patch(activity: Path) -> None:
+def patch(activity: Path, *, native_aspect: bool = False) -> None:
     if not activity.is_file():
         raise SystemExit(f"SDLActivity.java is missing: {activity}")
     source = activity.read_text(encoding="utf-8")
@@ -35,35 +35,42 @@ def patch(activity: Path) -> None:
     elif import_count != 1:
         raise SystemExit(f"Expected one OaginGameViewport import in {activity}; found {import_count}.")
 
-    old_count = source.count(OLD_CONTENT)
-    new_count = source.count(NEW_CONTENT)
-    if old_count == 1 and new_count == 0:
-        source = source.replace(OLD_CONTENT, NEW_CONTENT, 1)
-    elif old_count == 0 and new_count == 1:
-        pass
-    else:
+    desired_content = NATIVE_ASPECT_CONTENT if native_aspect else NEW_CONTENT
+    content_forms = (OLD_CONTENT, NEW_CONTENT, NATIVE_ASPECT_CONTENT)
+    counts = {form: source.count(form) for form in content_forms}
+    total = sum(counts.values())
+    if total != 1:
         raise SystemExit(
             f"Unexpected SDL root content view in {activity}: "
-            f"direct={old_count}, viewport={new_count}."
+            + ", ".join(f"{form!r}={count}" for form, count in counts.items())
         )
+    existing_content = next(form for form, count in counts.items() if count == 1)
+    if existing_content != desired_content:
+        source = source.replace(existing_content, desired_content, 1)
 
-    if source.count(IMPORT) != 1 or source.count(NEW_CONTENT) != 1:
-        raise SystemExit(f"SDL aspect viewport patch did not apply exactly once: {activity}.")
+    if source.count(IMPORT) != 1 or source.count(desired_content) != 1:
+        raise SystemExit(f"SDL viewport patch did not apply exactly once: {activity}.")
+    if sum(source.count(form) for form in content_forms) != 1:
+        raise SystemExit(f"SDL Activity contains duplicate viewport roots: {activity}.")
     if REQUIRED_SURFACE_LAYOUT not in source:
-        raise SystemExit(f"SDL SurfaceView must remain MATCH_PARENT inside the aspect viewport: {activity}.")
-    if "OaginGameViewport" not in source:
-        raise SystemExit(f"SDL root is not wrapped by OaginGameViewport: {activity}.")
+        raise SystemExit(f"SDL SurfaceView must remain MATCH_PARENT inside the OAgin viewport: {activity}.")
 
     if source != original:
         activity.write_text(source, encoding="utf-8")
-    print(f"PASS: SDL SurfaceView and HUD use the full measured OAgin viewport: {activity}")
+    mode = "full native display aspect" if native_aspect else "centered 16:9"
+    print(f"PASS: SDL SurfaceView and HUD use the {mode} OAgin viewport: {activity}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--activity", required=True, type=Path, help="OAgin SDLActivity.java")
+    parser.add_argument(
+        "--native-aspect",
+        action="store_true",
+        help="use the complete measured Android display aspect instead of centered 16:9",
+    )
     args = parser.parse_args()
-    patch(args.activity.resolve())
+    patch(args.activity.resolve(), native_aspect=args.native_aspect)
     return 0
 
 
