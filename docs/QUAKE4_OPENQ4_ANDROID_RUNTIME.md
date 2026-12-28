@@ -1458,3 +1458,8 @@ The first v10 implementation changed the shared OaginGameViewport default to ful
 ## Quake 4 native-aspect test-suite repair — 2026-12-28
 
 The #379 repository regression run reached the Python suite but reported five failures and two errors before native compilation. Three test issues were identified in the new surface-contract coverage: an added test called a nonexistent TestCase.read() helper; the clean-surface transformation test still searched for the old QUAKE4_SURFACE_ASPECT_ACCEPTED event after v2 renamed it to QUAKE4_SURFACE_GEOMETRY_ACCEPTED; and a portion of the shared viewport source validation still assumed that the global viewport itself always used fitToDisplay. The latter is corrected by the opt-in constructor: the default remains 16:9 and only Quake 4 passes the native-aspect flag. Tests now use the actual Path read, the v2 event marker and the two explicit viewport modes.
+
+
+## Quake 4 conditional viewport and cached-surface migration regression — 2026-12-28
+
+The shared viewport deliberately retains a centered 16:9 branch for existing engines; Quake 4's explicit native-aspect constructor skips the centering offset. The integration assertion now checks this conditional path rather than incorrectly requiring all 16:9 behavior to disappear from the shared helper. A new synthetic-cache regression starts from the checked-in v2 SurfaceView, reconstructs the exact prior v1 helper/guard/marker shape, runs the migration function and verifies the native-aspect v2 result is idempotent. This protects the persistent SDL3 dependency cache during the Quake 4-only retry.

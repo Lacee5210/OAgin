@@ -970,7 +970,9 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertLess(builder.index(patch_call), builder.index(copy_call))
         self.assertIn("OaginViewportGeometry.fitToDisplay(availableWidth, availableHeight)", viewport)
         self.assertIn("return new Size(availableWidth, availableHeight);", geometry)
-        self.assertNotIn("(availableWidth - viewportWidth) / 2", viewport)
+        self.assertIn("useDisplayAspect ? 0 : Math.max(0, (availableWidth - viewportWidth) / 2)", viewport)
+        self.assertIn("useDisplayAspect ? 0 : Math.max(0, (availableHeight - viewportHeight) / 2)", viewport)
+        self.assertIn("this(context, content, false)", viewport)
         self.assertIn("width != viewWidth", self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLSurface.java"))
 
     def test_quake4_surface_view_has_explicit_exact_viewport_layout_and_runtime_geometry_log(self):

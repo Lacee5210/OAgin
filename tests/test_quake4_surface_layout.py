@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PATCHER_PATH = ROOT / "tools/patch_quake4_sdl_surface_contract.py"
+PATCHER_SPEC = importlib.util.spec_from_file_location("oagin_quake4_surface_patcher", PATCHER_PATH)
+assert PATCHER_SPEC is not None and PATCHER_SPEC.loader is not None
+PATCHER = importlib.util.module_from_spec(PATCHER_SPEC)
+PATCHER_SPEC.loader.exec_module(PATCHER)
 
 
 class Quake4SurfaceLayoutPatcherTests(unittest.TestCase):
@@ -147,6 +153,30 @@ class SDLSurface {
             )
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("surfaceChanged insertion point", rejected.stderr)
+
+    def test_cached_v1_surface_contract_migrates_to_native_aspect_v2_idempotently(self):
+        source = (
+            ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLSurface.java"
+        ).read_text(encoding="utf-8")
+        legacy = source.replace(PATCHER.MARKER, PATCHER.LEGACY_MARKER, 1)
+        legacy = legacy.replace(PATCHER.NATIVE_HELPER, PATCHER.LEGACY_HELPER, 1)
+        legacy = legacy.replace(PATCHER.NATIVE_GUARD, PATCHER.LEGACY_GUARD, 1)
+        legacy = legacy.replace(
+            "// Do not publish invalid or mismatched surface geometry to openQ4.",
+            "// Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.",
+            1,
+        )
+        self.assertIn(PATCHER.LEGACY_MARKER, legacy)
+        self.assertIn(PATCHER.LEGACY_HELPER, legacy)
+        self.assertIn(PATCHER.LEGACY_GUARD, legacy)
+
+        migrated = PATCHER.patch(legacy)
+        self.assertIn(PATCHER.MARKER, migrated)
+        self.assertNotIn(PATCHER.LEGACY_MARKER, migrated)
+        self.assertIn(PATCHER.NATIVE_HELPER, migrated)
+        self.assertIn(PATCHER.NATIVE_GUARD, migrated)
+        self.assertNotIn("16.0 / 9.0", migrated)
+        self.assertEqual(PATCHER.patch(migrated), migrated)
 
     def test_quake4_surface_contract_accepts_ultrawide_landscape_geometry(self):
         source = (
