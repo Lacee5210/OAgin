@@ -1,3 +1,14 @@
+
+
+## PID-by-PID chronology clarification from the uploaded device log
+
+The uploaded `oagin.log` contains more than one Quake 4 process; these events must remain separate:
+
+- **PID 24622**: SDL successfully created a GLES 3.0 context with MSAA 0, depth 24 and stencil 8. The subsequent fatal was the strict Android window-policy rejection `Android Activity owns window visibility and maximization`; it shut down the already-created OpenGL subsystem. This is the deterministic display-recovery bug addressed by Quake 4 patch v2.
+- **PID 25920**: OAgin archived the previous 11,640-byte recovery journal, verified Core #364 and launched another process. The touch trace records `command=1` for `guis/menu/settings/system.rui`, proving that this menu action was accepted. During the later renderer reinitialization, SDL created another GLES 3.0 context with MSAA=2 requested; the driver reported one buffer and four actual samples, with depth 24/stencil 8. The uploaded log capture ends at the framebuffer-attribute report, so it does not contain enough tail evidence to declare the Balanced preset fully successful or to identify a crash in PID 25920.
+- **PID 23859 / TID 23900**: the separate protobuf tombstone is timestamped 00:44:38 +0100, before the PID 25920 log activity around 00:51. It reports a native SDLThread SIGSEGV in the GLES renderer. Do not claim that this tombstone belongs to PID 25920 or was caused by its specific MSAA=2 renderer reinitialization.
+
+The two confirmed issues are therefore: (1) the strict Android Activity-owned visibility/maximization guard, which is covered by the Q4-only v2 source fix and Core build #366; and (2) a separate renderer draw-path SIGSEGV in an earlier process, still requiring the expanded exact-binary Ghidra x19 data-flow analysis. The post-recovery MSAA=2 context creation is a separate observed event, not proof of the tombstone's cause.
 ## 2026-12-28 — Quake 4 OpenGL recovery fatal traced to Android SDL window-state guard
 
 The uploaded post-Balanced-preset session proves that GLES 3.0 context creation succeeds before strict display-settings recovery fails. The fatal SDL diagnostic is exactly: Android Activity owns window visibility and maximization. The current Android window patcher deliberately rejected a saved desktop hidden/maximized state, then the higher-level OpenQ4 recovery reported the misleading Unable to initialize OpenGL. This is a platform-policy bug in the Quake 4-specific patcher, not a Core #364 content/hash failure.

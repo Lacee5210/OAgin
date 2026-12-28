@@ -1304,3 +1304,14 @@ The uploaded 0.5.116 process log shows GLES 3.0 context creation succeeds, then 
 Patch v2 removes that preflight rejection. Saved desktop hidden/maximized flags are treated as non-authoritative on Android; the actual Activity/Surface remains visible and in its existing measured state. Regression harness cases now exercise both stale flags and verify that strict recovery succeeds without changing the Activity-owned surface's hidden/maximized/minimized state. Desktop and Wayland behavior are unchanged.
 
 This is an isolated Quake 4 source patch. The existing Core #364 is not modified in place; only the Quake 4 ARM64 isolated build is selected to produce a new immutable Core after all source/JUnit/strict-window checks pass.
+
+
+## PID-by-PID chronology clarification from the uploaded device log
+
+The uploaded `oagin.log` contains more than one Quake 4 process; these events must remain separate:
+
+- **PID 24622**: SDL successfully created a GLES 3.0 context with MSAA 0, depth 24 and stencil 8. The subsequent fatal was the strict Android window-policy rejection `Android Activity owns window visibility and maximization`; it shut down the already-created OpenGL subsystem. This is the deterministic display-recovery bug addressed by Quake 4 patch v2.
+- **PID 25920**: OAgin archived the previous 11,640-byte recovery journal, verified Core #364 and launched another process. The touch trace records `command=1` for `guis/menu/settings/system.rui`, proving that this menu action was accepted. During the later renderer reinitialization, SDL created another GLES 3.0 context with MSAA=2 requested; the driver reported one buffer and four actual samples, with depth 24/stencil 8. The uploaded log capture ends at the framebuffer-attribute report, so it does not contain enough tail evidence to declare the Balanced preset fully successful or to identify a crash in PID 25920.
+- **PID 23859 / TID 23900**: the separate protobuf tombstone is timestamped 00:44:38 +0100, before the PID 25920 log activity around 00:51. It reports a native SDLThread SIGSEGV in the GLES renderer. Do not claim that this tombstone belongs to PID 25920 or was caused by its specific MSAA=2 renderer reinitialization.
+
+The two confirmed issues are therefore: (1) the strict Android Activity-owned visibility/maximization guard, which is covered by the Q4-only v2 source fix and Core build #366; and (2) a separate renderer draw-path SIGSEGV in an earlier process, still requiring the expanded exact-binary Ghidra x19 data-flow analysis. The post-recovery MSAA=2 context creation is a separate observed event, not proof of the tombstone's cause.
