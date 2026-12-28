@@ -1463,3 +1463,8 @@ The #379 repository regression run reached the Python suite but reported five fa
 ## Quake 4 conditional viewport and cached-surface migration regression — 2026-12-28
 
 The shared viewport deliberately retains a centered 16:9 branch for existing engines; Quake 4's explicit native-aspect constructor skips the centering offset. The integration assertion now checks this conditional path rather than incorrectly requiring all 16:9 behavior to disappear from the shared helper. A new synthetic-cache regression starts from the checked-in v2 SurfaceView, reconstructs the exact prior v1 helper/guard/marker shape, runs the migration function and verifies the native-aspect v2 result is idempotent. This protects the persistent SDL3 dependency cache during the Quake 4-only retry.
+
+
+## Quake 4 viewport conditional-expression test correction — 2026-12-28
+
+Run #381 reached all repository regressions and reported only two assertions in the new shared-viewport coverage: one integration test still treated the 16:9 centering expression as forbidden even though it is retained exclusively behind the false/default branch, and one source assertion expected the ternary condition and method call to share a single source line. The #175 commit updates the first assertion to require the native-aspect zero-offset branch. This follow-up splits the source check into stable condition and true/false branch assertions so formatting cannot cause a false failure. No runtime source change is made by this test-only refinement.
