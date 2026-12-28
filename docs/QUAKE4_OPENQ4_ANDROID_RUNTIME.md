@@ -1495,3 +1495,8 @@ Run #385 passed all repository regressions (including the expanded 21-path prove
 
 
 The function-scoped C++ patch parser starts its brace-depth scan at the function's actual opening brace, including when the supplied signature already contains that brace. This preserves the complete body and ensures the GUI state insertion is applied to the intended function only.
+
+
+## Quake 4 SDL3 fullscreen assertion whitespace correction — 2026-12-28
+
+Run #387 passed the complete 642-test repository regression gate, the 21-path pristine-provenance check, the four Android display-settings unit tests and the GLES resolution-scale safety test. The next pre-Meson SDL3 multi-display contract test then found that the Android Activity compatibility patch correctly rewrites the desktop SDL fullscreen calls to wrappers, but the test patcher removed the space immediately after the opening parenthesis in its expected source text. The actual C++ transform intentionally preserves the original argument whitespace (for example, SDL3_SetWindowFullscreenModeCompat( NULL)); the assertion had asked for the no-space spelling. The test transformation now preserves that exact whitespace for NULL/true/false calls and has fail-closed postconditions requiring each of the three wrapper assertions exactly once while rejecting the legacy raw SDL assertions. Desktop wrapper bodies still call the original SDL APIs, so desktop behavior remains unchanged; Android still lets its Activity own fullscreen. This fix changes only the SDL3 regression-test patcher and its OAgin coverage. No native Quake 4 compilation began in #387. Matrix revision 181 remains engine=quake4 only, and the 3.5 GiB persistent Quake 4 cache is preserved.

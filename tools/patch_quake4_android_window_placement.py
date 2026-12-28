@@ -602,17 +602,17 @@ def patch_multidisplay_fullscreen_assertions(source: str) -> str:
     assertions = (
         (
             'require(screen_parms, "SDL_SetWindowFullscreenMode(s_sdlWindow, NULL)", "desktop fullscreen mode")',
-            'require(screen_parms, "SDL3_SetWindowFullscreenModeCompat(NULL)", "desktop fullscreen mode")',
+            'require(screen_parms, "SDL3_SetWindowFullscreenModeCompat( NULL)", "desktop fullscreen mode")',
             "fullscreen-mode assertion",
         ),
         (
             'require(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", "fullscreen transition")',
-            'require(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", "fullscreen transition")',
+            'require(screen_parms, "SDL3_SetWindowFullscreenCompat( true)", "fullscreen transition")',
             "fullscreen-entry assertion",
         ),
         (
             'require(leave_fullscreen, "SDL_SetWindowFullscreen(s_sdlWindow, false)", "fullscreen exit")',
-            'require(leave_fullscreen, "SDL3_SetWindowFullscreenCompat(false)", "fullscreen exit")',
+            'require(leave_fullscreen, "SDL3_SetWindowFullscreenCompat( false)", "fullscreen exit")',
             "fullscreen-exit assertion",
         ),
     )
@@ -687,6 +687,21 @@ def transform_multidisplay_test(source: str) -> str:
                 "align splash stacking assertion with Android visibility compatibility helper: "
                 f"expected exactly one semantic source anchor, found {splash_replacements}."
             )
+
+    required_fullscreen_assertions = (
+        'require(screen_parms, "SDL3_SetWindowFullscreenModeCompat( NULL)", "desktop fullscreen mode")',
+        'require(screen_parms, "SDL3_SetWindowFullscreenCompat( true)", "fullscreen transition")',
+        'require(leave_fullscreen, "SDL3_SetWindowFullscreenCompat( false)", "fullscreen exit")',
+    )
+    for assertion in required_fullscreen_assertions:
+        if source.count(assertion) != 1:
+            raise SystemExit(f"SDL multi-display test must contain exactly one Activity-aware fullscreen assertion: {assertion!r}")
+    if 'require(screen_parms, "SDL_SetWindowFullscreenMode(s_sdlWindow, NULL)"' in source:
+        raise SystemExit("Legacy raw SDL fullscreen-mode assertion remains in the patched multi-display test.")
+    if 'require(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)"' in source:
+        raise SystemExit("Legacy raw SDL fullscreen-entry assertion remains in the patched multi-display test.")
+    if 'require(leave_fullscreen, "SDL_SetWindowFullscreen(s_sdlWindow, false)"' in source:
+        raise SystemExit("Legacy raw SDL fullscreen-exit assertion remains in the patched multi-display test.")
 
     if "Android Activity-owned SDL window detection" in source:
         return source
