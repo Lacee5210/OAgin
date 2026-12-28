@@ -14,6 +14,21 @@ SPEC.loader.exec_module(PATCHER)
 
 
 class Quake4FullscreenStatePatcherTests(unittest.TestCase):
+    def test_strict_window_harness_inserts_both_android_surface_test_definitions(self):
+        source = PATCHER_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "android_test + android_display_test + \"static void Failures() {\"",
+            source,
+        )
+        self.assertIn(
+            "Android Activity Surface and display-mode regressions",
+            source,
+        )
+        self.assertIn(
+            "AndroidActivitySurface();AndroidActivityDisplayModes();",
+            source,
+        )
+
     def test_patches_legacy_and_strict_call_sites_with_their_exact_spacing(self):
         upstream = "\n".join([
             "static void Legacy() {",

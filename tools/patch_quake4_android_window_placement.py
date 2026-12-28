@@ -534,7 +534,7 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     android_display_test = """static void AndroidActivityDisplayModes() {
     // Android is always presented through the Activity's immersive Surface.
     // Saved desktop window sizes, fullscreen flags and exclusive display modes
-    // must not reach SDL or resize the measured 16:9 Surface.
+    // must not reach SDL or resize the Activity-owned native-aspect Surface.
     for (bool fullscreen : {false,true}) {
         for (bool fullscreenDesktop : {false,true}) {
             Reset();androidActivityWindow=true;
@@ -564,10 +564,17 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     renderWindowState_t actual={};
     assert(SDL3_WindowServices_QueryWindowState(&actual));
     assert(actual.fullscreen && actual.fullscreenDesktop);
-    std::puts("strict SDL Android display policy: requested desktop modes are ignored; Activity fullscreen and 16:9 Surface remain authoritative passed");
+    std::puts("strict SDL Android display policy: requested desktop modes are ignored; Activity fullscreen and native-aspect Surface remain authoritative passed");
 }
 """
-    source = replace_once(source, "static void Failures() {", android_display_test + "static void Failures() {", "add Android display-mode regression")
+    # Both functions are called from main(); inject both definitions before
+    # Failures() so the standalone C++ harness cannot reference a missing test.
+    source = replace_once(
+        source,
+        "static void Failures() {",
+        android_test + android_display_test + "static void Failures() {",
+        "add Android Activity Surface and display-mode regressions",
+    )
     source = replace_once(
         source,
         "int main() { Query();Preflight();Success();Failures();WaylandEmulation();VideoLifetime();FocusRequest();assert(allocations==0); }",
