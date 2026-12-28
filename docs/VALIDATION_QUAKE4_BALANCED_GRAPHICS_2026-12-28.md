@@ -103,3 +103,20 @@ The uploaded device log identifies the actual display-recovery fatal as the Q4-s
 Patch v2 removes that Android-only rejection. Saved desktop hidden/maximized flags are ignored on Android because Java Activity/Surface owns visibility and size. The synthetic strict-window test must show that a saved hidden or maximized setting is safely applied while the live Android surface remains visible, non-maximized, and at its Activity-defined dimensions. Desktop/Wayland paths remain unchanged.
 
 The independent SIGSEGV from the earlier SDLThread draw path is not yet symbolized. No renderer null-pointer code is altered based only on the tombstone addresses or the ModernGL41/ARB2 warning.
+
+
+## Ghidra first-pass findings — exact OAgin 0.5.116 APK ELF
+
+The diagnostics-only workflow [Ghidra run #2](https://github.com/Lacee5210/OAgin/actions/runs/52191927387) found the Ghidra installation at `/opt/ghidra/support/analyzeHeadless`, verified the exact published APK SHA-256, extracted the two crash-related ARM64 ELF files, and completed both analyses. The 420 MB temporary APK/project directory was removed successfully; persistent engine caches were untouched.
+
+The tombstone records `x19 = 0x30` at renderer PC `0x304788`. Ghidra identifies the exact instruction as:
+
+```asm
+ldr w8, [x19, #0x428]
+```
+
+The effective address at the fault is therefore `0x458`, a low invalid address consistent with a null/near-null object base plus a member offset. Auto-analysis places the instruction in stripped function `FUN_003034b8` inside `librenderer-gles_arm64.so`; the name is not a recovered source symbol. Its decompilation is 871 lines, while the initial analysis script emitted only the first 220, so the data-flow producing x19 was not in that report. This does not yet identify the source-level object or prove which caller supplied the invalid base pointer.
+
+The SP library's PC `0x319374` is in stripped function `FUN_003190f8` and is a SIMD floating-point multiply; its decompilation performs interpolation over pointer-backed float/vector arrays. The additional SP offsets `0x260e78`, `0x319dac` and `0x23b560` did not all land in auto-identified executable functions, so the renderer's invalid object base remains the stronger direct fault site.
+
+The Ghidra analysis script is expanded to emit the full decompilation (up to 1,600 lines), all instructions mentioning x19 up to the crash PC, references to the containing function, and a wider instruction window. The next diagnostic run will determine where x19 becomes 0x30. No renderer source or Core binary has been modified from this partial analysis.
