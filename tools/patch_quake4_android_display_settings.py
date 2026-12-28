@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-activity-managed-display-settings-v2"
+PATCH_ID = "android-activity-managed-display-settings-v3"
 SESSION_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
 GUI_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
 NATIVE_LABEL = "#str_43150"
@@ -47,6 +47,7 @@ TRANSLATIONS = {
 
 ANDROID_SCALE_CHOICES = "10%;25%;50%;75%;85%;100%"
 ANDROID_SCALE_VALUES = "10;25;50;75;85;100"
+ANDROID_SCALE_WIDGET = "set_sys_supersample_android_scale_val"
 UPSTREAM_SCALE_CHOICES = "10%;25%;50%;75%;85%;100%;125%;150%;200%"
 UPSTREAM_SCALE_VALUES = "10;25;50;75;85;100;125;150;200"
 
@@ -394,7 +395,7 @@ def read_gui_string_property(block: str, name: str) -> str:
     pattern = re.compile(rf'(?m)^[ \t]*{re.escape(name)}[ \t]+"([^"]*)"')
     matches = list(pattern.finditer(block))
     if len(matches) != 1:
-        raise ValueError(f"Expected exactly one {name} property in Android Resolution Scale; found {len(matches)}.")
+        raise ValueError(f"Expected exactly one {name} property in Resolution Scale control; found {len(matches)}.")
     return matches[0].group(1)
 
 
@@ -402,22 +403,66 @@ def replace_gui_string_property(block: str, name: str, expected: str, replacemen
     pattern = re.compile(rf'(?m)^([ \t]*{re.escape(name)}[ \t]+)"([^"]*)"')
     matches = list(pattern.finditer(block))
     if len(matches) != 1:
-        raise ValueError(f"Expected exactly one {name} property in Android Resolution Scale; found {len(matches)}.")
+        raise ValueError(f"Expected exactly one {name} property in Resolution Scale control; found {len(matches)}.")
     match = matches[0]
     current = match.group(2)
     if current == replacement:
         return block
     if current != expected:
-        raise ValueError(f"Unexpected Android Resolution Scale {name} choices: {current!r}")
+        raise ValueError(f"Unexpected Resolution Scale {name} choices: {current!r}")
     return block[:match.start(2)] + replacement + block[match.end(2):]
 
 
-def limit_android_resolution_scale_choices(source: str) -> str:
-    start, end = find_window_block(source, "set_sys_supersample_val")
-    block = source[start:end]
-    block = replace_gui_string_property(block, "choices", UPSTREAM_SCALE_CHOICES, ANDROID_SCALE_CHOICES)
-    block = replace_gui_string_property(block, "values", UPSTREAM_SCALE_VALUES, ANDROID_SCALE_VALUES)
-    return source[:start] + block + source[end:]
+def find_optional_window_block(source: str, name: str) -> tuple[int, int] | None:
+    pattern = re.compile(
+        rf"(?m)^[ \t]*(?:windowDef|choiceDef|editDef)\s+{re.escape(name)}\s*\r?\n[ \t]*\{{"
+    )
+    count = len(list(pattern.finditer(source)))
+    if count == 0:
+        return None
+    if count != 1:
+        raise ValueError(f"Expected at most one System GUI control {name}; found {count}.")
+    return find_window_block(source, name)
+
+
+def patch_resolution_scale_controls(source: str) -> str:
+    # system.gui is shared by desktop and Android. Preserve the upstream PC
+    # widget and add a separate Android-gated GLES widget at the same rect.
+    pc_start, pc_end = find_window_block(source, "set_sys_supersample_val")
+    pc_block = source[pc_start:pc_end]
+    pc_block = replace_gui_string_property(
+        pc_block, "choices", ANDROID_SCALE_CHOICES, UPSTREAM_SCALE_CHOICES
+    )
+    pc_block = replace_gui_string_property(
+        pc_block, "values", ANDROID_SCALE_VALUES, UPSTREAM_SCALE_VALUES
+    )
+    source = source[:pc_start] + pc_block + source[pc_end:]
+    source = hide_gui_control(source, "set_sys_supersample_val")
+
+    pc_start, pc_end = find_window_block(source, "set_sys_supersample_val")
+    pc_block = source[pc_start:pc_end]
+    android_span = find_optional_window_block(source, ANDROID_SCALE_WIDGET)
+    if android_span is None:
+        android_block = replace_once(
+            pc_block,
+            "choiceDef set_sys_supersample_val",
+            f"choiceDef {ANDROID_SCALE_WIDGET}",
+            "create Android-only Resolution Scale control",
+        )
+        android_block = replace_once(
+            android_block,
+            'visible ( "gui::androidDisplayManaged" == 0 )',
+            'visible ( "gui::androidDisplayManaged" == 1 )',
+            "show Android Resolution Scale control only on Android",
+        )
+        android_block = replace_gui_string_property(
+            android_block, "choices", UPSTREAM_SCALE_CHOICES, ANDROID_SCALE_CHOICES
+        )
+        android_block = replace_gui_string_property(
+            android_block, "values", UPSTREAM_SCALE_VALUES, ANDROID_SCALE_VALUES
+        )
+        source = source[:pc_end] + "\n" + android_block + source[pc_end:]
+    return source
 
 
 def patch_gui(source: str) -> str:
@@ -431,10 +476,7 @@ def patch_gui(source: str) -> str:
             GUI_MARKER + "\n\t\t\t\twindowDef set_sys_android_display_notice",
             "Android display notice marker",
         )
-    # The pinned GLES D3 backend resolves sub-native scene scaling but does not
-    # implement draw_common.cpp's offscreen supersampling target. Keep the
-    # Android picker honest: expose only the values the GLES path can apply.
-    source = limit_android_resolution_scale_choices(source)
+    source = patch_resolution_scale_controls(source)
     validate_gui(source)
     return source
 
@@ -450,24 +492,27 @@ def validate_gui(source: str) -> None:
         start, end = find_window_block(source, name)
         if 'visible ( "gui::androidDisplayManaged" == 1 )' not in source[start:end]:
             raise ValueError(f"Android display explanation is not visible on Android: {name}")
-    start, end = find_window_block(source, "set_sys_supersample_val")
-    block = source[start:end]
-    if not re.search(r'(?m)^[ \t]*cvar[ \t]+"r_screenFraction"', block):
-        raise ValueError("Working Android Resolution Scale control was removed.")
-    if read_gui_string_property(block, "choices") != ANDROID_SCALE_CHOICES:
+
+    pc_start, pc_end = find_window_block(source, "set_sys_supersample_val")
+    pc_block = source[pc_start:pc_end]
+    if 'visible ( "gui::androidDisplayManaged" == 0 )' not in pc_block:
+        raise ValueError("The original PC Resolution Scale control is not restricted to desktop.")
+    if read_gui_string_property(pc_block, "choices") != UPSTREAM_SCALE_CHOICES:
+        raise ValueError("The desktop Resolution Scale menu no longer exposes the upstream 10–200% presets.")
+    if read_gui_string_property(pc_block, "values") != UPSTREAM_SCALE_VALUES:
+        raise ValueError("The desktop Resolution Scale values were changed.")
+
+    android_start, android_end = find_window_block(source, ANDROID_SCALE_WIDGET)
+    android_block = source[android_start:android_end]
+    if 'visible ( "gui::androidDisplayManaged" == 1 )' not in android_block:
+        raise ValueError("The Android Resolution Scale control is not platform-gated.")
+    if not re.search(r'(?m)^[ \t]*cvar[ \t]+"r_screenFraction"', android_block):
+        raise ValueError("Android Resolution Scale is not connected to r_screenFraction.")
+    if read_gui_string_property(android_block, "choices") != ANDROID_SCALE_CHOICES:
         raise ValueError("Android Resolution Scale exposes unsupported supersampling choices.")
-    if read_gui_string_property(block, "values") != ANDROID_SCALE_VALUES:
+    if read_gui_string_property(android_block, "values") != ANDROID_SCALE_VALUES:
         raise ValueError("Android Resolution Scale values do not match supported GLES choices.")
 
-
-
-def replace_localization_value(source: str, key: str, value: str, path: Path) -> str:
-    pattern = re.compile(rf'(?m)^([ \t]*"{re.escape(key)}"[ \t]+")([^"]*)(".*)$')
-    matches = list(pattern.finditer(source))
-    if len(matches) != 1:
-        raise ValueError(f"Expected exactly one {key} value in {path.name}; found {len(matches)}.")
-    match = matches[0]
-    return source[:match.start(2)] + value + source[match.end(2):]
 
 
 def translated_text(path: Path) -> str:

@@ -93,16 +93,35 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
         self.assertIn('cvarSystem->SetCVarInteger( "r_screenFraction", 100 );', patched)
         self.assertEqual(PATCHER.patch_session(patched), patched)
 
-    def test_gui_patch_hides_only_pc_display_controls_and_keeps_render_scale(self):
-        source = gui_fixture()
-        patched = PATCHER.patch_gui(source)
+    def test_gui_patch_keeps_full_desktop_scale_and_uses_android_gles_scale(self):
+        patched = PATCHER.patch_gui(gui_fixture())
+        pc_start, pc_end = PATCHER.find_window_block(patched, "set_sys_supersample_val")
+        android_start, android_end = PATCHER.find_window_block(patched, PATCHER.ANDROID_SCALE_WIDGET)
+        pc_block = patched[pc_start:pc_end]
+        android_block = patched[android_start:android_end]
+
         self.assertIn(PATCHER.GUI_MARKER, patched)
-        self.assertIn('visible ( "gui::androidDisplayManaged" == 0 )', patched)
-        self.assertIn('visible ( "gui::androidDisplayManaged" == 1 )', patched)
-        self.assertIn('cvar\t"r_screenFraction"', patched)
-        self.assertIn(f'choices\t"{PATCHER.ANDROID_SCALE_CHOICES}"', patched)
-        self.assertIn(f'values\t"{PATCHER.ANDROID_SCALE_VALUES}"', patched)
-        self.assertNotIn("125%;150%;200%", patched)
+        self.assertIn('visible ( "gui::androidDisplayManaged" == 0 )', pc_block)
+        self.assertIn('visible ( "gui::androidDisplayManaged" == 1 )', android_block)
+        self.assertIn(f'choices\t"{PATCHER.UPSTREAM_SCALE_CHOICES}"', pc_block)
+        self.assertIn(f'values\t"{PATCHER.UPSTREAM_SCALE_VALUES}"', pc_block)
+        self.assertIn(f'choices\t"{PATCHER.ANDROID_SCALE_CHOICES}"', android_block)
+        self.assertIn(f'values\t"{PATCHER.ANDROID_SCALE_VALUES}"', android_block)
+        self.assertIn('cvar\t"r_screenFraction"', pc_block)
+        self.assertIn('cvar\t"r_screenFraction"', android_block)
+        self.assertEqual(PATCHER.patch_gui(patched), patched)
+
+    def test_gui_patcher_migrates_v2_android_clipping_and_preserves_pc_supersampling(self):
+        source = gui_fixture().replace(
+            PATCHER.UPSTREAM_SCALE_CHOICES, PATCHER.ANDROID_SCALE_CHOICES
+        ).replace(
+            PATCHER.UPSTREAM_SCALE_VALUES, PATCHER.ANDROID_SCALE_VALUES
+        )
+        patched = PATCHER.patch_gui(source)
+        pc_start, pc_end = PATCHER.find_window_block(patched, "set_sys_supersample_val")
+        android_start, android_end = PATCHER.find_window_block(patched, PATCHER.ANDROID_SCALE_WIDGET)
+        self.assertIn(PATCHER.UPSTREAM_SCALE_CHOICES, patched[pc_start:pc_end])
+        self.assertIn(PATCHER.ANDROID_SCALE_CHOICES, patched[android_start:android_end])
         self.assertEqual(PATCHER.patch_gui(patched), patched)
 
     def test_android_scale_patcher_fails_closed_for_unknown_upstream_choices(self):
