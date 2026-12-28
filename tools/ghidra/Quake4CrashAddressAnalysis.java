@@ -17,35 +17,92 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
         return instruction.getAddress() + ": " + instruction.toString();
     }
 
-    private void printX19Flow(Function function, Address target) {
-        println("--- x19 data-flow instructions before the fault PC ---");
+    private void printRegisterFlow(Function function, Address target,
+                                   String register, boolean showWriters) {
+        println("--- " + register + " data-flow instructions before the fault PC ---");
         AddressSet range = new AddressSet(function.getEntryPoint(), target);
         InstructionIterator iterator = currentProgram.getListing().getInstructions(range, true);
-        List<String> matches = new ArrayList<>();
-        int scanned = 0;
+        List<Instruction> instructions = new ArrayList<>();
+        List<Integer> mentions = new ArrayList<>();
+        List<Integer> writers = new ArrayList<>();
+        String wide = register.toLowerCase();
+        String narrow = wide.startsWith("x") ? "w" + wide.substring(1) : wide;
+
         while (iterator.hasNext()) {
             Instruction item = iterator.next();
             if (!function.getBody().contains(item.getAddress())) {
                 continue;
             }
-            scanned++;
-            String text = item.toString().toLowerCase();
-            if (text.contains("x19")) {
-                matches.add(instructionText(item));
+            int index = instructions.size();
+            instructions.add(item);
+            String assembly = item.toString().toLowerCase();
+            if (assembly.contains(wide) || assembly.contains(narrow)) {
+                mentions.add(index);
+            }
+
+            // AArch64 data-processing/load instructions place the destination
+            // in operand zero. LDP writes both of its first two registers.
+            // Store and compare instructions only read their first register.
+            String noAddress = assembly;
+            int colon = noAddress.indexOf(':');
+            if (colon >= 0) {
+                noAddress = noAddress.substring(colon + 1).trim();
+            }
+            int firstSpace = noAddress.indexOf(' ');
+            if (firstSpace >= 0) {
+                String mnemonic = noAddress.substring(0, firstSpace).trim();
+                String operands = noAddress.substring(firstSpace + 1).trim();
+                String[] parts = operands.split(",");
+                String first = parts.length > 0 ? parts[0].trim() : "";
+                String second = parts.length > 1 ? parts[1].trim() : "";
+                boolean readOnly = mnemonic.startsWith("st")
+                        || mnemonic.equals("cmp") || mnemonic.equals("cmn")
+                        || mnemonic.equals("tst") || mnemonic.equals("tbz")
+                        || mnemonic.equals("tbnz") || mnemonic.equals("prfm");
+                boolean writesFirst = !readOnly && (first.equals(wide) || first.equals(narrow));
+                boolean writesSecondPair = (mnemonic.equals("ldp") || mnemonic.equals("ldpsw"))
+                        && (second.equals(wide) || second.equals(narrow));
+                if (writesFirst || writesSecondPair) {
+                    writers.add(index);
+                }
             }
         }
-        println("Instructions in function up to PC: " + scanned);
-        println("Instructions mentioning x19: " + matches.size());
-        if (matches.size() <= 180) {
-            for (String line : matches) println(line);
-        } else {
-            println("--- First 30 x19 instructions ---");
-            for (int i = 0; i < 30; i++) println(matches.get(i));
-            println("--- Last 150 x19 instructions before/at the fault ---");
-            for (int i = matches.size() - 150; i < matches.size(); i++) {
-                println(matches.get(i));
+
+        println("Instructions in function up to PC: " + instructions.size());
+        println("Instructions mentioning " + register + "/" + narrow + ": " + mentions.size());
+        for (int index : mentions) {
+            println(instructionText(instructions.get(index)));
+        }
+
+        if (showWriters) {
+            println("--- Instructions that write " + register + "/" + narrow + " ---");
+            println("Writer candidates: " + writers.size());
+            int startWriter = Math.max(0, writers.size() - 40);
+            for (int writerIndex = startWriter; writerIndex < writers.size(); writerIndex++) {
+                int index = writers.get(writerIndex);
+                int contextStart = Math.max(0, index - 6);
+                int contextEnd = Math.min(instructions.size() - 1, index + 2);
+                println("### Writer candidate " + (writerIndex + 1) + "/" + writers.size()
+                        + " at " + instructions.get(index).getAddress());
+                for (int context = contextStart; context <= contextEnd; context++) {
+                    println((context == index ? ">> " : "   ")
+                            + instructionText(instructions.get(context)));
+                }
             }
-            println("--- omitted " + (matches.size() - 180) + " x19 instructions ---");
+            if (writers.size() > 40) {
+                println("Earlier writer candidates omitted: " + (writers.size() - 40));
+            }
+        }
+    }
+
+    private void printCallSiteContext(Address from) {
+        MemoryBlock block = currentProgram.getMemory().getBlock(from);
+        Instruction instruction = currentProgram.getListing().getInstructionContaining(from);
+        println("--- Direct caller call-site context ---");
+        println("Reference address: " + from);
+        println("Call instruction: " + (instruction == null ? "not decoded" : instructionText(instruction)));
+        if (block != null) {
+            printNearbyInstructions(from, block, 128, 48);
         }
     }
 
@@ -61,6 +118,9 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
             println(from + " type=" + reference.getReferenceType()
                     + " caller=" + (caller == null ? "unknown" : caller.getName()
                     + "@" + caller.getEntryPoint()));
+            if (caller != null && reference.getReferenceType().isCall()) {
+                printCallSiteContext(from);
+            }
             count++;
         }
         println("References emitted: " + count);
@@ -142,7 +202,8 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
             printReferences(function);
             if (target.compareTo(function.getEntryPoint()) >= 0
                     && function.getBody().contains(target)) {
-                printX19Flow(function, target);
+                printRegisterFlow(function, target, "x19", false);
+                printRegisterFlow(function, target, "x20", true);
             }
 
             DecompileResults result = decompiler.decompileFunction(function, 180, monitor);

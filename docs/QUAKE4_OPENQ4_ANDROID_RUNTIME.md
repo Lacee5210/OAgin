@@ -1540,3 +1540,12 @@ The independent native Core Release was published successfully and its archive S
 The archive includes the seven ARM64 libraries, the independently distributable openQ4 Android overlay/package assets and attribution material, the package manifest/version files, and the relocated SDL3 Java host. The Release publisher verified the persistent archive, its checksum, and safe archive paths before publication.
 
 **Runtime/device validation remains separate from build validation.** The ARM64 Core is built and published, and the Android display UI no longer presents desktop-only physical-resolution/window-mode controls. The Android Activity remains responsible for the physical drawable/fullscreen mode; the in-game Resolution Scale controls the 3D scene render target rather than changing the physical Android display mode. Actual visual checks of the scale presets, texture proportions, aspect ratio and menu interaction on the target handset are still required before declaring the original on-device zoom/distortion symptom fully resolved.
+
+
+## Ghidra #4 x20-producer trace — 2026-12-28
+
+The previous exact-APK Ghidra pass established that the renderer function FUN_003034b8 computes x19 = x20 - 3 at 0x00304408 and later dereferences x19 + 0x428 at the tombstone PC 0x00304788. The fault snapshot contains x19 = 0x30, so the corresponding x20 value at the subtraction is 0x33. This is consistent with a tagged/biased pointer whose payload is invalid or absent, but it does not identify the producer or justify a renderer null-check patch.
+
+The diagnostics-only Java analyzer now emits every instruction referencing x20/w20 in the containing renderer function, identifies candidate writes to x20 (including paired LDP destinations) with six preceding and two following instructions, and prints the direct caller's instruction window around each call reference. It retains the x19 trace and full decompilation. The Ghidra workflow still downloads and SHA-256 verifies the exact OAgin 0.5.116 APK and extracts its exact renderer/SP ELF files; it does not invoke Gradle, NDK, Meson, Ninja, or any Core build. Only the temporary APK/Ghidra workspace is removed after analysis.
+
+The next decision is based on the x20 writer and caller argument setup. No GLES renderer source, MSAA setting, or graphics preset is changed until the producer and object lifetime/selection path are identified. The separate on-device Balanced preset and visual texture/aspect validation still requires a matching APK/Core pair and fresh oagin.log plus openq4.log from the handset.
