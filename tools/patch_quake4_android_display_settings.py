@@ -184,7 +184,7 @@ RETAINED_SYSTEM_INSERTION = """static bool Session_RetainedSystemEnabled( void )
 \treturn ui_retainedSystem.GetBool() || ( Session_RetainedScreensEnabled() &&
 \t\tRETAINED_SYSTEM_MISSING_SETTINGS[0] == NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0] == NULL );
 #endif
-}
+}"""
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:

@@ -281,6 +281,7 @@ python3 "$ROOT/tools/patch_quake4_android_display_settings.py" \
   --session "$SOURCE/src/framework/Session_menu.cpp" \
   --gui "$SOURCE/content/baseoq4/pak0/guis/menu/settings/system.gui" \
   --strings-dir "$SOURCE/content/baseoq4/pak0/strings"
+python3 "$ROOT/tests/test_quake4_android_display_settings.py"
 python3 tools/tests/renderer_supersampling_safety.py
 python3 tools/tests/sdl3_strict_window.py
 python3 tools/tests/sdl3_multidisplay_windowing.py
