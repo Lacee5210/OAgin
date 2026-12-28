@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v3"
+PATCH_ID = "android-activity-owned-surface-v4"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -39,6 +39,7 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowVisibilityCompat(bool visible)",
             "OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1",
             "request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement()",
+            "!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow)",
             "androidActivityWindow ? before.logicalWidth",
             "!androidActivityWindow && !SDL_SetWindowPosition",
         )
@@ -232,7 +233,9 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
         """\tif (parms.hiddenWindow ? !SDL_HideWindow(s_sdlWindow) : !SDL_ShowWindow(s_sdlWindow))
 \t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);""",
         """\tif (!androidActivityWindow && !SDL3_SetWindowVisibilityCompat(!parms.hiddenWindow))
-\t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);""",
+\t\treturn SDL3_StrictWindowFailure("Cannot apply window visibility",error,errorSize,true);
+\tif (!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow))
+\t\treturn SDL3_StrictWindowFailure("Cannot restore the maximized window state",error,errorSize,true);""",
         "leave Android Activity visibility untouched during strict recovery",
     )
     source = replace_once(
@@ -469,6 +472,10 @@ def patch_source_tree(root: Path) -> None:
         raise SystemExit("Android saved desktop visibility/maximization policy is missing.")
     if "Android Activity owns window visibility and maximization" in backend:
         raise SystemExit("Obsolete fatal rejection of saved Android hidden/maximized state remains.")
+    if backend.count("if (!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow))") != 1:
+        raise SystemExit("Android strict recovery must skip the saved desktop maximize request exactly once.")
+    if "if (request->maximized && !SDL_MaximizeWindow(s_sdlWindow))" in backend:
+        raise SystemExit("Unguarded SDL maximize request remains in the Android strict recovery path.")
 
     # Only write after all three transformations and all postconditions passed.
     for path, before, after in (

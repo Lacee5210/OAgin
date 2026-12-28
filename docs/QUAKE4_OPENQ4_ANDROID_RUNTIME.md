@@ -1339,3 +1339,14 @@ The same successful run #3 imported and analyzed the exact renderer and SP-game 
 Quake 4-only build #366 applied the v2 backend patch and passed the earlier source/Python/host/NDK gates, but its C++ strict-window harness failed at the newly added assertion that all three mock SDL flags must be false after the saved-maximized request. This assertion assumed an absolute mock/driver baseline instead of checking that Android-owned state is unchanged. The v3 test now captures a baseline snapshot before each stale hidden/maximized request and compares the returned state/dimensions against that baseline. This is a test invariant correction; the Android backend policy is unchanged from v2.
 
 The v3 change is commit `cab6e0cd8cd2a45005a45a8480935574904c9fa7`, matrix revision 162, with only `engine=quake4` selected. Build #367 is queued. Core #364 remains the active fallback; no new APK or native Core has been published by #366.
+
+
+## Quake 4 #367 diagnosis and Android Activity-owned maximize fix v4 — 2026-12-28
+
+Quake 4-only build #367 passed checkout, Git LFS verification, source/Python regressions, host dependency checks and Android SDK/NDK preparation. Its native pre-build C++ strict-window harness then failed at the saved-maximized Android Activity case: `maximized.maximized == baselineMaximized.maximized`. This was a real uncovered production-path omission, not another incorrect test baseline.
+
+Inspection of the exact pinned openQ4 source at `0fc858e6e7ea771859c122249a255a402f9c6363` showed that the v3 patch skipped desktop restore, placement, size, border and visibility operations for Android, but left this call active: `if (request->maximized && !SDL_MaximizeWindow(s_sdlWindow))`. The stale desktop maximize request therefore still reached SDL and changed the Activity-owned mock window state.
+
+Patch v4 gates that call with `!androidActivityWindow`. Android now leaves the Activity/Surface maximization state untouched; desktop continues to apply and verify the saved maximized state as before. The existing strict-window test remains a before/after state-and-dimensions comparison, so the fix is verified through behavior rather than by relaxing the assertion. The patcher now fails closed if the unguarded SDL maximize call remains, and the repository integration test checks the new guard and patch identity.
+
+The follow-up matrix selects only `engine=quake4`, revision 163. A successful strict-window harness, full native ARM64 compilation, runtime verification and Core publication are still pending. Core #364 remains the fallback; no new APK or Core has been published by #367. The separate renderer SIGSEGV/Ghidra x20 producer investigation is unchanged.
