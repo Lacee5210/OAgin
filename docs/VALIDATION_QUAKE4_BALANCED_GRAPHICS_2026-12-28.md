@@ -221,3 +221,12 @@ Before the failing renderer function, the caller passes this same `puVar17` thro
 This narrows the next investigation to the two producers/initializers `FUN_003d4d84` and `FUN_003d5034`, plus the lifecycle/consumer `FUN_003d54e8`. It does **not** establish that `puVar17` is NULL or that it caused the `0x304788` fault. The faulting function separately writes `x19` from the static address `0x03835bf0`; that remains inconsistent with the tombstone's reported `x19=0x30`. The current evidence therefore still points to a binary/PC/register-state discrepancy or an untraced control-flow path, not a proven source-level null-pointer bug.
 
 The next Ghidra pass should decompile `FUN_003d4d84`, `FUN_003d5034`, `FUN_003d54e8` and `FUN_003d2b98`, inspect xrefs to `DAT_0435c798`, and trace whether either producer can return a low/tag value such as `0x30`. Do not patch `librenderer-gles` based on the `puVar17` handoff until that path and the tombstone/build identity are reconciled.
+
+
+## Ghidra #8 target expansion — renderer object producers and CFG edges — 2026-12-28
+
+The Ghidra #5 caller decompilation identifies the first argument to FUN_003034b8 as `puVar17`. FUN_003edfc0 selects this value from either the return of FUN_003d4d84 or the global DAT_0435c798; FUN_003d5034 initializes the global branch, and FUN_003d54e8/FUN_003d2b98 consume the selected object before the failing renderer call. The next diagnostic pass now decompiles all five of these functions, includes FUN_003d4dbc (the selection predicate), and prints xrefs/data details for DAT_0435c798.
+
+The previous control-flow report only examined branch destinations in the 128 bytes immediately preceding 0x304788. That could miss a branch target or fall-through from an alternate block. It now scans the entire containing function for control-flow edges whose target or fall-through is within +/- 4 KiB of the fault PC. This captures the nearby conditional branch at 0x3043f8 and any backward/forward edges into the fault region. The caller decompilation now splits on actual Java CR/LF boundaries (fixed in commit b83d9fb), and the dedicated unit test guards the literal regex spelling and the expanded analysis targets.
+
+This pass remains diagnostic-only against the exact OAgin 0.5.116 ELF; no native renderer source or Core is modified. A non-null global pointer and a NULL or tagged `puVar17` would be distinct candidate problems, and no fix should be applied until the producers, consumer, and original tombstone/build identity are reconciled.

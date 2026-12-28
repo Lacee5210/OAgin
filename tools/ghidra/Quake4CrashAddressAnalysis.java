@@ -142,29 +142,35 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
     }
 
     private void printControlFlowIntoCrashRegion(Function function, Address target) {
-        println("--- Branch destinations in the final 128 bytes before the fault ---");
-        Address regionStart = target.subtract(128);
+        println("--- Control-flow edges within +/- 4 KiB of the fault ---");
+        Address regionStart = target.subtract(0x1000);
+        Address regionEnd = target.add(0x1000);
         InstructionIterator iterator = currentProgram.getListing()
                 .getInstructions(function.getBody(), true);
         int matches = 0;
         while (iterator.hasNext()) {
             Instruction instruction = iterator.next();
-            if (instruction.getAddress().compareTo(target) >= 0) {
-                break;
-            }
             Address[] flows = instruction.getFlows();
-            if (flows == null) {
+            if (flows == null || flows.length == 0) {
                 continue;
             }
+            Address fallThrough = instruction.getFallThrough();
+            boolean fallThroughNearby = fallThrough != null
+                    && fallThrough.compareTo(regionStart) >= 0
+                    && fallThrough.compareTo(regionEnd) <= 0;
             for (Address flow : flows) {
                 if (flow != null && flow.compareTo(regionStart) >= 0
-                        && flow.compareTo(target) <= 0) {
+                        && flow.compareTo(regionEnd) <= 0) {
                     println(instructionText(instruction) + " -> " + flow);
                     matches++;
                 }
             }
+            if (fallThroughNearby) {
+                println(instructionText(instruction) + " fall-through -> " + fallThrough);
+                matches++;
+            }
         }
-        println("Branch destinations in crash region: " + matches);
+        println("Nearby control-flow edges: " + matches);
     }
 
     private void printCallerExpression(Function caller, Function callee,
@@ -295,6 +301,9 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
                 printRegisterFlow(function, target, "x20", true);
                 printDataAddressDetails(0x38350bf3L, "x20 final add target");
                 printDataAddressDetails(0x38350bf0L, "x19 derived global address");
+                if (target.getOffset() == 0x304788L) {
+                    printDataAddressDetails(0x435c798L, "alternate caller renderer context global");
+                }
                 printControlFlowIntoCrashRegion(function, target);
             }
 

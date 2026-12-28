@@ -29,3 +29,18 @@ class Quake4GhidraScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_analysis_covers_both_renderer_object_producers_and_shared_consumer(self):
+        workflow = (ROOT / ".github/workflows/quake4-renderer-crash-symbolication.yml").read_text(
+            encoding="utf-8"
+        )
+        for address in ("0x3d4d84", "0x3d4dbc", "0x3d5034", "0x3d54e8", "0x3d2b98"):
+            self.assertIn(address, workflow)
+
+    def test_cfg_scan_covers_both_sides_of_fault_and_xrefs_alternate_context(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("target.subtract(0x1000)", source)
+        self.assertIn("target.add(0x1000)", source)
+        self.assertIn("instruction.getFallThrough()", source)
+        self.assertIn('printDataAddressDetails(0x435c798L, "alternate caller renderer context global")', source)

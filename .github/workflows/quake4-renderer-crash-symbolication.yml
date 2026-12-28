@@ -136,7 +136,7 @@ jobs:
               echo ""
             } >> "$GITHUB_STEP_SUMMARY"
           done <<'TARGETS'
-          librenderer-gles_arm64.so|0x304788,0x24f110,0x3edfc0
+          librenderer-gles_arm64.so|0x304788,0x24f110,0x3edfc0,0x3d4d84,0x3d4dbc,0x3d5034,0x3d54e8,0x3d2b98
           libgame-sp_arm64.so|0x260e78,0x319374,0x319dac,0x23b560
           TARGETS
           echo "PASS: Ghidra analysis completed against the exact published APK binaries."
