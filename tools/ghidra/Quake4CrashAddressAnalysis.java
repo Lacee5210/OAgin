@@ -176,7 +176,7 @@ public class Quake4CrashAddressAnalysis extends ghidra.app.script.GhidraScript {
                     + (result == null ? "no result" : result.getErrorMessage()));
             return;
         }
-        String[] source = result.getDecompiledFunction().getC().split("\\\\r?\\\\n");
+        String[] source = result.getDecompiledFunction().getC().split("\\r?\\n");
         println("--- Decompiled caller expression for " + callee.getName() + " ---");
         List<Integer> lines = new ArrayList<>();
         for (int i = 0; i < source.length; i++) {
