@@ -128,8 +128,8 @@ jobs:
               -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
               -postScript Quake4CrashAddressAnalysis.java "${ADDRESS_ARRAY[@]}" \
               2>&1 | tee "$GHIDRA_LOG"
-            if grep -Fq 'ERROR Quake4CrashAddressAnalysis.java:' "$GHIDRA_LOG" \\
-              || grep -Fq 'ERROR REPORT SCRIPT ERROR: Quake4CrashAddressAnalysis.java' "$GHIDRA_LOG" \\
+            if grep -Fq 'ERROR Quake4CrashAddressAnalysis.java:' "$GHIDRA_LOG" \
+              || grep -Fq 'ERROR REPORT SCRIPT ERROR: Quake4CrashAddressAnalysis.java' "$GHIDRA_LOG" \
               || grep -Fq 'The class could not be found' "$GHIDRA_LOG"; then
               echo "Ghidra Java post-script did not compile or execute for $LIB." >&2
               exit 1
