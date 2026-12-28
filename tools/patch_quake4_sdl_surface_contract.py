@@ -253,7 +253,7 @@ def patch(source: str) -> str:
     marker = "        // Do not publish invalid or mismatched surface geometry to openQ4."
     source = replace_once(source, marker,
         "        // " + MARKER + "\n" + marker,
-        "Quake 4 16:9 surface contract marker")
+        "Quake 4 native-aspect surface contract marker")
 
     validate_patched(source)
     return source
@@ -277,7 +277,7 @@ def main() -> int:
         temporary = path.with_suffix(path.suffix + ".oagin-tmp")
         temporary.write_text(updated, encoding="utf-8")
         temporary.replace(path)
-    print("PASS: Quake 4 SDL3 now publishes only a validated 16:9 Android surface.")
+    print("PASS: Quake 4 SDL3 now publishes only validated native-aspect Android surface geometry.")
     return 0
 
 if __name__ == "__main__":

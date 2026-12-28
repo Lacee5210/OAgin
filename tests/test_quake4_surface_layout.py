@@ -128,7 +128,7 @@ class SDLSurface {
             self.assertIn("height != viewHeight", patched_twice)
             self.assertNotIn("16.0 / 9.0", patched_twice)
             self.assertNotIn("getOaginViewportGeometry()", patched_twice)
-            accepted = patched_twice.index("QUAKE4_SURFACE_ASPECT_ACCEPTED")
+            accepted = patched_twice.index("QUAKE4_SURFACE_GEOMETRY_ACCEPTED")
             self.assertLess(accepted, patched_twice.index("SDLActivity.nativeSetScreenResolution("))
             self.assertLess(accepted, patched_twice.index("SDLActivity.onNativeResize();"))
             self.assertEqual(patched_twice.count("SDLActivity.nativeSetScreenResolution("), 1)
@@ -137,7 +137,7 @@ class SDLSurface {
             self.assertIn("if (width < height)", patched_twice)
             self.assertIn("Math.min(width, height)", patched_twice)
             self.assertIn("Math.max(width, height)", patched_twice)
-            self.assertNotIn("mWidth = width;", patched_twice.split("QUAKE4_SURFACE_ASPECT_ACCEPTED")[0])
+            self.assertNotIn("mWidth = width;", patched_twice.split("QUAKE4_SURFACE_GEOMETRY_ACCEPTED")[0])
 
             invalid = Path(directory) / "InvalidSurface.java"
             invalid.write_text("package sample;\nclass InvalidSurface {}\n", encoding="utf-8")
@@ -149,9 +149,9 @@ class SDLSurface {
             self.assertIn("surfaceChanged insertion point", rejected.stderr)
 
     def test_quake4_surface_contract_accepts_ultrawide_landscape_geometry(self):
-        source = self.read(
-            "quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLSurface.java"
-        )
+        source = (
+            ROOT / "quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLSurface.java"
+        ).read_text(encoding="utf-8")
         self.assertIn("width >= 320 && height >= 240", source)
         self.assertIn("width >= height", source)
         self.assertIn("width != viewWidth", source)
