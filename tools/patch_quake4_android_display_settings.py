@@ -139,6 +139,7 @@ VIDEO_GUI_INSERTION = """\tif ( gui == NULL ) {
 \tgui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );
 
 \tidStr choiceNames;"""
+VIDEO_GUI_SIGNATURE = "static void SetMainMenuVideoGuiVars( idUserInterface *gui ) {"
 
 APPLY_DISPLAY_ANCHOR = """static void ApplyMainMenuDisplayModeChoice( idUserInterface *gui ) {
 \tif ( gui == NULL ) {
@@ -202,6 +203,80 @@ def replace_once_if_needed(source: str, old: str, new: str, label: str) -> str:
     return replace_once(source, old, new, label)
 
 
+
+
+def cpp_function_span(source: str, signature: str) -> tuple[int, int]:
+    starts = [match.start() for match in re.finditer(re.escape(signature), source)]
+    if len(starts) != 1:
+        raise ValueError(f"Expected exactly one C++ function signature {signature!r}; found {len(starts)}.")
+    start = starts[0]
+    opening = source.find("{", start + len(signature))
+    if opening < 0:
+        raise ValueError(f"Function body is missing: {signature}")
+
+    depth = 0
+    quote = None
+    escaped = False
+    line_comment = False
+    block_comment = False
+    index = opening
+    while index < len(source):
+        char = source[index]
+        next_char = source[index + 1] if index + 1 < len(source) else ""
+
+        if line_comment:
+            if char == "\n":
+                line_comment = False
+            index += 1
+            continue
+        if block_comment:
+            if char == "*" and next_char == "/":
+                block_comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            index += 1
+            continue
+        if char == "/" and next_char == "/":
+            line_comment = True
+            index += 2
+            continue
+        if char == "/" and next_char == "*":
+            block_comment = True
+            index += 2
+            continue
+        if char in ("'", '"'):
+            quote = char
+            index += 1
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return start, index + 1
+        index += 1
+
+    raise ValueError(f"Unclosed C++ function body: {signature}")
+
+
+def replace_in_function_if_needed(
+    source: str, signature: str, old: str, new: str, label: str
+) -> str:
+    start, end = cpp_function_span(source, signature)
+    function = source[start:end]
+    updated = replace_once_if_needed(function, old, new, label)
+    return source[:start] + updated + source[end:]
+
+
 def patch_session(source: str) -> str:
     if SESSION_MARKER not in source:
         source = replace_once(
@@ -210,8 +285,10 @@ def patch_session(source: str) -> str:
             SESSION_SETUP_ANCHOR + SESSION_HELPER,
             "Android setup capability function",
         )
-    source = replace_once_if_needed(source, VIDEO_GUI_ANCHOR, VIDEO_GUI_INSERTION,
-                                    "main-menu video GUI state")
+    source = replace_in_function_if_needed(
+        source, VIDEO_GUI_SIGNATURE, VIDEO_GUI_ANCHOR, VIDEO_GUI_INSERTION,
+        "main-menu video GUI state",
+    )
     source = replace_once_if_needed(source, APPLY_DISPLAY_ANCHOR, APPLY_DISPLAY_INSERTION,
                                     "display-mode apply guard")
     source = replace_once_if_needed(source, APPLY_CUSTOM_ANCHOR, APPLY_CUSTOM_INSERTION,

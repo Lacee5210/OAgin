@@ -26,6 +26,14 @@ static bool Session_RetainedSystemEnabled( void ) {
 \t\tRETAINED_SYSTEM_MISSING_SETTINGS[0] == NULL && RETAINED_SYSTEM_INCOMPLETE_SETTINGS[0] == NULL );
 }
 
+static void SetMainMenuAudioGuiVars( idUserInterface *gui ) {
+\tif ( gui == NULL ) {
+\t\treturn;
+\t}
+
+\tidStr choiceNames;
+}
+
 static void SetMainMenuVideoGuiVars( idUserInterface *gui ) {
 \tif ( gui == NULL ) {
 \t\treturn;
@@ -71,6 +79,10 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
         self.assertIn("Session_AndroidDisplayManaged()", patched)
         self.assertIn("OAGIN_ANDROID_DISPLAY_SETTINGS_RETAINED_SYSTEM_V1", patched)
         self.assertIn("static bool Session_RetainedSystemEnabled( void )", patched)
+        decoy_start = patched.index("static void SetMainMenuAudioGuiVars")
+        decoy_end = patched.index("static void SetMainMenuVideoGuiVars", decoy_start)
+        self.assertNotIn("androidDisplayManaged", patched[decoy_start:decoy_end])
+        self.assertEqual(patched.count('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );'), 1)
         self.assertIn('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );', patched)
         self.assertIn("if ( Session_AndroidDisplayManaged() ) {", patched)
         self.assertIn('SetCVarInteger( "r_mode", -1 );', patched)

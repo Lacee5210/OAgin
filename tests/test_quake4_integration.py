@@ -863,6 +863,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn("set_sys_refresh_val", patcher)
         self.assertIn("set_sys_fullscreen_policy_val", patcher)
         self.assertIn("Session_RetainedSystemEnabled", patcher)
+        self.assertIn("replace_in_function_if_needed", patcher)
+        self.assertIn("VIDEO_GUI_SIGNATURE", patcher)
         self.assertIn("renderer_supersampling_safety.py", builder)
         self.assertIn("patch_quake4_android_display_settings.py", builder)
         self.assertLess(builder.index("patch_quake4_android_display_settings.py"),
