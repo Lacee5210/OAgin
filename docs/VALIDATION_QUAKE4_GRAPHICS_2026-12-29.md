@@ -41,3 +41,23 @@ For the previously recorded 2388×1080 window, the expected accepted geometry is
 ## Decision
 
 The source already contains the correct separation between Android physical display ownership, native-aspect drawable sizing and 3D scene scaling. Patch v3 fixes a concrete shared-GUI regression from v2, but its isolated native build and physical-device behavior are still pending. The apparent zoom has a plausible, documented viewport/FOV cause; it is not yet possible to certify the handset symptom as fixed without the current geometry log and a gameplay capture. The independent GLES renderer crash remains a separate Ghidra investigation.
+
+
+## Follow-up: pre-build regression failures and corrected retry — 2026-12-29
+
+Two isolated attempts exposed the same missing helper in patch v3:
+
+- Quake 4 build #394 (run 52403360704, source commit 6deeff2195) ran 647 repository tests, with two skipped, then stopped because `translated_text()` called `replace_localization_value()`, which was absent from the patcher module. No Meson/Ninja native compilation started.
+- Quake 4 build #395 (run 52404247346, source commit d78081e850) repeated that same pre-compilation error. Its checkout predates the helper restoration below; it is not evidence that the corrected source failed.
+
+The helper was restored in `tools/patch_quake4_android_display_settings.py` (commit `96df80b5d86b813dd0247b71de63f794dd756f5f`). It updates exactly one matching language key, preserves indentation/key formatting and fails closed if the key is missing or duplicated. A focused uniqueness/format regression was added in `tests/test_quake4_android_display_settings.py` (commit `34144b6f79b9597a96856a8ee692886f5571796f`). A direct logic check passed for one replacement and duplicate-key rejection; the repository's full suite still must confirm it.
+
+The isolated engine selector was advanced to revision 188, still with `engine=quake4` only. Build #396 (run 52405415753, source commit `9bbdb16ddbb93b67b203a43af59a8a9edc6a207e`) is queued to test the corrected source. Do not start another Quake 4 compilation while this run is queued/in progress.
+
+## Ghidra workflow shell correction
+
+Ghidra run #10 (run 52404247307) verified the exact OAgin 0.5.116 APK digest and extracted both target ARM64 ELF files, then failed before invoking AnalyzeHeadless. The shell's `if grep ...` error gate contained two trailing backslashes on continuation lines, so Bash reported a syntax error near `||`. This was a workflow shell-quoting defect, not a Ghidra analysis result.
+
+The two line continuations were corrected to one backslash in `.github/workflows/quake4-renderer-crash-symbolication.yml` (commit `0d4a9f05778f0fcf3a67f568c6f1746c6746504e`). A regression now asserts the error-gate lines contain exactly one continuation slash (commit `2d82da77e8ecf7cf13b05c96d1fafb450f046232`). Ghidra run #11 (run 52405182472) was queued/in progress after this correction; its successful post-script completion and required caller/CFG output are not yet established.
+
+The #10 temporary 213 MiB APK/Ghidra workspace was removed by the workflow cleanup step. Persistent Quake 4 build caches, SDKs and unrelated user caches were not deleted.
