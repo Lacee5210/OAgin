@@ -94,3 +94,12 @@ Keep OAgin 0.5.116 and Quake 4 Core #364 installed as the recovery baseline. The
 ## Ghidra locator retry — 2026-12-28
 
 The first diagnostics workflow run (#1) successfully downloaded the exact OAgin 0.5.116 APK and verified its SHA-256, extracted the renderer and SP game libraries, then stopped because analyzeHeadless was not found in PATH, the home-directory search (depth 7), /opt or /usr/local. The temporary 213 MB APK/workspace was removed successfully; persistent engine caches were not touched. The locator now searches deeper and includes /usr/share, /usr/lib, the runner's Dokumentumok and Downloads trees, plus locate's index. No APK, engine binary or source was changed.
+
+
+## Strict Android window-state recovery source fix — 2026-12-28
+
+The uploaded device log identifies the actual display-recovery fatal as the Q4-specific preflight guard Android Activity owns window visibility and maximization, after GLES 3.0 context creation succeeds. The existing recovery journal archive ran successfully, so this is not a remaining archive/recovery-file failure.
+
+Patch v2 removes that Android-only rejection. Saved desktop hidden/maximized flags are ignored on Android because Java Activity/Surface owns visibility and size. The synthetic strict-window test must show that a saved hidden or maximized setting is safely applied while the live Android surface remains visible, non-maximized, and at its Activity-defined dimensions. Desktop/Wayland paths remain unchanged.
+
+The independent SIGSEGV from the earlier SDLThread draw path is not yet symbolized. No renderer null-pointer code is altered based only on the tombstone addresses or the ModernGL41/ARB2 warning.

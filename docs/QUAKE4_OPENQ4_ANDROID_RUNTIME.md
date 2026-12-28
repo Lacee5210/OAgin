@@ -499,8 +499,10 @@ Meson/native compilation:
   current logical dimensions instead of applying stale desktop window sizes.
   It ignores saved desktop restore coordinates on Android while preserving
   the recovery data; it does not delete or reset the user's saved settings.
-- Explicit requests to hide or maximize the Android Activity Surface are
-  rejected before any mutation rather than being silently misrepresented.
+- Saved desktop requests to hide or maximize the window are ignored on
+  Android; the Activity and its SurfaceView remain visible and authoritative.
+  No unsupported SDL visibility/maximize operation is attempted. Desktop and
+  native Wayland behavior are unchanged.
 - Desktop and native Wayland behavior remain on their existing paths.
 
 The Quake 4 build runs the pinned upstream strict-window C++ harness with new
@@ -1293,3 +1295,12 @@ This is an APK/graphics-settings recovery incident, not evidence that the Quake 
 
 ---
 
+
+
+## Android saved display-state recovery correction — patch v2 (2026-12-28)
+
+The uploaded 0.5.116 process log shows GLES 3.0 context creation succeeds, then strict settings application aborts with the diagnostic Android Activity owns window visibility and maximization. The Android Activity already owns the native Surface and the existing strict path skips visibility/state readback operations on Android, but a newly added preflight condition rejected any saved hiddenWindow or maximized bit before that platform-aware code could run.
+
+Patch v2 removes that preflight rejection. Saved desktop hidden/maximized flags are treated as non-authoritative on Android; the actual Activity/Surface remains visible and in its existing measured state. Regression harness cases now exercise both stale flags and verify that strict recovery succeeds without changing the Activity-owned surface's hidden/maximized/minimized state. Desktop and Wayland behavior are unchanged.
+
+This is an isolated Quake 4 source patch. The existing Core #364 is not modified in place; only the Quake 4 ARM64 isolated build is selected to produce a new immutable Core after all source/JUnit/strict-window checks pass.

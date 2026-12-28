@@ -1,3 +1,3 @@
-engine=package
-reason=2026-12-27-quake4-core-364-apk-runtime-sha256-sync
-revision=160
+engine=quake4
+reason=2026-12-28-q4-ignore-saved-desktop-hidden-maximized-window-state
+revision=161

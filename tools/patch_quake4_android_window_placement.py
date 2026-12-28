@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v1"
+PATCH_ID = "android-activity-owned-surface-v2"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -37,6 +37,7 @@ def transform_backend(source: str) -> str:
             "SDL3_SetWindowSizeCompat(int width, int height)",
             "SDL3_SetWindowAspectRatioCompat(float minAspect, float maxAspect)",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
+            "OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1",
             "request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement()",
             "androidActivityWindow ? before.logicalWidth",
             "!androidActivityWindow && !SDL_SetWindowPosition",
@@ -183,11 +184,12 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
 \tif (parms.width < 320 || parms.width > 16384 || parms.height < 240 || parms.height > 16384 ||""",
         """\tconst renderWindowParms_t parms = request->parms;
 \tconst bool androidActivityWindow = SDL3_IsAndroidActivityWindow();
-\tif (androidActivityWindow && (parms.hiddenWindow || request->maximized)) {
-\t\treturn SDL3_StrictWindowFailure("Android Activity owns window visibility and maximization",error,errorSize);
-\t}
+\t// OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1
+\t// Hidden/maximized flags are saved desktop-window state, not commands for
+\t// Android. The Activity and its SurfaceView own visibility and maximize.
+\t// Ignore these fields while applying the remaining renderer settings.
 \tif (parms.width < 320 || parms.width > 16384 || parms.height < 240 || parms.height > 16384 ||""",
-        "identify Android Activity during strict screen recovery",
+        "ignore saved desktop visibility/maximization on Android",
     )
     # Match the semantic condition without depending on the upstream file's
     # indentation style; preserve the original diagnostic and body verbatim.
@@ -273,6 +275,8 @@ def transform_strict_test(source: str) -> str:
             "static bool wayland=false,androidActivityWindow=false",
             "Android Activity Surface: position/size/borders/visibility stay Activity-owned",
             "SDL3_SetWindowVisibilityCompat(bool visible)",
+            "auto hidden=Applied(request);",
+            "auto maximized=Applied(request);",
         )
         for item in required:
             if item not in source:
@@ -317,10 +321,14 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     auto restored=Applied(request);
     assert(!restored.positionValid && restored.logicalWidth==window.w && restored.logicalHeight==window.h);
     Reset();androidActivityWindow=true;request=Request();request.parms.hiddenWindow=true;
-    Failed(request,true);
+    auto hidden=Applied(request);
+    assert(!hidden.hidden && !hidden.maximized && !hidden.minimized);
+    assert(hidden.logicalWidth==window.w && hidden.logicalHeight==window.h);
     Reset();androidActivityWindow=true;request=Request();request.maximized=true;
-    Failed(request,true);
-    std::puts("strict SDL Android Activity Surface: position/size/borders/visibility stay Activity-owned; stale desktop size and saved position ignored; unsupported hide/maximize reject before mutation passed");
+    auto maximized=Applied(request);
+    assert(!maximized.hidden && !maximized.maximized && !maximized.minimized);
+    assert(maximized.logicalWidth==window.w && maximized.logicalHeight==window.h);
+    std::puts("strict SDL Android Activity Surface: stale desktop dimensions/position/hidden/maximized state ignored; Activity-owned visible surface remains authoritative passed");
 }
 """
     source = replace_once(source, "static void Failures() {", android_test + "static void Failures() {", "add Android strict window regression")
@@ -448,8 +456,10 @@ def patch_source_tree(root: Path) -> None:
         raise SystemExit("Android SDL3 aspect compatibility wrapper is incomplete.")
     if "return visible ? SDL_ShowWindow(s_sdlWindow) : SDL_HideWindow(s_sdlWindow);" not in backend:
         raise SystemExit("Android SDL3 visibility compatibility wrapper is incomplete.")
-    if "Android Activity owns window visibility and maximization" not in backend:
-        raise SystemExit("Android strict-window policy is incomplete.")
+    if "OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1" not in backend:
+        raise SystemExit("Android saved desktop visibility/maximization policy is missing.")
+    if "Android Activity owns window visibility and maximization" in backend:
+        raise SystemExit("Obsolete fatal rejection of saved Android hidden/maximized state remains.")
 
     # Only write after all three transformations and all postconditions passed.
     for path, before, after in (

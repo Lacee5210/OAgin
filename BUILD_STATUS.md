@@ -1,3 +1,13 @@
+## 2026-12-28 — Quake 4 OpenGL recovery fatal traced to Android SDL window-state guard
+
+The uploaded post-Balanced-preset session proves that GLES 3.0 context creation succeeds before strict display-settings recovery fails. The fatal SDL diagnostic is exactly: Android Activity owns window visibility and maximization. The current Android window patcher deliberately rejected a saved desktop hidden/maximized state, then the higher-level OpenQ4 recovery reported the misleading Unable to initialize OpenGL. This is a platform-policy bug in the Quake 4-specific patcher, not a Core #364 content/hash failure.
+
+The following OAgin 0.5.116 process successfully runs QUAKE4_SETTINGS_RECOVERY_ARCHIVED, preserving the 11,640-byte failed journal, verifies Core #364 and creates a fresh GLES 3.0 context. Thus the APK-owned recovery archive is working; the remaining fatal is the Android strict-window guard. The native tombstone is a separate earlier SDLThread SIGSEGV in librenderer-gles_arm64.so during idSessionLocal::Draw(); its addresses still require exact-binary symbolication before any renderer pointer fix is justified. The same current #364 startup emits a ModernGL41/ARB2-bridge mismatch warning on GLES, retained as a separate renderer compatibility lead.
+
+The Quake 4-only Android window patch is now revision v2: it ignores the saved desktop hidden/maximized bits during Android strict recovery and preserves the actual Activity-owned Surface state. Desktop and Wayland behavior remain unchanged. Added Android harness cases that require hidden/maximized saved settings to apply without hiding or maximizing the live Activity surface. The isolated build selector is set to engine=quake4; only Quake 4 ARM64 may be rebuilt. Core #364 remains the current installed/release baseline until a new isolated Q4 build and package are both successful. No other Engine Core is selected.
+
+---
+
 ## 2026-12-28 — Quake 4 Balanced graphics preset caused OpenGL display-recovery failure
 
 The user reports that increasing Quake 4's graphics quality to **Balanced** caused the game to exit back to the OAgin Library. On the next launch, the game displayed:
