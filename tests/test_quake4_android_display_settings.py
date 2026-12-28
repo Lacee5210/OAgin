@@ -136,6 +136,16 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PATCHER.patch_gui(source)
 
+    def test_localization_value_update_requires_one_exact_key(self):
+        path = Path("english_openq4.lang")
+        source = '\t"#str_43150"\t"Old label"\n'
+        updated = PATCHER.replace_localization_value(source, PATCHER.NATIVE_LABEL,
+                                                     "New label", path)
+        self.assertEqual(updated, '\t"#str_43150"\t"New label"\n')
+        with self.assertRaisesRegex(ValueError, "Expected exactly one"):
+            PATCHER.replace_localization_value(source + source, PATCHER.NATIVE_LABEL,
+                                               "New label", path)
+
     def test_all_twelve_locales_receive_both_android_display_strings_once(self):
         with tempfile.TemporaryDirectory(prefix="oagin-quake4-android-locale-") as temporary:
             directory = Path(temporary)
