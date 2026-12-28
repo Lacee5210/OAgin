@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Wrap selected SDL hosts in OAgin's centered 16:9 contain viewport.
+"""Wrap SDL's SurfaceView and touch HUD in the measured Android display area.
 
-The root Activity still occupies the complete Android window. Only SDL's
-SurfaceView and the touch HUD (both children of mLayout) are constrained to
-the same centered 16:9 area. This must be reapplied after clean SDL imports.
+The game surface keeps the Activity's full available landscape bounds. The
+native renderer can therefore derive its FOV from the real device aspect;
+this patch does not crop, letterbox or stretch the drawable.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def patch(activity: Path) -> None:
 
     if source != original:
         activity.write_text(source, encoding="utf-8")
-    print(f"PASS: SDL SurfaceView and HUD use the centered 16:9 OAgin viewport: {activity}")
+    print(f"PASS: SDL SurfaceView and HUD use the full measured OAgin viewport: {activity}")
 
 
 def main() -> int:

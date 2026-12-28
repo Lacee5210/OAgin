@@ -318,12 +318,13 @@ SDL_JAVA="$SDL_SOURCE/android-project/app/src/main/java/org/libsdl/app"
 # Constrain the actual native SurfaceView, not only its enclosing RelativeLayout.
 python3 "$ROOT/tools/patch_quake4_sdl_surface_layout.py" --activity "$SDL_JAVA/SDLActivity.java"
 
-# Use the same centered 16:9 contain viewport as the other OAgin SDL hosts.
-# This constrains the Android SurfaceView before SDL reads its drawable size,
-# so Quake 4's FOV/projection and in-window touch coordinates share one aspect.
+# Give Quake 4 the full measured Android Activity display area. openQ4 derives
+# its FOV from the drawable, so the renderer and touch HUD must share the native
+# device aspect instead of being confined to a centered 16:9 pillarbox.
 python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"
-# Gate SDL's native resize on the final Android 16:9 SurfaceHolder buffer and
-# measured SurfaceView geometry. Reapply this on every pristine upstream import.
+# Gate SDL's native resize on valid landscape dimensions and exact agreement
+# between the SurfaceHolder buffer, measured View and full native-aspect viewport.
+# The patcher also upgrades an older cached v1 contract on persistent retries.
 python3 "$ROOT/tools/patch_quake4_sdl_surface_contract.py" \
   --surface "$SDL_JAVA/SDLSurface.java"
 # Do not intercept menu fingers in a Java overlay. Route them through SDL3's
@@ -498,7 +499,7 @@ manifest = {
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
     "androidWindowPlacementPatchId": "android-activity-owned-surface-v9",
     "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
-    "androidSurfaceContractPatchId": "oagin-sdl3-validated-16-9-surface-v1",
+    "androidSurfaceContractPatchId": "oagin-sdl3-native-aspect-surface-v2",
     "androidSurfaceContractPatchSha256": hashlib.sha256(pathlib.Path(surface_contract_patcher).read_bytes()).hexdigest(),
     "oaginViewportJavaSourceSha256": viewport_digest.hexdigest(),
     "oaginViewportJavaBuildPatchSha256": hashlib.sha256(pathlib.Path(viewport_build_patcher).read_bytes()).hexdigest(),
@@ -557,7 +558,7 @@ doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
 assert doc["sourceCommit"] == sys.argv[2]
 assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v9"
 assert len(doc["androidWindowPlacementPatchSha256"]) == 64
-assert doc["androidSurfaceContractPatchId"] == "oagin-sdl3-validated-16-9-surface-v1"
+assert doc["androidSurfaceContractPatchId"] == "oagin-sdl3-native-aspect-surface-v2"
 assert len(doc["androidSurfaceContractPatchSha256"]) == 64
 assert len(doc["oaginViewportJavaSourceSha256"]) == 64
 assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64

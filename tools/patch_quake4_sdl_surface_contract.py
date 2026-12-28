@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Patch pinned SDL3 so Quake 4 only publishes an accepted 16:9 Android surface.
+"""Patch pinned SDL3 so Quake 4 publishes the full native-aspect Android surface.
 
-openQ4 derives gameplay FOV from the native drawable dimensions. SDL3 must not
-publish transient portrait/ultrawide buffer sizes to the renderer. The patch
-validates Activity orientation, the SurfaceView bounds, Oagin's centered
-viewport and the SurfaceHolder buffer before issuing the native resize.
+openQ4 derives gameplay FOV from the native drawable dimensions. The patch
+rejects portrait, invalid, stale or mismatched surface/view bounds, but does
+not impose a fixed 16:9 ratio on modern ultrawide Android displays.
 """
 from __future__ import annotations
 
@@ -13,7 +12,12 @@ from pathlib import Path
 import re
 import sys
 
-MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V1"
+MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT"
+LEGACY_MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V1"
+LEGACY_HELPER = "    private static boolean hasOaginGameAspect(int width, int height) {\n        if (width <= 0 || height <= 0) {\n            return false;\n        }\n        double aspect = (double) width / (double) height;\n        return Math.abs(aspect - (16.0 / 9.0)) <= 0.02;\n    }\n\n"
+NATIVE_HELPER = "    private static boolean hasValidOaginGameDimensions(int width, int height) {\n        return width >= 320 && height >= 240\n                && width <= 16384 && height <= 16384\n                && width >= height;\n    }\n\n"
+LEGACY_GUARD = "        if (oaginViewport == null\n                || !hasOaginGameAspect(width, height)\n                || !hasOaginGameAspect(viewWidth, viewHeight)\n                || !hasOaginGameAspect(measuredWidth, measuredHeight)\n                || !hasOaginGameAspect(renderWidth, renderHeight)\n                || viewWidth != renderWidth\n                || viewHeight != renderHeight\n                || measuredWidth != viewWidth\n                || measuredHeight != viewHeight) {\n            Quake4ProcessDiagnostics.info(\"QUAKE4_SURFACE_ASPECT_REJECTED\", surfaceGeometry);\n            Log.e(\"SDL\", \"Quake 4 rejected a non-16:9 or mismatched Android render surface: \" + surfaceGeometry);\n            mIsSurfaceReady = false;\n            return;\n        }\n\n        Quake4ProcessDiagnostics.info(\"QUAKE4_SURFACE_ASPECT_ACCEPTED\", surfaceGeometry);\n"
+NATIVE_GUARD = "        if (oaginViewport == null\n                || !hasValidOaginGameDimensions(width, height)\n                || !hasValidOaginGameDimensions(viewWidth, viewHeight)\n                || !hasValidOaginGameDimensions(measuredWidth, measuredHeight)\n                || !hasValidOaginGameDimensions(renderWidth, renderHeight)\n                || width != viewWidth\n                || height != viewHeight\n                || viewWidth != renderWidth\n                || viewHeight != renderHeight\n                || measuredWidth != viewWidth\n                || measuredHeight != viewHeight) {\n            Quake4ProcessDiagnostics.info(\"QUAKE4_SURFACE_GEOMETRY_REJECTED\", surfaceGeometry);\n            Log.e(\"SDL\", \"Quake 4 rejected an invalid or mismatched Android render surface: \" + surfaceGeometry);\n            mIsSurfaceReady = false;\n            return;\n        }\n\n        Quake4ProcessDiagnostics.info(\"QUAKE4_SURFACE_GEOMETRY_ACCEPTED\", surfaceGeometry);\n"
 IMPORTS = (
     "import android.view.ViewParent;",
     "import java.util.Locale;",
@@ -32,12 +36,10 @@ HELPERS = """    private OaginGameViewport findOaginGameViewport() {
         return null;
     }
 
-    private static boolean hasOaginGameAspect(int width, int height) {
-        if (width <= 0 || height <= 0) {
-            return false;
-        }
-        double aspect = (double) width / (double) height;
-        return Math.abs(aspect - (16.0 / 9.0)) <= 0.02;
+    private static boolean hasValidOaginGameDimensions(int width, int height) {
+        return width >= 320 && height >= 240
+                && width <= 16384 && height <= 16384
+                && width >= height;
     }
 
 """
@@ -94,24 +96,26 @@ SKIP_NEW = """        if (skip) {
            return;
         }
 
-        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.
+        // Do not publish invalid or mismatched surface geometry to openQ4.
         // Its FOV is calculated from this drawable, so all three Android bounds must agree.
         if (oaginViewport == null
-                || !hasOaginGameAspect(width, height)
-                || !hasOaginGameAspect(viewWidth, viewHeight)
-                || !hasOaginGameAspect(measuredWidth, measuredHeight)
-                || !hasOaginGameAspect(renderWidth, renderHeight)
+                || !hasValidOaginGameDimensions(width, height)
+                || !hasValidOaginGameDimensions(viewWidth, viewHeight)
+                || !hasValidOaginGameDimensions(measuredWidth, measuredHeight)
+                || !hasValidOaginGameDimensions(renderWidth, renderHeight)
+                || width != viewWidth
+                || height != viewHeight
                 || viewWidth != renderWidth
                 || viewHeight != renderHeight
                 || measuredWidth != viewWidth
                 || measuredHeight != viewHeight) {
-            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_REJECTED", surfaceGeometry);
-            Log.e("SDL", "Quake 4 rejected a non-16:9 or mismatched Android render surface: " + surfaceGeometry);
+            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY_REJECTED", surfaceGeometry);
+            Log.e("SDL", "Quake 4 rejected an invalid or mismatched Android render surface: " + surfaceGeometry);
             mIsSurfaceReady = false;
             return;
         }
 
-        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_ACCEPTED", surfaceGeometry);
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY_ACCEPTED", surfaceGeometry);
         // Publish dimensions only after orientation and all render bounds agree.
         mWidth = width;
         mHeight = height;
@@ -144,11 +148,11 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 def validate_patched(source: str) -> None:
     required = (
         "private OaginGameViewport findOaginGameViewport()",
-        "private static boolean hasOaginGameAspect(int width, int height)",
+        "private static boolean hasValidOaginGameDimensions(int width, int height)",
         "SDLActivity.mSingleton.isInMultiWindowMode()",
         "QUAKE4_SURFACE_ORIENTATION_REJECTED",
-        "QUAKE4_SURFACE_ASPECT_REJECTED",
-        "QUAKE4_SURFACE_ASPECT_ACCEPTED",
+        "QUAKE4_SURFACE_GEOMETRY_REJECTED",
+        "QUAKE4_SURFACE_GEOMETRY_ACCEPTED",
         MARKER,
     )
     missing = [item for item in required if item not in source]
@@ -157,16 +161,38 @@ def validate_patched(source: str) -> None:
     for call in ("SDLActivity.nativeSetScreenResolution(", "SDLActivity.onNativeResize();"):
         if source.count(call) != 1:
             raise ValueError(f"Expected one native resize handoff: {call}")
-    accepted = source.index("QUAKE4_SURFACE_ASPECT_ACCEPTED")
+    accepted = source.index("QUAKE4_SURFACE_GEOMETRY_ACCEPTED")
     if source.index("SDLActivity.nativeSetScreenResolution(") < accepted:
         raise ValueError("Native drawable dimensions are published before the 16:9 acceptance check.")
     if source.index("SDLActivity.onNativeResize();") < accepted:
         raise ValueError("SDL native resize notification occurs before the 16:9 acceptance check.")
-    if source.index("QUAKE4_SURFACE_ASPECT_REJECTED") > accepted:
+    if source.index("QUAKE4_SURFACE_GEOMETRY_REJECTED") > accepted:
         raise ValueError("Quake 4 surface rejection must be checked before acceptance.")
+    for dimension_check in ("width != viewWidth", "height != viewHeight",
+                            "viewWidth != renderWidth", "viewHeight != renderHeight"):
+        if dimension_check not in source:
+            raise ValueError(f"Native drawable/view geometry agreement is missing: {dimension_check}")
 
 def patch(source: str) -> str:
     if MARKER in source:
+        validate_patched(source)
+        return source
+
+    if LEGACY_MARKER in source:
+        # SDL's Android subproject persists between retries. Upgrade a previously
+        # patched v1 source rather than retaining its fixed 16:9 gate.
+        source = replace_once(source, LEGACY_HELPER, NATIVE_HELPER,
+                              "upgrade legacy 16:9 surface dimension helper")
+        source = replace_once(source, LEGACY_GUARD, NATIVE_GUARD,
+                              "upgrade legacy 16:9 surface gate")
+        source = replace_once(source, "// " + LEGACY_MARKER,
+                              "// " + MARKER, "upgrade legacy surface contract marker")
+        source = replace_once(
+            source,
+            "// Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.",
+            "// Do not publish invalid or mismatched surface geometry to openQ4.",
+            "upgrade legacy surface contract comment",
+        )
         validate_patched(source)
         return source
 
@@ -224,7 +250,7 @@ def patch(source: str) -> str:
     source = replace_once(source, SKIP_OLD, SKIP_NEW,
                           "final SDL3 surface readiness guard")
 
-    marker = "        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4."
+    marker = "        // Do not publish invalid or mismatched surface geometry to openQ4."
     source = replace_once(source, marker,
         "        // " + MARKER + "\n" + marker,
         "Quake 4 16:9 surface contract marker")

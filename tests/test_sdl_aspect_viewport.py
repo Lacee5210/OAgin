@@ -14,7 +14,7 @@ class SdlAspectViewportTests(unittest.TestCase):
     def read(self, relative: str) -> str:
         return (ROOT / relative).read_text(encoding="utf-8")
 
-    def test_viewport_geometry_keeps_16_by_9_without_cropping_or_stretching(self):
+    def test_viewport_geometry_preserves_the_full_measured_display_aspect(self):
         javac = shutil.which("javac")
         java = shutil.which("java")
         if not javac or not java:
@@ -22,7 +22,7 @@ class SdlAspectViewportTests(unittest.TestCase):
         source = ROOT / "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginViewportGeometry.java"
         harness = """package com.oagin.touchcontrols;\n\npublic final class ViewportGeometryHarness {
             private static void expect(int width, int height, int expectedWidth, int expectedHeight) {
-                OaginViewportGeometry.Size size = OaginViewportGeometry.fit(width, height);
+                OaginViewportGeometry.Size size = OaginViewportGeometry.fitToDisplay(width, height);
                 if (size.width != expectedWidth || size.height != expectedHeight) {
                     throw new AssertionError(width + "x" + height + " -> " +
                         size.width + "x" + size.height + ", expected " +
@@ -34,12 +34,18 @@ class SdlAspectViewportTests(unittest.TestCase):
             }
 
             public static void main(String[] args) {
-                expect(1536, 695, 1236, 695);
+                expect(1536, 695, 1536, 695);
+                expect(2388, 1080, 2388, 1080);
                 expect(1920, 1080, 1920, 1080);
-                expect(1440, 900, 1440, 810);
-                expect(800, 600, 800, 450);
-                expect(695, 1536, 695, 391);
+                expect(1440, 900, 1440, 900);
+                expect(800, 600, 800, 600);
+                expect(695, 1536, 695, 1536);
                 expect(0, 695, 0, 0);
+
+                OaginViewportGeometry.Size legacy = OaginViewportGeometry.fit(1536, 695);
+                if (legacy.width != 1236 || legacy.height != 695) {
+                    throw new AssertionError("Explicit legacy contain helper changed.");
+                }
 
                 boolean rejected = false;
                 try {
@@ -48,7 +54,7 @@ class SdlAspectViewportTests(unittest.TestCase):
                     rejected = true;
                 }
                 if (!rejected) throw new AssertionError("Invalid aspect ratio was accepted.");
-                System.out.println("PASS: 6 contain geometries and invalid-ratio rejection.");
+                System.out.println("PASS: 7 full-display geometries, legacy contain helper and invalid-ratio rejection.");
             }
         }"""
         with tempfile.TemporaryDirectory(prefix="oagin-viewport-") as temporary:
@@ -65,18 +71,20 @@ class SdlAspectViewportTests(unittest.TestCase):
                 text=True, capture_output=True,
             )
             self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
-            self.assertIn("6 contain geometries", executed.stdout)
+            self.assertIn("7 full-display geometries", executed.stdout)
 
-    def test_android_viewport_centers_content_and_paints_letterbox_black(self):
+    def test_android_viewport_fills_the_measured_window_without_letterboxing(self):
         source = self.read(
             "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginGameViewport.java"
         )
         self.assertIn("setBackgroundColor(Color.BLACK)", source)
-        self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", source)
+        self.assertIn("OaginViewportGeometry.fitToDisplay(availableWidth, availableHeight)", source)
         self.assertIn("content.measure(childWidthSpec, childHeightSpec)", source)
-        self.assertIn("(availableWidth - viewportWidth) / 2", source)
-        self.assertIn("(availableHeight - viewportHeight) / 2", source)
+        self.assertIn("int childLeft = getPaddingLeft();", source)
+        self.assertIn("int childTop = getPaddingTop();", source)
         self.assertIn("content.layout(childLeft, childTop", source)
+        self.assertNotIn("(availableWidth - viewportWidth) / 2", source)
+        self.assertNotIn("(availableHeight - viewportHeight) / 2", source)
 
     def test_sdl_aspect_viewport_patcher_is_idempotent_and_fails_closed(self):
         script = ROOT / "tools/patch_sdl_aspect_viewport.py"

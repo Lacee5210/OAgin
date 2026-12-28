@@ -134,12 +134,10 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         return null;
     }
 
-    private static boolean hasOaginGameAspect(int width, int height) {
-        if (width <= 0 || height <= 0) {
-            return false;
-        }
-        double aspect = (double) width / (double) height;
-        return Math.abs(aspect - (16.0 / 9.0)) <= 0.02;
+    private static boolean hasValidOaginGameDimensions(int width, int height) {
+        return width >= 320 && height >= 240
+                && width <= 16384 && height <= 16384
+                && width >= height;
     }
 
     // Called when the surface is resized
@@ -234,25 +232,27 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
            return;
         }
 
-        // OAGIN_QUAKE4_SURFACE_CONTRACT_V1
-        // Do not publish a transient fullscreen, portrait or stretched buffer to openQ4.
+        // OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT
+        // Do not publish invalid or mismatched surface geometry to openQ4.
         // Its FOV is calculated from this drawable, so all three Android bounds must agree.
         if (oaginViewport == null
-                || !hasOaginGameAspect(width, height)
-                || !hasOaginGameAspect(viewWidth, viewHeight)
-                || !hasOaginGameAspect(measuredWidth, measuredHeight)
-                || !hasOaginGameAspect(renderWidth, renderHeight)
+                || !hasValidOaginGameDimensions(width, height)
+                || !hasValidOaginGameDimensions(viewWidth, viewHeight)
+                || !hasValidOaginGameDimensions(measuredWidth, measuredHeight)
+                || !hasValidOaginGameDimensions(renderWidth, renderHeight)
+                || width != viewWidth
+                || height != viewHeight
                 || viewWidth != renderWidth
                 || viewHeight != renderHeight
                 || measuredWidth != viewWidth
                 || measuredHeight != viewHeight) {
-            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_REJECTED", surfaceGeometry);
-            Log.e("SDL", "Quake 4 rejected a non-16:9 or mismatched Android render surface: " + surfaceGeometry);
+            Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY_REJECTED", surfaceGeometry);
+            Log.e("SDL", "Quake 4 rejected an invalid or mismatched Android render surface: " + surfaceGeometry);
             mIsSurfaceReady = false;
             return;
         }
 
-        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_ASPECT_ACCEPTED", surfaceGeometry);
+        Quake4ProcessDiagnostics.info("QUAKE4_SURFACE_GEOMETRY_ACCEPTED", surfaceGeometry);
         // Publish dimensions only after orientation and all render bounds agree.
         mWidth = width;
         mHeight = height;

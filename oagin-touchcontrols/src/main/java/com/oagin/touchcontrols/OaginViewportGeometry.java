@@ -1,24 +1,33 @@
 package com.oagin.touchcontrols;
 
 /**
- * Pure aspect-ratio geometry used by Oagin's game viewport.
+ * Geometry helpers for the Android game viewport.
  *
- * The viewport uses "contain" semantics: it never crops content and never
- * stretches the game's render surface. Unused space is centered around it.
+ * fitToDisplay preserves the complete measured Activity window so engines
+ * which calculate FOV from their drawable receive the device's real aspect.
+ * fit remains available for callers that explicitly need a contained ratio.
  */
 public final class OaginViewportGeometry {
     public static final float DEFAULT_GAME_ASPECT_RATIO = 16.0f / 9.0f;
 
     private OaginViewportGeometry() { }
 
+    /** Use the complete measured Activity window without cropping or stretching. */
+    public static Size fitToDisplay(int availableWidth, int availableHeight) {
+        validateDimensions(availableWidth, availableHeight);
+        if (availableWidth == 0 || availableHeight == 0) {
+            return new Size(0, 0);
+        }
+        return new Size(availableWidth, availableHeight);
+    }
+
+    /** Legacy helper for layouts that explicitly request a contained aspect ratio. */
     public static Size fit(int availableWidth, int availableHeight) {
         return fit(availableWidth, availableHeight, DEFAULT_GAME_ASPECT_RATIO);
     }
 
     public static Size fit(int availableWidth, int availableHeight, float aspectRatio) {
-        if (availableWidth < 0 || availableHeight < 0) {
-            throw new IllegalArgumentException("Available viewport dimensions cannot be negative.");
-        }
+        validateDimensions(availableWidth, availableHeight);
         if (!(aspectRatio > 0.0f) || Float.isInfinite(aspectRatio) || Float.isNaN(aspectRatio)) {
             throw new IllegalArgumentException("Game aspect ratio must be a finite positive value.");
         }
@@ -37,6 +46,12 @@ public final class OaginViewportGeometry {
             height = Math.min(availableHeight, Math.round(availableWidth / aspectRatio));
         }
         return new Size(width, height);
+    }
+
+    private static void validateDimensions(int width, int height) {
+        if (width < 0 || height < 0) {
+            throw new IllegalArgumentException("Available viewport dimensions cannot be negative.");
+        }
     }
 
     public static final class Size {
