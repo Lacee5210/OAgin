@@ -851,6 +851,19 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
             self.assertIn("ALSOFT_REQUIRE_OPENSL ON CACHE BOOL", patched)
             self.assertEqual(1, patched.count("OAGIN_ANDROID_OPENSL_REQUIRED_V1"))
 
+    def test_ghidra_postscript_errors_fail_closed_and_pass_decompiler_into_xref_report(self):
+        workflow = self.read(".github/workflows/quake4-renderer-crash-symbolication.yml")
+        script = self.read("tools/ghidra/Quake4CrashAddressAnalysis.java")
+        self.assertIn("private void printReferences(Function function, DecompInterface decompiler)", script)
+        self.assertIn("printReferences(function, decompiler);", script)
+        self.assertIn("printCallerExpression(caller, function, decompiler);", script)
+        self.assertIn("grep -Fq 'ERROR Quake4CrashAddressAnalysis.java:'", workflow)
+        self.assertIn("grep -Fq 'ERROR REPORT SCRIPT ERROR: Quake4CrashAddressAnalysis.java'", workflow)
+        self.assertIn("grep -Fq 'The class could not be found'", workflow)
+        self.assertNotIn("grep -Eq 'ERROR Quake4CrashAddressAnalysis", workflow)
+        self.assertIn("Q4 crash address symbolication complete.", workflow)
+        self.assertIn("--- Decompiled caller expression for FUN_003034b8 ---", workflow)
+
     def test_quake4_android_display_settings_hide_pc_modes_and_preserve_gles_render_scale(self):
         patcher = self.read("tools/patch_quake4_android_display_settings.py")
         builder = self.read("scripts/build_quake4_android_arm64.sh")
