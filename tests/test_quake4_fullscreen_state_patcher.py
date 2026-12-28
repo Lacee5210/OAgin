@@ -41,6 +41,24 @@ class Quake4FullscreenStatePatcherTests(unittest.TestCase):
         self.assertNotIn("SDL3_SetFullscreenState(parms.fullScreen);", patched)
         self.assertEqual(PATCHER.patch_fullscreen_state_assignments(patched), patched)
 
+
+    def test_patches_clean_upstream_multidisplay_assertion_to_compatibility_wrappers(self):
+        upstream = (
+            'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
+            '"SDL_ShowWindow(s_sdlWindow)", '
+            '"fullscreen startup shows window only after mode transition")'
+        )
+
+        patched = PATCHER.patch_multidisplay_visibility_assertion(upstream)
+
+        self.assertIn('"SDL3_SetWindowFullscreenCompat(true)"', patched)
+        self.assertIn('"SDL3_SetWindowVisibilityCompat(true)"', patched)
+        self.assertNotIn('"SDL_SetWindowFullscreen(s_sdlWindow, true)"', patched)
+        self.assertEqual(PATCHER.patch_multidisplay_visibility_assertion(patched), patched)
+
+        with self.assertRaises(SystemExit):
+            PATCHER.patch_multidisplay_visibility_assertion(upstream + "\n" + patched)
+
     def test_refuses_partial_or_duplicate_upstream_call_site_shapes(self):
         legacy_only = "\n".join([
             "\twin32.cdsFullscreen = parms.fullScreen;",

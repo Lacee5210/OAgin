@@ -590,31 +590,32 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     return source
 
 
-def transform_multidisplay_test(source: str) -> str:
-    # The Android patch intentionally routes startup visibility through the
-    # Activity-aware compatibility helper. Keep the upstream ordering check,
-    # but make it assert the platform-neutral call that remains in the patched
-    # screen-parameter path rather than the unsupported direct SDL_ShowWindow.
-    legacy_visibility_assertion = (
-        'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", '
+def patch_multidisplay_visibility_assertion(source: str) -> str:
+    """Align the pinned SDL multi-display contract test with patched wrappers."""
+    legacy = (
+        'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '
         '"SDL_ShowWindow(s_sdlWindow)", '
         '"fullscreen startup shows window only after mode transition")'
     )
-    compatible_visibility_assertion = (
+    compatible = (
         'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", '
         '"SDL3_SetWindowVisibilityCompat(true)", '
         '"fullscreen startup routes visibility through platform compatibility after mode transition")'
     )
-    if compatible_visibility_assertion in source:
-        if legacy_visibility_assertion in source:
+    if compatible in source:
+        if legacy in source:
             raise SystemExit("Patched SDL3 test contains both legacy and Activity-aware visibility assertions.")
-    else:
-        source = replace_once(
-            source,
-            legacy_visibility_assertion,
-            compatible_visibility_assertion,
-            "align fullscreen visibility ordering assertion with Android compatibility helper",
-        )
+        return source
+    return replace_once(
+        source,
+        legacy,
+        compatible,
+        "align fullscreen visibility ordering assertion with Android compatibility helper",
+    )
+
+
+def transform_multidisplay_test(source: str) -> str:
+    source = patch_multidisplay_visibility_assertion(source)
 
     # Upstream wraps this assertion across lines, but whitespace/indentation
     # has changed between revisions. Match the semantic call with a bounded
