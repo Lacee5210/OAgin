@@ -159,3 +159,8 @@ The v5 source change fixed saved hidden/maximized window-state requests, but an 
 The v6 candidate now no-ops SDL fullscreen and fullscreen-mode transitions only on Android, reports the Activity Surface as fullscreen-desktop, ignores saved PC desktop geometry/mode requests, and retains the actual 16:9 Surface dimensions as the renderer dimensions. Desktop/Wayland behavior remains delegated to SDL. The independent 3D resolution-scale control is not forcibly changed, and Balanced/MSAA settings are not silently downgraded.
 
 The strict SDL C++ harness now includes Android cases for windowed/fullscreen/exclusive/fullscreen-desktop, borderless, hidden, maximize and multi-display requests. The acceptance condition is that Android performs no unsupported desktop mode mutations and that the actual Surface geometry remains unchanged. Device acceptance is pending; this source-level fix does not prove that the graphics menu is fully operational on the phone.
+
+
+## Android fullscreen lifecycle refinement v7 — regression fix
+
+The strict Android window query intentionally reports fullscreen because the Activity is immersive. The previous candidate then attempted a redundant SDL fullscreen exit before applying settings. v7 skips that desktop-only pre-transition on Android and adds a harness assertion that the existing Activity fullscreen state is not mutated. The test continues to require exactly one final synchronization and unchanged Surface geometry.

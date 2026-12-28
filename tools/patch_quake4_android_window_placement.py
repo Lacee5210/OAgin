@@ -14,7 +14,7 @@ from pathlib import Path
 BACKEND_RELATIVE = Path("src/sys/sdl3/sdl3_backend.cpp")
 STRICT_TEST_RELATIVE = Path("tools/tests/sdl3_strict_window.py")
 MULTIDISPLAY_TEST_RELATIVE = Path("tools/tests/sdl3_multidisplay_windowing.py")
-PATCH_ID = "android-activity-owned-surface-v6"
+PATCH_ID = "android-activity-owned-surface-v7"
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -42,6 +42,7 @@ def transform_backend(source: str) -> str:
             "state.fullscreen = SDL3_IsAndroidActivityWindow()",
             "androidActivityWindow || (parms.fullScreen && !spannedDesktop)",
             "androidActivityWindow || request->fullscreenDesktop",
+            "!androidActivityWindow && before.fullscreen",
             "OAGIN_ANDROID_IGNORE_SAVED_DESKTOP_VISIBILITY_V1",
             "request->restorePlacement && !androidActivityWindow && !SDL3_UseAbsoluteWindowPlacement()",
             "!androidActivityWindow && request->maximized && !SDL_MaximizeWindow(s_sdlWindow)",
@@ -286,6 +287,18 @@ static bool SDL3_SetWindowVisibilityCompat(bool visible) {
         )
     source = source.replace("SDL_SetWindowFullscreen(s_sdlWindow,", "SDL3_SetWindowFullscreenCompat(")
     source = source.replace("SDL_SetWindowFullscreenMode(s_sdlWindow,", "SDL3_SetWindowFullscreenModeCompat(")
+    source = replace_once(
+        source,
+        """\tif (before.fullscreen) {
+\t\tif (!SDL3_SetWindowFullscreenCompat(false) || !SDL_SyncWindow(s_sdlWindow))
+\t\t\treturn SDL3_StrictWindowFailure("Cannot leave the previous fullscreen mode",error,errorSize,true);
+\t}""",
+        """\tif (!androidActivityWindow && before.fullscreen) {
+\t\tif (!SDL3_SetWindowFullscreenCompat(false) || !SDL_SyncWindow(s_sdlWindow))
+\t\t\treturn SDL3_StrictWindowFailure("Cannot leave the previous fullscreen mode",error,errorSize,true);
+\t}""",
+        "do not exit Activity-owned Android fullscreen before settings apply",
+    )
 
     source = replace_once(
         source,
@@ -402,6 +415,7 @@ def transform_strict_test(source: str) -> str:
             "SDL3_SetWindowVisibilityCompat(bool visible)",
             "SDL3_SetWindowFullscreenCompat(bool fullscreen)",
             "SDL3_SetWindowFullscreenModeCompat(const SDL_DisplayMode *mode)",
+            "!androidActivityWindow && before.fullscreen",
             "auto baseline=Applied(Request());",
             "assert(hidden.hidden==baseline.hidden);",
             "assert(maximized.maximized==baseline.maximized);",

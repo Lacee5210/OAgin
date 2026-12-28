@@ -1399,3 +1399,8 @@ Patch v6 extends the same Android policy to both legacy and strict SDL fullscree
 The pinned SDL3 strict-window C++ harness now exercises stale desktop dimensions, both fullscreen-mode flags, hidden/maximized, borderless and multi-display requests on an Android Activity Surface. It asserts the real surface dimensions and Android fullscreen state remain stable and that no SDL display-mode/size/visibility/placement mutator is called. Existing desktop and Wayland cases remain in the same harness.
 
 This remains a Quake 4-only native source patch. The builder attests the new android-activity-owned-surface-v6 patch ID/hash in the immutable Core manifest. Physical-device verification is still required: confirm the new Core/APK pair reports the 16:9 1920x1080 SDL drawable on the 2388x1080 device Surface and can apply in-game screen settings without exiting or entering failed OpenGL recovery. Balanced-preset MSAA/reinitialization and the independent GLES renderer SIGSEGV remain separate unresolved test items; no causal claim or speculative renderer fix is made here.
+
+
+## Quake 4 Android fullscreen transition lifecycle v7 — 2026-12-28
+
+The v6 Android display-mode policy is extended to avoid an unnecessary “leave fullscreen” transition during settings recovery. The strict SDL state query reports the real Activity-owned immersive fullscreen state; therefore the apply path must not interpret that synthetic state as an SDL fullscreen mode that needs to be exited. On Android the engine now skips the pre-transition leave-fullscreen call and its synchronization. The single final SDL synchronization and actual Activity Surface dimensions remain authoritative. Desktop and Wayland retain the original leave/apply behavior.

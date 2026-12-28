@@ -496,7 +496,7 @@ manifest = {
     "openalVersion": "1.25.2", "openalSourceArchiveSha256": "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894",
     "ndkVersion": ndk, "nativeBuildAbi": "arm64-v8a", "androidApi": 24, "renderer": "GLES3",
     "nativeBuildMethod": "openq4-meson-ndk-r30", "privateCxxSoname": "libOQ4Cxx.so", "privateCxxIsolatedProcess": ":quake4",
-    "androidWindowPlacementPatchId": "android-activity-owned-surface-v6",
+    "androidWindowPlacementPatchId": "android-activity-owned-surface-v7",
     "androidWindowPlacementPatchSha256": hashlib.sha256(pathlib.Path(patcher_path).read_bytes()).hexdigest(),
     "androidSurfaceContractPatchId": "oagin-sdl3-validated-16-9-surface-v1",
     "androidSurfaceContractPatchSha256": hashlib.sha256(pathlib.Path(surface_contract_patcher).read_bytes()).hexdigest(),
@@ -555,7 +555,7 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
 assert doc["sourceCommit"] == sys.argv[2]
-assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v6"
+assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v7"
 assert len(doc["androidWindowPlacementPatchSha256"]) == 64
 assert doc["androidSurfaceContractPatchId"] == "oagin-sdl3-validated-16-9-surface-v1"
 assert len(doc["androidSurfaceContractPatchSha256"]) == 64
