@@ -526,7 +526,7 @@ manifest = {
     "androidEmptyRpathPatchSha256": hashlib.sha256(pathlib.Path(empty_rpath_patcher).read_bytes()).hexdigest(),
     "androidTouchMenuRoutePatchId": "android-touch-menu-event-consumer-v9",
     "androidTouchMenuRoutePatchSha256": hashlib.sha256(pathlib.Path(touch_menu_patcher).read_bytes()).hexdigest(),
-    "androidDisplaySettingsPatchId": "android-activity-managed-display-settings-v1",
+    "androidDisplaySettingsPatchId": "android-activity-managed-display-settings-v2",
     "androidDisplaySettingsPatchSha256": hashlib.sha256(pathlib.Path(display_settings_patcher).read_bytes()).hexdigest(),
     "openalAndroidBackendPatchId": "android-opensl-required-v1",
     "openalAndroidBackendPatchSha256": hashlib.sha256(pathlib.Path(openal_backend_patcher).read_bytes()).hexdigest(),
@@ -612,7 +612,7 @@ assert len(doc["oaginViewportJavaBuildPatchSha256"]) == 64
 assert len(doc["androidEmptyRpathPatchSha256"]) == 64
 assert doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v9"
 assert len(doc["androidTouchMenuRoutePatchSha256"]) == 64
-assert doc["androidDisplaySettingsPatchId"] == "android-activity-managed-display-settings-v1"
+assert doc["androidDisplaySettingsPatchId"] == "android-activity-managed-display-settings-v2"
 assert len(doc["androidDisplaySettingsPatchSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionHeaderSha256"]) == 64
 assert len(doc["patchedOpenQ4SessionLocalHeaderSha256"]) == 64

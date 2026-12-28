@@ -68,7 +68,10 @@ def gui_fixture() -> str:
         blocks.append(f"windowDef {name}\n{{\n\tvisible 1\n}}")
     blocks.append(
         'choiceDef set_sys_supersample_val\n'
-        '{\n\tvisible 1\n\tcvar\t"r_screenFraction"\n}'
+        '{\n\tvisible 1\n'
+        '\tchoices\t"' + PATCHER.UPSTREAM_SCALE_CHOICES + '"\n'
+        '\tvalues\t"' + PATCHER.UPSTREAM_SCALE_VALUES + '"\n'
+        '\tcvar\t"r_screenFraction"\n}'
     )
     return "\n".join(blocks) + "\n"
 
@@ -86,6 +89,8 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
         self.assertIn('gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );', patched)
         self.assertIn("if ( Session_AndroidDisplayManaged() ) {", patched)
         self.assertIn('SetCVarInteger( "r_mode", -1 );', patched)
+        self.assertIn('cvarSystem->GetCVarInteger( "r_screenFraction" ) > 100', patched)
+        self.assertIn('cvarSystem->SetCVarInteger( "r_screenFraction", 100 );', patched)
         self.assertEqual(PATCHER.patch_session(patched), patched)
 
     def test_gui_patch_hides_only_pc_display_controls_and_keeps_render_scale(self):
@@ -95,7 +100,17 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
         self.assertIn('visible ( "gui::androidDisplayManaged" == 0 )', patched)
         self.assertIn('visible ( "gui::androidDisplayManaged" == 1 )', patched)
         self.assertIn('cvar\t"r_screenFraction"', patched)
+        self.assertIn(f'choices\t"{PATCHER.ANDROID_SCALE_CHOICES}"', patched)
+        self.assertIn(f'values\t"{PATCHER.ANDROID_SCALE_VALUES}"', patched)
+        self.assertNotIn("125%;150%;200%", patched)
         self.assertEqual(PATCHER.patch_gui(patched), patched)
+
+    def test_android_scale_patcher_fails_closed_for_unknown_upstream_choices(self):
+        source = gui_fixture().replace(
+            PATCHER.UPSTREAM_SCALE_CHOICES, "10%;25%;50%;100%;175%"
+        )
+        with self.assertRaises(ValueError):
+            PATCHER.patch_gui(source)
 
     def test_gui_patch_fails_closed_when_a_pc_display_control_is_missing(self):
         source = gui_fixture().replace("windowDef set_sys_b31\n{\n\tvisible 1\n}\n", "")
@@ -115,6 +130,15 @@ class Quake4AndroidDisplaySettingsTests(unittest.TestCase):
                 self.assertEqual(text.count(PATCHER.NATIVE_HINT), 1)
                 self.assertIn(label, text)
                 self.assertIn(hint, text)
+            english = directory / "english_openq4.lang"
+            stale = english.read_text(encoding="utf-8").replace(
+                PATCHER.TRANSLATIONS["english_openq4.lang"][1],
+                "Use Resolution Scale to adjust 3D quality.",
+            )
+            english.write_text(stale, encoding="utf-8")
+            PATCHER.patch_strings(directory)
+            self.assertIn(PATCHER.TRANSLATIONS["english_openq4.lang"][1],
+                          english.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-PATCH_ID = "android-activity-managed-display-settings-v1"
+PATCH_ID = "android-activity-managed-display-settings-v2"
 SESSION_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
 GUI_MARKER = "// OAGIN_ANDROID_DISPLAY_SETTINGS_V1"
 NATIVE_LABEL = "#str_43150"
@@ -20,30 +20,36 @@ NATIVE_HINT = "#str_43151"
 
 TRANSLATIONS = {
     "brazilian_openq4.lang": ("O Android gerencia a resolução da tela.",
-                               "Use a escala de resolução para ajustar a qualidade 3D."),
+                               "Escala 3D: 10–100%; desligue o MSAA. Acima de 100% indisponível."),
     "czech_openq4.lang": ("Rozlišení obrazovky spravuje Android.",
-                          "Kvalitu 3D upravte pomocí měřítka rozlišení."),
+                          "Měřítko 3D: 10–100 %; vypněte MSAA. Nad 100 % není dostupné."),
     "english_openq4.lang": ("Android manages the display resolution.",
-                            "Use Resolution Scale to adjust 3D quality."),
+                            "Scene scale 10–100%; MSAA Off required. Above 100% is unavailable."),
     "french_openq4.lang": ("Android gère la résolution de l’écran.",
-                           "Réglez la qualité 3D avec l’échelle de résolution."),
+                           "Échelle 3D 10–100 %; désactivez MSAA. Au-delà de 100 % indisponible."),
     "german_openq4.lang": ("Android verwaltet die Bildschirmauflösung.",
-                           "Die 3D-Qualität über die Renderauflösung anpassen."),
+                           "3D-Skalierung 10–100 %; MSAA ausschalten. Über 100 % nicht verfügbar."),
     "hungarian_openq4.lang": ("A kijelző felbontását az Android kezeli.",
-                              "A 3D minőségét a Renderfelbontással módosíthatja."),
+                              "3D skála: 10–100%; a skálázáshoz MSAA ki. 100% felett nincs támogatás."),
     "italian_openq4.lang": ("Android gestisce la risoluzione dello schermo.",
-                            "Regola la qualità 3D con la scala di risoluzione."),
+                            "Scala 3D 10–100%; disattiva MSAA. Oltre 100% non disponibile."),
     "polish_openq4.lang": ("Android zarządza rozdzielczością ekranu.",
-                           "Jakość 3D zmienisz przez skalę rozdzielczości."),
+                           "Skala 3D 10–100%; wyłącz MSAA. Powyżej 100% niedostępne."),
     "russian_openq4.lang": ("Разрешением экрана управляет Android.",
-                            "Качество 3D настраивается масштабом рендеринга."),
+                            "Масштаб 3D: 10–100%; отключите MSAA. Выше 100% недоступно."),
     "spanish_openq4.lang": ("Android gestiona la resolución de pantalla.",
-                            "Ajusta la calidad 3D con la escala de resolución."),
+                            "Escala 3D 10–100%; desactiva MSAA. Más del 100% no disponible."),
     "turkish_openq4.lang": ("Ekran çözünürlüğünü Android yönetir.",
-                            "3D kalitesini Çözünürlük Ölçeği ile ayarlayın."),
+                            "3D ölçeği %10–100; MSAA'yı kapatın. %100 üstü desteklenmez."),
     "ukrainian_openq4.lang": ("Роздільністю екрана керує Android.",
-                              "Якість 3D налаштовуйте масштабом роздільності."),
+                              "Масштаб 3D: 10–100%; вимкніть MSAA. Понад 100% недоступно."),
 }
+
+ANDROID_SCALE_CHOICES = "10%;25%;50%;75%;85%;100%"
+ANDROID_SCALE_VALUES = "10;25;50;75;85;100"
+UPSTREAM_SCALE_CHOICES = "10%;25%;50%;75%;85%;100%;125%;150%;200%"
+UPSTREAM_SCALE_VALUES = "10;25;50;75;85;100;125;150;200"
+
 
 # Each value/background belonging to a PC display-mode control is hidden as
 # one named widget. The 3D Resolution Scale, MSAA, Post AA, VSync and UI-aspect
@@ -137,6 +143,10 @@ VIDEO_GUI_INSERTION = """\tif ( gui == NULL ) {
 \t}
 
 \tgui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );
+\tif ( Session_AndroidDisplayManaged()
+\t\t\t&& cvarSystem->GetCVarInteger( "r_screenFraction" ) > 100 ) {
+\t\tcvarSystem->SetCVarInteger( "r_screenFraction", 100 );
+\t}
 
 \tidStr choiceNames;"""
 VIDEO_GUI_SIGNATURE = "static void SetMainMenuVideoGuiVars( idUserInterface *gui ) {"
@@ -304,6 +314,8 @@ def validate_session(source: str) -> None:
         SESSION_MARKER,
         "static bool Session_AndroidDisplayManaged()",
         'gui->SetStateBool( "androidDisplayManaged", Session_AndroidDisplayManaged() );',
+        'cvarSystem->GetCVarInteger( "r_screenFraction" ) > 100',
+        'cvarSystem->SetCVarInteger( "r_screenFraction", 100 );',
         "if ( Session_AndroidDisplayManaged() ) {",
         "RefreshMainMenuDisplayChoices( gui );",
         "OAGIN_ANDROID_DISPLAY_SETTINGS_RETAINED_SYSTEM_V1",
@@ -378,6 +390,36 @@ def insert_android_notice(source: str) -> str:
     return source[:end] + "\n" + ANDROID_NOTICE + source[end:]
 
 
+def read_gui_string_property(block: str, name: str) -> str:
+    pattern = re.compile(rf'(?m)^[ \t]*{re.escape(name)}[ \t]+"([^"]*)"')
+    matches = list(pattern.finditer(block))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one {name} property in Android Resolution Scale; found {len(matches)}.")
+    return matches[0].group(1)
+
+
+def replace_gui_string_property(block: str, name: str, expected: str, replacement: str) -> str:
+    pattern = re.compile(rf'(?m)^([ \t]*{re.escape(name)}[ \t]+)"([^"]*)"')
+    matches = list(pattern.finditer(block))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one {name} property in Android Resolution Scale; found {len(matches)}.")
+    match = matches[0]
+    current = match.group(2)
+    if current == replacement:
+        return block
+    if current != expected:
+        raise ValueError(f"Unexpected Android Resolution Scale {name} choices: {current!r}")
+    return block[:match.start(2)] + replacement + block[match.end(2):]
+
+
+def limit_android_resolution_scale_choices(source: str) -> str:
+    start, end = find_window_block(source, "set_sys_supersample_val")
+    block = source[start:end]
+    block = replace_gui_string_property(block, "choices", UPSTREAM_SCALE_CHOICES, ANDROID_SCALE_CHOICES)
+    block = replace_gui_string_property(block, "values", UPSTREAM_SCALE_VALUES, ANDROID_SCALE_VALUES)
+    return source[:start] + block + source[end:]
+
+
 def patch_gui(source: str) -> str:
     if GUI_MARKER not in source:
         for name in HIDDEN_CONTROLS:
@@ -389,6 +431,10 @@ def patch_gui(source: str) -> str:
             GUI_MARKER + "\n\t\t\t\twindowDef set_sys_android_display_notice",
             "Android display notice marker",
         )
+    # The pinned GLES D3 backend resolves sub-native scene scaling but does not
+    # implement draw_common.cpp's offscreen supersampling target. Keep the
+    # Android picker honest: expose only the values the GLES path can apply.
+    source = limit_android_resolution_scale_choices(source)
     validate_gui(source)
     return source
 
@@ -405,27 +451,48 @@ def validate_gui(source: str) -> None:
         if 'visible ( "gui::androidDisplayManaged" == 1 )' not in source[start:end]:
             raise ValueError(f"Android display explanation is not visible on Android: {name}")
     start, end = find_window_block(source, "set_sys_supersample_val")
-    if 'cvar\t"r_screenFraction"' not in source[start:end]:
+    block = source[start:end]
+    if not re.search(r'(?m)^[ \t]*cvar[ \t]+"r_screenFraction"', block):
         raise ValueError("Working Android Resolution Scale control was removed.")
+    if read_gui_string_property(block, "choices") != ANDROID_SCALE_CHOICES:
+        raise ValueError("Android Resolution Scale exposes unsupported supersampling choices.")
+    if read_gui_string_property(block, "values") != ANDROID_SCALE_VALUES:
+        raise ValueError("Android Resolution Scale values do not match supported GLES choices.")
+
+
+
+def replace_localization_value(source: str, key: str, value: str, path: Path) -> str:
+    pattern = re.compile(rf'(?m)^([ \t]*"{re.escape(key)}"[ \t]+")([^"]*)(".*)$')
+    matches = list(pattern.finditer(source))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one {key} value in {path.name}; found {len(matches)}.")
+    match = matches[0]
+    return source[:match.start(2)] + value + source[match.end(2):]
 
 
 def translated_text(path: Path) -> str:
     if path.name not in TRANSLATIONS:
         raise ValueError(f"Unexpected OpenQ4 language file: {path.name}")
     source = path.read_text(encoding="utf-8")
-    if source.count(NATIVE_LABEL) == 1 and source.count(NATIVE_HINT) == 1:
+    label, hint = TRANSLATIONS[path.name]
+    label_count = source.count(NATIVE_LABEL)
+    hint_count = source.count(NATIVE_HINT)
+    if label_count == 1 and hint_count == 1:
+        source = replace_localization_value(source, NATIVE_LABEL, label, path)
+        source = replace_localization_value(source, NATIVE_HINT, hint, path)
         return source
-    if source.count(NATIVE_LABEL) or source.count(NATIVE_HINT):
+    if label_count or hint_count:
         raise ValueError(f"Partial Android display translation in {path.name}.")
     anchor = '\t"#str_229973"'
     if source.count(anchor) != 1:
         raise ValueError(f"Expected one localization insertion point in {path.name}.")
-    label, hint = TRANSLATIONS[path.name]
     insertion = (
         f'\t"{NATIVE_LABEL}"\t"{label}"\n'
         f'\t"{NATIVE_HINT}"\t"{hint}"\n'
     )
     return source.replace(anchor, insertion + anchor, 1)
+
+
 
 
 def patch_strings(directory: Path) -> None:
@@ -470,7 +537,7 @@ def main() -> int:
     for path, content in translated.items():
         if path.read_text(encoding="utf-8") != content:
             path.write_text(content, encoding="utf-8")
-    print("PASS: android-activity-managed-display-settings-v1; PC display modes are hidden on Android and Resolution Scale remains available.")
+    print("PASS: android-activity-managed-display-settings-v2; Android exposes GLES-supported 10–100% scene scale only.")
     return 0
 
 
