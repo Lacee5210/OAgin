@@ -42,6 +42,27 @@ class Quake4FullscreenStatePatcherTests(unittest.TestCase):
         self.assertEqual(PATCHER.patch_fullscreen_state_assignments(patched), patched)
 
 
+
+    def test_patches_all_clean_upstream_multidisplay_fullscreen_assertions(self):
+        upstream = "\n".join([
+            'require(screen_parms, "SDL_SetWindowFullscreenMode(s_sdlWindow, NULL)", "desktop fullscreen mode")',
+            'require(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", "fullscreen transition")',
+            'require(leave_fullscreen, "SDL_SetWindowFullscreen(s_sdlWindow, false)", "fullscreen exit")',
+        ])
+
+        patched = PATCHER.patch_multidisplay_fullscreen_assertions(upstream)
+
+        self.assertIn('"SDL3_SetWindowFullscreenModeCompat(NULL)"', patched)
+        self.assertIn('"SDL3_SetWindowFullscreenCompat(true)"', patched)
+        self.assertIn('"SDL3_SetWindowFullscreenCompat(false)"', patched)
+        self.assertNotIn('"SDL_SetWindowFullscreen(s_sdlWindow, true)"', patched)
+        self.assertNotIn('"SDL_SetWindowFullscreen(s_sdlWindow, false)"', patched)
+        self.assertNotIn('"SDL_SetWindowFullscreenMode(s_sdlWindow, NULL)"', patched)
+        self.assertEqual(PATCHER.patch_multidisplay_fullscreen_assertions(patched), patched)
+
+        with self.assertRaises(SystemExit):
+            PATCHER.patch_multidisplay_fullscreen_assertions(upstream + "\n" + patched)
+
     def test_patches_clean_upstream_multidisplay_assertion_to_compatibility_wrappers(self):
         upstream = (
             'require_before(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", '

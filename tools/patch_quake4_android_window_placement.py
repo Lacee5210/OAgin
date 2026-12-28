@@ -590,6 +590,39 @@ static bool SDL3_IsNativeWaylandVideoDriver() { return wayland; }""",
     return source
 
 
+def patch_multidisplay_fullscreen_assertions(source: str) -> str:
+    """Replace raw SDL fullscreen assertions with the Activity-aware wrappers."""
+    assertions = (
+        (
+            'require(screen_parms, "SDL_SetWindowFullscreenMode(s_sdlWindow, NULL)", "desktop fullscreen mode")',
+            'require(screen_parms, "SDL3_SetWindowFullscreenModeCompat(NULL)", "desktop fullscreen mode")',
+            "fullscreen-mode assertion",
+        ),
+        (
+            'require(screen_parms, "SDL_SetWindowFullscreen(s_sdlWindow, true)", "fullscreen transition")',
+            'require(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", "fullscreen transition")',
+            "fullscreen-entry assertion",
+        ),
+        (
+            'require(leave_fullscreen, "SDL_SetWindowFullscreen(s_sdlWindow, false)", "fullscreen exit")',
+            'require(leave_fullscreen, "SDL3_SetWindowFullscreenCompat(false)", "fullscreen exit")',
+            "fullscreen-exit assertion",
+        ),
+    )
+    for old, new, label in assertions:
+        old_count = source.count(old)
+        new_count = source.count(new)
+        if old_count == 1 and new_count == 0:
+            source = source.replace(old, new, 1)
+        elif old_count == 0 and new_count == 1:
+            continue
+        else:
+            raise SystemExit(
+                f"Unexpected SDL multi-display {label} state: old={old_count}, new={new_count}; expected exactly one form."
+            )
+    return source
+
+
 def patch_multidisplay_visibility_assertion(source: str) -> str:
     """Align the pinned SDL multi-display contract test with patched wrappers."""
     legacy = (
@@ -615,6 +648,7 @@ def patch_multidisplay_visibility_assertion(source: str) -> str:
 
 
 def transform_multidisplay_test(source: str) -> str:
+    source = patch_multidisplay_fullscreen_assertions(source)
     source = patch_multidisplay_visibility_assertion(source)
 
     # Upstream wraps this assertion across lines, but whitespace/indentation
