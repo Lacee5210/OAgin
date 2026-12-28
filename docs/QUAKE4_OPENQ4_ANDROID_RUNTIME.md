@@ -1492,3 +1492,6 @@ Run #383 passed checkout, LFS materialization, persistent-cache recovery, host i
 ## Quake 4 Android display-settings patch scope correction — 2026-12-28
 
 Run #385 passed all repository regressions (including the expanded 21-path provenance fixture), SDK/NDK preparation and the pinned-source verifier. The engine build then stopped safely before native compilation because the display-settings patcher found the short GUI-state insertion anchor in three different menu functions. The patch is now scoped to the unique SetMainMenuVideoGuiVars function using brace-aware C++ function parsing that ignores braces inside comments and quoted literals. A regression fixture deliberately adds a second function with the same opening statements and verifies that it remains unchanged. This is a patcher-scope fix; no native renderer code or game source is modified. Matrix revision 179 remains engine=quake4 only, with the original 3.5 GiB persistent build cache preserved.
+
+
+The function-scoped C++ patch parser starts its brace-depth scan at the function's actual opening brace, including when the supplied signature already contains that brace. This preserves the complete body and ensures the GUI state insertion is applied to the intended function only.

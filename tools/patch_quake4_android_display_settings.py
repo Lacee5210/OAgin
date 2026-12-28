@@ -210,7 +210,7 @@ def cpp_function_span(source: str, signature: str) -> tuple[int, int]:
     if len(starts) != 1:
         raise ValueError(f"Expected exactly one C++ function signature {signature!r}; found {len(starts)}.")
     start = starts[0]
-    opening = source.find("{", start + len(signature))
+    opening = source.find("{", start)
     if opening < 0:
         raise ValueError(f"Function body is missing: {signature}")
 
