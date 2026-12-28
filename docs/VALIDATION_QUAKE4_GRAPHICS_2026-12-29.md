@@ -1,0 +1,43 @@
+# Quake 4 Android graphics and display validation — 2026-12-29
+
+## Scope and evidence boundary
+
+This record continues the Quake 4 / openQ4 v0.15.0 Android graphics investigation. It is based on the checked-in OAgin source, the existing Quake 4 validation records and GitHub Actions state inspected on 2026-12-29. The uploaded image is a GitHub Actions run-list screenshot, not a gameplay capture; it does not establish whether the rendered image on the handset is stretched or whether an in-game setting was applied.
+
+The active build selector is `.oagin-build-engine-matrix` with `engine=quake4`, revision 187. The native build is isolated to Quake 4; no other Engine Core is selected.
+
+## Findings: display resolution, scene scale and apparent zoom are different controls
+
+Android owns the physical display, immersive fullscreen state, orientation and Surface dimensions through the Quake 4 Activity. The old PC controls for exclusive display mode, desktop window size, refresh rate, custom width/height and multi-display cannot change the Android Surface. They are hidden on Android and guarded in the native command handlers.
+
+The in-game `r_screenFraction` / Resolution Scale setting changes the 3D scene render target only. The HUD and menu remain at the native drawable size. On the Android GLES backend, supported scale choices are 10%, 25%, 50%, 75%, 85% and 100%; values above 100% require the desktop supersampling path and are not supported by this Android GLES configuration. Sub-native scaling requires MSAA Off. A saved Android value above 100 is clamped to 100 when the video settings are populated.
+
+The System GUI is shared by desktop and Android. Patch `android-activity-managed-display-settings-v3` therefore keeps the original PC widget and its full 10–200% choices, gated to desktop, and creates a separate Android-only widget with the GLES-supported 10–100% choices. Both bind to `r_screenFraction`. This avoids breaking the upstream renderer safety check or changing desktop behavior.
+
+## Apparent zoom and aspect-ratio investigation
+
+A previous Quake 4 wrapper used a centered 16:9 viewport on a device window recorded as 2388×1080. That limited the game drawable to 1920×1080 and left 234 pixels unused at both sides. openQ4 calculates gameplay FOV from the drawable dimensions; using 16:9 instead of the available 2388:1080 aspect narrows the horizontal view and can make the world feel more zoomed or wide-angle-distorted. This changes projection/FOV, not the physical proportions of individual texture pixels.
+
+The Quake 4-specific native-aspect viewport correction is already present in the checked-in runtime: Quake 4 opts into the complete measured Activity bounds, while the shared default remains centered 16:9 for engines such as OpenJK and ioquake3. The SDL surface contract accepts a landscape drawable only when the buffer, SurfaceView, measured View and OAgin viewport dimensions all agree. It records `QUAKE4_SURFACE_GEOMETRY` with the buffer, view, measured bounds, screen origin, display size, aspect and render viewport before publishing a resize to openQ4.
+
+For the previously recorded 2388×1080 window, the expected accepted geometry is 2388×1080 across the buffer, view, measured view and render viewport. If the device log instead shows a 1920×1080 buffer or a geometry rejection, the package/runtime surface handoff is not using the intended native-aspect contract. Do not compensate by forcing a 16:9 game resolution or adding a screen-origin offset.
+
+## CI findings and current state
+
+- Quake 4 Core #391 (workflow run 52384125038) is the previously verified seven-library ARM64 Core paired in the OAgin 0.5.118 / versionCode 126 manifest. The package record reports 642 regression tests passed, two skipped, and 16 KiB ELF load alignment verified. These are build/package checks, not physical-device graphics acceptance.
+- Isolated build #393 (run 52400902675) failed before Meson/Ninja native compilation. Its old v2 GUI patch removed the PC supersampling choices from the shared `system.gui`; upstream `renderer_supersampling_safety.py` then failed because it could not find the full 10–200% range. This was a source-test failure, not a compiler or renderer failure.
+- Patch v3 restores the desktop list and creates the Android-only GLES list. Its isolated Quake 4 build #394 (run 52403360704, source commit 6deeff2195, selector revision 187) was queued on the self-hosted runner at the time of this record. The newer run #395 (run 52404247346, commit d78081e850) had not yet published a job result. Neither is counted as a successful build here.
+- Ghidra renderer symbolication run #10 (run 52404247307) was in progress against the exact APK/ELF diagnostic workflow at the time of inspection. The earlier Ghidra #7 output was invalid/incomplete because the Java post-script did not compile. The current workflow now fails closed on script compilation/load errors and requires the expected renderer caller/CFG sections.
+- The separate renderer GLES SIGSEGV at renderer PC 0x304788 remains under exact-binary analysis. The current evidence does not prove which object producer supplied the invalid base pointer. Do not patch the renderer or attribute the fault to MSAA, Balanced quality or the GPU driver without the completed Ghidra trace and matching crash/build identity.
+
+## Next acceptance gates
+
+1. Complete the queued Quake 4-only build and inspect the source/regression, native link, ARM64 library inventory, dependency closure, provenance and 16 KiB alignment results. Other Engine Cores must remain untouched.
+2. Update the APK artifact manifest to the newly verified Quake 4 Core only after the Core archive and checksum are published; then run the package-only workflow. The package-only workflow must reuse all other verified Engine Cores and must not invoke native engine compilers.
+3. On the handset, confirm that Runtime Info reports the matching APK/Core hash pair. Export `oagin.log` after one launch with the Android Resolution Scale at 100%, then inspect `QUAKE4_SURFACE_GEOMETRY`. Confirm buffer, view, measured view and render viewport are identical and match the actual landscape Activity bounds.
+4. Verify 100% scene scale first. Then test a sub-native scale only with MSAA Off. Test Balanced/MSAA recovery separately and retain `openq4.log` around renderer initialization. Do not treat cursor visibility, successful CI or successful EGL context creation as proof of menu interaction, gameplay stability or every graphics preset.
+5. If the full native-aspect drawable is accepted but texture proportions still appear wrong, inspect the matching renderer logs and a gameplay screenshot before changing FOV, texture filtering, projection or framebuffer code.
+
+## Decision
+
+The source already contains the correct separation between Android physical display ownership, native-aspect drawable sizing and 3D scene scaling. Patch v3 fixes a concrete shared-GUI regression from v2, but its isolated native build and physical-device behavior are still pending. The apparent zoom has a plausible, documented viewport/FOV cause; it is not yet possible to certify the handset symptom as fixed without the current geometry log and a gameplay capture. The independent GLES renderer crash remains a separate Ghidra investigation.
