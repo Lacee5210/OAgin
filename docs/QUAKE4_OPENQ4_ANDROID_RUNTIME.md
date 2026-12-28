@@ -1506,3 +1506,8 @@ The follow-up review also aligned the fullscreen-entry ordering assertion with t
 
 
 The dedicated OAgin unit fixture `tests/test_quake4_fullscreen_state_patcher.py` was updated alongside the upstream SDL3 contract assertions. It now verifies the exact whitespace-preserving wrapper expressions for fullscreen mode, fullscreen entry/exit and the startup visibility-ordering assertion. This keeps the patcher unit tests aligned with the actual transformed C++ source rather than normalizing away formatting that the transform deliberately preserves.
+
+
+## Quake 4 runner diagnostic log-recovery step correction — 2026-12-28
+
+Run #390 successfully completed source checkout, exact Git LFS materialization and the tracked-source restore, then stopped before host preparation because the workflow's diagnostic recovery step used `ls -1t ... | head -n1` under `set -o pipefail`. On the self-hosted Arch Linux runner, `ls` received SIGPIPE when `head` exited after the first filename and the recovery step failed with a broken-pipe diagnostic (localized as a Hungarian write error). This is unrelated to the engine build and does not indicate damaged caches. The step now selects the newest preserved log with Bash's file `-nt` comparison over the existing glob array, without a subprocess pipeline. A workflow regression test requires this implementation and rejects the old pipeline. Matrix revision 184 remains engine=quake4 only; the pinned checkout and persistent build cache were not deleted or rebuilt.

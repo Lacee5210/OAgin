@@ -298,8 +298,13 @@ jobs:
           fi
           shopt -s nullglob
           PRIOR_LOGS=("$DIAGNOSTIC_ROOT"/quake4-*.log)
-          if (( ${#PRIOR_LOGS[@]} > 0 )); then
-            LATEST_LOG="$(ls -1t "${PRIOR_LOGS[@]}" | head -n1)"
+          LATEST_LOG=""
+          for candidate in "${PRIOR_LOGS[@]}"; do
+            if [[ -f "$candidate" ]] && { [[ -z "$LATEST_LOG" ]] || [[ "$candidate" -nt "$LATEST_LOG" ]]; }; then
+              LATEST_LOG="$candidate"
+            fi
+          done
+          if [[ -n "$LATEST_LOG" ]]; then
             echo "Latest previously preserved Quake 4 log: $LATEST_LOG" >> "$GITHUB_STEP_SUMMARY"
             echo "### Previously preserved Quake 4 log (last 100 lines)" >> "$GITHUB_STEP_SUMMARY"
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
