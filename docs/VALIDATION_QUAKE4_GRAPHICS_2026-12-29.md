@@ -61,3 +61,8 @@ Ghidra run #10 (run 52404247307) verified the exact OAgin 0.5.116 APK digest and
 The two line continuations were corrected to one backslash in `.github/workflows/quake4-renderer-crash-symbolication.yml` (commit `0d4a9f05778f0fcf3a67f568c6f1746c6746504e`). A regression now asserts the error-gate lines contain exactly one continuation slash (commit `2d82da77e8ecf7cf13b05c96d1fafb450f046232`). Ghidra run #11 (run 52405182472) was queued/in progress after this correction; its successful post-script completion and required caller/CFG output are not yet established.
 
 The #10 temporary 213 MiB APK/Ghidra workspace was removed by the workflow cleanup step. Persistent Quake 4 build caches, SDKs and unrelated user caches were not deleted.
+
+
+## Verified-package workflow gate
+
+Package workflow runs #1299/#1300/#1302 must not be interpreted as new APK builds while the selector still says `engine=quake4`. The workflow deliberately reports `ready=false` and skips `Assemble and verify combined ARM64 APK` until the Quake 4-only native request finishes, its successful Core run ID is written into `.oagin-engine-artifact-runs.json`, and the selector is changed to `engine=package`. This gate prevents a failed or still-running Core from being paired into an APK and prevents other verified engine Cores from being rebuilt.
