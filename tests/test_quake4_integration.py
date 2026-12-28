@@ -77,6 +77,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
         self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
         self.assertIn("scripts/download_engine_release_artifact.py", package_workflow)
+        self.assertIn("git clean -ffdx -e /.cache/", package_workflow)
         self.assertIn("Assemble combined ARM64 debug APK", package_workflow)
         self.assertIn("verify_oagin_arm64_apk.py", package_workflow)
 

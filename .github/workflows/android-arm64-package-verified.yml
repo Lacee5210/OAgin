@@ -274,7 +274,10 @@ jobs:
             chocolate-doom-runtime uhexen2-runtime serioussam-runtime quakespasm-runtime \
             ioquake3-runtime dhewm3-runtime yamagi-runtime quake4-runtime doom3bfg-runtime \
             gzdoom-touchcontrols oagin-touchcontrols q2repro-runtime rtcw-runtime
-          git clean -ffdx
+          # Preserve ignored per-engine Meson/Ninja/dependency caches on this long-lived runner.
+          # The sparse checkout and exact commit reset the tracked package sources; remove only
+          # other untracked/ignored workspace debris, never the successful Engine Core caches.
+          git clean -ffdx -e /.cache/
           export GIT_LFS_SKIP_SMUDGE=1
           git checkout --force --detach "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
