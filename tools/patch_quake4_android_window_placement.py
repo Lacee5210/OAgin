@@ -638,7 +638,7 @@ def patch_multidisplay_visibility_assertion(source: str) -> str:
         '"fullscreen startup shows window only after mode transition")'
     )
     compatible = (
-        'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat(true)", '
+        'require_before(screen_parms, "SDL3_SetWindowFullscreenCompat( true)", '
         '"SDL3_SetWindowVisibilityCompat(true)", '
         '"fullscreen startup routes visibility through platform compatibility after mode transition")'
     )
