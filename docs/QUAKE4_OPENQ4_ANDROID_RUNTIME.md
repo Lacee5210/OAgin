@@ -1503,3 +1503,6 @@ Run #387 passed the complete 642-test repository regression gate, the 21-path pr
 
 
 The follow-up review also aligned the fullscreen-entry ordering assertion with the preserved source whitespace: the actual patched backend calls SDL3_SetWindowFullscreenCompat( true), so the regression expects that exact token before the Activity-aware visibility call. This covers both the mode selection and the fullscreen-entry/visibility ordering checks.
+
+
+The dedicated OAgin unit fixture `tests/test_quake4_fullscreen_state_patcher.py` was updated alongside the upstream SDL3 contract assertions. It now verifies the exact whitespace-preserving wrapper expressions for fullscreen mode, fullscreen entry/exit and the startup visibility-ordering assertion. This keeps the patcher unit tests aligned with the actual transformed C++ source rather than normalizing away formatting that the transform deliberately preserves.
