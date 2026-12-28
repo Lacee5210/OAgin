@@ -169,3 +169,10 @@ The strict Android window query intentionally reports fullscreen because the Act
 ## v8 patcher anchor correction — 2026-12-28
 
 Builds #372 and #373 failed before native compilation because the patcher matched the SDL fullscreen-state helper without the spaces used in the pinned source. It now matches the exact pinned spelling, verifies precisely two legacy/strict assignments and checks that both are rewritten to the Activity-aware state. Native ARM64 compilation and device validation remain pending.
+
+
+## Quake 4 Core #391 and matched APK follow-up — 2026-12-28
+
+The newest Quake 4-only native build #391 / run 52384125038 completed successfully and published seven verified ARM64 libraries with 16 KiB PT_LOAD alignment. Its build gate passed 642 tests (2 skipped), including the GLES supersampling-safety test, Android display-settings unit tests and SDL3 strict/multi-display contracts. The 21-file Android provenance boundary passed and all 732 upstream SP/MP game source files remained unchanged. This fixes/validates the Android display-mode policy and keeps Resolution Scale available for 3D scene rendering.
+
+The previously released 0.5.117 APK manifest still pointed to Core #369, so a newer Core could be installed next to mismatched APK-owned libraries. A package-only OAgin 0.5.118 / versionCode 126 run is now requested with the artifact manifest pinned to Core #391; it reuses the other twelve successful Core artifacts and does not rebuild any engine. Even after package verification, the visual zoom/texture-proportion symptom and the separate SDLThread renderer SIGSEGV remain unproven fixed until the matching APK/Core is installed and tested on the physical handset with the relevant renderer log/tombstone.

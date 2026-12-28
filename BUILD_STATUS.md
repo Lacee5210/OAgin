@@ -15,3 +15,11 @@ android_load_alignment=16KiB
 regression_tests=642
 regression_skipped=2
 game_sources_changed=0
+
+
+app_package_status=pending
+app_version=0.5.118
+app_version_code=126
+package_mode=engine=package
+quake4_core_run=52384125038
+other_engine_cores=unchanged
