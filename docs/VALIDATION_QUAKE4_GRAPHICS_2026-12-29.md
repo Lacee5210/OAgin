@@ -130,3 +130,14 @@ This is a stale packaging-verifier contract, not a Core archive checksum or nati
 The downloader and final ARM64 runtime-matrix verifier now require that exact v2 patch ID, verify the recorded patch hash against the checked-out patcher source, require the v2 marker in the restored SDL3 Java surface and reject the obsolete v1 marker. Regression coverage accepts the current v2 contract and rejects a legacy ID, a mismatched patcher hash and a Java source containing only the legacy marker. These changes preserve native-library SHA-256, Java-source SHA-256, asset inventory and ELF/alignment checks; they do not relax archive or runtime validation.
 
 The retry remains package-only: all thirteen previously successful engine Core IDs, including Quake 4 #399, are reused. No native engine is rebuilt. APK assembly, final inventory/hash/16 KiB verification, publication and physical-device validation remain pending.
+
+
+## OAgin 0.5.118 package-only APK — successful publication — 2026-12-29
+
+Package workflow [#1312](https://github.com/Lacee5210/OAgin/actions/runs/52527020586) completed successfully from commit `71629666ececccad8f8e8ebb829606e880733079`. The complete Python regression suite passed: 658 tests, 2 skipped. The Quake 4 Android host JUnit suite, SDK/NDK preparation, Core Host SDK ABI v1 example and all package-verification stages also passed.
+
+The package workflow validated all thirteen manifest-selected successful ARM64 Core runs and restored their published artifacts without rebuilding any engine. The full fourteen-engine native runtime matrix and exact SHA-256 inventories passed. Quake 4 Core #399 (`52516427322`) was restored with its published archive SHA-256 `2de4f0d52c58dd2b86c03e3476e085ce8a6566221bae1fa70eb738a59a414b10`; the native-aspect v2 surface contract ID, patcher SHA-256 and Java source marker were accepted. The package also passed the APK/native manifest verification and 16 KiB ELF PT_LOAD alignment checks.
+
+Gradle assembled OAgin `0.5.118` (versionCode `126`). The stable GitHub Release [v0.5.118](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.118) is published (not draft or prerelease) with both assets: `OAgin-v0.5.118-Android-ARM64-debug.apk` (212,283,993 bytes) and its `.sha256` sidecar. The published APK SHA-256 is `cd5a650b9019661bcad1da6f0f3485ee47c88fc04464f04c0aae7e019dd3b99f`.
+
+The package-only selector remained `engine=package`; isolated engine `Build` and `Publish` jobs were skipped. No engine was recompiled. CI packaging and ELF validation do not replace physical-device acceptance: Quake 4 display scaling/aspect, renderer stability, menu touch and gameplay input still require installation and testing on the target Android device.

@@ -1,7 +1,7 @@
 engine=package
-status=package-pending
-pending_workflow_run=52524796556
-pending_workflow_number=1311
+status=published
+completed_workflow_run=52527020586
+completed_workflow_number=1312
 arch=arm64-v8a
 openq4_version=0.15.0
 rmlui_version=6.3
@@ -19,7 +19,7 @@ previous_android_load_alignment=16KiB
 previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
-app_package_status=package-pending
+app_package_status=published
 app_package_workflow_run=52527020586
 app_package_workflow_number=1312
 app_version=0.5.118
@@ -28,7 +28,7 @@ package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=191
+revision=192
 artifact_manifest_revision=61
 reason=Retry OAgin 0.5.118 package-only assembly after aligning restore/runtime-matrix checks with Quake 4 SDL3 native-aspect v2 provenance; reuse all thirteen verified ARM64 Cores
 
@@ -39,3 +39,12 @@ previous_failure=two regression tests pinned obsolete Quake 4 Core run ID 523841
 previous_failed_package_workflow_run=52524796556
 previous_failed_package_workflow_number=1311
 previous_failure=Quake 4 Core #399 archive SHA-256 passed; downloader rejected correct native-aspect v2 patch ID because validators still required obsolete fixed-16:9 v1 contract
+
+app_release_tag=v0.5.118
+app_release_url=https://github.com/Lacee5210/OAgin/releases/tag/v0.5.118
+apk_asset=OAgin-v0.5.118-Android-ARM64-debug.apk
+apk_asset_bytes=212283993
+apk_sha256=cd5a650b9019661bcad1da6f0f3485ee47c88fc04464f04c0aae7e019dd3b99f
+package_regression_tests=658
+package_regression_skipped=2
+package_engine_cores_rebuilt=0
