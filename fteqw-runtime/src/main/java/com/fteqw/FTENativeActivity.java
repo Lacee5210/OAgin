@@ -56,17 +56,37 @@ static class NativeContentView extends android.view.View
 	private NativeContentView mNativeContentView;
 	private OaginTouchControlsView touchControls;
 	private final Handler touchModeHandler = new Handler(Looper.getMainLooper());
+	private boolean touchModeStateKnown;
+	private boolean lastTouchGameplayMode;
 	private final Runnable touchModeSync = new Runnable() {
 		@Override public void run() {
 			if (!nativeStarted || nativeShutdown || !activityResumed || touchControls == null) return;
 			try {
-				touchControls.setGameplayMode(wantrelative());
+				boolean gameplay = wantrelative();
+				touchControls.setGameplayMode(gameplay);
+				if (!touchModeStateKnown || lastTouchGameplayMode != gameplay) {
+					touchModeStateKnown = true;
+					lastTouchGameplayMode = gameplay;
+					FteqwDiagnostics.info(FTENativeActivity.this, "FTEQW_TOUCH_HUD_MODE",
+							"gameplay=" + gameplay + " surfaceReady=" + surfaceReady);
+				}
 			} catch (UnsatisfiedLinkError error) {
 				android.util.Log.w("FTEDroid", "FTEQW relative-mouse state is temporarily unavailable", error);
 			}
 			touchModeHandler.postDelayed(this, 150L);
 		}
 	};
+
+	// onResume can happen before the final landscape Surface exists. In that case
+	// nativeStarted is still false and there is no polling callback to restart later.
+	// Start (or restart) the native gameplay-state poll after the deferred startup.
+	private void startTouchModeSync(String source) {
+		if (!nativeStarted || nativeShutdown || !activityResumed || touchControls == null) return;
+		touchModeHandler.removeCallbacks(touchModeSync);
+		FteqwDiagnostics.info(this, "FTEQW_TOUCH_HUD_SYNC_STARTED",
+				"source=" + source + " surfaceReady=" + surfaceReady);
+		touchModeHandler.post(touchModeSync);
+	}
 
 //SurfaceHolder.Callback2 methods
 	public void surfaceRedrawNeeded(android.view.SurfaceHolder holder)
@@ -239,6 +259,7 @@ static class NativeContentView extends android.view.View
 					"gameId=" + pendingGameId + " initialSurface=" + width + "x" + height);
 			handleIntent(pendingLaunchIntent);
 			attachSurfaceIfReady(holder);
+			startTouchModeSync("native-start-success");
 			FteqwDiagnostics.info(this, "FTEQW_NATIVE_SURFACE_ATTACHED",
 					"gameId=" + pendingGameId + " width=" + width + " height=" + height);
 		}
@@ -277,10 +298,7 @@ static class NativeContentView extends android.view.View
 		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_RESUMED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady
 				+ " surface=" + currentSurfaceWidth + "x" + currentSurfaceHeight);
 		maybeStartNativeOnLandscapeSurface(currentSurfaceHolder, currentSurfaceWidth, currentSurfaceHeight, "activity-resume");
-		if (nativeStarted && !nativeShutdown) {
-			touchModeHandler.removeCallbacks(touchModeSync);
-			touchModeSync.run();
-		}
+		startTouchModeSync("activity-resume");
 	}
 
 	@Override
@@ -288,6 +306,7 @@ static class NativeContentView extends android.view.View
 	{
 		touchModeHandler.removeCallbacks(touchModeSync);
 		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_PAUSED", "nativeStarted=" + nativeStarted + " surfaceReady=" + surfaceReady);
+		touchModeStateKnown = false;
 		if (touchControls != null) {
 			touchControls.setGameplayMode(false);
 			touchControls.releaseAll();
