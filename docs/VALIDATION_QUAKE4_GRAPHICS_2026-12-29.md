@@ -66,3 +66,22 @@ The #10 temporary 213 MiB APK/Ghidra workspace was removed by the workflow clean
 ## Verified-package workflow gate
 
 Package workflow runs #1299/#1300/#1302 must not be interpreted as new APK builds while the selector still says `engine=quake4`. The workflow deliberately reports `ready=false` and skips `Assemble and verify combined ARM64 APK` until the Quake 4-only native request finishes, its successful Core run ID is written into `.oagin-engine-artifact-runs.json`, and the selector is changed to `engine=package`. This gate prevents a failed or still-running Core from being paired into an APK and prevents other verified engine Cores from being rebuilt.
+
+
+## RmlUi 6.3 dependency integrity repair — 2026-12-29
+
+### Failure evidence
+
+Quake 4 ARM64 build #396 (Actions run 52405415753) passed the source/regression gate and Android toolchain preparation, then stopped at Meson dependency setup before native compilation. The pinned openQ4 v0.15.0 `subprojects/rmlui.wrap` expected codeload archive SHA-256 `d977298bb6147610e5984d5db85ddf284020d655a8713913f6982074f1dbdede`; the runner actually received `a2b794d62404da1e7832ac09e05d701a5577231991e44dfc43cd25e20de7e6ab`. The build correctly rejected the source bytes. The expected hash was not weakened or replaced with the mismatching digest.
+
+### Corrected dependency pin
+
+The official RmlUi 6.3 release tag resolves to immutable Git commit `ba95ffe8bfb6370efb2cdcca927eaad4710c5413` (see [the upstream release commit](https://github.com/mikke89/RmlUi/commit/ba95ffe8bfb6370efb2cdcca927eaad4710c5413)). The Quake 4 builder now migrates only the exact pinned upstream wrap to a Meson `wrap-git` entry for that full commit SHA. It retains the required `RmlUi-6.3` directory name, openQ4's local `subprojects/packagefiles/rmlui` overlay and all six existing compatibility patches. Meson's wrap documentation explicitly supports a pinned Git revision, `directory`, and `patch_directory` for `wrap-git` dependencies: [Meson Wrap dependency system](https://mesonbuild.com/Wrap-dependency-system-manual.html).
+
+The builder downloads RmlUi separately before the SDL3 dependency and checks `git rev-parse HEAD` against the pinned full commit before Meson setup proceeds. It removes only a stale RmlUi 6.3 extracted source directory when that directory is not the expected Git commit, plus the old archive-cache file; it does not remove the openQ4 checkout, the persistent Ninja/Meson build directory, SDL3/OpenAL caches, SDKs or unrelated caches. The RmlUi wrap file is included in the bounded 22-file Android/dependency patch inventory and its SHA-256 is recorded in the native Core manifest.
+
+### Regression protection and retry
+
+Added `tools/patch_quake4_rmlui_wrap.py` and `tests/test_quake4_rmlui_wrap.py`. The patcher is idempotent, verifies the exact prior upstream wrap, rejects unknown wrap contents and symlinks, and checks its post-write contents. Tests cover exact migration, commit/overlay retention, idempotency, unknown-content rejection and symlink rejection. The main Quake 4 integration suite verifies builder call order, exact Git commit validation and provenance inclusion.
+
+Quake 4 build #397 (Actions run 52515740193, source commit `233f419e3452ee632de95a17554c2bc221691118`) was queued with `engine=quake4` only. It includes the immutable RmlUi pin, source provenance allowlist update and regression test. The next acceptance gate is a completed source/regression gate, successful RmlUi Git checkout/hash verification, then a completed ARM64 native build and the exact seven-library/ELF/dependency/16 KiB checks. No new Core or APK is claimed until those steps and publication succeed.
