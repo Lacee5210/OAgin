@@ -1,3 +1,18 @@
+## 2026-12-29 — OAgin 0.5.121 published; physical-device Quake 1 retest pending
+
+The GLES-only FTEQW Core build [#52620509461](https://github.com/Lacee5210/OAgin/actions/runs/52620509461) and package-only workflow [#52621366605](https://github.com/Lacee5210/OAgin/actions/runs/52621366605) both completed successfully. The package workflow passed **659 source regression tests (2 skipped)** and the Quake 4 Android host unit tests. It restored all thirteen independently built ARM64 engine artifacts, reused every verified Core except the newly published FTEQW version, and did not rebuild any native engine.
+
+The full fourteen-runtime matrix, native-library SHA-256 inventories, ELF dependency/SONAME checks and Android 16 KB ELF plus APK ZIP-alignment verification passed. The APK contains **52 declared ARM64 native libraries**. The Core Host SDK ABI v1 example also passed its export and 16 KB alignment checks.
+
+Stable [OAgin 0.5.121](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.121) / versionCode **129** is published.
+
+APK: `OAgin-v0.5.121-Android-ARM64-debug.apk` (211,859,713 bytes). SHA-256: `043ae50f4d4b9e5f78ab2b3e58ab397039a0f50ac0782014fc9e77298ce2d919`. The [APK checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.121/OAgin-v0.5.121-Android-ARM64-debug.apk.sha256) is included in the Release.
+
+The packaged FTEQW Core is [oagin-engine-fteqw-52620509461](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461). Its Android compile-command verifier passed with `ANDROID` and `GLQUAKE`, and without `VKQUAKE`; the native Core is ELF64/AArch64 and passes 16 KB `PT_LOAD` alignment and dependency checks.
+
+**Physical-device acceptance remains pending.** Install OAgin 0.5.121, force-stop OAgin, cold-launch classic Quake, and verify that the menu, HUD and 3D world are all upright in landscape. The successful CI and package checks prove the selected GLES backend is built and packaged; they do not prove the final rendered output on the target phone. Record a fresh screenshot and `oagin.log` before closing the issue.
+
+
 ## 2026-12-29 — FTEQW GLES-only ARM64 Core built and published
 
 The isolated-engine workflow [#52620509461](https://github.com/Lacee5210/OAgin/actions/runs/52620509461) completed successfully from source commit `f546b69de56a7dadf761b6b6f4cddd8eacf2af64`. The source and regression gate passed **659 tests (2 skipped)**. Only the FTEQW ARM64 engine was rebuilt.

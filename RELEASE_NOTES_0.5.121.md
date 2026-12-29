@@ -24,3 +24,15 @@ The full source regression suite and FTEQW-only ARM64 build must pass. The packa
 - Archive SHA-256: `770c7a5238d7f899d0e2043dba480418171f61db926a6c8ad3261b6eb81f17a0`.
 - Only FTEQW was rebuilt; all other verified Engine Cores are reused unchanged.
 - Next step: package-only OAgin 0.5.121 / versionCode 129. Physical-device Quake 1 orientation acceptance remains pending.
+
+
+## Stable APK published
+
+- Stable release: [OAgin 0.5.121](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.121), versionCode 129.
+- Package-only workflow: [#52621366605](https://github.com/Lacee5210/OAgin/actions/runs/52621366605) — success.
+- APK: `OAgin-v0.5.121-Android-ARM64-debug.apk`, 211,859,713 bytes.
+- APK SHA-256: `043ae50f4d4b9e5f78ab2b3e58ab397039a0f50ac0782014fc9e77298ce2d919`.
+- Package regressions: 659 passed, 2 skipped; Quake 4 Android host unit tests passed.
+- Native package verification: fourteen runtime manifests, 52 ARM64 native libraries, per-library SHA-256, ELF dependency closure and 16 KB ELF/ZIP alignment passed.
+- Package assembly rebuilt zero native engines. Only FTEQW was rebuilt in its preceding isolated workflow.
+- Physical-device Quake 1 landscape acceptance remains pending a cold-launch test of this APK.

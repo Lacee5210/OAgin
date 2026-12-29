@@ -1,5 +1,12 @@
 # OAgin FTEQW / FTEDroid Android integration
 
+## 2026-12-29 — OAgin 0.5.121 package published
+
+Stable [OAgin 0.5.121](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.121) / versionCode 129 is published. Package-only workflow [#52621366605](https://github.com/Lacee5210/OAgin/actions/runs/52621366605) passed the 659-test source regression suite (2 skipped), Quake 4 Android host unit tests, full fourteen-runtime matrix, native SHA-256 attestation, dependency/SONAME checks and APK ELF/ZIP 16 KB alignment. It restored thirteen independently built ARM64 Core artifacts; no native engine was rebuilt during package assembly.
+
+APK SHA-256: `043ae50f4d4b9e5f78ab2b3e58ab397039a0f50ac0782014fc9e77298ce2d919`; size 211,859,713 bytes. The separately published FTEQW Core is [oagin-engine-fteqw-52620509461](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461). The Android FTEQW compile-command gate verified `ANDROID` + `GLQUAKE` and rejected `VKQUAKE`. Quake 1 physical-device orientation acceptance remains pending until this APK is installed and the game is cold-launched on the target phone.
+
+
 ## 2026-12-29 — GLES-only FTEQW Core build
 
 The user's 0.5.120 device retest showed that Android Vulkan priority bypassed the previous GLES landscape fix. The Android FTEQW CMake patch now removes `VKQUAKE` after upstream Vulkan-header detection; the GLES backend remains enabled.
@@ -9,7 +16,7 @@ The isolated FTEQW ARM64 workflow [#52620509461](https://github.com/Lacee5210/OA
 Only FTEQW was rebuilt. The artifact manifest was advanced to this run, preserving the existing Quake 4 Core #52516427322 and all other verified Engine Cores. The engine matrix is now package-only for OAgin 0.5.121 / versionCode 129. The combined APK still needs its own source, native-inventory, checksum, dependency, ELF and 16 KB alignment verification. A fresh physical-device Quake 1 test is still required after installation.
 
 
-**Current OAgin update:** 0.5.121 (Android FTEQW selects the patched GLES2 backend; Vulkan is disabled for the Quake 1 landscape path)  
+**Current OAgin update:** 0.5.121 (GLES-only FTEQW backend built and packaged; Quake 1 device retest pending)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
