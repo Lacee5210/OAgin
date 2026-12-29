@@ -550,7 +550,7 @@ class RtcwCorePackageTests(unittest.TestCase):
         self.assertEqual(51065013897, runs["rtcw"])
         self.assertIn(selected_engine, ("openjk", "quake4", "fteqw", "package"))
         if selected_engine == "fteqw":
-            self.assertIn("reason=2026-12-29-quake1-android-ndk-macro-screen-angle-fix", marker)
+            self.assertIn("reason=2026-12-29-quake1-rotation-fix-force-patched-gles-disable-vulkan-priority-path", marker)
         if selected_engine == "openjk":
             self.assertIn("reason=2026-12-23-openjk-menu-touch-input-core-rebuild-only", marker)
         self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)
