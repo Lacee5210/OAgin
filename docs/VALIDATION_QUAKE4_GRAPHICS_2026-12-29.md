@@ -142,7 +142,7 @@ The package workflow validated all thirteen manifest-selected successful ARM64 C
 
 Gradle assembled OAgin `0.5.118` (versionCode `126`). The stable GitHub Release [v0.5.118](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.118) is published (not draft or prerelease) with both assets: `OAgin-v0.5.118-Android-ARM64-debug.apk` (212,283,993 bytes) and its `.sha256` sidecar. The published APK SHA-256 is `cd5a650b9019661bcad1da6f0f3485ee47c88fc04464f04c0aae7e019dd3b99f`.
 
-The package-only selector remained `engine=package`; isolated engine `Build` and `Publish` jobs were skipped. No engine was recompiled. CI packaging and ELF validation do not replace physical-device acceptance: Quake 4 display scaling/aspect, renderer stability, menu touch and gameplay input still require installation and testing on the target Android device.
+The package-only selector remained `engine=package`; isolated engine `Build` and `Publish` jobs were skipped. No engine was recompiled. At the time this package record was written, physical-device acceptance was still pending; that historical status is superseded by the user-confirmed OAgin 0.5.119 device acceptance recorded below.
 
 
 ## 2026-12-29 — Quake 4 16:9 gameplay viewport restored for OAgin 0.5.119
@@ -151,9 +151,9 @@ The newly supplied handset captures still show the 3D view as unusually wide/zoo
 
 The APK-owned SDL host is now returned to the existing shared centered 16:9 viewport by removing Quake 4's `--native-aspect` opt-in from the native builder and using the two-argument `OaginGameViewport(this, mLayout)` constructor in the checked-in Java overlay. On a 2388×1080 Activity, the expected SDL/GL drawable is 1920×1080, centered with 234-pixel side margins. The Android Activity remains immersive and full-size at 2388×1080; Android display resolution, fullscreen ownership, input coordinate normalization, the GLES backend, and Resolution Scale behavior are not changed. The 16:9 surface contract still demands exact buffer/View/measurement agreement and records the physical display dimensions separately.
 
-OAgin is bumped to 0.5.119 / versionCode 127. The package request reuses the already published Quake 4 Core #399 and all twelve other verified Engine Cores: `engine=package` is required, and no engine compiler may run. CI must pass source regressions, restore and hash-verify all thirteen Core artifacts, assemble the APK, verify APK/native hashes and 16 KiB ELF alignment, and publish the versioned APK plus SHA-256 sidecar.
+OAgin is bumped to 0.5.119 / versionCode 127. The package request reuses the already published Quake 4 Core #399 and all twelve other verified Engine Cores: `engine=package` is required, and no engine compiler may run. CI completed all required gates in workflow #1330: source regressions, restore and hash verification for all thirteen Core artifacts, APK assembly, APK/native hashes, 16 KiB ELF alignment and publication of the versioned APK plus SHA-256 sidecar.
 
-This source correction is not yet a claim of device acceptance. After installing 0.5.119, inspect `QUAKE4_SURFACE_GEOMETRY`: the display should remain 2388×1080 while the buffer, View, measured View and render viewport agree at 1920×1080. Then compare gameplay screenshots during a slow camera turn. If the distortion remains with the expected 16:9 geometry, the next investigation must trace projection/viewport transforms and texture sampling separately rather than reverting to a guessed FOV setting. The separate GLES renderer crash investigation remains independent.
+The user subsequently installed OAgin 0.5.119 and confirmed that Quake 4 now works fully on the target Android device. The previously reported zoom-like gameplay projection and texture/perspective distortion during camera turns are resolved. This direct device confirmation supersedes the earlier pending acceptance wording in this section. The separate GLES renderer crash-address/Ghidra investigation remains an independent diagnostic record; it does not negate the user's confirmation that normal Quake 4 gameplay now works.
 
 
 ## Package-only workflow #1324 — final stale version assertions corrected
