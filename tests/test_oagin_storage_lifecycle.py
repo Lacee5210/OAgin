@@ -51,8 +51,8 @@ class OaginStorageLifecycleTests(unittest.TestCase):
             "quake4", "outlast", "rtcw", "doom3bfg", "nfsmw-xbox", "nfsmw-pc",
         ))
         gradle = GRADLE.read_text(encoding="utf-8")
-        self.assertIn("versionCode 129", gradle)
-        self.assertIn("versionName '0.5.121'", gradle)
+        self.assertIn("versionCode 130", gradle)
+        self.assertIn("versionName '0.5.122'", gradle)
 
 
 if __name__ == "__main__":
