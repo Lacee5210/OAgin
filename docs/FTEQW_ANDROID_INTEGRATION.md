@@ -6,6 +6,17 @@
 **Renderer requirement:** OpenGL ES 2.0  
 **Upstream:** https://github.com/fte-team/fteqw
 
+## 2026-12-29 — 0.5.120 retest: Android Vulkan priority bypasses the GLES landscape fix
+
+The user's 0.5.120 screenshot still shows classic Quake rotated, while the new `oagin.log` confirms FTEQW Core #52574593677 was installed and the native engine attached to a 2388x1080 landscape Surface. The previous Android screen-angle correction did not resolve the actual device output.
+
+Upstream CMake adds `VKQUAKE` when Vulkan headers are detected and explicitly includes it in the Android platform defines. In `engine/gl/gl_viddroid.c`, Android Vulkan has priority 3 while GLES2 has priority 2. The previous OAgin patch modified GLES and software renderer paths, but not Vulkan. Since this Android integration requires OpenGL ES 2.0, the Android FTEQW build must select GLES rather than allow the higher-priority Vulkan backend.
+
+The new patcher removes `VKQUAKE` from the final Android `FTE_DEFINES` list after upstream feature detection, retaining `ANDROID` and `GLQUAKE`. The native build exports `compile_commands.json` and runs `tools/verify_fteqw_android_backend.py` before compilation. That gate rejects `VKQUAKE` from every FTEQW compile command and requires `GLQUAKE` plus `ANDROID` on the Android GL video source. A source regression test simulates global Vulkan detection and verifies the Android-only removal.
+
+Only FTEQW ARM64 Core is selected for the next build. OAgin 0.5.121 / versionCode 129 will then be assembled package-only, reusing all other verified Engine Cores unchanged. Device acceptance remains pending a cold-launch test on the target phone.
+
+
 ## 2026-12-29 — fix the Android landscape macro guard
 
 The current OAgin 0.5.119 device log reproduces the Quake 1 sideways render while FTEQW starts successfully on a 2388x1080 landscape Surface. Core #50886566739 was installed, but its source helper used `#ifdef ANDROID`. Ordinary Android NDK application builds define `__ANDROID__`, not bare `ANDROID`; the helper therefore selected the desktop fallback and continued reading a saved `gl_screenangle`. The landscape Activity and deferred Surface startup were already functioning.
