@@ -69,6 +69,7 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(marker, activity)
 
+    # Covers the late Surface callback that follows Activity onResume on Android.
     def test_fteqw_touch_hud_poll_starts_after_deferred_native_surface_start(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
         startup = activity.split("private void maybeStartNativeOnLandscapeSurface", 1)[1].split(
