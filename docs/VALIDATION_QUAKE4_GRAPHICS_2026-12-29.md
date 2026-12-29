@@ -167,3 +167,19 @@ Package workflow [#1324](https://github.com/Lacee5210/OAgin/actions/runs/5256235
 These were test-fixture version literals, not Quake 4 renderer, Java host, Core archive, hash or Android toolchain failures. The tests now expect versionCode 127 and versionName 0.5.119, matching `app/build.gradle`. No Core artifacts were restored and no APK assembly, Gradle build or Release publication began in #1324.
 
 The artifact manifest is now revision 65 and continues to select the same thirteen verified Core runs, with Quake 4 #399 unchanged. The engine matrix remains `engine=package` at revision 195. Isolated workflow #407 confirmed its package-only handoff succeeded while its native Build and Release jobs were skipped. The final package retry is workflow #1329 (run `52563502927`); package validation, Core restore, APK assembly, SHA-256/ELF/16 KiB verification and publication remain pending until that run completes.
+
+
+## OAgin 0.5.119 — centered 16:9 viewport host fix packaged and published
+
+Package workflow [#1330](https://github.com/Lacee5210/OAgin/actions/runs/52564526700) completed successfully from commit `29c1b298cdb6646c5e6c18fbc8dbd2cb8906ff00`.
+
+The clean-source regression suite passed **658 tests with 2 skipped**. The Quake 4 Android host unit tests and Android SDK/NDK setup passed. All thirteen manifest-selected Engine Core releases were restored, including Quake 4 Core #399 (run `52516427322`); the fourteen-runtime ARM64 matrix, native-library SHA-256 inventories, shared C++ runtime checks, Core Host SDK ABI v1 example and final APK/ELF checks all passed. The APK's native libraries meet the **16 KiB ELF load-alignment** requirement. The package selector remained `engine=package`; the isolated workflow's native Build and Release jobs were skipped. **No engine Core was recompiled.**
+
+The stable GitHub Release [OAgin 0.5.119](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.119) is published (not draft or prerelease). Assets:
+
+- `OAgin-v0.5.119-Android-ARM64-debug.apk` — 212,283,961 bytes.
+- `OAgin-v0.5.119-Android-ARM64-debug.apk.sha256` — 105 bytes.
+
+APK SHA-256: `db9eac6ffceab4e8dfd3887eeb4d96c0056e480a444d3056ba37568e738e995e`.
+
+The APK-owned Quake 4 SDL host and builder now both select the existing centered 16:9 viewport. For the previously recorded 2388×1080 display, the required accepted geometry is a 1920×1080 buffer, SurfaceView, measured View and render viewport, with 234-pixel side margins; Android's Activity and physical display remain at 2388×1080. The source geometry regression verifies 2388×1080 to 1920×1080 containment. The new APK has **not** yet been visually accepted on the handset: install 0.5.119 and confirm `QUAKE4_SURFACE_GEOMETRY` plus a gameplay capture during camera rotation before deciding whether any remaining texture distortion requires a separate projection or texture-sampling investigation.
