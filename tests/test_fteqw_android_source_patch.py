@@ -35,7 +35,7 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
             '!Q_strncasecmp(cmd, "+", 1))\n'
             '\t{\n'
-            '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\n", Cmd_Argv(0), Cmd_Args()));\n'
+            '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\n", Cmd_Argv(0), Cmd_Args()));\n'
             '\t}\n'
             '\t\tif (allowreloadconfigs)\n'
             '\t\t{\n'
@@ -133,8 +133,8 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         self.assertIn("const char *overridecmd = Cmd_Argv(0);", fs)
         self.assertIn("if (*overridecmd == '+')", fs)
         self.assertIn("overridecmd++;", fs)
-        self.assertIn('va("%s %s\\n", overridecmd, Cmd_Args())', fs)
-        self.assertNotIn('va("%s %s\\n", Cmd_Argv(0), Cmd_Args())', fs)
+        self.assertIn('va("%s %s\n", overridecmd, Cmd_Args())', fs)
+        self.assertNotIn('va("%s %s\n", Cmd_Argv(0), Cmd_Args())', fs)
         self.assertEqual(fs.count("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);"), 1)
         config_index = fs.index("CL_ExecInitialConfigs(")
         reload_gate_index = fs.index("if (reloadconfigs)")
@@ -172,23 +172,23 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         compiler = shutil.which("cc")
         self.assertIsNotNone(compiler, "A host C compiler is required for the macro regression test.")
         helper_start = r2d.index("float Oagin_FTE_ScreenAngle(void)")
-        helper_end = r2d.index("\\n}\\n", helper_start) + 3
+        helper_end = r2d.index("\n}\n", helper_start) + 3
         helper = r2d[helper_start:helper_end]
         c_source = (
-            "#include <stdbool.h>\\n"
-            "typedef int qboolean;\\n"
-            "typedef struct { float value; } cvar_t;\\n"
-            "static cvar_t gl_screenangle = {90.0f};\\n"
-            "static void Sys_Printf(const char *format, ...) { (void)format; }\\n"
-            + helper + "\\n"
-            "int main(void) {\\n"
-            "  float angle = Oagin_FTE_ScreenAngle();\\n"
-            "#if defined(__ANDROID__)\\n"
-            "  return angle == 0.0f ? 0 : 1;\\n"
-            "#else\\n"
-            "  return angle == 90.0f ? 0 : 2;\\n"
-            "#endif\\n"
-            "}\\n"
+            "#include <stdbool.h>\n"
+            "typedef int qboolean;\n"
+            "typedef struct { float value; } cvar_t;\n"
+            "static cvar_t gl_screenangle = {90.0f};\n"
+            "static void Sys_Printf(const char *format, ...) { (void)format; }\n"
+            + helper + "\n"
+            "int main(void) {\n"
+            "  float angle = Oagin_FTE_ScreenAngle();\n"
+            "#if defined(__ANDROID__)\n"
+            "  return angle == 0.0f ? 0 : 1;\n"
+            "#else\n"
+            "  return angle == 90.0f ? 0 : 2;\n"
+            "#endif\n"
+            "}\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             source_file = pathlib.Path(temporary) / "screen_angle.c"
