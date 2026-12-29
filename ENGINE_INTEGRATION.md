@@ -15,13 +15,14 @@
 - The same log shows the BFG Core/Activity/data checks succeed, but `Q3EJNI.init()` exits with SIGABRT/status 6 before the upstream loader redirects stdout/stderr. OAgin's pinned BFG source preparation now redirects output into the private `base/` directory before Q3E environment/backtrace/engine loading, adds phase markers, and validates `GetIDTechAPI` plus the required callback table.
 - Isolated BFG-only workflow [#50504228365](https://github.com/Lacee5210/OAgin/actions/runs/50504228365) successfully rebuilt and published Core [oagin-engine-doom3bfg-50504228365](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-doom3bfg-50504228365), with early Q3E stdout/stderr redirection and guarded `GetIDTechAPI` resolution. Only BFG was rebuilt; all other engine artifacts, including FTEQW #49090407738, remain unchanged. The new APK still requires package verification, and BFG/Quake Enhanced both require fresh physical-device retests; CI does not certify gameplay.
 
-## Current device-tested engine status — 2026-12-19
+## Current device-tested engine status — 2026-12-29
 
 | Engine | Runtime | Device result | Verified scope |
 |---|---|---|---|
 | Quake II Enhanced / KEX rerelease | Q2REPRO (`q2repro`) | **Launch passed — user-confirmed** | Successfully starts on the target Android device through OAgin. Full campaign, graphics/audio, touch/gamepad, lifecycle and save/load tests are not claimed. |
+| Quake 4 / openQ4 | openQ4 0.15.0, Quake 4 Core #399 | **Fully working — user-confirmed** | OAgin 0.5.119 / versionCode 127 on the target Android device. The centered 16:9 viewport is accepted; the previously reported zoom-like gameplay presentation and texture distortion during camera turns are resolved. |
 
-The successful launch supersedes earlier notes that Q2REPRO had not yet been tested on a device. Detailed evidence scope and remaining test cases are recorded in [`docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`](docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md).
+Quake 4's full device acceptance on 2026-12-29 supersedes the previous pending 0.5.119 visual retest note. The successful launch supersedes earlier notes that Q2REPRO had not yet been tested on a device. Detailed evidence scope and remaining test cases are recorded in [`docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`](docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md).
 
 # OAgin engine integration plan
 
