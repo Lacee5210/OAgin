@@ -19,18 +19,18 @@ previous_android_load_alignment=16KiB
 previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
-app_package_status=queued
-app_package_workflow_run=52562351663
-app_package_workflow_number=1324
+app_package_status=package-pending
+app_package_workflow_run=pending
+app_package_workflow_number=pending
 app_version=0.5.119
 app_version_code=127
 package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=195
-artifact_manifest_revision=64
-reason=OAgin 0.5.119 package-only assembly after adding 16:9 geometry regression and correcting all versionCode/versionName assertions; reuse all thirteen verified ARM64 Cores
+revision=196
+artifact_manifest_revision=65
+reason=OAgin 0.5.119 package-only assembly after adding centered 16:9 geometry regression and correcting all three stale version assertions; reuse all thirteen verified ARM64 Cores
 
 previous_failed_package_workflow_run=52522847508
 previous_failed_package_workflow_number=1310
@@ -61,3 +61,7 @@ package_runner_state=queued
 isolated_selector_workflow_run=52562351656
 isolated_selector_workflow_number=407
 physical_device_graphics_validation=pending
+
+previous_failed_package_workflow_run=52562351663
+previous_failed_package_workflow_number=1324
+previous_failure=three source tests still asserted OAgin 0.5.118/versionCode 126; updated storage lifecycle, terminal theme and public storage assertions to 0.5.119/versionCode 127
