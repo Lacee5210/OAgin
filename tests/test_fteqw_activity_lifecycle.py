@@ -34,7 +34,13 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("surfacechange(surfaceReady, true, holder, surface)", text)
         self.assertIn("surfacechange(true, false, null, null)", text)
         self.assertIn("runtimeRoot.getPath().startsWith(privatePrefix)", text)
-        self.assertLess(text.index("super.onCreate(savedInstanceState);"), text.index("getWindow().takeSurface(this);"))
+        self.assertLess(text.index("super.onCreate(savedInstanceState);"), text.index("setContentView(mNativeContentView);"))
+        self.assertNotIn("getWindow().takeSurface(this)", text)
+        self.assertNotIn("getWindow().setFormat(", text)
+        self.assertIn("NativeContentView extends android.view.SurfaceView", text)
+        self.assertIn("mNativeContentView.setZOrderOnTop(false);", text)
+        self.assertIn("mNativeContentView.getHolder().setFormat(android.graphics.PixelFormat.RGB_565);", text)
+        self.assertIn("mNativeContentView.getHolder().addCallback(this);", text)
         on_create = text.split("protected void onCreate", 1)[1].split("private void maybeStartNativeOnLandscapeSurface", 1)[0]
         self.assertNotIn('System.loadLibrary("ftedroid")', on_create)
         self.assertNotIn("startup(pendingRuntimeDirectory", on_create)
@@ -42,6 +48,29 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertIn("Configuration.ORIENTATION_LANDSCAPE", text)
         self.assertIn("FTEQW_NATIVE_START_DEFERRED", text)
         self.assertIn("FTEQW_LANDSCAPE_SURFACE_READY", text)
+
+    def test_fteqw_game_surface_allows_touch_hud_view_composition(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        on_create = activity.split("protected void onCreate", 1)[1].split(
+            "private void maybeStartNativeOnLandscapeSurface", 1
+        )[0]
+        self.assertIn("NativeContentView extends android.view.SurfaceView", activity)
+        self.assertNotIn("getWindow().takeSurface(this)", on_create)
+        self.assertIn("mNativeContentView.setZOrderOnTop(false);", on_create)
+        self.assertIn("mNativeContentView.getHolder().addCallback(this);", on_create)
+        self.assertLess(on_create.index("contentRoot.addView(mNativeContentView"),
+                        on_create.index("contentRoot.addView(touchControls"))
+        self.assertIn("touchControls.setVisibility(android.view.View.VISIBLE);", on_create)
+        self.assertIn("touchControls.bringToFront();", on_create)
+        self.assertIn("FTEQW_RENDER_SURFACE_HOST", on_create)
+        self.assertIn("FTEQW_TOUCH_HUD_LAYOUT", on_create)
+
+        hud = activity.split("private OaginTouchControlsView createTouchControls()", 1)[1].split(
+            "private static int unicodeForKeyCode", 1
+        )[0]
+        self.assertIn("FTEQW_TOUCH_HUD_DRAWN", hud)
+        self.assertIn("super.onDraw(canvas);", hud)
+        self.assertIn("if (gameplayVisible && !gameplayDrawLogged", hud)
 
     def test_checked_in_fteqw_activity_is_hardened(self):
         text = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
