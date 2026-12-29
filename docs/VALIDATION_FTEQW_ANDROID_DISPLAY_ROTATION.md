@@ -1,3 +1,15 @@
+## 2026-12-29 — 0.5.122 gameplay-state succeeds, but HUD is not composited
+
+The target-device 0.5.122 screenshot still shows no virtual controls. The accompanying `oagin.log` narrows the failure: FTEQW starts on a stable 2388x1080 landscape Surface, `FTEQW_TOUCH_HUD_SYNC_STARTED` is recorded, and the native state poll transitions through `gameplay=true`. The control view is attached in Java source, yet the screenshot contains no HUD.
+
+The remaining defect was the type and Z-order of the renderer surface. `FTENativeActivity.onCreate()` used `getWindow().takeSurface(this)`, then placed the native game renderer on the Activity window Surface. Android's `Window.takeSurface()` contract says that the View hierarchy no longer draws into that Activity Surface. The shared OAgin HUD is a normal View in a FrameLayout, not a child of the native renderer; it could receive input/state changes without being composited above the game image.
+
+The fix replaces the window-owned Surface with `NativeContentView extends SurfaceView`. The FTEQW Activity now registers itself as the SurfaceView holder's `Callback2`, sets the same RGB_565 format on the holder, and keeps the existing deferred landscape-start, native startup, surface attach/detach and orientation enforcement. The normal Activity window remains available for drawing. The OAgin HUD is added above the SurfaceView, explicitly marked visible, and brought to the front.
+
+New diagnostics distinguish each part of the visibility path: `FTEQW_RENDER_SURFACE_HOST`, `FTEQW_TOUCH_HUD_LAYOUT` and `FTEQW_TOUCH_HUD_DRAWN`. The last marker is emitted only after the actual gameplay `onDraw()` callback runs with a non-zero view size. The source regression tests verify the holder callback and overlay ordering, and reject `Window.takeSurface()`. The upstream hardener was also updated to preserve the SurfaceView architecture.
+
+OAgin 0.5.123 / versionCode 131 is the package-only candidate. It reuses FTEQW Core #52620509461 and all other verified Engine Cores unchanged. Device acceptance remains pending until the movement stick, look surface and action controls are visibly drawn and usable in the 3D game, while menu cursor taps continue working.
+
 ## 2026-12-29 — OAgin 0.5.122 published; gameplay HUD device retest pending
 
 The APK-owned FTEQW lifecycle correction was packaged in stable [OAgin 0.5.122](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.122), versionCode **130**. Package-only workflow [#52628063287](https://github.com/Lacee5210/OAgin/actions/runs/52628063287) succeeded. Its clean-source gate passed **660 tests (2 skipped)** and Quake 4 host unit tests passed.
