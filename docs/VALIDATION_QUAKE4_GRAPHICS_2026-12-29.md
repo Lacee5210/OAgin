@@ -154,3 +154,16 @@ The APK-owned SDL host is now returned to the existing shared centered 16:9 view
 OAgin is bumped to 0.5.119 / versionCode 127. The package request reuses the already published Quake 4 Core #399 and all twelve other verified Engine Cores: `engine=package` is required, and no engine compiler may run. CI must pass source regressions, restore and hash-verify all thirteen Core artifacts, assemble the APK, verify APK/native hashes and 16 KiB ELF alignment, and publish the versioned APK plus SHA-256 sidecar.
 
 This source correction is not yet a claim of device acceptance. After installing 0.5.119, inspect `QUAKE4_SURFACE_GEOMETRY`: the display should remain 2388×1080 while the buffer, View, measured View and render viewport agree at 1920×1080. Then compare gameplay screenshots during a slow camera turn. If the distortion remains with the expected 16:9 geometry, the next investigation must trace projection/viewport transforms and texture sampling separately rather than reverting to a guessed FOV setting. The separate GLES renderer crash investigation remains independent.
+
+
+## Package-only workflow #1324 — final stale version assertions corrected
+
+Package workflow [#1324](https://github.com/Lacee5210/OAgin/actions/runs/52562351663) validated all thirteen existing ARM64 Core run IDs successfully. The clean-source regression suite then completed 658 tests with 2 skipped and 3 failures. All three failures were repository assertions that still expected the previously published OAgin 0.5.118 / versionCode 126 after the deliberate bump to 0.5.119 / versionCode 127:
+
+- `tests/test_oagin_storage_lifecycle.py` — `test_release_matrix_marker_is_valid_for_isolated_engine_or_package_stage`.
+- `tests/test_oagin_terminal_theme.py` — `test_current_app_version_retains_the_oagin_terminal_theme`.
+- `tests/test_public_oagin_storage.py` — `test_app_release_version_is_incremented_for_the_feature`.
+
+These were test-fixture version literals, not Quake 4 renderer, Java host, Core archive, hash or Android toolchain failures. The tests now expect versionCode 127 and versionName 0.5.119, matching `app/build.gradle`. No Core artifacts were restored and no APK assembly, Gradle build or Release publication began in #1324.
+
+The artifact manifest is now revision 65 and continues to select the same thirteen verified Core runs, with Quake 4 #399 unchanged. The engine matrix remains `engine=package` at revision 195. Isolated workflow #407 confirmed its package-only handoff succeeded while its native Build and Release jobs were skipped. The final package retry is workflow #1329 (run `52563502927`); package validation, Core restore, APK assembly, SHA-256/ELF/16 KiB verification and publication remain pending until that run completes.
