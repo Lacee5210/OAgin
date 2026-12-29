@@ -33,6 +33,15 @@ class SdlAspectViewportTests(unittest.TestCase):
                 }
             }
 
+            private static void expectCentered16By9(int width, int height, int expectedWidth, int expectedHeight) {
+                OaginViewportGeometry.Size size = OaginViewportGeometry.fit(width, height);
+                if (size.width != expectedWidth || size.height != expectedHeight) {
+                    throw new AssertionError(width + "x" + height + " -> " +
+                        size.width + "x" + size.height + ", expected centered 16:9 " +
+                        expectedWidth + "x" + expectedHeight);
+                }
+            }
+
             public static void main(String[] args) {
                 expect(1536, 695, 1536, 695);
                 expect(2388, 1080, 2388, 1080);
@@ -46,6 +55,8 @@ class SdlAspectViewportTests(unittest.TestCase):
                 if (legacy.width != 1236 || legacy.height != 695) {
                     throw new AssertionError("Explicit legacy contain helper changed.");
                 }
+                expectCentered16By9(2388, 1080, 1920, 1080);
+                expectCentered16By9(1920, 1080, 1920, 1080);
 
                 boolean rejected = false;
                 try {
@@ -54,7 +65,7 @@ class SdlAspectViewportTests(unittest.TestCase):
                     rejected = true;
                 }
                 if (!rejected) throw new AssertionError("Invalid aspect ratio was accepted.");
-                System.out.println("PASS: 7 full-display geometries, legacy contain helper and invalid-ratio rejection.");
+                System.out.println("PASS: 7 full-display geometries, 2 centered 16:9 layouts, legacy contain helper and invalid-ratio rejection.");
             }
         }"""
         with tempfile.TemporaryDirectory(prefix="oagin-viewport-") as temporary:
@@ -71,7 +82,7 @@ class SdlAspectViewportTests(unittest.TestCase):
                 text=True, capture_output=True,
             )
             self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
-            self.assertIn("7 full-display geometries", executed.stdout)
+            self.assertIn("7 full-display geometries, 2 centered 16:9 layouts", executed.stdout)
 
     def test_android_viewport_keeps_legacy_16_by_9_default_and_native_aspect_opt_in(self):
         source = self.read(
