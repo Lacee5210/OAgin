@@ -35,7 +35,7 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
             '!Q_strcasecmp(cmd, "seta") || !Q_strcasecmp(cmd, "alias") || '
             '!Q_strncasecmp(cmd, "+", 1))\n'
             '\t{\n'
-            '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\n", Cmd_Argv(0), Cmd_Args()));\n'
+            '\t\tZ_StrCat(&man->defaultoverrides, va("%s %s\\n", Cmd_Argv(0), Cmd_Args()));\n'
             '\t}\n'
             '\t\tif (allowreloadconfigs)\n'
             '\t\t{\n'
@@ -133,8 +133,8 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         self.assertIn("const char *overridecmd = Cmd_Argv(0);", fs)
         self.assertIn("if (*overridecmd == '+')", fs)
         self.assertIn("overridecmd++;", fs)
-        self.assertIn('va("%s %s\n", overridecmd, Cmd_Args())', fs)
-        self.assertNotIn('va("%s %s\n", Cmd_Argv(0), Cmd_Args())', fs)
+        self.assertIn('va("%s %s\\n", overridecmd, Cmd_Args())', fs)
+        self.assertNotIn('va("%s %s\\n", Cmd_Argv(0), Cmd_Args())', fs)
         self.assertEqual(fs.count("Cbuf_AddText(man->defaultoverrides, RESTRICT_LOCAL);"), 1)
         config_index = fs.index("CL_ExecInitialConfigs(")
         reload_gate_index = fs.index("if (reloadconfigs)")
