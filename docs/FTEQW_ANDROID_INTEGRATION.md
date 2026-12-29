@@ -1,5 +1,13 @@
 # OAgin FTEQW / FTEDroid Android integration
 
+## 2026-12-29 — gameplay HUD poll restart after deferred native startup
+
+The OAgin 0.5.121 target-device screenshot confirmed correct Quake 1 landscape output and working menu cursor taps, but the virtual FPS controls were absent after entering the 3D game. Source inspection found that the shared HUD is attached to the FTEQW Activity but remains in menu mode until its 150 ms `wantrelative()` poll reports gameplay.
+
+In the deferred-landscape startup flow, `onResume()` can occur before a stable Surface exists. The first poll sees `nativeStarted == false` and returns; when `surfaceChanged()` later completes native startup, the poll was not restarted. The new `startTouchModeSync(source)` helper starts it after successful native startup and Surface attachment and restarts it on resume. New diagnostics record poll startup and each gameplay-mode transition. The existing native state signal remains authoritative to preserve menu cursor behaviour.
+
+This is an APK-owned Java fix only. OAgin 0.5.122 / versionCode 130 will reuse FTEQW Core #52620509461, Quake 4 Core #52516427322 and every other verified native Engine Core unchanged. Physical-device retest must confirm the movement stick, look surface and action buttons appear during gameplay and that menu cursor taps still work.
+
 ## 2026-12-29 — OAgin 0.5.121 package published
 
 Stable [OAgin 0.5.121](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.121) / versionCode 129 is published. Package-only workflow [#52621366605](https://github.com/Lacee5210/OAgin/actions/runs/52621366605) passed the 659-test source regression suite (2 skipped), Quake 4 Android host unit tests, full fourteen-runtime matrix, native SHA-256 attestation, dependency/SONAME checks and APK ELF/ZIP 16 KB alignment. It restored thirteen independently built ARM64 Core artifacts; no native engine was rebuilt during package assembly.
