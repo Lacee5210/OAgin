@@ -53,6 +53,21 @@ def main() -> int:
         "enable GLQUAKE for Android GLES",
     )
 
+    # Upstream adds VKQUAKE globally when Vulkan headers are present, and again
+    # in its Android branch. The Android Vulkan renderer has priority 3 while
+    # GLES2 has priority 2. OAgin's landscape fix is implemented on GLES, so
+    # remove VKQUAKE after upstream feature detection to force the patched GLES path.
+    replace_once(
+        cmake,
+        "\tSET(FTE_DEFINES ${FTE_DEFINES};ANDROID;VKQUAKE;MULTITHREAD)\n"
+        "\tSET(FTE_LIBS ${FTE_LIBS} android log EGL ${SYS_LIBS} ${CMAKE_DL_LIBS})",
+        "\tSET(FTE_DEFINES ${FTE_DEFINES};ANDROID;MULTITHREAD)\n"
+        "\tSET(FTE_LIBS ${FTE_LIBS} android log EGL ${SYS_LIBS} ${CMAKE_DL_LIBS})\n"
+        "\t# OAgin Android uses EGL/GLES; Vulkan bypasses the patched landscape renderer.\n"
+        "\tlist(REMOVE_ITEM FTE_DEFINES VKQUAKE)",
+        "select patched GLES backend and disable higher-priority Android Vulkan backend",
+    )
+
     # The upstream desktop fteqw target links both client and server sources.
     # Android ftedroid omitted FTE_SERVER_FILES, leaving local-server symbols unresolved.
     replace_once(
@@ -266,6 +281,17 @@ def main() -> int:
         raise SystemExit("FTEQW OpenGL world/HUD paths do not both use the effective screen angle.")
     if "IF(OpenGL_FOUND OR ANDROID)" not in cmake_text:
         raise SystemExit("FTEQW Android GLQUAKE patch did not persist.")
+    if "SET(FTE_DEFINES ${FTE_DEFINES};ANDROID;VKQUAKE;MULTITHREAD)" in cmake_text:
+        raise SystemExit("FTEQW Android still explicitly enables the Vulkan renderer.")
+    if "list(REMOVE_ITEM FTE_DEFINES VKQUAKE)" not in cmake_text:
+        raise SystemExit("FTEQW Android Vulkan backend was not disabled.")
+    vulkan_detection = cmake_text.find("SET(FTE_DEFINES ${FTE_DEFINES};VKQUAKE)")
+    vulkan_removal = cmake_text.find("list(REMOVE_ITEM FTE_DEFINES VKQUAKE)")
+    android_target_start = cmake_text.find("ADD_LIBRARY(ftedroid MODULE")
+    if min(vulkan_detection, vulkan_removal, android_target_start) < 0 or not (vulkan_detection < vulkan_removal < android_target_start):
+        raise SystemExit("FTEQW Android Vulkan removal must follow upstream feature detection and precede the native target.")
+    if "SET(FTE_DEFINES ${FTE_DEFINES};ANDROID;MULTITHREAD)" not in cmake_text:
+        raise SystemExit("FTEQW Android target is missing its non-Vulkan platform definitions.")
     if "SET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_GNUTLS)" not in cmake_text:
         raise SystemExit("FTEQW Android NO_GNUTLS definition is missing.")
     android_target = cmake_text.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
@@ -301,7 +327,7 @@ def main() -> int:
         raise SystemExit("FTEQW post-config overrides still depend on the reloadconfigs branch.")
     if 'Con_Printf("OAgin FTE post-config overrides:' not in fs_text:
         raise SystemExit("FTEQW renderer orientation diagnostic is missing.")
-    print("PASS: FTEQW Android GLES/Vulkan patches and post-config manifest overrides verified.")
+    print("PASS: FTEQW Android GLES-only backend, Vulkan disable and post-config manifest overrides verified.")
     return 0
 
 
