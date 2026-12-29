@@ -1,3 +1,11 @@
+## 2026-12-29 — FTEQW HUD poll must start after deferred landscape startup
+
+OAgin 0.5.121 device output confirmed that Quake 1 now renders upright and menu cursor taps work, but the shared movement/action HUD remained hidden after a 3D game loaded. The FTEQW Activity already attaches `OaginTouchControlsView`; HUD visibility is driven by the engine's `wantrelative()` signal.
+
+The poll was only started in `onResume()`. With the landscape startup gate, Android can resume the Activity before its final Surface exists. The first poll then sees `nativeStarted == false` and exits without rescheduling. The Surface is created later and native startup succeeds, but no code restarted the poll. The shared HUD therefore remained in menu mode.
+
+The Activity now starts/restarts the 150 ms poll after successful native startup and Surface attachment, and again on Activity resume. It logs `FTEQW_TOUCH_HUD_SYNC_STARTED` and `FTEQW_TOUCH_HUD_MODE` transitions. The native `wantrelative()` state remains authoritative; this preserves menu cursor taps and prevents forcing the gameplay HUD over menus. Pause still removes the runnable and releases all held controls. This change is APK-owned Java only; no native FTEQW Core or unrelated engine is rebuilt.
+
 # Android touch, mouse cursor and menu input
 
 ## 2026-12-27 — Quake 4 v9 regression assertion refinement after run #363
