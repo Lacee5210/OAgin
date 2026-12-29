@@ -1,7 +1,7 @@
 engine=package
 status=package-pending
-pending_workflow_run=52522501363
-pending_workflow_number=1309
+pending_workflow_run=52522847508
+pending_workflow_number=1310
 arch=arm64-v8a
 openq4_version=0.15.0
 rmlui_version=6.3
@@ -20,8 +20,8 @@ previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
 app_package_status=package-pending
-app_package_workflow_run=52522501363
-app_package_workflow_number=1309
+app_package_workflow_run=52522847508
+app_package_workflow_number=1310
 app_version=0.5.118
 app_version_code=126
 package_mode=engine=package
@@ -29,4 +29,5 @@ quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
 revision=189
+artifact_manifest_revision=59
 reason=Package OAgin 0.5.118 from thirteen verified ARM64 Cores; pair Quake 4 with isolated native Core #399 without rebuilding engines
