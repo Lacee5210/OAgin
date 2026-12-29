@@ -19,11 +19,22 @@ class FteqwPostConfigManifestPatchTests(unittest.TestCase):
             (source / "CMakeLists.txt").write_text(
                 "IF(OpenGL_FOUND)\n"
                 "\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
+                "ELSE()\n"
+                "\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\n"
+                "ENDIF()\n"
+                "FIND_PATH(VULKAN_INCLUDE_DIR vulkan/vulkan.h)\n"
+                "IF(VULKAN_INCLUDE_DIR)\n"
+                "\tSET(FTE_DEFINES ${FTE_DEFINES};VKQUAKE)\n"
+                "ENDIF()\n"
+                "IF(ANDROID)\n"
+                "\tSET(FTE_DEFINES ${FTE_DEFINES};ANDROID;VKQUAKE;MULTITHREAD)\n"
+                "\tSET(FTE_LIBS ${FTE_LIBS} android log EGL ${SYS_LIBS} ${CMAKE_DL_LIBS})\n"
                 "\t\tADD_LIBRARY(ftedroid MODULE\n"
                 "\t\t\t${FTE_ARCH_FILES}\n"
                 "\t\t\t${FTE_COMMON_FILES}\n"
                 "\t\t\t${FTE_CLIENT_FILES}\n"
-                "\t\t)\n",
+                "\t\t)\n"
+                "ENDIF()\n",
                 encoding="utf-8",
             )
             (source / "engine/gl/gl_viddroid.c").write_text(
