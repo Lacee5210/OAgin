@@ -1,4 +1,5 @@
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -154,7 +155,8 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         # The Android display and EGL Surface are landscape, so all renderer
         # projections and the world camera must ignore a persisted 90-degree CVar.
         self.assertEqual(1, r2d.count("float Oagin_FTE_ScreenAngle(void)"))
-        self.assertIn("#ifdef ANDROID", r2d)
+        self.assertIn("#if defined(__ANDROID__)", r2d)
+        self.assertNotIn("#ifdef ANDROID", r2d)
         self.assertIn("return 0.0f;", r2d)
         self.assertEqual(1, r2d.count("gl_screenangle.value"))
         for source in (gl_draw, gl_rmain, sw_backend, sw_rast):
@@ -164,6 +166,42 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
                 self.assertNotIn("extern cvar_t gl_screenangle;", source)
         self.assertEqual(2, gl_rmain.count("Oagin_FTE_ScreenAngle()"))
         self.assertNotIn("extern cvar_t gl_screenangle;", sw_rast)
+
+        # Compile and execute the generated helper with both platform macro sets.
+        # The Android NDK defines __ANDROID__, not the bare ANDROID macro.
+        compiler = shutil.which("cc")
+        self.assertIsNotNone(compiler, "A host C compiler is required for the macro regression test.")
+        helper_start = r2d.index("float Oagin_FTE_ScreenAngle(void)")
+        helper_end = r2d.index("\\n}\\n", helper_start) + 3
+        helper = r2d[helper_start:helper_end]
+        c_source = (
+            "#include <stdbool.h>\\n"
+            "typedef int qboolean;\\n"
+            "typedef struct { float value; } cvar_t;\\n"
+            "static cvar_t gl_screenangle = {90.0f};\\n"
+            "static void Sys_Printf(const char *format, ...) { (void)format; }\\n"
+            + helper + "\\n"
+            "int main(void) {\\n"
+            "  float angle = Oagin_FTE_ScreenAngle();\\n"
+            "#if defined(__ANDROID__)\\n"
+            "  return angle == 0.0f ? 0 : 1;\\n"
+            "#else\\n"
+            "  return angle == 90.0f ? 0 : 2;\\n"
+            "#endif\\n"
+            "}\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            source_file = pathlib.Path(temporary) / "screen_angle.c"
+            source_file.write_text(c_source, encoding="utf-8")
+            for label, defines in (("android", ["-D__ANDROID__"]), ("desktop", [])):
+                output_file = pathlib.Path(temporary) / f"screen_angle_{label}"
+                build = subprocess.run(
+                    [compiler, "-std=c11", *defines, str(source_file), "-o", str(output_file)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(build.returncode, 0, build.stderr)
+                result = subprocess.run([str(output_file)], capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 0, f"{label} helper returned {result.returncode}: {result.stderr}")
 
     def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
         verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")

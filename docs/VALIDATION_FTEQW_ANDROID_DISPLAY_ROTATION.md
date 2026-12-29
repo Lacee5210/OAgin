@@ -1,3 +1,13 @@
+## 2026-12-29 — correct the Android compiler macro in the landscape renderer
+
+The 2026-12-29 OAgin 0.5.119 device log and screenshot reproduce the sideways Quake 1 presentation even though FTEQW starts normally on the final 2388x1080 landscape Surface. The log records a successful `System.loadLibrary("ftedroid")`, `started=true`, and `OAGIN_FTEQW_NATIVE_READY`; Activity orientation and Surface startup are therefore not the failing stage. The Core Store screenshot confirms that Core #50886566739 was installed, but successful native compilation alone did not prove that the Android-specific renderer branch was selected.
+
+The remaining defect was in the renderer helper introduced by Core #50886566739. It used `#ifdef ANDROID` to select the fixed-zero landscape angle. The Android NDK defines `__ANDROID__`, not the bare `ANDROID` macro for ordinary NDK application builds. Therefore the helper compiled its non-Android fallback on the device and returned the saved `gl_screenangle.value`, allowing a persisted 90-degree setting to rotate the Quake 1 menu and world despite the landscape Activity/Surface. This is a compile-time platform guard error, not a Core installation failure.
+
+The source patcher now emits `#if defined(__ANDROID__)`. The FTEQW source regression test checks the exact preprocessor guard and compiles/runs the generated helper twice: with `-D__ANDROID__` a stored 90-degree CVar must yield 0 degrees; without the Android macro, the desktop fallback must preserve 90 degrees. This protects both Android orientation and non-Android upstream behavior. The native diagnostic in the Android branch reports that the effective screen angle is zero.
+
+Only the FTEQW ARM64 Core is rebuilt with the pinned Android NDK 28.2.13676358. The package-only APK stage will then restore the new FTEQW artifact and all other previously verified immutable Engine Cores; it does not compile Quake 4, GZDoom, DOOM 3 BFG, or any unrelated engine. Physical-device acceptance remains a separate gate: after installing the APK containing the new Core, force-stop OAgin, cold-launch classic Quake, and verify that the menu, HUD and 3D world are upright in landscape. A successful CI build is not recorded as device acceptance.
+
 # FTEQW Android landscape rendering — native renderer correction
 
 Date: 2026-12-21  

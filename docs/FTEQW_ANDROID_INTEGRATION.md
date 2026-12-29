@@ -6,6 +6,13 @@
 **Renderer requirement:** OpenGL ES 2.0  
 **Upstream:** https://github.com/fte-team/fteqw
 
+## 2026-12-29 — fix the Android landscape macro guard
+
+The current OAgin 0.5.119 device log reproduces the Quake 1 sideways render while FTEQW starts successfully on a 2388x1080 landscape Surface. Core #50886566739 was installed, but its source helper used `#ifdef ANDROID`. Ordinary Android NDK application builds define `__ANDROID__`, not bare `ANDROID`; the helper therefore selected the desktop fallback and continued reading a saved `gl_screenangle`. The landscape Activity and deferred Surface startup were already functioning.
+
+The native source patcher now emits `#if defined(__ANDROID__)`, forcing the renderer's effective screen angle to zero only on Android. Regression coverage compiles and runs the exact helper with and without `-D__ANDROID__`, checking that Android ignores a stored 90-degree angle while desktop preserves it. See [the renderer validation record](VALIDATION_FTEQW_ANDROID_DISPLAY_ROTATION.md). Rebuild only the FTEQW ARM64 Core; the subsequent APK assembly restores the remaining verified cores unchanged. Physical-device acceptance is pending until the corrected APK is installed and retested.
+
+
 ## Source and local changes
 
 The OAgin release retains the supplied upstream source archive at `third_party/sources/fteqw-master.zip`. The archive SHA-256 and the SHA-256 digest of each engine support resource are recorded in `fteqw-runtime/src/main/assets/fte/oagin-fteqw-runtime.json`. The upstream license is retained at `third_party/licenses/fteqw/LICENSE`.

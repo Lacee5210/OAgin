@@ -97,7 +97,7 @@ def main() -> int:
         "// the renderer independently of Android's actual display orientation.\n"
         "float Oagin_FTE_ScreenAngle(void)\n"
         "{\n"
-        "#ifdef ANDROID\n"
+        "#if defined(__ANDROID__)\n"
         "\tstatic qboolean reported;\n"
         "\tif (!reported)\n"
         "\t{\n"
@@ -247,7 +247,7 @@ def main() -> int:
     helper = "float Oagin_FTE_ScreenAngle(void)"
     if r2d_text.count(helper) != 1:
         raise SystemExit("FTEQW Android effective screen-angle helper is missing or duplicated.")
-    if "#ifdef ANDROID" not in r2d_text or "return 0.0f;" not in r2d_text:
+    if "#if defined(__ANDROID__)" not in r2d_text or "return 0.0f;" not in r2d_text:
         raise SystemExit("FTEQW Android effective screen angle is not fixed to zero.")
     if r2d_text.count("gl_screenangle.value") != 1:
         raise SystemExit("FTEQW CVar must only be read by the central non-Android fallback.")
