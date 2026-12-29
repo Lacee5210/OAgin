@@ -1,3 +1,13 @@
+## 2026-12-29 — 0.5.121 orientation passed; gameplay HUD failure identified
+
+The target-device screenshot confirms the previous orientation fix: the Quake 1 3D world is upright in landscape and menu cursor taps are working. However, the shared OAgin movement and action controls are absent after entering gameplay.
+
+Source inspection found that the FTEQW Activity starts its 150 ms `wantrelative()` gameplay-state poll from `onResume()`. In the corrected deferred-start flow, `onResume()` can run before the landscape Surface is created; the poll then exits because `nativeStarted` is still false. The later `surfaceChanged()` path starts the engine but did not restart the poll, leaving `OaginTouchControlsView` in menu mode and invisible for the game session.
+
+OAgin 0.5.122 fixes this by starting the poll after successful native startup and Surface attachment, and on later Activity resumes. It adds diagnostics for poll startup and gameplay-state transitions. The native `wantrelative()` signal remains authoritative to preserve menu cursor behaviour. This is Java/package-only: FTEQW Core #52620509461 and all other verified Engine Cores are reused unchanged.
+
+Physical-device acceptance for 0.5.122 requires the movement stick, look surface and action buttons to appear in gameplay, allow movement/look/fire/jump/use, disappear in menus, and preserve working menu cursor clicks. Capture a new screenshot and `oagin.log`.
+
 ## 2026-12-29 — OAgin 0.5.121 published; physical-device Quake 1 retest pending
 
 The GLES-only FTEQW Core build [#52620509461](https://github.com/Lacee5210/OAgin/actions/runs/52620509461) and package-only workflow [#52621366605](https://github.com/Lacee5210/OAgin/actions/runs/52621366605) both completed successfully. The package workflow passed **659 source regression tests (2 skipped)** and the Quake 4 Android host unit tests. It restored all thirteen independently built ARM64 engine artifacts, reused every verified Core except the newly published FTEQW version, and did not rebuild any native engine.
