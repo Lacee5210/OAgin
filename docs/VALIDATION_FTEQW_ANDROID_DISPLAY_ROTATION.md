@@ -8,6 +8,15 @@ The source patcher now emits `#if defined(__ANDROID__)`. The FTEQW source regres
 
 Only the FTEQW ARM64 Core is rebuilt with the pinned Android NDK 28.2.13676358. The package-only APK stage will then restore the new FTEQW artifact and all other previously verified immutable Engine Cores; it does not compile Quake 4, GZDoom, DOOM 3 BFG, or any unrelated engine. Physical-device acceptance remains a separate gate: after installing the APK containing the new Core, force-stop OAgin, cold-launch classic Quake, and verify that the menu, HUD and 3D world are upright in landscape. A successful CI build is not recorded as device acceptance.
 
+
+## 2026-12-29 — corrected FTEQW ARM64 Core built and published
+
+The isolated-engine workflow [#52574593677](https://github.com/Lacee5210/OAgin/actions/runs/52574593677) completed successfully from source commit `3ecefe8c9aefd6af8b00ff25de71d6aa84c81cce`. Its complete Python regression gate passed **658 tests (2 skipped)**, including an actual host C compile/run of the renderer helper under both `-D__ANDROID__` and desktop conditions. The Android branch returns 0 degrees when the saved `gl_screenangle` CVar is 90 degrees; the desktop fallback still returns 90 degrees.
+
+Only `Build fteqw (ARM64)` was selected. The native build step and the subsequent archive-verification/publication job both succeeded. The independently verifiable FTEQW Core is published as [oagin-engine-fteqw-52574593677](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52574593677). Archive: `OAgin-ARM64-fteqw-52574593677.tar.gz`, 8,739,338 bytes; GitHub SHA-256: `1e36f508f99babd703a8d696ebdce07214ceb75036bab2d528656f342ee79722`.
+
+The artifact manifest is updated to FTEQW run **52574593677** (revision 66). The next stage is an APK **package-only** workflow for OAgin 0.5.120 / versionCode 128. It must restore this new FTEQW Core and reuse all remaining previously verified Engine Cores unchanged; it must not compile any native engine. The device acceptance gate is still open until the user installs the resulting APK and confirms the Quake 1 menu, HUD and 3D world are upright after a cold launch.
+
 # FTEQW Android landscape rendering — native renderer correction
 
 Date: 2026-12-21  
@@ -58,7 +67,7 @@ The Android FTEQW source patch now defines one shared helper in `engine/client/r
 ```c
 float Oagin_FTE_ScreenAngle(void)
 {
-#ifdef ANDROID
+#if defined(__ANDROID__)
     return 0.0f;
 #else
     return gl_screenangle.value;
