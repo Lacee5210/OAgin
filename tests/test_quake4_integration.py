@@ -61,8 +61,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         version = self.read("app/build.gradle")
 
-        self.assertIn("versionCode 126", version)
-        self.assertIn("versionName '0.5.118'", version)
+        self.assertIn("versionCode 127", version)
+        self.assertIn("versionName '0.5.119'", version)
         # The manifest pairing is invariant in both package-only and isolated
         # Quake 4 builds; the matrix marker is intentionally per-run.
         self.assertIn(marker.get("engine"), (
