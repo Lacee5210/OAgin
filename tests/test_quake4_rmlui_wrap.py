@@ -19,6 +19,12 @@ class Quake4RmlUiWrapTests(unittest.TestCase):
         self.assertEqual(patched, PATCHER.PATCHED_WRAP)
         self.assertIn("revision = ba95ffe8bfb6370efb2cdcca927eaad4710c5413", patched)
         self.assertIn("patch_directory = rmlui", patched)
+        self.assertIn(
+            "diff_files = rmlui/projection-geometry.patch, rmlui/positioned-overflow.patch, "
+            "rmlui/focus-reveal-geometry.patch, rmlui/masked-hit-test.patch, "
+            "rmlui/hidden-presentation-update.patch, rmlui/suppressed-presentation-render.patch",
+            patched,
+        )
         self.assertIn("dependency_names = rmlui", patched)
         self.assertNotIn("source_hash", patched)
         self.assertNotIn("codeload.github.com", patched)
