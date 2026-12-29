@@ -4,7 +4,7 @@
 The pristine repository cache is the release provenance anchor. Android-specific
 SDL3 and retained-menu input adaptations are applied only in a detached worktree.
 This checker proves that the cache remains clean at the approved commit, the build
-worktree differs only in the twenty-one reviewed Android input/SDL/display-settings files, and
+worktree differs only in the twenty-two reviewed Android input/SDL/display/dependency-pin files, and
 the configured game source inventory is byte-identical to the pristine commit.
 """
 from __future__ import annotations
@@ -24,6 +24,7 @@ EXPECTED_PATCHED_PATHS = {
     "src/framework/Session_menu.cpp",
     "src/framework/Session.h",
     "src/framework/Session_local.h",
+    "subprojects/rmlui.wrap",
     "tools/tests/sdl3_strict_window.py",
     "tools/tests/sdl3_multidisplay_windowing.py",
     "content/baseoq4/pak0/guis/menu/settings/system.gui",
