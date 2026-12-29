@@ -54,6 +54,7 @@ cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" \
   -DANDROID_PLATFORM=android-29 \
   -DANDROID_STL=c++_static \
   -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
   -DCMAKE_SHARED_LINKER_FLAGS='-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384' \
   -DCMAKE_MODULE_LINKER_FLAGS='-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384' \
   -DFTE_ENGINE_FTEDROID=ON \
@@ -82,6 +83,7 @@ usable_include = any(value and 'NOTFOUND' not in value and pathlib.Path(value).i
 if not usable_library or not usable_include:
     raise SystemExit("CMake did not find a usable NDK zlib library and include directory. FTEQW PK3 support would be incomplete.")
 PY
+python3 "$ROOT/tools/verify_fteqw_android_backend.py" "$BUILD_DIR/compile_commands.json"
 cmake --build "$BUILD_DIR" --target ftedroid --config Release --parallel "${OAGIN_BUILD_JOBS:-2}"
 
 BUILT_LIBRARY="$(find "$BUILD_DIR" -type f -name 'libftedroid.so' -print -quit)"
