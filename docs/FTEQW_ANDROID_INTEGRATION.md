@@ -1,6 +1,6 @@
 # OAgin FTEQW / FTEDroid Android integration
 
-**Current OAgin update:** 0.5.88 (execute FTE manifest overrides when configs are unchanged)  
+**Current OAgin update:** 0.5.120 (Android NDK macro guard fixes Quake 1 landscape renderer rotation)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
@@ -245,3 +245,12 @@ The earlier #50886566739 helper used the wrong `ANDROID` preprocessor guard. The
 
 The corrected FTEQW-only workflow [#52574593677](https://github.com/Lacee5210/OAgin/actions/runs/52574593677) passed the full 658-test source gate (2 skipped), built the ARM64 native Core and published [oagin-engine-fteqw-52574593677](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52574593677). Archive SHA-256: `1e36f508f99babd703a8d696ebdce07214ceb75036bab2d528656f342ee79722`. Only FTEQW was rebuilt. The OAgin 0.5.120 APK package-only build is now selected; all other engine artifacts must remain unchanged. Physical-device rendering acceptance is pending the new APK installation and Quake 1 cold-launch test.
 
+
+
+## 2026-12-29 — OAgin 0.5.120 Android landscape renderer release
+
+The incorrect bare `ANDROID` preprocessor guard in the shared effective-screen-angle helper was corrected to `#if defined(__ANDROID__)`. The Android FTEQW renderer now ignores persisted non-zero `gl_screenangle` values and uses zero degrees; desktop builds retain the original CVar behavior. The exact helper is compiled and executed by the source regression test under both platform macro sets.
+
+Only FTEQW ARM64 was rebuilt, in [isolated workflow #52574593677](https://github.com/Lacee5210/OAgin/actions/runs/52574593677). Its native Core is [oagin-engine-fteqw-52574593677](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52574593677), archive SHA-256 `1e36f508f99babd703a8d696ebdce07214ceb75036bab2d528656f342ee79722`. Stable [OAgin 0.5.120](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.120) / versionCode 128 was assembled package-only in workflow #52575304329. The package restored FTEQW #52574593677 and reused every other verified ARM64 Core unchanged. The clean-source gate passed 658 tests (2 skipped), and the combined fourteen-engine ARM64 library inventory, SHA-256 provenance and 16 KB ELF/APK alignment checks passed.
+
+APK SHA-256: `f34540a8591cf7a5e3d47982676645c8255058f2287af7d17c05ce9ef1125fe1`. Physical-device Quake 1 orientation acceptance remains pending until the 0.5.120 APK is installed and the game is cold-launched on the target phone. Do not equate CI success with device verification.

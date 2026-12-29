@@ -1,3 +1,14 @@
+
+## 2026-12-29 — OAgin 0.5.120 package published; physical-device acceptance pending
+
+The corrected FTEQW ARM64 Core was restored into the combined package from the independently published immutable Release asset; the package workflow did not rebuild any engine. Package-only workflow [#52575304329](https://github.com/Lacee5210/OAgin/actions/runs/52575304329) completed successfully and published stable [OAgin 0.5.120](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.120), versionCode **128**.
+
+APK: `OAgin-v0.5.120-Android-ARM64-debug.apk` (212,283,913 bytes). SHA-256: `f34540a8591cf7a5e3d47982676645c8255058f2287af7d17c05ce9ef1125fe1`. The [APK checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.120/OAgin-v0.5.120-Android-ARM64-debug.apk.sha256) is included in the Release.
+
+The package workflow passed **658 source regression tests (2 skipped)** and the Quake 4 Android host unit tests. It restored the new FTEQW Core #52574593677 and all other independently verified engine artifacts, then passed the full fourteen-engine ARM64 inventory, per-library SHA-256 provenance, dependency/SONAME checks and Android 16 KB ELF load-segment plus APK ZIP-alignment verification. The Core Host SDK ABI v1 example also compiled and passed its export/alignment checks. In package workflow #52575304329, the per-engine workflow selected package-only handoff; every native engine build and Core publication job was skipped. Exactly one engine, FTEQW, was rebuilt in its separate workflow [#52574593677](https://github.com/Lacee5210/OAgin/actions/runs/52574593677). Quake 4 and all other previously verified cores were reused unchanged.
+
+**Physical-device acceptance is not yet established.** The successful CI, native ELF and APK checks prove the corrected Android branch was compiled and packaged, but they do not prove the actual image is upright on the target phone. Install OAgin 0.5.120, force-stop OAgin, cold-launch classic Quake, and check the menu, HUD and 3D world in landscape. Record a fresh device screenshot and `oagin.log`; only then mark the orientation issue physically verified.
+
 ## 2026-12-29 — correct the Android compiler macro in the landscape renderer
 
 The 2026-12-29 OAgin 0.5.119 device log and screenshot reproduce the sideways Quake 1 presentation even though FTEQW starts normally on the final 2388x1080 landscape Surface. The log records a successful `System.loadLibrary("ftedroid")`, `started=true`, and `OAGIN_FTEQW_NATIVE_READY`; Activity orientation and Surface startup are therefore not the failing stage. The Core Store screenshot confirms that Core #50886566739 was installed, but successful native compilation alone did not prove that the Android-specific renderer branch was selected.
