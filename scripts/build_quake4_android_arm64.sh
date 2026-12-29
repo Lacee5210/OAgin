@@ -667,6 +667,7 @@ assert doc["androidPatchedSourceFiles"] == [
     "src/framework/Session_menu.cpp",
     "src/framework/Session.h",
     "src/framework/Session_local.h",
+    "subprojects/rmlui.wrap",
     "tools/tests/sdl3_multidisplay_windowing.py",
     "tools/tests/sdl3_strict_window.py",
     "content/baseoq4/pak0/guis/menu/settings/system.gui",
