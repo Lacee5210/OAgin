@@ -69,6 +69,35 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(marker, activity)
 
+    def test_fteqw_touch_hud_poll_starts_after_deferred_native_surface_start(self):
+        activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
+        startup = activity.split("private void maybeStartNativeOnLandscapeSurface", 1)[1].split(
+            "private void attachSurfaceIfReady", 1
+        )[0]
+        resume = activity.split("protected void onResume", 1)[1].split(
+            "protected void onPause", 1
+        )[0]
+        start_sync = activity.split("private void startTouchModeSync", 1)[1].split(
+            "private void attachSurfaceIfReady", 1
+        )[0]
+        poll = activity.split("private final Runnable touchModeSync", 1)[1].split(
+            "private void startTouchModeSync", 1
+        )[0]
+
+        self.assertIn('startTouchModeSync("native-start-success");', startup)
+        self.assertLess(
+            startup.index("nativeStarted = true;"),
+            startup.index('startTouchModeSync("native-start-success");'),
+        )
+        self.assertIn('startTouchModeSync("activity-resume");', resume)
+        self.assertIn("touchModeHandler.removeCallbacks(touchModeSync);", start_sync)
+        self.assertIn("touchModeHandler.post(touchModeSync);", start_sync)
+        self.assertIn("FTEQW_TOUCH_HUD_SYNC_STARTED", start_sync)
+        self.assertIn("boolean gameplay = wantrelative();", poll)
+        self.assertIn("touchControls.setGameplayMode(gameplay);", poll)
+        self.assertIn("FTEQW_TOUCH_HUD_MODE", poll)
+        self.assertIn("touchModeHandler.postDelayed(this, 150L);", poll)
+
     def test_fteqw_native_start_waits_for_the_final_landscape_surface(self):
         activity = (ROOT / "fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java").read_text(encoding="utf-8")
         on_create = activity.split("protected void onCreate", 1)[1].split(
@@ -121,6 +150,8 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
             "OAGIN_FTEQW_NATIVE_START_BEGIN",
             "OAGIN_FTEQW_NATIVE_START_RESULT",
             "OAGIN_FTEQW_NATIVE_READY",
+            "FTEQW_TOUCH_HUD_SYNC_STARTED",
+            "FTEQW_TOUCH_HUD_MODE",
             "FTEQW_SURFACE_CHANGED",
             "FTEQW_ACTIVITY_PAUSED",
             "FTEQW_ACTIVITY_DESTROYED",
