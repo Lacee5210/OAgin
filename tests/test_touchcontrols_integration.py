@@ -239,7 +239,9 @@ class TouchControlsIntegrationTests(unittest.TestCase):
 
         fte = self.read("fteqw-runtime/src/main/java/com/fteqw/FTENativeActivity.java")
         self.assertIn("touchControls.setGameplayMode(false);", fte)
-        self.assertIn("touchControls.setGameplayMode(wantrelative());", fte)
+        self.assertIn("boolean gameplay = wantrelative();", fte)
+        self.assertIn("touchControls.setGameplayMode(gameplay);", fte)
+        self.assertIn("FTEQW_TOUCH_HUD_MODE", fte)
         self.assertIn("touchModeHandler.postDelayed(this, 150L);", fte)
         self.assertIn('startTouchModeSync("native-start-success");', fte)
         self.assertIn('startTouchModeSync("activity-resume");', fte)
