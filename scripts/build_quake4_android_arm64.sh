@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UPSTREAM_TAG="v0.15.0"
 UPSTREAM_COMMIT="0fc858e6e7ea771859c122249a255a402f9c6363"
 OPENAL_VERSION="1.25.2"
+RMLUI_COMMIT="ba95ffe8bfb6370efb2cdcca927eaad4710c5413"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 JOBS="${OAGIN_BUILD_JOBS:-4}"
@@ -238,6 +239,7 @@ PATCHED_SOURCE_FILES=(
   src/framework/Session_menu.cpp
   src/framework/Session.h
   src/framework/Session_local.h
+  subprojects/rmlui.wrap
   tools/tests/sdl3_strict_window.py
   tools/tests/sdl3_multidisplay_windowing.py
   content/baseoq4/pak0/guis/menu/settings/system.gui
@@ -257,7 +259,7 @@ PATCHED_SOURCE_FILES=(
 git -C "$SOURCE" restore --source="$UPSTREAM_COMMIT" --worktree -- "${PATCHED_SOURCE_FILES[@]}"
 RESTORED_STATUS="$(git -C "$SOURCE" status --porcelain=v1 --untracked-files=all)"
 [[ -z "$RESTORED_STATUS" ]] || fail "Quake 4 source is not pristine after restoring the reviewed patch files: $RESTORED_STATUS"
-echo "Restored the twenty-one reviewed Quake 4 patch targets to pinned upstream before applying current Android patches."
+echo "Restored the twenty-two reviewed Quake 4 patch targets to pinned upstream before applying current Android patches."
 
 cleanup_run_workspace() {
   local exit_code=$?
@@ -271,6 +273,11 @@ cleanup_run_workspace() {
 trap cleanup_run_workspace EXIT
 [[ "$(git -C "$SOURCE" rev-parse HEAD)" == "$UPSTREAM_COMMIT" ]] || fail "Android Quake 4 worktree does not match the pinned openQ4 commit."
 cd "$SOURCE"
+
+# Keep the Meson wrap tied to the official RmlUi 6.3 release commit. The
+# upstream archive checksum currently fails on GitHub codeload; never replace
+# the expected hash with an unverified download digest.
+python3 "$ROOT/tools/patch_quake4_rmlui_wrap.py" --wrap "$SOURCE/subprojects/rmlui.wrap"
 
 # The SDL3 Android driver leaves window positioning/sizing to the Activity.
 # Patch only this detached Quake 4 worktree and compile its platform contract
@@ -286,6 +293,30 @@ python3 tools/tests/renderer_supersampling_safety.py
 python3 tools/tests/sdl3_strict_window.py
 python3 tools/tests/sdl3_multidisplay_windowing.py
 
+# Meson downloads this dependency from its immutable Git commit, not the
+# mismatching mutable codeload archive. Retain the established source directory
+# so the persistent Quake 4 build tree can reconfigure without unrelated resets.
+RMLUI_SOURCE="$SOURCE/subprojects/RmlUi-6.3"
+RMLUI_ARCHIVE_CACHE="$SOURCE/subprojects/packagecache/RmlUi-6.3.tar.gz"
+if [[ -L "$SOURCE/subprojects" ]]; then fail "Quake 4 subprojects directory must not be a symlink."; fi
+if [[ -e "$RMLUI_SOURCE" || -L "$RMLUI_SOURCE" ]]; then
+  [[ ! -L "$RMLUI_SOURCE" && -d "$RMLUI_SOURCE" ]] || fail "RmlUi source cache is not a regular directory."
+  RMLUI_CACHED_COMMIT="$(git -C "$RMLUI_SOURCE" rev-parse HEAD 2>/dev/null || true)"
+  if [[ "$RMLUI_CACHED_COMMIT" != "$RMLUI_COMMIT" ]]; then
+    echo "Removing only the stale extracted RmlUi 6.3 dependency source; pinned Git commit will be restored."
+    rm -rf -- "$RMLUI_SOURCE"
+  fi
+fi
+if [[ -e "$RMLUI_ARCHIVE_CACHE" || -L "$RMLUI_ARCHIVE_CACHE" ]]; then
+  [[ ! -L "$RMLUI_ARCHIVE_CACHE" && -f "$RMLUI_ARCHIVE_CACHE" ]] || fail "RmlUi archive cache is not a regular file."
+  echo "Removing the obsolete hash-mismatched RmlUi 6.3 codeload archive only."
+  rm -f -- "$RMLUI_ARCHIVE_CACHE"
+fi
+python3 -m mesonbuild.mesonmain subprojects download rmlui
+[[ -d "$RMLUI_SOURCE" && -s "$RMLUI_SOURCE/CMakeLists.txt" ]] || fail "Pinned RmlUi 6.3 Git source is missing."
+RMLUI_ACTUAL_COMMIT="$(git -C "$RMLUI_SOURCE" rev-parse HEAD)"
+[[ "$RMLUI_ACTUAL_COMMIT" == "$RMLUI_COMMIT" ]] || fail "RmlUi source commit mismatch: expected $RMLUI_COMMIT, found $RMLUI_ACTUAL_COMMIT."
+echo "PASS: RmlUi 6.3 resolved to verified commit $RMLUI_ACTUAL_COMMIT; openQ4 packagefiles/rmlui overlay retained."
 python3 -m mesonbuild.mesonmain subprojects download sdl3
 SDL_DIR="$(python3 -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
 SDL_SOURCE="$SOURCE/subprojects/$SDL_DIR"
@@ -509,6 +540,9 @@ asset_hashes = {p.relative_to(assets).as_posix(): hashlib.sha256(p.read_bytes())
 manifest = {
     "schemaVersion": 1, "engine": "Quake 4 / openQ4", "upstreamVersion": "0.15.0", "sourceCommit": commit,
     "engineAssets": sorted(asset_hashes), "engineAssetSha256": asset_hashes,
+    "rmluiVersion": "6.3", "rmluiSourceCommit": "ba95ffe8bfb6370efb2cdcca927eaad4710c5413",
+    "rmluiWrapMode": "meson-wrap-git-pinned-commit",
+    "rmluiPatchedWrapSha256": hashlib.sha256((pathlib.Path(openq4_source) / "subprojects/rmlui.wrap").read_bytes()).hexdigest(),
     "sdlVersion": "3.4.18", "sdlSourceArchiveSha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
     "sdlJavaPackage": "com.oagin.quake4.sdl", "sdlNativeJniPrefix": "com_oagin_quake4_sdl",
     "sdlNativeSourceSha256": hashlib.sha256((pathlib.Path(sdl_source) / "src/core/android/SDL_android.c").read_bytes()).hexdigest(),
@@ -544,6 +578,7 @@ manifest = {
         "src/framework/Session_menu.cpp",
         "src/framework/Session.h",
         "src/framework/Session_local.h",
+        "subprojects/rmlui.wrap",
         "tools/tests/sdl3_multidisplay_windowing.py",
         "tools/tests/sdl3_strict_window.py",
         "content/baseoq4/pak0/guis/menu/settings/system.gui",
@@ -569,6 +604,7 @@ manifest = {
         "src/framework/Session_menu.cpp",
         "src/framework/Session.h",
         "src/framework/Session_local.h",
+        "subprojects/rmlui.wrap",
         "tools/tests/sdl3_multidisplay_windowing.py",
         "tools/tests/sdl3_strict_window.py",
         "content/baseoq4/pak0/guis/menu/settings/system.gui",
@@ -603,6 +639,10 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 doc = json.loads((root / "assets/quake4/oagin-quake4-runtime.json").read_text())
 assert doc["sourceCommit"] == sys.argv[2]
+assert doc["rmluiVersion"] == "6.3"
+assert doc["rmluiSourceCommit"] == "ba95ffe8bfb6370efb2cdcca927eaad4710c5413"
+assert doc["rmluiWrapMode"] == "meson-wrap-git-pinned-commit"
+assert len(doc["rmluiPatchedWrapSha256"]) == 64
 assert doc["androidWindowPlacementPatchId"] == "android-activity-owned-surface-v9"
 assert len(doc["androidWindowPlacementPatchSha256"]) == 64
 assert doc["androidSurfaceContractPatchId"] == "oagin-sdl3-native-aspect-surface-v2"
