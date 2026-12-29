@@ -1,3 +1,14 @@
+## 2026-12-29 — 0.5.120 device retest: Android Vulkan priority bypasses the GLES landscape fix
+
+The user-installed OAgin 0.5.120 still shows Quake 1 rotated by 90 degrees. The uploaded `oagin.log` confirms that Core #52574593677 was installed, the classic Quake profile launched, `libftedroid.so` loaded successfully, and FTEQW attached to a stable 2388x1080 landscape Surface. This is a confirmed device failure of 0.5.120; the previous `__ANDROID__` CVar fix did not correct the active rendering path.
+
+The pinned upstream FTEQW CMake logic adds `VKQUAKE` when Vulkan headers are found and explicitly adds it again in the Android platform branch. The Android Vulkan renderer advertises priority 3 in `engine/gl/gl_viddroid.c`, while GLES2 advertises priority 2. Thus, on a device with Vulkan support, FTEQW prefers a renderer that the prior landscape patch did not modify. OAgin's FTEQW Android integration requires OpenGL ES 2.0, so the Android target must not compile the Vulkan renderer.
+
+The new FTEQW-only source fix removes `VKQUAKE` from the final Android `FTE_DEFINES` list after upstream feature detection, retaining `ANDROID` and `GLQUAKE`. CMake exports `compile_commands.json`; `tools/verify_fteqw_android_backend.py` rejects any FTEQW compile command containing `VKQUAKE` and requires both `ANDROID` and `GLQUAKE` on `engine/gl/gl_viddroid.c`. The source regression fixture starts with an upstream-like CMake configuration where Vulkan is enabled globally, then verifies that the Android branch removes it before the native target.
+
+Only FTEQW ARM64 is selected for recompilation. The target application version is OAgin 0.5.121 / versionCode 129; the existing 0.5.120 release remains the current stable APK until the new isolated Core build and package-only APK verification complete. Physical-device acceptance remains pending until 0.5.121 is installed and Quake 1 is cold-launched successfully.
+
+
 
 ## 2026-12-29 — OAgin 0.5.120 package published; physical-device acceptance pending
 
