@@ -1,3 +1,19 @@
+## 2026-12-29 — Quake 1 HUD composition fix: use a dedicated FTEQW SurfaceView
+
+The OAgin 0.5.122 device trace showed that the deferred gameplay-state poll was working: `FTEQW_TOUCH_HUD_SYNC_STARTED` was recorded after native startup, and `FTEQW_TOUCH_HUD_MODE gameplay=true surfaceReady=true` followed. The latest screenshot nevertheless showed no controls. This separated HUD visibility from input routing and gameplay-state detection.
+
+The root cause was the FTEQW host's `getWindow().takeSurface(this)`. Android documents that taking the Activity window Surface disables drawing of the normal View hierarchy into that Surface. The FTEQW host had placed `OaginTouchControlsView` in a `FrameLayout`, but its native game renderer owned the Activity window Surface, so the regular View-based HUD was not composited over the rendered game.
+
+The Activity now uses a dedicated `NativeContentView extends SurfaceView`. Its `SurfaceHolder` receives the Activity's existing callbacks, RGB_565 format and native `surfacechange()` lifecycle. The Activity window is no longer taken over. The SurfaceView remains behind the Activity View hierarchy; the OAgin touch HUD is added afterward, made explicitly visible and brought to the front. This uses Android's documented SurfaceView composition model so sibling View overlays can appear above the game surface.
+
+New diagnostics:
+- `FTEQW_RENDER_SURFACE_HOST`: confirms the dedicated SurfaceView host and its Z-order policy.
+- `FTEQW_TOUCH_HUD_LAYOUT`: reports the overlay dimensions, attachment, shown state and alpha.
+- `FTEQW_TOUCH_HUD_DRAWN`: confirms the gameplay HUD's `onDraw()` ran and records its final dimensions.
+- Existing `FTEQW_TOUCH_HUD_MODE` remains the native gameplay/menu state.
+
+The upstream-import hardener now emits a SurfaceView-based host rather than `Window.takeSurface()`. Regression tests reject the old Activity-window surface path and verify the SurfaceView holder callback, overlay ordering and actual gameplay draw diagnostic. The package target is OAgin 0.5.123 / versionCode 131. This is Java/Android host work only; all verified native Engine Cores are reused unchanged. Physical-device acceptance remains pending until the overlay is visible and functional on the target phone.
+
 ## 2026-12-29 — OAgin 0.5.122 package published
 
 Stable OAgin 0.5.122 / versionCode 130 is published. Package-only workflow #52628063287 passed 660 regression tests (2 skipped) and the Quake 4 Android host unit tests. It restored the thirteen independently verified ARM64 Engine Cores, verified the fourteen-runtime matrix and native SHA-256 inventories, then passed Android 16 KB ELF and APK ZIP alignment checks. The APK contains 52 declared ARM64 native libraries. No native engine was rebuilt in this package-only workflow.
