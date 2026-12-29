@@ -1,5 +1,11 @@
 # OAgin FTEQW / FTEDroid Android integration
 
+## 2026-12-29 — OAgin 0.5.122 package published
+
+OAgin 0.5.122 / versionCode 130 is stable and published. Package-only workflow [#52628063287](https://github.com/Lacee5210/OAgin/actions/runs/52628063287) passed 660 clean-source tests (2 skipped), Quake 4 Android host unit tests, the complete 14-runtime ARM64 matrix, all per-library SHA-256 attestations and 16 KB ELF/ZIP alignment. It restored all thirteen independently built Core artifacts and rebuilt zero native engines. APK size is 211,860,617 bytes; SHA-256 is `4feb7d32d4929288bdd899e6a47b8a981044ebe45d3c4c5996f2959f7f2c9f93`.
+
+The application contains the Java-only FTEQW gameplay HUD lifecycle correction. FTEQW Core #52620509461 and Quake 4 Core #52516427322 remain unchanged. Device validation is still required to confirm the virtual movement/look/actions appear in gameplay and the menu cursor remains functional.
+
 ## 2026-12-29 — gameplay HUD poll restart after deferred native startup
 
 The OAgin 0.5.121 target-device screenshot confirmed correct Quake 1 landscape output and working menu cursor taps, but the virtual FPS controls were absent after entering the 3D game. Source inspection found that the shared HUD is attached to the FTEQW Activity but remains in menu mode until its 150 ms `wantrelative()` poll reports gameplay.
