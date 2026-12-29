@@ -1617,4 +1617,13 @@ The checked-in Quake 4 Java SDL host and the Quake 4 builder now use the default
 
 The native surface-contract v2 patch is intentionally retained: it checks that the SurfaceHolder buffer, SurfaceView bounds, measured bounds and OAgin render viewport agree exactly, while allowing valid landscape dimensions. Its historical `NATIVE_ASPECT` marker identifies that v2 contract generation; it does not force the renderer viewport to fill the whole device width. The package-only host overlay supplies the current 16:9 Java source when the immutable Quake 4 Core is restored.
 
-OAgin 0.5.119 / versionCode 127 is a package-only release request. It reuses Quake 4 Core #399 and the other twelve verified Core artifacts; the engine selector must remain `engine=package`. Physical-device acceptance remains open until the installed build reports a 1920×1080 buffer/View/measured/render viewport on the 2388×1080 display and the gameplay image is checked during camera rotation.
+OAgin 0.5.119 / versionCode 127 was published through package-only workflow #1330, reusing Quake 4 Core #399 and the other twelve verified Core artifacts; no engine was rebuilt. The user then installed the APK and confirmed that Quake 4 works fully as expected on the target Android device. The centered 16:9 presentation is accepted, and the previously reported zoom-like view and camera-turn texture distortion are confirmed resolved.
+
+
+## Physical-device acceptance — OAgin 0.5.119 — 2026-12-29
+
+**Status: user-confirmed working.** After installing OAgin 0.5.119 (versionCode 127), the user confirmed that Quake 4 is now fully suitable/functional on the target Android device. The earlier zoom-like gameplay image and texture/perspective distortion while turning the character are resolved with the APK-owned centered 16:9 gameplay viewport.
+
+The relevant implementation is confined to the APK-owned SDL/Java host and its builder: Quake 4 uses the shared centered 16:9 viewport while Android retains the full native display/Activity size. On a 2388×1080 display, the intended game surface is 1920×1080 with 234-pixel side margins. The immutable Quake 4 ARM64 Core #399 and all other Engine Cores were reused; no native engine was rebuilt. CI package verification is recorded under workflow [#1330](https://github.com/Lacee5210/OAgin/actions/runs/52564526700), and the published build is [OAgin 0.5.119](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.119).
+
+This acceptance record is based on the user's direct device confirmation on 2026-12-29. It does not claim that the separate Ghidra/native renderer crash-address investigation has been completed or that every unrelated openQ4 diagnostic warning has been independently eliminated.
