@@ -288,10 +288,18 @@ def main() -> int:
                 failures.append("Quake 4 SDL3 version is not the pinned 3.4.18")
             if manifest.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or manifest.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
                 failures.append("Quake 4 SDL3 Java/JNI namespace is not unique")
-            if manifest.get("androidSurfaceContractPatchId") != "oagin-sdl3-validated-16-9-surface-v1":
-                failures.append("Quake 4 SDL3 does not attest the validated 16:9 Android surface contract")
-            if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("androidSurfaceContractPatchSha256", ""))):
-                failures.append("Quake 4 SDL3 surface-contract patch SHA-256 is missing")
+            expected_surface_patch_id = "oagin-sdl3-native-aspect-surface-v2"
+            if manifest.get("androidSurfaceContractPatchId") != expected_surface_patch_id:
+                failures.append("Quake 4 SDL3 does not attest the native-aspect v2 Android surface contract")
+            patch_hash = manifest.get("androidSurfaceContractPatchSha256", "")
+            if not re.fullmatch(r"[0-9a-f]{64}", str(patch_hash)):
+                failures.append("Quake 4 SDL3 surface-contract patch SHA-256 is missing or malformed")
+            else:
+                patcher = ROOT / "tools/patch_quake4_sdl_surface_contract.py"
+                if patcher.is_symlink() or not patcher.is_file():
+                    failures.append("Quake 4 SDL3 surface-contract patcher source is missing or unsafe")
+                elif hashlib.sha256(patcher.read_bytes()).hexdigest() != patch_hash:
+                    failures.append("Quake 4 SDL3 surface-contract patcher SHA-256 does not match the Core manifest")
             for field in ("sdlNativeSourceSha256", "sdlJavaSourceSha256"):
                 if not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get(field, ""))):
                     failures.append(f"Quake 4 SDL3 namespace provenance hash is missing: {field}")
@@ -303,6 +311,15 @@ def main() -> int:
                 failures.append("Quake 4 relocated SDL3 Java host is missing")
             else:
                 java_text = [item.read_text(encoding="utf-8") for item in java_files]
+                surface_file = q4_java_root / "SDLSurface.java"
+                if not surface_file.is_file() or surface_file.is_symlink():
+                    failures.append("Quake 4 SDL3 surface source is missing or unsafe")
+                else:
+                    surface_text = surface_file.read_text(encoding="utf-8")
+                    if "OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT" not in surface_text:
+                        failures.append("Quake 4 SDL3 Java surface lacks the native-aspect v2 contract marker")
+                    if "OAGIN_QUAKE4_SURFACE_CONTRACT_V1" in surface_text:
+                        failures.append("Quake 4 SDL3 Java surface retains the obsolete fixed-16:9 contract")
                 if not any("package com.oagin.quake4.sdl;" in item for item in java_text):
                     failures.append("Quake 4 relocated SDL3 package declaration is missing")
                 if any("org.libsdl.app" in item for item in java_text):

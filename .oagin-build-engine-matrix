@@ -1,3 +1,3 @@
 engine=package
-reason=2026-12-29-oagin-0.5.118-package-only-regression-fix-after-stale-quake4-id-tests
-revision=190
+reason=2026-12-29-oagin-0.5.118-package-only-v2-native-aspect-quake4-surface-validator-fix
+revision=191

@@ -20,18 +20,22 @@ previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
 app_package_status=package-pending
-app_package_workflow_run=52524796556
-app_package_workflow_number=1311
+app_package_workflow_run=pending
+app_package_workflow_number=1312
 app_version=0.5.118
 app_version_code=126
 package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=190
-artifact_manifest_revision=60
-reason=Retry OAgin 0.5.118 package-only assembly after removing stale Quake 4 Actions run-ID literals from regression tests; reuse all thirteen verified ARM64 Cores
+revision=191
+artifact_manifest_revision=61
+reason=Retry OAgin 0.5.118 package-only assembly after aligning restore/runtime-matrix checks with Quake 4 SDL3 native-aspect v2 provenance; reuse all thirteen verified ARM64 Cores
 
 previous_failed_package_workflow_run=52522847508
 previous_failed_package_workflow_number=1310
 previous_failure=two regression tests pinned obsolete Quake 4 Core run ID 52384125038; corrected to follow manifest-selected Core dynamically
+
+previous_failed_package_workflow_run=52524796556
+previous_failed_package_workflow_number=1311
+previous_failure=Quake 4 Core #399 archive SHA-256 passed; downloader rejected correct native-aspect v2 patch ID because validators still required obsolete fixed-16:9 v1 contract

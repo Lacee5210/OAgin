@@ -101,6 +101,9 @@ RTCW_SOURCE_PINS = {
 }
 RTCW_CACHE_DIRECTORY = ".cache/rtcw/native-output/arm64-v8a"
 
+QUAKE4_SURFACE_CONTRACT_PATCH_ID = "oagin-sdl3-native-aspect-surface-v2"
+QUAKE4_SURFACE_CONTRACT_MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT"
+QUAKE4_SURFACE_CONTRACT_LEGACY_MARKER = "OAGIN_QUAKE4_SURFACE_CONTRACT_V1"
 
 
 def fail(message: str) -> "NoReturn":
@@ -436,6 +439,29 @@ def remove_quake4_payload(root: Path) -> None:
             target.unlink()
 
 
+def verify_quake4_surface_contract(root: Path, metadata: dict, java_root: Path) -> None:
+    """Verify exact native-aspect SDL3 patch provenance and its generated Java source."""
+    if metadata.get("androidSurfaceContractPatchId") != QUAKE4_SURFACE_CONTRACT_PATCH_ID:
+        fail("Quake 4 SDL3 surface-contract patch ID is not the native-aspect v2 contract.")
+    recorded_hash = metadata.get("androidSurfaceContractPatchSha256")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(recorded_hash or "")):
+        fail("Quake 4 SDL3 surface-contract patch SHA-256 is missing or malformed.")
+    patcher_path = root / "tools/patch_quake4_sdl_surface_contract.py"
+    if patcher_path.is_symlink() or not patcher_path.is_file():
+        fail("The checked-out Quake 4 SDL3 surface-contract patcher is missing or unsafe.")
+    patcher_hash = hashlib.sha256(patcher_path.read_bytes()).hexdigest()
+    if recorded_hash != patcher_hash:
+        fail("Quake 4 SDL3 surface-contract patcher SHA-256 does not match the Core manifest.")
+    surface_path = java_root / "SDLSurface.java"
+    if surface_path.is_symlink() or not surface_path.is_file():
+        fail("Quake 4 SDL3 SDLSurface.java is missing or unsafe.")
+    surface_source = surface_path.read_text(encoding="utf-8")
+    if QUAKE4_SURFACE_CONTRACT_MARKER not in surface_source:
+        fail("Quake 4 SDL3 Java surface does not contain the native-aspect v2 contract marker.")
+    if QUAKE4_SURFACE_CONTRACT_LEGACY_MARKER in surface_source:
+        fail("Quake 4 SDL3 Java surface still contains the obsolete fixed-16:9 contract.")
+
+
 def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> None:
     native_path = root / native_dir
     manifest_path = root / manifest
@@ -561,10 +587,7 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
                 fail(f"Quake 4 redistributable runtime/attribution file is missing: {relative}")
         if metadata.get("sdlJavaPackage") != "com.oagin.quake4.sdl" or metadata.get("sdlNativeJniPrefix") != "com_oagin_quake4_sdl":
             fail("Quake 4 SDL3 Java/JNI namespace attestation is incorrect.")
-        if metadata.get("androidSurfaceContractPatchId") != "oagin-sdl3-validated-16-9-surface-v1":
-            fail("Quake 4 SDL3 validated 16:9 surface-contract attestation is missing.")
-        if not re.fullmatch(r"[0-9a-f]{64}", str(metadata.get("androidSurfaceContractPatchSha256", ""))):
-            fail("Quake 4 SDL3 surface-contract patch SHA-256 is missing.")
+        verify_quake4_surface_contract(root, metadata, java_root)
     print(f"PASS: restored {len(libraries)} native libraries and provenance for {native_dir.split('/')[0]}.")
 
 

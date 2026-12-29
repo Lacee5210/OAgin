@@ -1253,6 +1253,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         build_workflow = self.read(".github/workflows/android-arm64-per-engine.yml")
         package_workflow = self.read(".github/workflows/android-arm64-package-verified.yml")
         downloader = self.read("scripts/download_engine_release_artifact.py")
+        self.assertIn('"oagin-sdl3-native-aspect-surface-v2"', downloader)
+        self.assertNotIn('"oagin-sdl3-validated-16-9-surface-v1"', downloader)
         self.assertIn("quake4) EXPECTED_NDK=\"30.0.16248370\"", build_one)
         self.assertIn('bash "$ROOT/scripts/build_quake4_android_arm64.sh"', build_one)
         self.assertIn('"id":"quake4","ndk":"30.0.16248370"', build_workflow)
@@ -1267,6 +1269,48 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn("finalize_restored_engine_with_apk_host(", downloader)
         overlay_helper = downloader.split("def finalize_restored_engine_with_apk_host(", 1)[1].split("def download_release(", 1)[0]
         self.assertLess(overlay_helper.index("finalize_restored_engine("), overlay_helper.index("apply_quake4_java_host_overlay("))
+
+    def test_quake4_native_aspect_contract_manifest_matches_exact_patcher_and_java_marker(self):
+        import hashlib
+        import importlib.util
+        import tempfile
+
+        downloader_path = ROOT / "scripts/download_engine_release_artifact.py"
+        spec = importlib.util.spec_from_file_location("oagin_quake4_surface_contract_test", downloader_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        downloader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(downloader)
+
+        patcher_path = ROOT / "tools/patch_quake4_sdl_surface_contract.py"
+        patcher_hash = hashlib.sha256(patcher_path.read_bytes()).hexdigest()
+        with tempfile.TemporaryDirectory(prefix="oagin-q4-surface-contract-") as temporary:
+            java_root = Path(temporary)
+            surface = java_root / "SDLSurface.java"
+            surface.write_text(
+                "// OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT\n"
+                "private static boolean hasValidOaginGameDimensions(int width, int height) { return true; }\n",
+                encoding="utf-8",
+            )
+            metadata = {
+                "androidSurfaceContractPatchId": "oagin-sdl3-native-aspect-surface-v2",
+                "androidSurfaceContractPatchSha256": patcher_hash,
+            }
+            downloader.verify_quake4_surface_contract(ROOT, metadata, java_root)
+
+            legacy_metadata = dict(metadata)
+            legacy_metadata["androidSurfaceContractPatchId"] = "oagin-sdl3-validated-16-9-surface-v1"
+            with self.assertRaises(SystemExit):
+                downloader.verify_quake4_surface_contract(ROOT, legacy_metadata, java_root)
+
+            wrong_hash_metadata = dict(metadata)
+            wrong_hash_metadata["androidSurfaceContractPatchSha256"] = "0" * 64
+            with self.assertRaises(SystemExit):
+                downloader.verify_quake4_surface_contract(ROOT, wrong_hash_metadata, java_root)
+
+            surface.write_text("// OAGIN_QUAKE4_SURFACE_CONTRACT_V1\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                downloader.verify_quake4_surface_contract(ROOT, metadata, java_root)
 
     def test_quake4_package_restore_reapplies_checked_out_java_host_after_core_verification(self):
         import importlib.util

@@ -1600,3 +1600,10 @@ The Ghidra #7 workflow step ended successfully at the AnalyzeHeadless process le
 
 
 The Ghidra workflow's Java-error detector was also corrected to use fixed-string matches. The old extended-regex pattern was over-escaped and failed to match the actual AnalyzeHeadless compiler output. The new job checks the exact Java compile error, script-load error and missing-class messages with `grep -Fq`, while retaining the per-ELF completion marker and required renderer caller/CFG section checks. The integration regression test verifies both the decompiler parameter plumbing and the fail-closed workflow gate.
+
+
+## Quake 4 SDL3 surface-contract provenance v2 — 2026-12-29
+
+The authoritative Quake 4 Android surface contract is now `oagin-sdl3-native-aspect-surface-v2`, not the earlier fixed-16:9 `v1` contract described in historical sections above. The Quake 4 builder applies `tools/patch_sdl_aspect_viewport.py --native-aspect` and then `tools/patch_quake4_sdl_surface_contract.py`. The latter requires a valid landscape drawable and exact agreement between the SurfaceHolder buffer, measured SurfaceView, OAgin viewport and render bounds before SDL publishes native dimensions. This preserves the full measured Activity aspect on ultrawide devices; it does not force a centered 16:9 drawable.
+
+The Core manifest records both `androidSurfaceContractPatchId=oagin-sdl3-native-aspect-surface-v2` and the SHA-256 of the exact patcher source used for the build. Package restore and ARM64 runtime-matrix verification must match that ID, compare the patcher source hash with the recorded value and require the `OAGIN_QUAKE4_SURFACE_CONTRACT_V2_NATIVE_ASPECT` marker in the restored `SDLSurface.java`. They reject the legacy fixed-16:9 marker. This ties the immutable Core Android surface behavior to the patch source that produced it without rebuilding or modifying native libraries.
