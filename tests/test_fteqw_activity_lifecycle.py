@@ -78,6 +78,8 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
         self.assertNotIn("System.exit(", text)
         self.assertIn("protected void onPause()", text)
         self.assertIn("protected void onDestroy()", text)
+        self.assertIn("NativeContentView extends android.view.SurfaceView", text)
+        self.assertNotIn("getWindow().takeSurface(this)", text)
 
     def test_fteqw_enhanced_kpf_is_allowlisted_and_native_startup_is_logged(self):
         main = (ROOT / "app/src/main/java/com/oagin/app/MainActivity.java").read_text(encoding="utf-8")
@@ -182,6 +184,9 @@ class FteqwActivityLifecycleTests(unittest.TestCase):
             "OAGIN_FTEQW_NATIVE_READY",
             "FTEQW_TOUCH_HUD_SYNC_STARTED",
             "FTEQW_TOUCH_HUD_MODE",
+            "FTEQW_RENDER_SURFACE_HOST",
+            "FTEQW_TOUCH_HUD_LAYOUT",
+            "FTEQW_TOUCH_HUD_DRAWN",
             "FTEQW_SURFACE_CHANGED",
             "FTEQW_ACTIVITY_PAUSED",
             "FTEQW_ACTIVITY_DESTROYED",
