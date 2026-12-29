@@ -1,3 +1,11 @@
+## 2026-12-29 — OAgin 0.5.122 package published
+
+Stable OAgin 0.5.122 / versionCode 130 is published. Package-only workflow #52628063287 passed 660 regression tests (2 skipped) and the Quake 4 Android host unit tests. It restored the thirteen independently verified ARM64 Engine Cores, verified the fourteen-runtime matrix and native SHA-256 inventories, then passed Android 16 KB ELF and APK ZIP alignment checks. The APK contains 52 declared ARM64 native libraries. No native engine was rebuilt in this package-only workflow.
+
+APK: `OAgin-v0.5.122-Android-ARM64-debug.apk` (211,860,617 bytes). SHA-256: `4feb7d32d4929288bdd899e6a47b8a981044ebe45d3c4c5996f2959f7f2c9f93`. The checksum sidecar is included in the GitHub Release.
+
+The APK contains the FTEQW Activity fix that restarts the gameplay HUD state poll after deferred native startup. Physical-device acceptance remains pending until the movement stick, look surface and action buttons appear during gameplay and menu cursor taps continue working.
+
 ## 2026-12-29 — OAgin 0.5.122 candidate source freeze
 
 The FTEQW deferred-start HUD poll correction and its regression checks are committed. The package-only manifest targets OAgin 0.5.122 / versionCode 130 and reuses the already published FTEQW Core #52620509461 plus every other verified ARM64 Core unchanged. The clean-source regression suite and combined APK verification are the remaining CI gates; physical-device touch HUD acceptance remains pending.
