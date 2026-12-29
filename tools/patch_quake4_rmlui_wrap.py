@@ -34,6 +34,7 @@ url = {RMLUI_REPOSITORY}
 revision = {RMLUI_COMMIT}
 depth = 1
 patch_directory = rmlui
+diff_files = rmlui/projection-geometry.patch, rmlui/positioned-overflow.patch, rmlui/focus-reveal-geometry.patch, rmlui/masked-hit-test.patch, rmlui/hidden-presentation-update.patch, rmlui/suppressed-presentation-render.patch
 
 [provide]
 dependency_names = rmlui
