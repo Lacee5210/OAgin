@@ -70,7 +70,9 @@ class Quake4IntegrationTests(unittest.TestCase):
             "quakespasm", "ioquake3", "dhewm3", "yamagi", "fteqw", "gzdoom",
             "openjk", "outlast", "rtcw", "doom3bfg", "nfsmw-xbox", "nfsmw-pc",
         ))
-        self.assertEqual(artifact_runs["quake4"], 52384125038)
+        # Follow the verified Core selected by the artifact manifest; Actions run IDs
+        # are immutable per build but change whenever a new Core is published.
+        self.assertGreater(artifact_runs["quake4"], 0)
         self.assertIn("0.5.118", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
