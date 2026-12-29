@@ -30,13 +30,17 @@ CREATE = '''	@Override
 	protected void onCreate(android.os.Bundle savedInstanceState)
 	{
 		super.onCreate(savedInstanceState);
-		getWindow().takeSurface(this);
-		getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
 		getWindow().setSoftInputMode(
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
 				| WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		mNativeContentView = new NativeContentView(this);
 		mNativeContentView.mActivity = this;
+		// Use a dedicated SurfaceView so Android can composite Activity Views above
+		// the game surface; Window.takeSurface() disables that View rendering path.
+		mNativeContentView.setZOrderOnTop(false);
+		mNativeContentView.getHolder().setFormat(android.graphics.PixelFormat.RGB_565);
+		mNativeContentView.getHolder().addCallback(this);
+		android.util.Log.i("FTEDroid", "FTEQW_RENDER_SURFACE_HOST host=SurfaceView zOrderOnTop=false");
 		setContentView(mNativeContentView);
 		mNativeContentView.requestFocus();
 		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
@@ -194,6 +198,20 @@ SHOW_QUIT = '''\t// Called by native code on errors / normal engine exit. Never 
 def patch(text: str) -> str:
     if "OAgin FTEQW lifecycle hardening" in text:
         return text
+    # The renderer must own a dedicated SurfaceView, not the Activity window surface.
+    # Window.takeSurface() stops the normal View hierarchy from drawing into the
+    # Activity surface, which leaves the OAgin touch HUD invisible despite receiving input.
+    view_anchor = "static class NativeContentView extends android.view.View"
+    view_replacement = "static class NativeContentView extends android.view.SurfaceView"
+    if view_anchor in text:
+        text, view_count = text.replace(view_anchor, view_replacement, 1), 1
+    elif view_replacement in text:
+        view_count = 1
+    else:
+        raise ValueError("Could not find the reviewed FTEQW NativeContentView declaration.")
+    if "getWindow().takeSurface(this)" in text and "OAgin FTEQW lifecycle hardening" in text:
+        raise ValueError("Refusing to re-harden an already OAgin-patched Activity with a window-owned Surface.")
+
     # Remove upstream eager static loading; load after Activity super.onCreate instead.
     text2, count = re.subn(r'\n\tstatic\s*\{\s*System\.loadLibrary\("ftedroid"\);\s*(?://[^\n]*)?\n\t\}\s*', '\n', text, count=1)
     if count != 1:
