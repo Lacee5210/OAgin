@@ -85,3 +85,15 @@ The builder downloads RmlUi separately before the SDL3 dependency and checks `gi
 Added `tools/patch_quake4_rmlui_wrap.py` and `tests/test_quake4_rmlui_wrap.py`. The patcher is idempotent, verifies the exact prior upstream wrap, rejects unknown wrap contents and symlinks, and checks its post-write contents. Tests cover exact migration, commit/overlay retention, idempotency, unknown-content rejection and symlink rejection. The main Quake 4 integration suite verifies builder call order, exact Git commit validation and provenance inclusion.
 
 Quake 4 build #397 (Actions run 52515740193, source commit `233f419e3452ee632de95a17554c2bc221691118`) was queued with `engine=quake4` only. It includes the immutable RmlUi pin, source provenance allowlist update and regression test. The next acceptance gate is a completed source/regression gate, successful RmlUi Git checkout/hash verification, then a completed ARM64 native build and the exact seven-library/ELF/dependency/16 KiB checks. No new Core or APK is claimed until those steps and publication succeed.
+
+
+## Final Quake 4 manifest gate correction and current queued build — 2026-12-29
+
+The first two runs after the RmlUi Git pin were intentionally stopped before native compilation by a stale literal list in the final generated-Core-manifest verifier:
+
+- #397 (run 52515740193, source commit 233f419e34) passed the new RmlUi Git pin helper and the 22-file source-provenance check, then its Python suite reported one failure in `test_quake4_builder_runs_only_quake4_touch_and_openal_source_patches_before_build`: the final `doc["androidPatchedSourceFiles"]` assertion did not yet include `subprojects/rmlui.wrap`.
+- #398 (run 52516120322, source commit bdd23697dc) repeated the same assertion failure. It also passed the new wrap-git patcher tests. Both runs completed 657 tests with two skipped and one failure; neither started Meson/Ninja native compilation.
+
+The build script's final artifact-manifest allowlist now includes `subprojects/rmlui.wrap`, and the integration regression extracts the final assertion block rather than relying on the earlier generated manifest list. This is separate from the already-added provenance verifier and source-hash list, both of which accepted the 22nd reviewed file.
+
+Quake 4 ARM64 build #399 (run 52516427322, source commit `56594b3bd557c3d0fcf09cfd5fa3a950dc1c0e30`) is the corrected attempt. It keeps `engine=quake4` and uses the existing Quake 4 source/build cache; all other Engine Cores remain unchanged. At the time this note was written, #399 had not yet been assigned a running self-hosted job, so no successful native build or new Core is claimed. The previous verified Core #391 remains the installed/publishable baseline until #399 completes native compilation, ELF/dependency/16 KiB verification and Release publication.
