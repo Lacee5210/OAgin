@@ -140,7 +140,7 @@ def verify(args: argparse.Namespace) -> None:
         unexpected = sorted(set(build_status) - EXPECTED_PATCHED_PATHS)
         missing = sorted(EXPECTED_PATCHED_PATHS - set(build_status))
         raise ValueError(
-            "Android worktree changes do not match the reviewed SDL3 patch set; "
+            "Android worktree changes do not match the reviewed Android source/dependency patch set; "
             f"unexpected={unexpected}, missing={missing}"
         )
     if any(status != " M" for status in build_status.values()):
