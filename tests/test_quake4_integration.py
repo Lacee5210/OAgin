@@ -933,7 +933,8 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertIn('"patchedOpenQ4SessionHeaderSha256"', builder)
         self.assertIn('"patchedOpenQ4SessionLocalHeaderSha256"', builder)
         self.assertIn('doc["androidTouchMenuRoutePatchId"] == "android-touch-menu-event-consumer-v9"', builder)
-        paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1]
+        # The final artifact-manifest verifier must validate every attested Android/dependency patch path.
+        paths_block = builder.split('assert doc["androidPatchedSourceFiles"] == [', 1)[1].split("\\n]", 1)[0]
         self.assertIn('"src/framework/EventLoop.cpp",', paths_block)
         self.assertIn('"src/framework/Session_menu.cpp",', paths_block)
         self.assertIn('"src/framework/Session.h",', paths_block)
