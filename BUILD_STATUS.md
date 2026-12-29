@@ -127,3 +127,13 @@ latest_apk_sha256_sidecar=OAgin-v0.5.120-Android-ARM64-debug.apk.sha256
 fteqw_android_landscape_fix=ndk-__ANDROID__-macro-guard
 fteqw_effective_android_screen_angle=0
 quake1_physical_device_test_required=true
+
+pending_quake1_orientation_fix=FTEQW_ANDROID_GLES_BACKEND_ONLY
+pending_engine=fteqw
+pending_app_version=0.5.121
+pending_app_version_code=129
+pending_build_matrix_revision=202
+pending_engine_rebuild_scope=fteqw-only
+pending_root_cause=FTEQW Android CMake enables VKQUAKE when Vulkan headers are present; Android Vulkan renderer priority is 3 versus GLES2 priority 2, so the previous GLES-only landscape fix could be bypassed
+pending_fix=remove VKQUAKE from Android FTE_DEFINES after upstream feature detection; verify compile_commands contains GLQUAKE and ANDROID but no VKQUAKE
+latest_device_evidence=0.5.120 installed FTEQW Core #52574593677 successfully but Quake 1 remains rotated on a 2388x1080 landscape Surface
