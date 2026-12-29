@@ -166,7 +166,7 @@ Package workflow [#1324](https://github.com/Lacee5210/OAgin/actions/runs/5256235
 
 These were test-fixture version literals, not Quake 4 renderer, Java host, Core archive, hash or Android toolchain failures. The tests now expect versionCode 127 and versionName 0.5.119, matching `app/build.gradle`. No Core artifacts were restored and no APK assembly, Gradle build or Release publication began in #1324.
 
-The artifact manifest is now revision 65 and continues to select the same thirteen verified Core runs, with Quake 4 #399 unchanged. The engine matrix remains `engine=package` at revision 195. Isolated workflow #407 confirmed its package-only handoff succeeded while its native Build and Release jobs were skipped. The final package retry is workflow #1329 (run `52563502927`); package validation, Core restore, APK assembly, SHA-256/ELF/16 KiB verification and publication remain pending until that run completes.
+The artifact manifest is now revision 65 and continues to select the same thirteen verified Core runs, with Quake 4 #399 unchanged. The engine matrix remains `engine=package` at revision 195. Isolated workflow #407 confirmed its package-only handoff succeeded while its native Build and Release jobs were skipped. The intermediate #1329 retry was cancelled during runner-queue recovery. The authoritative package retry is #1330 (run `52564526700`), which completed successfully and published OAgin 0.5.119; the detailed successful result is recorded below.
 
 
 ## OAgin 0.5.119 — centered 16:9 viewport host fix packaged and published
@@ -182,4 +182,17 @@ The stable GitHub Release [OAgin 0.5.119](https://github.com/Lacee5210/OAgin/rel
 
 APK SHA-256: `db9eac6ffceab4e8dfd3887eeb4d96c0056e480a444d3056ba37568e738e995e`.
 
-The APK-owned Quake 4 SDL host and builder now both select the existing centered 16:9 viewport. For the previously recorded 2388×1080 display, the required accepted geometry is a 1920×1080 buffer, SurfaceView, measured View and render viewport, with 234-pixel side margins; Android's Activity and physical display remain at 2388×1080. The source geometry regression verifies 2388×1080 to 1920×1080 containment. The new APK has **not** yet been visually accepted on the handset: install 0.5.119 and confirm `QUAKE4_SURFACE_GEOMETRY` plus a gameplay capture during camera rotation before deciding whether any remaining texture distortion requires a separate projection or texture-sampling investigation.
+The APK-owned Quake 4 SDL host and builder now both select the existing centered 16:9 viewport. For the previously recorded 2388×1080 display, the required accepted geometry is a 1920×1080 buffer, SurfaceView, measured View and render viewport, with 234-pixel side margins; Android's Activity and physical display remain at 2388×1080. The source geometry regression verifies 2388×1080 to 1920×1080 containment. The user subsequently installed OAgin 0.5.119 on the target Android device and confirmed that Quake 4 now works fully as expected. The previously reported zoom-like/wide gameplay presentation and texture distortion while turning are confirmed resolved. This user confirmation supersedes the earlier pending-device-acceptance note.
+
+
+## Quake 4 physical-device acceptance — user-confirmed — 2026-12-29
+
+After installing the published OAgin **0.5.119** APK (versionCode **127**), the user confirmed that Quake 4 now operates fully as expected on the target Android device. The previously reported symptoms are considered resolved:
+
+- Gameplay no longer has the reported zoom-like / excessively wide presentation.
+- Texture/perspective distortion previously noticed while turning the character is no longer present.
+- The centered 16:9 Android gameplay viewport correction is accepted by the user.
+
+This is a user-confirmed physical-device acceptance result, not an inference from CI. The corresponding CI evidence remains workflow [#1330](https://github.com/Lacee5210/OAgin/actions/runs/52564526700), which passed the 658-test source suite (2 skipped), Quake 4 Android host tests, all thirteen verified Core restores, the fourteen-runtime ARM64 matrix, native SHA-256 inventories, Gradle APK assembly and 16 KiB ELF verification. The stable APK is [OAgin 0.5.119](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.119), SHA-256 `db9eac6ffceab4e8dfd3887eeb4d96c0056e480a444d3056ba37568e738e995e`.
+
+No native Core was rebuilt for this viewport correction; Quake 4 Core #399 and the other twelve verified Engine Cores were reused. The earlier renderer-crash/Ghidra investigation remains a separate diagnostic history and is not being reclassified by this gameplay-graphics acceptance statement.
