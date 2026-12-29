@@ -133,8 +133,8 @@ pending_engine=package
 pending_app_version=0.5.123
 pending_app_version_code=131
 package_request=2026-12-29-oagin-0.5.123-fteqw-surfaceview-touch-hud-overlay-core-52620509461
-package_build_matrix_revision=209
-pending_engine_rebuild_scope=fteqw-only
+package_build_matrix_revision=210
+pending_engine_rebuild_scope=package-only-no-native-engine-build
 fteqw_previous_root_cause=Android Vulkan renderer priority 3 bypassed the patched GLES2 renderer priority 2; 0.5.121 Core disables VKQUAKE for Android
 fteqw_android_backend=GLES2_GLQUAKE_ANDROID_no_VKQUAKE_verified_in_compile_commands
 latest_device_evidence=OAgin 0.5.122 device log reaches FTEQW_TOUCH_HUD_MODE gameplay=true but screen screenshot has no controls; Window.takeSurface prevents normal View hierarchy drawing. 0.5.123 replaces it with SurfaceView.
