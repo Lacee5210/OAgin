@@ -28,9 +28,9 @@ package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=193
-artifact_manifest_revision=62
-reason=OAgin 0.5.119 package-only assembly after restoring Quake 4 centered 16:9 gameplay viewport; reuse all thirteen verified ARM64 Cores
+revision=194
+artifact_manifest_revision=63
+reason=OAgin 0.5.119 package-only assembly after adding exact 2388x1080 to 1920x1080 centered 16:9 geometry regression; reuse all thirteen verified ARM64 Cores
 
 previous_failed_package_workflow_run=52522847508
 previous_failed_package_workflow_number=1310
