@@ -297,8 +297,9 @@ python3 tools/tests/sdl3_multidisplay_windowing.py
 # mismatching mutable codeload archive. Retain the established source directory
 # so the persistent Quake 4 build tree can reconfigure without unrelated resets.
 RMLUI_SOURCE="$SOURCE/subprojects/RmlUi-6.3"
-RMLUI_ARCHIVE_CACHE="$SOURCE/subprojects/packagecache/RmlUi-6.3.tar.gz"
-if [[ -L "$SOURCE/subprojects" ]]; then fail "Quake 4 subprojects directory must not be a symlink."; fi
+RMLUI_PACKAGECACHE="$SOURCE/subprojects/packagecache"
+RMLUI_ARCHIVE_CACHE="$RMLUI_PACKAGECACHE/RmlUi-6.3.tar.gz"
+if [[ -L "$SOURCE/subprojects" || -L "$RMLUI_PACKAGECACHE" ]]; then fail "Quake 4 subprojects/packagecache directories must not be symlinks."; fi
 if [[ -e "$RMLUI_SOURCE" || -L "$RMLUI_SOURCE" ]]; then
   [[ ! -L "$RMLUI_SOURCE" && -d "$RMLUI_SOURCE" ]] || fail "RmlUi source cache is not a regular directory."
   RMLUI_CACHED_COMMIT="$(git -C "$RMLUI_SOURCE" rev-parse HEAD 2>/dev/null || true)"
