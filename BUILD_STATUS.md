@@ -28,7 +28,7 @@ package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=198
+revision=199
 artifact_manifest_revision=65
 reason=OAgin 0.5.119 package-only assembly after adding centered 16:9 geometry regression and correcting all three stale version assertions; reuse all thirteen verified ARM64 Cores
 
@@ -71,7 +71,7 @@ final_package_workflow_number=1330
 package_assembly_job_id=162640746846
 package_assembly_job_conclusion=success
 matrix_revision=196
-physical_device_graphics_validation=pending
+physical_device_graphics_validation=user-confirmed-passed
 
 previous_failed_package_workflow_run=52562351663
 previous_failed_package_workflow_number=1324
@@ -93,4 +93,13 @@ native_library_sha256_inventory=success
 apk_elf_16k_alignment=success
 core_host_sdk_abi_v1=success
 package_engine_cores_rebuilt=0
-physical_device_graphics_validation=pending
+physical_device_graphics_validation=user-confirmed-passed
+
+physical_device_graphics_validation_date=2026-12-29
+physical_device_graphics_validation_app=OAgin-0.5.119
+physical_device_graphics_validation_version_code=127
+physical_device_graphics_validation_result=fully-functional-user-confirmed
+quake4_zoom_like_projection=user-confirmed-resolved
+quake4_camera_turn_texture_distortion=user-confirmed-resolved
+quake4_centered_16_9_viewport=accepted-by-user
+device_validation_source=user-confirmation-in-conversation
