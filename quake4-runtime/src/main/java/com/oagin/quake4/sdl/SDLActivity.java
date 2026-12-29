@@ -495,7 +495,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         // Keep the 3D surface and native touch controls on the same centered 16:9 canvas.
-        setContentView(new OaginGameViewport(this, mLayout, true));
+        setContentView(new OaginGameViewport(this, mLayout));
 
         setWindowStyle(false);
 
