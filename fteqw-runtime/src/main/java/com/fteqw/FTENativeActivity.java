@@ -41,7 +41,7 @@ public class FTENativeActivity extends android.app.Activity implements android.v
 	private boolean landscapeWaitLogged;
 
 //	private static native void oncreate(String bindir, String basedir, byte[] savedstate);
-static class NativeContentView extends android.view.View
+static class NativeContentView extends android.view.SurfaceView
 	{
 		FTENativeActivity mActivity;
 		public NativeContentView(android.content.Context context)
@@ -57,6 +57,7 @@ static class NativeContentView extends android.view.View
 	private OaginTouchControlsView touchControls;
 	private final Handler touchModeHandler = new Handler(Looper.getMainLooper());
 	private boolean touchModeStateKnown;
+	private boolean touchHudLayoutLogged;
 	private boolean lastTouchGameplayMode;
 	private final Runnable touchModeSync = new Runnable() {
 		@Override public void run() {
@@ -146,21 +147,39 @@ static class NativeContentView extends android.view.View
 		super.onCreate(savedInstanceState);
 		forceLandscapeOrientation("activity-create", "manifest");
 		FteqwDiagnostics.info(this, "FTEQW_ACTIVITY_CREATE_BEGIN", "pid=" + android.os.Process.myPid() + " taskId=" + getTaskId());
-		getWindow().takeSurface(this);
-		getWindow().setFormat(android.graphics.PixelFormat.RGB_565);
 		getWindow().setSoftInputMode(
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
 				| WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		mNativeContentView = new NativeContentView(this);
 		mNativeContentView.mActivity = this;
+		// Use a dedicated SurfaceView so Android can composite the OAgin HUD in
+		// the normal View hierarchy above the native game surface.
+		mNativeContentView.setZOrderOnTop(false);
+		mNativeContentView.getHolder().setFormat(android.graphics.PixelFormat.RGB_565);
+		mNativeContentView.getHolder().addCallback(this);
 		FrameLayout contentRoot = new FrameLayout(this);
 		contentRoot.addView(mNativeContentView, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		touchControls = createTouchControls();
+		touchControls.setVisibility(android.view.View.VISIBLE);
+		touchControls.setAlpha(1.0f);
 		touchControls.setGameplayMode(false);
 		contentRoot.addView(touchControls, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		touchControls.bringToFront();
 		setContentView(contentRoot);
+		FteqwDiagnostics.info(this, "FTEQW_RENDER_SURFACE_HOST",
+				"host=SurfaceView zOrderOnTop=false hudLayer=ViewHierarchyAboveSurface");
+		touchControls.addOnLayoutChangeListener((view, left, top, right, bottom,
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			if (!touchHudLayoutLogged && right > left && bottom > top) {
+				touchHudLayoutLogged = true;
+				FteqwDiagnostics.info(this, "FTEQW_TOUCH_HUD_LAYOUT",
+						"bounds=" + (right - left) + "x" + (bottom - top)
+						+ " attached=" + view.isAttachedToWindow()
+						+ " shown=" + view.isShown() + " alpha=" + view.getAlpha());
+			}
+		});
 		mNativeContentView.requestFocus();
 		mNativeContentView.getViewTreeObserver().addOnGlobalLayoutListener(this);
 
@@ -629,7 +648,27 @@ static class NativeContentView extends android.view.View
 				axis(0, 0, x);
 				axis(0, 1, y);
 			}
-		});
+		}) {
+			private boolean gameplayVisible;
+			private boolean gameplayDrawLogged;
+
+			@Override public void setGameplayMode(boolean enabled) {
+				if (enabled && !gameplayVisible) gameplayDrawLogged = false;
+				gameplayVisible = enabled;
+				super.setGameplayMode(enabled);
+			}
+
+			@Override protected void onDraw(android.graphics.Canvas canvas) {
+				super.onDraw(canvas);
+				if (gameplayVisible && !gameplayDrawLogged && isShown()
+						&& getWidth() > 0 && getHeight() > 0) {
+					gameplayDrawLogged = true;
+					FteqwDiagnostics.info(FTENativeActivity.this, "FTEQW_TOUCH_HUD_DRAWN",
+							"bounds=" + getWidth() + "x" + getHeight()
+							+ " shown=" + isShown() + " alpha=" + getAlpha());
+				}
+			}
+		};
 	}
 
 	private static int unicodeForKeyCode(int keyCode)
