@@ -1,3 +1,4 @@
+import json
 import pathlib
 import shutil
 import subprocess
@@ -16,7 +17,13 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
         (source / "CMakeLists.txt").write_text(
             "IF(OpenGL_FOUND)\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};GLQUAKE)\n"
             "ELSE()\n\tSET(FTE_LIB_DEFINES ${FTE_LIB_DEFINES};NO_OPENGL)\nENDIF()\n"
+            "FIND_PATH(VULKAN_INCLUDE_DIR vulkan/vulkan.h)\n"
+            "IF(VULKAN_INCLUDE_DIR)\n"
+            "\tSET(FTE_DEFINES ${FTE_DEFINES};VKQUAKE)\n"
+            "ENDIF()\n"
             "IF(ANDROID)\n"
+            "\tSET(FTE_DEFINES ${FTE_DEFINES};ANDROID;VKQUAKE;MULTITHREAD)\n"
+            "\tSET(FTE_LIBS ${FTE_LIBS} android log EGL ${SYS_LIBS} ${CMAKE_DL_LIBS})\n"
             "\t\tADD_LIBRARY(ftedroid MODULE\n"
             "\t\t\t${FTE_ARCH_FILES}\n"
             "\t\t\t${FTE_COMMON_FILES}\n"
@@ -119,6 +126,15 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
 
         self.assertIn("IF(OpenGL_FOUND OR ANDROID)", cmake)
         self.assertIn("NO_GNUTLS", cmake)
+        self.assertIn("list(REMOVE_ITEM FTE_DEFINES VKQUAKE)", cmake)
+        self.assertIn("SET(FTE_DEFINES ${FTE_DEFINES};VKQUAKE)", cmake)
+        self.assertNotIn("SET(FTE_DEFINES ${FTE_DEFINES};ANDROID;VKQUAKE;MULTITHREAD)", cmake)
+        self.assertIn("SET(FTE_DEFINES ${FTE_DEFINES};ANDROID;MULTITHREAD)", cmake)
+        detection_index = cmake.index("SET(FTE_DEFINES ${FTE_DEFINES};VKQUAKE)")
+        removal_index = cmake.index("list(REMOVE_ITEM FTE_DEFINES VKQUAKE)")
+        target_index = cmake.index("ADD_LIBRARY(ftedroid MODULE")
+        self.assertLess(detection_index, removal_index)
+        self.assertLess(removal_index, target_index)
         android_target = cmake.split("ADD_LIBRARY(ftedroid MODULE", 1)[1].split(")", 1)[0]
         self.assertIn("${FTE_SERVER_FILES}", android_target)
         self.assertIn("return VK_Init(info, extnames, 1, VKVID_CreateSurface, NULL);", gl)
@@ -203,6 +219,30 @@ class FteqwAndroidSourcePatchTests(unittest.TestCase):
                 result = subprocess.run([str(output_file)], capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 0, f"{label} helper returned {result.returncode}: {result.stderr}")
 
+    def test_android_compile_commands_select_gles_and_reject_vulkan(self):
+        verifier = ROOT / "tools/verify_fteqw_android_backend.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            compile_commands = pathlib.Path(temporary) / "compile_commands.json"
+            gl_source = str(pathlib.Path(temporary) / "engine/gl/gl_viddroid.c")
+            good = [{
+                "directory": temporary,
+                "file": gl_source,
+                "command": "clang -DANDROID -DGLQUAKE -DNO_GNUTLS -c engine/gl/gl_viddroid.c",
+            }]
+            compile_commands.write_text(json.dumps(good), encoding="utf-8")
+            result = subprocess.run(
+                ["python3", str(verifier), str(compile_commands)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            bad = [dict(good[0], command=good[0]["command"] + " -DVKQUAKE")]
+            compile_commands.write_text(json.dumps(bad), encoding="utf-8")
+            result = subprocess.run(
+                ["python3", str(verifier), str(compile_commands)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("VKQUAKE", result.stderr)
     def test_fteqw_verifier_resolves_ndk_readelf_symlinks_and_host_fallback(self):
         verifier = (ROOT / "scripts/verify_fteqw_runtime.sh").read_text(encoding="utf-8")
         self.assertIn(r"\( -type f -o -type l \)", verifier)
