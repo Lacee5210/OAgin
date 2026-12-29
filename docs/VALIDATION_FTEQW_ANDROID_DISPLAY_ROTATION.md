@@ -1,3 +1,14 @@
+## 2026-12-29 — FTEQW GLES-only ARM64 Core built and published
+
+The isolated-engine workflow [#52620509461](https://github.com/Lacee5210/OAgin/actions/runs/52620509461) completed successfully from source commit `f546b69de56a7dadf761b6b6f4cddd8eacf2af64`. The source and regression gate passed **659 tests (2 skipped)**. Only the FTEQW ARM64 engine was rebuilt.
+
+The build-time `compile_commands.json` verifier passed: `engine/gl/gl_viddroid.c` compiled with `ANDROID` and `GLQUAKE`, and no FTEQW compile command contained `VKQUAKE`. The patcher also reported that the Android GLES-only backend and Vulkan removal persisted. The native output linked as `libftedroid.so` and passed ELF64/AArch64 verification, 16 KB `PT_LOAD` alignment and dependency-closure checks.
+
+The immutable Core was published as [oagin-engine-fteqw-52620509461](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461). Archive: `OAgin-ARM64-fteqw-52620509461.tar.gz`, 8,345,058 bytes; SHA-256: `770c7a5238d7f899d0e2043dba480418171f61db926a6c8ad3261b6eb81f17a0`.
+
+The artifact manifest now points to this new FTEQW Core, and the engine matrix is switched to `engine=package` for OAgin 0.5.121 / versionCode 129. The next APK workflow must restore this Core and reuse every other verified ARM64 Core unchanged. Physical-device Quake 1 orientation acceptance remains pending until the 0.5.121 APK is installed and cold-launched.
+
+
 ## 2026-12-29 — 0.5.120 device retest: Android Vulkan priority bypasses the GLES landscape fix
 
 The user-installed OAgin 0.5.120 still shows Quake 1 rotated by 90 degrees. The uploaded `oagin.log` confirms that Core #52574593677 was installed, the classic Quake profile launched, `libftedroid.so` loaded successfully, and FTEQW attached to a stable 2388x1080 landscape Surface. This is a confirmed device failure of 0.5.120; the previous `__ANDROID__` CVar fix did not correct the active rendering path.
