@@ -42,8 +42,8 @@ class Quake4IntegrationTests(unittest.TestCase):
         registry = self.read("app/src/main/java/com/oagin/app/engine/EngineRegistry.java")
         self.assertIn("':quake4-runtime'", settings)
         self.assertIn("implementation project(':quake4-runtime')", app)
-        self.assertIn("versionCode 126", app)
-        self.assertIn("versionName '0.5.118'", app)
+        self.assertIn("versionCode 127", app)
+        self.assertIn("versionName '0.5.119'", app)
         self.assertIn("useLegacyPackaging = true", app)
         self.assertIn("new Quake4RuntimeAdapter()", registry)
         self.assertNotIn('descriptor("idtech4"', registry)
@@ -73,7 +73,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         # Follow the verified Core selected by the artifact manifest; Actions run IDs
         # are immutable per build but change whenever a new Core is published.
         self.assertGreater(artifact_runs["quake4"], 0)
-        self.assertIn("0.5.118", artifact_runs["package_request"])
+        self.assertIn("0.5.119", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
@@ -1022,7 +1022,7 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         self.assertNotIn('"+set", "r_fullscreen", "1', host)
         self.assertIn("rendererFullscreen=false", host)
         self.assertIn("surfaceOwner=AndroidActivity", host)
-    def test_quake4_uses_the_full_native_aspect_android_display_viewport(self):
+    def test_quake4_uses_centered_16_by_9_android_gameplay_viewport(self):
         sdl = self.read("quake4-runtime/src/main/java/com/oagin/quake4/sdl/SDLActivity.java")
         builder = self.read("scripts/build_quake4_android_arm64.sh")
         runtime = self.read("quake4-runtime/build.gradle")
@@ -1031,9 +1031,10 @@ option(ALSOFT_REQUIRE_OPENSL "Require OpenSL backend" OFF)
         patch_call = 'python3 "$ROOT/tools/patch_sdl_aspect_viewport.py" --activity "$SDL_JAVA/SDLActivity.java"'
         copy_call = 'cp -a "$SDL_JAVA/." "$OUT/java/com/oagin/quake4/sdl/"'
         self.assertIn("import com.oagin.touchcontrols.OaginGameViewport;", sdl)
-        self.assertIn("setContentView(new OaginGameViewport(this, mLayout, true));", sdl)
+        self.assertIn("setContentView(new OaginGameViewport(this, mLayout));", sdl)
         self.assertIn("implementation project(':oagin-touchcontrols')", runtime)
-        self.assertIn(patch_call + " --native-aspect", builder)
+        self.assertIn(patch_call, builder)
+        self.assertNotIn(patch_call + " --native-aspect", builder)
         self.assertIn("OaginViewportGeometry.fit(availableWidth, availableHeight)", viewport)
         self.assertIn(copy_call, builder)
         self.assertLess(builder.index(patch_call), builder.index(copy_call))
