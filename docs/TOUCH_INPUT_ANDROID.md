@@ -1,3 +1,7 @@
+## 2026-12-29 — OAgin 0.5.122 candidate source freeze
+
+The FTEQW deferred-start HUD poll correction and its regression checks are committed. The package-only manifest targets OAgin 0.5.122 / versionCode 130 and reuses the already published FTEQW Core #52620509461 plus every other verified ARM64 Core unchanged. The clean-source regression suite and combined APK verification are the remaining CI gates; physical-device touch HUD acceptance remains pending.
+
 ## 2026-12-29 — FTEQW HUD poll must start after deferred landscape startup
 
 OAgin 0.5.121 device output confirmed that Quake 1 now renders upright and menu cursor taps work, but the shared movement/action HUD remained hidden after a 3D game loaded. The FTEQW Activity already attaches `OaginTouchControlsView`; HUD visibility is driven by the engine's `wantrelative()` signal.
