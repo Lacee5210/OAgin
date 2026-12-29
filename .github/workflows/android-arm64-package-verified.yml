@@ -65,7 +65,10 @@ concurrency:
 jobs:
   select-artifacts:
     if: ${{ !contains(github.event.head_commit.message, '[skip-package-run]') }}
-    runs-on: [self-hosted, Linux, X64]
+    # Manifest selection only uses Git/Python and GitHub's API. Keep it off the
+    # persistent native-build runner so a stale package check cannot block engines.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
       PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' || github.ref == 'refs/heads/feature/catalog-cyberpunk-launch-cache' || github.ref == 'refs/heads/feature/universal-core-launch-progress' }}
