@@ -1,3 +1,13 @@
+## 2026-12-29 — OAgin 0.5.122 published; gameplay HUD device retest pending
+
+The APK-owned FTEQW lifecycle correction was packaged in stable [OAgin 0.5.122](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.122), versionCode **130**. Package-only workflow [#52628063287](https://github.com/Lacee5210/OAgin/actions/runs/52628063287) succeeded. Its clean-source gate passed **660 tests (2 skipped)** and Quake 4 host unit tests passed.
+
+The package restored all thirteen independently built Core artifacts and reused every verified Core unchanged. The fourteen-runtime ARM64 matrix and complete native-library SHA-256 inventories passed. The APK contains **52 declared ARM64 native libraries**; ELF dependency/SONAME checks and Android 16 KB ELF plus APK ZIP alignment passed. No native engine was rebuilt in this package workflow.
+
+APK: `OAgin-v0.5.122-Android-ARM64-debug.apk` (211,860,617 bytes). SHA-256: `4feb7d32d4929288bdd899e6a47b8a981044ebe45d3c4c5996f2959f7f2c9f93`. The [checksum sidecar](https://github.com/Lacee5210/OAgin/releases/download/v0.5.122/OAgin-v0.5.122-Android-ARM64-debug.apk.sha256) is included in the Release.
+
+The fix starts FTEQW's 150 ms `wantrelative()` polling after deferred landscape native startup and Surface attachment, so the shared HUD can switch from menu mode to gameplay mode. **Physical-device acceptance remains pending.** Install 0.5.122, force-stop OAgin, cold-launch classic Quake, then verify the left movement stick, right look region and FIRE/AIM/JUMP/CROUCH/RELOAD/USE controls appear in the 3D game. Confirm that menu cursor taps still work and the HUD hides in menus. Capture a fresh screenshot and `oagin.log`.
+
 ## 2026-12-29 — 0.5.121 orientation passed; gameplay HUD failure identified
 
 The target-device screenshot confirms the previous orientation fix: the Quake 1 3D world is upright in landscape and menu cursor taps are working. However, the shared OAgin movement and action controls are absent after entering gameplay.
