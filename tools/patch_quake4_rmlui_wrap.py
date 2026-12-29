@@ -29,6 +29,7 @@ dependency_names = rmlui
 """
 
 PATCHED_WRAP = f"""[wrap-git]
+directory = RmlUi-6.3
 url = {RMLUI_REPOSITORY}
 revision = {RMLUI_COMMIT}
 depth = 1
@@ -74,7 +75,7 @@ def main() -> int:
     parser.add_argument("--wrap", required=True, type=Path, help="Pinned openQ4 subprojects/rmlui.wrap")
     args = parser.parse_args()
     try:
-        patch(args.wrap.resolve())
+        patch(args.wrap.absolute())
     except (OSError, UnicodeError, ValueError) as error:
         parser.exit(2, f"ERROR: {error}\n")
     return 0
