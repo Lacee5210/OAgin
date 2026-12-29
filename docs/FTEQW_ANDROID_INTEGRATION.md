@@ -1,5 +1,17 @@
 # OAgin FTEQW / FTEDroid Android integration
 
+## 2026-12-29 — Quake 1 HUD stays invisible when FTEQW owns the Activity window Surface
+
+The OAgin 0.5.122 device report established that input and gameplay-state detection were working, but no virtual controls were visible. Its log records `FTEQW_TOUCH_HUD_SYNC_STARTED` and `FTEQW_TOUCH_HUD_MODE gameplay=true surfaceReady=true`. The HUD overlay was attached to the Activity's FrameLayout, so the remaining failure was in Android rendering/composition rather than the native input sink.
+
+The Activity previously called `getWindow().takeSurface(this)`. Android's Window API specifies that, after this call, the window's View hierarchy no longer draws into that Activity Surface. FTEQW renders directly into that Surface, while `OaginTouchControlsView` is an ordinary Android View. The view hierarchy continued receiving touch and layout events, but was not composited over the native image.
+
+The Activity now uses `NativeContentView extends SurfaceView`, with the existing FTEQW Activity registered as its `SurfaceHolder.Callback2`. RGB_565 format, the deferred landscape startup gate, native `surfacechange()` attach/detach and the renderer/input JNI ABI are preserved. `Window.takeSurface()` has been removed. The shared OAgin HUD remains the final child in the FrameLayout, is explicitly visible and is brought to the front. Android's standard SurfaceView Z-ordering keeps the game surface below the normal View hierarchy.
+
+The Activity records the selected Surface host, the touch HUD's measured/visible layout and a one-time gameplay `onDraw()` diagnostic. The source regression gate now checks these composition contracts and the FTEQW source importer hardener emits a SurfaceView-based host, preventing a future import from restoring the window-owned Surface.
+
+The target package is OAgin 0.5.123 / versionCode 131. This is Java/Android host-only work; FTEQW Core #52620509461, Quake 4 Core #52516427322 and all other verified Engine Cores remain unchanged. Physical-device acceptance still requires visible controls and working movement/look/action inputs in gameplay, plus preserved menu cursor clicks.
+
 ## 2026-12-29 — OAgin 0.5.122 package published
 
 OAgin 0.5.122 / versionCode 130 is stable and published. Package-only workflow [#52628063287](https://github.com/Lacee5210/OAgin/actions/runs/52628063287) passed 660 clean-source tests (2 skipped), Quake 4 Android host unit tests, the complete 14-runtime ARM64 matrix, all per-library SHA-256 attestations and 16 KB ELF/ZIP alignment. It restored all thirteen independently built Core artifacts and rebuilt zero native engines. APK size is 211,860,617 bytes; SHA-256 is `4feb7d32d4929288bdd899e6a47b8a981044ebe45d3c4c5996f2959f7f2c9f93`.
@@ -30,7 +42,7 @@ The isolated FTEQW ARM64 workflow [#52620509461](https://github.com/Lacee5210/OA
 Only FTEQW was rebuilt. The artifact manifest was advanced to this run, preserving the existing Quake 4 Core #52516427322 and all other verified Engine Cores. The engine matrix is now package-only for OAgin 0.5.121 / versionCode 129. The combined APK still needs its own source, native-inventory, checksum, dependency, ELF and 16 KB alignment verification. A fresh physical-device Quake 1 test is still required after installation.
 
 
-**Current OAgin update:** 0.5.121 (GLES-only FTEQW backend built and packaged; Quake 1 device retest pending)  
+**Current OAgin update:** 0.5.123 (FTEQW native host uses a dedicated SurfaceView so gameplay touch HUD can render above it; package/device verification pending)  
 **Minimum Android API:** 29 (Android 10)  
 **Target ABI:** `arm64-v8a`  
 **Renderer requirement:** OpenGL ES 2.0  
