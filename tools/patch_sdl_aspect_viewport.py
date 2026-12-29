@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Wrap SDL's SurfaceView and touch HUD in an OAgin viewport.
 
-The default mode preserves the centered 16:9 behavior required by OpenJK and
-ioquake3. Quake 4 may opt in to the measured Activity aspect with --native-aspect.
+The default mode is a centered 16:9 viewport. The optional --native-aspect mode
+is reserved for engines whose gameplay FOV has been validated against ultrawide
+drawables; Quake 4 currently uses the default centered 16:9 mode.
 """
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ def main() -> int:
     parser.add_argument(
         "--native-aspect",
         action="store_true",
-        help="use the complete measured Android display aspect instead of centered 16:9",
+        help="use the complete measured Android display aspect; this may widen gameplay FOV on ultrawide screens",
     )
     args = parser.parse_args()
     patch(args.activity.resolve(), native_aspect=args.native_aspect)
