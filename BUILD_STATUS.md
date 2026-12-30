@@ -1,3 +1,11 @@
+q2repro_followup_shared_HUD_API_commit=3652410a6ef575a5ae61c2d5415b5fdcfabf6d2d
+q2repro_followup_touch_regression_commit=b518c221ea25cbaae4fa7061d149c49e26447551
+q2repro_followup_workflow_commit=261ecabf81460afbcc93f12833c4a7af8a9e4469
+q2repro_followup_run=52731899001
+q2repro_followup_run_number=68
+q2repro_followup_run_state=in_progress
+q2repro_followup_native_scope=Q2REPRO-ARM64-only
+q2repro_followup_other_native_engine_builds=0
 # Q2REPRO #67 build failure — shared SDL HUD API compatibility correction
 q2repro_run_52721506197_result=failure-before-native-build
 q2repro_run_52721506197_successful=direct-Git-checkout;SDK-NDK-bootstrap;Python-Q2REPRO-regressions;Q2REPRO-Java-module-compilation
