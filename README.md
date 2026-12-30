@@ -20,7 +20,7 @@ OAgin is an Android game launcher that brings classic PC games to mobile devices
 
 OAgin brings together Android integrations for the following open-source engine projects:
 
-- **OpenJK** — Star Wars: Jedi Knight II: Jedi Outcast and Jedi Academy.
+- **OpenJK + JK2MV** — Star Wars: Jedi Knight II: Jedi Outcast and Jedi Academy. Jedi Outcast Multiplayer uses a separate pinned JK2MV ARM64 client and native MVSDK modules; its Android build and physical-device acceptance are tracked independently from Jedi Academy Multiplayer.
 - **Xash3D FWGS** — GoldSrc games, including Half-Life.
 - **GZDoom / UZDoom** — Doom-family games and compatible titles.
 - **FTEQW** — Quake I/II/III and Hexen II. Classic Quake 1 gameplay touch controls are visible and working on the target Android device (user-confirmed 2026-12-30; OAgin 0.5.123). Quake Enhanced (KEX rerelease) has a separate `quake1-enhanced` profile that stages the original `rerelease/QuakeEX.kpf` basedir support file alongside `id1/pak0.pak`; its separate device retest remains pending.
