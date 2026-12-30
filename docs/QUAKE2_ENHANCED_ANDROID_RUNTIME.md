@@ -1,3 +1,39 @@
+## 2026-12-30 — Quake II Enhanced forward-stick slow/crouch-like movement correction (OAgin 0.5.125)
+
+The user confirmed that the 0.5.124 renderer now displays the Quake II Enhanced level correctly, but pushing the left stick straight forward made the player move slowly in a crouch-like state.
+
+### Root cause in the touch-input path
+
+The shared `OaginTouchControlsView.updateStick()` sends the configured forward key while the stick is pushed upward. It also has a generic auto-sprint feature: once `ny < -0.78`, it additionally presses `config.sprintKey` (left Shift by default) when `sprintOnFullForward` is enabled. The supplied screenshot shows the stick knob at the upper edge, i.e. the exact full-forward region that activates this extra Shift event.
+
+Q2REPRO's pinned upstream `src/client/input.c` initializes `cl_run` to `1`. Its movement code uses `(in_speed.state & 1) ^ cl_run->integer` to decide whether to double movement speed. Consequently, with the default `cl_run=1`, holding the `+speed` key (Shift in the normal Q2 keyboard configuration) switches the movement multiplier from run to normal walking speed. The generic "sprint on full forward" behavior is therefore inverted for Q2REPRO and explains the unexpectedly slow forward motion.
+
+This does not mean the Crouch HUD button was pressed: the configured crouch key is a separate `C` key. The correction removes the extra Shift event from joystick movement and leaves the explicit Crouch button independent. Whether the reported lowered stance is also tied to the user's remaster key binding must be confirmed on-device; the source evidence directly proves the unwanted speed-modifier injection and slow-walk effect.
+
+Upstream source references, pinned revisions:
+- [Q2REPRO input speed calculation and cl_run default](https://github.com/Paril/q2repro/blob/d9b759715e798cdba37200998607152480231850/src/client/input.c)
+- [Shared OAgin stick mapping](../oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java)
+
+### Android host correction
+
+Only the Q2REPRO profile is changed:
+- Keep forward/back/strafe mapped to W/S/A/D.
+- Keep the explicit Crouch action mapped to C.
+- Set `sprintOnFullForward=false`.
+- Set `sprintKey=0` so no automatic Shift key can be injected by this profile.
+- Add an Activity log marker stating `autoSprint=false shiftInjection=disabled`.
+
+The shared touch-control component and all other engine profiles retain their existing behavior.
+
+### Build isolation and validation
+
+- App target: OAgin 0.5.125 / versionCode 133.
+- Change type: Q2REPRO Android Java host configuration, source tests and documentation.
+- Q2REPRO native Core: reuse the existing verified Core unchanged.
+- All other Engine Cores: reuse unchanged.
+- Native build selector: `engine=package`; no engine compilation is requested.
+- Target-device acceptance: pending. Push the stick fully forward and verify that the player runs/moves normally without an unwanted crouch/slow-walk transition; verify that the separate CROUCH button still crouches and releases cleanly.
+
 ## 2026-12-30 — package workflow #1386 retry: stale package metadata assertions
 
 The first #1386 attempt stopped during runner checkout because the self-hosted runner temporarily could not connect to GitHub. Retrying only the failed packaging job succeeded through checkout and source preparation, then the clean-source regression suite ran 662 tests: 660 passed, 2 failed and 2 were skipped.
