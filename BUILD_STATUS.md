@@ -107,8 +107,8 @@ package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=215
-artifact_manifest_revision=75
+revision=216
+artifact_manifest_revision=76
 reason=OAgin 0.5.125 package-only Q2REPRO touch profile fix; disable full-forward Shift injection to prevent Q2REPRO cl_run=1 slow-walk; reuse all verified Engine Cores unchanged
 fteqw_core_run=52620509461
 fteqw_core_release_tag=oagin-engine-fteqw-52620509461
@@ -195,7 +195,7 @@ quake4_camera_turn_texture_distortion=user-confirmed-resolved
 quake4_centered_16_9_viewport=accepted-by-user
 device_validation_source=user-confirmation-in-conversation
 
-latest_package_summary=OAgin 0.5.126 / versionCode 134 (package pending; Q2REPRO crouch and WHEEL touch controls)
+latest_package_summary=OAgin 0.5.126 / versionCode 134 (package-only; Core artifacts reused; crouch and WHEEL controls)
 latest_package_workflow=https://github.com/Lacee5210/OAgin/actions/runs/52701750313
 latest_isolated_fteqw_workflow=https://github.com/Lacee5210/OAgin/actions/runs/52620509461
 latest_fteqw_core_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461
