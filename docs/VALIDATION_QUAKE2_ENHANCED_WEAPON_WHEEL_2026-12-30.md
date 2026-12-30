@@ -1,3 +1,12 @@
+## Follow-up — OAgin 0.5.126 controls and build #78 queue status
+
+The app-side controls are prepared for 0.5.126 / versionCode 134: the WHEEL button is profile-gated and sends F8 down/up, while a private `baseq2/oagin-mobile-controls.cfg` reasserts `C → +movedown` and `F8 → +wheel`. The app activity executes it before main menu startup. The exact source now uses Java newline escapes rather than literal backslash-n output.
+
+The isolated Q2REPRO build #76 exposed the pointer identifier expectation and the bind-file newline escape; #77 verified the pointer patch but still failed the escaped newline test. The newline issue was fixed in the source commit that triggered #78.
+
+**Current CI state:** [run #78](https://github.com/Lacee5210/OAgin/actions/runs/52737561639) is queued and has not been assigned a runner. No Q2REPRO native recompilation has started. Do not treat the procedural circle or the touch controls as shipped in an updated Core/APK until #78's native Release and the package-only APK release have succeeded.
+
+The Q2REPRO workflow remains strictly Q2REPRO-ARM64-only; the main APK package workflow remains `engine=package`, with no native Engine Core builds selected.
 ## Follow-up — restore circular UI instead of hiding missing artwork
 
 The 0.5.126 launcher update provides a dedicated press-and-hold WHEEL touch control bound to Q2REPRO `+wheel`; it also reasserts the C-to-`+movedown` crouch binding on launch. Build #68's previous missing-art fallback hid the wheel background, so the Q2REPRO Core is corrected to draw a procedural concentric circle when `weaponwheel.png` is unavailable and a cross-shaped pointer when `wheelbutton.png` is unavailable. The original artwork remains preferred when valid.
