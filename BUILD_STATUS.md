@@ -1,3 +1,22 @@
+# 2026-12-30 — GitHub Actions runner assignment incident
+package_workflow_run=52701750313
+package_workflow_number=1397
+package_workflow_attempt=2
+package_workflow_job_id=163110557709
+package_workflow_job_state=queued-unassigned
+package_workflow_requested_labels=self-hosted,Linux,X64
+package_workflow_runner_id=0
+package_workflow_runner_name=none
+previous_successful_package_runner_id=22
+previous_successful_package_runner_name=Ghostware-laptop
+previous_successful_package_runner_group=Default
+previous_successful_package_runner_labels=self-hosted,Linux,X64
+previous_isolated_runner_network_failure=codeload.github.com:443-No-route-to-host-run-434
+previous_package_runner_network_failure=github.com:443-connect-failed-run-1397-attempt-1
+runner_dispatch_diagnosis=workflow-labels-match-last-success; current-job-not-assigned-by-GitHub; verify-live-runner-22-listener-and-network-before-retry
+package_build_started=0
+native_engine_builds_selected=0
+
 # Quake II Enhanced forward-stick slow-walk correction — 2026-12-30
 q2repro_touch_fix_app_version=0.5.125
 q2repro_touch_fix_app_version_code=133
