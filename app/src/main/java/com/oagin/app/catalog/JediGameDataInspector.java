@@ -132,7 +132,7 @@ public final class JediGameDataInspector {
                     notes.put(OUTCAST_ID,
                             "The Jedi Knight II / Outcast title folder and its base/assets0.pk3 directory were found.");
                     notes.put(OUTCAST_MP_ID,
-                            "Jedi Outcast data was found. This entry is catalogue-only because the Android JK2 multiplayer client is not integrated.");
+                            "Jedi Outcast data was found. The dedicated JK2MV Android multiplayer client is selected for this entry.");
                 } else if (baseLayout && academyContext && !outcastContext) {
                     addMatch(matches, ACADEMY_ID, path);
                     addMatch(matches, ACADEMY_MP_ID, path);
