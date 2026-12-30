@@ -156,9 +156,9 @@ public final class Q2ReproActivity extends SDLActivity {
         if (Files.isSymbolicLink(config.toPath())) {
             throw new IOException("OAgin mobile controls config cannot be a symbolic link.");
         }
-        String contents = "# OAgin Quake II Enhanced touch controls\\n"
-                + "bind c +movedown\\n"
-                + "bind F8 +wheel\\n";
+        String contents = "# OAgin Quake II Enhanced touch controls\n"
+                + "bind c +movedown\n"
+                + "bind F8 +wheel\n";
         Files.write(config.toPath(), contents.getBytes(StandardCharsets.UTF_8));
         Log.i(TAG, "Q2REPRO mobile controls bindings: C=+movedown F8=+wheel");
     }
