@@ -23,6 +23,15 @@ Both pins are recorded in openjk-runtime/src/main/assets/openjk/jk2mv-source-loc
 - The Android runtime gate, native verifier, APK verifier and Core restore helper independently check the source lock, library inventory and/or PK3 SHA-256 as appropriate.
 - Build selection is restricted to the openjk engine ID. Other engine Cores are not part of this native build.
 
+## Additional upstream-CMake corrections — 2026-12-30
+
+A source-level audit against the exact pinned JK2MV/MVSDK commits found two upstream defaults that did not match Android loading:
+
+1. MVSDK and JK2MV menu targets explicitly remove the ELF `lib` prefix. OAgin's Android host loads modules with `System.loadLibrary()`, and the patched loader resolves `lib<name>.so`; the patcher now uses the normal Android `lib*.so` prefixes for the JK2MV menu, game, cgame and UI libraries while leaving desktop builds unchanged.
+2. With QVM cross-tools disabled, MVSDK does not create `assetsmv2`. JK2MV still added it as a client dependency whenever `BuildMVSDK` was enabled. The patched CMake adds that optional dependency only when the target exists; the Android-native game/cgame/UI libraries and the required GPL `assetsmv.pk3` remain enabled.
+
+The CMake configure gate now checks the actual output SONAMEs for `libjk2mvmp.so`, `libjk2mvmenu_arm64.so`, `libjk2mpgame_arm64.so`, `libcgame_arm64.so` and `libui_arm64.so`, not only the target names. The native ELF verifier additionally requires `GLOBAL DEFAULT vmMain` and `dllEntry` exports in the four JK2MV modules and `GLOBAL DEFAULT SDL_main` in the client before it writes a successful native manifest. A failed symbol check therefore cannot leave a stale success attestation.
+
 ## Automated checks prepared
 
 | Check | Expected assertion |
