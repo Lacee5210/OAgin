@@ -19,7 +19,7 @@ Both pins are recorded in openjk-runtime/src/main/assets/openjk/jk2mv-source-loc
 - The Android host preloads the JK2MV game, cgame, UI and menu libraries by their Android SONAMEs before SDL starts the client.
 - The JK2MV client uses the existing OAgin SDL2/GL4ES targets, GLES2 context, SDL audio backend, 16 KB linker flags and Android-safe module loading.
 - Cross-compiled QVM tools are disabled; the game/cgame/UI libraries are built as native ARM64 shared objects.
-- The generated upstream assetsmv.pk3 is packaged as assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3. The Android gate verifies its SHA-256 and copies it into the private Outcast base/ directory. It does not replace or bundle commercial game archives.
+- The generated upstream assetsmv.pk3 is packaged as assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3. The Android gate verifies its SHA-256 and copies it into the private Outcast base/assetsmv.pk3 path. This basename is required by JK2MV's menu_patch lookup; a mismatching pre-existing assetsmv.pk3 is not overwritten. It does not replace or bundle commercial game archives.
 - The Android runtime gate, native verifier, APK verifier and Core restore helper independently check the source lock, library inventory and/or PK3 SHA-256 as appropriate.
 - Build selection is restricted to the openjk engine ID. Other engine Cores are not part of this native build.
 
