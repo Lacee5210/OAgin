@@ -948,6 +948,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_native_verifier_requires_the_same_module_soname_fallback(self):
         verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+        self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX'", verifier)
+        self.assertNotIn("'OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX'", verifier)
         self.assertIn("'if (!library) library = Sys_LoadLibrary(libraryName);'", verifier)
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'", verifier)
         self.assertIn("'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);'", verifier)
