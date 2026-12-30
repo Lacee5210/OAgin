@@ -1,3 +1,19 @@
+# Quake II Enhanced weapon-wheel missing-texture correction — 2026-12-30
+q2repro_weapon_wheel_issue=user screenshot shows 2x2 magenta-black checker at right-side weapon-wheel location
+q2repro_weapon_wheel_root_cause=missing-or-invalid-gfx/weaponwheel.png-registers-R_NOTEXTURE-32x32;74px-padding-calculation-yields-negative-size-and-approximately-512px-flipped-draw
+q2repro_weapon_wheel_assets=gfx/weaponwheel.png,gfx/wheelbutton.png
+q2repro_weapon_wheel_fix=guard-image-handles;safe-512px-wheel-size;skip-missing-background-and-button-draws;log-specific-load-warning
+q2repro_weapon_wheel_source_patcher=tools/prepare_q2repro_android.py
+q2repro_weapon_wheel_regression=tests/test_q2repro_integration.py
+q2repro_weapon_wheel_branch=integrate/quake2-enhanced-q2repro
+q2repro_weapon_wheel_latest_source_commit=2f5e3de9b2cd1081aa4b6911e2e280d7cbb15417
+q2repro_weapon_wheel_native_build_scope=Q2REPRO-ARM64-only
+q2repro_other_engine_rebuilds=0
+q2repro_oagin_apk_rebuild_required=0
+q2repro_weapon_wheel_device_acceptance=pending-new-Q2REPRO-Core-install-and-weapon-wheel-retest
+q2repro_weapon_wheel_build_run=52720849051
+q2repro_weapon_wheel_build_number=65
+q2repro_weapon_wheel_build_state=pending-behind-prior-run-63
 ## IN PROGRESS — OAgin 0.5.76 app update for Yamagi Core
 
 - Bumped the application to `versionCode 84` / `versionName 0.5.76` so the APK can contain the new Yamagi Core-only loader; the previously published stable APK remains 0.5.75 until this package is fully verified and released.
