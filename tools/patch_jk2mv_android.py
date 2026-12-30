@@ -134,19 +134,20 @@ endif()
     # Android Java loads these modules by System.loadLibrary(), which requires
     # the standard lib<name>.so SONAME. Upstream deliberately removes "lib".
     prefix_patches = [
-        (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "")',
+    # Match the complete upstream lines, including trailing comments; once() appends a newline.
+        (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files',
          '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"),
         (root / "src/mvsdk/code/game/CMakeLists.txt",
-         'set_target_properties(${MVGAME} PROPERTIES PREFIX "")',
+         'set_target_properties(${MVGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
          '# OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX\nif(ANDROID)\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"),
         (root / "src/mvsdk/code/cgame/CMakeLists.txt",
-         'set_target_properties(${MVCGAME} PROPERTIES PREFIX "")',
+         'set_target_properties(${MVCGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
          '# OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX\nif(ANDROID)\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"),
         (root / "src/mvsdk/code/ui/CMakeLists.txt",
-         'set_target_properties(${MVUI} PROPERTIES PREFIX "")',
+         'set_target_properties(${MVUI} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
          '# OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX\nif(ANDROID)\n  set_target_properties(${MVUI} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVUI} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"),
     ]

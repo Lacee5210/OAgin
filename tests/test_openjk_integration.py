@@ -61,6 +61,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY', patcher)
         self.assertIn('PREFIX "lib"', patcher)
+        for upstream_anchor in (
+            'set_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files',
+            'set_target_properties(${MVGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
+            'set_target_properties(${MVCGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
+            'set_target_properties(${MVUI} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
+        ):
+            self.assertIn(upstream_anchor, patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_JK2MV', openjk_cmake)
         self.assertIn('OAGIN_JK2MV_SOURCE_DIR', openjk_cmake)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', patcher)
