@@ -18,25 +18,58 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk"', catalog)
         self.assertIn('game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk"', catalog)
 
-    def test_jedi_outcast_multiplayer_is_visible_but_not_misrepresented_as_launchable(self):
+    def test_jedi_outcast_multiplayer_routes_to_dedicated_jk2mv_runtime(self):
         catalog = (ROOT / 'app/src/main/java/com/oagin/app/catalog/GameCatalog.java').read_text()
         registry = (ROOT / 'app/src/main/java/com/oagin/app/engine/EngineRegistry.java').read_text()
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         inspector = (ROOT / 'app/src/main/java/com/oagin/app/catalog/JediGameDataInspector.java').read_text()
         main = (ROOT / 'app/src/main/java/com/oagin/app/MainActivity.java').read_text()
-        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer"', catalog)
-        self.assertIn('"openjk-jko-mp"', catalog)
-        self.assertIn('descriptor("openjk-jko-mp"', registry)
-        self.assertIn('new String[]{"jko-mp"}', registry)
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk"', catalog)
+        self.assertNotIn('"openjk-jko-mp"', registry)
+        self.assertIn('"jko-mp"', spec)
+        self.assertIn('"jk2mv-mp"', spec)
         self.assertIn('OUTCAST_MP_ID = "jko-mp"', inspector)
         self.assertIn('hasJediTitleContext(path, "outcast", "jko", "jk2"', inspector)
         self.assertIn('isDirectlyInsideBase(path)', inspector)
         self.assertNotIn('PRODUCT_ID_ENTRY', inspector)
         self.assertNotIn('ZipEntryInspector', inspector)
-        # The real Android OpenJK client remains limited to JK2 SP and Academy SP/MP.
-        self.assertNotIn('"jko-mp"', spec)
         self.assertIn('engine.supportsGame(game.id)', main)
-        self.assertIn('this game mode has no integrated Android launch target', main)
+        self.assertIn('"jko-mp".equals(gameId)', host)
+        self.assertIn('"jk2mpgame_arm64"', host)
+        self.assertIn('"jk2mvmenu_arm64"', host)
+        self.assertIn('"jk2mvmp"', host)
+
+    def test_jk2mv_source_is_pinned_and_bootstrapped_separately(self):
+        lock = json.loads((ROOT / 'openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json').read_text())
+        self.assertEqual(lock['jk2mv']['commit'], '7d601454c3db68492289d4d4e3dc30bff39e4246')
+        self.assertEqual(lock['mvsdk']['commit'], '4c7c463638192aead1ff3de8a88cc5de266bf3a2')
+        bootstrap = (ROOT / 'scripts/bootstrap_jk2mv_android_dependencies.sh').read_text()
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        openjk_cmake = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt').read_text()
+        self.assertIn('git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"', bootstrap)
+        self.assertIn('git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"', bootstrap)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_JK2MV', openjk_cmake)
+        self.assertIn('OAGIN_JK2MV_SOURCE_DIR', openjk_cmake)
+
+    def test_jk2mv_menu_pk3_is_hash_attested_before_private_profile_staging(self):
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        native = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+        apk = (ROOT / 'scripts/verify_openjk_apk.sh').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        self.assertIn('stageJk2MvAssets(getIntent())', gate)
+        self.assertIn('expectedJk2MvAssetsSha256()', gate)
+        self.assertIn('sha256File(destination)', gate)
+        self.assertIn('jk2mvAssetsSha256', gate)
+        self.assertIn('jk2mvAssetsBuilt', native)
+        self.assertIn('jk2mvAssetsSha256', native)
+        self.assertIn('jk2mvAssetsSize', native)
+        self.assertIn('jk2mvAssetsSha256', apk)
+        self.assertIn('jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', gate)
+        self.assertIn('"jk2mvmp"', host)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
@@ -251,6 +284,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('externalNativeBuildDebug', script)
         self.assertIn('verify_openjk_cmake_configure.sh', script)
         self.assertIn('libopenjk_mp.so', script)
+        self.assertIn('libjk2mvmp.so', script)
+        self.assertIn('JK2MV_SOURCE_DIR=', script)
+        self.assertIn('JK2MV_ASSET_PATH=', script)
         self.assertIn('JNI_DIR=', script)
         self.assertIn('verify_openjk_native.sh', script)
         self.assertIn('assembleDebug', script)
@@ -262,7 +298,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         expected = {
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
             'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
-            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so',
+            'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so',
+            'libjk2mvmenu_arm64.so', 'libjk2mvmp.so', 'libc++_shared.so'
         }
         spec = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java').read_text()
         for library in expected:
@@ -345,6 +383,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('String[] libraries = {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"};', host)
         self.assertIn('String[] libraries = {"OJK2", "GL", "jagame", "rdsp-vanilla", "openjk_sp"};', host)
         self.assertIn('String[] libraries = {"OJK2", "GL", "jampgame", "cgame", "ui", "rd-vanilla", "openjk_mp"};', host)
+        self.assertIn('"jk2mpgame_arm64"', host)
+        self.assertIn('"cgame_arm64"', host)
+        self.assertIn('"ui_arm64"', host)
+        self.assertIn('"jk2mvmenu_arm64"', host)
+        self.assertIn('"jk2mvmp"', host)
+        self.assertIn('Selected dedicated JK2MV Jedi Outcast multiplayer library set:', host)
         self.assertIn('Selected Jedi Outcast single-player library set:', host)
         self.assertIn('Selected Jedi Academy single-player library set:', host)
         self.assertIn('Selected Jedi Academy multiplayer library set:', host)
@@ -352,7 +396,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         for library in ('libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so',
                         'libopenjk_sp.so', 'libjospgame.so', 'librdjosp-vanilla.so',
                         'libopenjo_sp.so', 'libjampgame.so', 'libcgame.so', 'libui.so',
-                        'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'):
+                        'librd-vanilla.so', 'libopenjk_mp.so', 'libjk2mpgame_arm64.so', 'libcgame_arm64.so',
+                        'libui_arm64.so', 'libjk2mvmenu_arm64.so', 'libjk2mvmp.so', 'libc++_shared.so'):
             self.assertIn('"' + library + '"', spec)
 
     def test_touch_inputs_are_released_before_sdl_activity_pauses(self):
