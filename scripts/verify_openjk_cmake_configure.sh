@@ -3,12 +3,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE="$ROOT/openjk-runtime/src/main/jni/OpenJK"
+JK2MV_SOURCE="$ROOT/openjk-runtime/src/main/jni/JK2MV"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/oagin-openjk-cmake.XXXXXX")"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 
 command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK CMake source check." >&2; exit 2; }
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
+bash "$ROOT/scripts/bootstrap_jk2mv_android_dependencies.sh"
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
 printf 'void oagin_stub_sdl(void) {}\\n' > "$TMP/stub.c"
@@ -41,12 +43,16 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_SDL2_SOURCE_DIR="$TMP/sdl2" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
+  -DOAGIN_JK2MV_SOURCE_DIR="$JK2MV_SOURCE" \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
 
 TARGETS="$(cmake --build "$TMP/build" --target help)"
-for target in openjk_mp jampgame cgame ui rd-vanilla openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla; do
+for target in openjk_mp jampgame cgame ui rd-vanilla openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla jk2mvmp; do
   grep -Fq "$target" <<<"$TARGETS" || { echo "ERROR: missing CMake target: $target" >&2; exit 3; }
+done
+for prefix in jk2mvmenu_ jk2mpgame_ cgame_ ui_; do
+  grep -Fq "$prefix" <<<"$TARGETS" || { echo "ERROR: missing JK2MV SDK target family: $prefix" >&2; exit 3; }
 done
 for linkfile in \
   "$TMP/build/code/CMakeFiles/openjk_sp.dir/link.txt" \
@@ -65,6 +71,20 @@ for linkfile in \
   grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: target output is outside the OAgin native library directory: $linkfile" >&2; exit 4; }
 done
 
+# Verify the separate JK2MV client, MV menu, and native JK2 game/cgame/UI modules.
+for pattern in \
+  "*/CMakeFiles/jk2mvmp.dir/link.txt" \
+  "*/CMakeFiles/jk2mvmenu_*.dir/link.txt" \
+  "*/CMakeFiles/jk2mpgame_*.dir/link.txt" \
+  "*/CMakeFiles/cgame_*.dir/link.txt" \
+  "*/CMakeFiles/ui_*.dir/link.txt"; do
+  matches="$(find "$TMP/build/oagin-jk2mv" -path "$pattern" -type f -print 2>/dev/null)"
+  [[ -n "$matches" ]] || { echo "ERROR: JK2MV CMake target has no link metadata: $pattern" >&2; exit 4; }
+  while IFS= read -r linkfile; do
+    grep -Fq -- '-Wl,-z,max-page-size=16384' "$linkfile" || { echo "ERROR: JK2MV target lacks the 16 KB linker flag: $linkfile" >&2; exit 4; }
+    grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: JK2MV target output is outside the shared OAgin native directory: $linkfile" >&2; exit 4; }
+  done <<< "$matches"
+done
 SDL_LINKFILE="$TMP/build/oagin-sdl2/CMakeFiles/SDL2.dir/link.txt"
 [[ -s "$SDL_LINKFILE" ]] || { echo "ERROR: CMake did not generate the SDL2 link metadata." >&2; exit 4; }
 grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does not use the OJK2 SONAME/output name." >&2; exit 4; }
@@ -80,8 +100,8 @@ grep -Fq "#define GIT_TAG \"$EXPECTED_GIT_TAG\"" "$VERSION_HEADER" || {
   echo "ERROR: OpenJK version header does not match the pinned source identity ($EXPECTED_GIT_TAG)." >&2
   exit 5
 }
-echo "PASS: OpenJK Android CMake graph contains the Jedi Academy MP client, game/cgame/UI modules, MP renderer and both SP variants."
-echo "PASS: generated target link metadata uses the OAgin native output directory and 16 KB linker flag."
+echo "PASS: OpenJK Android CMake graph contains the Jedi Academy MP client, both SP variants, and the separate JK2MV multiplayer client plus native modules."
+echo "PASS: OpenJK and JK2MV target link metadata use the shared OAgin native output directory and 16 KB linker flag."
 echo "PASS: SDL2 is emitted as the unique libOJK2.so SONAME."
 echo "PASS: source identity in the engine version header matches the Git tag or pinned archive fallback."
 echo "PASS: GL4ES GBM/KMSDRM pkg-config path is disabled for Android."
