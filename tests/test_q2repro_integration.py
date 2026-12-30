@@ -61,6 +61,19 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn("build_yamagi_android_arm64.sh", build)
         self.assertNotIn("build_quake4_android_arm64.sh", build)
 
+    def test_q2repro_touch_crouch_and_weapon_wheel_bindings_are_reasserted(self):
+        activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
+        controls = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        self.assertIn("writeMobileControlsConfig(user);", activity)
+        self.assertIn('"+exec", "oagin-mobile-controls.cfg"', activity)
+        self.assertIn('bind c +movedown\\n', activity)
+        self.assertIn('bind F8 +wheel\\n', activity)
+        self.assertIn("config.crouchKey = KeyEvent.KEYCODE_C;", activity)
+        self.assertIn("config.weaponWheelKey = KeyEvent.KEYCODE_F8;", activity)
+        self.assertIn("config.sprintOnFullForward = false;", activity)
+        self.assertIn('addButton("WEAPON_WHEEL", "WHEEL", config.weaponWheelKey, 0,', controls)
+        self.assertIn("WHEEL", controls)
+
     def test_android_bionic_dirent_type_mapping_is_patched_idempotently(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
         spec = importlib.util.spec_from_file_location("q2repro_bionic_compat_fixture", prepare_path)
