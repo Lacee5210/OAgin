@@ -73,7 +73,7 @@ class Quake4IntegrationTests(unittest.TestCase):
         # Follow the verified Core selected by the artifact manifest; Actions run IDs
         # are immutable per build but change whenever a new Core is published.
         self.assertGreater(artifact_runs["quake4"], 0)
-        self.assertIn("0.5.123", artifact_runs["package_request"])
+        self.assertIn("0.5.124", artifact_runs["package_request"])
         self.assertIn(str(artifact_runs["quake4"]), artifact_runs["package_request"])
         self.assertIn('new File(nativeDir, name)', status)
         self.assertIn('manifest.optJSONObject("nativeLibrarySha256")', status)
