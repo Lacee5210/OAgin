@@ -6,6 +6,14 @@ Source branch: integrate/quake2-enhanced-q2repro
 Pinned Q2REPRO source: d9b759715e798cdba37200998607152480231850
 Target: standalone Android ARM64 Q2REPRO Engine Core only
 
+## Follow-up — build #67 validation gate and shared touch API compatibility
+
+Build #67 failed before native Q2REPRO compilation. Source checkout, SDK/NDK bootstrap, Q2REPRO Python regression tests and `:q2repro-runtime:compileDebugJavaWithJavac` passed. The full app Java task then exposed that this branch's common `OaginTouchControlsView` lacked two callbacks used by the imported GZDoom SDL Java bridge: `setRelativeMouseModeForActiveView(boolean)` and `setCursorVisibleForActiveView(boolean)`.
+
+The shared HUD now keeps relative mode and cursor visibility independent and derives gameplay HUD visibility from `relativeMouseMode && !cursorVisible`. The legacy `setGameplayModeForActiveView(boolean)` entry point remains available and delegates to relative mode. This resolves the stale branch API mismatch without changing GZDoom native code, Q2REPRO game input or any other engine's native Core.
+
+The next Q2REPRO-only workflow run must pass both `tests/test_q2repro_integration.py` and `tests/test_touchcontrols_integration.py`, followed by the Java compile, Q2REPRO ARM64 native build, native verifier, strict Core packager and Release checksum upload. Build #67 did not produce a Core artifact and must not be installed as a fix.
+
 ## User-visible symptom
 
 The user supplied a screenshot showing normal level geometry, weapon model and touch controls, but a large 2×2 magenta/black square at the right side while the weapon inventory/selection UI is active.
