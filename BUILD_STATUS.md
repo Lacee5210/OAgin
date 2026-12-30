@@ -1,3 +1,23 @@
+# OAgin 0.5.126 — crouch and weapon-wheel touch controls / Q2REPRO Core follow-up
+q2repro_app_target_version=0.5.126
+q2repro_app_target_version_code=134
+q2repro_app_package_mode=engine=package
+q2repro_app_other_native_engine_builds=0
+q2repro_app_crouch_binding=C-to-+movedown
+q2repro_app_wheel_binding=hold-F8-to-+wheel-release-to--wheel
+q2repro_app_controls_config=private-user/baseq2/oagin-mobile-controls.cfg
+q2repro_app_weapon_wheel_hud=profile-gated-WHEEL-button
+q2repro_app_device_acceptance=pending-package-and-device-test
+q2repro_core_fallback=procedural-concentric-wheel-circle-and-procedural-pointer-when-KEX-art-is-R_NOTEXTURE
+q2repro_core_build_76=failure-tests-2
+q2repro_core_build_77=failure-test-mobile-config-double-escaped-newlines
+q2repro_core_build_78_run=52737561639
+q2repro_core_build_78_number=78
+q2repro_core_build_78_commit=0ed833b74787c4b0569c4033119a6103422e416b
+q2repro_core_build_78_status=queued-unassigned
+q2repro_core_build_78_native_compile_started=0
+q2repro_core_build_target=Q2REPRO-ARM64-only
+q2repro_core_other_native_engine_builds=0
 # Quake II Enhanced crouch and weapon-wheel follow-up — 2026-12-30
 q2repro_wheel_build68_user_regression=background-circle-hidden-by-missing-art-fallback
 q2repro_wheel_build69_fix=procedural-concentric-circle-and-pointer-fallback
