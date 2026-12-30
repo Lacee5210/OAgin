@@ -1,3 +1,18 @@
+# Quake II Enhanced forward-stick slow-walk correction — 2026-12-30
+q2repro_touch_fix_app_version=0.5.125
+q2repro_touch_fix_app_version_code=133
+q2repro_touch_forward_mapping=W
+q2repro_touch_crouch_mapping=C
+q2repro_touch_auto_sprint=false
+q2repro_touch_sprint_key=disabled-zero
+q2repro_touch_root_cause=generic-full-forward-stick-auto-injected-Shift;Q2REPRO-cl_run-default-1-plus-speed-inverts-run-to-walk
+q2repro_touch_crouch_visual_acceptance=pending-device-retest
+q2repro_touch_native_core_rebuilt=0
+q2repro_touch_other_engine_cores_rebuilt=0
+q2repro_touch_package_mode=engine=package
+q2repro_touch_device_validation=pending-OAgin-0.5.125-device-test
+q2repro_rendering_device_confirmation=user-confirmed-correct-2026-12-30
+q2repro_rendering_evidence=supplied-gameplay-screenshot-with-world-geometry-textures-weapon-crosshair-and-HUD-visible
 # OAgin 0.5.124 package retry — stale metadata regression fix
 q2repro_package_workflow_run=52684717359
 q2repro_package_workflow_attempt=2
@@ -19,8 +34,8 @@ q2repro_android_render_hypothesis=WIP-gl_per_pixel_lighting-shader-path-on-GLES3
 q2repro_android_render_fix=force-gl_per_pixel_lighting-0-in-Q2REPRO-Android-launch-args
 q2repro_android_gl_shaders=left-enabled
 q2repro_android_gles_context=ES-3.0-unchanged
-q2repro_android_app_version=0.5.124
-q2repro_android_app_version_code=132
+q2repro_android_app_version=0.5.125
+q2repro_android_app_version_code=133
 q2repro_android_native_core_rebuilt=0
 q2repro_android_other_cores_rebuilt=0
 q2repro_android_package_mode=engine=package
@@ -59,7 +74,7 @@ other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
 revision=211
 artifact_manifest_revision=71
-reason=OAgin 0.5.124 package-only Android Q2REPRO GLES compatibility CVar; disable WIP per-pixel lighting while retaining GLES3 shaders; reuse all verified Engine Cores unchanged
+reason=OAgin 0.5.125 package-only Q2REPRO touch profile fix; disable full-forward Shift injection to prevent Q2REPRO cl_run=1 slow-walk; reuse all verified Engine Cores unchanged
 fteqw_core_run=52620509461
 fteqw_core_release_tag=oagin-engine-fteqw-52620509461
 fteqw_core_archive=OAgin-ARM64-fteqw-52620509461.tar.gz
