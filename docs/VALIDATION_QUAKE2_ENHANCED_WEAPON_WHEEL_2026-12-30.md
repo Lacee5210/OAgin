@@ -1,6 +1,6 @@
 ## Build #68 — native and release validation result
 
-**<badge color="success">Build and publication passed</badge>**
+**Build and publication passed.**
 
 - Actions: [run #68](https://github.com/Lacee5210/OAgin/actions/runs/52731899001) — all steps successful.
 - Exact source commit: `261ecabf81460afbcc93f12833c4a7af8a9e4469`.
