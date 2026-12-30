@@ -1,3 +1,20 @@
+# Q2REPRO build #78 — circular wheel, crouch and WHEEL input Core published
+q2repro_build_78_result=success
+q2repro_build_78_run=52737561639
+q2repro_build_78_commit=0ed833b74787c4b0569c4033119a6103422e416b
+q2repro_build_78_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639
+q2repro_build_78_archive=OAgin-ARM64-q2repro-52737561639.tar.gz
+q2repro_build_78_archive_size=2792541
+q2repro_build_78_archive_sha256=81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468
+q2repro_build_78_native_scope=Q2REPRO-ARM64-only
+q2repro_build_78_python_regressions=test_q2repro_integration-and-test_touchcontrols_integration-passed
+q2repro_build_78_java_compile=success
+q2repro_build_78_wheel_native_patch=src_client_wheel.c.o-compiled
+q2repro_build_78_rerelease_game=game_arm64.so-linked
+q2repro_build_78_native_verification=ELF64-AArch64-ET_DYN-SONAME-DT_NEEDED-SDL_main-16KB_PT_LOAD
+q2repro_build_78_release_assets=tar.gz-and-SHA256-sidecar-uploaded
+q2repro_build_78_other_engine_native_builds=0
+q2repro_build_78_device_acceptance=pending-user-install-and-retest
 # OAgin 0.5.126 — crouch and weapon-wheel touch controls / Q2REPRO Core follow-up
 q2repro_app_target_version=0.5.126
 q2repro_app_target_version_code=134
