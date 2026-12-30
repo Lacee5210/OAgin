@@ -1,6 +1,7 @@
 # OpenJK + JK2MV native Android runtime — OAgin development branch
 
 > **JK2MV Jedi Outcast Multiplayer integration — 2026-12-30:** `jko-mp` now has a dedicated JK2MV client path rather than reusing the Jedi Academy multiplayer client. The implementation is on `feature/jedi-outcast-multiplayer-android`; JK2MV and MVSDK commits are pinned, the Android CMake patcher, library load plan, generated menu-PK3 staging and provenance gates are in place. **The isolated ARM64 `openjk` build has not yet been run on the self-hosted runner; no new native `.so`, APK or playable result is claimed.** Physical-device multiplayer testing remains pending.
+> **Validation record:** see [VALIDATION_JK2MV_ANDROID.md](VALIDATION_JK2MV_ANDROID.md) for the source pins, build gates, exact native inventory and remaining acceptance checks.
 
 
 ## Scope and current state
