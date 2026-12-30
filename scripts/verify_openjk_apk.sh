@@ -76,6 +76,8 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: unexpected JK2MV upstream repository in the source lock.')
     if mvsdk_lock.get('repository') != 'https://github.com/mvdevs/mvsdk.git':
         raise SystemExit('ERROR: unexpected MVSDK upstream repository in the source lock.')
+    if data.get('jk2mvAssetsStagedFileName') != 'assetsmv.pk3':
+        raise SystemExit('ERROR: JK2MV profile staging must use the exact assetsmv.pk3 basename.')
     if data.get('jk2mvAssetsBuilt') is not True:
         raise SystemExit('ERROR: APK provenance does not attest the generated JK2MV menu PK3.')
     asset_name = data.get('jk2mvAssetsFileName', '')
