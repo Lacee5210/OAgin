@@ -8,12 +8,12 @@
 
 This Android engine family targets four separate launch variants: Jedi Outcast single-player (`jko`), Jedi Outcast multiplayer (`jko-mp`), Jedi Academy single-player (`jka`) and Jedi Academy multiplayer (`jka-mp`). OpenJK's Jedi Academy multiplayer client is not used as a substitute for Outcast MP: `jko-mp` launches a separate, pinned JK2MV client and its own MVSDK modules.
 
-| OAgin game ID | Title | Engine entry library | Game module | Renderer module |
-|---|---|---|---|---|
-| `jko` | Star Wars: Jedi Knight II — Jedi Outcast | `libopenjo_sp.so` | `libjospgame.so` | `librdjosp-vanilla.so` |
-| `jka` | Star Wars: Jedi Knight — Jedi Academy (Single Player) | `libopenjk_sp.so` | `libjagame.so` | `librdsp-vanilla.so` |
-| `jka-mp` | Star Wars: Jedi Knight — Jedi Academy (Multiplayer) | `libopenjk_mp.so` | `libjampgame.so`, `libcgame.so`, `libui.so` | `librd-vanilla.so` |
-| `jko-mp` | Star Wars: Jedi Knight II — Jedi Outcast (Multiplayer) | `libjk2mvmp.so` | `libjk2mpgame_arm64.so`, `libcgame_arm64.so`, `libui_arm64.so` | JK2MV menu module: `libjk2mvmenu_arm64.so` |
+| OAgin game ID | Title | Engine entry library | Game/cgame/UI modules | Renderer | Additional client/menu module |
+|---|---|---|---|---|---|
+| `jko` | Star Wars: Jedi Knight II — Jedi Outcast | `libopenjo_sp.so` | `libjospgame.so` | `librdjosp-vanilla.so` | — |
+| `jka` | Star Wars: Jedi Knight — Jedi Academy (Single Player) | `libopenjk_sp.so` | `libjagame.so` | `librdsp-vanilla.so` | — |
+| `jka-mp` | Star Wars: Jedi Knight — Jedi Academy (Multiplayer) | `libopenjk_mp.so` | `libjampgame.so`, `libcgame.so`, `libui.so` | `librd-vanilla.so` | — |
+| `jko-mp` | Star Wars: Jedi Knight II — Jedi Outcast (Multiplayer) | `libjk2mvmp.so` | `libjk2mpgame_arm64.so`, `libcgame_arm64.so`, `libui_arm64.so` | Integrated into `libjk2mvmp.so` | `libjk2mvmenu_arm64.so` |
 
 The Android host is SDL2's Java `SDLActivity`, extended by `OpenJkSdlActivity`. The host selects the engine shared object explicitly and supports both extracted native-library directories and modern uncompressed-in-APK SONAME loading. A separate non-exported `OpenJkActivity` launch gate validates the game ID and private game-data paths before forwarding to SDL. The `jko-mp` branch preloads `libOJK2.so` and `libGL.so`, then the JK2MV-native game/cgame/UI/menu modules, and loads `libjk2mvmp.so` last as the SDL main client. The JK2MV source patch adds Android SONAME lookup for modules that are not found by ordinary filesystem search. SDL2 Java sources are relocated into `com.oagin.openjk.sdl`; both the SDL Java and native JNI registration namespaces are kept aligned. GL4ES supplies the legacy OpenGL compatibility API over the GLES context created by SDL2. The SP and MP variants retain separate engine/game/module lists; none of the game-specific `.so` files are aliased between Outcast and Academy.
 
