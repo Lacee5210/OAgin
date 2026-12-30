@@ -1,3 +1,17 @@
+## 2026-12-30 — Q2REPRO ARM64 Core build #78 published successfully
+
+- Actions: [run #78 — success](https://github.com/Lacee5210/OAgin/actions/runs/52737561639).
+- Source commit: `0ed833b74787c4b0569c4033119a6103422e416b`.
+- Core Release: [oagin-engine-q2repro-52737561639](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639) (published prerelease).
+- Archive: `OAgin-ARM64-q2repro-52737561639.tar.gz`, 2,792,541 bytes.
+- Archive SHA-256: `81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468`; checksum sidecar uploaded.
+- The build log confirms `src_client_wheel.c.o` compiled and `game_arm64.so` linked.
+- All four ARM64 shared objects passed the native verifier (ELF64, AArch64, ET_DYN, SONAME, DT_NEEDED, exported `SDL_main`, 16 KB `PT_LOAD`).
+- Q2REPRO and shared touch-controls regression suites passed. Full Android Java host compile passed.
+- The build is isolated: only Q2REPRO ARM64 native code compiled; no other Engine Core was rebuilt.
+
+The new Core is not yet device-accepted. Install it alongside OAgin 0.5.126, open the press-and-hold WHEEL button, verify the circular inventory and pointer, choose a weapon and release; separately hold CROUCH and release it. Record a fresh `oagin.log` if either control remains inactive or the fallback UI appears incorrectly.
+
 ## 2026-12-30 — OAgin 0.5.126 crouch and weapon-wheel controls; isolated Core build #78
 
 The APK source on `main` is prepared as OAgin 0.5.126 / versionCode 134:
