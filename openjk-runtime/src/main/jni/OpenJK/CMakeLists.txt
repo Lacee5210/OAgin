@@ -504,6 +504,14 @@ endif()
 
 add_subdirectory(${MPDir})
 
+# OAGIN_ANDROID_NATIVE_PORT_JK2MV
+if(ANDROID)
+  if(NOT OAGIN_JK2MV_SOURCE_DIR OR NOT EXISTS "${OAGIN_JK2MV_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "OAgin Android requires the pinned JK2MV source tree. Run scripts/bootstrap_jk2mv_android_dependencies.sh.")
+  endif()
+  add_subdirectory("${OAGIN_JK2MV_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/oagin-jk2mv")
+endif()
+
 if(BuildSymbolServer)
 	add_subdirectory("tools/WinSymbol")
 endif()
