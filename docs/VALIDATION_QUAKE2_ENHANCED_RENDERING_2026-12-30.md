@@ -1,3 +1,12 @@
+## 2026-12-30 — renderer visual acceptance update
+
+After OAgin 0.5.124, the user supplied a new Quake II Enhanced gameplay screenshot and confirmed that rendering is now proper. The screenshot visibly shows textured world walls and floor, level props, weapon model, crosshair and the OAgin touch overlay. This is user-confirmed visual progress and supersedes the earlier "black world geometry" pending status for the displayed scene.
+
+Evidence boundary:
+- The supplied screenshot shows a rendered indoor scene; it is not a shader log and does not prove every level, skybox, camera direction, or long-session path.
+- The previous oagin.log was identified as a Quake 4 log, not Q2REPRO; no Q2REPRO-specific log was provided to prove the absence of every S0001 compiler warning.
+- The new issue is movement: holding the left stick fully forward causes a crouch-like slow movement. This is tracked separately in docs/VALIDATION_QUAKE2_ENHANCED_TOUCH_MOVEMENT_2026-12-30.md.
+
 # Quake II Enhanced Android rendering compatibility — validation record
 
 Date: 2026-12-30  
