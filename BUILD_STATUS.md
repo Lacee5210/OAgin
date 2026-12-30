@@ -1,3 +1,23 @@
+# 2026-12-30 — Jedi Outcast Multiplayer (JK2MV) Android runtime integration
+jko_mp_status=integrated-in-source; native-core-build-pending
+jko_mp_game_id=jko-mp
+jko_mp_runtime=dedicated-JK2MV-client; not-Jedi-Academy-MP-alias
+jko_mp_branch=feature/jedi-outcast-multiplayer-android
+jko_mp_jk2mv_commit=7d601454c3db68492289d4d4e3dc30bff39e4246
+jko_mp_mvsdk_commit=4c7c463638192aead1ff3de8a88cc5de266bf3a2
+jko_mp_native_library_count=19-including-libc++_shared
+jko_mp_jk2mv_menu_pk3=assetsmv-generated; SHA256-attested; staged-privately
+jko_mp_core_archive=includes-19-libraries; JK2MV-PK3; source-lock
+jko_mp_selected_engine_build=openjk-only
+jko_mp_other_engine_cores_rebuilt=0
+jko_mp_android_native_build=not-yet-run
+jko_mp_core_release=pending-native-build-and-verification
+jko_mp_apk=pending-core-release-and-package-workflow
+jko_mp_device_smoke_test=not-performed
+jko_mp_playable=false
+jko_mp_commercial_game_data_bundled=false
+jko_mp_validation=source-and-contract-checks-written; CI-build-result-pending
+
 # OAgin 0.5.126 — Quake II Enhanced crouch and weapon-wheel touch controls
 q2repro_controls_app_version=0.5.126
 q2repro_controls_app_version_code=134
