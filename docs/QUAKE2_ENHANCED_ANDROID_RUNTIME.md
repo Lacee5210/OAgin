@@ -1,3 +1,13 @@
+## 2026-12-30 — OAgin 0.5.126 and Q2REPRO Core #78 published
+
+The APK-owned touch-control correction and the separate Q2REPRO native wheel fallback are both built and published.
+
+- [OAgin 0.5.126 stable APK](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.126) — versionCode 134, 211,864,389 bytes, SHA-256 `8cc780908101aee8f53701cdefec48560368911135512724d9166802af696e62`.
+- [Q2REPRO Core #78](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639) — ARM64 standalone Core, SHA-256 `81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468`.
+
+The APK package run #1411 passed the 665-test source regression suite (2 skipped), Quake 4 host tests, all fourteen runtime manifest/native hash checks, APK contents checks and 16 KB ZIP/native alignment. It used the `engine=package` selector and rebuilt zero Engine Cores. Q2REPRO native Core #78 was built in its own one-engine workflow; no other engine was recompiled.
+
+On-device acceptance remains open: install both releases, test the Crouch button's press/release behavior and the new WHEEL button's open/drag/select/release behavior, then report any remaining visual or input regression.
 ## 2026-12-30 — OAgin 0.5.126: crouch and weapon-wheel touch control
 
 The previous device report identified two controls that were not usable: crouch did not activate and the circular weapon inventory was not visible/available from the touch HUD.
