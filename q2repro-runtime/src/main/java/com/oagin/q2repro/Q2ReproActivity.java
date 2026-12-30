@@ -152,7 +152,11 @@ public final class Q2ReproActivity extends SDLActivity {
         config.jumpKey = KeyEvent.KEYCODE_SPACE;
         config.crouchKey = KeyEvent.KEYCODE_C;
         config.useKey = KeyEvent.KEYCODE_E;
-        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        // Q2REPRO's default cl_run=1 makes +speed switch from running to walking.
+        // Do not auto-inject Shift at full forward deflection; reserve slow/crouch
+        // behavior for its explicit action control.
+        config.sprintKey = 0;
+        config.sprintOnFullForward = false;
         config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.fireMouseMask = 1;
         config.aimMouseMask = 2;
@@ -166,6 +170,8 @@ public final class Q2ReproActivity extends SDLActivity {
             }
         });
         touchControls.setGameplayMode(false);
+        Log.i(TAG, "Q2REPRO touch profile ready: forward=W backward=S strafe=A/D "
+                + "crouch=C autoSprint=false shiftInjection=disabled");
         mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
