@@ -54,6 +54,14 @@ The CMake configure gate now checks the actual output SONAMEs for `libjk2mvmp.so
 - No physical Android device or JK2MV server-browser/networking test is claimed.
 - jko-mp remains blocked by the existing fail-closed native inventory/provenance checks until the isolated openjk build and artifact verification succeed.
 
+## CI recovery — 2026-12-30
+
+The first isolated run, [workflow #468](https://github.com/Lacee5210/OAgin/actions/runs/52796016756), stopped in the repository-wide regression suite before Android native compilation. The QVM dependency patch itself was not the failing step. The five test failures were stale expectations left behind by the newly integrated JK2MV path: the old 14-library OpenJK inventory, a hard-coded asset path expression, an obsolete Core SHA-256 diagnostic string, an outdated build-matrix reason, and a catalogue-only descriptor expectation.
+
+Commit [5216702](https://github.com/Lacee5210/OAgin/commit/5216702086e2881b93c695eea67d486f6fa1bb81) updates those expectations to the current 19-library inventory, explicit assetPath contract, current verifier message and build marker, and the real OpenJkRuntimeAdapter / supported-game list. The runtime now forms the JK2MV packaged asset path once and opens that exact path; this does not change the required APK asset name or private-profile destination (base/assetsmv.pk3).
+
+The follow-up [isolated OpenJK ARM64 run #469](https://github.com/Lacee5210/OAgin/actions/runs/52802111664) selected only openjk. At the time of this record the engine job had started, but repository checkout was still in progress; the regression suite, JK2MV bootstrap, native compilation and artifact verification had not yet reported results. Do not treat this as a successful build or a device-playability attestation. Update this record with the final CI result and artifact identifiers after the run completes.
+
 ## Device acceptance after the build
 
 When a verified APK is available, test Jedi Outcast MP separately from both Outcast SP and Academy MP: launch/menu, server browser, LAN and Internet discovery, direct-address connection, disconnect/reconnect, protocol compatibility, touch/gamepad/mouse input, audio, suspend/resume and process recreation. Record device model, Android build, tested game-data version, server version, date and logs before setting any device-verification flag.
