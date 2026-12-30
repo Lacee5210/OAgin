@@ -48,4 +48,6 @@ git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"
 [[ "$(git -C "$MVSDK_DIR" rev-parse HEAD)" == "$MVSDK_COMMIT" ]] || fail "MVSDK checkout does not match the pinned commit."
 
 python3 "$ROOT/tools/patch_jk2mv_android.py" --source "$JK2MV_DIR"
-echo "PASS: JK2MV and MVSDK source trees are pinned and patched for Android."
+# Run the patcher a second time without resetting the checkout to prove idempotency.
+python3 "$ROOT/tools/patch_jk2mv_android.py" --source "$JK2MV_DIR"
+echo "PASS: JK2MV and MVSDK source trees are pinned, patched and idempotency-checked for Android."
