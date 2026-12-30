@@ -135,19 +135,19 @@ endif()
     # the standard lib<name>.so SONAME. Upstream deliberately removes "lib".
     prefix_patches = [
         (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "")',
-         'if(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"),
         (root / "src/mvsdk/code/game/CMakeLists.txt",
          'set_target_properties(${MVGAME} PROPERTIES PREFIX "")',
-         'if(ANDROID)\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX\nif(ANDROID)\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"),
         (root / "src/mvsdk/code/cgame/CMakeLists.txt",
          'set_target_properties(${MVCGAME} PROPERTIES PREFIX "")',
-         'if(ANDROID)\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX\nif(ANDROID)\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"),
         (root / "src/mvsdk/code/ui/CMakeLists.txt",
          'set_target_properties(${MVUI} PROPERTIES PREFIX "")',
-         'if(ANDROID)\n  set_target_properties(${MVUI} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVUI} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX\nif(ANDROID)\n  set_target_properties(${MVUI} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVUI} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"),
     ]
     for path, old, new, marker in prefix_patches:
@@ -156,7 +156,8 @@ endif()
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
     once(src,
-        """\tif(BuildMVSDK)
+        """# OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY
+\tif(BuildMVSDK AND TARGET assetsmv2)
 \t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 """,
