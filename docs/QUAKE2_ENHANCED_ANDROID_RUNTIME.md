@@ -1,3 +1,17 @@
+## 2026-12-30 — OAgin 0.5.126: crouch and weapon-wheel touch control
+
+The previous device report identified two controls that were not usable: crouch did not activate and the circular weapon inventory was not visible/available from the touch HUD.
+
+The APK-owned correction is:
+- `CROUCH` sends Android `KEYCODE_C`; the Q2REPRO profile reasserts the engine binding `bind c +movedown` in an app-private `baseq2/oagin-mobile-controls.cfg`.
+- A new profile-gated `WHEEL` HUD button sends `KEYCODE_F8` while pressed and releases it on touch-up; the same config binds `F8` to Q2REPRO's native `+wheel` command.
+- The private config is written inside the canonicalized app-private `baseq2` directory and executed after the game directory is configured and before the main menu is opened.
+- The Q2REPRO joystick retains `sprintOnFullForward=false` and `sprintKey=0`.
+
+The touch layout change is in the OAgin APK and does not compile any native Core. The native Q2REPRO follow-up separately adds a procedural circular wheel background and pointer when the optional KEX wheel artwork resolves to the 32×32 `R_NOTEXTURE` placeholder; this preserves the wheel icons, ammo and selection logic without shipping proprietary artwork.
+
+Build/device acceptance is pending. The acceptance check must confirm crouch while C is held and release on touch-up; WHEEL while held, visible circular slots, drag-to-select, and weapon commit on release; and no missing-texture checkerboard.
+
 ## 2026-12-30 — Quake II Enhanced forward-stick slow/crouch-like movement correction (OAgin 0.5.125)
 
 The user confirmed that the 0.5.124 renderer now displays the Quake II Enhanced level correctly, but pushing the left stick straight forward made the player move slowly in a crouch-like state.
