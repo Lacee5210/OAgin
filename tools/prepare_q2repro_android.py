@@ -389,6 +389,107 @@ def relocate_sdl_jni_namespace(
     return changed + java_changed
 
 
+def patch_wheel_missing_assets(source: pathlib.Path) -> None:
+    """Prevent missing rerelease weapon-wheel artwork from drawing R_NOTEXTURE."""
+    path = source / "src/client/wheel.c"
+    replace_once(
+        path,
+        """    scr.carousel_selected = R_RegisterPic("carousel/selected");
+    scr.wheel_circle = R_RegisterPic("/gfx/weaponwheel.png");
+    R_GetPicSize(&scr.wheel_size, &scr.wheel_size, scr.wheel_circle);
+    scr.wheel_button = R_RegisterPic("/gfx/wheelbutton.png");
+    R_GetPicSize(&scr.wheel_button_size, &scr.wheel_button_size, scr.wheel_button);
+""",
+        """    scr.carousel_selected = R_RegisterPic("carousel/selected");
+    scr.wheel_circle = R_RegisterPic("/gfx/weaponwheel.png");
+    if (scr.wheel_circle) {
+        R_GetPicSize(&scr.wheel_size, &scr.wheel_size, scr.wheel_circle);
+        if (scr.wheel_size <= 74) {
+            Com_WPrintf("Q2REPRO: invalid gfx/weaponwheel.png dimensions; hiding wheel background\\n");
+            scr.wheel_circle = 0;
+            scr.wheel_size = 512;
+        }
+    } else {
+        Com_WPrintf("Q2REPRO: missing gfx/weaponwheel.png; drawing weapon icons without wheel background\\n");
+        scr.wheel_size = 512;
+    }
+
+    scr.wheel_button = R_RegisterPic("/gfx/wheelbutton.png");
+    if (scr.wheel_button) {
+        R_GetPicSize(&scr.wheel_button_size, &scr.wheel_button_size, scr.wheel_button);
+        if (scr.wheel_button_size <= 0) {
+            Com_WPrintf("Q2REPRO: invalid gfx/wheelbutton.png dimensions; hiding wheel button\\n");
+            scr.wheel_button = 0;
+            scr.wheel_button_size = 24;
+        }
+    } else {
+        Com_WPrintf("Q2REPRO: missing gfx/wheelbutton.png; hiding wheel button\\n");
+        scr.wheel_button_size = 24;
+    }
+""",
+        "weapon-wheel precache asset checks",
+    )
+    replace_once(
+        path,
+        """    const int wheel_content_size = scr.wheel_size - wheel_padding;
+    int real_hud_height = scr.hud_height / scr.hud_scale;
+    int wheel_draw_size;
+""",
+        """    const int safe_wheel_size = scr.wheel_size > wheel_padding ? scr.wheel_size : 512;
+    const int wheel_content_size = safe_wheel_size - wheel_padding;
+    int real_hud_height = scr.hud_height / scr.hud_scale;
+    int wheel_draw_size;
+""",
+        "non-negative wheel geometry input",
+    )
+    replace_once(
+        path,
+        "        wheel_draw_size = scr.wheel_size / wheel_size_div;\\n",
+        "        wheel_draw_size = safe_wheel_size / wheel_size_div;\\n",
+        "safe wheel-size division",
+    )
+    replace_once(
+        path,
+        "        wheel_draw_size = scr.wheel_size * wheel_size_mul;\\n",
+        "        wheel_draw_size = safe_wheel_size * wheel_size_mul;\\n",
+        "safe wheel-size multiplication",
+    )
+    replace_once(
+        path,
+        """    R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2), wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
+""",
+        """    // A missing rerelease image resolves to R_NOTEXTURE. Never stretch that
+    // 32x32 magenta/black checker to the full weapon-wheel area.
+    if (scr.wheel_circle) {
+        R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2), wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
+    }
+""",
+        "guarded wheel background draw",
+    )
+    replace_once(
+        path,
+        """    R_SetScale(1);
+    int wheel_button_draw_size = (int)(scr.wheel_button_size / scr.hud_scale);
+    R_DrawStretchPic((int)((center_x / scr.hud_scale) + cl.wheel.position[0] - (wheel_button_draw_size / 2)),
+                     (int)((center_y / scr.hud_scale) + cl.wheel.position[1] - (wheel_button_draw_size / 2)),
+                     wheel_button_draw_size,
+                     wheel_button_draw_size,
+                     COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.5f), scr.wheel_button);
+""",
+        """    R_SetScale(1);
+    if (scr.wheel_button) {
+        int wheel_button_draw_size = (int)(scr.wheel_button_size / scr.hud_scale);
+        R_DrawStretchPic((int)((center_x / scr.hud_scale) + cl.wheel.position[0] - (wheel_button_draw_size / 2)),
+                         (int)((center_y / scr.hud_scale) + cl.wheel.position[1] - (wheel_button_draw_size / 2)),
+                         wheel_button_draw_size,
+                         wheel_button_draw_size,
+                         COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.5f), scr.wheel_button);
+    }
+""",
+        "guarded wheel-button draw",
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-dir", type=pathlib.Path, required=True)
@@ -417,6 +518,7 @@ def main() -> int:
     patch_android_sdl_dependency(source)
     patch_android_shared_target(source)
     patch_android_default_targets(source)
+    patch_wheel_missing_assets(source)
     changed = relocate_sdl_jni_namespace(sdl_source)
     java_root = sdl_source / "android-project/app/src/main/java/org/libsdl/app"
     patch_android_sdl_touch_hud(java_root, args.java_destination.resolve())
