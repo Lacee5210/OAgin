@@ -57,7 +57,7 @@ def main():
 # OAGIN_ANDROID_NATIVE_PORT_ROOT
 if(ANDROID)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "@{CMAKE_CURRENT_BINARY_DIR}/oagin-native-libs")
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-native-libs")
   set(CMAKE_SHARED_LINKER_FLAGS "@{CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
   set(CMAKE_MODULE_LINKER_FLAGS "@{CMAKE_MODULE_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
   set(BuildPortableVersion ON CACHE BOOL "" FORCE)
@@ -66,7 +66,8 @@ if(ANDROID)
   set(BuildMVSDK ON CACHE BOOL "" FORCE)
 endif()
 """)
-        write(cm, s.replace(anchor, anchor + block, 1))
+        project_prefix = "if(ANDROID)\\n  set(ProjectName \\"JK2MV\\")\\nendif()\\n"
+        write(cm, s.replace(anchor, project_prefix + anchor + block, 1))
 
     for p in (src, root / "assets/CMakeLists.txt"):
         s = read(p)
