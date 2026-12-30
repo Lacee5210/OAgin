@@ -98,9 +98,9 @@ previous_android_load_alignment=16KiB
 previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
-app_package_status=clean-source-regression-failed-metadata-only; retry-prepared
-app_package_workflow_run=52738673299
-app_package_workflow_number=1409
+app_package_status=in-progress-restoring-verified-Xash3D-and-thirteen-Core-artifacts
+app_package_workflow_run=52740187859
+app_package_workflow_number=1411
 app_version=0.5.126
 app_version_code=134
 package_mode=engine=package
@@ -261,7 +261,7 @@ quake1_touch_hud_native_core_rebuilt=0
 quake1_touch_hud_evidence=user-report-and-supplied-Core-Store-screenshot
 quake1_touch_hud_evidence_limit=screenshot-is-not-an-in-game-HUD-capture; no additional log or per-control test claimed
 
-app_package_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/52738673299
+app_package_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/52740187859
 q2repro_core_workflow_run=52737561639
 q2repro_core_workflow_number=78
 q2repro_core_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/52737561639
@@ -270,3 +270,4 @@ q2repro_core_workflow_native_scope=q2repro-only
 q2repro_core_other_native_builds=0
 q2repro_core_workflow_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639
 q2repro_core_workflow_sha256=81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468
+app_package_previous_failure=run-52738673299-2-tests-package_request-missing-quake4-core-52516427322; fixed-in-manifest-revision-77
