@@ -1,3 +1,11 @@
+## 2026-12-30 — follow-up: restore visible circular weapon wheel when KEX art is absent
+
+The user reported that the latest Core removed the magenta checkerboard but also removed the circular weapon inventory background. This was an over-aggressive visual fallback in build #68: it skipped the wheel background entirely whenever the optional KEX `weaponwheel.png` asset was unavailable.
+
+The Android patch now supplies a procedural circular plate using Q2REPRO's existing `R_DrawFill32` renderer primitive: a light rim, dark outer ring and inset centre, with opacity following the native wheel animation. The weapon-slot icons, selection, names and ammo remain on the original code path. If `wheelbutton.png` is missing, a small cross pointer is drawn at the live wheel-selection position. The original KEX artwork is still used whenever it loads correctly; no commercial artwork is embedded or redistributed.
+
+The separate touch-side weapon-wheel opener and crouch binding are provided by the OAgin 0.5.126 main-branch APK update. The native fallback is built only into the Q2REPRO ARM64 Core.
+
 ## 2026-12-30 — Q2REPRO weapon-wheel Core build #68 published
 
 The isolated ARM64 build completed successfully after the shared touch-HUD API compatibility correction.
