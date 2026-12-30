@@ -97,6 +97,19 @@ SDL_LINKFILE="$TMP/build/oagin-sdl2/CMakeFiles/SDL2.dir/link.txt"
 [[ -s "$SDL_LINKFILE" ]] || { echo "ERROR: CMake did not generate the SDL2 link metadata." >&2; exit 4; }
 grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does not use the OJK2 SONAME/output name." >&2; exit 4; }
 
+# Build only the generated GPL JK2MV addon package; this does not compile another engine.
+cmake --build "$TMP/build" --target assetsmv
+JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"
+[[ -s "$JK2MV_ASSET" ]] || { echo "ERROR: JK2MV assets target did not produce base/assetsmv.pk3 in the shared runtime output." >&2; exit 4; }
+python3 - "$JK2MV_ASSET" <<'PYASSET'
+import pathlib, sys, zipfile
+path = pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(path) as archive:
+    bad = archive.testzip()
+    if bad is not None or not archive.namelist():
+        raise SystemExit(f"ERROR: generated JK2MV assets PK3 is corrupt or empty: {bad}")
+print(f"PASS: generated JK2MV assets PK3 ({path.stat().st_size} bytes, valid ZIP).")
+PYASSET
 VERSION_HEADER="$TMP/build/shared/qcommon/q_version.h"
 [[ -s "$VERSION_HEADER" ]] || { echo "ERROR: OpenJK version header was not generated." >&2; exit 5; }
 if EXPECTED_GIT_TAG="$(git -C "$SOURCE" describe --tag 2>/dev/null)"; then
