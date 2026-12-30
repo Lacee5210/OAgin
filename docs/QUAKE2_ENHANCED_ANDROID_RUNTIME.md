@@ -1,3 +1,35 @@
+## 2026-12-30 — OAgin 0.5.126 crouch and weapon-wheel controls; isolated Core build #78
+
+The APK source on `main` is prepared as OAgin 0.5.126 / versionCode 134:
+- The shared FPS HUD has an opt-in `WHEEL` control. Q2REPRO maps it to F8; other engines retain the button's hidden default (`weaponWheelKey=0`).
+- The Q2REPRO Activity writes `oagin-mobile-controls.cfg` under the private user's `baseq2` directory. The file contains `bind c +movedown` and `bind F8 +wheel`, and the Activity executes it before opening the main menu.
+- Config paths are canonicalized and kept within the private `baseq2` directory; symlink paths are rejected.
+- The forward stick still does not inject Shift.
+
+The matching isolated Q2REPRO Core branch contains the procedural circular wheel background/pointer fallback for missing KEX artwork. The renderer uses the existing `R_DrawFill32(int x, int y, int w, int h, color_t color)` primitive; the pinned upstream interface and implementation were verified. The fallback is drawn only when the original wheel art resolves to the 32×32 `R_NOTEXTURE` placeholder; real art is still used when present.
+
+### Regression/build history
+
+- #76 failed two source tests: wheel pointer identifier mismatch and the mobile bind config was emitted with literal backslash-n text.
+- The wheel fallback patcher was aligned with its pointer regression.
+- #77 passed the wheel asset/fallback regression and isolated the remaining newline escaping error.
+- The Q2REPRO Activity config strings were corrected to Java newline escapes; the exact Java source now writes three separate config lines.
+- #78 was created from the corrected Q2REPRO source commit and currently remains **queued without a runner assignment**. It has not yet started SDK/bootstrap, tests, Java compile or native ARM64 compilation.
+
+Run: [Q2REPRO Core build #78](https://github.com/Lacee5210/OAgin/actions/runs/52737561639).
+
+The Q2REPRO-only build must pass both `tests/test_q2repro_integration.py` and `tests/test_touchcontrols_integration.py`, followed by full Java host compilation, the Q2REPRO ARM64 native build, ELF/16 KB verification, strict Core packaging and SHA-256 Release publication. No other Engine Core is selected.
+
+The independent OAgin 0.5.126 APK package selector is `engine=package` and must run only after the Q2REPRO Core artifact is published, so the Core Store and app release can be tested together. It reuses already verified Core artifacts and does not compile another engine.
+
+### Physical-device acceptance still pending
+
+After installing OAgin 0.5.126 and the new Q2REPRO Core:
+- Hold CROUCH: player ducks; release: player stands.
+- Hold WHEEL: circular inventory appears.
+- Move the pointer while held; selected weapon highlights.
+- Release WHEEL: weapon is equipped and wheel closes.
+- Verify no magenta/black checkerboard; verify normal game scene and touch controls.
 ## 2026-12-30 — follow-up: restore visible circular weapon wheel when KEX art is absent
 
 The user reported that the latest Core removed the magenta checkerboard but also removed the circular weapon inventory background. This was an over-aggressive visual fallback in build #68: it skipped the wheel background entirely whenever the optional KEX `weaponwheel.png` asset was unavailable.
