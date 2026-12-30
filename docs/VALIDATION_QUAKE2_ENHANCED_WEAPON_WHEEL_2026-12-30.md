@@ -1,3 +1,14 @@
+## Build #78 — final ARM64 Core and regression result
+
+**Build and publication passed.** The Q2REPRO Android Java host, the Q2REPRO source tests and shared touch-controls tests all passed. The native build compiled the patched `src/client/wheel.c` object and linked the rerelease `game_arm64.so` module and `libq2repro.so`. The native verifier accepted ELF64/AArch64/ET_DYN, SONAME, DT_NEEDED, SDL_main and 16 KB `PT_LOAD` constraints.
+
+- Release: [oagin-engine-q2repro-52737561639](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639).
+- Core archive SHA-256: `81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468`.
+- Size: 2,792,541 bytes.
+- The release contains the Core archive and SHA-256 sidecar.
+- No other Engine Core native builder was selected.
+
+The target-device verification of crouch, weapon wheel open/drag/release, visible circular fallback and absence of the checkerboard remains pending.
 ## Follow-up — OAgin 0.5.126 controls and build #78 queue status
 
 The app-side controls are prepared for 0.5.126 / versionCode 134: the WHEEL button is profile-gated and sends F8 down/up, while a private `baseq2/oagin-mobile-controls.cfg` reasserts `C → +movedown` and `F8 → +wheel`. The app activity executes it before main menu startup. The exact source now uses Java newline escapes rather than literal backslash-n output.
