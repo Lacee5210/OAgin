@@ -16,12 +16,16 @@ def write(p, s):
 
 def once(p, old, new, marker):
     s, old, new = read(p), unmask(old), unmask(new)
+    if marker not in new:
+        raise RuntimeError(f"replacement missing idempotency marker ({marker}): {p}")
     if marker in s: return
     if old not in s: raise RuntimeError(f"anchor missing ({marker}): {p}")
     write(p, s.replace(old, new, 1))
 
 def inject(p, anchor, addition, marker):
     s, anchor, addition = read(p), unmask(anchor), unmask(addition)
+    if marker not in addition:
+        raise RuntimeError(f"injected block missing idempotency marker ({marker}): {p}")
     if marker in s: return
     if anchor not in s: raise RuntimeError(f"anchor missing ({marker}): {p}")
     write(p, s.replace(anchor, anchor + addition, 1))
@@ -124,11 +128,12 @@ else()
 \t\tset(BuildQVMs ON)
 \tendif()
 endif()
+# OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM
 """,
         "OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM")
 
     once(sound, "#define USE_OPENAL\n",
-        "#if !defined(__ANDROID__)\n#define USE_OPENAL\n#endif\n",
+        "#if !defined(__ANDROID__)\n#define USE_OPENAL\n#endif\n/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO */\n",
         "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO")
 
     # Android Java loads these modules by System.loadLibrary(), which requires
@@ -168,7 +173,7 @@ endif()
 """,
         "OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY")
     inject(sysmain, '#ifndef DEDICATED\n#include "SDL.h"\n#endif\n',
-        '#if defined(__ANDROID__)\n#include <SDL_main.h>\n#endif\n',
+        '#if defined(__ANDROID__)\n#include <SDL_main.h>\n#endif\n/* OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN */\n',
         "OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN")
 
     # Android app process does not start the desktop fork-based crash logger.
@@ -220,6 +225,7 @@ skip_crash:
 \t}
 skip_crash:
 #endif
+/* OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER */
 """,
         "OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER")
 
@@ -272,7 +278,8 @@ skip_crash:
 \t\tadd_executable(@{MVMP} WIN32 @{MVMPFiles})
 \telseif(APPLE AND NOT BuildPortableVersion)
 """),
-        unmask("""\tif(ANDROID)
+        unmask("""# OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT
+\tif(ANDROID)
 \t\tadd_library(@{MVMP} SHARED @{MVMPFiles})
 \telseif(WIN32)
 \t\tadd_executable(@{MVMP} WIN32 @{MVMPFiles})
@@ -299,7 +306,7 @@ skip_crash:
     ):
         p = root / rel
         old = unmask('if(NOT MSVC)\n\t# remove "lib" prefix for .so/.dylib files\n\tset_target_properties(@{' + target + '} PROPERTIES PREFIX "")\nendif()\n')
-        new = unmask('if(NOT MSVC AND NOT ANDROID)\n\t# Desktop modules are prefix-less; Android packages lib*.so.\n\tset_target_properties(@{' + target + '} PROPERTIES PREFIX "")\nendif()\n')
+        new = unmask('# ' + marker + '\nif(NOT MSVC AND NOT ANDROID)\n\t# Desktop modules are prefix-less; Android packages lib*.so.\n\tset_target_properties(@{' + target + '} PROPERTIES PREFIX "")\nendif()\n')
         once(p, old, new, marker)
 
     # Android creates an ES 2.0 EGL surface. GL4ES supplies legacy GL entry points.

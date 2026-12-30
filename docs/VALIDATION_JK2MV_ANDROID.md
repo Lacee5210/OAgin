@@ -70,3 +70,7 @@ The [isolated OpenJK ARM64 run #471](https://github.com/Lacee5210/OAgin/actions/
 ## Device acceptance after the build
 
 When a verified APK is available, test Jedi Outcast MP separately from both Outcast SP and Academy MP: launch/menu, server browser, LAN and Internet discovery, direct-address connection, disconnect/reconnect, protocol compatibility, touch/gamepad/mouse input, audio, suspend/resume and process recreation. Record device model, Android build, tested game-data version, server version, date and logs before setting any device-verification flag.
+
+## Patcher marker contract — 2026-12-30
+
+Run #472 (workflow https://github.com/Lacee5210/OAgin/actions/runs/52803601307) completed the OpenJK patch stage but failed the JK2MV patcher's final verification because several idempotency marker identifiers were passed to the helper without being embedded in the resulting source: the shared-client CMake rewrite was the first reported mismatch. The same defect affected the SDL audio header, SDL main include, fork-crash guard, MVSDK QVM option and three MVSDK module-prefix rewrites. The patcher now requires every replacement/injected block to contain its marker and embeds each marker as a valid C/C++ or CMake comment. Regression checks cover the marker-bearing replacement contract. This is necessary for the bootstrap's second patcher invocation to be genuinely idempotent rather than silently accepting unmarked source edits.
