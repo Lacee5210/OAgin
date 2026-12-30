@@ -1,3 +1,16 @@
+## 2026-12-30 — Quake 1 gameplay touch HUD: physical-device acceptance confirmed
+
+The user confirmed that Quake 1 now displays the on-screen controls and that touch control works correctly on the target Android device. This closes the physical-device acceptance item left open in the 0.5.123 candidate notes.
+
+The accepted behavior is:
+- The gameplay touch controls are visible after entering the game.
+- Touchscreen control is working during gameplay.
+- The previously working landscape orientation and menu cursor interaction remain accepted; this confirmation does not report a regression in those paths.
+
+The implementation under test is the OAgin 0.5.123 FTEQW Android host change documented below: the native game renders into a dedicated `SurfaceView`, while the normal Activity View hierarchy remains available to composite the OAgin HUD above it. This replaces the incompatible `Window.takeSurface()` ownership path. The fix is in the APK-owned Java/Android host; it does not require rebuilding FTEQW or any other native Engine Core.
+
+Evidence boundary: this is a user-confirmed physical-device acceptance on 2026-12-30, based on the user's report and supplied OAgin Core Store screenshot. The screenshot itself shows the OAgin 0.5.123-debug Core Store and installed Core entries, not an in-game HUD capture. No new log markers, individual button actions, cold-launch cycle, or additional test matrix are claimed by this record.
+
 ## 2026-12-29 — Quake 1 HUD composition fix: use a dedicated FTEQW SurfaceView
 
 The OAgin 0.5.122 device trace showed that the deferred gameplay-state poll was working: `FTEQW_TOUCH_HUD_SYNC_STARTED` was recorded after native startup, and `FTEQW_TOUCH_HUD_MODE gameplay=true surfaceReady=true` followed. The latest screenshot nevertheless showed no controls. This separated HUD visibility from input routing and gameplay-state detection.
