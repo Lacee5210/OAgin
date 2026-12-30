@@ -42,13 +42,14 @@ def main():
     window = root / "src/sdl/sdl_window.cpp"
     sound = root / "src/client/snd_local.h"
     snd_dma = root / "src/client/snd_dma.cpp"
+    mp3_towave = root / "libs/mp3/towave.c"
     minizip = root / "libs/minizip/CMakeLists.txt"
     mongoose = root / "libs/mongoose/CMakeLists.txt"
     jpeg = root / "libs/jpeg-9a/CMakeLists.txt"
     png = root / "libs/libpng/CMakeLists.txt"
     zlib = root / "libs/zlib/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, sound, snd_dma, minizip, mongoose, jpeg, png, zlib,
+        cm, src, sdk, sysmain, sysunix, window, sound, snd_dma, mp3_towave, minizip, mongoose, jpeg, png, zlib,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -150,6 +151,14 @@ endif()
         "\tif (!s_UseOpenAL)\n \t{\n",
         "/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK */\n#ifdef USE_OPENAL\n\tif (!s_UseOpenAL)\n#endif\n \t{\n",
         "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK")
+
+    # Android defines __linux__ in the NDK too, but its libc does not expose
+    # the Linux desktop OSS soundcard API. The MP3 decoder does not use this
+    # OSS block on Android; SDL remains the active game-audio backend.
+    once(mp3_towave,
+        "#ifdef __linux__\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n",
+        "#if defined(__linux__) && !defined(__ANDROID__) /* OAGIN_ANDROID_NATIVE_PORT_NO_OSS */\n#include <sys/ioctl.h>\n#include <sys/soundcard.h>\n",
+        "OAGIN_ANDROID_NATIVE_PORT_NO_OSS")
 
     # Android Java loads these modules by System.loadLibrary(), which requires
     # the standard lib<name>.so SONAME. Upstream deliberately removes "lib".
@@ -461,6 +470,7 @@ endif()
         (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT"]),
         (sound, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO"]),
         (snd_dma, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK"]),
+        (mp3_towave, ["OAGIN_ANDROID_NATIVE_PORT_NO_OSS"]),
     ]
     for path, markers in checks:
         text = read(path)
