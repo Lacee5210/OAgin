@@ -550,6 +550,11 @@ jobs:
           elif [[ "$ENGINE_ID" == "rtcw" ]]; then
             python3 scripts/package_rtcw_core.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
             python3 scripts/package_rtcw_source_bundle.py --build-number "$GITHUB_RUN_ID" --output-dir "$ARCHIVE_ROOT"
+          elif [[ "$ENGINE_ID" == "openjk" ]]; then
+            JK2MV_MENU_ASSET="openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
+            test -s "$JK2MV_MENU_ASSET"
+            tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" "$JK2MV_MENU_ASSET"
           else
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
