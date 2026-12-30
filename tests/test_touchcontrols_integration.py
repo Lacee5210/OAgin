@@ -61,6 +61,27 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("clickAt(x, y);", source)
         self.assertIn("setGameplayModeForActiveView(boolean enabled)", source)
 
+    def test_shared_hud_tracks_relative_mouse_and_cursor_visibility_independently(self):
+        source = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
+        )
+        self.assertIn("private boolean relativeMouseMode = true;", source)
+        self.assertIn("private boolean cursorVisible;", source)
+        self.assertIn("boolean enabled = relativeMouseMode && !cursorVisible;", source)
+        self.assertIn("public static void setRelativeMouseModeForActiveView(boolean enabled)", source)
+        self.assertIn("public static void setCursorVisibleForActiveView(boolean visible)", source)
+        self.assertIn("private void setRelativeMouseMode(boolean enabled)", source)
+        self.assertIn("private void setCursorVisible(boolean visible)", source)
+        self.assertIn(
+            "setRelativeMouseModeForActiveView(enabled);",
+            source.split("public static void setGameplayModeForActiveView", 1)[1],
+        )
+        # The GZDoom SDL2_OpenTouch bridge invokes the separate relative-mode
+        # and cursor-visibility callbacks; both must be available in the shared ABI.
+        gzdoom_import = self.read("scripts/import_gzdoom_runtime.sh")
+        self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", gzdoom_import)
+
+
     def test_every_sdl_surface_is_full_size_and_hud_tracks_relative_mouse(self):
         for sdl_path, activity_path, generated_by in SDL_HOSTS:
             with self.subTest(module=sdl_path.split("/", 1)[0]):
