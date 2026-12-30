@@ -1,3 +1,40 @@
+## OAgin 0.5.126 package-only build #1411 — published
+
+- Workflow: [#1411 — success](https://github.com/Lacee5210/OAgin/actions/runs/52740187859).
+- Stable release: [OAgin 0.5.126](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.126).
+- APK: `OAgin-v0.5.126-Android-ARM64-debug.apk`, 211,864,389 bytes.
+- APK SHA-256: `8cc780908101aee8f53701cdefec48560368911135512724d9166802af696e62`.
+- SHA-256 sidecar uploaded.
+- Clean-source regression suite: 665 passed, 2 skipped, 0 failures.
+- Quake 4 Android host tests passed; all 13 selected Core run IDs were validated and their artifacts restored.
+- Fourteen-runtime ARM64 manifest/native hash inventory and all packaged ELF/16 KB alignment checks passed.
+- The package selector remained `engine=package`; **zero Engine Core native compilers were selected**. The previously verified Core binaries were reused unchanged.
+
+The matching isolated Q2REPRO-only ARM64 Core was separately built and published in [Core build #78](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639). This is not a native rebuild of the other engines.
+
+The 0.5.126 APK and Q2REPRO Core are now available for target-device validation. CI/package success does not prove that the user's crouch and circular weapon-wheel interactions are correct on-device; those two checks remain open.
+## 0.5.126 APK and Q2REPRO Core publication — CI validation passed
+
+- OAgin APK: [stable release v0.5.126](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.126), versionCode 134.
+- APK size: 211,864,389 bytes.
+- APK SHA-256: `8cc780908101aee8f53701cdefec48560368911135512724d9166802af696e62`.
+- Package workflow [#1411](https://github.com/Lacee5210/OAgin/actions/runs/52740187859): success.
+- Clean-source test suite: 665 passed, 2 skipped.
+- Quake 4 host unit tests: passed.
+- All 13 previously verified ARM64 Core artefacts were restored; full fourteen-runtime manifest and native SHA-256 inventory passed.
+- APK ZIP alignment and native 16 KB page compatibility checks passed.
+- No Engine Core native build was selected by the package-only workflow.
+
+The separate Q2REPRO ARM64 Core correction is published in [Core Release #78](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639), archive SHA-256 `81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468`.
+
+## Device acceptance remains pending
+
+CI validates source, Java host, package contents, native inventory, SHA-256 and 16 KB alignment. It does not simulate the target device's gameplay. After installing both the OAgin 0.5.126 APK and Q2REPRO Core #78, verify:
+- Hold CROUCH: player crouches; release: player stands.
+- Hold WHEEL: circular inventory appears; pointer movement highlights a weapon; release commits the selection.
+- No magenta/black checkerboard appears behind the wheel, and weapon icons/ammo remain readable.
+- Movement, aim, fire, jump and menu interaction remain correct.
+
 # Quake II Enhanced crouch and weapon-wheel touch controls — validation
 
 Date: 2026-12-30  
