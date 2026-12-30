@@ -80,7 +80,7 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs = ['src/main/assets', "$buildDir/generated/jk2mv-assets"]
+            assets.srcDirs = ['src/main/assets']
             java.srcDirs = ['src/main/java']
             res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
             jniLibs.srcDirs = ['src/main/jniLibs']
