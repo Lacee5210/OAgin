@@ -23,7 +23,7 @@ on:
       - "app/src/main/java/com/oagin/app/engine/q2repro/**"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: oagin-q2repro-core
@@ -37,12 +37,43 @@ jobs:
     env:
       OAGIN_BUILD_JOBS: "4"
       ANDROID_SDK_ROOT: ${{ vars.ANDROID_SDK_ROOT || '/usr/local/lib/android/sdk' }}
+      GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
     steps:
-      - name: Checkout OAgin build and verification scripts
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          clean: false
+      - name: Checkout exact OAgin source commit through Git transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -n "${GH_TOKEN:-}" || { echo "GITHUB_TOKEN is unavailable" >&2; exit 2; }
+          basic_auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if [[ ! -d .git ]]; then
+            git init -q
+          fi
+          if git remote get-url origin >/dev/null 2>&1; then
+            git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          else
+            git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          fi
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $basic_auth"
+          trap 'git config --unset-all http.https://github.com/.extraheader >/dev/null 2>&1 || true' EXIT
+          case "$GITHUB_REF" in
+            refs/heads/*) remote_ref="refs/remotes/origin/${GITHUB_REF#refs/heads/}" ;;
+            *) echo "Q2REPRO build expects a branch ref, got $GITHUB_REF" >&2; exit 2 ;;
+          esac
+          export GIT_LFS_SKIP_SMUDGE=1
+          git fetch --no-tags origin "+$GITHUB_REF:$remote_ref"
+          git fetch --no-tags origin "$GITHUB_SHA"
+          git cat-file -e "$GITHUB_SHA^{tree}"
+          git checkout --force --detach "$GITHUB_SHA"
+          git reset --hard "$GITHUB_SHA"
+          git lfs install --local
+          git lfs fetch origin "$remote_ref"
+          git lfs checkout
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -s tools/prepare_q2repro_android.py
+          test -s tests/test_q2repro_integration.py
+          test -s q2repro-runtime/build.gradle
+          echo "Checked out exact Q2REPRO source commit $GITHUB_SHA; preserved ignored build caches."
 
       - name: Install and validate pinned Android build environment
         shell: bash
@@ -113,7 +144,7 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/build_q2repro_android_arm64.sh
-          python3 -m compileall -q tools/prepare_q2repro_android.py tools/patch_sdl_android_activity.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py tests/test_q2repro_integration.py
+          python3 -m compileall -q tools/prepare_q2repro_android.py tools/patch_sdl_android_activity.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py scripts/publish_github_release.py tests/test_q2repro_integration.py
           python3 -m unittest discover -s tests -p 'test_q2repro_integration.py' -v
 
       - name: Compile app and Q2REPRO Java Android host
@@ -128,12 +159,17 @@ jobs:
           set -euo pipefail
           bash scripts/build_q2repro_android_arm64.sh
 
-      - name: Upload verified standalone Core archive
-        uses: actions/upload-artifact@v4
-        with:
-          name: OAgin-ARM64-q2repro-${{ github.run_id }}
-          path: |
-            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz
-            .build/q2repro-android-arm64-${{ github.run_id }}-${{ github.run_attempt }}/core-release/OAgin-ARM64-q2repro-${{ github.run_id }}.tar.gz.sha256
-          if-no-files-found: error
-          retention-days: 30
+      - name: Publish verified standalone Q2REPRO Core without third-party Actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE=".build/q2repro-android-arm64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/core-release/OAgin-ARM64-q2repro-${GITHUB_RUN_ID}.tar.gz"
+          test -s "$ARCHIVE"
+          test -s "$ARCHIVE.sha256"
+          python3 scripts/publish_github_release.py \
+            --asset "$ARCHIVE" \
+            --checksum "$ARCHIVE.sha256" \
+            --tag "oagin-engine-q2repro-${GITHUB_RUN_ID}" \
+            --name "OAgin native engine q2repro (build ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
