@@ -52,7 +52,7 @@ fi
 for module in libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so libjk2mvmenu_arm64.so; do
   table="$("$READELF" --dyn-syms --wide "$LIBDIR/$module")"
   for symbol in vmMain dllEntry; do
-    if ! printf '%s\\n' "$table" | awk -v sym="$symbol" '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == sym { found = 1 } END { exit !found }'; then
+    if ! printf '%s\n' "$table" | awk -v sym="$symbol" '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == sym { found = 1 } END { exit !found }'; then
       echo "ERROR: $module does not export GLOBAL DEFAULT $symbol for JK2MV Sys_LoadModuleLibrary()." >&2
       exit 3
     fi
@@ -60,7 +60,7 @@ for module in libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so libjk2mvmen
   echo "PASS: $module exports GLOBAL DEFAULT vmMain and dllEntry."
 done
 CLIENT_SYMBOLS="$("$READELF" --dyn-syms --wide "$LIBDIR/libjk2mvmp.so")"
-if ! printf '%s\\n' "$CLIENT_SYMBOLS" | awk '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == "SDL_main" { found = 1 } END { exit !found }'; then
+if ! printf '%s\n' "$CLIENT_SYMBOLS" | awk '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == "SDL_main" { found = 1 } END { exit !found }'; then
   echo "ERROR: libjk2mvmp.so does not export GLOBAL DEFAULT SDL_main for the SDL Android host." >&2
   exit 3
 fi
