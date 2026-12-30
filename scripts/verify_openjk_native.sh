@@ -21,6 +21,7 @@ d['nativeLibrarySha256'] = {}
 d['jk2mvAssetsBuilt'] = False
 d['jk2mvAssetsSha256'] = ''
 d['jk2mvAssetsSize'] = 0
+d['jk2mvAssetsStagedFileName'] = ''
 p.write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
 PYINVALIDATE
 
@@ -357,6 +358,7 @@ manifest['nativeLibrariesPackaged'] = sorted(expected)
 manifest['nativeLibrarySha256'] = hashes
 manifest['jk2mvAssetsBuilt'] = True
 manifest['jk2mvAssetsFileName'] = 'oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3'
+manifest['jk2mvAssetsStagedFileName'] = 'assetsmv.pk3'
 manifest['jk2mvAssetsSha256'] = hashlib.sha256(jk2mv_asset.read_bytes()).hexdigest()
 manifest['jk2mvAssetsSize'] = jk2mv_asset.stat().st_size
 manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
