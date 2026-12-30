@@ -72,6 +72,7 @@ android {
                         "-DOAGIN_SDL2_SOURCE_DIR=${sdl2Source.absolutePath}",
                         "-DOAGIN_GL4ES_SOURCE_DIR=${gl4esSource.absolutePath}",
                         "-DOAGIN_OPENJK_SOURCE_REVISION=${sourceRevisionLabel}",
+                        "-DOAGIN_JK2MV_SOURCE_DIR=${jk2mvSource.absolutePath}",
                         '-DNOX11=ON', '-DGBM=OFF', '-DEGL_WRAPPER=OFF', '-DUSE_ANDROID_LOG=ON', '-DGLX_STUBS=ON'
                 cppFlags '-std=c++11'
             }
