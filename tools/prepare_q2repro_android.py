@@ -390,7 +390,7 @@ def relocate_sdl_jni_namespace(
 
 
 def patch_wheel_missing_assets(source: pathlib.Path) -> None:
-    """Prevent missing rerelease weapon-wheel artwork from drawing R_NOTEXTURE."""
+    """Keep the circular wheel visible even when optional rerelease artwork is absent."""
     path = source / "src/client/wheel.c"
     replace_once(
         path,
@@ -458,14 +458,57 @@ def patch_wheel_missing_assets(source: pathlib.Path) -> None:
 """,
         "safe wheel-size multiplication",
     )
+    wheel_text = path.read_text(encoding="utf-8")
+    if "static void draw_wheel_fallback_circle(" not in wheel_text:
+        replace_once(
+            path,
+            """void CL_Wheel_Draw(void)
+{
+""",
+            """static void draw_wheel_fallback_disc(int cx, int cy, int radius, color_t color)
+{
+    const int step = 8;
+    const int radius2 = radius * radius;
+    for (int y = -radius; y <= radius; y += step) {
+        int sample = y + step / 2;
+        if (sample > radius) sample = radius;
+        int remaining = radius2 - sample * sample;
+        if (remaining < 0) remaining = 0;
+        int half = (int)sqrtf((float)remaining);
+        int height = step;
+        if (y + height > radius + 1) height = radius + 1 - y;
+        if (height > 0 && half > 0)
+            R_DrawFill32(cx - half, cy + y, half * 2, height, color);
+    }
+}
+
+static void draw_wheel_fallback_circle(int cx, int cy, int size, float alpha)
+{
+    int radius = size / 2;
+    if (radius < 32) return;
+    draw_wheel_fallback_disc(cx, cy, radius,
+        COLOR_SETA_F(COLOR_RGB(190, 202, 218), alpha * 0.72f));
+    draw_wheel_fallback_disc(cx, cy, radius * 96 / 100,
+        COLOR_SETA_F(COLOR_RGB(26, 35, 48), alpha * 0.90f));
+    draw_wheel_fallback_disc(cx, cy, radius * 70 / 100,
+        COLOR_SETA_F(COLOR_RGB(8, 13, 21), alpha * 0.80f));
+}
+
+void CL_Wheel_Draw(void)
+{
+""",
+            "procedural circular inventory fallback",
+        )
+
     replace_once(
         path,
         """    R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2), wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
 """,
-        """    // A missing rerelease image resolves to R_NOTEXTURE. Never stretch that
-    // 32x32 magenta/black checker to the full weapon-wheel area.
-    if (scr.wheel_circle) {
-        R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2), wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
+        """    if (scr.wheel_circle) {
+        R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2),
+                         wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
+    } else {
+        draw_wheel_fallback_circle(center_x, center_y, wheel_draw_size, wheel_alpha);
     }
 """,
         "guarded wheel background draw",
@@ -485,9 +528,14 @@ def patch_wheel_missing_assets(source: pathlib.Path) -> None:
         int wheel_button_draw_size = (int)(scr.wheel_button_size / scr.hud_scale);
         R_DrawStretchPic((int)((center_x / scr.hud_scale) + cl.wheel.position[0] - (wheel_button_draw_size / 2)),
                          (int)((center_y / scr.hud_scale) + cl.wheel.position[1] - (wheel_button_draw_size / 2)),
-                         wheel_button_draw_size,
-                         wheel_button_draw_size,
+                         wheel_button_draw_size, wheel_button_draw_size,
                          COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.5f), scr.wheel_button);
+    } else {
+        int px = (int)((center_x / scr.hud_scale) + cl.wheel.position[0]);
+        int py = (int)((center_y / scr.hud_scale) + cl.wheel.position[1]);
+        color_t color = COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.85f);
+        R_DrawFill32(px - 2, py - 12, 4, 24, color);
+        R_DrawFill32(px - 12, py - 2, 24, 4, color);
     }
 """,
         "guarded wheel-button draw",
