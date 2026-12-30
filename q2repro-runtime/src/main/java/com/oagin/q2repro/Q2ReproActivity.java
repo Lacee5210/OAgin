@@ -12,6 +12,7 @@ import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /** Isolated SDL3 3.4.14 host for the Q2REPRO Quake II Enhanced Core. */
@@ -71,6 +72,7 @@ public final class Q2ReproActivity extends SDLActivity {
 
             requireDirectory(new File(user, "baseq2"));
             requireDirectory(new File(user, "logs"));
+            writeMobileControlsConfig(user);
             setEnvironmentVariable("OAGIN_Q2REPRO_GAME_LIBRARY", engineCore.gameLibrary.getAbsolutePath());
             setEnvironmentVariable("HOME", user.getAbsolutePath());
 
@@ -82,7 +84,10 @@ public final class Q2ReproActivity extends SDLActivity {
                     "+set", "homedir", user.getAbsolutePath(),
                     "+set", "com_rerelease", "1",
                     "+set", "vid_fullscreen", "1",
-                    "+set", "vid_hwgamma", "0"
+                    "+set", "vid_hwgamma", "0",
+                    "+set", "gl_per_pixel_lighting", "0",
+                    "+exec", "oagin-mobile-controls.cfg",
+                    "+pushmenu", "main"
             };
         } catch (IOException failure) {
             Log.e(TAG, "Q2REPRO private game-data staging validation failed.", failure);
@@ -138,6 +143,26 @@ public final class Q2ReproActivity extends SDLActivity {
         }
     }
 
+    /** Write the OAgin-owned mobile bindings inside the private baseq2 config directory. */
+    private static void writeMobileControlsConfig(File userDirectory) throws IOException {
+        File baseq2 = new File(userDirectory, "baseq2");
+        File canonicalUser = userDirectory.getCanonicalFile();
+        File canonicalBaseq2 = baseq2.getCanonicalFile();
+        if (Files.isSymbolicLink(baseq2.toPath()) || !canonicalBaseq2.isDirectory()
+                || !canonicalBaseq2.getPath().startsWith(canonicalUser.getPath() + File.separator)) {
+            throw new IOException("OAgin mobile controls config directory is not a private baseq2 directory.");
+        }
+        File config = new File(canonicalBaseq2, "oagin-mobile-controls.cfg");
+        if (Files.isSymbolicLink(config.toPath())) {
+            throw new IOException("OAgin mobile controls config cannot be a symbolic link.");
+        }
+        String contents = "# OAgin Quake II Enhanced touch controls\\n"
+                + "bind c +movedown\\n"
+                + "bind F8 +wheel\\n";
+        Files.write(config.toPath(), contents.getBytes(StandardCharsets.UTF_8));
+        Log.i(TAG, "Q2REPRO mobile controls bindings: C=+movedown F8=+wheel");
+    }
+
     private void attachTouchControls() {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
@@ -148,8 +173,10 @@ public final class Q2ReproActivity extends SDLActivity {
         config.rightKey = KeyEvent.KEYCODE_D;
         config.jumpKey = KeyEvent.KEYCODE_SPACE;
         config.crouchKey = KeyEvent.KEYCODE_C;
+        config.weaponWheelKey = KeyEvent.KEYCODE_F8;
         config.useKey = KeyEvent.KEYCODE_E;
-        config.sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
+        config.sprintKey = 0;
+        config.sprintOnFullForward = false;
         config.menuKey = KeyEvent.KEYCODE_ESCAPE;
         config.fireMouseMask = 1;
         config.aimMouseMask = 2;
@@ -163,6 +190,8 @@ public final class Q2ReproActivity extends SDLActivity {
             }
         });
         touchControls.setGameplayMode(false);
+        Log.i(TAG, "Q2REPRO touch profile ready: crouch=C weaponWheel=F8 "
+                + "autoSprint=false shiftInjection=disabled");
         mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
