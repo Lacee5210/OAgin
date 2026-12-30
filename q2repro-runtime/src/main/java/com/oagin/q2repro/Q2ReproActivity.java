@@ -12,6 +12,7 @@ import com.oagin.touchcontrols.OaginTouchControlsView;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /** Isolated SDL3 3.4.14 host for the Q2REPRO Quake II Enhanced Core. */
@@ -71,6 +72,7 @@ public final class Q2ReproActivity extends SDLActivity {
 
             requireDirectory(new File(user, "baseq2"));
             requireDirectory(new File(user, "logs"));
+            writeMobileControlsConfig(user);
             setEnvironmentVariable("OAGIN_Q2REPRO_GAME_LIBRARY", engineCore.gameLibrary.getAbsolutePath());
             setEnvironmentVariable("HOME", user.getAbsolutePath());
 
@@ -85,6 +87,7 @@ public final class Q2ReproActivity extends SDLActivity {
                     "+set", "vid_fullscreen", "1",
                     "+set", "vid_hwgamma", "0",
                     "+set", "gl_per_pixel_lighting", "0",
+                    "+exec", "oagin-mobile-controls.cfg",
                     "+pushmenu", "main"
             };
         } catch (IOException failure) {
@@ -141,6 +144,22 @@ public final class Q2ReproActivity extends SDLActivity {
         }
     }
 
+    /**
+     * Reassert the documented mobile controls after the user's normal config files load.
+     * This file contains only the two OAgin touch-control bindings and stays app-private.
+     */
+    private static void writeMobileControlsConfig(File userDirectory) throws IOException {
+        File config = new File(userDirectory, "oagin-mobile-controls.cfg");
+        if (Files.isSymbolicLink(config.toPath())) {
+            throw new IOException("OAgin mobile controls config cannot be a symbolic link.");
+        }
+        String contents = "# OAgin Quake II Enhanced touch controls\n"
+                + "bind c +movedown\n"
+                + "bind F8 +wheel\n";
+        Files.write(config.toPath(), contents.getBytes(StandardCharsets.UTF_8));
+        Log.i(TAG, "Q2REPRO mobile controls bindings: C=+movedown F8=+wheel");
+    }
+
     private void attachTouchControls() {
         if (mLayout == null) return;
         OaginTouchControlsView.Config config = new OaginTouchControlsView.Config();
@@ -151,6 +170,7 @@ public final class Q2ReproActivity extends SDLActivity {
         config.rightKey = KeyEvent.KEYCODE_D;
         config.jumpKey = KeyEvent.KEYCODE_SPACE;
         config.crouchKey = KeyEvent.KEYCODE_C;
+        config.weaponWheelKey = KeyEvent.KEYCODE_F8;
         config.useKey = KeyEvent.KEYCODE_E;
         // Q2REPRO's default cl_run=1 makes +speed switch from running to walking.
         // Do not auto-inject Shift at full forward deflection; reserve slow/crouch
@@ -171,7 +191,7 @@ public final class Q2ReproActivity extends SDLActivity {
         });
         touchControls.setGameplayMode(false);
         Log.i(TAG, "Q2REPRO touch profile ready: forward=W backward=S strafe=A/D "
-                + "crouch=C autoSprint=false shiftInjection=disabled");
+                + "crouch=C weaponWheel=F8 autoSprint=false shiftInjection=disabled");
         mLayout.addView(touchControls, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
