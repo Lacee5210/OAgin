@@ -212,8 +212,8 @@ public final class OpenJkActivity extends Activity {
 
     private static void validateJk2MvPk3(File file) throws java.io.IOException {
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
-            if (!zip.entries().hasMoreElements() || zip.testZipEntry() != null) {
-                throw new java.io.IOException("JK2MV add-on PK3 failed ZIP integrity verification.");
+            if (!zip.entries().hasMoreElements()) {
+                throw new java.io.IOException("JK2MV add-on PK3 is empty.");
             }
         } catch (java.util.zip.ZipException e) {
             throw new java.io.IOException("JK2MV add-on PK3 is not a valid ZIP archive.", e);
