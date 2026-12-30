@@ -57,14 +57,14 @@ for module in libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so libjk2mvmen
       exit 3
     fi
   done
-  echo "PASS: $module exports GLOBAL DEFAULT vmMain and dllEntry."
+  echo "PASS: GLOBAL DEFAULT vmMain and dllEntry exports verified for $module."
 done
 CLIENT_SYMBOLS="$("$READELF" --dyn-syms --wide "$LIBDIR/libjk2mvmp.so")"
 if ! printf '%s\n' "$CLIENT_SYMBOLS" | awk '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == "SDL_main" { found = 1 } END { exit !found }'; then
   echo "ERROR: libjk2mvmp.so does not export GLOBAL DEFAULT SDL_main for the SDL Android host." >&2
   exit 3
 fi
-echo "PASS: libjk2mvmp.so exports GLOBAL DEFAULT SDL_main."
+echo "PASS: GLOBAL DEFAULT SDL_main entry point verified."
 
 python3 - "$SOURCE" "$LIBDIR" "$MANIFEST" "$JK2MV_SOURCE" "$JK2MV_ASSET" <<'PYVERIFY'
 import hashlib, json, os, re, struct, sys, zipfile, subprocess
