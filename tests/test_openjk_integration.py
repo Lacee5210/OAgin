@@ -49,6 +49,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         openjk_cmake = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt').read_text()
         self.assertIn('git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"', bootstrap)
         self.assertIn('git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"', bootstrap)
+        self.assertIn('Run the patcher a second time without resetting the checkout to prove idempotency.', bootstrap)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
