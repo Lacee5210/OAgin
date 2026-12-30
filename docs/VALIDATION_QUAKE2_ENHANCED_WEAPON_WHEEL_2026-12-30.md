@@ -1,3 +1,9 @@
+## Follow-up — restore circular UI instead of hiding missing artwork
+
+The 0.5.126 launcher update provides a dedicated press-and-hold WHEEL touch control bound to Q2REPRO `+wheel`; it also reasserts the C-to-`+movedown` crouch binding on launch. Build #68's previous missing-art fallback hid the wheel background, so the Q2REPRO Core is corrected to draw a procedural concentric circle when `weaponwheel.png` is unavailable and a cross-shaped pointer when `wheelbutton.png` is unavailable. The original artwork remains preferred when valid.
+
+The native fix is Q2REPRO-only and is validated by the isolated ARM64 build. On-device confirmation still must verify that the WHEEL button opens the circular inventory, weapon selection commits on release, and CROUCH works while held and releases cleanly.
+
 ## Build #68 — native and release validation result
 
 **Build and publication passed.**
