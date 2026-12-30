@@ -538,6 +538,7 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         asset_path = root / "openjk-runtime/src/main/assets/jk2mv/base" / asset_name
         if (metadata.get("jk2mvAssetsBuilt") is not True
                 or metadata.get("jk2mvAssetsFileName") != asset_name
+                or metadata.get("jk2mvAssetsStagedFileName") != "assetsmv.pk3"
                 or not re.fullmatch(r"[0-9a-f]{64}", str(metadata.get("jk2mvAssetsSha256", "")))
                 or asset_path.is_symlink() or not asset_path.is_file()):
             fail("OpenJK Core is missing its provenance-attested JK2MV menu/compatibility PK3.")
