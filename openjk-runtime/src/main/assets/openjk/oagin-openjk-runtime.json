@@ -15,8 +15,12 @@
     "libOJK2.so",
     "libc++_shared.so",
     "libcgame.so",
+    "libcgame_arm64.so",
     "libjagame.so",
     "libjampgame.so",
+    "libjk2mpgame_arm64.so",
+    "libjk2mvmenu_arm64.so",
+    "libjk2mvmp.so",
     "libjospgame.so",
     "libopenjk_mp.so",
     "libopenjk_sp.so",
@@ -24,12 +28,18 @@
     "librd-vanilla.so",
     "librdjosp-vanilla.so",
     "librdsp-vanilla.so",
-    "libui.so"
+    "libui.so",
+    "libui_arm64.so"
   ],
   "nativeLibrariesPackaged": [],
   "nativeLibrarySha256": {},
   "sourceRevision": "archive-sha256:f68fcd6815f4938a3bbbdf3005a9a7c71276c3d695bf15b528c847adaaf59295",
   "sdlSoname": "libOJK2.so",
   "sdlLoadLibraryName": "OJK2",
-  "sdlJavaPackage": "com.oagin.openjk.sdl"
+  "sdlJavaPackage": "com.oagin.openjk.sdl",
+  "jk2mvSourceRepository": "https://github.com/mvdevs/jk2mv",
+  "jk2mvSourceCommit": "7d601454c3db68492289d4d4e3dc30bff39e4246",
+  "mvsdkSourceRepository": "https://github.com/mvdevs/mvsdk",
+  "mvsdkSourceCommit": "4c7c463638192aead1ff3de8a88cc5de266bf3a2",
+  "jk2mvAndroidPatchVersion": 1
 }
