@@ -102,25 +102,25 @@ public final class OpenJkActivity extends Activity {
      */
     private String stageJk2MvAssets(Intent intent) {
         File temporary = null;
+        final String assetName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
         try {
+            String expectedSha256 = expectedJk2MvAssetsSha256();
             String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
             File root = new File(rootValue).getCanonicalFile();
             File base = new File(root, "base").getCanonicalFile();
             if (!base.getParentFile().equals(root) || !base.isDirectory()) {
                 return "A JK2MV kiegészítőcsomag célkönyvtára nem a privát Jedi Outcast base/ könyvtár.";
             }
-            final String assetName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
             File destination = new File(base, assetName).getCanonicalFile();
             if (!destination.getParentFile().equals(base)) {
                 return "A JK2MV kiegészítőcsomag célútvonala érvénytelen.";
             }
             if (destination.exists()) {
-                if (!destination.isFile() || !destination.canRead() || destination.length() < 22) {
-                    return "A korábban telepített JK2MV kiegészítőcsomag sérült; a meglévő fájlt nem írom felül.";
+                if (!destination.isFile() || !destination.canRead() || destination.length() < 22
+                        || !expectedSha256.equals(sha256File(destination))) {
+                    return "A korábban telepített JK2MV kiegészítőcsomag sérült vagy eltér a hitelesített buildtől; nem írom felül.";
                 }
-                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(destination)) {
-                    if (!zip.entries().hasMoreElements()) return "A telepített JK2MV kiegészítőcsomag üres.";
-                }
+                validateJk2MvPk3(destination);
                 return null;
             }
 
@@ -128,6 +128,7 @@ public final class OpenJkActivity extends Activity {
             if (!temporary.getParentFile().equals(base)) return "Érvénytelen JK2MV ideiglenes fájlútvonal.";
             if (temporary.exists() && !temporary.delete()) return "A JK2MV ideiglenes fájl nem törölhető.";
 
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
             long copied = 0;
             try (java.io.InputStream input = getAssets().open("jk2mv/base/" + assetName);
                  java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false)) {
@@ -135,6 +136,7 @@ public final class OpenJkActivity extends Activity {
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
+                    digest.update(buffer, 0, count);
                     copied += count;
                 }
                 output.flush();
@@ -143,25 +145,78 @@ public final class OpenJkActivity extends Activity {
             if (copied < 22 || temporary.length() < 22) {
                 return "A csomagolt JK2MV kiegészítőcsomag hiányos vagy üres.";
             }
-            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(temporary)) {
-                if (!zip.entries().hasMoreElements()) return "A JK2MV kiegészítőcsomag nem érvényes ZIP/PK3.";
+            if (!expectedSha256.equals(hexDigest(digest.digest()))) {
+                return "A csomagolt JK2MV kiegészítőcsomag SHA-256 értéke nem egyezik a buildprovenienciával.";
             }
+            validateJk2MvPk3(temporary);
             if (!temporary.renameTo(destination)) {
                 return "A JK2MV kiegészítőcsomag nem helyezhető át a privát base/ könyvtárba.";
             }
             temporary = null;
             OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
-                    "asset=" + assetName + " bytes=" + copied);
+                    "asset=" + assetName + " bytes=" + copied + " sha256=" + expectedSha256);
             return null;
-        } catch (java.io.IOException | SecurityException e) {
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException | SecurityException e) {
             Log.e(TAG, "Could not stage pinned JK2MV menu assets.", e);
             OpenJkDiagnostics.error(this, "OPENJK_JK2MV_ASSETS_FAILED", "jk2mv menu assets", e);
-            return "A JK2MV menü/kiegészítőcsomag nem telepíthető. Ellenőrizd az alkalmazás buildjét.";
+            return "A JK2MV menü/kiegészítőcsomag nem telepíthető vagy a hitelesítése sikertelen.";
         } finally {
             if (temporary != null && temporary.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 temporary.delete();
             }
+        }
+    }
+
+    private String expectedJk2MvAssetsSha256() throws java.io.IOException {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.io.InputStream input = getAssets().open("openjk/oagin-openjk-runtime.json")) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+        }
+        try {
+            org.json.JSONObject provenance = new org.json.JSONObject(bytes.toString("UTF-8"));
+            String hash = provenance.optString("jk2mvAssetsSha256", "");
+            if (!provenance.optBoolean("jk2mvAssetsBuilt", false)
+                    || !hash.matches("(?i)[0-9a-f]{64}")
+                    || !"oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3".equals(
+                            provenance.optString("jk2mvAssetsFileName", ""))) {
+                throw new java.io.IOException("JK2MV menu asset has no valid provenance record.");
+            }
+            return hash.toLowerCase(java.util.Locale.ROOT);
+        } catch (org.json.JSONException e) {
+            throw new java.io.IOException("Invalid OpenJK/JK2MV provenance JSON.", e);
+        }
+    }
+
+    private static String sha256File(File file) throws java.io.IOException {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            try (java.io.InputStream input = new java.io.FileInputStream(file)) {
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+            }
+            return hexDigest(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new java.io.IOException("SHA-256 is unavailable.", e);
+        }
+    }
+
+    private static String hexDigest(byte[] bytes) {
+        StringBuilder value = new StringBuilder(bytes.length * 2);
+        for (byte item : bytes) value.append(String.format(java.util.Locale.ROOT, "%02x", item & 0xff));
+        return value.toString();
+    }
+
+    private static void validateJk2MvPk3(File file) throws java.io.IOException {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {
+            if (!zip.entries().hasMoreElements() || zip.testZipEntry() != null) {
+                throw new java.io.IOException("JK2MV add-on PK3 failed ZIP integrity verification.");
+            }
+        } catch (java.util.zip.ZipException e) {
+            throw new java.io.IOException("JK2MV add-on PK3 is not a valid ZIP archive.", e);
         }
     }
 
