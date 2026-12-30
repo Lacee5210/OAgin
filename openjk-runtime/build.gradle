@@ -7,6 +7,7 @@ plugins {
 def sdl2Source = file('src/main/jni/SDL2')
 def gl4esSource = file('src/main/jni/gl4es')
 def openJkSource = file('src/main/jni/OpenJK')
+def jk2mvSource = file('src/main/jni/JK2MV')
 def bootstrapScript = rootProject.file('scripts/bootstrap_openjk_android_dependencies.sh')
 def openJkManifest = new JsonSlurper().parse(file('src/main/assets/openjk/oagin-openjk-runtime.json'))
 def rawSourceRevision = openJkManifest.sourceRevision.toString()
@@ -79,7 +80,7 @@ android {
 
     sourceSets {
         main {
-            assets.srcDirs = ['src/main/assets']
+            assets.srcDirs = ['src/main/assets', "$buildDir/generated/jk2mv-assets"]
             java.srcDirs = ['src/main/java']
             res.srcDirs += ['src/main/jni/SDL2/android-project/app/src/main/res']
             jniLibs.srcDirs = ['src/main/jniLibs']
