@@ -1,3 +1,18 @@
+# OAgin 0.5.124 package retry — stale metadata regression fix
+q2repro_package_workflow_run=52684717359
+q2repro_package_workflow_attempt=2
+q2repro_package_workflow_result=failed-before-Android-build
+q2repro_package_regression_total=662
+q2repro_package_regression_passed=660
+q2repro_package_regression_failed=2
+q2repro_package_regression_skipped=2
+q2repro_package_failure_1=test_doom3bfg_packaging_expected_quake4_core_run_in_package_request
+q2repro_package_failure_2=test_quake4_integration_expected_old_app_version_in_package_request
+q2repro_package_retry_fix=include-quake4-core-run-52516427322-and-app-version-0.5.124-in-artifact-package-request; update-regression-expectation
+q2repro_package_retry_matrix_revision=213
+q2repro_package_retry_artifact_manifest_revision=73
+q2repro_package_native_engines_rebuilt=0
+q2repro_package_native_core_artifacts_changed=0
 # Quake II Enhanced Android GLES compatibility update — 2026-12-30
 q2repro_android_render_issue=user-reported-S0001-float-int-fragment-shader-error-and-black-world-geometry
 q2repro_android_render_hypothesis=WIP-gl_per_pixel_lighting-shader-path-on-GLES3
