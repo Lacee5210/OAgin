@@ -1,3 +1,11 @@
+## 2026-12-30 — Q2REPRO forward-stick must not synthesize Shift
+
+Q2REPRO is an exception to the shared HUD's generic full-forward auto-sprint rule. The generic stick code sends `config.sprintKey` (normally left Shift) at `ny < -0.78`. In the pinned Q2REPRO source, `cl_run` defaults to 1 and the movement multiplier uses `(in_speed.state & 1) ^ cl_run->integer`; pressing Shift therefore switches from running to normal walking speed. This made a full-forward joystick gesture move slowly.
+
+OAgin 0.5.125 disables auto-sprint for the `q2repro-enhanced` profile and sets its sprint key to zero. W/S/A/D movement remains unchanged, and the explicit Crouch button continues to send C. This is profile-specific: other engines retain their current auto-sprint configuration.
+
+The input-path fix is APK-owned Java only; it does not rebuild or modify Q2REPRO or any other native Core. See [the Q2REPRO runtime diagnosis](QUAKE2_ENHANCED_ANDROID_RUNTIME.md).
+
 ## 2026-12-30 — Quake 1 gameplay touch HUD: physical-device acceptance confirmed
 
 The user confirmed that Quake 1 now displays the on-screen controls and that touch control works correctly on the target Android device. This closes the physical-device acceptance item left open in the 0.5.123 candidate notes.
