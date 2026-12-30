@@ -95,6 +95,24 @@ for pattern in \
     grep -Fq 'oagin-native-libs' "$linkfile" || { echo "ERROR: JK2MV target output is outside the shared OAgin native directory: $linkfile" >&2; exit 4; }
   done <<< "$matches"
 done
+# Android System.loadLibrary() requires the exact lib<name>.so SONAME.
+for spec in \
+  "jk2mvmp:libjk2mvmp.so" \
+  "jk2mvmenu_arm64:libjk2mvmenu_arm64.so" \
+  "jk2mpgame_arm64:libjk2mpgame_arm64.so" \
+  "cgame_arm64:libcgame_arm64.so" \
+  "ui_arm64:libui_arm64.so"; do
+  target="${spec%%:*}"
+  soname="${spec#*:}"
+  matches="$(find "$TMP/build/oagin-jk2mv" -path "*/CMakeFiles/$target.dir/link.txt" -type f -print 2>/dev/null)"
+  [[ -n "$matches" ]] || { echo "ERROR: JK2MV target link metadata is missing: $target" >&2; exit 4; }
+  while IFS= read -r linkfile; do
+    grep -Fq "$soname" "$linkfile" || {
+      echo "ERROR: JK2MV Android target does not emit the expected SONAME $soname: $linkfile" >&2
+      exit 4
+    }
+  done <<< "$matches"
+done
 SDL_LINKFILE="$TMP/build/oagin-sdl2/CMakeFiles/SDL2.dir/link.txt"
 [[ -s "$SDL_LINKFILE" ]] || { echo "ERROR: CMake did not generate the SDL2 link metadata." >&2; exit 4; }
 grep -Fq 'libOJK2.so' "$SDL_LINKFILE" || { echo "ERROR: SDL shared library does not use the OJK2 SONAME/output name." >&2; exit 4; }
@@ -124,7 +142,7 @@ grep -Fq "#define GIT_TAG \"$EXPECTED_GIT_TAG\"" "$VERSION_HEADER" || {
   exit 5
 }
 echo "PASS: OpenJK Android CMake graph contains the Jedi Academy MP client, both SP variants, and the separate JK2MV multiplayer client plus native modules."
-echo "PASS: OpenJK and JK2MV target link metadata use the shared OAgin native output directory and 16 KB linker flag."
+echo "PASS: OpenJK and JK2MV target link metadata use the shared OAgin native output directory, 16 KB linker flag and Android lib*.so SONAMEs."
 echo "PASS: SDL2 is emitted as the unique libOJK2.so SONAME."
 echo "PASS: source identity in the engine version header matches the Git tag or pinned archive fallback."
 echo "PASS: GL4ES GBM/KMSDRM pkg-config path is disabled for Android."
