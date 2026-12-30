@@ -1,3 +1,21 @@
+## 2026-12-30 — Q2REPRO weapon-wheel Core build #68 published
+
+The isolated ARM64 build completed successfully after the shared touch-HUD API compatibility correction.
+
+- GitHub Actions run: [#68 — success](https://github.com/Lacee5210/OAgin/actions/runs/52731899001).
+- Core Release: [oagin-engine-q2repro-52731899001](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52731899001) (published, prerelease).
+- Archive: `OAgin-ARM64-q2repro-52731899001.tar.gz`, 2,792,463 bytes.
+- Archive SHA-256: `443ca8e1e762828f4b29c738cd0df6d9b975320f1d4886038a9ed6a60df0410f`.
+- SHA-256 sidecar uploaded; publisher validated the archive and sidecar pair before publication.
+- Native source: Q2REPRO `d9b759715e798cdba37200998607152480231850`; rerelease game `e4e233a5f38bd0a7c2c143916723386051241091`; SDL3 3.4.14; Android NDK 28.2.13676358 / API 29 / ARM64.
+- Verified native inventory: `libOQ2SDL3.so`, `libOQ2Cxx.so`, `libq2repro.so`, `libOQ2Game.so`.
+- All four libraries passed ELF64/AArch64/ET_DYN, SONAME, DT_NEEDED, exported `SDL_main`, and 16 KB `PT_LOAD` checks.
+- The build log confirms the patched `src/client/wheel.c` compiled and the rerelease `game_arm64.so` linked.
+- Both Q2REPRO source regressions and the shared touch-controls integration suite passed. The full Android Java host/app compile also passed.
+- Only Q2REPRO ARM64 native code was rebuilt. No other Engine Core and no OAgin APK was rebuilt.
+
+The source-level missing-texture fallback is now in a published Core, but the original visual symptom is not yet device-accepted. Install this Q2REPRO Core through OAgin's Core Store, reopen Quake II Enhanced, and open the weapon inventory/wheel. Record a fresh `oagin.log` if the checkerboard remains; the new startup warnings name a missing or invalid wheel asset. Until that device retest, `androidDeviceSmokeTested` remains false.
+
 ## 2026-12-30 — #67 Java validation failure: shared SDL gameplay/cursor API compatibility
 
 Q2REPRO run #67 completed the exact-source checkout, Android SDK/NDK validation, Python source regressions and `:q2repro-runtime:compileDebugJavaWithJavac`. It then failed during the app's transitive Java compilation at `:gzdoom-runtime:compileDebugJavaWithJavac`; the Q2REPRO native build was skipped.
