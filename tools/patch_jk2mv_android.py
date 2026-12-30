@@ -136,7 +136,7 @@ endif()
     prefix_patches = [
     # Match the complete upstream lines, including trailing comments; once() appends a newline.
         (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files',
-         '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\n# OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"),
         (root / "src/mvsdk/code/game/CMakeLists.txt",
          'set_target_properties(${MVGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',

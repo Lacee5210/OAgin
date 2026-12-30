@@ -64,6 +64,9 @@ The follow-up [isolated OpenJK ARM64 run #469](https://github.com/Lacee5210/OAgi
 
 The next [isolated OpenJK ARM64 run #470](https://github.com/Lacee5210/OAgin/actions/runs/52802537306) passed all 668 tests, prepared the NDK and reached JK2MV source bootstrap. It then failed because the prefix patcher matched each `set_target_properties(... PREFIX "")` command without the trailing upstream inline comment, while the actual pinned JK2MV/MVSDK files contain that comment. No native libraries or Core artifact were produced. This is corrected by matching the full four source lines, with regression assertions. Re-run the isolated OpenJK build and update this record with its final artifact hashes; device validation remains pending.
 
+
+The follow-up [isolated OpenJK ARM64 run #471](https://github.com/Lacee5210/OAgin/actions/runs/52803158911) is checking the full upstream-comment anchors. A further idempotency detail in the patcher is being normalized: the modern JK2MV menu-prefix patch now emits both the MODULE_PREFIX and legacy MENU_PREFIX markers in the same Android conditional, so the subsequent compatibility check recognizes that the menu target was already updated instead of trying to patch the same line again. This marker contract is regression-tested.
+
 ## Device acceptance after the build
 
 When a verified APK is available, test Jedi Outcast MP separately from both Outcast SP and Academy MP: launch/menu, server browser, LAN and Internet discovery, direct-address connection, disconnect/reconnect, protocol compatibility, touch/gamepad/mouse input, audio, suspend/resume and process recreation. Record device model, Android build, tested game-data version, server version, date and logs before setting any device-verification flag.

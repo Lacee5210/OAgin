@@ -56,6 +56,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
+        self.assertIn('# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\\n# OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX\\nif(ANDROID)', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX', patcher)
