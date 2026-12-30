@@ -400,6 +400,19 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn('"gl_shaders", "0"', arguments)
         self.assertIn("rendererProfile=gles3-compatible gl_per_pixel_lighting=0", activity)
 
+    def test_q2repro_forward_stick_does_not_inject_shift_or_crouch(self):
+        activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
+        controls = activity.split("private void attachTouchControls()", 1)[1]
+        controls = controls.split("private static String safeMessage()", 1)[0]
+        self.assertIn("config.forwardKey = KeyEvent.KEYCODE_W;", controls)
+        self.assertIn("config.crouchKey = KeyEvent.KEYCODE_C;", controls)
+        self.assertIn("config.sprintKey = 0;", controls)
+        self.assertIn("config.sprintOnFullForward = false;", controls)
+        self.assertIn("autoSprint=false shiftInjection=disabled", controls)
+        shared = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        self.assertIn("if (config.sprintOnFullForward)", shared)
+        self.assertIn("setPointerKey(pointerId, config.sprintKey, ny < -0.78f);", shared)
+
     def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
         verifier = self.read("tools/verify_q2repro_native.py")
         self.assertIn("ELF64", verifier)
