@@ -86,7 +86,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json', downloader)
         self.assertIn('OpenJK Core JK2MV PK3 SHA-256 does not match', downloader)
         self.assertIn('OpenJK/JK2MV native library SHA-256 mismatch', downloader)
-        self.assertIn('OpenJK Core ${key} source lock does not match', downloader)
+        self.assertIn('OpenJK Core {key} source lock does not match', downloader)
         self.assertIn('JK2MV_SOURCE_LOCK="openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json"', workflow)
         self.assertIn('"$JK2MV_MENU_ASSET" "$JK2MV_SOURCE_LOCK"', workflow)
 

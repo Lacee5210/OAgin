@@ -60,7 +60,7 @@ The first isolated run, [workflow #468](https://github.com/Lacee5210/OAgin/actio
 
 Commit [5216702](https://github.com/Lacee5210/OAgin/commit/5216702086e2881b93c695eea67d486f6fa1bb81) updates those expectations to the current 19-library inventory, explicit assetPath contract, current verifier message and build marker, and the real OpenJkRuntimeAdapter / supported-game list. The runtime now forms the JK2MV packaged asset path once and opens that exact path; this does not change the required APK asset name or private-profile destination (base/assetsmv.pk3).
 
-The follow-up [isolated OpenJK ARM64 run #469](https://github.com/Lacee5210/OAgin/actions/runs/52802111664) selected only openjk. At the time of this record the engine job had started, but repository checkout was still in progress; the regression suite, JK2MV bootstrap, native compilation and artifact verification had not yet reported results. Do not treat this as a successful build or a device-playability attestation. Update this record with the final CI result and artifact identifiers after the run completes.
+The follow-up [isolated OpenJK ARM64 run #469](https://github.com/Lacee5210/OAgin/actions/runs/52802111664) selected only openjk, completed checkout and toolchain preparation, then ran 668 regression tests. It exposed one remaining stale assertion: the test expected the literal `${key}` while the Python f-string correctly contains `{key}`. The run stopped before native compilation; JK2MV bootstrap, native output, Core packaging and device acceptance remain pending. The assertion has been corrected for the next isolated run.
 
 ## Device acceptance after the build
 
