@@ -1,3 +1,12 @@
+# Q2REPRO #67 build failure — shared SDL HUD API compatibility correction
+q2repro_run_52721506197_result=failure-before-native-build
+q2repro_run_52721506197_successful=direct-Git-checkout;SDK-NDK-bootstrap;Python-Q2REPRO-regressions;Q2REPRO-Java-module-compilation
+q2repro_run_52721506197_failed_task=:gzdoom-runtime:compileDebugJavaWithJavac-during-app-transitive-Java-compilation
+q2repro_run_52721506197_root_cause=branch-shared-OaginTouchControlsView-missing-setRelativeMouseModeForActiveView-and-setCursorVisibleForActiveView-while-imported-GZDoom-SDL-bridge-uses-them
+q2repro_shared_HUD_fix=track-relative-mouse-mode-and-cursor-visible-independently;show-HUD-only-when-relative-and-cursor-hidden;preserve-legacy-setGameplayModeForActiveView
+q2repro_shared_HUD_test=tests/test_touchcontrols_integration.py
+q2repro_new_build_scope=Q2REPRO-ARM64-native-Core-only;Java-host-validation-includes-existing-Android-modules;no-other-native-Core-build
+q2repro_run_52721506197_native_build=skipped;no-Q2REPRO-native-objects-compiled
 # Quake II Enhanced weapon-wheel missing-texture correction — 2026-12-30
 q2repro_weapon_wheel_issue=user screenshot shows 2x2 magenta-black checker at right-side weapon-wheel location
 q2repro_weapon_wheel_root_cause=missing-or-invalid-gfx/weaponwheel.png-registers-R_NOTEXTURE-32x32;74px-padding-calculation-yields-negative-size-and-approximately-512px-flipped-draw
