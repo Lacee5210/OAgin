@@ -1,3 +1,5 @@
+> **JK2MV Outcast multiplayer integration — 2026-12-30:** the previously catalogue-only `jko-mp` entry now routes to a dedicated JK2MV Android client, separate from Jedi Academy MP. JK2MV (`7d601454c3db68492289d4d4e3dc30bff39e4246`) and MVSDK (`4c7c463638192aead1ff3de8a88cc5de266bf3a2`) are pinned; the Android source patcher, module SONAME load plan, generated menu-PK3 staging, source-lock and SHA-256 gates are checked in on `feature/jedi-outcast-multiplayer-android`. The isolated `openjk` ARM64 build has not yet run on the runner; no new native binary, APK or device-playability claim is made. The build remains blocked until native provenance and 16 KB ELF validation succeed.
+
 > **OAgin 0.5.94 menu pointer routing correction — 2026-12-23:** the Jedi Knight II screenshot showed the action HUD and movement stick over the full-screen menu while menu taps did not activate entries. The source-level cause was in `shared/sdl/sdl_input.cpp`: `IN_Frame()` always restored relative mouse capture in full-screen mode without checking `KEYCATCH_UI`, and the SDL mouse-motion pump discarded pointer movement whenever `mouseActive` was false. The OpenJK Android source patcher now releases relative capture during UI menus, shows the cursor in full-screen UI, hides it again for gameplay and forwards SDL mouse motion while the UI catcher is active. The same patch is applied to checked-in source and re-applied after clean-source preparation. This is an **OpenJK-only native change**; rebuild and verify only the OpenJK ARM64 Core, then reuse every other immutable Core. Physical-device retest is required before marking Jedi menu/gameplay input as confirmed.
 
 > **OAgin 0.5.48 display correction:** the OpenJK SDL host now wraps its complete SDL RelativeLayout (native SurfaceView plus OAgin touch HUD) in `OaginGameViewport`. It centers a 16:9 contain viewport in the landscape Android window and paints unused space black, preventing the Jedi Outcast/Jedi Academy image and controls from being stretched across ultra-wide phone screens. `scripts/bootstrap_openjk_android_dependencies.sh` reapplies this wrapper after every clean SDL Java import. This is Java/UI-only; the verified OpenJK ARM64 libraries are reused without rebuilding.
@@ -13,30 +15,35 @@
 >
 > The Android native engine libraries are unchanged and reused from their previously verified artefacts. 0.5.43 Gradle/JVM tests, the combined ARM64 APK build, all eleven engine artefact audits and 16 KB alignment checks passed in workflow [49108982718](https://github.com/Lacee5210/OAgin/actions/runs/49108982718). The APK is published as [OAgin 0.5.43](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.43). Physical-device launch/gameplay validation remains pending.
 
-> **OAgin 0.5.41 launch-contract update:** Jedi Outcast Multiplayer is now a separate, detected catalogue entry, but remains deliberately non-launchable. The current Android binary inventory includes JK2 single-player, Jedi Academy single-player and Jedi Academy multiplayer only; it does not include a JK2 multiplayer client. The Library blocks PLAY whenever the selected adapter does not support the game's ID. OpenJK launch-gate and SDL lifecycle diagnostics use the OAgin.OpenJK logcat tag. Native package verification is not a physical-device launch attestation.
+> **Historical OAgin 0.5.41 launch-contract state:** Jedi Outcast Multiplayer was catalogue-only at that time. This state is superseded by the 2026-12-30 JK2MV integration note above. Native package verification is still not a physical-device launch attestation.
 
 # OpenJK Android integration status — OAgin 0.5.13
 
 > **Status update for OAgin 0.5.14:** a separate uploaded OpenJK runtime archive is now included and its nine ARM64 shared libraries passed ELF64/AArch64/ET_DYN, 16 KB `PT_LOAD` alignment and complete non-system `DT_NEEDED` closure checks. They are imported prebuilt outputs, not freshly compiled in this workspace. Final APK integration and physical-device smoke tests remain pending. See [`VALIDATION_0.5.14.md`](VALIDATION_0.5.14.md) and [`../BUILD_STATUS.md`](../BUILD_STATUS.md).
 
 
-The OpenJK integration has moved beyond the original launcher adapter: the bundled upstream source now has an Android shared-library build path for **Jedi Outcast single-player** and **Jedi Academy single-player**, with an SDL2 Android Activity host and GL4ES OpenGL compatibility layer. See [OPENJK_ANDROID_NATIVE_PORT.md](OPENJK_ANDROID_NATIVE_PORT.md) for the implementation, build procedure and validation requirements.
+The Android Jedi integration now has four distinct launch contracts: **Jedi Outcast SP**, **Jedi Outcast MP (JK2MV)**, **Jedi Academy SP** and **Jedi Academy MP (OpenJK)**. JK2MV MP is a separate pinned client/module stack under the shared SDL2/GL4ES Android host, not an alias for the Jedi Academy MP client. See [OPENJK_ANDROID_NATIVE_PORT.md](OPENJK_ANDROID_NATIVE_PORT.md) for the implementation, build procedure and validation requirements.
 
 ## Current status
 
-- OAgin catalog and runtime adapter: integrated.
-- Jedi Outcast and Jedi Academy SP variants: separate native CMake targets and launch library lists.
+- OAgin catalog and runtime adapter: integrated for all four Jedi variants.
+- Jedi Outcast MP: dedicated JK2MV client and MVSDK game/cgame/UI/menu modules; not routed to the JKA MP engine.
+- Jedi Outcast and Jedi Academy SP plus Jedi Academy MP: existing separate OpenJK native targets and launch library lists.
 - Android Java host: a non-exported `OpenJkActivity` validation gate starts `OpenJkSdlActivity`, which extends SDL2 `SDLActivity` relocated to the private `com.oagin.openjk.sdl` package to avoid the Xash3D module placeholder collision.
 - SDL2 JNI registration: both `SDL_android.c` and `hidapi/android/hid.cpp` are patched to use the relocated `com.oagin.openjk.sdl` namespace; regression tests reject stale `org_libsdl_app` prefixes.
 - Native loader: the main engine SONAME and the dynamically loaded game/renderer modules support modern uncompressed-in-APK native library packaging.
 - APK DEX verifier: checks the relocated SDL class and both OpenJK Activities.
 - Touch control overlay: implemented as an initial input layer; actual control feel and key mapping still require device testing.
 - OpenJK CMake/C++ Android source patch: applied and idempotency-checked.
+- JK2MV/MVSDK source lock and Android patch: pinned and checked in; Android CMake output directories are normalized to the shared native output, QVM tools are disabled for cross-builds, and SDL2/GLES2/audio/module SONAME integration is patched.
+- JK2MV GPL menu/compatibility PK3: generated by the `assetsmv` target, hash-attested, packaged as an Android asset, and staged into the private Outcast profile only after digest verification.
+- Per-engine build selection: `openjk` only for this integration; no other engine Core is selected.
 - SDL2: bootstrap script pins the release archive checksum.
 - GL4ES: dependency lock pre-pins tag `v1.1.6` and commit `c9895df34cd466c23bc60c2bd3db3d87e98fcbe7`; bootstrap rejects any mismatch.
-- Native ARM64 libraries and APK: **not built in this environment**.
-- Android device smoke test: **not performed**.
-- Playable: **NO — runtime stays blocked until a native build is verified**.
+- New combined OpenJK + JK2MV ARM64 native build: **pending isolated `openjk` workflow**.
+- New verified Core archive / APK: **not produced by this branch yet**.
+- Android device smoke test (including JK2MV server browser and LAN/Internet connection): **not performed**.
+- Playable: **NO — the runtime remains fail-closed until all 19 native libraries, the JK2MV PK3 and their provenance pass verification**.
 
 ## Source provenance
 
