@@ -1,3 +1,11 @@
+# Quake II Enhanced crouch and weapon-wheel follow-up — 2026-12-30
+q2repro_wheel_build68_user_regression=background-circle-hidden-by-missing-art-fallback
+q2repro_wheel_build69_fix=procedural-concentric-circle-and-pointer-fallback
+q2repro_crouch_fix=write-private-mobile-controls-cfg-bind-c-plus-movedown
+q2repro_weapon_wheel_touch=dedicated-WHEEL-button-F8-bound-plus-wheel
+q2repro_wheel_build_scope=Q2REPRO-ARM64-only
+q2repro_other_native_cores_rebuilt=0
+q2repro_device_acceptance=pending-new-APK-and-Core-install
 q2repro_followup_shared_HUD_API_commit=3652410a6ef575a5ae61c2d5415b5fdcfabf6d2d
 q2repro_followup_touch_regression_commit=b518c221ea25cbaae4fa7061d149c49e26447551
 q2repro_followup_workflow_commit=261ecabf81460afbcc93f12833c4a7af8a9e4469
