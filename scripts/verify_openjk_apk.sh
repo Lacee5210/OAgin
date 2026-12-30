@@ -82,8 +82,10 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: APK provenance does not attest the generated JK2MV menu PK3.')
     asset_name = data.get('jk2mvAssetsFileName', '')
     asset_entry = 'assets/jk2mv/base/' + asset_name
-    if asset_name != 'oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3' or asset_entry not in names:
-        raise SystemExit('ERROR: APK does not contain the expected pinned JK2MV menu/compatibility PK3.')
+    if (asset_name != 'oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3'
+            or data.get('jk2mvAssetsStagedFileName') != 'assetsmv.pk3'
+            or asset_entry not in names):
+        raise SystemExit('ERROR: APK does not contain the expected pinned JK2MV menu/compatibility PK3 or staged filename attestation.')
     asset_bytes = zf.read(asset_entry)
     if len(asset_bytes) != data.get('jk2mvAssetsSize') or hashlib.sha256(asset_bytes).hexdigest() != data.get('jk2mvAssetsSha256'):
         raise SystemExit('ERROR: JK2MV menu/compatibility PK3 does not match the attested SHA-256/size.')
