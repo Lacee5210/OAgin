@@ -1,3 +1,9 @@
+## 2026-12-30 — self-hosted Q2REPRO workflow network hardening
+
+The isolated Q2REPRO build workflow no longer downloads actions/checkout or actions/upload-artifact from codeload.github.com. The self-hosted runner checks out the exact GITHUB_SHA directly through authenticated Git transport and publishes the checksum-verified standalone Core archive and SHA-256 sidecar through the existing GitHub REST Release publisher. The publisher now assigns application/gzip to .tar.gz assets.
+
+The checkout intentionally does not run git clean: Q2REPRO's pinned source, SDL3 source archive, Meson cache and native build cache under .cache/.build are preserved. The workflow still selects only Q2REPRO ARM64; it does not compile another Engine Core. The legacy manual artifact-transfer workflow remains available separately.
+
 ## 2026-12-30 — weapon-wheel magenta/black placeholder protection
 
 The screenshot's roughly 512×512 checkerboard exactly matches the pinned Q2REPRO wheel path when /gfx/weaponwheel.png cannot be registered: R_NOTEXTURE is 32×32, while the wheel sizing subtracts 74 pixels of transparent padding, yielding a negative scale and a flipped full-size draw. The wheel is centered at three-quarters HUD width, matching the right-side location in the screenshot.
