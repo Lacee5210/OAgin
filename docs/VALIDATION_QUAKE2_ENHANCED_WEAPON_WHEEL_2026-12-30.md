@@ -1,3 +1,31 @@
+## Build #68 — native and release validation result
+
+**<badge color="success">Build and publication passed</badge>**
+
+- Actions: [run #68](https://github.com/Lacee5210/OAgin/actions/runs/52731899001) — all steps successful.
+- Exact source commit: `261ecabf81460afbcc93f12833c4a7af8a9e4469`.
+- Both Python regression suites passed: `test_q2repro_integration.py` and `test_touchcontrols_integration.py`.
+- Full Android Java host/app compilation passed, including `:gzdoom-runtime:compileDebugJavaWithJavac`; this confirms the #67 shared touch-HUD API mismatch is corrected.
+- Q2REPRO ARM64 client and rerelease game module compiled successfully. The build log explicitly records `src_client_wheel.c.o` compiled and `game_arm64.so` linked.
+- Native verifier passed ELF64, AArch64, ET_DYN, 16 KB PT_LOAD, SONAME, DT_NEEDED and exported SDL_main checks.
+- Strict USTAR Core package created and uploaded to the [Q2REPRO prerelease](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52731899001).
+- Archive size: 2,792,463 bytes.
+- SHA-256: `443ca8e1e762828f4b29c738cd0df6d9b975320f1d4886038a9ed6a60df0410f`.
+- All four Core libraries were recorded with individual SHA-256 values in the package manifest.
+
+Native library SHA-256 values:
+
+| Library | SHA-256 |
+|---|---|
+| `libOQ2SDL3.so` | `6f8ff499d56fb3d96eb7b3b8753a9bf8ae05bf2779b57fd45e54e4a632793b84` |
+| `libOQ2Cxx.so` | `436e3afabd6114befcfed1be8277d5d859e109d68fb4d0fd4a872a7c0d627063` |
+| `libq2repro.so` | `d29c797075763320444efbbccf3386500af9b83b4bbf1b55e9591228d10b6830` |
+| `libOQ2Game.so` | `08f4e54ac32c640bc403db1f32435bbd557769bc7fe42ba5618789bf246b47c7` |
+
+**Scope:** Q2REPRO ARM64 only. No other Engine Core native build and no OAgin APK rebuild.
+
+**Device acceptance remains pending.** Install the published Core, open the weapon wheel and confirm the large magenta/black square is absent while weapon selection remains functional. If it remains, export a fresh `oagin.log` so the new `gfx/weaponwheel.png` / `gfx/wheelbutton.png` warnings can distinguish asset lookup from another rendering path.
+
 # Quake II Enhanced weapon-wheel placeholder rendering — validation record
 
 Date: 2026-12-30
