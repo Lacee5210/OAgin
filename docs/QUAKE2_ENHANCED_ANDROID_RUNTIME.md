@@ -1,3 +1,13 @@
+## 2026-12-30 — #67 Java validation failure: shared SDL gameplay/cursor API compatibility
+
+Q2REPRO run #67 completed the exact-source checkout, Android SDK/NDK validation, Python source regressions and `:q2repro-runtime:compileDebugJavaWithJavac`. It then failed during the app's transitive Java compilation at `:gzdoom-runtime:compileDebugJavaWithJavac`; the Q2REPRO native build was skipped.
+
+The compiler found that the imported GZDoom SDL bridge called `OaginTouchControlsView.setRelativeMouseModeForActiveView(boolean)` and `setCursorVisibleForActiveView(boolean)`, while this integration branch's older shared HUD exposed only `setGameplayModeForActiveView(boolean)`. This was a Java API compatibility failure, not a Q2REPRO native compiler or weapon-wheel patch failure.
+
+The shared HUD now tracks relative mouse mode and cursor visibility as independent state. It displays the gameplay HUD only when relative mode is enabled and the engine cursor is hidden. Existing engine calls to `setGameplayMode()` and `setGameplayModeForActiveView()` remain source-compatible; the latter delegates to the relative-mode callback. This preserves engines that report explicit gameplay state and supports SDL bridges that report cursor transitions independently.
+
+A targeted source regression checks both new callbacks, the combined state predicate and the backwards-compatible entrypoint. The Q2REPRO-only ARM64 build will retry after this Java host validation passes. No native engine other than Q2REPRO is selected for compilation.
+
 ## 2026-12-30 — self-hosted Q2REPRO workflow network hardening
 
 The isolated Q2REPRO build workflow no longer downloads actions/checkout or actions/upload-artifact from codeload.github.com. The self-hosted runner checks out the exact GITHUB_SHA directly through authenticated Git transport and publishes the checksum-verified standalone Core archive and SHA-256 sidecar through the existing GitHub REST Release publisher. The publisher now assigns application/gzip to .tar.gz assets.
