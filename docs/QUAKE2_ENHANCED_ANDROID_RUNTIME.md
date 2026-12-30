@@ -1,5 +1,48 @@
 # Quake II Enhanced Android runtime — Q2REPRO Core
 
+## 2026-12-30 — Android GLES3 shader compatibility for incomplete world rendering
+
+The user supplied three Quake II Enhanced gameplay captures showing repeated fragment-shader compiler messages:
+
+```
+S0001: Type Mismatch in arithmetic operation between 'float' and 'int'
+Error compiling fragment shader
+```
+
+The same captures show the weapon, crosshair, touch HUD and parts of the skybox rendering, while large world surfaces/geometry are black or missing. This is a renderer/shader-path symptom, not a touch-control or game-data import symptom.
+
+### Evidence and likely cause
+
+The Q2REPRO upstream project documents `gl_per_pixel_lighting` as enabled by default, requiring `gl_shaders`, and explicitly labels the feature as work in progress. That makes this experimental shader feature the first targeted compatibility suspect for the GLES3 fragment compiler failure. It is not yet possible to identify the exact GLSL expression from the uploaded files alone.
+
+The supplied `oagin.log` is not a Q2REPRO trace: it records a Quake 4 launch (`engineId=quake4`, `gameId=quake4`). It contains no Q2REPRO renderer/shader diagnostics. Therefore this entry does not attribute the exact compiler line to a specific upstream shader file.
+
+### Android compatibility change — OAgin 0.5.124
+
+The Q2REPRO Android Activity now adds the launch argument:
+
+```
++set gl_per_pixel_lighting 0
+```
+
+It is applied before opening the built-in main menu. This disables only the WIP per-pixel-lighting effect on Android. The GLES 3.0 context and normal GLSL shader renderer remain enabled; OAgin does not set `gl_shaders 0`, does not switch to GLES1, and does not change the pinned Q2REPRO Core source or binaries.
+
+A startup diagnostic records the compatibility profile and intended CVar value. A regression test verifies the setting is present, is ordered before the menu command, and does not disable `gl_shaders`.
+
+### Build and verification scope
+
+- Application target: OAgin 0.5.124 / versionCode 132.
+- Change type: Android Java/launch configuration and source regressions only.
+- Q2REPRO Core: existing separately installed, hash-verified Core reused unchanged.
+- All other Engine Cores: reused unchanged.
+- Native engine builds: none selected; package mode remains `engine=package`.
+- Device acceptance: pending. After installing the new APK, verify the S0001 messages disappear, world walls/floors/doors and map props render, the weapon and sky remain correct while looking/moving, and the touch/menu controls still work.
+
+The compatibility fallback is a targeted first-stage fix for the observed shader failure. If S0001 persists or geometry remains absent, collect a fresh Q2REPRO-specific `oagin.log` plus the native Q2REPRO log and then patch the exact pinned shader expression rather than disabling more renderer features.
+
+Upstream reference: [Q2REPRO README](https://github.com/Paril/q2repro) — documents `gl_per_pixel_lighting` as enabled by default, dependent on `gl_shaders`, and work in progress.
+
+
 ## Device game-data finding — 2026-12-18
 
 The target device uses **Quake II Enhanced / the KEX rerelease**, not the original Quake II retail data layout. The user confirmed that the installed Enhanced game has a single base-game archive:
