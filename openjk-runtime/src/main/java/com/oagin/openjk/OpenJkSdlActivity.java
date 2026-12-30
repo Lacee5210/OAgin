@@ -22,6 +22,18 @@ public final class OpenJkSdlActivity extends SDLActivity {
     /** SDL loads the selected engine last so it becomes SDL_main's shared object. */
     @Override protected String[] getLibraries() {
         String gameId = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_GAME_ID);
+        if ("jko-mp".equals(gameId)) {
+            String[] libraries = {
+                    "OJK2", "GL",
+                    "jk2mpgame_arm64", "cgame_arm64", "ui_arm64", "jk2mvmenu_arm64",
+                    "jk2mvmp"
+            };
+            Log.i(TAG, "Selected dedicated JK2MV Jedi Outcast multiplayer library set: "
+                    + java.util.Arrays.toString(libraries));
+            OpenJkDiagnostics.info(this, "OPENJK_LIBRARY_PLAN",
+                    "gameId=jko-mp runtime=JK2MV libraries=" + java.util.Arrays.toString(libraries));
+            return libraries;
+        }
         if ("jko".equals(gameId)) {
             String[] libraries = {"OJK2", "GL", "jospgame", "rdjosp-vanilla", "openjo_sp"};
             Log.i(TAG, "Selected Jedi Outcast single-player library set: " + java.util.Arrays.toString(libraries));
@@ -41,7 +53,7 @@ public final class OpenJkSdlActivity extends SDLActivity {
             return libraries;
         }
         // This is an internal, non-exported Activity; fail closed rather than loading the wrong engine.
-        throw new IllegalStateException("OpenJK SDL host requires a validated jko, jka or jka-mp launch request.");
+        throw new IllegalStateException("Jedi SDL host requires a validated jko, jko-mp, jka or jka-mp launch request.");
     }
 
     /**
@@ -55,7 +67,7 @@ public final class OpenJkSdlActivity extends SDLActivity {
     @Override protected String getMainSharedObject() {
         String[] libraries = getLibraries();
         if (libraries.length == 0) {
-            throw new IllegalStateException("OpenJK engine library list is empty.");
+            throw new IllegalStateException("Jedi engine library list is empty.");
         }
         String soname = System.mapLibraryName(libraries[libraries.length - 1]);
         File extracted = new File(getApplicationInfo().nativeLibraryDir, soname);
