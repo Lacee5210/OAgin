@@ -103,6 +103,7 @@ public final class OpenJkActivity extends Activity {
     private String stageJk2MvAssets(Intent intent) {
         File temporary = null;
         final String assetName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
+        final String assetPath = "jk2mv/base/" + assetName;
         final String stagedName = "assetsmv.pk3";
         try {
             String expectedSha256 = expectedJk2MvAssetsSha256();
@@ -131,7 +132,7 @@ public final class OpenJkActivity extends Activity {
 
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
             long copied = 0;
-            try (java.io.InputStream input = getAssets().open("jk2mv/base/" + assetName);
+            try (java.io.InputStream input = getAssets().open(assetPath);
                  java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false)) {
                 byte[] buffer = new byte[32 * 1024];
                 int count;

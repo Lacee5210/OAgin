@@ -126,7 +126,9 @@ class Arm64RuntimeMatrixTests(unittest.TestCase):
         expected = {
             'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
             'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
-            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so'
+            'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so',
+            'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so',
+            'libjk2mvmenu_arm64.so', 'libjk2mvmp.so', 'libc++_shared.so'
         }
         require_native = os.environ.get('OAGIN_REQUIRE_OPENJK_NATIVE') == '1'
         self.assertFalse(manifest['androidSdlHostVerified'])

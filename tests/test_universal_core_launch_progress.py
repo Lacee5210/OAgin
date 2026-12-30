@@ -106,7 +106,10 @@ class UniversalCoreLaunchProgressTests(unittest.TestCase):
         )
         self.assertIn('descriptor("zandronum"', registry)
         self.assertIn('descriptor("darkplaces"', registry)
-        self.assertIn('descriptor("openjk-jko-mp"', registry)
+        self.assertIn("add(map, new OpenJkRuntimeAdapter());", registry)
+        self.assertNotIn('descriptor("openjk-jko-mp"', registry)
+        spec = (ROOT / "app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeSpec.java").read_text(encoding="utf-8")
+        self.assertIn('Arrays.asList("jko", "jka", "jka-mp", "jko-mp")', spec)
         self.assertEqual(17, self.activity.count("showLaunchLoadingScreen(game.title, adapter.displayName());"))
 
 
