@@ -42,6 +42,28 @@ from pathlib import Path
 source, root, manifest_path, jk2mv_source, jk2mv_asset = map(Path, sys.argv[1:])
 manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
 source_markers = {
+    jk2mv_source / 'CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS',
+    ],
+    jk2mv_source / 'src/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO', 'OAGIN_ANDROID_NATIVE_PORT_LINK',
+        'OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', 'OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX',
+    ],
+    jk2mv_source / 'src/mvsdk/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM',
+    ],
+    jk2mv_source / 'src/sys/sys_unix.cpp': [
+        'OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME',
+    ],
+    jk2mv_source / 'src/sys/sys_main.cpp': [
+        '#include <SDL_main.h>',
+    ],
+    jk2mv_source / 'src/sdl/sdl_window.cpp': [
+        'OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT',
+    ],
+    jk2mv_source / 'src/client/snd_local.h': [
+        'OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO',
+    ],
     source / 'CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_OPTIONS',
         'OAGIN_ANDROID_NATIVE_PORT_DEPS', 'OAGIN_ANDROID_NATIVE_PORT_SDL_SONAME', 'openjk_sp', 'openjo_sp',
@@ -190,6 +212,27 @@ else:
         raise SystemExit('ERROR: source archive revision is not recorded correctly.')
 if manifest.get('androidActivityImported') is not True:
     raise SystemExit('ERROR: SDL2 Android Activity source has not been imported and checked by bootstrap.')
+
+# Both open-source dependencies are pinned independently; a moving submodule
+# or a silently updated client must never enter a signed OAgin native package.
+expected_jk2mv = manifest.get('jk2mvSourceCommit', '')
+expected_mvsdk = manifest.get('mvsdkSourceCommit', '')
+actual_jk2mv = subprocess.check_output(['git', '-C', str(jk2mv_source), 'rev-parse', 'HEAD'], text=True).strip().lower()
+actual_mvsdk = subprocess.check_output(['git', '-C', str(jk2mv_source / 'src/mvsdk'), 'rev-parse', 'HEAD'], text=True).strip().lower()
+if not re.fullmatch(r'[0-9a-f]{40}', expected_jk2mv) or actual_jk2mv != expected_jk2mv:
+    raise SystemExit('ERROR: JK2MV source checkout differs from the provenance-pinned commit.')
+if not re.fullmatch(r'[0-9a-f]{40}', expected_mvsdk) or actual_mvsdk != expected_mvsdk:
+    raise SystemExit('ERROR: MVSDK source checkout differs from the provenance-pinned commit.')
+
+# Validate the GPL menu/compatibility PK3 generated from the same pinned JK2MV tree.
+if not jk2mv_asset.is_file() or jk2mv_asset.stat().st_size < 22:
+    raise SystemExit('ERROR: generated JK2MV menu/compatibility PK3 is missing or too small.')
+try:
+    with zipfile.ZipFile(jk2mv_asset) as archive:
+        if archive.testzip() is not None or not archive.namelist():
+            raise SystemExit('ERROR: generated JK2MV menu/compatibility PK3 failed ZIP integrity checks.')
+except zipfile.BadZipFile as exc:
+    raise SystemExit('ERROR: generated JK2MV menu/compatibility PK3 is not a valid ZIP: ' + str(exc))
 if manifest.get('commercialGameDataBundled') is not False:
     raise SystemExit('ERROR: commercial Jedi data must never be included in this package.')
 
@@ -200,6 +243,10 @@ manifest['nativeBuildAbi'] = 'arm64-v8a'
 manifest['nativeLibrariesExpected'] = sorted(expected)
 manifest['nativeLibrariesPackaged'] = sorted(expected)
 manifest['nativeLibrarySha256'] = hashes
+manifest['jk2mvAssetsBuilt'] = True
+manifest['jk2mvAssetsFileName'] = 'oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3'
+manifest['jk2mvAssetsSha256'] = hashlib.sha256(jk2mv_asset.read_bytes()).hexdigest()
+manifest['jk2mvAssetsSize'] = jk2mv_asset.stat().st_size
 manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
 print('PASS: native runtime inventory and provenance recorded.')
 print('NOTE: androidSdlHostVerified remains a separate device-smoke-test gate.')
