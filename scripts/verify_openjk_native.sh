@@ -43,7 +43,8 @@ source, root, manifest_path, jk2mv_source, jk2mv_asset = map(Path, sys.argv[1:])
 manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
 source_markers = {
     jk2mv_source / 'CMakeLists.txt': [
-        'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS',\n        'OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT',
+        'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS',
+        'OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT',
     ],
     jk2mv_source / 'src/CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO', 'OAGIN_ANDROID_NATIVE_PORT_LINK',
@@ -94,7 +95,8 @@ for path, markers in source_markers.items():
     text = path.read_text(encoding='utf-8', errors='replace')
     for marker in markers:
         if marker not in text:
-            relative = path.relative_to(source) if path.is_relative_to(source) else path\n            raise SystemExit(f'ERROR: Android source patch is incomplete: {relative}: {marker}')
+            relative = path.relative_to(source) if path.is_relative_to(source) else path
+            raise SystemExit(f'ERROR: Android source patch is incomplete: {relative}: {marker}')
 
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
