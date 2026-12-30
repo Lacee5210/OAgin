@@ -11,6 +11,8 @@ trap cleanup EXIT
 command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK CMake source check." >&2; exit 2; }
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
 bash "$ROOT/scripts/bootstrap_jk2mv_android_dependencies.sh"
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/CMakeLists.txt" || { echo "ERROR: JK2MV shared output path patch is missing." >&2; exit 2; }
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/src/mvsdk/CMakeLists.txt" || { echo "ERROR: MVSDK shared output path patch is missing." >&2; exit 2; }
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
 printf '%s\n' 'void oagin_stub_sdl(void) {}' > "$TMP/stub.c"
