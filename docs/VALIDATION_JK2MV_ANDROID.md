@@ -47,12 +47,11 @@ The CMake configure gate now checks the actual output SONAMEs for `libjk2mvmp.so
 
 ## Execution status
 
-**The isolated Android ARM64 build has not yet been executed for this branch.** The above checks are implemented as source/build gates but their CI results are pending. Consequently:
+**The isolated Android ARM64 build has been executed through workflow #484, but it has not completed successfully.** The 668-test regression gate, exact JK2MV/MVSDK source bootstrap, repeated patcher pass, Android SDK/NDK setup, CMake target/link checks and `assetsmv.pk3` generation passed. Native compilation progressed into the JK2MV client sources and stopped at `src/client/snd_dma.cpp:967`: `s_UseOpenAL` was referenced outside an `#ifdef USE_OPENAL` block even though Android deliberately uses the SDL audio backend with OpenAL disabled. No complete 19-library bundle, verified Core release or APK was produced. The source patch now guards only that OpenAL-specific selector and retains the software-mixer channel check on Android.
 
-- No JK2MV Android native binary or verified Core release is claimed.
-- No new APK containing the JK2MV client is claimed.
+- No verified JK2MV Android Core release or APK is claimed.
 - No physical Android device or JK2MV server-browser/networking test is claimed.
-- jko-mp remains blocked by the existing fail-closed native inventory/provenance checks until the isolated openjk build and artifact verification succeed.
+- jko-mp remains blocked by the fail-closed native inventory/provenance checks until a later isolated OpenJK build and artifact verification succeed.
 
 ## CI recovery — 2026-12-30
 
@@ -116,3 +115,7 @@ The follow-up [OpenJK ARM64 run #482](https://github.com/Lacee5210/OAgin/actions
 The isolated [OpenJK ARM64 run #483](https://github.com/Lacee5210/OAgin/actions/runs/52809248023) passed the full regression suite, JK2MV/MVSDK source reset and both patcher passes. The generated-header fix also held: the menu target progressed past `mvsdk_setup.h`. The minizip and mongoose headers were now found correctly, confirming the two dependency path rebases. The build reached 1,614 of 1,722 native actions before the renderer failed on `jpeglib.h` in `src/renderer/tr_image.cpp`.
 
 Review of all five pinned JK2MV `libs/*/CMakeLists.txt` files showed the same nested-project path export pattern in JPEG, libpng and zlib: each exported a `CMAKE_SOURCE_DIR/libs/...` include path to its parent, which resolves to OpenJK when JK2MV is a subdirectory. The patcher now rebases all three exports to the respective `CMAKE_CURRENT_SOURCE_DIR/include` path and embeds unique idempotency markers. The CMake source gate verifies all five library CMake markers and checks the actual generated compile database for the minizip, mongoose, JPEG, libpng and zlib include roots. Regression tests cover the added marker/path contract. This closes the whole pinned bundled-library include-root issue rather than fixing only the first missing header encountered.
+
+## Android SDL audio software-mixer guard — 2026-12-30
+
+The isolated [OpenJK ARM64 run #484](https://github.com/Lacee5210/OAgin/actions/runs/52810179393) passed checkout/LFS, all source and regression checks, the pinned JK2MV/MVSDK bootstrap and both patcher passes, Android SDK/NDK setup, the OpenJK/JK2MV CMake target graph, 16 KB link metadata and generation of the 1,528,129-byte valid JK2MV menu PK3. Native compilation reached the JK2MV client sound sources and failed at `src/client/snd_dma.cpp:967` because `S_CheckChannelStomp()` referenced `s_UseOpenAL` outside an `#ifdef USE_OPENAL` block. On Android, OAgin intentionally disables OpenAL and compiles the existing SDL audio backend, so this symbol is not declared. The patcher now surrounds only the `!s_UseOpenAL` selector with `#ifdef USE_OPENAL` / `#endif`; the channel-equality check remains unconditional when OpenAL is absent, preserving the software mixer behavior. Desktop builds retain their original OpenAL-dependent condition. A regression assertion and patcher idempotency marker cover this exact change. The subsequent isolated ARM64 build must recompile the JK2MV audio object and continue through all native targets, ELF/symbol/16 KB checks, Core packaging and APK verification.

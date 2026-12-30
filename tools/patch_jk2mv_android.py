@@ -41,13 +41,14 @@ def main():
     sysunix = root / "src/sys/sys_unix.cpp"
     window = root / "src/sdl/sdl_window.cpp"
     sound = root / "src/client/snd_local.h"
+    snd_dma = root / "src/client/snd_dma.cpp"
     minizip = root / "libs/minizip/CMakeLists.txt"
     mongoose = root / "libs/mongoose/CMakeLists.txt"
     jpeg = root / "libs/jpeg-9a/CMakeLists.txt"
     png = root / "libs/libpng/CMakeLists.txt"
     zlib = root / "libs/zlib/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, sound, minizip, mongoose, jpeg, png, zlib,
+        cm, src, sdk, sysmain, sysunix, window, sound, snd_dma, minizip, mongoose, jpeg, png, zlib,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -140,6 +141,15 @@ endif()
     once(sound, "#define USE_OPENAL\n",
         "#if !defined(__ANDROID__)\n#define USE_OPENAL\n#endif\n/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO */\n",
         "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO")
+
+    # S_CheckChannelStomp shares the software-mixer channel check, but its
+    # OpenAL selector was outside #ifdef USE_OPENAL. Keep the selector on
+    # desktop; when Android compiles with SDL audio and no OpenAL, run the
+    # software-mixer check unconditionally.
+    once(snd_dma,
+        "\\tif (!s_UseOpenAL)\\n \\t{\\n",
+        "/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK */\\n#ifdef USE_OPENAL\\n\\tif (!s_UseOpenAL)\\n#endif\\n \\t{\\n",
+        "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK")
 
     # Android Java loads these modules by System.loadLibrary(), which requires
     # the standard lib<name>.so SONAME. Upstream deliberately removes "lib".
@@ -450,6 +460,7 @@ endif()
                    "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME"]),
         (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT"]),
         (sound, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO"]),
+        (snd_dma, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK"]),
     ]
     for path, markers in checks:
         text = read(path)
