@@ -13,7 +13,9 @@ on:
       - "tools/verify_q2repro_native.py"
       - "tools/build_q2repro_targets.py"
       - "scripts/android_ndk_host.sh"
+      - "oagin-touchcontrols/**"
       - "tests/test_q2repro_integration.py"
+      - "tests/test_touchcontrols_integration.py"
       - "settings.gradle"
       - "app/build.gradle"
       - "q2repro-runtime/**"
@@ -144,8 +146,9 @@ jobs:
         run: |
           set -euo pipefail
           bash -n scripts/build_q2repro_android_arm64.sh
-          python3 -m compileall -q tools/prepare_q2repro_android.py tools/patch_sdl_android_activity.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py scripts/publish_github_release.py tests/test_q2repro_integration.py
+          python3 -m compileall -q tools/prepare_q2repro_android.py tools/patch_sdl_android_activity.py tools/verify_q2repro_native.py scripts/package_q2repro_core.py scripts/publish_github_release.py tests/test_q2repro_integration.py tests/test_touchcontrols_integration.py
           python3 -m unittest discover -s tests -p 'test_q2repro_integration.py' -v
+          python3 -m unittest discover -s tests -p 'test_touchcontrols_integration.py' -v
 
       - name: Compile app and Q2REPRO Java Android host
         shell: bash
