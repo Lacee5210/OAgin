@@ -136,7 +136,7 @@ endif()
     prefix_patches = [
     # Match the complete upstream lines, including trailing comments; once() appends a newline.
         (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files',
-         '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\n# OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
+         '# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\nif(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
          "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"),
         (root / "src/mvsdk/code/game/CMakeLists.txt",
          'set_target_properties(${MVGAME} PROPERTIES PREFIX "") # remove "lib" prefix for .so/.dylib files',
@@ -291,11 +291,6 @@ skip_crash:
         unmask("\tif(BuildMVSDK)\n\t\tadd_dependencies(@{MVMP} assetsmv2)\n\tendif()\n"),
         unmask("\tif(BuildMVSDK AND NOT ANDROID)\n\t\tadd_dependencies(@{MVMP} assetsmv2)\n\tendif()\n"),
         "OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY")
-    once(src,
-        unmask('\tset_target_properties(@{MVMENU} PROPERTIES PREFIX "") # remove "lib" prefix for library files\n'),
-        unmask('\tif(NOT ANDROID)\n\t\tset_target_properties(@{MVMENU} PROPERTIES PREFIX "")\n\tendif()\n'),
-        "OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX")
-
     # Android modules need lib-prefixed SONAMEs for the Java loader.
     for rel, target, marker in (
         ("src/mvsdk/code/game/CMakeLists.txt", "MVGAME", "OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"),
@@ -386,7 +381,7 @@ endif()
         (cm, ["OAGIN_ANDROID_NATIVE_PORT_ROOT", "OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS",
               "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
         (src, ["OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO", "OAGIN_ANDROID_NATIVE_PORT_LINK",
-               "OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT", "OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX"]),
+               "OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT"]),
         (src, ["OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY",
                "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"]),
         (root / "src/mvsdk/code/game/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"]),
