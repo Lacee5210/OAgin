@@ -22,7 +22,7 @@ public class JediGameDataInspectorTest {
             assertEquals(Status.DETECTED, result.statusFor("jko-mp"));
             assertEquals(Status.NOT_DETECTED, result.statusFor("jka"));
             assertTrue(result.matchesFor("jko").get(0).endsWith("/base/assets0.pk3"));
-            assertTrue(result.noteFor("jko-mp").contains("catalogue-only"));
+            assertTrue(result.noteFor("jko-mp").contains("dedicated JK2MV Android multiplayer client"));
         }
     }
 
