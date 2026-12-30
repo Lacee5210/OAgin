@@ -82,3 +82,5 @@ The JK2MV patcher now validates that every replacement and injected block contai
 The helper's skip order is deliberate: it first returns when the same marker is already present, then validates that a genuinely new replacement/injection carries that marker. This supports the repeated QVM dependency callsite and the second idempotency pass without weakening marker verification.
 
 The regression test now checks the marker-helper ordering structurally (existing marker short-circuit before new-block validation) and checks the concrete source-comment markers without relying on escaped newline literals.
+
+The #477 attempt stopped during the pre-build checks because the new marker-validation helper contained an unterminated f-string. The missing closing quotes in both helper error messages have been corrected, and the JK2MV integration regression now compiles the entire patcher source with Python's compile() before validating patch anchors and marker contracts.

@@ -18,7 +18,7 @@ def once(p, old, new, marker):
     s, old, new = read(p), unmask(old), unmask(new)
     if marker in s: return
     if marker not in new:
-        raise RuntimeError(f"replacement missing idempotency marker ({marker}): {p})
+        raise RuntimeError(f"replacement missing idempotency marker ({marker}): {p}")
     if old not in s: raise RuntimeError(f"anchor missing ({marker}): {p}")
     write(p, s.replace(old, new, 1))
 
@@ -26,7 +26,7 @@ def inject(p, anchor, addition, marker):
     s, anchor, addition = read(p), unmask(anchor), unmask(addition)
     if marker in s: return
     if marker not in addition:
-        raise RuntimeError(f"injected block missing idempotency marker ({marker}): {p})
+        raise RuntimeError(f"injected block missing idempotency marker ({marker}): {p}")
     if anchor not in s: raise RuntimeError(f"anchor missing ({marker}): {p}")
     write(p, s.replace(anchor, anchor + addition, 1))
 

@@ -48,6 +48,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(lock['mvsdk']['commit'], '4c7c463638192aead1ff3de8a88cc5de266bf3a2')
         bootstrap = (ROOT / 'scripts/bootstrap_jk2mv_android_dependencies.sh').read_text()
         patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        compile(patcher, 'tools/patch_jk2mv_android.py', 'exec')
         openjk_cmake = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/CMakeLists.txt').read_text()
         self.assertIn('git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"', bootstrap)
         self.assertIn('git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"', bootstrap)
