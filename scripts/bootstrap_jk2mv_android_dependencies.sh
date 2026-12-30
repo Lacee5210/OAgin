@@ -39,7 +39,9 @@ git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"
 [[ "$(git -C "$JK2MV_DIR" rev-parse HEAD)" == "$JK2MV_COMMIT" ]] || fail "JK2MV checkout does not match the pinned commit."
 # Failed earlier patcher attempts can leave tracked source edits on the persistent runner.
 git -C "$JK2MV_DIR" reset --hard "$JK2MV_COMMIT"
-[[ -z "$(git -C "$JK2MV_DIR" status --porcelain --untracked-files=no)" ]] || fail "JK2MV tracked source tree is not clean after reset."
+# MVSDK is pinned and reset independently below; its gitlink may intentionally
+# differ from JK2MV's upstream gitlink. Exclude only that one nested path here.
+[[ -z "$(git -C "$JK2MV_DIR" status --porcelain --untracked-files=no -- . ':(exclude)src/mvsdk')" ]] || fail "JK2MV tracked source tree is not clean after reset."
 
 # Fetch the MVSDK independently at the exact submodule revision.
 if [[ ! -d "$MVSDK_DIR/.git" ]]; then

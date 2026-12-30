@@ -53,6 +53,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"', bootstrap)
         self.assertIn('git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"', bootstrap)
         self.assertIn('git -C "$JK2MV_DIR" reset --hard "$JK2MV_COMMIT"', bootstrap)
+        self.assertIn(":(exclude)src/mvsdk", bootstrap)
+        self.assertIn('git -C "$MVSDK_DIR" reset --hard "$MVSDK_COMMIT"', bootstrap)
         self.assertIn('git -C "$MVSDK_DIR" reset --hard "$MVSDK_COMMIT"', bootstrap)
         self.assertIn('replacement missing idempotency marker', patcher)
         self.assertIn('injected block missing idempotency marker', patcher)
