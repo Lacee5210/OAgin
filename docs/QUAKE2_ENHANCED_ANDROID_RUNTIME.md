@@ -1,3 +1,19 @@
+## 2026-12-30 — package workflow #1386 retry: stale package metadata assertions
+
+The first #1386 attempt stopped during runner checkout because the self-hosted runner temporarily could not connect to GitHub. Retrying only the failed packaging job succeeded through checkout and source preparation, then the clean-source regression suite ran 662 tests: 660 passed, 2 failed and 2 were skipped.
+
+Both failures were stale package-request metadata expectations, not Q2REPRO renderer source failures:
+- `test_package_restores_q4_and_bfg_releases_without_running_native_builders` correctly required the manifest's current Quake 4 Core run ID to appear in `package_request`; the new package request omitted it.
+- `test_quake4_apk_and_installed_core_native_hashes_are_synchronized_package_only` still expected app version 0.5.123 even though this package targets 0.5.124.
+
+Corrective retry:
+- Artifact manifest `package_request` now records OAgin 0.5.124, Quake 4 Core #52516427322 and the Q2REPRO GLES compatibility change.
+- The Quake 4 package-only regression now expects 0.5.124.
+- Build selector revision advances to 213; the artifact manifest revision advances to 73.
+- The package workflow remains `engine=package`. Q2REPRO and every other verified Engine Core are reused unchanged; no native engine builder is selected.
+
+The next workflow must pass the full clean-source regression gate before Android SDK setup, artifact restoration, Gradle/DEX work and APK assembly. This correction does not itself prove the visual renderer issue resolved; the target-device retest remains outstanding.
+
 # Quake II Enhanced Android runtime — Q2REPRO Core
 
 ## 2026-12-30 — Android GLES3 shader compatibility for incomplete world rendering
