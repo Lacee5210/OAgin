@@ -99,7 +99,7 @@ cp -f "$LIBCXX" "$VERIFY_DIR/libc++_shared.so"
 # This verifier performs ELF64/AArch64/ET_DYN checks, 16 KB PT_LOAD checks,
 # dependency-closure checks, exact library inventory checks and SHA-256 attestation.
 echo "[OpenJK] Verifying native ELF output and recording provenance..."
-JK2MV_ASSET_SOURCE="$(dirname "$CMAKE_OUT")/oagin-jk2mv/base/assetsmv.pk3"
+JK2MV_ASSET_SOURCE="$(dirname "$CMAKE_OUT")/oagin-jk2mv-runtime/base/assetsmv.pk3"
 [[ -s "$JK2MV_ASSET_SOURCE" ]] || fail "JK2MV did not generate its required base/assetsmv.pk3 compatibility/menu package."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
 JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
@@ -113,9 +113,9 @@ for name in "${EXPECTED_ENGINE_LIBS[@]}" libc++_shared.so; do
   cp -f "$VERIFY_DIR/$name" "$JNI_DIR/$name"
 done
 # Add only the generated GPL JK2MV menu/compatibility PK3 to the Android asset source set.
-GENERATED_JK2MV_ASSETS="$ROOT/openjk-runtime/build/generated/jk2mv-assets/jk2mv/base"
-mkdir -p "$GENERATED_JK2MV_ASSETS"
-cp -f "$JK2MV_ASSET_SOURCE" "$GENERATED_JK2MV_ASSETS/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
+JK2MV_ASSET_DIR="$ROOT/openjk-runtime/src/main/assets/jk2mv/base"
+mkdir -p "$JK2MV_ASSET_DIR"
+cp -f "$JK2MV_ASSET_SOURCE" "$JK2MV_ASSET_DIR/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
 
 echo "[OpenJK] Updated the JNI payload with OpenJK SP/MP, JK2MV MP and the GPL menu asset package."
 
