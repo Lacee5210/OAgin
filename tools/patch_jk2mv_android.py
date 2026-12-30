@@ -130,6 +130,41 @@ endif()
     once(sound, "#define USE_OPENAL\n",
         "#if !defined(__ANDROID__)\n#define USE_OPENAL\n#endif\n",
         "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO")
+
+    # Android Java loads these modules by System.loadLibrary(), which requires
+    # the standard lib<name>.so SONAME. Upstream deliberately removes "lib".
+    prefix_patches = [
+        (src, 'set_target_properties(${MVMENU} PROPERTIES PREFIX "")',
+         'if(ANDROID)\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVMENU} PROPERTIES PREFIX "")\nendif()',
+         "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"),
+        (root / "src/mvsdk/code/game/CMakeLists.txt",
+         'set_target_properties(${MVGAME} PROPERTIES PREFIX "")',
+         'if(ANDROID)\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVGAME} PROPERTIES PREFIX "")\nendif()',
+         "OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"),
+        (root / "src/mvsdk/code/cgame/CMakeLists.txt",
+         'set_target_properties(${MVCGAME} PROPERTIES PREFIX "")',
+         'if(ANDROID)\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVCGAME} PROPERTIES PREFIX "")\nendif()',
+         "OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"),
+        (root / "src/mvsdk/code/ui/CMakeLists.txt",
+         'set_target_properties(${MVUI} PROPERTIES PREFIX "")',
+         'if(ANDROID)\n  set_target_properties(${MVUI} PROPERTIES PREFIX "lib")\nelse()\n  set_target_properties(${MVUI} PROPERTIES PREFIX "")\nendif()',
+         "OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"),
+    ]
+    for path, old, new, marker in prefix_patches:
+        once(path, old + "\\n", new + "\\n", marker)
+
+    # QVM cross-tools are disabled on Android; their optional assetsmv2 target
+    # is also absent then and must not remain a dependency of the native client.
+    once(src,
+        """\tif(BuildMVSDK)
+\t\tadd_dependencies(${MVMP} assetsmv2)
+\tendif()
+""",
+        """\tif(BuildMVSDK AND TARGET assetsmv2)
+\t\tadd_dependencies(${MVMP} assetsmv2)
+\tendif()
+""",
+        "OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY")
     inject(sysmain, '#ifndef DEDICATED\n#include "SDL.h"\n#endif\n',
         '#if defined(__ANDROID__)\n#include <SDL_main.h>\n#endif\n',
         "OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN")
@@ -350,6 +385,11 @@ endif()
               "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
         (src, ["OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO", "OAGIN_ANDROID_NATIVE_PORT_LINK",
                "OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT", "OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX"]),
+        (src, ["OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY",
+               "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"]),
+        (root / "src/mvsdk/code/game/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"]),
+        (root / "src/mvsdk/code/cgame/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"]),
+        (root / "src/mvsdk/code/ui/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"]),
         (sdk, ["OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM",
                "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
         (sysmain, ["OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN"]),
