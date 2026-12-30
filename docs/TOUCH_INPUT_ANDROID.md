@@ -1,3 +1,15 @@
+## 2026-12-30 — Quake II Enhanced crouch and press-and-hold weapon wheel
+
+OAgin 0.5.126 adds an optional, profile-gated `WHEEL` action to the shared FPS HUD. Engines that leave `weaponWheelKey=0` do not display it; Q2REPRO maps it to Android `KEYCODE_F8`, with key-down on touch-down and key-up on release.
+
+The Q2REPRO Activity writes an app-private `baseq2/oagin-mobile-controls.cfg` and executes it after the game filesystem is configured:
+- `bind c +movedown` — the CROUCH button sends C while held and releases it on touch-up.
+- `bind F8 +wheel` — the WHEEL button opens the weapon inventory while held; release sends `-wheel` so the engine can commit the selected weapon.
+
+The config path is canonicalized inside the app-private profile's `baseq2` directory and is rejected if the directory or config path is a symbolic link. The Q2REPRO profile retains `sprintKey=0` and `sprintOnFullForward=false`; the joystick therefore cannot synthesize Shift. Other engine profiles retain their previous HUD layout and key mapping.
+
+The shared control API addition is APK-owned Java only. The Q2REPRO wheel background fallback is a separate Q2REPRO ARM64 Core update. Neither change requires rebuilding other Engine Cores.
+
 ## 2026-12-30 — Q2REPRO forward-stick must not synthesize Shift
 
 Q2REPRO is an exception to the shared HUD's generic full-forward auto-sprint rule. The generic stick code sends `config.sprintKey` (normally left Shift) at `ny < -0.78`. In the pinned Q2REPRO source, `cl_run` defaults to 1 and the movement multiplier uses `(in_speed.state & 1) ^ cl_run->integer`; pressing Shift therefore switches from running to normal walking speed. This made a full-forward joystick gesture move slowly.
