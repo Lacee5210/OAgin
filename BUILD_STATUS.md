@@ -1,3 +1,17 @@
+# Quake II Enhanced Android GLES compatibility update — 2026-12-30
+q2repro_android_render_issue=user-reported-S0001-float-int-fragment-shader-error-and-black-world-geometry
+q2repro_android_render_hypothesis=WIP-gl_per_pixel_lighting-shader-path-on-GLES3
+q2repro_android_render_fix=force-gl_per_pixel_lighting-0-in-Q2REPRO-Android-launch-args
+q2repro_android_gl_shaders=left-enabled
+q2repro_android_gles_context=ES-3.0-unchanged
+q2repro_android_app_version=0.5.124
+q2repro_android_app_version_code=132
+q2repro_android_native_core_rebuilt=0
+q2repro_android_other_cores_rebuilt=0
+q2repro_android_package_mode=engine=package
+q2repro_android_device_validation=pending-new-APK-and-Q2REPRO-specific-device-log
+q2repro_android_log_evidence_limit=uploaded-oagin.log-is-Quake4-not-Q2REPRO
+
 engine=package
 status=published
 completed_workflow_run=52628063287
@@ -22,15 +36,15 @@ previous_game_sources_changed=0
 app_package_status=pending
 app_package_workflow_run=pending
 app_package_workflow_number=pending
-app_version=0.5.123
-app_version_code=131
+app_version=0.5.124
+app_version_code=132
 package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
 revision=211
 artifact_manifest_revision=71
-reason=OAgin 0.5.123 package-only Java Activity fix: render FTEQW into a dedicated SurfaceView so OAgin HUD View overlays are composited visibly; reuse all verified Engine Cores unchanged
+reason=OAgin 0.5.124 package-only Android Q2REPRO GLES compatibility CVar; disable WIP per-pixel lighting while retaining GLES3 shaders; reuse all verified Engine Cores unchanged
 fteqw_core_run=52620509461
 fteqw_core_release_tag=oagin-engine-fteqw-52620509461
 fteqw_core_archive=OAgin-ARM64-fteqw-52620509461.tar.gz
