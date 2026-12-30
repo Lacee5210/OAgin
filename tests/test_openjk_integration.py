@@ -53,6 +53,12 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY', patcher)
+        self.assertIn('PREFIX "lib"', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_JK2MV', openjk_cmake)
         self.assertIn('OAGIN_JK2MV_SOURCE_DIR', openjk_cmake)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', patcher)
@@ -63,6 +69,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('cmake --build "$TMP/build" --target assetsmv', cmake_gate)
         self.assertIn('JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"', cmake_gate)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', cmake_gate)
+        for soname in ('libjk2mvmp.so', 'libjk2mvmenu_arm64.so',
+                       'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so'):
+            self.assertIn(soname, cmake_gate)
 
     def test_openjk_core_restore_whitelists_and_verifies_jk2mv_assets_and_source_lock(self):
         downloader = (ROOT / 'scripts/download_engine_release_artifact.py').read_text()
@@ -92,6 +101,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('GLOBAL DEFAULT vmMain and dllEntry exports', native)
         self.assertIn("'libjk2mvmenu_arm64.so'", native)
         self.assertIn('GLOBAL DEFAULT SDL_main entry point', native)
+        self.assertIn('--dyn-syms --wide', native)
+        self.assertIn('OAGIN_NDK_READELF', native)
+        self.assertIn('libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so libjk2mvmenu_arm64.so', native)
         self.assertIn('jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', gate)
         self.assertIn('"jk2mvmp"', host)
         status = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeStatus.java').read_text()
