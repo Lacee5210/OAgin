@@ -39,9 +39,9 @@ fteqw_core_archive_sha256=770c7a5238d7f899d0e2043dba480418171f61db926a6c8ad3261b
 isolated_engine_cores_rebuilt=1
 isolated_engine_id=fteqw
 isolated_engine_workflow_run=52620509461
-quake1_physical_device_orientation_validation=orientation-and-menu-cursor-pass-gameplay-HUD-layer-fix-pending
+quake1_physical_device_orientation_validation=orientation-menu-cursor-and-gameplay-touch-HUD-user-confirmed-working
 quake1_physical_device_orientation_validation_app=OAgin-0.5.123
-quake1_physical_device_orientation_validation_result=pending-device-test-after-SurfaceView-HUD-layer-fix
+quake1_physical_device_orientation_validation_result=user-confirmed-passed-2026-12-30
 
 previous_failed_package_workflow_run=52522847508
 previous_failed_package_workflow_number=1310
@@ -116,11 +116,11 @@ quake4_camera_turn_texture_distortion=user-confirmed-resolved
 quake4_centered_16_9_viewport=accepted-by-user
 device_validation_source=user-confirmation-in-conversation
 
-latest_package_summary=OAgin 0.5.123 / versionCode 131 (package pending)
-latest_package_workflow=pending
+latest_package_summary=OAgin 0.5.123 / versionCode 131 (package published; Quake 1 gameplay touch HUD user-confirmed working)
+latest_package_workflow=52628063287-success
 latest_isolated_fteqw_workflow=https://github.com/Lacee5210/OAgin/actions/runs/52620509461
 latest_fteqw_core_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461
-latest_apk_release=pending
+latest_apk_release=https://github.com/Lacee5210/OAgin/releases/tag/v0.5.123
 latest_apk_download=pending
 latest_apk_sha256=pending
 latest_apk_sha256_sidecar=pending
@@ -156,7 +156,7 @@ quake4_android_host_unit_tests=success
 native_libraries_packaged=pending
 all_fourteen_runtime_manifests_sha256_attested=pending
 apk_zip_alignment_16kb=pending
-physical_device_quake1_acceptance=pending
+physical_device_quake1_acceptance=user-confirmed-passed-2026-12-30
 pending_quake1_orientation_fix=orientation-confirmed-gameplay-touch-HUD-retest-only
 pending_package_request=2026-12-29-oagin-0.5.123-quake4-core-52516427322-fteqw-core-52620509461-surfaceview-touch-hud-overlay-fix
 fteqw_touch_hud_fix=replace-Window.takeSurface-with-SurfaceView-and-layer-HUD-above
@@ -170,3 +170,14 @@ all_fourteen_runtime_manifests_sha256_attested=success
 apk_zip_alignment_16kb=success
 physical_device_quake1_acceptance=pending
 package_gate_retry_note=first clean-source run found three test-contract mismatches only: update versionCode 131 expectation and include both immutable Quake 4 and FTEQW Core IDs in package_request; production code unchanged
+
+
+# User-confirmed Quake 1 gameplay touch HUD acceptance — 2026-12-30
+quake1_touch_hud_device_acceptance=user-confirmed-passed
+quake1_touch_hud_acceptance_date=2026-12-30
+quake1_touch_hud_app_version=0.5.123-debug
+quake1_touch_hud_fix=dedicated-SurfaceView-with-Activity-View-HUD-overlay
+quake1_touch_hud_result=gameplay-controls-visible-and-touch-control-working
+quake1_touch_hud_native_core_rebuilt=0
+quake1_touch_hud_evidence=user-report-and-supplied-Core-Store-screenshot
+quake1_touch_hud_evidence_limit=screenshot-is-not-an-in-game-HUD-capture; no additional log or per-control test claimed
