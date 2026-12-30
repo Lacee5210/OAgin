@@ -82,6 +82,20 @@ class TouchControlsIntegrationTests(unittest.TestCase):
         self.assertIn("OaginTouchControlsView.setGameplayModeForActiveView(enabled)", gzdoom_import)
 
 
+    def test_optional_press_and_hold_weapon_wheel_button_is_profile_gated_and_copied(self):
+        source = self.read(
+            "oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java"
+        )
+        self.assertIn("public int weaponWheelKey = 0;", source)
+        self.assertIn("c.weaponWheelKey = weaponWheelKey;", source)
+        self.assertIn("c.weaponWheelX = weaponWheelX; c.weaponWheelY = weaponWheelY;", source)
+        self.assertIn(
+            'addButton("WEAPON_WHEEL", "WHEEL", config.weaponWheelKey, 0,',
+            source,
+        )
+        self.assertIn("if (button.keyCode != 0) setPointerKey(pointerId, button.keyCode, true);", source)
+        self.assertIn("if (button.keyCode != 0) setPointerKey(pointerId, button.keyCode, false);", source)
+
     def test_every_sdl_surface_is_full_size_and_hud_tracks_relative_mouse(self):
         for sdl_path, activity_path, generated_by in SDL_HOSTS:
             with self.subTest(module=sdl_path.split("/", 1)[0]):
