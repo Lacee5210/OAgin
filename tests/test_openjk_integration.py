@@ -89,6 +89,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('jk2mvAssetsSha256', native)
         self.assertIn('jk2mvAssetsSize', native)
         self.assertIn('jk2mvAssetsSha256', apk)
+        self.assertIn('GLOBAL DEFAULT vmMain and dllEntry exports', native)
+        self.assertIn("'libjk2mvmenu_arm64.so'", native)
         self.assertIn('jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', gate)
         self.assertIn('"jk2mvmp"', host)
         status = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeStatus.java').read_text()
