@@ -1,3 +1,19 @@
+# OAgin 0.5.126 — Quake II Enhanced crouch and weapon-wheel touch controls
+q2repro_controls_app_version=0.5.126
+q2repro_controls_app_version_code=134
+q2repro_controls_crouch_hud_key=Android-C
+q2repro_controls_crouch_engine_binding=C-to-+movedown
+q2repro_controls_weapon_wheel_hud=press-and-hold-WHEEL
+q2repro_controls_weapon_wheel_key=Android-F8
+q2repro_controls_weapon_wheel_engine_binding=F8-to-+wheel
+q2repro_controls_config_file=app-private-user/baseq2/oagin-mobile-controls.cfg
+q2repro_controls_startup_order=write-private-config;exec-config;open-main-menu
+q2repro_controls_auto_shift=false
+q2repro_controls_shared_hud_button_profile_gated=true
+q2repro_controls_q2repro_native_core_build=none-for-APK-update
+q2repro_controls_other_native_engine_builds=0
+q2repro_controls_package_mode=engine=package
+q2repro_controls_device_acceptance=pending-install-and-test
 # 2026-12-30 — GitHub Actions runner assignment incident
 package_workflow_run=52701750313
 package_workflow_number=1397
@@ -83,16 +99,16 @@ previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
 app_package_status=pending
-app_package_workflow_run=52701750313
-app_package_workflow_number=1397
-app_version=0.5.125
-app_version_code=133
+app_package_workflow_run=pending
+app_package_workflow_number=pending
+app_version=0.5.126
+app_version_code=134
 package_mode=engine=package
 quake4_core_run=52516427322
 other_engine_cores=unchanged
 android_display_patch_id=android-activity-managed-display-settings-v3
-revision=214
-artifact_manifest_revision=74
+revision=215
+artifact_manifest_revision=75
 reason=OAgin 0.5.125 package-only Q2REPRO touch profile fix; disable full-forward Shift injection to prevent Q2REPRO cl_run=1 slow-walk; reuse all verified Engine Cores unchanged
 fteqw_core_run=52620509461
 fteqw_core_release_tag=oagin-engine-fteqw-52620509461
@@ -179,7 +195,7 @@ quake4_camera_turn_texture_distortion=user-confirmed-resolved
 quake4_centered_16_9_viewport=accepted-by-user
 device_validation_source=user-confirmation-in-conversation
 
-latest_package_summary=OAgin 0.5.125 / versionCode 133 (package pending; Q2REPRO forward-stick Shift injection disabled)
+latest_package_summary=OAgin 0.5.126 / versionCode 134 (package pending; Q2REPRO crouch and WHEEL touch controls)
 latest_package_workflow=https://github.com/Lacee5210/OAgin/actions/runs/52701750313
 latest_isolated_fteqw_workflow=https://github.com/Lacee5210/OAgin/actions/runs/52620509461
 latest_fteqw_core_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-fteqw-52620509461
@@ -195,7 +211,7 @@ pending_quake1_touch_hud_fix=SurfaceView-overlay-layering-package-0.5.123-and-de
 pending_engine=package
 pending_app_version=0.5.123
 pending_app_version_code=131
-package_request=2026-12-30-oagin-0.5.125-quake4-core-52516427322-q2repro-forward-stick-no-auto-shift
+package_request=2026-12-30-oagin-0.5.126-q2repro-crouch-bind-and-touch-weapon-wheel
 package_build_matrix_revision=211
 pending_engine_rebuild_scope=package-only-no-native-engine-build
 fteqw_previous_root_cause=Android Vulkan renderer priority 3 bypassed the patched GLES2 renderer priority 2; 0.5.121 Core disables VKQUAKE for Android
