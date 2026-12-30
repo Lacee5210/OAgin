@@ -5,6 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIBDIR="${1:-$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a}"
 MANIFEST="$ROOT/openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"
 SOURCE="${OPENJK_SOURCE_DIR:-$ROOT/openjk-runtime/src/main/jni/OpenJK}"
+JK2MV_SOURCE="${JK2MV_SOURCE_DIR:-$ROOT/openjk-runtime/src/main/jni/JK2MV}"
+JK2MV_ASSET="${JK2MV_ASSET_PATH:-$ROOT/openjk-runtime/build/generated/jk2mv-assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3}"
 
 # Any failed verification must clear a previous successful native-build record.
 python3 - "$MANIFEST" <<'PYINVALIDATE'
@@ -16,19 +18,28 @@ d['native16kAligned'] = False
 d['nativeBuildAbi'] = ''
 d['nativeLibrariesPackaged'] = []
 d['nativeLibrarySha256'] = {}
+d['jk2mvAssetsBuilt'] = False
+d['jk2mvAssetsSha256'] = ''
+d['jk2mvAssetsSize'] = 0
 p.write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
 PYINVALIDATE
 
 [[ -d "$SOURCE" && -f "$SOURCE/CMakeLists.txt" ]] || {
   echo "ERROR: OpenJK source tree is missing: $SOURCE" >&2; exit 2;
 }
+[[ -d "$JK2MV_SOURCE" && -f "$JK2MV_SOURCE/CMakeLists.txt" ]] || {
+  echo "ERROR: JK2MV source tree is missing: $JK2MV_SOURCE" >&2; exit 2;
+}
+[[ -s "$JK2MV_ASSET" ]] || {
+  echo "ERROR: generated JK2MV base/assetsmv.pk3 is missing: $JK2MV_ASSET" >&2; exit 2;
+}
 [[ -d "$LIBDIR" ]] || { echo "ERROR: ARM64 native library directory is missing: $LIBDIR" >&2; exit 3; }
 
-python3 - "$SOURCE" "$LIBDIR" "$MANIFEST" <<'PYVERIFY'
-import hashlib, json, os, re, struct, sys
+python3 - "$SOURCE" "$LIBDIR" "$MANIFEST" "$JK2MV_SOURCE" "$JK2MV_ASSET" <<'PYVERIFY'
+import hashlib, json, os, re, struct, sys, zipfile, subprocess
 from pathlib import Path
 
-source, root, manifest_path = map(Path, sys.argv[1:])
+source, root, manifest_path, jk2mv_source, jk2mv_asset = map(Path, sys.argv[1:])
 manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
 source_markers = {
     source / 'CMakeLists.txt': [
@@ -66,7 +77,9 @@ for path, markers in source_markers.items():
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
     'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
-    'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so',
+    'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so',
+    'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so',
+    'libjk2mvmenu_arm64.so', 'libjk2mvmp.so', 'libc++_shared.so',
 }
 files = sorted(p for p in root.iterdir() if p.name.endswith('.so'))
 names = {p.name for p in files}
