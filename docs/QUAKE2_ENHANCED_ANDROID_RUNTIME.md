@@ -24,7 +24,7 @@ The compiler found that the imported GZDoom SDL bridge called `OaginTouchControl
 
 The shared HUD now tracks relative mouse mode and cursor visibility as independent state. It displays the gameplay HUD only when relative mode is enabled and the engine cursor is hidden. Existing engine calls to `setGameplayMode()` and `setGameplayModeForActiveView()` remain source-compatible; the latter delegates to the relative-mode callback. This preserves engines that report explicit gameplay state and supports SDL bridges that report cursor transitions independently.
 
-A targeted source regression checks both new callbacks, the combined state predicate and the backwards-compatible entrypoint. The Q2REPRO-only ARM64 build will retry after this Java host validation passes. No native engine other than Q2REPRO is selected for compilation.
+A targeted source regression checks both new callbacks, the combined state predicate and the backwards-compatible entrypoint. The Q2REPRO-only ARM64 retry is superseded by successful build #68: the shared touch-controls regression, full Android Java compile, Q2REPRO native build, native verifier and Core publication all passed. Device weapon-wheel acceptance remains pending.
 
 ## 2026-12-30 — self-hosted Q2REPRO workflow network hardening
 
