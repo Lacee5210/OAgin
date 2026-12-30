@@ -98,9 +98,9 @@ previous_android_load_alignment=16KiB
 previous_regression_tests=657
 previous_regression_skipped=2
 previous_game_sources_changed=0
-app_package_status=pending
-app_package_workflow_run=pending
-app_package_workflow_number=pending
+app_package_status=artifact-selection-success-apk-assembly-queued
+app_package_workflow_run=52738673299
+app_package_workflow_number=1409
 app_version=0.5.126
 app_version_code=134
 package_mode=engine=package
@@ -260,3 +260,11 @@ quake1_touch_hud_result=gameplay-controls-visible-and-touch-control-working
 quake1_touch_hud_native_core_rebuilt=0
 quake1_touch_hud_evidence=user-report-and-supplied-Core-Store-screenshot
 quake1_touch_hud_evidence_limit=screenshot-is-not-an-in-game-HUD-capture; no additional log or per-control test claimed
+
+app_package_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/52738673299
+q2repro_core_workflow_run=52737561639
+q2repro_core_workflow_number=78
+q2repro_core_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/52737561639
+q2repro_core_workflow_state=native-arm64-build-in-progress
+q2repro_core_workflow_native_scope=q2repro-only
+q2repro_core_other_native_builds=0
