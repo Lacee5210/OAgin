@@ -128,6 +128,14 @@ public final class OpenJkRuntimeStatus {
                     }
                 }
             }
+            if (!"https://github.com/mvdevs/jk2mv".equals(manifest.optString("jk2mvSourceRepository", ""))
+                    || !manifest.optString("jk2mvSourceCommit", "").matches("(?i)[0-9a-f]{40}")
+                    || !"https://github.com/mvdevs/mvsdk".equals(manifest.optString("mvsdkSourceRepository", ""))
+                    || !manifest.optString("mvsdkSourceCommit", "").matches("(?i)[0-9a-f]{40}")) {
+                blockers.add("JK2MV/MVSDK provenance is missing or does not identify pinned source revisions.");
+            }
+            String jk2mvAssetProblem = verifyJk2MvAssets(context, manifest);
+            if (jk2mvAssetProblem != null) blockers.add(jk2mvAssetProblem);
             if (!manifest.has("commercialGameDataBundled") || manifest.optBoolean("commercialGameDataBundled", true)) {
                 blockers.add("OpenJK package must explicitly confirm that commercial game data is not bundled.");
             }
@@ -166,6 +174,71 @@ public final class OpenJkRuntimeStatus {
                 try (InputStream input = apk.getInputStream(nativeEntry)) { return NativeElfInspector.isAarch64Elf(input); }
             }
         } catch (IOException e) { return false; }
+    }
+
+    private static String verifyJk2MvAssets(Context context, JSONObject manifest) {
+        final String expectedName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
+        if (!manifest.optBoolean("jk2mvAssetsBuilt", false)
+                || !expectedName.equals(manifest.optString("jk2mvAssetsFileName", ""))) {
+            return "JK2MV menu/compatibility PK3 is not recorded as built.";
+        }
+        String expectedHash = manifest.optString("jk2mvAssetsSha256", "");
+        long expectedSize = manifest.optLong("jk2mvAssetsSize", -1L);
+        if (!expectedHash.matches("(?i)[0-9a-f]{64}") || expectedSize < 22) {
+            return "JK2MV menu/compatibility PK3 provenance is incomplete.";
+        }
+
+        // Match the source lock shipped with the app, not an arbitrary manifest field.
+        try (InputStream lockInput = context.getAssets().open("openjk/jk2mv-source-lock.json");
+             ByteArrayOutputStream lockBytes = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            int total = 0;
+            while ((count = lockInput.read(buffer)) != -1) {
+                if (count == 0) continue;
+                total += count;
+                if (total > 16 * 1024) return "JK2MV/MVSDK source lock is unexpectedly large.";
+                lockBytes.write(buffer, 0, count);
+            }
+            JSONObject lock = new JSONObject(lockBytes.toString("UTF-8"));
+            if (!expectedSource(lock, "jk2mv", manifest.optString("jk2mvSourceCommit", ""))
+                    || !expectedSource(lock, "mvsdk", manifest.optString("mvsdkSourceCommit", ""))) {
+                return "JK2MV/MVSDK source commits do not match the packaged source lock.";
+            }
+        } catch (IOException | JSONException e) {
+            return "JK2MV/MVSDK source lock is missing or invalid.";
+        }
+
+        String apkPath = context.getApplicationInfo().sourceDir;
+        if (apkPath == null) return "Cannot verify the packaged JK2MV menu/compatibility PK3.";
+        String entryName = "assets/jk2mv/base/" + expectedName;
+        try (ZipFile apk = new ZipFile(apkPath)) {
+            java.util.zip.ZipEntry entry = apk.getEntry(entryName);
+            if (entry == null || entry.getSize() != expectedSize) {
+                return "Packaged JK2MV menu/compatibility PK3 is missing or has the wrong size.";
+            }
+            MessageDigest digest;
+            try { digest = MessageDigest.getInstance("SHA-256"); }
+            catch (NoSuchAlgorithmException e) { return "SHA-256 is unavailable for JK2MV asset verification."; }
+            try (InputStream input = apk.getInputStream(entry)) {
+                updateDigest(input, digest);
+            }
+            StringBuilder actual = new StringBuilder();
+            for (byte item : digest.digest()) actual.append(String.format(Locale.ROOT, "%02x", item & 0xff));
+            if (!expectedHash.equalsIgnoreCase(actual.toString())) {
+                return "Packaged JK2MV menu/compatibility PK3 does not match its provenance SHA-256.";
+            }
+            return null;
+        } catch (IOException e) {
+            return "Could not read the packaged JK2MV menu/compatibility PK3.";
+        }
+    }
+
+    private static boolean expectedSource(JSONObject lock, String key, String commit) {
+        JSONObject source = lock.optJSONObject(key);
+        return source != null
+                && source.optString("commit", "").equalsIgnoreCase(commit)
+                && commit.matches("(?i)[0-9a-f]{40}");
     }
 
     private static JSONObject readManifest(Context context) {
