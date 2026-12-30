@@ -47,6 +47,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
   -DOAGIN_JK2MV_SOURCE_DIR="$JK2MV_SOURCE" \
   -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+  -DSystemProcessor=arm64 \
   -DANDROID_ABI=arm64-v8a \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release

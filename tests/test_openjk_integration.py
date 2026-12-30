@@ -100,6 +100,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_JK2MV_SOURCE_DIR=${jk2mvSource.absolutePath}', (ROOT / 'openjk-runtime/build.gradle').read_text())
         cmake_gate = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
         self.assertIn('-DCMAKE_SYSTEM_PROCESSOR=aarch64', cmake_gate)
+        self.assertIn('-DSystemProcessor=arm64', cmake_gate)
         self.assertIn('-DANDROID_ABI=arm64-v8a', cmake_gate)
         self.assertIn('cmake --build "$TMP/build" --target assetsmv', cmake_gate)
         self.assertIn('JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"', cmake_gate)
