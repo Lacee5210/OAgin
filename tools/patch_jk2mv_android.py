@@ -147,8 +147,8 @@ endif()
     # desktop; when Android compiles with SDL audio and no OpenAL, run the
     # software-mixer check unconditionally.
     once(snd_dma,
-        "\\tif (!s_UseOpenAL)\\n \\t{\\n",
-        "/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK */\\n#ifdef USE_OPENAL\\n\\tif (!s_UseOpenAL)\\n#endif\\n \\t{\\n",
+        "\tif (!s_UseOpenAL)\n \t{\n",
+        "/* OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK */\n#ifdef USE_OPENAL\n\tif (!s_UseOpenAL)\n#endif\n \t{\n",
         "OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK")
 
     # Android Java loads these modules by System.loadLibrary(), which requires
