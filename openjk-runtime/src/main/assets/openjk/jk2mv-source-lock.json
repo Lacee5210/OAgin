@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "jk2mv": {
+    "repository": "https://github.com/mvdevs/jk2mv.git",
+    "commit": "7d601454c3db68492289d4d4e3dc30bff39e4246",
+    "license": "GPL-2.0"
+  },
+  "mvsdk": {
+    "repository": "https://github.com/mvdevs/mvsdk.git",
+    "commit": "4c7c463638192aead1ff3de8a88cc5de266bf3a2",
+    "license": "GPL-2.0"
+  }
+}
