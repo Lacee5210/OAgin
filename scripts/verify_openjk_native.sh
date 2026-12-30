@@ -35,6 +35,37 @@ PYINVALIDATE
 }
 [[ -d "$LIBDIR" ]] || { echo "ERROR: ARM64 native library directory is missing: $LIBDIR" >&2; exit 3; }
 
+# The JK2MV Android loader uses System.loadLibrary() and dlsym(); verify the
+# required exports in the real dynamic symbol tables before attesting success.
+READELF="${OAGIN_OPENJK_READELF:-}"
+if [[ -z "$READELF" && -n "${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}" ]]; then
+  # shellcheck source=scripts/android_ndk_host.sh
+  source "$ROOT/scripts/android_ndk_host.sh"
+  oagin_ndk_init "${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT}}" || {
+    echo "ERROR: could not resolve the Android NDK llvm-readelf." >&2; exit 3;
+  }
+  READELF="$OAGIN_NDK_READELF"
+fi
+[[ -n "$READELF" && -x "$READELF" ]] || {
+  echo "ERROR: Android NDK llvm-readelf is required for JK2MV dynamic-export verification." >&2; exit 3;
+}
+for module in libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so libjk2mvmenu_arm64.so; do
+  table="$("$READELF" --dyn-syms --wide "$LIBDIR/$module")"
+  for symbol in vmMain dllEntry; do
+    if ! printf '%s\\n' "$table" | awk -v sym="$symbol" '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == sym { found = 1 } END { exit !found }'; then
+      echo "ERROR: $module does not export GLOBAL DEFAULT $symbol for JK2MV Sys_LoadModuleLibrary()." >&2
+      exit 3
+    fi
+  done
+  echo "PASS: $module exports GLOBAL DEFAULT vmMain and dllEntry."
+done
+CLIENT_SYMBOLS="$("$READELF" --dyn-syms --wide "$LIBDIR/libjk2mvmp.so")"
+if ! printf '%s\\n' "$CLIENT_SYMBOLS" | awk '$5 == "GLOBAL" && $6 == "DEFAULT" && $8 == "SDL_main" { found = 1 } END { exit !found }'; then
+  echo "ERROR: libjk2mvmp.so does not export GLOBAL DEFAULT SDL_main for the SDL Android host." >&2
+  exit 3
+fi
+echo "PASS: libjk2mvmp.so exports GLOBAL DEFAULT SDL_main."
+
 python3 - "$SOURCE" "$LIBDIR" "$MANIFEST" "$JK2MV_SOURCE" "$JK2MV_ASSET" <<'PYVERIFY'
 import hashlib, json, os, re, struct, sys, zipfile, subprocess
 from pathlib import Path
