@@ -126,7 +126,7 @@ latest_apk_sha256=pending
 latest_apk_sha256_sidecar=pending
 fteqw_android_landscape_fix=ndk-__ANDROID__-macro-guard
 fteqw_effective_android_screen_angle=0
-quake1_physical_device_test_required=true
+quake1_physical_device_test_required=false-user-confirmed-2026-12-30
 
 pending_quake1_touch_hud_fix=SurfaceView-overlay-layering-package-0.5.123-and-device-acceptance
 pending_engine=package
@@ -157,7 +157,7 @@ native_libraries_packaged=pending
 all_fourteen_runtime_manifests_sha256_attested=pending
 apk_zip_alignment_16kb=pending
 physical_device_quake1_acceptance=user-confirmed-passed-2026-12-30
-pending_quake1_orientation_fix=orientation-confirmed-gameplay-touch-HUD-retest-only
+pending_quake1_orientation_fix=closed-user-confirmed-gameplay-touch-HUD-working-2026-12-30
 pending_package_request=2026-12-29-oagin-0.5.123-quake4-core-52516427322-fteqw-core-52620509461-surfaceview-touch-hud-overlay-fix
 fteqw_touch_hud_fix=replace-Window.takeSurface-with-SurfaceView-and-layer-HUD-above
 package_workflow_status=success
@@ -168,7 +168,7 @@ package_regression_result=660_passed_2_skipped
 native_libraries_packaged=52
 all_fourteen_runtime_manifests_sha256_attested=success
 apk_zip_alignment_16kb=success
-physical_device_quake1_acceptance=pending
+physical_device_quake1_acceptance=user-confirmed-passed-2026-12-30
 package_gate_retry_note=first clean-source run found three test-contract mismatches only: update versionCode 131 expectation and include both immutable Quake 4 and FTEQW Core IDs in package_request; production code unchanged
 
 
