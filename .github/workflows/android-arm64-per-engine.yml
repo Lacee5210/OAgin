@@ -27,7 +27,7 @@ on:
           - nfsmw-xbox
           - nfsmw-pc
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/jedi-outcast-multiplayer-android]
     paths:
       - '.oagin-build-engine-matrix'
       - '.github/workflows/android-arm64-per-engine.yml'
@@ -42,6 +42,17 @@ on:
       - 'tests/test_rtcw_core_integration.py'
       - 'app/src/main/java/com/oagin/app/engine/rtcw/**'
       - 'app/src/main/java/com/oagin/app/MainActivity.java'
+      - 'openjk-runtime/**'
+      - 'tools/patch_openjk_android.py'
+      - 'tools/patch_jk2mv_android.py'
+      - 'scripts/bootstrap_openjk_android_dependencies.sh'
+      - 'scripts/bootstrap_jk2mv_android_dependencies.sh'
+      - 'scripts/build_openjk_android.sh'
+      - 'scripts/verify_openjk_cmake_configure.sh'
+      - 'scripts/verify_openjk_native.sh'
+      - 'scripts/verify_openjk_apk.sh'
+      - 'scripts/download_engine_release_artifact.py'
+      - 'tests/test_openjk_integration.py'
 
 permissions:
   contents: write
