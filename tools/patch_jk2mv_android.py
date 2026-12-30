@@ -66,8 +66,23 @@ if(ANDROID)
   set(BuildMVSDK ON CACHE BOOL "" FORCE)
 endif()
 """)
-        project_prefix = "if(ANDROID)\\n  set(ProjectName \\"JK2MV\\")\\nendif()\\n"
+        project_prefix = "if(ANDROID)\n  set(ProjectName \"JK2MV\")\nendif()\n"
         write(cm, s.replace(anchor, project_prefix + anchor + block, 1))
+
+    # Re-apply output directories after JK2MV's upstream out/<config> defaults.
+    cm_text = read(cm)
+    if "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" not in cm_text:
+        output_anchor = "# Compiler defines / settings\n"
+        if output_anchor not in cm_text:
+            raise RuntimeError("JK2MV output-directory anchor missing")
+        output_block = unmask("""if(ANDROID)
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-native-libs")
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-jk2mv-runtime")
+  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-jk2mv-archives")
+endif()
+# OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT
+""")
+        write(cm, cm_text.replace(output_anchor, output_block + output_anchor, 1))
 
     for p in (src, root / "assets/CMakeLists.txt"):
         s = read(p)
@@ -75,6 +90,21 @@ endif()
             s = s.replace(unmask("@{CMAKE_SOURCE_DIR}"), unmask("@{PROJECT_SOURCE_DIR}"))
             s = s.replace(unmask("@{CMAKE_BINARY_DIR}"), unmask("@{PROJECT_BINARY_DIR}"))
             write(p, "# OAGIN_ANDROID_NATIVE_PORT_PROJECT_ROOT\n" + s)
+
+    # MVSDK resets the library directory too; keep its ARM64 modules beside the clients.
+    sdk_text = read(sdk)
+    if "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" not in sdk_text:
+        output_anchor = "# Compiler defines / settings\n"
+        if output_anchor not in sdk_text:
+            raise RuntimeError("MVSDK output-directory anchor missing")
+        output_block = unmask("""if(ANDROID)
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-native-libs")
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-jk2mv-runtime")
+  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "@{CMAKE_BINARY_DIR}/oagin-jk2mv-archives")
+endif()
+# OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT
+""")
+        write(sdk, sdk_text.replace(output_anchor, output_block + output_anchor, 1))
 
     # InMV is ON for the upstream submodule build: disable its ARM64-hosted QVM
     # tools there, not in the standalone/not-InMV branch.
@@ -316,10 +346,12 @@ endif()
         write(cm, s)
 
     checks = [
-        (cm, ["OAGIN_ANDROID_NATIVE_PORT_ROOT", "OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS"]),
+        (cm, ["OAGIN_ANDROID_NATIVE_PORT_ROOT", "OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS",
+              "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
         (src, ["OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO", "OAGIN_ANDROID_NATIVE_PORT_LINK",
                "OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT", "OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX"]),
-        (sdk, ["OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM"]),
+        (sdk, ["OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM",
+               "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
         (sysmain, ["OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN"]),
         (sysunix, ["OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER",
                    "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME"]),
