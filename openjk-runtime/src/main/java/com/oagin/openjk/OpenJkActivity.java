@@ -103,6 +103,7 @@ public final class OpenJkActivity extends Activity {
     private String stageJk2MvAssets(Intent intent) {
         File temporary = null;
         final String assetName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
+        final String stagedName = "assetsmv.pk3";
         try {
             String expectedSha256 = expectedJk2MvAssetsSha256();
             String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
@@ -111,7 +112,7 @@ public final class OpenJkActivity extends Activity {
             if (!base.getParentFile().equals(root) || !base.isDirectory()) {
                 return "A JK2MV kiegészítőcsomag célkönyvtára nem a privát Jedi Outcast base/ könyvtár.";
             }
-            File destination = new File(base, assetName).getCanonicalFile();
+            File destination = new File(base, stagedName).getCanonicalFile();
             if (!destination.getParentFile().equals(base)) {
                 return "A JK2MV kiegészítőcsomag célútvonala érvénytelen.";
             }
@@ -124,7 +125,7 @@ public final class OpenJkActivity extends Activity {
                 return null;
             }
 
-            temporary = new File(base, "." + assetName + ".tmp").getCanonicalFile();
+            temporary = new File(base, "." + stagedName + ".tmp").getCanonicalFile();
             if (!temporary.getParentFile().equals(base)) return "Érvénytelen JK2MV ideiglenes fájlútvonal.";
             if (temporary.exists() && !temporary.delete()) return "A JK2MV ideiglenes fájl nem törölhető.";
 
@@ -154,7 +155,8 @@ public final class OpenJkActivity extends Activity {
             }
             temporary = null;
             OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
-                    "asset=" + assetName + " bytes=" + copied + " sha256=" + expectedSha256);
+                    "apkAsset=" + assetName + " stagedAs=" + stagedName
+                            + " bytes=" + copied + " sha256=" + expectedSha256);
             return null;
         } catch (java.io.IOException | java.security.NoSuchAlgorithmException | SecurityException e) {
             Log.e(TAG, "Could not stage pinned JK2MV menu assets.", e);
@@ -181,7 +183,8 @@ public final class OpenJkActivity extends Activity {
             if (!provenance.optBoolean("jk2mvAssetsBuilt", false)
                     || !hash.matches("(?i)[0-9a-f]{64}")
                     || !"oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3".equals(
-                            provenance.optString("jk2mvAssetsFileName", ""))) {
+                            provenance.optString("jk2mvAssetsFileName", ""))
+                    || !"assetsmv.pk3".equals(provenance.optString("jk2mvAssetsStagedFileName", ""))) {
                 throw new java.io.IOException("JK2MV menu asset has no valid provenance record.");
             }
             return hash.toLowerCase(java.util.Locale.ROOT);
