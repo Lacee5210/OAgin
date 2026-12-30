@@ -59,6 +59,15 @@ def api_request(token: str, url: str, method: str = "GET", payload: dict | None 
     raise RuntimeError(f"GitHub API request failed after {API_RETRY_ATTEMPTS} attempts: {url}")
 
 
+def asset_content_type(path: Path) -> str:
+    name = path.name.lower()
+    if name.endswith(".apk"):
+        return "application/vnd.android.package-archive"
+    if name.endswith((".tar.gz", ".tgz", ".gz")):
+        return "application/gzip"
+    return "text/plain"
+
+
 def validate_assets(apk: Path, checksum: Path) -> str:
     if not apk.is_file() or apk.stat().st_size <= 0:
         raise ValueError(f"APK is missing or empty: {apk}")
@@ -126,7 +135,7 @@ def _refresh_asset(token: str, release_base: str, release_id: int,
 def upload_asset(token: str, release_base: str, release_id: int,
                  upload_base: str, path: Path) -> dict:
     url = upload_base + "?name=" + urllib.parse.quote(path.name, safe="")
-    content_type = "application/vnd.android.package-archive" if path.suffix == ".apk" else "text/plain"
+    content_type = asset_content_type(path)
     for attempt in range(UPLOAD_RETRY_ATTEMPTS):
         if _refresh_asset(token, release_base, release_id, path):
             return {"name": path.name, "size": path.stat().st_size, "state": "uploaded"}
@@ -227,7 +236,8 @@ def publish(repo: str, token: str, tag: str, name: str, target: str,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apk", type=Path, required=True)
+    parser.add_argument("--apk", "--asset", dest="apk", type=Path, required=True,
+                        help="Path to the release asset (APK or standalone Core archive).")
     parser.add_argument("--checksum", type=Path, required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--name", required=True)
