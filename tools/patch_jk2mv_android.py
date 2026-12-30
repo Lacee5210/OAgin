@@ -156,12 +156,12 @@ endif()
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
     once(src,
-        """# OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY
-\tif(BuildMVSDK AND TARGET assetsmv2)
+        """\tif(BuildMVSDK)
 \t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 """,
-        """\tif(BuildMVSDK AND TARGET assetsmv2)
+        """# OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY
+\tif(BuildMVSDK AND TARGET assetsmv2)
 \t\tadd_dependencies(${MVMP} assetsmv2)
 \tendif()
 """,
