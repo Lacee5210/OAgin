@@ -203,6 +203,11 @@ def allowed_file(name: str, native_dir: str, manifest: str) -> bool:
     prefix = native_dir.rstrip("/") + "/"
     if name.startswith(prefix) and name.endswith(".so") and "/" not in name[len(prefix):]:
         return True
+    if native_dir.startswith("openjk-runtime/"):
+        if name == "openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3":
+            return True
+        if name == "openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json":
+            return True
     if native_dir.startswith("quake4-runtime/"):
         asset_root = "quake4-runtime/src/main/assets/"
         java_root = "quake4-runtime/src/main/java/com/oagin/quake4/sdl/"
@@ -476,6 +481,80 @@ def verify_restored(root: Path, native_dir: str, manifest: str, count: int) -> N
         fail(f"Native provenance manifest is invalid: {exc}")
     if not isinstance(metadata, dict):
         fail("Native provenance manifest must be a JSON object.")
+    if native_dir.startswith("openjk-runtime/"):
+        expected = {
+            "libOJK2.so", "libGL.so", "libjagame.so", "librdsp-vanilla.so", "libopenjk_sp.so",
+            "libjospgame.so", "librdjosp-vanilla.so", "libopenjo_sp.so",
+            "libjampgame.so", "libcgame.so", "libui.so", "librd-vanilla.so", "libopenjk_mp.so",
+            "libjk2mpgame_arm64.so", "libcgame_arm64.so", "libui_arm64.so",
+            "libjk2mvmenu_arm64.so", "libjk2mvmp.so", "libc++_shared.so",
+        }
+        actual = {item.name for item in libraries}
+        if actual != expected or count != len(expected):
+            fail(
+                "OpenJK/JK2MV native inventory mismatch: "
+                f"missing={sorted(expected - actual)}, extra={sorted(actual - expected)}"
+            )
+        if any(item.is_symlink() for item in libraries):
+            fail("OpenJK/JK2MV native payload must not contain symbolic links.")
+        for key, value in (
+            ("nativeBuildCompleted", True),
+            ("native16kAligned", True),
+            ("nativeBuildAbi", "arm64-v8a"),
+            ("commercialGameDataBundled", False),
+        ):
+            if metadata.get(key) != value:
+                fail(f"OpenJK/JK2MV Core manifest does not attest {key}={value!r}.")
+        expected_list = set(metadata.get("nativeLibrariesExpected", []))
+        packaged_list = set(metadata.get("nativeLibrariesPackaged", []))
+        if expected_list != expected or packaged_list != expected:
+            fail("OpenJK/JK2MV Core manifest native-library inventory is incomplete.")
+        hashes = metadata.get("nativeLibrarySha256")
+        if not isinstance(hashes, dict) or set(hashes) != expected:
+            fail("OpenJK/JK2MV Core native-library SHA-256 manifest is incomplete.")
+        for item in libraries:
+            digest = hashlib.sha256(item.read_bytes()).hexdigest()
+            if hashes.get(item.name) != digest:
+                fail(f"OpenJK/JK2MV native library SHA-256 mismatch: {item.name}")
+
+        lock_path = root / "openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json"
+        if not lock_path.is_file() or lock_path.is_symlink():
+            fail("OpenJK Core is missing the pinned JK2MV/MVSDK source lock.")
+        try:
+            lock = json.loads(lock_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            fail(f"OpenJK Core JK2MV/MVSDK source lock is invalid: {exc}")
+        for key, repository, commit_key in (
+            ("jk2mv", "https://github.com/mvdevs/jk2mv.git", "jk2mvSourceCommit"),
+            ("mvsdk", "https://github.com/mvdevs/mvsdk.git", "mvsdkSourceCommit"),
+        ):
+            source = lock.get(key, {})
+            if source.get("repository") != repository or source.get("commit") != metadata.get(commit_key):
+                fail(f"OpenJK Core {key} source lock does not match the native build manifest.")
+            if not re.fullmatch(r"[0-9a-f]{40}", str(source.get("commit", ""))):
+                fail(f"OpenJK Core {key} source commit is malformed.")
+
+        asset_name = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
+        asset_path = root / "openjk-runtime/src/main/assets/jk2mv/base" / asset_name
+        if (metadata.get("jk2mvAssetsBuilt") is not True
+                or metadata.get("jk2mvAssetsFileName") != asset_name
+                or not re.fullmatch(r"[0-9a-f]{64}", str(metadata.get("jk2mvAssetsSha256", "")))
+                or asset_path.is_symlink() or not asset_path.is_file()):
+            fail("OpenJK Core is missing its provenance-attested JK2MV menu/compatibility PK3.")
+        if asset_path.stat().st_size != metadata.get("jk2mvAssetsSize"):
+            fail("OpenJK Core JK2MV PK3 size does not match its provenance manifest.")
+        asset_hash = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+        if asset_hash != metadata.get("jk2mvAssetsSha256"):
+            fail("OpenJK Core JK2MV PK3 SHA-256 does not match its provenance manifest.")
+        try:
+            with zipfile.ZipFile(asset_path) as archive:
+                if archive.testzip() is not None or not archive.namelist():
+                    fail("OpenJK Core JK2MV menu/compatibility PK3 is corrupt or empty.")
+        except zipfile.BadZipFile as exc:
+            fail(f"OpenJK Core JK2MV menu/compatibility PK3 is not a valid ZIP: {exc}")
+        print("PASS: restored 19 OpenJK/JK2MV ARM64 libraries, pinned source lock and verified JK2MV menu PK3.")
+        return
+
     if native_dir.startswith("rtcw-runtime/"):
         expected = set(RTCW_LIBRARIES)
         actual = {item.name for item in libraries}
