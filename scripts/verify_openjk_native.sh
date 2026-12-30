@@ -77,6 +77,24 @@ source_markers = {
     jk2mv_source / 'src/client/snd_local.h': [
         'OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO',
     ],
+    jk2mv_source / 'src/mvsdk/code/game/g_main.c': [
+        'LIBEXPORT intptr_t vmMain',
+    ],
+    jk2mv_source / 'src/mvsdk/code/game/g_syscalls.c': [
+        'LIBEXPORT void dllEntry',
+    ],
+    jk2mv_source / 'src/mvsdk/code/cgame/cg_main.c': [
+        'LIBEXPORT intptr_t vmMain',
+    ],
+    jk2mv_source / 'src/mvsdk/code/cgame/cg_syscalls.c': [
+        'LIBEXPORT void dllEntry',
+    ],
+    jk2mv_source / 'src/mvsdk/code/ui/ui_main.c': [
+        'LIBEXPORT intptr_t vmMain',
+    ],
+    jk2mv_source / 'src/mvsdk/code/ui/ui_syscalls.c': [
+        'LIBEXPORT void dllEntry',
+    ],
     source / 'CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_OPTIONS',
         'OAGIN_ANDROID_NATIVE_PORT_DEPS', 'OAGIN_ANDROID_NATIVE_PORT_SDL_SONAME', 'openjk_sp', 'openjo_sp',
@@ -208,6 +226,41 @@ for owner, dependencies in needed.items():
     if unresolved:
         raise SystemExit(f'ERROR: unresolved DT_NEEDED for {owner}: {unresolved}')
 print('PASS: native DT_NEEDED closure is complete.')
+
+# Every dynamically loaded JK2MV VM module must export the ABI entry points
+# that Sys_LoadModuleLibrary resolves with dlsym().
+NDK_ROOT = os.environ.get('ANDROID_NDK_HOME') or os.environ.get('ANDROID_NDK_ROOT')
+readelf = os.environ.get('OAGIN_NDK_READELF', '')
+if not readelf and NDK_ROOT:
+    candidates = sorted((Path(NDK_ROOT) / 'toolchains/llvm/prebuilt').glob('*/bin/llvm-readelf'))
+    if candidates:
+        readelf = str(candidates[0])
+if not readelf:
+    import shutil
+    readelf = shutil.which('llvm-readelf') or ''
+if not readelf or not Path(readelf).is_file():
+    raise SystemExit('ERROR: llvm-readelf is required to verify JK2MV module ABI exports.')
+
+jk2mv_modules = (
+    'libjk2mpgame_arm64.so',
+    'libcgame_arm64.so',
+    'libui_arm64.so',
+    'libjk2mvmenu_arm64.so',
+)
+for module in jk2mv_modules:
+    output = subprocess.check_output([readelf, '--dyn-syms', '--wide', str(root / module)], text=True)
+    for symbol in ('vmMain', 'dllEntry'):
+        found = any(
+            len(fields := line.split()) >= 8
+            and fields[3] == 'FUNC'
+            and fields[4] == 'GLOBAL'
+            and fields[5] == 'DEFAULT'
+            and fields[7].split('@', 1)[0] == symbol
+            for line in output.splitlines()
+        )
+        if not found:
+            raise SystemExit(f'ERROR: {module} does not export GLOBAL DEFAULT {symbol}.')
+    print(f'PASS {module}: GLOBAL DEFAULT vmMain and dllEntry exports')
 
 if manifest.get('schemaVersion') != 1 or manifest.get('upstreamRepository') != 'https://github.com/JACoders/OpenJK':
     raise SystemExit('ERROR: provenance schema or upstream repository mismatch.')
