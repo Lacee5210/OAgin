@@ -247,6 +247,20 @@ jk2mv_modules = (
     'libui_arm64.so',
     'libjk2mvmenu_arm64.so',
 )
+main_client_symbols = subprocess.check_output(
+    [readelf, '--dyn-syms', '--wide', str(root / 'libjk2mvmp.so')], text=True
+)
+if not any(
+    len(fields := line.split()) >= 8
+    and fields[3] == 'FUNC'
+    and fields[4] == 'GLOBAL'
+    and fields[5] == 'DEFAULT'
+    and fields[7].split('@', 1)[0] == 'SDL_main'
+    for line in main_client_symbols.splitlines()
+):
+    raise SystemExit('ERROR: libjk2mvmp.so does not export GLOBAL DEFAULT SDL_main for the SDL Android host.')
+print('PASS libjk2mvmp.so: GLOBAL DEFAULT SDL_main entry point')
+
 for module in jk2mv_modules:
     output = subprocess.check_output([readelf, '--dyn-syms', '--wide', str(root / module)], text=True)
     for symbol in ('vmMain', 'dllEntry'):
