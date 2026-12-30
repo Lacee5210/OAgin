@@ -19,7 +19,7 @@
 
 | Engine | Runtime | Device result | Verified scope |
 |---|---|---|---|
-| Quake II Enhanced / KEX rerelease | Q2REPRO (`q2repro`) | **Rendering accepted; crouch and weapon-wheel touch update awaiting device retest** | User-supplied 2026-12-30 gameplay capture confirms the world renders correctly. OAgin 0.5.125 disables automatic Shift injection on full-forward stick. OAgin 0.5.126 adds C → `+movedown` plus a press-and-hold WHEEL button (F8 → `+wheel`); device acceptance is pending. |
+| Quake II Enhanced / KEX rerelease | Q2REPRO (`q2repro`) | **OAgin 0.5.126 + Core #78 published; device retest pending** | The renderer was user-confirmed working before the missing-art fallback. Core #78 restores a procedural circular wheel background/pointer when KEX art is absent; APK 0.5.126 adds C → `+movedown` and press-and-hold WHEEL (F8 → `+wheel`). Verify both controls and the wheel on-device. |
 | Quake 4 / openQ4 | openQ4 0.15.0, Quake 4 Core #399 | **Fully working — user-confirmed** | OAgin 0.5.119 / versionCode 127 on the target Android device. The centered 16:9 viewport is accepted; the previously reported zoom-like gameplay presentation and texture distortion during camera turns are resolved. |
 
 Quake 4's full device acceptance on 2026-12-29 supersedes the previous pending 0.5.119 visual retest note. The successful launch supersedes earlier notes that Q2REPRO had not yet been tested on a device. Detailed evidence scope and remaining test cases are recorded in [`docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`](docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md).
