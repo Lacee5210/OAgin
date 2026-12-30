@@ -19,7 +19,7 @@
 
 | Engine | Runtime | Device result | Verified scope |
 |---|---|---|---|
-| Quake II Enhanced / KEX rerelease | Q2REPRO (`q2repro`) | **Launch passed — user-confirmed** | Successfully starts on the target Android device through OAgin. Full campaign, graphics/audio, touch/gamepad, lifecycle and save/load tests are not claimed. |
+| Quake II Enhanced / KEX rerelease | Q2REPRO (`q2repro`) | **Launch passed; renderer compatibility update awaiting device retest** | Successful launch was user-confirmed on 2026-12-19. OAgin 0.5.124 disables the WIP per-pixel-lighting effect on Android while retaining GLES3 shaders; visual acceptance is pending. |
 | Quake 4 / openQ4 | openQ4 0.15.0, Quake 4 Core #399 | **Fully working — user-confirmed** | OAgin 0.5.119 / versionCode 127 on the target Android device. The centered 16:9 viewport is accepted; the previously reported zoom-like gameplay presentation and texture distortion during camera turns are resolved. |
 
 Quake 4's full device acceptance on 2026-12-29 supersedes the previous pending 0.5.119 visual retest note. The successful launch supersedes earlier notes that Q2REPRO had not yet been tested on a device. Detailed evidence scope and remaining test cases are recorded in [`docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md`](docs/QUAKE2_ENHANCED_ANDROID_RUNTIME.md).
