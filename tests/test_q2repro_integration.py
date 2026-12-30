@@ -37,6 +37,7 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertIn("DEFGLPROFILE', 'es3.0'", prepare)
         self.assertIn("com_oagin_q2repro_sdl", prepare)
         self.assertIn("patch_android_sdl_touch_hud", prepare)
+        self.assertIn("patch_wheel_missing_assets(source)", prepare)
         self.assertIn("relocate_sdl_jni_namespace(sdl_source)", prepare)
         self.assertNotIn("relocate_sdl_jni_namespace(sdl_source, args.java_destination)", prepare)
         self.assertIn("build_q2repro_targets.py", build)
@@ -59,6 +60,74 @@ class Q2ReproIntegrationTests(unittest.TestCase):
         self.assertNotIn("--wrap-mode=forcefallback", build)
         self.assertNotIn("build_yamagi_android_arm64.sh", build)
         self.assertNotIn("build_quake4_android_arm64.sh", build)
+
+    def test_missing_weapon_wheel_assets_never_expand_r_notexture_to_screen_size(self):
+        prepare_path = ROOT / "tools/prepare_q2repro_android.py"
+        spec = importlib.util.spec_from_file_location("q2repro_wheel_asset_fixture", prepare_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load Q2REPRO Android preparer.")
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+
+        original = """static int get_wheel_draw_size(void)
+{
+    const int wheel_padding = 74;
+    const int wheel_content_size = scr.wheel_size - wheel_padding;
+    int real_hud_height = scr.hud_height / scr.hud_scale;
+    int wheel_draw_size;
+    if (wheel_content_size >= real_hud_height) {
+        int wheel_size_div = (2 * wheel_content_size - 1) / real_hud_height;
+        wheel_draw_size = scr.wheel_size / wheel_size_div;
+    } else {
+        int wheel_size_mul = real_hud_height / wheel_content_size;
+        wheel_draw_size = scr.wheel_size * wheel_size_mul;
+    }
+    return wheel_draw_size * scr.hud_scale;
+}
+
+void CL_Wheel_Draw(void)
+{
+    R_DrawStretchPic(center_x - (wheel_draw_size / 2), center_y - (wheel_draw_size / 2), wheel_draw_size, wheel_draw_size, base_color, scr.wheel_circle);
+    R_SetScale(1);
+    int wheel_button_draw_size = (int)(scr.wheel_button_size / scr.hud_scale);
+    R_DrawStretchPic((int)((center_x / scr.hud_scale) + cl.wheel.position[0] - (wheel_button_draw_size / 2)),
+                     (int)((center_y / scr.hud_scale) + cl.wheel.position[1] - (wheel_button_draw_size / 2)),
+                     wheel_button_draw_size,
+                     wheel_button_draw_size,
+                     COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.5f), scr.wheel_button);
+}
+
+void CL_Wheel_Precache(void)
+{
+    scr.carousel_selected = R_RegisterPic("carousel/selected");
+    scr.wheel_circle = R_RegisterPic("/gfx/weaponwheel.png");
+    R_GetPicSize(&scr.wheel_size, &scr.wheel_size, scr.wheel_circle);
+    scr.wheel_button = R_RegisterPic("/gfx/wheelbutton.png");
+    R_GetPicSize(&scr.wheel_button_size, &scr.wheel_button_size, scr.wheel_button);
+}
+"""
+        with tempfile.TemporaryDirectory(prefix="oagin-q2repro-wheel-assets-") as temporary:
+            source = pathlib.Path(temporary)
+            client = source / "src/client"
+            client.mkdir(parents=True)
+            wheel = client / "wheel.c"
+            wheel.write_text(original, encoding="utf-8")
+
+            prepare.patch_wheel_missing_assets(source)
+            first = wheel.read_text(encoding="utf-8")
+            self.assertIn("if (scr.wheel_circle)", first)
+            self.assertIn("if (scr.wheel_button)", first)
+            self.assertIn("scr.wheel_size = 512;", first)
+            self.assertIn("scr.wheel_button_size = 24;", first)
+            self.assertIn("scr.wheel_size > wheel_padding ? scr.wheel_size : 512", first)
+            self.assertIn("if (scr.wheel_circle) {", first)
+            self.assertIn("if (scr.wheel_button) {", first)
+            self.assertIn("wheel_draw_size = safe_wheel_size / wheel_size_div;", first)
+            self.assertIn("wheel_draw_size = safe_wheel_size * wheel_size_mul;", first)
+
+            prepare.patch_wheel_missing_assets(source)
+            self.assertEqual(first, wheel.read_text(encoding="utf-8"))
+
 
     def test_android_bionic_dirent_type_mapping_is_patched_idempotently(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
