@@ -444,14 +444,18 @@ def patch_wheel_missing_assets(source: pathlib.Path) -> None:
     )
     replace_once(
         path,
-        "        wheel_draw_size = scr.wheel_size / wheel_size_div;\\n",
-        "        wheel_draw_size = safe_wheel_size / wheel_size_div;\\n",
+        """        wheel_draw_size = scr.wheel_size / wheel_size_div;
+""",
+        """        wheel_draw_size = safe_wheel_size / wheel_size_div;
+""",
         "safe wheel-size division",
     )
     replace_once(
         path,
-        "        wheel_draw_size = scr.wheel_size * wheel_size_mul;\\n",
-        "        wheel_draw_size = safe_wheel_size * wheel_size_mul;\\n",
+        """        wheel_draw_size = scr.wheel_size * wheel_size_mul;
+""",
+        """        wheel_draw_size = safe_wheel_size * wheel_size_mul;
+""",
         "safe wheel-size multiplication",
     )
     replace_once(
