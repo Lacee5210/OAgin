@@ -1,0 +1,71 @@
+# Quake II Enhanced weapon-wheel placeholder rendering — validation record
+
+Date: 2026-12-30
+Engine: Q2REPRO / Quake II Enhanced
+Source branch: integrate/quake2-enhanced-q2repro
+Pinned Q2REPRO source: d9b759715e798cdba37200998607152480231850
+Target: standalone Android ARM64 Q2REPRO Engine Core only
+
+## User-visible symptom
+
+The user supplied a screenshot showing normal level geometry, weapon model and touch controls, but a large 2×2 magenta/black square at the right side while the weapon inventory/selection UI is active.
+
+The square is approximately 512×512 and centered around three-quarters of the viewport width. That position and size match the Q2REPRO weapon-wheel background draw.
+
+## Source diagnosis
+
+Pinned upstream src/client/wheel.c registers:
+- /gfx/weaponwheel.png — weapon-wheel background.
+- /gfx/wheelbutton.png — wheel's pointer/button image.
+
+At precache, the original code registered both images and immediately queried their dimensions without checking whether registration succeeded.
+
+Pinned upstream src/refresh/images.c returns R_NOTEXTURE when an image cannot be found or loaded. The renderer's R_NOTEXTURE is a 32×32 magenta/black checkerboard (see src/refresh/texture.c).
+
+The original get_wheel_draw_size() subtracts 74 pixels of transparent padding from the source image size. With the 32-pixel missing-texture placeholder:
+- wheel_content_size = 32 - 74 = -42;
+- for a 695px HUD height, integer division gives wheel_size_mul = 695 / -42 = -16;
+- wheel_draw_size = 32 * -16 = -512.
+
+The draw command then submits negative width and height, which flips the 32×32 placeholder into a roughly 512×512 screen-space checker. Its computed center is hud_width / 2 + hud_width / 4, matching the screenshot's right-side position. This is a direct source-level explanation for the visible artifact.
+
+This establishes that the wheel artwork is unavailable or invalid to the engine at registration time. It does not yet distinguish whether the two source assets are absent from the user's Enhanced PAK, fail to load for another filesystem reason, or contain invalid image data. The new startup warnings will identify the resource on the next device log.
+
+## Implemented correction
+
+The deterministic Android source-preparation script patches the pinned upstream src/client/wheel.c:
+1. Check the weapon-wheel image handle before querying dimensions.
+2. If the image is missing or its dimensions are 74px or smaller, suppress its background draw, log the exact issue and set a safe 512px logical wheel size.
+3. Check the wheel-button image handle and suppress its draw if unavailable or invalid.
+4. Calculate wheel geometry from a positive safe size so a missing 32×32 placeholder can never produce a negative scale or oversized screen-space rectangle.
+5. Keep weapon icons, selected weapon name, ammo count, wheel input and selection logic intact.
+
+No proprietary artwork is bundled, unpacked or redistributed. The fix is resilient when the game data does not expose the optional wheel artwork. If the device log confirms the rerelease files are missing from the data search path, that separate data-discovery issue can be fixed later using the user's own game files.
+
+## Regression coverage
+
+tests/test_q2repro_integration.py adds a fixture that applies the patch to an upstream-shaped wheel.c and verifies:
+- background and button handle guards;
+- fallback dimensions;
+- positive-size calculation;
+- guarded draw calls;
+- safe division/multiplication inputs;
+- idempotent application on a cached source tree.
+
+## Build isolation
+
+- Build only the Q2REPRO ARM64 Core with the dedicated build-q2repro-core.yml workflow.
+- Existing Q2REPRO source/submodule pins remain unchanged.
+- OAgin 0.5.125 and its corrected touch-control profile are reused unchanged.
+- All other Engine Cores are reused unchanged and are not rebuilt.
+- Native device acceptance is pending until the new Core is installed and the weapon wheel is opened on the target device.
+
+## Device acceptance checklist
+
+- [ ] Opening weapon inventory/wheel no longer shows a magenta/black checkerboard.
+- [ ] The circular wheel background is shown when its texture is available; if unavailable, the background is omitted cleanly.
+- [ ] Weapon icons, names, ammo counts and selection continue to work.
+- [ ] The centre wheel-button indicator appears when its texture is available and is omitted cleanly otherwise.
+- [ ] Closing the wheel restores the normal gameplay scene.
+- [ ] Fresh oagin.log includes no full-screen R_NOTEXTURE wheel draw; if an artwork file is missing, the log reports its exact name.
+
