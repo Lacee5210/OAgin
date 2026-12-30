@@ -405,7 +405,7 @@ def patch_wheel_missing_assets(source: pathlib.Path) -> None:
     if (scr.wheel_circle) {
         R_GetPicSize(&scr.wheel_size, &scr.wheel_size, scr.wheel_circle);
         if (scr.wheel_size <= 74) {
-            Com_WPrintf("Q2REPRO: invalid gfx/weaponwheel.png dimensions; hiding wheel background\\n");
+            Com_WPrintf("Q2REPRO: missing or invalid gfx/weaponwheel.png (R_NOTEXTURE); using procedural circle\\n");
             scr.wheel_circle = 0;
             scr.wheel_size = 512;
         }
@@ -417,13 +417,13 @@ def patch_wheel_missing_assets(source: pathlib.Path) -> None:
     scr.wheel_button = R_RegisterPic("/gfx/wheelbutton.png");
     if (scr.wheel_button) {
         R_GetPicSize(&scr.wheel_button_size, &scr.wheel_button_size, scr.wheel_button);
-        if (scr.wheel_button_size <= 0) {
-            Com_WPrintf("Q2REPRO: invalid gfx/wheelbutton.png dimensions; hiding wheel button\\n");
+        if (scr.wheel_button_size <= 32) {
+            Com_WPrintf("Q2REPRO: missing or invalid gfx/wheelbutton.png (R_NOTEXTURE); using procedural pointer\\n");
             scr.wheel_button = 0;
             scr.wheel_button_size = 24;
         }
     } else {
-        Com_WPrintf("Q2REPRO: missing gfx/wheelbutton.png; hiding wheel button\\n");
+        Com_WPrintf("Q2REPRO: missing gfx/wheelbutton.png; using procedural pointer\\n");
         scr.wheel_button_size = 24;
     }
 """,
