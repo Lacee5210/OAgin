@@ -159,6 +159,19 @@ endif()
     for path, old, new, marker in prefix_patches:
         once(path, old + "\n", new + "\n", marker)
 
+    # The MVSDK template generates mvsdk_setup.h in the top-level CMake
+    # binary directory. JK2MV compiles the menu in a separate target, so add
+    # that generated-header directory to the menu target explicitly.
+    once(src,
+        "set(MVMENUIncludeDirs ${MVGLOBALIncludeDirs})\n",
+        """set(MVMENUIncludeDirs ${MVGLOBALIncludeDirs})
+# OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE
+if(ANDROID)
+    list(APPEND MVMENUIncludeDirs "${CMAKE_BINARY_DIR}")
+endif()
+""",
+        "OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE")
+
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
     once(src,

@@ -12,6 +12,7 @@ command -v cmake >/dev/null || { echo "ERROR: cmake is required for the OpenJK C
 python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
 bash "$ROOT/scripts/bootstrap_jk2mv_android_dependencies.sh"
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/CMakeLists.txt" || { echo "ERROR: JK2MV shared output path patch is missing." >&2; exit 2; }
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE" "$JK2MV_SOURCE/src/CMakeLists.txt" || { echo "ERROR: JK2MV menu target is missing the generated MVSDK setup-header include path." >&2; exit 2; }
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/src/mvsdk/CMakeLists.txt" || { echo "ERROR: MVSDK shared output path patch is missing." >&2; exit 2; }
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
@@ -51,6 +52,8 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DANDROID_ABI=arm64-v8a \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
+
+[[ -s "$TMP/build/mvsdk_setup.h" ]] || { echo "ERROR: pinned MVSDK did not generate mvsdk_setup.h in the CMake binary root." >&2; exit 5; }
 
 TARGETS="$(cmake --build "$TMP/build" --target help)"
 for target in openjk_mp jampgame cgame ui rd-vanilla openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla jk2mvmp; do

@@ -77,6 +77,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('injected block missing idempotency marker', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE', patcher)
+        self.assertIn('list(APPEND MVMENUIncludeDirs "${CMAKE_BINARY_DIR}")', patcher)
         self.assertIn('# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\\nif(ANDROID)', patcher)
         self.assertNotIn('OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX', patcher)
@@ -105,6 +107,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('cmake --build "$TMP/build" --target assetsmv', cmake_gate)
         self.assertIn('JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"', cmake_gate)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', cmake_gate)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE', cmake_gate)
+        self.assertIn('mvsdk_setup.h', cmake_gate)
         for soname in ('libjk2mvmp.so', 'libjk2mvmenu_arm64.so',
                        'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so'):
             self.assertIn(soname, cmake_gate)
