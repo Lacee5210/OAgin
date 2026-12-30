@@ -37,6 +37,9 @@ fi
 git -C "$JK2MV_DIR" fetch --depth=1 origin "$JK2MV_COMMIT"
 git -C "$JK2MV_DIR" checkout --detach "$JK2MV_COMMIT"
 [[ "$(git -C "$JK2MV_DIR" rev-parse HEAD)" == "$JK2MV_COMMIT" ]] || fail "JK2MV checkout does not match the pinned commit."
+# Failed earlier patcher attempts can leave tracked source edits on the persistent runner.
+git -C "$JK2MV_DIR" reset --hard "$JK2MV_COMMIT"
+[[ -z "$(git -C "$JK2MV_DIR" status --porcelain --untracked-files=no)" ]] || fail "JK2MV tracked source tree is not clean after reset."
 
 # Fetch the MVSDK independently at the exact submodule revision.
 if [[ ! -d "$MVSDK_DIR/.git" ]]; then
@@ -46,6 +49,8 @@ fi
 git -C "$MVSDK_DIR" fetch --depth=1 origin "$MVSDK_COMMIT"
 git -C "$MVSDK_DIR" checkout --detach "$MVSDK_COMMIT"
 [[ "$(git -C "$MVSDK_DIR" rev-parse HEAD)" == "$MVSDK_COMMIT" ]] || fail "MVSDK checkout does not match the pinned commit."
+git -C "$MVSDK_DIR" reset --hard "$MVSDK_COMMIT"
+[[ -z "$(git -C "$MVSDK_DIR" status --porcelain --untracked-files=no)" ]] || fail "MVSDK tracked source tree is not clean after reset."
 
 python3 "$ROOT/tools/patch_jk2mv_android.py" --source "$JK2MV_DIR"
 # Run the patcher a second time without resetting the checkout to prove idempotency.
