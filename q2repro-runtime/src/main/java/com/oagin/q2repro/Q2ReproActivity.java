@@ -76,13 +76,15 @@ public final class Q2ReproActivity extends SDLActivity {
 
             Log.i(TAG, "Q2REPRO launch args ready; basedir=" + data.getAbsolutePath()
                     + " homedir=" + user.getAbsolutePath() + " gameLibrary="
-                    + engineCore.gameLibrary.getAbsolutePath() + " startupMenu=main");
+                    + engineCore.gameLibrary.getAbsolutePath() + " startupMenu=main"
+                    + " rendererProfile=gles3-compatible gl_per_pixel_lighting=0");
             return new String[]{
                     "+set", "basedir", data.getAbsolutePath(),
                     "+set", "homedir", user.getAbsolutePath(),
                     "+set", "com_rerelease", "1",
                     "+set", "vid_fullscreen", "1",
                     "+set", "vid_hwgamma", "0",
+                    "+set", "gl_per_pixel_lighting", "0",
                     "+pushmenu", "main"
             };
         } catch (IOException failure) {
