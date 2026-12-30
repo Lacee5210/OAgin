@@ -13,7 +13,7 @@ python3 "$ROOT/tools/patch_openjk_android.py" --source "$SOURCE"
 bash "$ROOT/scripts/bootstrap_jk2mv_android_dependencies.sh"
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
-printf 'void oagin_stub_sdl(void) {}\\n' > "$TMP/stub.c"
+printf '%s\n' 'void oagin_stub_sdl(void) {}' > "$TMP/stub.c"
 cat > "$TMP/sdl2/CMakeLists.txt" <<'CMAKE'
 cmake_minimum_required(VERSION 3.12)
 project(SDL2SourceGate C)
@@ -44,6 +44,8 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DOAGIN_GL4ES_SOURCE_DIR="$TMP/gl4es" \
   -DOAGIN_OPENJK_SOURCE_REVISION=archive-f68fcd6815f4 \
   -DOAGIN_JK2MV_SOURCE_DIR="$JK2MV_SOURCE" \
+  -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
+  -DANDROID_ABI=arm64-v8a \
   -DGBM=OFF \
   -DCMAKE_BUILD_TYPE=Release
 
