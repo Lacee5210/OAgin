@@ -1,3 +1,46 @@
+## 2026-12-30 — self-hosted runner idle, package job remains unassigned
+
+### Observed GitHub job state
+
+Package workflow [#1397 / run 52701750313](https://github.com/Lacee5210/OAgin/actions/runs/52701750313), attempt 2, has a concrete `Assemble and verify combined ARM64 APK` job that has remained queued since 2026-12-30 07:35:11 UTC. Its Actions Jobs API record reports:
+- requested labels: `self-hosted`, `Linux`, `X64`;
+- `runner_id=0`, empty `runner_name`, `runner_group_id=0`, empty `runner_group_name`;
+- therefore GitHub has not assigned this job to a runner; the APK job has not started.
+
+This is not a missing-job/run record: the job exists, but it has no runner assignment.
+
+### Previous known-good runner routing
+
+Package workflow [#1389 / run 52696452237](https://github.com/Lacee5210/OAgin/actions/runs/52696452237) completed successfully using runner ID 22, `Ghostware-laptop`, group ID 1 (`Default`), with the exact same requested labels: `self-hosted`, `Linux`, `X64`.
+
+Isolated workflow #433 also assigned a job to runner ID 22 successfully. Isolated workflow #434 assigned its `select-engines` job to the same runner ID 22, but its setup failed while downloading `actions/checkout@v4`: `No route to host (codeload.github.com:443)`. Package workflow #1397 attempt 1 separately failed at direct Git checkout with `Failed to connect to github.com:443`. These are confirmed outbound connectivity failures on the runner host, distinct from the current no-assignment queue state.
+
+### Diagnosis
+
+The package workflow's `runs-on: [self-hosted, Linux, X64]` selector matches the labels used successfully by runner ID 22 in #1389. There is no evidence for changing the workflow labels or rebuilding any Engine Core.
+
+The current queued job has no runner assignment despite the user reporting the runner as Idle. GitHub's runner documentation defines Idle as connected and ready; it also states that routing considers both labels and runner groups. The present evidence is consistent with either:
+1. the UI's Idle runner is not the same currently eligible runner registration (verify that it is `Ghostware-laptop`, runner ID 22, in `Default`, with all three required labels); or
+2. the runner listener / GitHub job-assignment state is stale or out of sync.
+
+The repository integration can inspect job records and logs but does not expose the privileged repository runner-inventory endpoint, so it cannot independently verify the live runner registration's current labels/status. GitHub Status reported no public incident for 2026-12-30 at the time checked; this does not rule out a repository/runner-specific scheduling issue. A similar unanswered GitHub Community report describes runner 2.338.2 showing online/idle while a queued job remains unassigned, but it is corroborating anecdotal evidence, not proof of the cause here.
+
+### Required checks before another package retry
+
+On the runner host, collect the `_diag/Runner_*.log` entries around 07:35 UTC (08:35 Budapest) and confirm whether the listener is still polling for jobs. Also inspect the corresponding `Worker_*.log` for the failed #1397/#434 attempts. Do this before restarting the service so the listener state is not lost.
+
+Run the official connectivity diagnostic from the runner root:
+```bash
+./config.sh --check --url https://github.com/Lacee5210/OAgin --pat "$OAGIN_RUNNER_CHECK_PAT"
+```
+The token must have the GitHub-documented workflow permissions; do not paste it into chat or logs. Check outbound access to `github.com:443`, `api.github.com:443`, and `codeload.github.com:443` as the earlier jobs failed on the first and third hosts.
+
+If the logs show a stale/non-polling listener and the connectivity checks pass, restart only the Actions runner service (not the machine) and confirm that GitHub shows the same runner ID 22 as Idle/eligible. Then retry only the failed APK packaging job.
+
+### Engine/build isolation
+
+The current package selector remains `engine=package`. No native Engine Core rebuild is selected or required. Do not retry native engine builds to solve a runner dispatch/network issue.
+
 # Self-hosted Android APK packaging without downloaded Actions
 
 ## Why this path exists
