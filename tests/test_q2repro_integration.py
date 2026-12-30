@@ -129,6 +129,33 @@ void CL_Wheel_Precache(void)
             self.assertEqual(first, wheel.read_text(encoding="utf-8"))
 
 
+    def test_q2repro_core_publish_path_avoids_codeload_actions_and_uses_gzip_asset_type(self):
+        workflow = self.read(".github/workflows/build-q2repro-core.yml")
+        self.assertNotIn("uses: actions/checkout@", workflow)
+        self.assertNotIn("uses: actions/upload-artifact@", workflow)
+        self.assertIn("scripts/publish_github_release.py", workflow)
+        self.assertIn("--asset", workflow)
+        self.assertIn("contents: write", workflow)
+
+        publisher_path = ROOT / "scripts/publish_github_release.py"
+        spec = importlib.util.spec_from_file_location("oagin_release_publisher_fixture", publisher_path)
+        if spec is None or spec.loader is None:
+            self.fail("Could not load the GitHub release publisher.")
+        publisher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(publisher)
+        self.assertEqual(
+            "application/gzip",
+            publisher.asset_content_type(pathlib.Path("OAgin-ARM64-q2repro-12345.tar.gz")),
+        )
+        self.assertEqual(
+            "application/vnd.android.package-archive",
+            publisher.asset_content_type(pathlib.Path("OAgin-v0.5.125-Android-ARM64-debug.apk")),
+        )
+        self.assertEqual(
+            "text/plain",
+            publisher.asset_content_type(pathlib.Path("core.tar.gz.sha256")),
+        )
+
     def test_android_bionic_dirent_type_mapping_is_patched_idempotently(self):
         prepare_path = ROOT / "tools/prepare_q2repro_android.py"
         spec = importlib.util.spec_from_file_location("q2repro_bionic_compat_fixture", prepare_path)
