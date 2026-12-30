@@ -388,6 +388,18 @@ class Q2ReproIntegrationTests(unittest.TestCase):
             activity.index('"+pushmenu", "main"'),
         )
 
+    def test_android_disables_wip_per_pixel_lighting_but_keeps_gles_shader_path(self):
+        activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
+        arguments = activity.split("@Override protected String[] getArguments()", 1)[1]
+        arguments = arguments.split("@Override protected void onCreate", 1)[0]
+        self.assertIn('"+set", "gl_per_pixel_lighting", "0"', arguments)
+        self.assertLess(
+            arguments.index('"gl_per_pixel_lighting"'),
+            arguments.index('"+pushmenu", "main"'),
+        )
+        self.assertNotIn('"gl_shaders", "0"', arguments)
+        self.assertIn("rendererProfile=gles3-compatible gl_per_pixel_lighting=0", activity)
+
     def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
         verifier = self.read("tools/verify_q2repro_native.py")
         self.assertIn("ELF64", verifier)
