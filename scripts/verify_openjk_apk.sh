@@ -61,8 +61,21 @@ with zipfile.ZipFile(apk) as zf:
         if not re.fullmatch(r'[0-9a-f]{64}', hashes.get(library, '')) or hashes[library] != digest:
             raise SystemExit('ERROR: native library SHA-256 mismatch: ' + library)
 
-    if any(re.search(r'(^|/)base/assets[0-9]+\\.pk3$', n, re.IGNORECASE) for n in names):
+    if any(re.search(r'(^|/)base/assets[0-9]+\.pk3$', n, re.IGNORECASE) for n in names):
         raise SystemExit('ERROR: commercial Jedi game data appears to be bundled in the APK.')
+    lock_entry = 'assets/openjk/jk2mv-source-lock.json'
+    if lock_entry not in names:
+        raise SystemExit('ERROR: APK is missing the pinned JK2MV/MVSDK source lock.')
+    lock = json.loads(zf.read(lock_entry))
+    jk2mv_lock = lock.get('jk2mv', {})
+    mvsdk_lock = lock.get('mvsdk', {})
+    if (jk2mv_lock.get('commit') != data.get('jk2mvSourceCommit')
+            or mvsdk_lock.get('commit') != data.get('mvsdkSourceCommit')):
+        raise SystemExit('ERROR: JK2MV/MVSDK source commits do not match the packaged lock file.')
+    if jk2mv_lock.get('repository') != 'https://github.com/mvdevs/jk2mv.git':
+        raise SystemExit('ERROR: unexpected JK2MV upstream repository in the source lock.')
+    if mvsdk_lock.get('repository') != 'https://github.com/mvdevs/mvsdk.git':
+        raise SystemExit('ERROR: unexpected MVSDK upstream repository in the source lock.')
     if data.get('jk2mvAssetsBuilt') is not True:
         raise SystemExit('ERROR: APK provenance does not attest the generated JK2MV menu PK3.')
     asset_name = data.get('jk2mvAssetsFileName', '')
@@ -96,7 +109,7 @@ with zipfile.ZipFile(apk) as zf:
         if classname not in dex:
             raise SystemExit('ERROR: required SDL/OpenJK Android DEX class is missing: ' + classname.decode())
 print('PASS: APK contains Jedi Outcast SP/MP, Jedi Academy SP/MP, SDL2 host and touchscreen class.')
-print('PASS: pinned JK2MV menu/compatibility PK3 matches its provenance digest.')
+print('PASS: pinned JK2MV/MVSDK commits and menu/compatibility PK3 match APK provenance.')
 print('PASS: every packaged native library matches its provenance SHA-256.')
 print('PASS: no commercial Jedi PK3 game data is bundled.')
 if not data.get('androidSdlHostVerified', False):
