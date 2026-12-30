@@ -468,6 +468,18 @@ void CL_Wheel_Precache(void)
         self.assertIn('"pak1.pak"', yamagi_spec)
         self.assertIn('"pak2.pak"', yamagi_spec)
 
+    def test_q2repro_touch_crouch_and_weapon_wheel_bindings_are_reasserted(self):
+        activity = self.read("q2repro-runtime/src/main/java/com/oagin/q2repro/Q2ReproActivity.java")
+        controls = self.read("oagin-touchcontrols/src/main/java/com/oagin/touchcontrols/OaginTouchControlsView.java")
+        self.assertIn("writeMobileControlsConfig(user);", activity)
+        self.assertIn('"+exec", "oagin-mobile-controls.cfg"', activity)
+        self.assertIn('bind c +movedown\\n', activity)
+        self.assertIn('bind F8 +wheel\\n', activity)
+        self.assertIn("config.crouchKey = KeyEvent.KEYCODE_C;", activity)
+        self.assertIn("config.weaponWheelKey = KeyEvent.KEYCODE_F8;", activity)
+        self.assertIn("config.sprintOnFullForward = false;", activity)
+        self.assertIn('addButton("WEAPON_WHEEL", "WHEEL", config.weaponWheelKey, 0,', controls)
+
     def test_q2repro_native_verifier_checks_arm64_16k_and_entrypoint(self):
         verifier = self.read("tools/verify_q2repro_native.py")
         self.assertIn("ELF64", verifier)
