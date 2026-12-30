@@ -28,6 +28,9 @@ public final class OpenJkActivity extends Activity {
         Log.i(TAG, "Launch gate received gameId=" + gameId + ", pid=" + android.os.Process.myPid());
         OpenJkDiagnostics.info(this, "OPENJK_GATE_ENTER", identity);
         String error = validate(getIntent());
+        if (error == null && "jko-mp".equals(gameId)) {
+            error = stageJk2MvAssets(getIntent());
+        }
         if (error != null) {
             Log.e(TAG, "Launch gate rejected request: " + error);
             OpenJkDiagnostics.error(this, "OPENJK_GATE_REJECTED", "gameId=" + gameId + " reason=" + error, null);
@@ -55,8 +58,9 @@ public final class OpenJkActivity extends Activity {
     private static String validate(Intent intent) {
         if (intent == null) return "Hiányzó indítási kérés.";
         String gameId = intent.getStringExtra(EXTRA_GAME_ID);
-        if (!"jko".equals(gameId) && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
-            return "Ismeretlen játékazonosító. Jedi Outcast SP, Jedi Academy SP vagy Jedi Academy MP indítható.";
+        if (!"jko".equals(gameId) && !"jko-mp".equals(gameId)
+                && !"jka".equals(gameId) && !"jka-mp".equals(gameId)) {
+            return "Ismeretlen játékazonosító. Jedi Outcast SP/MP vagy Jedi Academy SP/MP indítható.";
         }
         String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
         String baseValue = intent.getStringExtra(EXTRA_BASE_DIRECTORY);
@@ -89,6 +93,75 @@ public final class OpenJkActivity extends Activity {
             return null;
         } catch (java.io.IOException | SecurityException e) {
             return "A játékadatok útvonalai nem ellenőrizhetők.";
+        }
+    }
+
+    /**
+     * Copies only the build-generated GPL JK2MV menu PK3 to the private game
+     * profile. No commercial Jedi game archives are bundled or overwritten.
+     */
+    private String stageJk2MvAssets(Intent intent) {
+        File temporary = null;
+        try {
+            String rootValue = intent.getStringExtra(EXTRA_GAME_ROOT);
+            File root = new File(rootValue).getCanonicalFile();
+            File base = new File(root, "base").getCanonicalFile();
+            if (!base.getParentFile().equals(root) || !base.isDirectory()) {
+                return "A JK2MV kiegészítőcsomag célkönyvtára nem a privát Jedi Outcast base/ könyvtár.";
+            }
+            final String assetName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
+            File destination = new File(base, assetName).getCanonicalFile();
+            if (!destination.getParentFile().equals(base)) {
+                return "A JK2MV kiegészítőcsomag célútvonala érvénytelen.";
+            }
+            if (destination.exists()) {
+                if (!destination.isFile() || !destination.canRead() || destination.length() < 22) {
+                    return "A korábban telepített JK2MV kiegészítőcsomag sérült; a meglévő fájlt nem írom felül.";
+                }
+                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(destination)) {
+                    if (!zip.entries().hasMoreElements()) return "A telepített JK2MV kiegészítőcsomag üres.";
+                }
+                return null;
+            }
+
+            temporary = new File(base, "." + assetName + ".tmp").getCanonicalFile();
+            if (!temporary.getParentFile().equals(base)) return "Érvénytelen JK2MV ideiglenes fájlútvonal.";
+            if (temporary.exists() && !temporary.delete()) return "A JK2MV ideiglenes fájl nem törölhető.";
+
+            long copied = 0;
+            try (java.io.InputStream input = getAssets().open("jk2mv/base/" + assetName);
+                 java.io.FileOutputStream output = new java.io.FileOutputStream(temporary, false)) {
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    copied += count;
+                }
+                output.flush();
+                output.getFD().sync();
+            }
+            if (copied < 22 || temporary.length() < 22) {
+                return "A csomagolt JK2MV kiegészítőcsomag hiányos vagy üres.";
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(temporary)) {
+                if (!zip.entries().hasMoreElements()) return "A JK2MV kiegészítőcsomag nem érvényes ZIP/PK3.";
+            }
+            if (!temporary.renameTo(destination)) {
+                return "A JK2MV kiegészítőcsomag nem helyezhető át a privát base/ könyvtárba.";
+            }
+            temporary = null;
+            OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
+                    "asset=" + assetName + " bytes=" + copied);
+            return null;
+        } catch (java.io.IOException | SecurityException e) {
+            Log.e(TAG, "Could not stage pinned JK2MV menu assets.", e);
+            OpenJkDiagnostics.error(this, "OPENJK_JK2MV_ASSETS_FAILED", "jk2mv menu assets", e);
+            return "A JK2MV menü/kiegészítőcsomag nem telepíthető. Ellenőrizd az alkalmazás buildjét.";
+        } finally {
+            if (temporary != null && temporary.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                temporary.delete();
+            }
         }
     }
 
