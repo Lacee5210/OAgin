@@ -54,6 +54,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_JK2MV', openjk_cmake)
         self.assertIn('OAGIN_JK2MV_SOURCE_DIR', openjk_cmake)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', patcher)
+        self.assertIn('OAGIN_JK2MV_SOURCE_DIR=${jk2mvSource.absolutePath}', (ROOT / 'openjk-runtime/build.gradle').read_text())
+        cmake_gate = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()
+        self.assertIn('-DCMAKE_SYSTEM_PROCESSOR=aarch64', cmake_gate)
+        self.assertIn('-DANDROID_ABI=arm64-v8a', cmake_gate)
+        self.assertIn('cmake --build "$TMP/build" --target assetsmv', cmake_gate)
+        self.assertIn('JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"', cmake_gate)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', cmake_gate)
 
     def test_jk2mv_menu_pk3_is_hash_attested_before_private_profile_staging(self):
         gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
@@ -70,6 +78,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('jk2mvAssetsSha256', apk)
         self.assertIn('jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', gate)
         self.assertIn('"jk2mvmp"', host)
+        status = (ROOT / 'app/src/main/java/com/oagin/app/engine/openjk/OpenJkRuntimeStatus.java').read_text()
+        self.assertIn('verifyJk2MvAssets(context, manifest)', status)
+        self.assertIn('openjk/jk2mv-source-lock.json', status)
+        self.assertIn('assets/jk2mv/base/', status)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
@@ -287,6 +299,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('libjk2mvmp.so', script)
         self.assertIn('JK2MV_SOURCE_DIR=', script)
         self.assertIn('JK2MV_ASSET_PATH=', script)
+        self.assertIn('oagin-jk2mv-runtime/base/assetsmv.pk3', script)
+        workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
+        self.assertIn('openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', workflow)
         self.assertIn('JNI_DIR=', script)
         self.assertIn('verify_openjk_native.sh', script)
         self.assertIn('assembleDebug', script)
