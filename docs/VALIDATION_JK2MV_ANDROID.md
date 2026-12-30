@@ -31,7 +31,7 @@ Both pins are recorded in openjk-runtime/src/main/assets/openjk/jk2mv-source-loc
 | CMake configure/generate | ARM64 architecture; JK2MV client/menu/game/cgame/UI targets; no QVM build tools |
 | Asset generation | assetsmv.pk3 target creates a non-empty, valid ZIP/PK3 |
 | Link metadata | 16 KB linker flag and shared OAgin native output directory |
-| Native verifier | 19 ELF64/AArch64/ET_DYN libraries; 16 KB PT_LOAD alignment; complete DT_NEEDED closure; source and asset provenance |
+| Native verifier | 19 ELF64/AArch64/ET_DYN libraries; 16 KB PT_LOAD alignment; complete DT_NEEDED closure; JK2MV vmMain/dllEntry GLOBAL DEFAULT exports; source and asset provenance |
 | Core restore helper | accepts only the expected JK2MV asset/source-lock paths and rechecks hashes |
 | APK verifier | 19 exact libraries, hashes, source lock, JK2MV PK3, DEX host classes, no commercial game data, 16 KB ZIP alignment |
 | Regression suite | separate jko-mp route and fail-closed asset checks |
