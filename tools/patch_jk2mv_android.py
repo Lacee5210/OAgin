@@ -151,7 +151,7 @@ endif()
          "OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"),
     ]
     for path, old, new, marker in prefix_patches:
-        once(path, old + "\\n", new + "\\n", marker)
+        once(path, old + "\n", new + "\n", marker)
 
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
