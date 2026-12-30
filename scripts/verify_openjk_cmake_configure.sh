@@ -56,6 +56,12 @@ done
 for prefix in jk2mvmenu_ jk2mpgame_ cgame_ ui_; do
   grep -Fq "$prefix" <<<"$TARGETS" || { echo "ERROR: missing JK2MV SDK target family: $prefix" >&2; exit 3; }
 done
+for forbidden in qvms assetsmv2 q3lcc q3asm; do
+  if grep -Fq "$forbidden" <<<"$TARGETS"; then
+    echo "ERROR: Android JK2MV must use native ARM64 modules, not QVM target $forbidden." >&2
+    exit 3
+  fi
+done
 for linkfile in \
   "$TMP/build/code/CMakeFiles/openjk_sp.dir/link.txt" \
   "$TMP/build/code/CMakeFiles/openjo_sp.dir/link.txt" \
