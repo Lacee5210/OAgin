@@ -30,6 +30,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('"jko-mp"', spec)
         self.assertIn('"jk2mv-mp"', spec)
         self.assertIn('OUTCAST_MP_ID = "jko-mp"', inspector)
+        self.assertIn('dedicated JK2MV Android multiplayer client', inspector)
+        self.assertNotIn('catalogue-only because the Android JK2 multiplayer client is not integrated', inspector)
         self.assertIn('hasJediTitleContext(path, "outcast", "jko", "jk2"', inspector)
         self.assertIn('isDirectlyInsideBase(path)', inspector)
         self.assertNotIn('PRODUCT_ID_ENTRY', inspector)
