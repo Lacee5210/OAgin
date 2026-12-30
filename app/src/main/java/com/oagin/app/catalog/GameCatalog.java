@@ -67,8 +67,8 @@ public final class GameCatalog {
                 "Single-player campaign only. Requires the complete user-owned main/pak0.pk3 and sp_pak1.pk3 through sp_pak4.pk3 set; no commercial game data is bundled.",
                 arr("main/pak0.pk3", "main/sp_pak1.pk3", "main/sp_pak2.pk3", "main/sp_pak3.pk3", "main/sp_pak4.pk3"), Collections.emptyList()));
         games.add(game("jko", "Jedi Knight II: Jedi Outcast", "Jedi Knight", "openjk", "Jedi Outcast base assets", arr("base/assets0.pk3"), JEDI_MODS));
-        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk-jko-mp",
-                "Jedi Outcast retail data is detected, but the current OAgin Android OpenJK runtime does not contain a Jedi Outcast multiplayer client. Catalogue-only until a dedicated JK2 multiplayer client and its native modules are integrated.",
+        games.add(game("jko-mp", "Jedi Knight II: Jedi Outcast Multiplayer", "Jedi Knight Multiplayer", "openjk",
+                "Dedicated JK2MV multiplayer runtime (separate from Jedi Academy MP). Requires the original Jedi Outcast base/assets0.pk3 data and a verified JK2MV ARM64 Android runtime.",
                 arr("base/assets0.pk3"), Collections.emptyList()));
         games.add(game("jka", "Jedi Knight: Jedi Academy", "Jedi Knight", "openjk", "Jedi Academy base assets (Single Player)", arr("base/assets0.pk3"), JEDI_MODS));
         games.add(game("jka-mp", "Jedi Knight: Jedi Academy Multiplayer", "Jedi Knight Multiplayer", "openjk", "Jedi Academy base assets for the OpenJK multiplayer client", arr("base/assets0.pk3"), Collections.emptyList()));
