@@ -1,3 +1,25 @@
+# 2026-12-30 — Jedi Outcast Multiplayer / JK2MV Android integration
+jk2mv_android_branch=feature/jedi-outcast-multiplayer-android
+jk2mv_android_game_id=jko-mp
+jk2mv_android_engine_id=openjk
+jk2mv_source_repository=https://github.com/mvdevs/jk2mv
+jk2mv_source_commit=7d601454c3db68492289d4d4e3dc30bff39e4246
+mvsdk_source_repository=https://github.com/mvdevs/mvsdk
+mvsdk_source_commit=4c7c463638192aead1ff3de8a88cc5de266bf3a2
+jk2mv_android_build_scope=one-isolated-engine-openjk
+jk2mv_android_expected_native_libraries=19
+jk2mv_android_expected_module_sonames=libjk2mvmp.so;libjk2mvmenu_arm64.so;libjk2mpgame_arm64.so;libcgame_arm64.so;libui_arm64.so
+jk2mv_android_expected_module_exports=GLOBAL-DEFAULT-vmMain;GLOBAL-DEFAULT-dllEntry;GLOBAL-DEFAULT-SDL_main
+jk2mv_android_qvm_cross_compile=disabled
+jk2mv_android_menu_asset=assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3
+jk2mv_android_menu_asset_provenance=source-pinned;sha256-attested;private-profile-staging
+jk2mv_android_engine_core_build=pending-isolated-openjk-workflow
+jk2mv_android_engine_core_release=pending
+jk2mv_android_apk_build=pending
+jk2mv_android_device_multiplayer_acceptance=pending
+jk2mv_android_other_engine_cores_rebuilt=0
+jk2mv_android_validation_record=docs/VALIDATION_JK2MV_ANDROID.md
+
 # 2026-12-30 — Jedi Outcast Multiplayer (JK2MV) Android runtime integration
 jko_mp_status=integrated-in-source; native-core-build-pending
 jko_mp_game_id=jko-mp
