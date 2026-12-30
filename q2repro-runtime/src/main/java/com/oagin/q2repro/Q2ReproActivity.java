@@ -149,7 +149,14 @@ public final class Q2ReproActivity extends SDLActivity {
      * This file contains only the two OAgin touch-control bindings and stays app-private.
      */
     private static void writeMobileControlsConfig(File userDirectory) throws IOException {
-        File config = new File(userDirectory, "oagin-mobile-controls.cfg");
+        File baseq2 = new File(userDirectory, "baseq2");
+        File canonicalUser = userDirectory.getCanonicalFile();
+        File canonicalBaseq2 = baseq2.getCanonicalFile();
+        if (Files.isSymbolicLink(baseq2.toPath()) || !canonicalBaseq2.isDirectory()
+                || !canonicalBaseq2.getPath().startsWith(canonicalUser.getPath() + File.separator)) {
+            throw new IOException("OAgin mobile controls config directory is not a private baseq2 directory.");
+        }
+        File config = new File(canonicalBaseq2, "oagin-mobile-controls.cfg");
         if (Files.isSymbolicLink(config.toPath())) {
             throw new IOException("OAgin mobile controls config cannot be a symbolic link.");
         }
