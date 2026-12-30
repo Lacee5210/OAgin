@@ -54,6 +54,8 @@ public class OaginTouchControlsView extends View {
         public int useKey = KeyEvent.KEYCODE_E;
         public int sprintKey = KeyEvent.KEYCODE_SHIFT_LEFT;
         public int menuKey = KeyEvent.KEYCODE_ESCAPE;
+        /** Optional press-and-hold weapon wheel key; zero leaves this control hidden. */
+        public int weaponWheelKey = 0;
         public int fireKey = 0;
         public int fireMouseMask = 1;
         public int aimMouseMask = 2;
@@ -71,6 +73,7 @@ public class OaginTouchControlsView extends View {
         public float reloadX = 0.675f, reloadY = 0.565f;
         public float useX = 0.725f, useY = 0.385f;
         public float menuX = 0.075f, menuY = 0.125f;
+        public float weaponWheelX = 0.90f, weaponWheelY = 0.17f;
 
         public Config copy() {
             Config c = new Config();
@@ -80,6 +83,7 @@ public class OaginTouchControlsView extends View {
             c.jumpKey = jumpKey; c.crouchKey = crouchKey;
             c.reloadKey = reloadKey; c.useKey = useKey;
             c.sprintKey = sprintKey; c.menuKey = menuKey; c.fireKey = fireKey;
+            c.weaponWheelKey = weaponWheelKey;
             c.fireMouseMask = fireMouseMask; c.aimMouseMask = aimMouseMask;
             c.reloadLabel = reloadLabel;
             c.sensitivity = sensitivity; c.opacity = opacity; c.scale = scale;
@@ -89,6 +93,7 @@ public class OaginTouchControlsView extends View {
             c.jumpX = jumpX; c.jumpY = jumpY; c.crouchX = crouchX; c.crouchY = crouchY;
             c.reloadX = reloadX; c.reloadY = reloadY; c.useX = useX; c.useY = useY;
             c.menuX = menuX; c.menuY = menuY;
+            c.weaponWheelX = weaponWheelX; c.weaponWheelY = weaponWheelY;
             return c;
         }
     }
@@ -176,6 +181,8 @@ public class OaginTouchControlsView extends View {
         addButton("CROUCH", "CROUCH", config.crouchKey, 0, config.crouchX, config.crouchY, 26);
         addButton("RELOAD", config.reloadLabel, config.reloadKey, 0, config.reloadX, config.reloadY, 25);
         addButton("USE", "USE", config.useKey, 0, config.useX, config.useY, 25);
+        addButton("WEAPON_WHEEL", "WHEEL", config.weaponWheelKey, 0,
+                config.weaponWheelX, config.weaponWheelY, 24);
         addButton("MENU", "MENU", config.menuKey, 0, config.menuX, config.menuY, 21);
     }
 
