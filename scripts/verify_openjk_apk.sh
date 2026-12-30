@@ -40,7 +40,9 @@ with zipfile.ZipFile(apk) as zf:
     required_libs = {
         'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
         'libjospgame.so', 'librdjosp-vanilla.so', 'libopenjo_sp.so',
-        'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so', 'libc++_shared.so',
+        'libjampgame.so', 'libcgame.so', 'libui.so', 'librd-vanilla.so', 'libopenjk_mp.so',
+        'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so',
+        'libjk2mvmenu_arm64.so', 'libjk2mvmp.so', 'libc++_shared.so',
     }
     if set(expected) != required_libs or any(not re.fullmatch(r'lib[A-Za-z0-9_+.-]+\.so', n) for n in expected):
         raise SystemExit('ERROR: APK provenance does not list the complete Jedi Outcast/Academy SP and Jedi Academy MP ARM64 runtime.')
@@ -59,8 +61,24 @@ with zipfile.ZipFile(apk) as zf:
         if not re.fullmatch(r'[0-9a-f]{64}', hashes.get(library, '')) or hashes[library] != digest:
             raise SystemExit('ERROR: native library SHA-256 mismatch: ' + library)
 
-    if any(re.search(r'(^|/)base/assets[0-9]+\.pk3$', n, re.IGNORECASE) for n in names):
+    if any(re.search(r'(^|/)base/assets[0-9]+\\.pk3$', n, re.IGNORECASE) for n in names):
         raise SystemExit('ERROR: commercial Jedi game data appears to be bundled in the APK.')
+    if data.get('jk2mvAssetsBuilt') is not True:
+        raise SystemExit('ERROR: APK provenance does not attest the generated JK2MV menu PK3.')
+    asset_name = data.get('jk2mvAssetsFileName', '')
+    asset_entry = 'assets/jk2mv/base/' + asset_name
+    if asset_name != 'oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3' or asset_entry not in names:
+        raise SystemExit('ERROR: APK does not contain the expected pinned JK2MV menu/compatibility PK3.')
+    asset_bytes = zf.read(asset_entry)
+    if len(asset_bytes) != data.get('jk2mvAssetsSize') or hashlib.sha256(asset_bytes).hexdigest() != data.get('jk2mvAssetsSha256'):
+        raise SystemExit('ERROR: JK2MV menu/compatibility PK3 does not match the attested SHA-256/size.')
+    try:
+        import io
+        with zipfile.ZipFile(io.BytesIO(asset_bytes)) as addon:
+            if addon.testzip() is not None or not addon.namelist():
+                raise SystemExit('ERROR: JK2MV menu/compatibility PK3 failed ZIP integrity verification.')
+    except zipfile.BadZipFile as exc:
+        raise SystemExit('ERROR: JK2MV add-on asset is not a valid PK3: ' + str(exc))
     dex_names = [n for n in names if re.fullmatch(r'classes(?:[0-9]+)?\.dex', n)]
     if not dex_names:
         raise SystemExit('ERROR: APK contains no DEX bytecode.')
@@ -69,13 +87,16 @@ with zipfile.ZipFile(apk) as zf:
         raise SystemExit('ERROR: OpenJK SDL SONAME/Java loader namespace mismatch.')
     if b'OJK2' not in dex:
         raise SystemExit('ERROR: OpenJK DEX does not load the unique OJK2 SDL runtime.')
+    if b'jk2mpgame_arm64' not in dex or b'jk2mvmp' not in dex:
+        raise SystemExit('ERROR: OpenJK DEX does not contain the dedicated JK2MV multiplayer library load plan.')
     for classname in (b'Lcom/oagin/openjk/OpenJkActivity;',
                       b'Lcom/oagin/openjk/OpenJkSdlActivity;',
                       b'Lcom/oagin/openjk/OpenJkTouchControls;',
                       b'Lcom/oagin/openjk/sdl/SDLActivity;'):
         if classname not in dex:
             raise SystemExit('ERROR: required SDL/OpenJK Android DEX class is missing: ' + classname.decode())
-print('PASS: APK contains Jedi Outcast SP, Jedi Academy SP/MP, SDL2 host and touchscreen class.')
+print('PASS: APK contains Jedi Outcast SP/MP, Jedi Academy SP/MP, SDL2 host and touchscreen class.')
+print('PASS: pinned JK2MV menu/compatibility PK3 matches its provenance digest.')
 print('PASS: every packaged native library matches its provenance SHA-256.')
 print('PASS: no commercial Jedi PK3 game data is bundled.')
 if not data.get('androidSdlHostVerified', False):
