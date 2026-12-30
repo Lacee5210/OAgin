@@ -78,6 +78,10 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE', patcher)
+        self.assertIn('CMAKE_CURRENT_SOURCE_DIR}/include/minizip', patcher)
+        self.assertIn('CMAKE_CURRENT_SOURCE_DIR}/include PARENT_SCOPE', patcher)
         self.assertIn('list(APPEND MVMENUIncludeDirs "${CMAKE_BINARY_DIR}")', patcher)
         self.assertIn('# OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX\\nif(ANDROID)', patcher)
         self.assertNotIn('OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX', patcher)
@@ -109,6 +113,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', cmake_gate)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE', cmake_gate)
         self.assertIn('mvsdk_setup.h', cmake_gate)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE', cmake_gate)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE', cmake_gate)
+        self.assertIn('CMAKE_EXPORT_COMPILE_COMMANDS=ON', cmake_gate)
         for soname in ('libjk2mvmp.so', 'libjk2mvmenu_arm64.so',
                        'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so'):
             self.assertIn(soname, cmake_gate)

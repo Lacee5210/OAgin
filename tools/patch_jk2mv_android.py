@@ -41,8 +41,10 @@ def main():
     sysunix = root / "src/sys/sys_unix.cpp"
     window = root / "src/sdl/sdl_window.cpp"
     sound = root / "src/client/snd_local.h"
+    minizip = root / "libs/minizip/CMakeLists.txt"
+    mongoose = root / "libs/mongoose/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, sound,
+        cm, src, sdk, sysmain, sysunix, window, sound, minizip, mongoose,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -171,6 +173,17 @@ if(ANDROID)
 endif()
 """,
         "OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE")
+
+    # Upstream uses CMAKE_SOURCE_DIR for the bundled-library include exports.
+    # In a nested OpenJK build that points at the parent OpenJK tree, not JK2MV.
+    once(minizip,
+        unmask("set(MINIZIP_INCLUDE_DIRS @{CMAKE_SOURCE_DIR}/libs/minizip/include/minizip PARENT_SCOPE)\n"),
+        unmask("# OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE\nset(MINIZIP_INCLUDE_DIRS @{CMAKE_CURRENT_SOURCE_DIR}/include/minizip PARENT_SCOPE)\n"),
+        "OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE")
+    once(mongoose,
+        unmask("set(MONGOOSE_INCLUDE_DIRS @{CMAKE_SOURCE_DIR}/libs/mongoose/include/ PARENT_SCOPE)\n"),
+        unmask("# OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE\nset(MONGOOSE_INCLUDE_DIRS @{CMAKE_CURRENT_SOURCE_DIR}/include PARENT_SCOPE)\n"),
+        "OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE")
 
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
@@ -404,6 +417,8 @@ endif()
                "OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT"]),
         (src, ["OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY",
                "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"]),
+        (minizip, ["OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE"]),
+        (mongoose, ["OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE"]),
         (root / "src/mvsdk/code/game/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"]),
         (root / "src/mvsdk/code/cgame/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"]),
         (root / "src/mvsdk/code/ui/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"]),
