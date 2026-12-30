@@ -43,8 +43,11 @@ def main():
     sound = root / "src/client/snd_local.h"
     minizip = root / "libs/minizip/CMakeLists.txt"
     mongoose = root / "libs/mongoose/CMakeLists.txt"
+    jpeg = root / "libs/jpeg-9a/CMakeLists.txt"
+    png = root / "libs/libpng/CMakeLists.txt"
+    zlib = root / "libs/zlib/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, sound, minizip, mongoose,
+        cm, src, sdk, sysmain, sysunix, window, sound, minizip, mongoose, jpeg, png, zlib,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -184,6 +187,21 @@ endif()
         unmask("set(MONGOOSE_INCLUDE_DIRS @{CMAKE_SOURCE_DIR}/libs/mongoose/include/ PARENT_SCOPE)\n"),
         unmask("# OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE\nset(MONGOOSE_INCLUDE_DIRS @{CMAKE_CURRENT_SOURCE_DIR}/include PARENT_SCOPE)\n"),
         "OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE")
+
+    # The same nested-project CMAKE_SOURCE_DIR problem affects the image
+    # libraries; export their own include roots to the JK2MV parent target.
+    once(jpeg,
+        unmask("set(JPEG_INCLUDE_DIR @{CMAKE_SOURCE_DIR}/libs/jpeg-9a/include/ PARENT_SCOPE)\n"),
+        unmask("# OAGIN_ANDROID_NATIVE_PORT_JPEG_INCLUDE\nset(JPEG_INCLUDE_DIR @{CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)\n"),
+        "OAGIN_ANDROID_NATIVE_PORT_JPEG_INCLUDE")
+    once(png,
+        unmask("set(PNG_INCLUDE_DIRS @{CMAKE_SOURCE_DIR}/libs/libpng/include/ PARENT_SCOPE)\n"),
+        unmask("# OAGIN_ANDROID_NATIVE_PORT_PNG_INCLUDE\nset(PNG_INCLUDE_DIRS @{CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)\n"),
+        "OAGIN_ANDROID_NATIVE_PORT_PNG_INCLUDE")
+    once(zlib,
+        unmask("set(ZLIB_INCLUDE_DIRS @{CMAKE_SOURCE_DIR}/libs/zlib/include/ PARENT_SCOPE)\n"),
+        unmask("# OAGIN_ANDROID_NATIVE_PORT_ZLIB_INCLUDE\nset(ZLIB_INCLUDE_DIRS @{CMAKE_CURRENT_SOURCE_DIR}/include/ PARENT_SCOPE)\n"),
+        "OAGIN_ANDROID_NATIVE_PORT_ZLIB_INCLUDE")
 
     # QVM cross-tools are disabled on Android; their optional assetsmv2 target
     # is also absent then and must not remain a dependency of the native client.
@@ -419,6 +437,9 @@ endif()
                "OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX"]),
         (minizip, ["OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE"]),
         (mongoose, ["OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE"]),
+        (jpeg, ["OAGIN_ANDROID_NATIVE_PORT_JPEG_INCLUDE"]),
+        (png, ["OAGIN_ANDROID_NATIVE_PORT_PNG_INCLUDE"]),
+        (zlib, ["OAGIN_ANDROID_NATIVE_PORT_ZLIB_INCLUDE"]),
         (root / "src/mvsdk/code/game/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX"]),
         (root / "src/mvsdk/code/cgame/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX"]),
         (root / "src/mvsdk/code/ui/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"]),

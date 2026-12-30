@@ -15,6 +15,9 @@ grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/CMakeLists.txt" 
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE" "$JK2MV_SOURCE/src/CMakeLists.txt" || { echo "ERROR: JK2MV menu target is missing the generated MVSDK setup-header include path." >&2; exit 2; }
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE" "$JK2MV_SOURCE/libs/minizip/CMakeLists.txt" || { echo "ERROR: JK2MV bundled minizip include export was not rebased to its own source directory." >&2; exit 2; }
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE" "$JK2MV_SOURCE/libs/mongoose/CMakeLists.txt" || { echo "ERROR: JK2MV bundled mongoose include export was not rebased to its own source directory." >&2; exit 2; }
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_JPEG_INCLUDE" "$JK2MV_SOURCE/libs/jpeg-9a/CMakeLists.txt" || { echo "ERROR: JK2MV JPEG include export was not rebased to its own source directory." >&2; exit 2; }
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_PNG_INCLUDE" "$JK2MV_SOURCE/libs/libpng/CMakeLists.txt" || { echo "ERROR: JK2MV libpng include export was not rebased to its own source directory." >&2; exit 2; }
+grep -Fq "OAGIN_ANDROID_NATIVE_PORT_ZLIB_INCLUDE" "$JK2MV_SOURCE/libs/zlib/CMakeLists.txt" || { echo "ERROR: JK2MV zlib include export was not rebased to its own source directory." >&2; exit 2; }
 grep -Fq "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT" "$JK2MV_SOURCE/src/mvsdk/CMakeLists.txt" || { echo "ERROR: MVSDK shared output path patch is missing." >&2; exit 2; }
 
 mkdir -p "$TMP/sdl2" "$TMP/gl4es"
@@ -60,6 +63,9 @@ cmake -S "$SOURCE" -B "$TMP/build" \
 [[ -s "$TMP/build/compile_commands.json" ]] || { echo "ERROR: CMake compile_commands.json was not generated." >&2; exit 5; }
 grep -Fq "$JK2MV_SOURCE/libs/minizip/include/minizip" "$TMP/build/compile_commands.json" || { echo "ERROR: JK2MV compile commands do not contain the pinned minizip include directory." >&2; exit 5; }
 grep -Fq "$JK2MV_SOURCE/libs/mongoose/include" "$TMP/build/compile_commands.json" || { echo "ERROR: JK2MV compile commands do not contain the pinned mongoose include directory." >&2; exit 5; }
+grep -Fq "$JK2MV_SOURCE/libs/jpeg-9a/include" "$TMP/build/compile_commands.json" || { echo "ERROR: JK2MV compile commands do not contain the pinned JPEG include directory." >&2; exit 5; }
+grep -Fq "$JK2MV_SOURCE/libs/libpng/include" "$TMP/build/compile_commands.json" || { echo "ERROR: JK2MV compile commands do not contain the pinned libpng include directory." >&2; exit 5; }
+grep -Fq "$JK2MV_SOURCE/libs/zlib/include" "$TMP/build/compile_commands.json" || { echo "ERROR: JK2MV compile commands do not contain the pinned zlib include directory." >&2; exit 5; }
 
 TARGETS="$(cmake --build "$TMP/build" --target help)"
 for target in openjk_mp jampgame cgame ui rd-vanilla openjk_sp openjo_sp jagame jospgame rdsp-vanilla rdjosp-vanilla jk2mvmp; do
