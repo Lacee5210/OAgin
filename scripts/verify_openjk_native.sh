@@ -49,9 +49,21 @@ source_markers = {
     jk2mv_source / 'src/CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO', 'OAGIN_ANDROID_NATIVE_PORT_LINK',
         'OAGIN_ANDROID_NATIVE_PORT_SHARED_CLIENT', 'OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX',
+        'OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY',
+        'OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX',
+    ],
+    jk2mv_source / 'src/mvsdk/code/game/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_GAME_PREFIX',
+    ],
+    jk2mv_source / 'src/mvsdk/code/cgame/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_CGAME_PREFIX',
+    ],
+    jk2mv_source / 'src/mvsdk/code/ui/CMakeLists.txt': [
+        'OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX',
     ],
     jk2mv_source / 'src/mvsdk/CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM',
+        'OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT',
     ],
     jk2mv_source / 'src/sys/sys_unix.cpp': [
         'OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME',
