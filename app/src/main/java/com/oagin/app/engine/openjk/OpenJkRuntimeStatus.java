@@ -179,7 +179,8 @@ public final class OpenJkRuntimeStatus {
     private static String verifyJk2MvAssets(Context context, JSONObject manifest) {
         final String expectedName = "oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3";
         if (!manifest.optBoolean("jk2mvAssetsBuilt", false)
-                || !expectedName.equals(manifest.optString("jk2mvAssetsFileName", ""))) {
+                || !expectedName.equals(manifest.optString("jk2mvAssetsFileName", ""))
+                || !"assetsmv.pk3".equals(manifest.optString("jk2mvAssetsStagedFileName", ""))) {
             return "JK2MV menu/compatibility PK3 is not recorded as built.";
         }
         String expectedHash = manifest.optString("jk2mvAssetsSha256", "");
