@@ -53,7 +53,7 @@ cmake -S "$SOURCE" -B "$TMP/build" \
   -DSystemProcessor=arm64 \
   -DANDROID_ABI=arm64-v8a \
   -DGBM=OFF \
-  -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 [[ -s "$TMP/build/mvsdk_setup.h" ]] || { echo "ERROR: pinned MVSDK did not generate mvsdk_setup.h in the CMake binary root." >&2; exit 5; }

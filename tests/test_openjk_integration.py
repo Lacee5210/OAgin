@@ -116,6 +116,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE', cmake_gate)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MONGOOSE_INCLUDE', cmake_gate)
         self.assertIn('CMAKE_EXPORT_COMPILE_COMMANDS=ON', cmake_gate)
+        self.assertIn("  -DCMAKE_BUILD_TYPE=Release \\", cmake_gate.splitlines())
+        self.assertIn('JK2MV_SOURCE/libs/minizip/include/minizip', cmake_gate)
+        self.assertIn('JK2MV_SOURCE/libs/mongoose/include', cmake_gate)
         for soname in ('libjk2mvmp.so', 'libjk2mvmenu_arm64.so',
                        'libjk2mpgame_arm64.so', 'libcgame_arm64.so', 'libui_arm64.so'):
             self.assertIn(soname, cmake_gate)
