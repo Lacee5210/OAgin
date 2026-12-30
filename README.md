@@ -32,7 +32,7 @@ OAgin brings together Android integrations for the following open-source engine 
 - **dhewm3** — DOOM 3 and Resurrection of Evil.
 - **RBDoom3BFG** — DOOM 3 BFG Edition (separate BFG `.resources` data format).
 - **Yamagi Quake II** — Quake II and its supported mission packs.
-- **Quake II Enhanced / Q2REPRO** — KEX rerelease runtime distributed as a separate Engine Core; requires only the user-provided `baseq2/pak0.pak`. Successful launch on the target Android device was user-confirmed on 2026-12-19; wider gameplay/input/lifecycle checks remain separate.
+- **Quake II Enhanced / Q2REPRO** — KEX rerelease runtime distributed as a separate Engine Core; requires only the user-provided `baseq2/pak0.pak`. OAgin 0.5.124 adds an Android GLES3 compatibility setting that disables Q2REPRO's WIP per-pixel-lighting path while retaining normal GLSL shaders; visual device retest is pending.
 - **Quake 4 / openQ4** — Quake 4 single-player and multiplayer through the dedicated SDL3 runtime. OAgin 0.5.119's centered 16:9 gameplay viewport and graphics are fully working on the target Android device, user-confirmed on 2026-12-29.
 - **Outlast (Linux port)** — the separately downloadable ARM64 Lazy JIT Core runs the user's Linux x86-64 GOG installation. Windows-only `OLGame.exe` files are not compatible with this Core.
 - **Return to Castle Wolfenstein (single-player)** — the iortcw-based ARM64 runtime uses an APK-owned SDL2 host and a separately downloadable `rtcw` Engine Core. Import the original single-player PK3 game data; multiplayer and external mods are not included. First-launch and physical-device gameplay validation remain pending.
