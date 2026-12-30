@@ -531,11 +531,11 @@ void CL_Wheel_Draw(void)
                          wheel_button_draw_size, wheel_button_draw_size,
                          COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.5f), scr.wheel_button);
     } else {
-        int px = (int)((center_x / scr.hud_scale) + cl.wheel.position[0]);
-        int py = (int)((center_y / scr.hud_scale) + cl.wheel.position[1]);
+        int pointer_x = (int)((center_x / scr.hud_scale) + cl.wheel.position[0]);
+        int pointer_y = (int)((center_y / scr.hud_scale) + cl.wheel.position[1]);
         color_t color = COLOR_SETA_F(COLOR_WHITE, wheel_alpha * 0.85f);
-        R_DrawFill32(px - 2, py - 12, 4, 24, color);
-        R_DrawFill32(px - 12, py - 2, 24, 4, color);
+        R_DrawFill32(pointer_x - 2, pointer_y - 12, 4, 24, color);
+        R_DrawFill32(pointer_x - 12, pointer_y - 2, 24, 4, color);
     }
 """,
         "guarded wheel-button draw",
