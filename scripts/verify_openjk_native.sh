@@ -6,7 +6,7 @@ LIBDIR="${1:-$ROOT/openjk-runtime/src/main/jniLibs/arm64-v8a}"
 MANIFEST="$ROOT/openjk-runtime/src/main/assets/openjk/oagin-openjk-runtime.json"
 SOURCE="${OPENJK_SOURCE_DIR:-$ROOT/openjk-runtime/src/main/jni/OpenJK}"
 JK2MV_SOURCE="${JK2MV_SOURCE_DIR:-$ROOT/openjk-runtime/src/main/jni/JK2MV}"
-JK2MV_ASSET="${JK2MV_ASSET_PATH:-$ROOT/openjk-runtime/build/generated/jk2mv-assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3}"
+JK2MV_ASSET="${JK2MV_ASSET_PATH:-$ROOT/openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3}"
 
 # Any failed verification must clear a previous successful native-build record.
 python3 - "$MANIFEST" <<'PYINVALIDATE'
@@ -43,7 +43,7 @@ source, root, manifest_path, jk2mv_source, jk2mv_asset = map(Path, sys.argv[1:])
 manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
 source_markers = {
     jk2mv_source / 'CMakeLists.txt': [
-        'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS',
+        'OAGIN_ANDROID_NATIVE_PORT_ROOT', 'OAGIN_ANDROID_NATIVE_PORT_BUNDLED_DEPS',\n        'OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT',
     ],
     jk2mv_source / 'src/CMakeLists.txt': [
         'OAGIN_ANDROID_NATIVE_PORT_GRAPHICS_AUDIO', 'OAGIN_ANDROID_NATIVE_PORT_LINK',
@@ -94,7 +94,7 @@ for path, markers in source_markers.items():
     text = path.read_text(encoding='utf-8', errors='replace')
     for marker in markers:
         if marker not in text:
-            raise SystemExit(f'ERROR: OpenJK Android source patch is incomplete: {path.relative_to(source)}: {marker}')
+            relative = path.relative_to(source) if path.is_relative_to(source) else path\n            raise SystemExit(f'ERROR: Android source patch is incomplete: {relative}: {marker}')
 
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',
