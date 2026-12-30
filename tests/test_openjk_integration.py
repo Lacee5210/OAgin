@@ -64,6 +64,18 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('JK2MV_ASSET="$TMP/build/oagin-jk2mv-runtime/base/assetsmv.pk3"', cmake_gate)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', cmake_gate)
 
+    def test_openjk_core_restore_whitelists_and_verifies_jk2mv_assets_and_source_lock(self):
+        downloader = (ROOT / 'scripts/download_engine_release_artifact.py').read_text()
+        workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
+        self.assertIn('if native_dir.startswith("openjk-runtime/")', downloader)
+        self.assertIn('openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3', downloader)
+        self.assertIn('openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json', downloader)
+        self.assertIn('OpenJK Core JK2MV PK3 SHA-256 does not match', downloader)
+        self.assertIn('OpenJK Core native-library SHA-256 mismatch', downloader)
+        self.assertIn('OpenJK Core ${key} source lock does not match', downloader)
+        self.assertIn('JK2MV_SOURCE_LOCK="openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json"', workflow)
+        self.assertIn('"$JK2MV_MENU_ASSET" "$JK2MV_SOURCE_LOCK"', workflow)
+
     def test_jk2mv_menu_pk3_is_hash_attested_before_private_profile_staging(self):
         gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
         native = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
