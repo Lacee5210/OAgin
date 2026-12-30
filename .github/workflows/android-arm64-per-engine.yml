@@ -564,8 +564,10 @@ jobs:
           elif [[ "$ENGINE_ID" == "openjk" ]]; then
             JK2MV_MENU_ASSET="openjk-runtime/src/main/assets/jk2mv/base/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
             test -s "$JK2MV_MENU_ASSET"
+            JK2MV_SOURCE_LOCK="openjk-runtime/src/main/assets/openjk/jk2mv-source-lock.json"
+            test -s "$JK2MV_SOURCE_LOCK"
             tar --sort=name --owner=0 --group=0 --numeric-owner \
-              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" "$JK2MV_MENU_ASSET"
+              -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST" "$JK2MV_MENU_ASSET" "$JK2MV_SOURCE_LOCK"
           else
             tar --sort=name --owner=0 --group=0 --numeric-owner \
               -czf "$ARCHIVE" "$NATIVE_DIR" "$ENGINE_MANIFEST"
