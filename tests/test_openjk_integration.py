@@ -55,6 +55,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('git -C "$MVSDK_DIR" reset --hard "$MVSDK_COMMIT"', bootstrap)
         self.assertIn('replacement missing idempotency marker', patcher)
         self.assertIn('injected block missing idempotency marker', patcher)
+        self.assertIn('if marker in s: return\\n    if marker not in new:', patcher)
+        self.assertIn('if marker in s: return\\n    if marker not in addition:', patcher)
         self.assertIn('Run the patcher a second time without resetting the checkout to prove idempotency.', bootstrap)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM', patcher)
         self.assertIn('# OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM', patcher)
