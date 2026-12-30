@@ -1,5 +1,15 @@
 ## 2026-12-30 — weapon-wheel magenta/black placeholder protection
 
+The screenshot's roughly 512×512 checkerboard exactly matches the pinned Q2REPRO wheel path when /gfx/weaponwheel.png cannot be registered: R_NOTEXTURE is 32×32, while the wheel sizing subtracts 74 pixels of transparent padding, yielding a negative scale and a flipped full-size draw. The wheel is centered at three-quarters HUD width, matching the right-side location in the screenshot.
+
+OAgin now patches the pinned Q2REPRO src/client/wheel.c during its dedicated Android source preparation. It checks both wheel image handles, logs missing/invalid assets, skips their draw calls, and uses a safe 512px logical wheel size to protect the weapon-slot layout. Weapon icons, selection, names, ammo and touch controls remain enabled. No commercial artwork is copied into OAgin.
+
+The focused source regression covers missing-image handling, safe geometry, draw guards and idempotence. The new source is built only by the Q2REPRO ARM64 workflow; all other Engine Cores and the OAgin 0.5.125 APK are reused. Physical-device validation remains pending.
+
+See [the full weapon-wheel validation record](VALIDATION_QUAKE2_ENHANCED_WEAPON_WHEEL_2026-12-30.md).
+
+## 2026-12-30 — weapon-wheel magenta/black placeholder protection
+
 The user supplied a gameplay screenshot with a large 2×2 magenta/black square on the right side while the weapon inventory/selection UI is active. The world geometry, weapon model and touch controls otherwise render normally.
 
 ### Source-level diagnosis
