@@ -53,7 +53,7 @@ rm -f "$OPENJK_BUILD_LOG"
 echo "[OpenJK] Checking the Android CMake graph (Jedi Academy MP + both SP variants)..."
 PATH="$SDK_ROOT/cmake/3.22.1/bin:$PATH" bash scripts/verify_openjk_cmake_configure.sh
 
-echo "[OpenJK] Building ARM64 Jedi Academy multiplayer and both single-player engine/module sets with $GRADLE_WORKERS Gradle workers..."
+echo "[OpenJK] Building ARM64 OpenJK SP/MP and dedicated JK2MV multiplayer engine/module sets with $GRADLE_WORKERS Gradle workers..."
 if bash ./gradlew --no-daemon --max-workers="$GRADLE_WORKERS" :openjk-runtime:externalNativeBuildDebug >"$OPENJK_BUILD_LOG" 2>&1; then
   echo "PASS: OpenJK Gradle/CMake native build completed."
   tail -n 35 "$OPENJK_BUILD_LOG"
@@ -71,6 +71,8 @@ EXPECTED_ENGINE_LIBS=(
   libOJK2.so libGL.so libjagame.so librdsp-vanilla.so libopenjk_sp.so
   libjospgame.so librdjosp-vanilla.so libopenjo_sp.so
   libjampgame.so libcgame.so libui.so librd-vanilla.so libopenjk_mp.so
+  libjk2mpgame_arm64.so libcgame_arm64.so libui_arm64.so
+  libjk2mvmenu_arm64.so libjk2mvmp.so
 )
 
 CMAKE_OUT=""
@@ -84,7 +86,7 @@ while IFS= read -r candidate; do
     CMAKE_OUT="$candidate"
   fi
 done < <(find "$ROOT/openjk-runtime/.cxx" "$ROOT/openjk-runtime/build" -type d -name oagin-native-libs -print 2>/dev/null | sort)
-[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce all thirteen OpenJK/SDL2/GL4ES engine and module libraries. Inspect the Gradle/CMake error above."
+[[ -n "$CMAKE_OUT" ]] || fail "CMake did not produce the complete OpenJK + JK2MV ARM64 native library set. Inspect the Gradle/CMake error above."
 
 LIBCXX="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f -path '*/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so' -print -quit 2>/dev/null)"
 [[ -s "$LIBCXX" ]] || fail "NDK libc++_shared.so for AArch64 was not found."
@@ -97,7 +99,11 @@ cp -f "$LIBCXX" "$VERIFY_DIR/libc++_shared.so"
 # This verifier performs ELF64/AArch64/ET_DYN checks, 16 KB PT_LOAD checks,
 # dependency-closure checks, exact library inventory checks and SHA-256 attestation.
 echo "[OpenJK] Verifying native ELF output and recording provenance..."
+JK2MV_ASSET_SOURCE="$(dirname "$CMAKE_OUT")/oagin-jk2mv/base/assetsmv.pk3"
+[[ -s "$JK2MV_ASSET_SOURCE" ]] || fail "JK2MV did not generate its required base/assetsmv.pk3 compatibility/menu package."
 OPENJK_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/OpenJK" \
+JK2MV_SOURCE_DIR="$ROOT/openjk-runtime/src/main/jni/JK2MV" \
+JK2MV_ASSET_PATH="$JK2MV_ASSET_SOURCE" \
   bash scripts/verify_openjk_native.sh "$VERIFY_DIR"
 
 # Install only after the complete native inventory, ABI, alignment and dependency closure pass.
@@ -106,7 +112,12 @@ mkdir -p "$JNI_DIR"
 for name in "${EXPECTED_ENGINE_LIBS[@]}" libc++_shared.so; do
   cp -f "$VERIFY_DIR/$name" "$JNI_DIR/$name"
 done
-echo "[OpenJK] Updated the JNI payload with all verified SP and Jedi Academy MP libraries."
+# Add only the generated GPL JK2MV menu/compatibility PK3 to the Android asset source set.
+GENERATED_JK2MV_ASSETS="$ROOT/openjk-runtime/build/generated/jk2mv-assets/jk2mv/base"
+mkdir -p "$GENERATED_JK2MV_ASSETS"
+cp -f "$JK2MV_ASSET_SOURCE" "$GENERATED_JK2MV_ASSETS/oagin-jk2mv-assetsmv-7d6014-4c7c46.pk3"
+
+echo "[OpenJK] Updated the JNI payload with OpenJK SP/MP, JK2MV MP and the GPL menu asset package."
 
 if [[ "${OAGIN_SKIP_APK_BUILD:-0}" == "1" ]]; then
   echo "PASS: OpenJK ARM64 native libraries built and verified; application packaging was intentionally deferred."
@@ -120,4 +131,4 @@ bash scripts/verify_openjk_apk.sh "$ROOT/app/build/outputs/apk/debug/app-debug.a
 echo
 echo "PASS: OAgin debug APK contains the provenance-verified OpenJK ARM64 runtime."
 echo "PENDING: the native libraries have not been tested on a physical Android device."
-echo "Install the APK, test Jedi Outcast SP and Jedi Academy SP/MP separately, including network discovery/connect, touch input, audio and suspend/resume, then record the device smoke-test attestation."
+echo "Install the APK and test Jedi Outcast SP, Jedi Outcast MP (server browser, LAN/Internet join, protocol versions), Jedi Academy SP/MP, touch input, audio and suspend/resume; then record the device smoke-test attestation."
