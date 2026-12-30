@@ -1,3 +1,3 @@
 engine=package
-reason=2026-12-30-oagin-0.5.124-package-retry-fix-stale-regression-and-provenance-metadata
-revision=213
+reason=2026-12-30-oagin-0.5.125-q2repro-disable-forward-stick-shift-auto-sprint
+revision=214
