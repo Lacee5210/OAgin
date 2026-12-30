@@ -1,3 +1,37 @@
+## 2026-12-30 — weapon-wheel magenta/black placeholder protection
+
+The user supplied a gameplay screenshot with a large 2×2 magenta/black square on the right side while the weapon inventory/selection UI is active. The world geometry, weapon model and touch controls otherwise render normally.
+
+### Source-level diagnosis
+
+The pinned Q2REPRO renderer uses the following rerelease UI resources in `src/client/wheel.c`:
+- `/gfx/weaponwheel.png` — weapon-wheel background.
+- `/gfx/wheelbutton.png` — wheel's pointer/button image.
+
+At precache, the original code registered both images and immediately queried their dimensions without checking whether registration succeeded. In Q2REPRO's image loader, a failed `R_RegisterPic` resolves to the 32×32 `R_NOTEXTURE` magenta/black checker. The original `get_wheel_draw_size()` subtracts 74 pixels of transparent padding from the image width. With the 32px missing-image placeholder this produces a negative content size; the subsequent integer scale calculation can turn it into a roughly 512px draw rectangle. This matches the location, colors and size of the user's screenshot. The weapon wheel is placed at three-quarters of the HUD width, which also matches the observed right-side location.
+
+This identifies the rendering failure mechanism. It does not yet prove whether the two source assets are absent from the user's Enhanced PAK, fail to load for another filesystem reason, or contain invalid image data. The new startup warnings will identify the missing resource on the next device log.
+
+### Q2REPRO-only native correction
+
+The Android source preparer now patches the pinned upstream `src/client/wheel.c`:
+- Check the weapon-wheel image handle before reading dimensions.
+- If the image is missing or has invalid dimensions, suppress the background draw, set a safe 512px logical wheel size, and emit a specific warning.
+- Check the wheel-button image handle and suppress its draw if unavailable.
+- Use the safe wheel size throughout the scale calculation so a 32px placeholder can never generate a negative scale or giant checkerboard.
+- Keep the weapon icons, names, ammo counts, wheel input and selection logic intact.
+
+The fallback does not bundle or extract any commercial game artwork. It avoids rendering the engine's missing-texture placeholder while retaining the functional wheel contents. If the device log confirms the rerelease files are missing from the data search path, that asset discovery/staging problem can be addressed separately without redistributing proprietary files.
+
+### Build isolation and validation
+
+- Target: Q2REPRO ARM64 Core only.
+- Pinned Q2REPRO source and rerelease game submodule remain unchanged.
+- The fix is applied deterministically by `tools/prepare_q2repro_android.py` during the existing Q2REPRO-only build.
+- Other Engine Cores and the OAgin 0.5.125 app are not rebuilt.
+- Focused regression covers missing/invalid asset guards, safe sizing, both draw guards and patch idempotence.
+- Physical-device acceptance remains pending until the new standalone Q2REPRO Core is installed and the weapon wheel is opened again.
+
 # Quake II Enhanced Android runtime — Q2REPRO Core
 
 ## Device game-data finding — 2026-12-18
