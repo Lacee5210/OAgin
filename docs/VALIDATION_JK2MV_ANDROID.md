@@ -229,3 +229,36 @@ The published OAgin **0.5.129 / versionCode 137** integration candidate is [`oag
 Download: [OAgin-v0.5.129-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk). Checksum sidecar: [OAgin-v0.5.129-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk.sha256). The candidate is a prerelease; the stable/latest release was not changed.
 
 **Physical-device validation remains pending:** the APK has not yet been confirmed on the target phone. Install this build and test the Jedi Outcast Multiplayer entry, menu, server browser and a real server join, then controls, audio, pause/resume and relaunch. Until that is done, the fix is source-, native-Core- and APK-verified, but not physical-device-verified.
+
+
+## Legacy installed JK2MV menu PK3 compatibility repair — 2026-12-31
+
+### Device evidence and root cause
+
+The 2026-12-31 device log shows that the Outcast Multiplayer Java launch gate rejects the existing private `base/assetsmv.pk3` before invoking the JK2MV native client. The same log shows Outcast single-player reaching the native `SDL_main` entry point, while repeated `jko-mp` attempts stop at `OPENJK_GATE_REJECTED` with the screen message:
+
+`A korábban telepített JK2MV kiegészítőcsomag sérült vagy eltér a hitelesített buildtől; nem írom felül.`
+
+This is separate from the earlier renderer `bad getprocaddress` issue, which was corrected in the verified OpenJK/JK2MV Core. The current gate compared the complete ZIP-container SHA-256 of the installed OAgin-generated menu PK3 with the current APK asset. A harmless difference in ZIP timestamps, compression level or central-directory ordering can change that hash without changing a single uncompressed menu file. Therefore an older OAgin-generated `assetsmv.pk3` could be rejected even when its actual file payload was identical.
+
+The error does **not** establish that the legally purchased commercial Jedi Outcast archives are invalid. The commercial `assets0.pk3`, `assets1.pk3` and imported game data are separate from this OAgin-generated JK2MV menu/compatibility add-on. The repair does not rewrite, delete or repackage commercial game archives.
+
+### Safe migration behavior
+
+`Jk2MvPk3Content.hasSamePayload(existing, authenticated)` compares the exact entry path set and SHA-256 of every uncompressed file inside both PK3 ZIP containers. ZIP timestamps, compression level and entry ordering are ignored. It enforces safe relative entry paths, rejects case-insensitive duplicate entries and bounds inspection to 8,192 file entries and 64 MiB uncompressed data.
+
+When the existing `base/assetsmv.pk3` differs at the ZIP-byte level but all internal paths and uncompressed bytes match the authenticated current OAgin PK3, the app installs the authenticated package by same-directory atomic rename and emits `OPENJK_JK2MV_ASSETS_REFRESHED`. This is a safe format/container refresh, not a game-data overwrite.
+
+If any file path or uncompressed content differs, the archive is malformed, contains unsafe/duplicate paths or exceeds the comparison limits, the current file is preserved. The app emits `OPENJK_JK2MV_ASSETS_CONFLICT` and reports that the existing file was left untouched. This fail-closed behavior protects different user/mod PK3 files. It does not silently replace arbitrary content.
+
+### Regression and build status
+
+Five Android/JUnit cases cover equivalent payload with changed ZIP metadata, changed file content, extra/missing entries, duplicate case-insensitive paths and malformed archives. The package workflow now explicitly runs `:app:testDebugUnitTest` before restoring the 13 immutable Engine Core releases or assembling the APK. The source regression also checks the workflow step and the preserve/atomic-refresh branches.
+
+The app target is **OAgin 0.5.130 / versionCode 138**. The previously verified OpenJK/JK2MV Core remains unchanged and is reused. The package matrix selects only `engine=package`; no engine Core is to be rebuilt for this Java/host compatibility repair.
+
+The first 0.5.130 source-regression run reported two failures caused only by stale assertions expecting versionCode 137. Both expectations were corrected to 138 in commit `eb088e7`. The current package run is [#1434](https://github.com/Lacee5210/OAgin/actions/runs/53024732177); at the time of this documentation update its artifact-selection job succeeded, while the self-hosted APK job was queued. The APK, explicit JUnit run and physical-device retest are not yet claimed as complete.
+
+### Device acceptance still required
+
+After the 0.5.130 integration candidate is built, install it over the existing installation/profile that reproduces the error. Confirm that the app logs `OPENJK_JK2MV_ASSETS_REFRESHED` (or `OPENJK_JK2MV_ASSETS_READY` if it was already current), then reaches the JK2MV menu, server browser and a real server join. Also test controls, audio, pause/resume and relaunch. If the gate reports `OPENJK_JK2MV_ASSETS_CONFLICT`, do not delete the file: collect the new `oagin.log` and preserve the conflicting PK3 for diagnosis.

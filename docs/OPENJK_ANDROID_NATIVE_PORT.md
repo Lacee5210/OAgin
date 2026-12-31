@@ -148,3 +148,12 @@ Isolated workflow [#499](https://github.com/Lacee5210/OAgin/actions/runs/5300820
 The other twelve engine Core Releases remain unchanged. Package workflow [#1426](https://github.com/Lacee5210/OAgin/actions/runs/53009038406) selected only the package target, restored all thirteen verified Core archives and published the combined OAgin **0.5.129 / versionCode 137** integration candidate: [`oagin-apk-rc-jedi-outcast-mp-53009038406`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53009038406). The 220,284,471-byte APK SHA-256 is `80f1ebf41bd38eae617f5a9310b58112ee860d46bc4a06854574cf1924a780d1`. All 673 source regressions passed (2 skipped); the fourteen-runtime native hash inventory, ELF/dependency closure, APK manifest, and 16 KB alignment checks passed. No native engine was rebuilt during packaging; the stable/latest release was not changed.
 
 Physical-device validation remains pending: install the candidate and verify Outcast Multiplayer's menu, server browser, real server join, controls, audio, pause/resume and relaunch before calling it device-verified.
+
+
+## Legacy JK2MV menu-package refresh safety — OAgin 0.5.130
+
+A 2026-12-31 device log showed the Java multiplayer gate rejecting a previously installed `base/assetsmv.pk3` before the native JK2MV client launch. The old check compared the complete ZIP-container SHA-256, which can differ because of timestamps/compression/entry ordering even when the uncompressed menu files are identical.
+
+The host now uses `Jk2MvPk3Content` to compare exact relative entry paths and per-file SHA-256 values of the uncompressed payload. It ignores harmless ZIP metadata differences, rejects traversal and case-insensitive duplicates, and bounds the scan to 8,192 entries / 64 MiB. Only an identical internal payload is atomically refreshed. If any path or file bytes differ, the old PK3 is preserved and the gate reports a conflict. Commercial Jedi Outcast game-data PK3s are not touched.
+
+OAgin **0.5.130 / versionCode 138** includes five dedicated JUnit cases and the package workflow runs `:app:testDebugUnitTest` before artifact restoration and APK packaging. The build remains package-only and reuses the already verified OpenJK/JK2MV Core; no native engine rebuild is required. Physical-device validation of the refreshed legacy profile remains a release gate.
