@@ -33,7 +33,7 @@ public class OpenJkJk2MvAssetCompatibilityTest {
 
     @Test public void rejectsAnExistingPackageWithDifferentFileContents() throws Exception {
         File legacy = writePackage("legacy.pk3", 1_600_000_000_000L, Deflater.DEFAULT_COMPRESSION, false, false, false);
-        File authenticated = writePackage("authenticated.pk3", 1_700_000_000_000L, Deflater.DEFAULT_COMPRESSION, false, true, false);
+        File authenticated = writePackage("authenticated.pk3", 1_700_000_000_000L, Deflater.DEFAULT_COMPRESSION, true, true, false);
 
         assertFalse("different file contents must not be treated as an OAgin refresh.",
                 Jk2MvPk3Content.hasSamePayload(legacy, authenticated));

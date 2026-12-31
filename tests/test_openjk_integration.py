@@ -1120,7 +1120,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
         self.assertEqual(53008205206, artifact_runs['openjk'])
-        self.assertIn("0.5.129", artifact_runs["package_request"])
+        self.assertIn("0.5.130", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
@@ -1138,8 +1138,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 137", app_gradle)
-        self.assertIn("versionName '0.5.129'", app_gradle)
+        self.assertIn("versionCode 138", app_gradle)
+        self.assertIn("versionName '0.5.130'", app_gradle)
 
 
 if __name__ == '__main__':
