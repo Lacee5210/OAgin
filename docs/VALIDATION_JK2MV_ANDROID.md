@@ -187,3 +187,8 @@ The source fix therefore (1) opens the exact app-private GL4ES library first, us
 The patcher applies these changes after clean upstream source import. Its input requirements and marker checks include both renderer initializers; the native provenance verifier also refuses a runtime whose OpenJK source lacks the corrected resolver/fallback markers. Regression coverage checks the private-library ordering, GL4ES custom extension resolver, exact SP/MP fallbacks and clean-source patcher's idempotency.
 
 **Build boundary:** only the OpenJK Engine Core is selected for the next native build (`engine=openjk`). All previously verified engine Core Releases remain immutable and are reused later by the package-only APK workflow. The app version advances to `0.5.128` / versionCode `136`. Android device acceptance remains pending until this new Core and app candidate are installed and the Jedi Outcast Multiplayer launch, menu, server browser and actual server join are tested.
+
+
+### CI regression expectation correction — 2026-12-31
+
+The first source/regression pass for commit `2e1fcb1` completed 672 tests and exposed one stale assertion in the unrelated RTCW Core-preservation test. Its expected OpenJK matrix reason still named the previous JK2MV-only integration revision. The test now checks the current OpenJK-only GL4ES resolver/renderer-fallback selection reason. This changes only the test expectation; the RTCW Core Release reference and all published engine artifacts remain unchanged.

@@ -552,7 +552,7 @@ class RtcwCorePackageTests(unittest.TestCase):
         if selected_engine == "fteqw":
             self.assertIn("reason=2026-12-29-quake1-rotation-fix-force-patched-gles-disable-vulkan-priority-path", marker)
         if selected_engine == "openjk":
-            self.assertIn("reason=2026-12-30-jedi-outcast-multiplayer-jk2mv-android-native-core", marker)
+            self.assertIn("reason=2026-12-31-jedi-outcast-mp-gl4es-getprocaddress-renderer-fallback", marker)
         self.assertIn("Validate thirteen successful isolated engine run IDs", package_workflow)
         self.assertIn("Restore thirteen independently built ARM64 engine artifacts", package_workflow)
         self.assertEqual(2, package_workflow.count('"rtcw": "rtcw"'))
