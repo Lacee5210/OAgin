@@ -9,7 +9,7 @@ on:
         default: false
         type: boolean
   push:
-    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/catalog-cyberpunk-launch-cache, feature/universal-core-launch-progress, feature/core-plugin-host-api-v1, release/oagin-0.5.71]
+    branches: [main, integrate/quake4-openq4-0.15.0, integrate/doom3bfg-rbdoom-arm64-q4, feature/modular-engine-cores-library-scan-cache, feature/catalog-cyberpunk-launch-cache, feature/universal-core-launch-progress, feature/core-plugin-host-api-v1, feature/jedi-outcast-multiplayer-android, release/oagin-0.5.71]
     # The default-branch allowlist also includes this dedicated one-time stable release branch.
     paths:
       - '.oagin-engine-artifact-runs.json'
@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.OAGIN_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-      PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' || github.ref == 'refs/heads/feature/catalog-cyberpunk-launch-cache' || github.ref == 'refs/heads/feature/universal-core-launch-progress' }}
+      PACKAGE_VERIFIED_ENGINES_ONLY: ${{ inputs.package_verified_engines_only || github.ref == 'refs/heads/feature/modular-engine-cores-library-scan-cache' || github.ref == 'refs/heads/feature/catalog-cyberpunk-launch-cache' || github.ref == 'refs/heads/feature/universal-core-launch-progress' || github.ref == 'refs/heads/feature/jedi-outcast-multiplayer-android' }}
     outputs:
       runs: ${{ steps.read.outputs.runs }}
       ready: ${{ steps.read.outputs.ready }}
@@ -120,6 +120,7 @@ jobs:
                   "refs/heads/feature/modular-engine-cores-library-scan-cache",
                   "refs/heads/feature/catalog-cyberpunk-launch-cache",
                   "refs/heads/feature/universal-core-launch-progress",
+                  "refs/heads/feature/jedi-outcast-multiplayer-android",
               }
           )
           if package_verified_only and not (
@@ -778,6 +779,19 @@ jobs:
             --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
             --tag "oagin-apk-rc-launch-cache-${GITHUB_RUN_ID}" \
             --name "OAgin 0.5.83 universal launch-stage cache candidate (run ${GITHUB_RUN_ID})" \
+            --target "$GITHUB_SHA" \
+            --prerelease --no-make-latest
+
+      - name: Publish Jedi Outcast Multiplayer integration APK as a non-latest candidate
+        if: github.ref == 'refs/heads/feature/jedi-outcast-multiplayer-android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/publish_github_release.py \
+            --apk "release-assets/${{ steps.release_asset.outputs.apk_name }}" \
+            --checksum "release-assets/${{ steps.release_asset.outputs.apk_name }}.sha256" \
+            --tag "oagin-apk-rc-jedi-outcast-mp-${GITHUB_RUN_ID}" \
+            --name "OAgin ${{ steps.release_asset.outputs.version_name }} Jedi Outcast Multiplayer integration candidate (run ${GITHUB_RUN_ID})" \
             --target "$GITHUB_SHA" \
             --prerelease --no-make-latest
 

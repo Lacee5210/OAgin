@@ -1015,5 +1015,30 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(digest, manifest['sourceArchiveSha256'])
 
 
+    def test_jedi_outcast_mp_package_uses_verified_openjk_core_without_rebuilding_engines(self):
+        artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
+        self.assertEqual(52837755299, artifact_runs['openjk'])
+        matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
+        self.assertIn('engine=package', matrix)
+        self.assertIn('52837755299', matrix)
+
+        package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
+        per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
+        self.assertIn('feature/jedi-outcast-multiplayer-android', package_workflow)
+        self.assertIn('PACKAGE_VERIFIED_ENGINES_ONLY', package_workflow)
+        self.assertIn('OAGIN_USE_VERIFIED_OPENJK_JNILIBS=true', package_workflow)
+        self.assertIn('-x :openjk-runtime:bootstrapOpenJkAndroidDependencies', package_workflow)
+        self.assertIn(':app:assembleDebug', package_workflow)
+        self.assertIn('bash scripts/verify_openjk_apk.sh "$APK"', package_workflow)
+        self.assertIn('Publish Jedi Outcast Multiplayer integration APK as a non-latest candidate', package_workflow)
+        self.assertIn('oagin-apk-rc-jedi-outcast-mp-', package_workflow)
+        self.assertIn('if choice == "package"', per_engine_workflow)
+        self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
+
+        app_gradle = (ROOT / 'app/build.gradle').read_text()
+        self.assertIn("versionCode 135", app_gradle)
+        self.assertIn("versionName '0.5.127'", app_gradle)
+
+
 if __name__ == '__main__':
     unittest.main()
