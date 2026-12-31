@@ -50,12 +50,14 @@ def main() -> None:
     args = ap.parse_args()
     root = args.source.resolve()
     required = [root / "CMakeLists.txt", root / "code/CMakeLists.txt",
-                root / "code/rd-vanilla/CMakeLists.txt", root / "code/game/CMakeLists.txt",
+                root / "code/rd-vanilla/CMakeLists.txt", root / "code/rd-vanilla/tr_init.cpp",
+                root / "code/game/CMakeLists.txt",
                 root / "codeJK2/game/CMakeLists.txt", root / "shared/sys/sys_main.cpp",
                 root / "shared/sdl/sdl_input.cpp",
                 root / "code/client/cl_main.cpp", root / "code/rd-vanilla/qgl.h",
                 root / "codemp/CMakeLists.txt", root / "codemp/client/cl_main.cpp",
                 root / "codemp/rd-vanilla/CMakeLists.txt", root / "codemp/rd-vanilla/qgl.h",
+                root / "codemp/rd-vanilla/tr_init.cpp",
                 root / "codemp/game/CMakeLists.txt", root / "codemp/cgame/CMakeLists.txt", root / "codemp/ui/CMakeLists.txt", root / "codemp/mp3code/towave.c"]
     missing = [str(p) for p in required if not p.is_file()]
     if missing:
@@ -239,7 +241,9 @@ endif()
 void *WIN_GL_GetProcAddress( const char *proc )
 {
 #if defined(__ANDROID__)
+	typedef void *(*OaginGL4ESGetProcAddress)(const char *);
 	static void *gl4esHandle = NULL;
+	static OaginGL4ESGetProcAddress gl4esGetProcAddress = NULL;
 	if (!gl4esHandle)
 	{
 		const char *nativeDir = getenv("OAGIN_OPENJK_NATIVE_LIB_DIR");
@@ -247,12 +251,27 @@ void *WIN_GL_GetProcAddress( const char *proc )
 		{
 			char gl4esPath[MAX_OSPATH];
 			Com_sprintf(gl4esPath, sizeof(gl4esPath), "%s/libGL.so", nativeDir);
-			gl4esHandle = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
-			if (!gl4esHandle) gl4esHandle = dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL);
+			// OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST
+			// The extracted OAgin library must win over any platform/vendor libGL.so.
+			gl4esHandle = dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL);
+		}
+		// With extractNativeLibs=false, Android may expose the already loaded SONAME instead.
+		if (!gl4esHandle) gl4esHandle = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
+		if (gl4esHandle)
+		{
+			gl4esGetProcAddress = (OaginGL4ESGetProcAddress)dlsym(
+					gl4esHandle, "gl4es_GetProcAddress");
 		}
 	}
 	if (gl4esHandle)
 	{
+		// OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS
+		// GL4ES resolves its generated EXT/ARB aliases here, not through SDL's GLES-only resolver.
+		if (gl4esGetProcAddress)
+		{
+			void *symbol = gl4esGetProcAddress(proc);
+			if (symbol) return symbol;
+		}
 		void *symbol = dlsym(gl4esHandle, proc);
 		if (symbol) return symbol;
 	}
@@ -260,6 +279,36 @@ void *WIN_GL_GetProcAddress( const char *proc )
 	return SDL_GL_GetProcAddress( proc );
 }
 ''', "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER")
+
+    # GL_EXT_compiled_vertex_array is an optimization, not a required GL entry-point set.
+    # Android must fall back to the renderer's glArrayElement path instead of aborting.
+    renderer_fallback = '''			Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
+			qglLockArraysEXT = ( PFNGLLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glLockArraysEXT" );
+			qglUnlockArraysEXT = ( PFNGLUNLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glUnlockArraysEXT" );
+			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
+				Com_Error (ERR_FATAL, "bad getprocaddress");
+			}'''
+    renderer_fallback_replacement = '''			qglLockArraysEXT = ( PFNGLLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glLockArraysEXT" );
+			qglUnlockArraysEXT = ( PFNGLUNLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glUnlockArraysEXT" );
+			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
+#if defined(__ANDROID__)
+				// OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK
+				// This is an optional vertex-array optimization; retain the safe glArrayElement path.
+				qglLockArraysEXT = NULL;
+				qglUnlockArraysEXT = NULL;
+				Com_Printf("...compiled vertex arrays unavailable; using legacy vertex submission\n");
+#else
+				Com_Error (ERR_FATAL, "bad getprocaddress");
+#endif
+			} else {
+				Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
+			}'''
+    for renderer_path in (
+        root / "code/rd-vanilla/tr_init.cpp",
+        root / "codemp/rd-vanilla/tr_init.cpp",
+    ):
+        replace_once(renderer_path, renderer_fallback, renderer_fallback_replacement,
+                     "OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK")
 
     # Android full-screen menus use KEYCATCH_UI with an absolute SDL cursor.
     # Keep relative capture for gameplay only, but continue forwarding pointer
@@ -338,6 +387,10 @@ void *WIN_GL_GetProcAddress( const char *proc )
         "Android MP legacy cgame/UI/game module SONAME loader": (root / "shared/sys/sys_main.cpp", "OAGIN_ANDROID_NATIVE_PORT_MP_LEGACY_MODULE_LOAD"),
         "SDL Android native main export": (root / "shared/sys/sys_main.cpp", "#include <SDL_main.h>"),
         "GL4ES legacy OpenGL resolver": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER"),
+        "GL4ES private library is resolved before global SONAME": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST"),
+        "GL4ES extension resolver is used": (root / "shared/sdl/sdl_window.cpp", "OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS"),
+        "Jedi Outcast SP optional vertex-array fallback": (root / "code/rd-vanilla/tr_init.cpp", "OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK"),
+        "Jedi Outcast MP optional vertex-array fallback": (root / "codemp/rd-vanilla/tr_init.cpp", "OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK"),
         "OpenJK full-screen menu cursor mode": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_MOUSE_MODE"),
         "OpenJK menu cursor is visible": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_CURSOR_VISIBLE"),
         "OpenJK menu receives SDL mouse motion": (root / "shared/sdl/sdl_input.cpp", "OAGIN_ANDROID_MENU_MOUSE_MOTION"),

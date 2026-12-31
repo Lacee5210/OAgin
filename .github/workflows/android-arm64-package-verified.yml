@@ -127,6 +127,18 @@ jobs:
               os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" or branch_app_only
           ):
               raise SystemExit("App-only packaging is accepted only for manual dispatch or the dedicated OAgin feature branch.")
+          # Do not publish an APK from the previous engine manifest while this branch
+          # is rebuilding a corrected native Core. The package-only handoff is activated
+          # by the follow-up commit that changes the marker to engine=package.
+          if branch_app_only and marker_engine != "package":
+              print(
+                  "Package deferred: isolated engine request is still active "
+                  f"(engine={marker_engine or 'unspecified'}). Wait for the isolated Core Release before packaging.",
+                  file=sys.stderr,
+              )
+              print("ready=false")
+              print("runs={}")
+              sys.exit(0)
           if marker_engine != "package" and not package_verified_only:
               print(
                   "Package deferred: isolated engine request is still active "

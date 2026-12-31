@@ -505,11 +505,20 @@ static void GLimp_InitExtensions( void )
 	{
 		if ( r_ext_compiled_vertex_array->integer )
 		{
-			Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
 			qglLockArraysEXT = ( PFNGLLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glLockArraysEXT" );
 			qglUnlockArraysEXT = ( PFNGLUNLOCKARRAYSEXTPROC ) ri.GL_GetProcAddress( "glUnlockArraysEXT" );
 			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
+#if defined(__ANDROID__)
+				// OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK
+				// This is an optional vertex-array optimization; retain the safe glArrayElement path.
+				qglLockArraysEXT = NULL;
+				qglUnlockArraysEXT = NULL;
+				Com_Printf("...compiled vertex arrays unavailable; using legacy vertex submission\n");
+#else
 				Com_Error (ERR_FATAL, "bad getprocaddress");
+#endif
+			} else {
+				Com_Printf ("...using GL_EXT_compiled_vertex_array\n" );
 			}
 		}
 		else

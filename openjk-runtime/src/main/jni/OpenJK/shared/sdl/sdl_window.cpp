@@ -956,7 +956,9 @@ void WIN_SetGamma( glconfig_t *glConfig, byte red[256], byte green[256], byte bl
 void *WIN_GL_GetProcAddress( const char *proc )
 {
 #if defined(__ANDROID__)
+	typedef void *(*OaginGL4ESGetProcAddress)(const char *);
 	static void *gl4esHandle = NULL;
+	static OaginGL4ESGetProcAddress gl4esGetProcAddress = NULL;
 	if (!gl4esHandle)
 	{
 		const char *nativeDir = getenv("OAGIN_OPENJK_NATIVE_LIB_DIR");
@@ -964,12 +966,27 @@ void *WIN_GL_GetProcAddress( const char *proc )
 		{
 			char gl4esPath[MAX_OSPATH];
 			Com_sprintf(gl4esPath, sizeof(gl4esPath), "%s/libGL.so", nativeDir);
-			gl4esHandle = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
-			if (!gl4esHandle) gl4esHandle = dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL);
+			// OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST
+			// The extracted OAgin library must win over any platform/vendor libGL.so.
+			gl4esHandle = dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL);
+		}
+		// With extractNativeLibs=false, Android may expose the already loaded SONAME instead.
+		if (!gl4esHandle) gl4esHandle = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
+		if (gl4esHandle)
+		{
+			gl4esGetProcAddress = (OaginGL4ESGetProcAddress)dlsym(
+					gl4esHandle, "gl4es_GetProcAddress");
 		}
 	}
 	if (gl4esHandle)
 	{
+		// OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS
+		// GL4ES resolves its generated EXT/ARB aliases here, not through SDL's GLES-only resolver.
+		if (gl4esGetProcAddress)
+		{
+			void *symbol = gl4esGetProcAddress(proc);
+			if (symbol) return symbol;
+		}
 		void *symbol = dlsym(gl4esHandle, proc);
 		if (symbol) return symbol;
 	}

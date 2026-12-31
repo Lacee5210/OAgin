@@ -340,9 +340,52 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_GL4ES_SOURCE_DIR', renderer_cmake)
         self.assertIn('Sys_LoadAndroidNativeLibrary', sys_main)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER', window)
+        self.assertIn('OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST', window)
+        self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', window)
+        self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK',
+                      (source / 'code/rd-vanilla/tr_init.cpp').read_text())
+        self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK',
+                      (source / 'codemp/rd-vanilla/tr_init.cpp').read_text())
         loader = sys_main[sys_main.index('void *Sys_LoadDll( const char *name'):sys_main.index('#if defined(MACOS_X) && !defined(_JK2EXE)')]
         self.assertLess(loader.index('COM_CompareExtension( name, ".pk3" )'),
                         loader.index('OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL'))
+
+    def test_gl4es_resolver_uses_private_library_and_gl4es_extension_lookup_first(self):
+        source = ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sdl/sdl_window.cpp'
+        text = source.read_text()
+        private_load = text.index('dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL)')
+        global_fallback = text.index('dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL)')
+        extension_lookup = text.index('gl4es_GetProcAddress')
+        self.assertLess(private_load, global_fallback)
+        self.assertIn('OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST', text)
+        self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', text)
+        self.assertIn('gl4esGetProcAddress(proc)', text)
+        self.assertLess(extension_lookup, text.index('void *symbol = dlsym(gl4esHandle, proc)'))
+
+    def test_android_optional_compiled_vertex_arrays_fall_back_without_fatal_error(self):
+        for relative in (
+            'openjk-runtime/src/main/jni/OpenJK/code/rd-vanilla/tr_init.cpp',
+            'openjk-runtime/src/main/jni/OpenJK/codemp/rd-vanilla/tr_init.cpp',
+        ):
+            source = (ROOT / relative).read_text()
+            self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK', source)
+            self.assertIn('#if defined(__ANDROID__)', source)
+            self.assertIn('qglLockArraysEXT = NULL;', source)
+            self.assertIn('qglUnlockArraysEXT = NULL;', source)
+            self.assertIn('using legacy vertex submission', source)
+            self.assertIn('Com_Error (ERR_FATAL, "bad getprocaddress");', source)
+            self.assertIn('if ( qglLockArraysEXT )', source)
+
+    def test_gl4es_exports_compiled_vertex_array_proc_lookup_aliases(self):
+        gl4es = ROOT / 'openjk-runtime/src/main/jni/gl4es'
+        getter = (gl4es / 'src/gl/getter.c').read_text()
+        lookup = (gl4es / 'src/gl/gl_lookup.c').read_text()
+        implementation = (gl4es / 'src/gl/gl4es.c').read_text()
+        self.assertIn('GL_EXT_compiled_vertex_array ', getter)
+        self.assertIn('_EXT(glLockArrays);', lookup)
+        self.assertIn('_EXT(glUnlockArrays);', lookup)
+        self.assertIn('AliasExport(void,glLockArrays,EXT,', implementation)
+        self.assertIn('AliasExport(void,glUnlockArrays,EXT,', implementation)
 
     def test_android_openjk_renderer_uses_actual_sdl_surface_view_dimensions(self):
         source_root = ROOT / 'openjk-runtime/src/main/jni'
@@ -873,11 +916,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
         required = (
             'CMakeLists.txt', 'code/CMakeLists.txt', 'code/rd-vanilla/CMakeLists.txt',
             'code/game/CMakeLists.txt', 'codeJK2/game/CMakeLists.txt',
+            'code/rd-vanilla/tr_init.cpp',
             'shared/sys/sys_main.cpp', 'code/client/cl_main.cpp',
             'code/rd-vanilla/qgl.h', 'shared/sdl/sdl_window.cpp',
             'shared/sdl/sdl_input.cpp',
             'codemp/CMakeLists.txt', 'codemp/client/cl_main.cpp',
             'codemp/rd-vanilla/CMakeLists.txt', 'codemp/rd-vanilla/qgl.h',
+            'codemp/rd-vanilla/tr_init.cpp',
             'codemp/game/CMakeLists.txt', 'codemp/cgame/CMakeLists.txt',
             'codemp/ui/CMakeLists.txt', 'codemp/mp3code/towave.c',
         )
@@ -898,6 +943,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
             body = source[start:end]
             self.assertEqual(body.count('OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'), 1)
             self.assertIn('Sys_LoadAndroidNativeLibrary(filename)', body)
+            patched_window = (root / 'shared/sdl/sdl_window.cpp').read_text()
+            self.assertIn('OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST', patched_window)
+            self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', patched_window)
+            for relative in ('code/rd-vanilla/tr_init.cpp', 'codemp/rd-vanilla/tr_init.cpp'):
+                patched_renderer = (root / relative).read_text()
+                self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK', patched_renderer)
+                self.assertIn('using legacy vertex submission', patched_renderer)
             loader = source[source.index('void *Sys_LoadDll( const char *name'):source.index('#if defined(MACOS_X) && !defined(_JK2EXE)')]
             self.assertLess(loader.index('COM_CompareExtension( name, ".pk3" )'),
                             loader.index('OAGIN_ANDROID_NATIVE_PORT_LIBRARY_CALL'))
@@ -1015,17 +1067,20 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(digest, manifest['sourceArchiveSha256'])
 
 
-    def test_jedi_outcast_mp_package_uses_verified_openjk_core_without_rebuilding_engines(self):
+    def test_jedi_outcast_mp_gl4es_fix_selects_only_openjk_native_build(self):
         artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
         self.assertEqual(52837755299, artifact_runs['openjk'])
         matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
-        self.assertIn('engine=package', matrix)
-        self.assertIn('52837755299', matrix)
+        self.assertIn('engine=openjk', matrix)
+        self.assertIn('jedi-outcast-mp-gl4es-getprocaddress-renderer-fallback', matrix)
+        self.assertEqual(52837755299, artifact_runs['openjk'])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
         self.assertIn('feature/jedi-outcast-multiplayer-android', package_workflow)
         self.assertIn('PACKAGE_VERIFIED_ENGINES_ONLY', package_workflow)
+        self.assertIn('if branch_app_only and marker_engine != "package":', package_workflow)
+        self.assertIn('Package deferred: isolated engine request is still active', package_workflow)
         self.assertIn('OAGIN_USE_VERIFIED_OPENJK_JNILIBS=true', package_workflow)
         self.assertIn('-x :openjk-runtime:bootstrapOpenJkAndroidDependencies', package_workflow)
         self.assertIn(':app:assembleDebug', package_workflow)
@@ -1036,8 +1091,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 135", app_gradle)
-        self.assertIn("versionName '0.5.127'", app_gradle)
+        self.assertIn("versionCode 136", app_gradle)
+        self.assertIn("versionName '0.5.128'", app_gradle)
 
 
 if __name__ == '__main__':
