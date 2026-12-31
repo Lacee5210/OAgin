@@ -129,3 +129,19 @@ The isolated [OpenJK ARM64 run #486](https://github.com/Lacee5210/OAgin/actions/
 ## Native verifier stale menu-prefix marker — 2026-12-30
 
 The isolated [OpenJK ARM64 run #487](https://github.com/Lacee5210/OAgin/actions/runs/52835606242) passed all 668 source/regression tests, the pinned JK2MV/MVSDK bootstrap and both patcher passes, Android SDK/NDK setup, CMake/source checks and generated the valid 1,528,129-byte `assetsmv.pk3`. Crucially, the full Gradle/NDK native build completed successfully. The ELF verifier then confirmed GLOBAL DEFAULT `vmMain` and `dllEntry` exports for `libjk2mpgame_arm64.so`, `libcgame_arm64.so`, `libui_arm64.so`, and `libjk2mvmenu_arm64.so`, and confirmed the `SDL_main` export from `libjk2mvmp.so`. The job failed only in its final source-provenance check because `scripts/verify_openjk_native.sh` still required the removed `OAGIN_ANDROID_NATIVE_PORT_MENU_PREFIX` marker in `src/CMakeLists.txt`. The current patch intentionally consolidated this into `OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX`; the stale verifier expectation is removed and a regression now asserts that the verifier requires the current marker and rejects the obsolete one. Because the verifier exited early, the exact 19-library inventory, ELF/dependency closure, 16 KB alignment audit, Core provenance packaging and Release artifact were not completed or published. The next isolated run must repeat the native build, pass all post-build verification, and then package/publish the OpenJK Core and combine the APK.
+
+
+## Successful OpenJK + JK2MV ARM64 native Core — workflow #488
+
+The isolated [workflow #488](https://github.com/Lacee5210/OAgin/actions/runs/52837755299) completed successfully for the single selected engine `openjk` on commit `2e5022e32844f535acde857832a795a62cd55278`. All 668 repository source/regression tests passed. The Android Gradle/CMake native build completed successfully, followed by the post-build verifier.
+
+The verifier accepted the exact 19-library ARM64 inventory:
+`libGL.so`, `libOJK2.so`, `libc++_shared.so`, `libcgame.so`, `libcgame_arm64.so`, `libjagame.so`, `libjampgame.so`, `libjk2mpgame_arm64.so`, `libjk2mvmenu_arm64.so`, `libjk2mvmp.so`, `libjospgame.so`, `libopenjk_mp.so`, `libopenjk_sp.so`, `libopenjo_sp.so`, `librd-vanilla.so`, `librdjosp-vanilla.so`, `librdsp-vanilla.so`, `libui.so`, and `libui_arm64.so`. Each was verified as little-endian ELF64/AArch64 ET_DYN with 16 KB PT_LOAD alignment. The complete native `DT_NEEDED` dependency closure passed. The dedicated JK2MV game, cgame, UI and menu modules exported GLOBAL DEFAULT `vmMain` and `dllEntry`; `libjk2mvmp.so` exported GLOBAL DEFAULT `SDL_main`. Native runtime inventory and source provenance were recorded in the packaged Core. The generated JK2MV menu/compatibility PK3 passed ZIP integrity validation and the release kept commercial Jedi game data out of the bundle.
+
+The native Core was published successfully as prerelease [`oagin-engine-openjk-52837755299`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-52837755299). Its archive is `OAgin-ARM64-openjk-52837755299.tar.gz` (50,056,318 bytes), SHA-256:
+
+`5672907e3ae7117242fcf884319dfd3654d6366cd59c7ceff89a62276f85ed6e`
+
+The matching `.sha256` file was also uploaded. The publish job re-verified the persisted archive checksum before uploading and removed the temporary runner-side archive only after successful publication.
+
+**Scope boundary:** the per-engine workflow intentionally deferred application packaging; the combined ARM64 APK job was skipped. This result certifies the native OpenJK/JK2MV Core and its Release asset, not a new combined APK or a physical-device launch. APK assembly and on-device multiplayer validation remain separate follow-up checks.
