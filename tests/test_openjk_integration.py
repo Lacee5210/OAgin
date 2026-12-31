@@ -1102,7 +1102,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
         self.assertIn(matrix_engine, ("openjk", "package"))
-        self.assertIn('jedi-outcast-mp-gl4es-getprocaddress-renderer-fallback', matrix)
+        self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
         self.assertEqual(52977733793, artifact_runs['openjk'])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
