@@ -40,6 +40,7 @@ def main():
     sysmain = root / "src/sys/sys_main.cpp"
     sysunix = root / "src/sys/sys_unix.cpp"
     window = root / "src/sdl/sdl_window.cpp"
+    renderer = root / "src/renderer/tr_init.cpp"
     sound = root / "src/client/snd_local.h"
     snd_dma = root / "src/client/snd_dma.cpp"
     mp3_towave = root / "libs/mp3/towave.c"
@@ -49,7 +50,7 @@ def main():
     png = root / "libs/libpng/CMakeLists.txt"
     zlib = root / "libs/zlib/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, sound, snd_dma, mp3_towave, minizip, mongoose, jpeg, png, zlib,
+        cm, src, sdk, sysmain, sysunix, window, renderer, sound, snd_dma, mp3_towave, minizip, mongoose, jpeg, png, zlib,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -372,6 +373,85 @@ skip_crash:
         new = unmask('# ' + marker + '\nif(NOT MSVC AND NOT ANDROID)\n\t# Desktop modules are prefix-less; Android packages lib*.so.\n\tset_target_properties(@{' + target + '} PROPERTIES PREFIX "")\nendif()\n')
         once(p, old, new, marker)
 
+    # The standalone JK2MV client has its own SDL resolver. OpenJK's shared
+    # resolver does not participate in this separately linked SDL implementation.
+    once(window,
+        '#include "sdl_icon.h"\n',
+        '#include "sdl_icon.h"\n#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <cstdlib>\n#endif\n',
+        "OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE")
+    once(window,
+        """void *WIN_GL_GetProcAddress( const char *proc )
+{
+\treturn SDL_GL_GetProcAddress( proc );
+}
+""",
+        """// OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER
+void *WIN_GL_GetProcAddress( const char *proc )
+{
+#if defined(__ANDROID__)
+\ttypedef void *(*OaginGL4ESGetProcAddress)(const char *);
+\tstatic void *gl4esHandle = NULL;
+\tstatic OaginGL4ESGetProcAddress gl4esGetProcAddress = NULL;
+\tif (!gl4esHandle)
+\t{
+\t\tconst char *nativeDir = getenv("OAGIN_OPENJK_NATIVE_LIB_DIR");
+\t\tif (nativeDir && nativeDir[0])
+\t\t{
+\t\t\tchar gl4esPath[MAX_OSPATH];
+\t\t\tCom_sprintf(gl4esPath, sizeof(gl4esPath), "%s/libGL.so", nativeDir);
+\t\t\t// OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST
+\t\t\tgl4esHandle = dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL);
+\t\t}
+\t\tif (!gl4esHandle) gl4esHandle = dlopen("libGL.so", RTLD_NOW | RTLD_LOCAL);
+\t\tif (gl4esHandle)
+\t\t{
+\t\t\tgl4esGetProcAddress = (OaginGL4ESGetProcAddress)dlsym(
+\t\t\t\t\tgl4esHandle, "gl4es_GetProcAddress");
+\t\t}
+\t}
+\tif (gl4esHandle)
+\t{
+\t\t// OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS
+\t\tif (gl4esGetProcAddress)
+\t\t{
+\t\t\tvoid *symbol = gl4esGetProcAddress(proc);
+\t\t\tif (symbol) return symbol;
+\t\t}
+\t\tvoid *symbol = dlsym(gl4esHandle, proc);
+\t\tif (symbol) return symbol;
+\t}
+#endif
+\treturn SDL_GL_GetProcAddress( proc );
+}
+""",
+        "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER")
+
+    # The pinned JK2MV renderer independently treats this optional accelerator
+    # as fatal. Keep desktop behavior, but disable both pointers on Android if
+    # GL4ES cannot resolve the pair; its existing draw path checks qglLockArraysEXT.
+    renderer_fallback_old = r"""			Com_Printf("...using GL_EXT_compiled_vertex_array\n");
+			qglLockArraysEXT = (void (APIENTRY *)(int, int)) WIN_GL_GetProcAddress("glLockArraysEXT");
+			qglUnlockArraysEXT = (void (APIENTRY *)(void)) WIN_GL_GetProcAddress("glUnlockArraysEXT");
+			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
+				Com_Error(ERR_FATAL, "bad getprocaddress");
+			}"""
+    renderer_fallback_new = r"""			qglLockArraysEXT = (void (APIENTRY *)(int, int)) WIN_GL_GetProcAddress("glLockArraysEXT");
+			qglUnlockArraysEXT = (void (APIENTRY *)(void)) WIN_GL_GetProcAddress("glUnlockArraysEXT");
+			if (!qglLockArraysEXT || !qglUnlockArraysEXT) {
+#if defined(__ANDROID__)
+				// OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK
+				qglLockArraysEXT = NULL;
+				qglUnlockArraysEXT = NULL;
+				Com_Printf("...compiled vertex arrays unavailable; using legacy vertex submission\n");
+#else
+				Com_Error(ERR_FATAL, "bad getprocaddress");
+#endif
+			} else {
+				Com_Printf("...using GL_EXT_compiled_vertex_array\n");
+			}"""
+    once(renderer, renderer_fallback_old, renderer_fallback_new,
+         "OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK")
+
     # Android creates an ES 2.0 EGL surface. GL4ES supplies legacy GL entry points.
     once(window,
         """\t\t\tif ( windowDesc->gl.majorVersion )
@@ -467,7 +547,11 @@ endif()
         (sysmain, ["OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN"]),
         (sysunix, ["OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER",
                    "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME"]),
-        (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT"]),
+        (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT",
+                  "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER",
+                  "OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST",
+                  "OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS"]),
+        (renderer, ["OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK"]),
         (sound, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO"]),
         (snd_dma, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK"]),
         (mp3_towave, ["OAGIN_ANDROID_NATIVE_PORT_NO_OSS"]),
@@ -476,7 +560,7 @@ endif()
         text = read(path)
         for marker in markers:
             if marker not in text: raise RuntimeError(f"patch verification failed ({marker}): {path}")
-    print("PASS: JK2MV Android patch applied (SDL2, GLES2/GL4ES, native modules, SDL audio, 16 KB alignment).")
+    print("PASS: JK2MV Android patch applied (SDL2, GLES2, private GL4ES proc lookup, optional renderer fallback, native modules, SDL audio, 16 KB alignment).")
 
 if __name__ == "__main__":
     main()

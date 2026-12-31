@@ -176,18 +176,15 @@ The matching `.sha256` sidecar is included in the Release. The stable/latest OAg
 **Device acceptance remains separate:** the new APK must be installed over the previous `0.5.126-debug` build and exercised on the target Android device. Confirm that `jko-mp` is no longer catalogue-only, that the JK2MV menu and server browser open, that a multiplayer server can be joined, and that controls, audio, pause/resume and repeated launch work. Jedi Outcast single-player and Jedi Academy single-player/multiplayer should also be regression-checked. Until these physical-device checks are complete, the runtime status remains `NATIVE BUILD VERIFIED / DEVICE TEST PENDING`, not device-tested.
 
 
-## Device failure: GL4ES extension-procedure lookup — 2026-12-31
+## First GL4ES hotfix attempt — coverage gap found by device retest — 2026-12-31
 
-The OAgin `0.5.127-debug` Android screenshot shows the renderer's exact fatal string, `bad getprocaddress`. Source tracing identifies both possible call sites: OpenJK Jedi Outcast/Jedi Academy single-player renderer `code/rd-vanilla/tr_init.cpp`, and the dedicated JK2MV multiplayer renderer `codemp/rd-vanilla/tr_init.cpp`. Both treat `GL_EXT_compiled_vertex_array` as fatal when either `glLockArraysEXT` or `glUnlockArraysEXT` cannot be resolved. These are optional compiled-vertex-array optimization functions; their renderer call sites already test the lock function pointer and can use the normal `glArrayElement` submission path when the accelerator is unavailable.
+The OAgin 0.5.127/0.5.128 device screenshot shows the renderer fatal message `bad getprocaddress`. The first source investigation correctly identified the optional `GL_EXT_compiled_vertex_array` entry points as a likely failure point, but it incorrectly treated OpenJK's `codemp/rd-vanilla/tr_init.cpp` as the dedicated JK2MV Multiplayer renderer.
 
-The pinned OAgin GL4ES source advertises `GL_EXT_compiled_vertex_array`, implements both functions and provides the generated EXT aliases in `gl4es_GetProcAddress()`. The previous Android resolver instead tried a process-global `libGL.so` before the app-private `nativeLibraryDir/libGL.so`, and queried SDL's GLES resolver after a plain `dlsym`. This could select a different GL implementation and fail to return GL4ES's generated extension aliases.
+That assumption was wrong: `jko-mp` enters the separately pinned JK2MV client built from `openjk-runtime/src/main/jni/JK2MV`, not OpenJK's `codemp` renderer. The OpenJK-only hotfix updated the OpenJK SP / OpenJK MP renderer sources and `OpenJK/shared/sdl/sdl_window.cpp`, but the original `tools/patch_jk2mv_android.py` did not patch either of the independent JK2MV files:
+- `src/sdl/sdl_window.cpp` — `WIN_GL_GetProcAddress()` returned only `SDL_GL_GetProcAddress(proc)`, bypassing the GL4ES generated extension aliases.
+- `src/renderer/tr_init.cpp` — missing `glLockArraysEXT` or `glUnlockArraysEXT` still called `Com_Error(ERR_FATAL, "bad getprocaddress")`.
 
-The source fix therefore (1) opens the exact app-private GL4ES library first, using the loaded SONAME only as a no-extraction fallback; (2) resolves GL extension entry points through the GL4ES-specific `gl4es_GetProcAddress()` before direct `dlsym` or SDL fallback; and (3) makes the compiled-vertex-array optimization fail open on Android by nulling both optional function pointers and retaining the legacy vertex submission path, while preserving the original fatal check on desktop builds. Both the Jedi Outcast SP renderer and the JK2MV MP renderer receive the same patch.
-
-The patcher applies these changes after clean upstream source import. Its input requirements and marker checks include both renderer initializers; the native provenance verifier also refuses a runtime whose OpenJK source lacks the corrected resolver/fallback markers. Regression coverage checks the private-library ordering, GL4ES custom extension resolver, exact SP/MP fallbacks and clean-source patcher's idempotency.
-
-**Build boundary:** only the OpenJK Engine Core is selected for the next native build (`engine=openjk`). All previously verified engine Core Releases remain immutable and are reused later by the package-only APK workflow. The app version advances to `0.5.128` / versionCode `136`. Android device acceptance remains pending until this new Core and app candidate are installed and the Jedi Outcast Multiplayer launch, menu, server browser and actual server join are tested.
-
+The uploaded `oagin.log` from 2026-12-31 18:12 confirms that the Activity, native library plan, SDL host and client entry point succeeded: `libjk2mvmp.so` was loaded and `SDL_main` was entered. The remaining crash is downstream in the standalone JK2MV renderer, consistent with the screenshot. The successful OpenJK Core workflow #492 and package-only workflow #1418 therefore did **not** establish that the dedicated JK2MV renderer fix was present; #493 was a no-native-build handoff and #1418 reused the already published Core.
 
 ### CI regression expectation correction — 2026-12-31
 
@@ -196,8 +193,18 @@ The first source/regression pass for commit `2e1fcb1` completed 672 tests and ex
 
 ## Verified OpenJK/JK2MV Core hotfix build — 2026-12-31
 
-The isolated [OpenJK build workflow #52977733793](https://github.com/Lacee5210/OAgin/actions/runs/52977733793) completed successfully from source commit `f43d5b0b4fb1d1bdec11a7bdd52c649fb917db93`. All 672 repository tests passed. The clean dependency bootstrap re-applied and verified the GL4ES private-library/procedure resolver and the Android-only optional compiled-vertex-array fallback in both renderer initializers.
+The isolated [OpenJK build workflow #52977733793](https://github.com/Lacee5210/OAgin/actions/runs/52977733793) completed successfully from source commit `f43d5b0b4fb1d1bdec11a7bdd52c649fb917db93`. All 672 repository tests passed. The clean dependency bootstrap applied the GL4ES private-library/procedure resolver and Android-only optional compiled-vertex-array fallback inside the OpenJK source tree (OpenJK SP and its `codemp` MP renderer). It did not patch the separately checked-out JK2MV `src/sdl/sdl_window.cpp` or `src/renderer/tr_init.cpp`; the successful build verified compilation and the 19-library ABI/inventory, but it did not remove the `jko-mp` device startup failure.
 
 The dedicated JK2MV client, four VM/menu modules and OpenJK SP/MP sets built successfully. All 19 native engine libraries passed ELF64/AArch64, ET_DYN and 16 KB PT_LOAD checks; the complete DT_NEEDED closure passed; JK2MV `vmMain`/`dllEntry` and client `SDL_main` exports passed. The generated JK2MV menu/compatibility PK3 was 1,528,129 bytes and passed ZIP validation. The verified Core Release is [oagin-engine-openjk-52977733793](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-52977733793). Its archive `OAgin-ARM64-openjk-52977733793.tar.gz` is 50,053,805 bytes.
 
 **Device status remains pending:** the fixed APK must still be installed and tested on the target phone. Successful native compilation and static verification do not yet establish that the game opens, renders and connects to an actual multiplayer server.
+
+## Dedicated JK2MV renderer correction — 2026-12-31
+
+The pinned JK2MV patcher now modifies the actual client sources rather than assuming OpenJK's SDL / renderer files are shared:
+
+- Its own `src/sdl/sdl_window.cpp` now opens the app-private `$OAGIN_OPENJK_NATIVE_LIB_DIR/libGL.so` before the SONAME fallback and resolves extension aliases via GL4ES `gl4es_GetProcAddress()` before direct `dlsym` or SDL fallback.
+- Its own `src/renderer/tr_init.cpp` now disables both compiled-vertex-array pointers and continues with the already-supported legacy vertex-submission path on Android when either optional pointer is unavailable. Desktop behavior remains unchanged and retains the original fatal diagnostic.
+- The bootstrap still checks out the two exact pinned upstream revisions and runs the patcher twice. New source markers are checked by the patcher, repository regressions and `scripts/verify_openjk_native.sh`; an incomplete JK2MV patch can no longer produce a successful native provenance manifest.
+
+The next isolated native build selects **only** `engine=openjk` because that Core includes `libjk2mvmp.so` and the JK2MV modules. Every other verified Engine Core Release remains unchanged. App package target: **0.5.129 / versionCode 137**. Source verification, isolated Core build, package-only APK verification and physical-device retest are pending; no device success is claimed yet.

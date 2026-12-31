@@ -1,5 +1,8 @@
 # OpenJK + JK2MV native Android runtime — OAgin development branch
 
+> **Correction after the 0.5.128 device retest — 2026-12-31:** the uploaded trace enters the separately compiled `libjk2mvmp.so` / `SDL_main`, then fails in the JK2MV renderer. The earlier #492 fix updated OpenJK's own renderers and SDL resolver, not the independently checked-out JK2MV `src/renderer/tr_init.cpp` and `src/sdl/sdl_window.cpp`. The JK2MV-specific patcher and native source attestation are now being extended to cover those exact files. Only the OpenJK Core is selected for rebuild; other successful Engine Cores are preserved. See [VALIDATION_JK2MV_ANDROID.md](VALIDATION_JK2MV_ANDROID.md).
+
+
 > **JK2MV GL4ES startup hotfix — native Core built, verified and released, 2026-12-31:** isolated workflow [#52977733793](https://github.com/Lacee5210/OAgin/actions/runs/52977733793) passed all 672 regressions, built the dedicated OpenJK/JK2MV ARM64 native set and verified all 19 libraries, AArch64 ELF type, 16 KB PT_LOAD alignment, complete DT_NEEDED closure and JK2MV/SDL entry-point exports. Release: [oagin-engine-openjk-52977733793](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-52977733793). The build selected only OpenJK; all other engine Core releases were not rebuilt. APK packaging is the next independent step; device gameplay remains pending.
 
 

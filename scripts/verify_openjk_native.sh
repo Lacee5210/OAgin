@@ -107,6 +107,12 @@ source_markers = {
     ],
     jk2mv_source / 'src/sdl/sdl_window.cpp': [
         'OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT',
+        'OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER',
+        'OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST',
+        'OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS',
+    ],
+    jk2mv_source / 'src/renderer/tr_init.cpp': [
+        'OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK',
     ],
     jk2mv_source / 'src/client/snd_local.h': [
         'OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO',

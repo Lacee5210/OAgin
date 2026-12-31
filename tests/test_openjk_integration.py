@@ -85,6 +85,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('replacement missing idempotency marker', patcher)
         self.assertIn('injected block missing idempotency marker', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER', patcher)
+        self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MVSDK_SETUP_INCLUDE', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MINIZIP_INCLUDE', patcher)
@@ -361,6 +363,32 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', text)
         self.assertIn('gl4esGetProcAddress(proc)', text)
         self.assertLess(extension_lookup, text.index('void *symbol = dlsym(gl4esHandle, proc)'))
+
+    def test_dedicated_jk2mv_uses_private_gl4es_resolver_and_optional_array_fallback(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+
+        self.assertIn('renderer = root / "src/renderer/tr_init.cpp"', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER', patcher)
+        self.assertIn('OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST', patcher)
+        self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', patcher)
+        self.assertLess(patcher.index('gl4esGetProcAddress(proc)'),
+                        patcher.index('void *symbol = dlsym(gl4esHandle, proc)'))
+        self.assertIn('OAGIN_OPENJK_NATIVE_LIB_DIR', patcher)
+        self.assertIn('dlopen(gl4esPath, RTLD_NOW | RTLD_LOCAL)', patcher)
+
+        self.assertIn('once(window,', patcher)
+        self.assertIn('once(renderer,', patcher)
+        self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK', patcher)
+        self.assertIn('using legacy vertex submission', patcher)
+        self.assertIn('#if defined(__ANDROID__)', patcher)
+        self.assertIn('Com_Error(ERR_FATAL, "bad getprocaddress");', patcher)
+
+        self.assertIn("jk2mv_source / 'src/sdl/sdl_window.cpp':", verifier)
+        self.assertIn("jk2mv_source / 'src/renderer/tr_init.cpp':", verifier)
+        self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER'", verifier)
+        self.assertIn("'OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK'", verifier)
 
     def test_android_optional_compiled_vertex_arrays_fall_back_without_fatal_error(self):
         for relative in (

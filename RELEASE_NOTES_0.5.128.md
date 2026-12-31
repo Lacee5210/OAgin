@@ -1,14 +1,7 @@
-# OAgin 0.5.128
+# OAgin 0.5.128 — superseded for Jedi Outcast Multiplayer
 
-## Jedi Knight II: Jedi Outcast Multiplayer startup fix
+The 0.5.128 candidate packaged the first GL4ES procedure-resolution hotfix. It updated the OpenJK-owned renderer and SDL source paths, but did **not** patch the separately pinned JK2MV client's own renderer and SDL procedure resolver.
 
-- Fix Android GL procedure resolution so the renderer uses the app-private GL4ES library before any process-global `libGL.so`.
-- Resolve legacy OpenGL extension entry points through GL4ES's `gl4es_GetProcAddress()` API first, then use direct symbol and SDL fallbacks.
-- Treat `GL_EXT_compiled_vertex_array` as an optional optimization on Android. If either entry point is not returned, disable both pointers and continue with the renderer's legacy vertex submission path rather than aborting with `bad getprocaddress`.
-- Apply the same correction to Jedi Outcast SP and the dedicated JK2MV multiplayer renderer.
-- Rebuild only the OpenJK native Engine Core; preserve every other successful engine Release.
-- Package app version **0.5.128** / versionCode **136** using the newly verified OpenJK Core and all other immutable Core Releases.
+The 2026-12-31 18:12 device log confirms that `libjk2mvmp.so` loaded and entered `SDL_main`, while the game still failed with `bad getprocaddress`. Therefore this candidate must not be treated as a successful Jedi Outcast Multiplayer startup fix.
 
-## Validation
-
-Automated source, clean-patcher, native ELF, dependency, 16 KB alignment and APK provenance checks are required. No Android device success is claimed until the user installs this build and confirms Jedi Outcast Multiplayer launch, menu, server browser, server join, controls, audio and pause/resume.
+The missing JK2MV-specific source patch is addressed in **OAgin 0.5.129**. See [docs/VALIDATION_JK2MV_ANDROID.md](docs/VALIDATION_JK2MV_ANDROID.md) for the corrected source analysis and validation record.
