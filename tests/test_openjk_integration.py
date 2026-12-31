@@ -1105,6 +1105,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
         self.assertEqual(52977733793, artifact_runs['openjk'])
+        self.assertIn("0.5.129", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
