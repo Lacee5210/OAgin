@@ -203,8 +203,7 @@ public final class OpenJkActivity extends Activity {
                                 + " status=installed");
             }
             return null;
-        } catch (java.io.IOException | java.security.NoSuchAlgorithmException
-                 | android.system.ErrnoException | SecurityException e) {
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException | SecurityException e) {
             Log.e(TAG, "Could not stage pinned JK2MV menu assets.", e);
             OpenJkDiagnostics.error(this, "OPENJK_JK2MV_ASSETS_FAILED", "jk2mv menu assets", e);
             return "A JK2MV menü/kiegészítőcsomag nem telepíthető vagy a hitelesítése sikertelen.";

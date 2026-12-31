@@ -35,7 +35,8 @@ public class OpenJkJk2MvAssetCompatibilityTest {
         File legacy = writePackage("legacy.pk3", 1_600_000_000_000L, Deflater.DEFAULT_COMPRESSION, false, false, false);
         File authenticated = writePackage("authenticated.pk3", 1_700_000_000_000L, Deflater.DEFAULT_COMPRESSION, false, true, false);
 
-        assertFalse(Jk2MvPk3Content.hasSamePayload(legacy, authenticated));
+        assertFalse("different file contents must not be treated as an OAgin refresh.",
+                Jk2MvPk3Content.hasSamePayload(legacy, authenticated));
     }
 
     @Test public void rejectsAnExistingPackageWithAdditionalOrMissingEntries() throws Exception {
@@ -43,7 +44,7 @@ public class OpenJkJk2MvAssetCompatibilityTest {
         File authenticated = writePackage("authenticated.pk3", 1_700_000_000_000L, Deflater.DEFAULT_COMPRESSION, true, false, true);
 
         // Different entry sets and different file contents must remain untouched, not become an OAgin refresh.
-        assertFalse("Different file contents must not be treated as an OAgin refresh.",
+        assertFalse("Different entry sets must not be treated as an OAgin refresh.",
                 Jk2MvPk3Content.hasSamePayload(legacy, authenticated));
     }
 
