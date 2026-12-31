@@ -25,3 +25,19 @@ Automated source/bootstrap, regression, native ELF/AArch64, dependency closure, 
 - All other twelve Engine Core Releases are retained unchanged. The next step is a package-only 0.5.129 APK build; no native engine is to be rebuilt during that stage.
 
 Physical-device validation remains pending until the new APK is installed and Jedi Outcast Multiplayer reaches the menu, server browser and a real multiplayer server, with controls, audio and pause/resume also checked.
+
+
+## Published integration APK — 2026-12-31
+
+- Package-only workflow [#1426](https://github.com/Lacee5210/OAgin/actions/runs/53009038406): **success**.
+- Clean-source regression suite: **673 passed, 2 skipped**.
+- Restored all thirteen verified Engine Core Releases; **zero native engine rebuilds** during packaging.
+- Fourteen-runtime native SHA-256 inventories, ARM64/ELF/dependency closure, APK manifest and 16 KB alignment checks: **passed**.
+- Jedi Outcast / Jedi Academy SP/MP host classes and multiplayer runtime packaging checks: **passed**.
+- Published integration candidate: [`oagin-apk-rc-jedi-outcast-mp-53009038406`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53009038406).
+- APK asset: `OAgin-v0.5.129-Android-ARM64-debug.apk`, 220,284,471 bytes.
+- APK SHA-256: `80f1ebf41bd38eae617f5a9310b58112ee860d46bc4a06854574cf1924a780d1`.
+- [Direct APK download](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk) · [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk.sha256).
+- The release is a prerelease candidate; stable/latest was not modified.
+
+The APK is built and automatically verified, but a physical phone test is still required. Device validation must include the multiplayer menu, server browser, a real multiplayer join, controls, audio, pause/resume and repeated launch.

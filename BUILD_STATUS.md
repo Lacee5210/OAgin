@@ -313,3 +313,32 @@ q2repro_core_other_native_builds=0
 q2repro_core_workflow_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-q2repro-52737561639
 q2repro_core_workflow_sha256=81f407ee6be3394830f2d4c47b4ae8956bd1bad6720bc9c97b937b6758e82468
 app_package_previous_failure=run-52738673299-2-tests-package_request-missing-quake4-core-52516427322; fixed-in-manifest-revision-77
+
+# Jedi Outcast Multiplayer startup fix — OAgin 0.5.129 — 2026-12-31
+
+jedi_outcast_mp_root_cause=standalone-JK2MV-SDL-proc-resolver-and-optional-GL_EXT_compiled_vertex_array-fatal-check
+jedi_outcast_mp_fix=private-GL4ES-gl4es_GetProcAddress-plus-Android-legacy-vertex-submission-fallback
+jedi_outcast_mp_native_workflow=53008205206
+jedi_outcast_mp_native_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/53008205206
+jedi_outcast_mp_core_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53008205206
+jedi_outcast_mp_core_sha256=75f2c92f3f7d0718c62936bbe98aa12f7044fda334519375c49185337637e9bf
+jedi_outcast_mp_source_regression_tests=673
+jedi_outcast_mp_source_regression_skipped=2
+jedi_outcast_mp_package_workflow=53009038406
+jedi_outcast_mp_package_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/53009038406
+jedi_outcast_mp_package_status=success
+jedi_outcast_mp_app_version=0.5.129
+jedi_outcast_mp_version_code=137
+jedi_outcast_mp_apk_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53009038406
+jedi_outcast_mp_apk_download=https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk
+jedi_outcast_mp_apk_bytes=220284471
+jedi_outcast_mp_apk_sha256=80f1ebf41bd38eae617f5a9310b58112ee860d46bc4a06854574cf1924a780d1
+jedi_outcast_mp_package_13_engine_cores_restored=13
+jedi_outcast_mp_package_engine_cores_rebuilt=0
+jedi_outcast_mp_fourteen_runtime_sha256_inventory=success
+jedi_outcast_mp_apk_elf_16kb_alignment=success
+jedi_outcast_mp_apk_zip_16kb_alignment=success
+jedi_outcast_mp_apk_jedi_outcast_sp_mp_host_check=success
+jedi_outcast_mp_stable_release_modified=false
+jedi_outcast_mp_physical_device_validation=pending
+jedi_outcast_mp_next_device_checks=multiplayer-menu;server-browser;real-server-join;controls;audio;pause-resume;relaunch

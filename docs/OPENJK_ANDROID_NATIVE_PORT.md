@@ -116,7 +116,7 @@ After all four launch modes pass, record device model, Android build, tested gam
 
 OpenJK and JK2MV/MVSDK source components are GPL-2.0; retain the upstream license notices and comply with GPL obligations for any distributed modified binaries. SDL2's license and GL4ES's MIT license must also be retained with their source/binary distributions. The app does not include Jedi Outcast or Jedi Academy commercial game data. Users must provide legally obtained game data themselves.
 
-## Verification limitations of this source delivery
+## Historical verification limitations of this source delivery (superseded by the 0.5.129 Core and APK verification)
 
 The prior OAgin 0.5.13 validation record covers the original OpenJK-only source state and is historical. For the 2026-12-30 JK2MV integration, the isolated ARM64 `openjk` workflow has not yet been executed against this branch. Therefore no new JK2MV `.so`, verified Core archive, APK or device gameplay result is claimed. The configure gate is designed to check the pinned JK2MV/MVSDK target graph and generated menu PK3 before the native build; the workflow result and any compiler failures must be recorded in `BUILD_STATUS.md`. Device validation of Outcast SP/MP and Academy SP/MP remains a separate release gate.
 
@@ -145,4 +145,6 @@ The Android device trace reached the dedicated `libjk2mvmp.so` client entry poin
 
 Isolated workflow [#499](https://github.com/Lacee5210/OAgin/actions/runs/53008205206) passed all 673 repository regressions and built the OpenJK/JK2MV ARM64 Core. Source patch idempotency, VM/client entry-point exports, native dependency closure and runtime provenance passed. The verified Core Release is [`oagin-engine-openjk-53008205206`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53008205206); archive SHA-256: `75f2c92f3f7d0718c62936bbe98aa12f7044fda334519375c49185337637e9bf`.
 
-The other twelve engine Core Releases remain unchanged. The package matrix now selects only `engine=package`, so the combined 0.5.129 APK will reuse all thirteen verified Core archives without native rebuilds. APK package verification and physical-device gameplay validation are still separate pending gates.
+The other twelve engine Core Releases remain unchanged. Package workflow [#1426](https://github.com/Lacee5210/OAgin/actions/runs/53009038406) selected only the package target, restored all thirteen verified Core archives and published the combined OAgin **0.5.129 / versionCode 137** integration candidate: [`oagin-apk-rc-jedi-outcast-mp-53009038406`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53009038406). The 220,284,471-byte APK SHA-256 is `80f1ebf41bd38eae617f5a9310b58112ee860d46bc4a06854574cf1924a780d1`. All 673 source regressions passed (2 skipped); the fourteen-runtime native hash inventory, ELF/dependency closure, APK manifest, and 16 KB alignment checks passed. No native engine was rebuilt during packaging; the stable/latest release was not changed.
+
+Physical-device validation remains pending: install the candidate and verify Outcast Multiplayer's menu, server browser, real server join, controls, audio, pause/resume and relaunch before calling it device-verified.

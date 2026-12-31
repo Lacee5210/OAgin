@@ -220,6 +220,12 @@ The new verified Core is published as [`oagin-engine-openjk-53008205206`](https:
 
 `75f2c92f3f7d0718c62936bbe98aa12f7044fda334519375c49185337637e9bf`
 
-The artifact-run manifest now selects Core run `53008205206`, and the build matrix has been switched to `engine=package`. The next package workflow is therefore expected to restore the thirteen verified Core archives and assemble OAgin **0.5.129 / versionCode 137** without rebuilding any engine. APK packaging and its APK-level verification remain pending at this point.
+The artifact-run manifest selects Core run `53008205206`, and package workflow [#1426](https://github.com/Lacee5210/OAgin/actions/runs/53009038406) completed successfully in **package-only** mode. All thirteen verified Engine Core Releases were restored; no engine was rebuilt during APK packaging. The clean-source suite passed **673 tests** (2 skipped). The combined package passed the fourteen-runtime SHA-256 inventory, ARM64/ELF and dependency-closure checks, 16 KB ELF/PT_LOAD and APK ZIP-alignment checks, Android manifest/version checks, and the Jedi Outcast SP/MP/Jedi Academy SP/MP host-presence checks.
 
-**Device validation remains pending:** a successful native build and Core Release do not alone prove that the Android application starts and renders correctly on the target device. After the package-only APK is published, test the Jedi Outcast Multiplayer entry, menu, server browser and a real server join, then controls, audio, pause/resume and repeated launch. Until those checks are recorded, this is a source/Core-verified fix, not a physical-device-verified release.
+The published OAgin **0.5.129 / versionCode 137** integration candidate is [`oagin-apk-rc-jedi-outcast-mp-53009038406`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53009038406). APK: `OAgin-v0.5.129-Android-ARM64-debug.apk` (220,284,471 bytes), SHA-256:
+
+`80f1ebf41bd38eae617f5a9310b58112ee860d46bc4a06854574cf1924a780d1`
+
+Download: [OAgin-v0.5.129-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk). Checksum sidecar: [OAgin-v0.5.129-Android-ARM64-debug.apk.sha256](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53009038406/OAgin-v0.5.129-Android-ARM64-debug.apk.sha256). The candidate is a prerelease; the stable/latest release was not changed.
+
+**Physical-device validation remains pending:** the APK has not yet been confirmed on the target phone. Install this build and test the Jedi Outcast Multiplayer entry, menu, server browser and a real server join, then controls, audio, pause/resume and relaunch. Until that is done, the fix is source-, native-Core- and APK-verified, but not physical-device-verified.
