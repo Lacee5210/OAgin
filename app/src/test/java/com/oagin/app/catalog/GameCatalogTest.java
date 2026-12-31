@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -178,18 +179,19 @@ public class GameCatalogTest {
         assertTrue(detected.containsKey("half-life-blueshift"));
     }
 
-    @Test public void registersOpenJkAsConcreteButFailClosedAdapterForBothJediGames() {
+    @Test public void registersJediOutcastMultiplayerOnTheDedicatedOpenJkHostAndFailsClosedUntilCoreInstall() {
         EngineAdapter openjk = EngineRegistry.get("openjk");
+        GameDefinition outcastMultiplayer = GameCatalog.byId("jko-mp");
         assertTrue(openjk instanceof com.oagin.app.engine.openjk.OpenJkRuntimeAdapter);
         assertTrue(openjk.supportsGame("jko"));
         assertTrue(openjk.supportsGame("jka"));
         assertTrue(openjk.supportsGame("jka-mp"));
-        assertFalse(openjk.supportsGame("jko-mp"));
-        EngineAdapter outcastMultiplayer = EngineRegistry.get("openjk-jko-mp");
-        assertTrue(outcastMultiplayer instanceof com.oagin.app.engine.EngineDescriptor);
-        assertTrue(outcastMultiplayer.supportsGame("jko-mp"));
-        assertFalse(outcastMultiplayer.isRuntimeBundled());
-        assertFalse(openjk.isRuntimeBundled());
+        assertTrue(openjk.supportsGame("jko-mp"));
+        assertEquals("openjk", outcastMultiplayer.engineId);
+        assertTrue(outcastMultiplayer.supportsEngine(openjk.id()));
+        assertNull("The obsolete catalogue-only adapter must not shadow the JK2MV client.",
+                EngineRegistry.get("openjk-jko-mp"));
+        assertFalse("The packaged Core is required before launch is enabled.", openjk.isRuntimeBundled());
         assertTrue(openjk.supportedModExtensions().isEmpty());
     }
 
