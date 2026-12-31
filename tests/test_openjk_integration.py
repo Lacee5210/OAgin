@@ -1121,8 +1121,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 136", app_gradle)
-        self.assertIn("versionName '0.5.128'", app_gradle)
+        self.assertIn("versionCode 137", app_gradle)
+        self.assertIn("versionName '0.5.129'", app_gradle)
 
 
 if __name__ == '__main__':

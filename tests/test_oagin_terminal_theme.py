@@ -74,8 +74,8 @@ class OaginTerminalThemeTests(unittest.TestCase):
         name = re.search(r"(?m)^\s*versionName\s+'([^']+)'", self.gradle)
         self.assertIsNotNone(code)
         self.assertIsNotNone(name)
-        self.assertEqual("136", code.group(1))
-        self.assertEqual("0.5.128", name.group(1))
+        self.assertEqual("137", code.group(1))
+        self.assertEqual("0.5.129", name.group(1))
 
 
 if __name__ == "__main__":
