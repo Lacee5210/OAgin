@@ -186,7 +186,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
         helper = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/Jk2MvPk3Content.java').read_text()
         junit = (ROOT / 'app/src/test/java/com/oagin/app/engine/openjk/OpenJkJk2MvAssetCompatibilityTest.java').read_text()
+        workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
 
+        self.assertIn(':app:testDebugUnitTest', workflow)
         self.assertIn('Jk2MvPk3Content.hasSamePayload(destination, temporary)', gate)
         self.assertIn('android.system.Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath())', gate)
         self.assertIn('OPENJK_JK2MV_ASSETS_REFRESHED', gate)

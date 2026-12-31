@@ -480,6 +480,12 @@ jobs:
           OAGIN_GZDOOM_COMMIT=d207c89484b8b8a1a801073c82a5121d1a42a6b5 \
             bash scripts/import_gzdoom_runtime.sh
 
+      - name: Run OpenJK app host and JK2MV package compatibility unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+
       - name: Restore thirteen independently built ARM64 engine artifacts
         shell: bash
         env:
