@@ -377,7 +377,7 @@ skip_crash:
     # resolver does not participate in this separately linked SDL implementation.
     once(window,
         '#include "sdl_icon.h"\n',
-        '#include "sdl_icon.h"\n#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <cstdlib>\n#endif\n',
+        '#include "sdl_icon.h"\n#if defined(__ANDROID__)\n#include <dlfcn.h>\n#include <cstdlib>\n#endif\n/* OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE */\n',
         "OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE")
     once(window,
         """void *WIN_GL_GetProcAddress( const char *proc )
@@ -548,6 +548,7 @@ endif()
         (sysunix, ["OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER",
                    "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME"]),
         (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT",
+                  "OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE",
                   "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER",
                   "OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST",
                   "OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS"]),

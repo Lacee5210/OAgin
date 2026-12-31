@@ -370,6 +370,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
         self.assertIn('renderer = root / "src/renderer/tr_init.cpp"', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE', patcher)
+        self.assertIn('/* OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE */', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER', patcher)
         self.assertIn('OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST', patcher)
         self.assertIn('OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS', patcher)
