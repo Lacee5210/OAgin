@@ -182,6 +182,21 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('openjk/jk2mv-source-lock.json', status)
         self.assertIn('assets/jk2mv/base/', status)
 
+    def test_jk2mv_legacy_package_refresh_preserves_different_user_pk3_files(self):
+        gate = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkActivity.java').read_text()
+        helper = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/Jk2MvPk3Content.java').read_text()
+        junit = (ROOT / 'app/src/test/java/com/oagin/app/engine/openjk/OpenJkJk2MvAssetCompatibilityTest.java').read_text()
+
+        self.assertIn('Jk2MvPk3Content.hasSamePayload(destination, temporary)', gate)
+        self.assertIn('android.system.Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath())', gate)
+        self.assertIn('OPENJK_JK2MV_ASSETS_REFRESHED', gate)
+        self.assertIn('OPENJK_JK2MV_ASSETS_CONFLICT', gate)
+        self.assertIn('action=preserved-existing-file', gate)
+        self.assertIn('MAX_UNCOMPRESSED_BYTES', helper)
+        self.assertIn('duplicate case-insensitive entry paths', helper)
+        self.assertIn('samePayload', junit)
+        self.assertIn('different file contents', junit)
+
     def test_runtime_module_is_included_and_activity_is_private(self):
         settings = (ROOT / 'settings.gradle').read_text()
         self.assertIn("':openjk-runtime'", settings)

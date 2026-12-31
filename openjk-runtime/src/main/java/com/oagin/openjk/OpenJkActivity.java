@@ -114,20 +114,26 @@ public final class OpenJkActivity extends Activity {
                 return "A JK2MV kiegészítőcsomag célkönyvtára nem a privát Jedi Outcast base/ könyvtár.";
             }
             File destination = new File(base, stagedName).getCanonicalFile();
-            if (!destination.getParentFile().equals(base)) {
+            if (!destination.getParentFile().equals(base) || !stagedName.equals(destination.getName())) {
                 return "A JK2MV kiegészítőcsomag célútvonala érvénytelen.";
             }
             if (destination.exists()) {
-                if (!destination.isFile() || !destination.canRead() || destination.length() < 22
-                        || !expectedSha256.equals(sha256File(destination))) {
-                    return "A korábban telepített JK2MV kiegészítőcsomag sérült vagy eltér a hitelesített buildtől; nem írom felül.";
+                if (!destination.isFile() || !destination.canRead() || destination.length() < 22) {
+                    return "A base/assetsmv.pk3 már létezik, de nem olvasható normál fájlként; érintetlenül hagytam.";
                 }
-                validateJk2MvPk3(destination);
-                return null;
+                if (expectedSha256.equals(sha256File(destination))) {
+                    validateJk2MvPk3(destination);
+                    OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
+                            "status=already-current stagedAs=" + stagedName + " sha256=" + expectedSha256);
+                    return null;
+                }
             }
 
             temporary = new File(base, "." + stagedName + ".tmp").getCanonicalFile();
-            if (!temporary.getParentFile().equals(base)) return "Érvénytelen JK2MV ideiglenes fájlútvonal.";
+            if (!temporary.getParentFile().equals(base)
+                    || !("." + stagedName + ".tmp").equals(temporary.getName())) {
+                return "Érvénytelen JK2MV ideiglenes fájlútvonal.";
+            }
             if (temporary.exists() && !temporary.delete()) return "A JK2MV ideiglenes fájl nem törölhető.";
 
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
@@ -151,15 +157,54 @@ public final class OpenJkActivity extends Activity {
                 return "A csomagolt JK2MV kiegészítőcsomag SHA-256 értéke nem egyezik a buildprovenienciával.";
             }
             validateJk2MvPk3(temporary);
-            if (!temporary.renameTo(destination)) {
-                return "A JK2MV kiegészítőcsomag nem helyezhető át a privát base/ könyvtárba.";
+            String previousSha256 = "";
+            boolean refreshEquivalentLegacyPackage = false;
+            if (destination.exists()) {
+                if (!destination.isFile() || !destination.canRead() || destination.length() < 22) {
+                    return "A base/assetsmv.pk3 közben megváltozott; a meglévő fájlt érintetlenül hagytam.";
+                }
+                previousSha256 = sha256File(destination);
+                if (expectedSha256.equals(previousSha256)) {
+                    validateJk2MvPk3(destination);
+                    return null;
+                }
+                try {
+                    refreshEquivalentLegacyPackage =
+                            Jk2MvPk3Content.hasSamePayload(destination, temporary);
+                } catch (java.io.IOException invalidExistingPackage) {
+                    Log.w(TAG, "Existing JK2MV package is not a comparable PK3; preserving it.", invalidExistingPackage);
+                }
+                if (!refreshEquivalentLegacyPackage) {
+                    OpenJkDiagnostics.error(this, "OPENJK_JK2MV_ASSETS_CONFLICT",
+                            "stagedAs=" + stagedName + " existingSha256=" + previousSha256
+                                    + " expectedSha256=" + expectedSha256
+                                    + " action=preserved-existing-file", null);
+                    return "A base/assetsmv.pk3 már létezik, de a belső fájljai eltérnek a hitelesített OAgin JK2MV csomagtól. A meglévő játék-/modfájlt biztonságból érintetlenül hagytam.";
+                }
+            }
+            try {
+                // Both files live in the same private base/ directory. POSIX rename atomically
+                // replaces the old OAgin-generated PK3 only after its uncompressed payload matches.
+                android.system.Os.rename(temporary.getAbsolutePath(), destination.getAbsolutePath());
+            } catch (android.system.ErrnoException renameError) {
+                Log.e(TAG, "Could not atomically install the verified JK2MV package.", renameError);
+                return "A hitelesített JK2MV kiegészítőcsomag atomikus frissítése nem sikerült; a korábbi fájlt megőriztem.";
             }
             temporary = null;
-            OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
-                    "apkAsset=" + assetName + " stagedAs=" + stagedName
-                            + " bytes=" + copied + " sha256=" + expectedSha256);
+            if (refreshEquivalentLegacyPackage) {
+                OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_REFRESHED",
+                        "stagedAs=" + stagedName + " bytes=" + copied
+                                + " previousSha256=" + previousSha256 + " sha256=" + expectedSha256
+                                + " comparison=identical-uncompressed-PK3-payload");
+            } else {
+                OpenJkDiagnostics.info(this, "OPENJK_JK2MV_ASSETS_READY",
+                        "apkAsset=" + assetName + " stagedAs=" + stagedName
+                                + " bytes=" + copied + " sha256=" + expectedSha256
+                                + " status=installed");
+            }
             return null;
-        } catch (java.io.IOException | java.security.NoSuchAlgorithmException | SecurityException e) {
+        } catch (java.io.IOException | java.security.NoSuchAlgorithmException
+                 | android.system.ErrnoException | SecurityException e) {
             Log.e(TAG, "Could not stage pinned JK2MV menu assets.", e);
             OpenJkDiagnostics.error(this, "OPENJK_JK2MV_ASSETS_FAILED", "jk2mv menu assets", e);
             return "A JK2MV menü/kiegészítőcsomag nem telepíthető vagy a hitelesítése sikertelen.";
