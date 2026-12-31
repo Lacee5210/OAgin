@@ -208,3 +208,18 @@ The pinned JK2MV patcher now modifies the actual client sources rather than assu
 - The bootstrap still checks out the two exact pinned upstream revisions and runs the patcher twice. New source markers are checked by the patcher, repository regressions and `scripts/verify_openjk_native.sh`; an incomplete JK2MV patch can no longer produce a successful native provenance manifest.
 
 The next isolated native build selects **only** `engine=openjk` because that Core includes `libjk2mvmp.so` and the JK2MV modules. Every other verified Engine Core Release remains unchanged. App package target: **0.5.129 / versionCode 137**. Source verification, isolated Core build, package-only APK verification and physical-device retest are pending; no device success is claimed yet.
+
+
+## Verified standalone JK2MV fix and OpenJK Core Release — 2026-12-31
+
+The follow-up isolated build [workflow #499](https://github.com/Lacee5210/OAgin/actions/runs/53008205206) ran from source commit `c0fe5e139fb9bdcec5cca2de2d7a74f5d12478fb`. The source/bootstrap and regression gate passed **673/673 tests**. The build log confirms that the standalone JK2MV Android patch was applied twice and passed the idempotency check; both `src/sdl/sdl_window.cpp` and `src/renderer/tr_init.cpp` were patched in the separately pinned JK2MV source tree.
+
+The OpenJK/JK2MV ARM64 native build completed successfully. Verification confirmed the JK2MV menu/game VM `vmMain` and `dllEntry` exports, client `SDL_main` entry point, complete native `DT_NEEDED` dependency closure, native runtime inventory and provenance. The generated JK2MV compatibility/menu PK3 passed ZIP validation. The selected engine matrix contained only `engine=openjk`; all other twelve verified Engine Core Releases were reused and no other engine was rebuilt.
+
+The new verified Core is published as [`oagin-engine-openjk-53008205206`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53008205206). Its ARM64 archive is `OAgin-ARM64-openjk-53008205206.tar.gz` (50,050,813 bytes), SHA-256:
+
+`75f2c92f3f7d0718c62936bbe98aa12f7044fda334519375c49185337637e9bf`
+
+The artifact-run manifest now selects Core run `53008205206`, and the build matrix has been switched to `engine=package`. The next package workflow is therefore expected to restore the thirteen verified Core archives and assemble OAgin **0.5.129 / versionCode 137** without rebuilding any engine. APK packaging and its APK-level verification remain pending at this point.
+
+**Device validation remains pending:** a successful native build and Core Release do not alone prove that the Android application starts and renders correctly on the target device. After the package-only APK is published, test the Jedi Outcast Multiplayer entry, menu, server browser and a real server join, then controls, audio, pause/resume and repeated launch. Until those checks are recorded, this is a source/Core-verified fix, not a physical-device-verified release.

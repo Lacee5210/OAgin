@@ -1,3 +1,3 @@
-engine=openjk
-reason=2026-12-31-jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback
-revision=222
+engine=package
+reason=2026-12-31-jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback-package-only
+revision=223
