@@ -194,7 +194,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('action=preserved-existing-file', gate)
         self.assertIn('MAX_UNCOMPRESSED_BYTES', helper)
         self.assertIn('duplicate case-insensitive entry paths', helper)
-        self.assertIn('samePayload', junit)
+        self.assertIn('hasSamePayload', junit)
         self.assertIn('different file contents', junit)
 
     def test_runtime_module_is_included_and_activity_is_private(self):
