@@ -1,5 +1,8 @@
 # OpenJK + JK2MV native Android runtime — OAgin development branch
 
+> **JK2MV GL4ES startup hotfix — native Core built, verified and released, 2026-12-31:** isolated workflow [#52977733793](https://github.com/Lacee5210/OAgin/actions/runs/52977733793) passed all 672 regressions, built the dedicated OpenJK/JK2MV ARM64 native set and verified all 19 libraries, AArch64 ELF type, 16 KB PT_LOAD alignment, complete DT_NEEDED closure and JK2MV/SDL entry-point exports. Release: [oagin-engine-openjk-52977733793](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-52977733793). The build selected only OpenJK; all other engine Core releases were not rebuilt. APK packaging is the next independent step; device gameplay remains pending.
+
+
 > **0.5.127 device failure / targeted renderer hotfix — 2026-12-31:** the first combined APK reached Android, but the user's screenshot shows `bad getprocaddress`. Source tracing identifies the fatal `GL_EXT_compiled_vertex_array` pointer check in both the SP and dedicated JK2MV MP renderers. The Android GL resolver previously preferred a generic process `libGL.so` and bypassed GL4ES's own `gl4es_GetProcAddress()`. The targeted hotfix now resolves the app-private GL4ES first, uses its extension-proc resolver, and treats compiled vertex arrays as an optional acceleration on Android. The next matrix selects `engine=openjk` only; no other Core is rebuilt. The updated APK will be `0.5.128-debug` / versionCode `136`. Build and device acceptance are pending.
 
 

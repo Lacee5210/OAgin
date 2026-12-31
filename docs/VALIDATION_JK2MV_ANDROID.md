@@ -192,3 +192,12 @@ The patcher applies these changes after clean upstream source import. Its input 
 ### CI regression expectation correction — 2026-12-31
 
 The first source/regression pass for commit `2e1fcb1` completed 672 tests and exposed one stale assertion in the unrelated RTCW Core-preservation test. Its expected OpenJK matrix reason still named the previous JK2MV-only integration revision. The test now checks the current OpenJK-only GL4ES resolver/renderer-fallback selection reason. This changes only the test expectation; the RTCW Core Release reference and all published engine artifacts remain unchanged.
+
+
+## Verified OpenJK/JK2MV Core hotfix build — 2026-12-31
+
+The isolated [OpenJK build workflow #52977733793](https://github.com/Lacee5210/OAgin/actions/runs/52977733793) completed successfully from source commit `f43d5b0b4fb1d1bdec11a7bdd52c649fb917db93`. All 672 repository tests passed. The clean dependency bootstrap re-applied and verified the GL4ES private-library/procedure resolver and the Android-only optional compiled-vertex-array fallback in both renderer initializers.
+
+The dedicated JK2MV client, four VM/menu modules and OpenJK SP/MP sets built successfully. All 19 native engine libraries passed ELF64/AArch64, ET_DYN and 16 KB PT_LOAD checks; the complete DT_NEEDED closure passed; JK2MV `vmMain`/`dllEntry` and client `SDL_main` exports passed. The generated JK2MV menu/compatibility PK3 was 1,528,129 bytes and passed ZIP validation. The verified Core Release is [oagin-engine-openjk-52977733793](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-52977733793). Its archive `OAgin-ARM64-openjk-52977733793.tar.gz` is 50,053,805 bytes.
+
+**Device status remains pending:** the fixed APK must still be installed and tested on the target phone. Successful native compilation and static verification do not yet establish that the game opens, renders and connects to an actual multiplayer server.

@@ -1067,13 +1067,15 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertEqual(digest, manifest['sourceArchiveSha256'])
 
 
-    def test_jedi_outcast_mp_gl4es_fix_selects_only_openjk_native_build(self):
+    def test_jedi_outcast_mp_gl4es_fix_packages_only_verified_openjk_core(self):
         artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
-        self.assertEqual(52837755299, artifact_runs['openjk'])
+        self.assertEqual(52977733793, artifact_runs['openjk'])
         matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
-        self.assertIn('engine=openjk', matrix)
+        matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
+                              if line.startswith("engine=")), "")
+        self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jedi-outcast-mp-gl4es-getprocaddress-renderer-fallback', matrix)
-        self.assertEqual(52837755299, artifact_runs['openjk'])
+        self.assertEqual(52977733793, artifact_runs['openjk'])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
