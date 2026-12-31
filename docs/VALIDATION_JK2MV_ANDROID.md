@@ -159,3 +159,18 @@ The next package-only attempt [#1413](https://github.com/Lacee5210/OAgin/actions
 ## JK2MV host routing unit-test correction — 2026-12-31
 
 The package-only workflow [#52962090344](https://github.com/Lacee5210/OAgin/actions/runs/52962090344) restored all thirteen immutable ARM64 Core Releases, verified their provenance, unified the shared C++ runtime, passed the complete 669-test repository suite, and passed the global native-library matrix and SHA-256 attestation. The Gradle application build then reached `:app:testDebugUnitTest` and failed one stale Java unit test: `GameCatalogTest.registersOpenJkAsConcreteButFailClosedAdapterForBothJediGames` still asserted that `OpenJkRuntimeAdapter` must not support `jko-mp` and that an obsolete `openjk-jko-mp` metadata descriptor exists. The current catalog correctly routes `jko-mp` to engine ID `openjk`; `OpenJkRuntimeSpec` and `OpenJkRuntimeAdapter` support the dedicated `jk2mv-mp` client through the shared SDL host. The test now verifies this direct engine route, checks that the obsolete metadata-only alias is absent, and separately confirms that the adapter remains fail-closed until the attested Core manifest/native libraries are present. No native engine build was executed in this package-only attempt.
+
+
+## Combined OAgin 0.5.127 APK — workflow #1415 successful
+
+The package-only [workflow #1415](https://github.com/Lacee5210/OAgin/actions/runs/52964849346) completed with `success` on commit `0396ca9c01c6b304810f0fe11202de5db4ed5b61`. It reused the immutable OpenJK/JK2MV Core from native workflow #488 and the other existing verified Engine Core Releases; no engine-native compiler was rerun. The package selector validated all 13 independently built Core jobs. The clean-source suite passed all 669 tests, the Quake 4 host unit tests passed, and the Gradle app unit-test / assemble tasks completed successfully.
+
+The packaging run restored the 19 OpenJK/JK2MV ARM64 libraries, pinned JK2MV/MVSDK source revisions and generated menu/compatibility PK3. The final APK contains 57 declared ARM64 native libraries across the combined runtimes. APK verification passed the exact native-manifest SHA-256 inventories, no-undeclared/no-non-ARM64 library checks, 16 KB native-library ZIP alignment, Jedi Outcast SP/MP and Jedi Academy SP/MP DEX/SDL host checks, exact JK2MV/MVSDK source/PK3 provenance checks, and explicit exclusion of commercial Jedi PK3 game data. Core Host SDK ABI v1 example compilation and its AArch64/16 KB/export checks passed.
+
+The resulting app is `0.5.127-debug`, versionCode `135`. The branch-specific non-latest prerelease candidate is published at [`oagin-apk-rc-jedi-outcast-mp-52964849346`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-52964849346). APK asset: `OAgin-v0.5.127-Android-ARM64-debug.apk` (220,281,923 bytes). SHA-256:
+
+`3b8a000b69fbc441aa78ed883691a47755991b602446b9b5f942dc87f0465a90`
+
+The matching `.sha256` sidecar is included in the Release. The stable/latest OAgin release was not changed.
+
+**Device acceptance remains separate:** the new APK must be installed over the previous `0.5.126-debug` build and exercised on the target Android device. Confirm that `jko-mp` is no longer catalogue-only, that the JK2MV menu and server browser open, that a multiplayer server can be joined, and that controls, audio, pause/resume and repeated launch work. Jedi Outcast single-player and Jedi Academy single-player/multiplayer should also be regression-checked. Until these physical-device checks are complete, the runtime status remains `NATIVE BUILD VERIFIED / DEVICE TEST PENDING`, not device-tested.
