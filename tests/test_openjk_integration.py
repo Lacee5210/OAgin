@@ -398,7 +398,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
         self.assertIn('once(window,', patcher)
         self.assertIn('once(renderer,', patcher)
+        self.assertIn('once(shader_init,', patcher)
         self.assertIn('OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK', patcher)
+        self.assertIn('capability-gated nonfatal glow shaders', patcher)
         self.assertIn('using legacy vertex submission', patcher)
         self.assertIn('#if defined(__ANDROID__)', patcher)
         self.assertIn('Com_Error(ERR_FATAL, "bad getprocaddress");', patcher)
@@ -407,6 +409,25 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("jk2mv_source / 'src/renderer/tr_init.cpp':", verifier)
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER'", verifier)
         self.assertIn("'OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK'", verifier)
+
+    def test_jk2mv_optional_glow_programs_are_capability_gated_and_nonfatal_on_android(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+
+        self.assertIn('shader_init = root / "src/renderer/tr_shader.cpp"', patcher)
+        self.assertIn('extern bool g_bDynamicGlowSupported;', patcher)
+        self.assertIn('if ( g_bDynamicGlowSupported && qglGenProgramsARB )', patcher)
+        self.assertIn('if ( g_bDynamicGlowSupported && qglCombinerParameteriNV )', patcher)
+        self.assertIn('else if ( g_bDynamicGlowSupported && qglGenProgramsARB )', patcher)
+        self.assertIn('OAGIN_JK2MV_GLOW_SHADER_SKIP reason=required-renderer-extensions-unavailable', patcher)
+        self.assertIn('OAGIN_JK2MV_GLOW_SHADER_FALLBACK stage=vertex-program errorPosition=%d', patcher)
+        self.assertIn('OAGIN_JK2MV_GLOW_SHADER_FALLBACK stage=fragment-program errorPosition=%d', patcher)
+        self.assertIn('g_bDynamicGlowSupported = false;', patcher)
+        self.assertIn('ri.Cvar_Set("r_DynamicGlow", "0");', patcher)
+        self.assertIn('OAGIN_JK2MV_SHADER_INIT: internal-complete', patcher)
+        self.assertIn("jk2mv_source / 'src/renderer/tr_shader.cpp':", verifier)
+        self.assertIn("'OAGIN_JK2MV_GLOW_VERTEX_PROGRAM_FAILSAFE'", verifier)
+        self.assertIn("'OAGIN_JK2MV_GLOW_FRAGMENT_PROGRAM_FAILSAFE'", verifier)
 
     def test_dedicated_jk2mv_native_console_and_signal_diagnostics_reach_oagin_log(self):
         patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()

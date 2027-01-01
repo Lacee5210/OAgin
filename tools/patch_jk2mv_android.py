@@ -41,6 +41,7 @@ def main():
     sysunix = root / "src/sys/sys_unix.cpp"
     window = root / "src/sdl/sdl_window.cpp"
     renderer = root / "src/renderer/tr_init.cpp"
+    shader_init = root / "src/renderer/tr_shader.cpp"
     sound = root / "src/client/snd_local.h"
     snd_dma = root / "src/client/snd_dma.cpp"
     mp3_towave = root / "libs/mp3/towave.c"
@@ -50,7 +51,7 @@ def main():
     png = root / "libs/libpng/CMakeLists.txt"
     zlib = root / "libs/zlib/CMakeLists.txt"
     required = [
-        cm, src, sdk, sysmain, sysunix, window, renderer, sound, snd_dma, mp3_towave, minizip, mongoose, jpeg, png, zlib,
+        cm, src, sdk, sysmain, sysunix, window, renderer, shader_init, sound, snd_dma, mp3_towave, minizip, mongoose, jpeg, png, zlib,
         root / "assets/CMakeLists.txt",
         root / "src/mvsdk/code/game/CMakeLists.txt",
         root / "src/mvsdk/code/cgame/CMakeLists.txt",
@@ -559,6 +560,81 @@ void *WIN_GL_GetProcAddress( const char *proc )
     once(renderer, renderer_fallback_old, renderer_fallback_new,
          "OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK")
 
+    # Android/GL4ES can expose ARB program entry points without the full
+    # rectangle-texture + four-texture capability set required by Dynamic Glow.
+    # These are optional post-processing programs; compiling them unconditionally
+    # can trip the upstream assert(iErrPos == -1) and abort R_InitShaders.
+    inject(shader_init, '#include "tr_local.h"\n',
+        '\nextern bool g_bDynamicGlowSupported;\n/* OAGIN_ANDROID_GLOW_CAPABILITY_GATE_DECL */\n',
+        "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_DECL")
+    inject(shader_init, 'static void CreateInternalShaders( void ) {\n',
+        '#if defined(__ANDROID__)\n\tif (!g_bDynamicGlowSupported) {\n\t\tri.Printf(PRINT_ALL, "OAGIN_JK2MV_GLOW_SHADER_SKIP reason=required-renderer-extensions-unavailable\\n");\n\t}\n#endif\n/* OAGIN_JK2MV_GLOW_SHADER_SKIP_LOG */\n',
+        "OAGIN_JK2MV_GLOW_SHADER_SKIP_LOG")
+    once(shader_init,
+        '\tif ( qglGenProgramsARB )\n\t{\n\t\tqglGenProgramsARB( 1, &tr.glowVShader );',
+        '\tif ( g_bDynamicGlowSupported && qglGenProgramsARB ) /* OAGIN_ANDROID_GLOW_CAPABILITY_GATE_VERTEX */\n\t{\n\t\tqglGenProgramsARB( 1, &tr.glowVShader );',
+        "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_VERTEX")
+    once(shader_init,
+        '\t\tqglGetIntegerv( GL_PROGRAM_ERROR_POSITION_ARB, &iErrPos );\n\t\tassert( iErrPos == -1 );',
+        """\t\tqglGetIntegerv( GL_PROGRAM_ERROR_POSITION_ARB, &iErrPos );
+#if defined(__ANDROID__)
+\t\tif (iErrPos != -1) {
+\t\t\tCom_Printf("OAGIN_JK2MV_GLOW_SHADER_FALLBACK stage=vertex-program errorPosition=%d; disabling optional dynamic glow\\n", iErrPos);
+\t\t\tqglDeleteProgramsARB(1, &tr.glowVShader);
+\t\t\ttr.glowVShader = 0;
+\t\t\tg_bDynamicGlowSupported = false;
+\t\t\tri.Cvar_Set("r_DynamicGlow", "0");
+\t\t} else {
+\t\t\tCom_Printf("OAGIN_JK2MV_GLOW_VERTEX_PROGRAM_READY\\n");
+\t\t}
+#else
+\t\tassert( iErrPos == -1 );
+#endif
+\t\t/* OAGIN_JK2MV_GLOW_VERTEX_PROGRAM_FAILSAFE */""",
+        "OAGIN_JK2MV_GLOW_VERTEX_PROGRAM_FAILSAFE")
+    once(shader_init,
+        '\tif ( qglCombinerParameteriNV )',
+        '\tif ( g_bDynamicGlowSupported && qglCombinerParameteriNV ) /* OAGIN_ANDROID_GLOW_CAPABILITY_GATE_COMBINER */',
+        "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_COMBINER")
+    once(shader_init,
+        '\telse if ( qglGenProgramsARB )',
+        '\telse if ( g_bDynamicGlowSupported && qglGenProgramsARB ) /* OAGIN_ANDROID_GLOW_CAPABILITY_GATE_FRAGMENT */',
+        "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_FRAGMENT")
+    once(shader_init,
+        '\t\tqglGetIntegerv( GL_PROGRAM_ERROR_POSITION_ARB, &iErrPos );\n\t\tassert( iErrPos == -1 );',
+        """\t\tqglGetIntegerv( GL_PROGRAM_ERROR_POSITION_ARB, &iErrPos );
+#if defined(__ANDROID__)
+\t\tif (iErrPos != -1) {
+\t\t\tCom_Printf("OAGIN_JK2MV_GLOW_SHADER_FALLBACK stage=fragment-program errorPosition=%d; disabling optional dynamic glow\\n", iErrPos);
+\t\t\tqglDeleteProgramsARB(1, &tr.glowPShader);
+\t\t\ttr.glowPShader = 0;
+\t\t\tg_bDynamicGlowSupported = false;
+\t\t\tri.Cvar_Set("r_DynamicGlow", "0");
+\t\t} else {
+\t\t\tCom_Printf("OAGIN_JK2MV_GLOW_FRAGMENT_PROGRAM_READY\\n");
+\t\t}
+#else
+\t\tassert( iErrPos == -1 );
+#endif
+\t\t/* OAGIN_JK2MV_GLOW_FRAGMENT_PROGRAM_FAILSAFE */""",
+        "OAGIN_JK2MV_GLOW_FRAGMENT_PROGRAM_FAILSAFE")
+    once(shader_init,
+        '\tri.Printf( PRINT_ALL, "Initializing Shaders\\n" );',
+        '\tri.Printf( PRINT_ALL, "Initializing Shaders\\n" );\n#if defined(__ANDROID__)\n\tri.Printf(PRINT_ALL, "OAGIN_JK2MV_SHADER_INIT: begin\\n");\n#endif\n/* OAGIN_JK2MV_SHADER_INIT_PHASES */',
+        "OAGIN_JK2MV_SHADER_INIT_PHASES")
+    once(shader_init,
+        '\tCreateInternalShaders();',
+        '\tCreateInternalShaders();\n#if defined(__ANDROID__)\n\tri.Printf(PRINT_ALL, "OAGIN_JK2MV_SHADER_INIT: internal-complete glowSupported=%d\\n", g_bDynamicGlowSupported ? 1 : 0);\n#endif\n/* OAGIN_JK2MV_SHADER_INTERNAL_COMPLETE */',
+        "OAGIN_JK2MV_SHADER_INTERNAL_COMPLETE")
+    once(shader_init,
+        '\tScanAndLoadShaderFiles("shaders");',
+        '\tScanAndLoadShaderFiles("shaders");\n#if defined(__ANDROID__)\n\tri.Printf(PRINT_ALL, "OAGIN_JK2MV_SHADER_INIT: shader-files-complete\\n");\n#endif\n/* OAGIN_JK2MV_SHADER_FILES_COMPLETE */',
+        "OAGIN_JK2MV_SHADER_FILES_COMPLETE")
+    once(shader_init,
+        '\tCreateExternalShaders();',
+        '\tCreateExternalShaders();\n#if defined(__ANDROID__)\n\tri.Printf(PRINT_ALL, "OAGIN_JK2MV_SHADER_INIT: complete\\n");\n#endif\n/* OAGIN_JK2MV_SHADER_INIT_COMPLETE */',
+        "OAGIN_JK2MV_SHADER_INIT_COMPLETE")
+
     # Android creates an ES 2.0 EGL surface. GL4ES supplies legacy GL entry points.
     once(window,
         """\t\t\tif ( windowDesc->gl.majorVersion )
@@ -671,6 +747,17 @@ endif()
                   "OAGIN_ANDROID_GL4ES_PRIVATE_LIBRARY_FIRST",
                   "OAGIN_ANDROID_GL4ES_EXTENSION_PROC_ADDRESS"]),
         (renderer, ["OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK"]),
+        (shader_init, ["OAGIN_ANDROID_GLOW_CAPABILITY_GATE_DECL",
+                       "OAGIN_JK2MV_GLOW_SHADER_SKIP_LOG",
+                       "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_VERTEX",
+                       "OAGIN_JK2MV_GLOW_VERTEX_PROGRAM_FAILSAFE",
+                       "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_COMBINER",
+                       "OAGIN_ANDROID_GLOW_CAPABILITY_GATE_FRAGMENT",
+                       "OAGIN_JK2MV_GLOW_FRAGMENT_PROGRAM_FAILSAFE",
+                       "OAGIN_JK2MV_SHADER_INIT_PHASES",
+                       "OAGIN_JK2MV_SHADER_INTERNAL_COMPLETE",
+                       "OAGIN_JK2MV_SHADER_FILES_COMPLETE",
+                       "OAGIN_JK2MV_SHADER_INIT_COMPLETE"]),
         (sound, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO"]),
         (snd_dma, ["OAGIN_ANDROID_NATIVE_PORT_SDL_AUDIO_FALLBACK"]),
         (mp3_towave, ["OAGIN_ANDROID_NATIVE_PORT_NO_OSS"]),
@@ -679,7 +766,7 @@ endif()
         text = read(path)
         for marker in markers:
             if marker not in text: raise RuntimeError(f"patch verification failed ({marker}): {path}")
-    print("PASS: JK2MV Android patch applied (SDL2, GLES2, GL4ES proc lookup, renderer fallback, OAgin native console/signal diagnostics, native modules, SDL audio, 16 KB alignment).")
+    print("PASS: JK2MV Android patch applied (SDL2, GLES2, GL4ES proc lookup, capability-gated nonfatal glow shaders, OAgin native diagnostics, native modules, SDL audio, 16 KB alignment).")
 
 if __name__ == "__main__":
     main()

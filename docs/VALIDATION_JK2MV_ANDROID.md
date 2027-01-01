@@ -315,3 +315,19 @@ The new integration candidate is [oagin-apk-rc-jedi-outcast-mp-53204641225](http
 The stable/latest release was not modified. The new APK now includes native JK2MV console logging to the shared OAgin log and logcat, SDL Surface lifecycle events, and Android fatal-signal/fault-address diagnostics.
 
 **Physical-device acceptance remains pending.** Install this APK over the existing installation/profile that reproduces the failure, launch Jedi Outcast Multiplayer, and export the new oagin.log. Check for JK2MV_NATIVE_LOG_READY, JK2MV_NATIVE console lines and OAGIN_JK2MV_STARTUP milestones. If the process faults, the log should contain OPENJK_NATIVE_SIGNAL and the fault address. This is the evidence needed to determine whether multiplayer reaches the menu and, if not, which exact native initialization stage stops.
+
+
+## Device diagnosis — JK2MV SIGABRT during shader initialization — 2027-01-01
+
+The OAgin 0.5.131 device log confirms that the multiplayer launch gate, PK3 refresh, JK2MV SDL_main, game-data scan, GL4ES context and initial OpenGL extension setup all succeed. The last native lines are:
+
+`GL_RENDERER: GL4ES wrapper`
+`OpenGL 1.4 available`
+`Initializing Shaders`
+`OPENJK_NATIVE_SIGNAL signal=6`
+
+The pinned JK2MV source has a matching fatal path in `src/renderer/tr_shader.cpp`: `CreateInternalShaders()` compiles optional ARB vertex/fragment glow programs and calls `assert(iErrPos == -1)` immediately after `glProgramStringARB`. Meanwhile `GLimp_InitExtensions()` in `tr_init.cpp` already sets `g_bDynamicGlowSupported=false` and `r_DynamicGlow=0` when the required texture-rectangle/multitexture capability set is unavailable. The internal shader initializer did not honor that capability result and still attempted to compile the unused ARB glow programs. The device trace and source path therefore point to a capability-gating mismatch; a GL4ES program-compiler error trips the assert and raises SIGABRT.
+
+The targeted source patch adds the shared dynamic-glow capability gate to the glow vertex program, NV combiner and ARB fragment program creation. When the effect is unsupported it skips the optional glow programs and records `OAGIN_JK2MV_GLOW_SHADER_SKIP`. On Android, if an ARB glow program still fails compilation, it logs the exact program/error position, deletes the failed optional program, disables dynamic glow, and continues instead of aborting the game. Desktop assertions and rendering paths remain unchanged. The ordinary material/shader parser and shader-file loading are retained. Additional `OAGIN_JK2MV_SHADER_INIT` milestones bracket internal, external and shader-file setup.
+
+A single isolated OpenJK/JK2MV ARM64 Core build is selected. No other engine Core is to be rebuilt. App target: **OAgin 0.5.132 / versionCode 140**. The clean source suite verifies patcher idempotency and the exact native verifier markers before CMake compilation. Physical-device validation is still required after the new APK is installed; the expected next log should pass `OAGIN_JK2MV_SHADER_INIT: internal-complete` and `OAGIN_JK2MV_SHADER_INIT: complete`, then proceed to the multiplayer menu.

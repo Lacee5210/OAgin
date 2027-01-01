@@ -16,8 +16,8 @@ android {
         applicationId 'com.oagin.app'
         minSdk 29
         targetSdk 36
-        versionCode 139
-        versionName '0.5.131'
+        versionCode 140
+        versionName '0.5.132'
 
         externalNativeBuild {
             cmake {

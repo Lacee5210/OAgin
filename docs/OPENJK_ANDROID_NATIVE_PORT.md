@@ -184,3 +184,12 @@ The dedicated JK2MV client now forwards its native console (Sys_Print) to the OA
 Per-engine workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) built only the OpenJK/JK2MV ARM64 Core. All 675 source tests passed (2 skipped); patcher idempotency, SDL_main, multiplayer/menu VM exports, the 19-library native inventory, dependency closure and 16 KB ELF alignment were verified. Core Release: [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980). Archive SHA-256: a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e.
 
 The other twelve Engine Core Releases are retained unchanged. The matrix is now package-only, so the 0.5.131 APK workflow restores all thirteen Core archives without native engine rebuilds. Physical-device launch validation remains pending until the next APK is installed and the new native log output identifies whether the JK2MV engine completes initialization.
+
+
+## JK2MV shader initialization SIGABRT — targeted fix — 2027-01-01
+
+The 0.5.131 device log reached the GL4ES renderer and OpenGL extension setup, then stopped at `Initializing Shaders` with `OPENJK_NATIVE_SIGNAL signal=6`. The pinned JK2MV `CreateInternalShaders()` had two fatal assertions around optional ARB glow program compilation. The renderer capability detector could already disable dynamic glow when the required texture-rectangle/four-texture path was unavailable, but the shader initializer still compiled those programs.
+
+The Android patch now creates the optional glow vertex/pixel programs only when `g_bDynamicGlowSupported` is true. Failed Android ARB program compilation is logged, cleaned up and downgraded by disabling only dynamic glow rather than terminating the client. Desktop behavior remains unchanged. The ordinary shader parser and game material shader files are not disabled. Detailed milestone logging brackets the shader initialization phases.
+
+The build matrix selects only OpenJK/JK2MV ARM64. Other engine Core archives remain untouched. App candidate: OAgin 0.5.132 / versionCode 140. Physical-device verification must confirm the new shader-complete markers and multiplayer menu.

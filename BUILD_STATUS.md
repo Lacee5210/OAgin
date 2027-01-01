@@ -449,3 +449,20 @@ jedi_outcast_mp_apk_bytes=220293551
 jedi_outcast_mp_stable_latest_release_modified=false
 jedi_outcast_mp_physical_device_validation=pending
 jedi_outcast_mp_next_device_log_markers=JK2MV_NATIVE_LOG_READY;JK2MV_NATIVE;OAGIN_JK2MV_STARTUP;OPENJK_NATIVE_SIGNAL
+
+
+# JK2MV Android shader initialization SIGABRT — targeted renderer correction in progress — 2027-01-01
+
+jedi_outcast_mp_latest_device_app_version=0.5.131
+jedi_outcast_mp_latest_device_failure=SIGABRT-signal-6-during-JK2MV-R_InitShaders
+jedi_outcast_mp_latest_device_last_engine_log=Initializing-Shaders
+jedi_outcast_mp_renderer=GL4ES-wrapper-OpenGL-1.4-on-Android-GLES2
+jedi_outcast_mp_failure_site_hypothesis=CreateInternalShaders-unconditionally-compiles-optional-ARB-glow-programs-and-asserts-GL_PROGRAM_ERROR_POSITION_ARB-equals-minus-one
+jedi_outcast_mp_support_gate_bug=GLimp_InitExtensions-disables-r_DynamicGlow-when-texture-rectangle-or-four-texture-units-unavailable-but-CreateInternalShaders-ignores-g_bDynamicGlowSupported
+jedi_outcast_mp_fix=gate-glow-vertex-and-pixel-program-creation-on-g_bDynamicGlowSupported;replace-Android-program-compile-asserts-with-logged-effect-disable-and-continue
+jedi_outcast_mp_native_startup_markers=OAGIN_JK2MV_GLOW_SHADER_SKIP;OAGIN_JK2MV_GLOW_SHADER_FALLBACK;OAGIN_JK2MV_SHADER_INIT
+jedi_outcast_mp_next_native_build=openjk-only
+jedi_outcast_mp_app_version=0.5.132
+jedi_outcast_mp_version_code=140
+jedi_outcast_mp_package_status=pending
+jedi_outcast_mp_physical_device_validation=pending
