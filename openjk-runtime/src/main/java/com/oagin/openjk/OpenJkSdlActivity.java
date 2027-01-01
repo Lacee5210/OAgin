@@ -132,10 +132,13 @@ public final class OpenJkSdlActivity extends SDLActivity {
 
         // SDL has loaded the selected libraries; set these before its native main thread starts.
         File nativeDirectory = new File(getApplicationInfo().nativeLibraryDir);
+        String nativeLogFile = OpenJkDiagnostics.nativeLogFilePath(this);
         String environment = "gameId=" + gameId + " nativeLibraryDir=" + nativeDirectory.getAbsolutePath()
-                + " HOME=" + getFilesDir().getAbsolutePath();
+                + " HOME=" + getFilesDir().getAbsolutePath()
+                + " nativeLogFile=" + (nativeLogFile.isEmpty() ? "unavailable" : nativeLogFile);
         try {
             SDLActivity.nativeSetenv("OAGIN_OPENJK_NATIVE_LIB_DIR", nativeDirectory.getAbsolutePath());
+            SDLActivity.nativeSetenv("OAGIN_OPENJK_NATIVE_LOG_FILE", nativeLogFile);
             SDLActivity.nativeSetenv("HOME", getFilesDir().getAbsolutePath());
         } catch (RuntimeException | LinkageError failure) {
             Log.e(TAG, "SDL JNI environment setup failed.", failure);

@@ -1,5 +1,7 @@
 package com.oagin.openjk.sdl;
 
+import com.oagin.openjk.OpenJkDiagnostics;
+
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -84,6 +86,8 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         Log.v("SDL", "surfaceCreated()");
+        OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_SDL_SURFACE_CREATED",
+                "surface=" + getWidth() + "x" + getHeight());
         SDLActivity.onNativeSurfaceCreated();
     }
 
@@ -97,6 +101,8 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.handleNativeState();
 
         mIsSurfaceReady = false;
+        OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_SDL_SURFACE_DESTROYED",
+                "width=" + mWidth + " height=" + mHeight);
         SDLActivity.onNativeSurfaceDestroyed();
     }
 
@@ -174,6 +180,9 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         if (skip) {
            Log.v("SDL", "Skip .. Surface is not ready.");
            mIsSurfaceReady = false;
+           OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_SDL_SURFACE_SKIPPED",
+                   "width=" + width + " height=" + height + " deviceWidth=" + nDeviceWidth
+                           + " deviceHeight=" + nDeviceHeight + " requestedOrientation=" + requestedOrientation);
            return;
         }
 
@@ -182,6 +191,10 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         /* Surface is ready */
         mIsSurfaceReady = true;
+        OpenJkDiagnostics.info(SDLActivity.mSingleton, "OPENJK_SDL_SURFACE_READY",
+                "width=" + width + " height=" + height + " deviceWidth=" + nDeviceWidth
+                        + " deviceHeight=" + nDeviceHeight + " orientation="
+                        + SDLActivity.mCurrentOrientation);
 
         SDLActivity.mNextNativeState = SDLActivity.NativeState.RESUMED;
         SDLActivity.handleNativeState();

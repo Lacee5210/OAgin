@@ -81,6 +81,38 @@ public final class OpenJkDiagnostics {
         return privateLogFile(context);
     }
 
+    /**
+     * Returns the same protected log target used by this process's Java diagnostics.
+     * The native engine opens this path with O_NOFOLLOW and appends its own console
+     * and fatal-signal records. An empty value deliberately enables logcat-only fallback.
+     */
+    public static String nativeLogFilePath(Context context) {
+        if (context == null) return "";
+        Context app = context.getApplicationContext();
+        if (app == null) app = context;
+        File target;
+        try {
+            target = resolveLogFile(app);
+        } catch (IOException | SecurityException unavailableSharedLog) {
+            target = privateLogFile(app);
+        }
+        if (prepareNativeLogTarget(target)) return target.getAbsolutePath();
+        target = privateLogFile(app);
+        return prepareNativeLogTarget(target) ? target.getAbsolutePath() : "";
+    }
+
+    private static boolean prepareNativeLogTarget(File target) {
+        if (target == null) return false;
+        try {
+            File parent = target.getParentFile();
+            if (parent == null || (!parent.isDirectory() && !parent.mkdirs())) return false;
+            if (Files.isSymbolicLink(parent.toPath()) || Files.isSymbolicLink(target.toPath())) return false;
+            return !target.exists() || target.isFile();
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
     private static File privateLogFile(Context context) {
         return new File(new File(new File(context.getFilesDir(), "oagin"), "Logs"), "oagin.log");
     }

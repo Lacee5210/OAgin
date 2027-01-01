@@ -239,7 +239,102 @@ endif()
     inject(sysmain, '#ifndef DEDICATED\n#include "SDL.h"\n#endif\n',
         '#if defined(__ANDROID__)\n#include <SDL_main.h>\n#endif\n/* OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN */\n',
         "OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN")
+    inject(sysmain, '#include <sys/stat.h>\n',
+        '#if defined(__ANDROID__)\n#include <android/log.h>\n#include <errno.h>\n#include <fcntl.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <unistd.h>\n#endif\n/* OAGIN_ANDROID_NATIVE_STARTUP_LOGGING_INCLUDE */\n',
+        "OAGIN_ANDROID_NATIVE_STARTUP_LOGGING_INCLUDE")
+    inject(sysmain, 'static volatile sig_atomic_t sys_signal = 0;\n',
+        """
+#if defined(__ANDROID__)
+/* OAGIN_ANDROID_NATIVE_STARTUP_LOGGING */
+static int oaginAndroidNativeLogFd = -1;
+static void Oagin_AndroidNativeLogWrite(const char *data, size_t length)
+{
+    if (oaginAndroidNativeLogFd < 0 || !data) return;
+    while (length > 0) {
+        const ssize_t written = write(oaginAndroidNativeLogFd, data, length);
+        if (written > 0) { data += written; length -= (size_t)written; }
+        else if (written < 0 && errno == EINTR) continue;
+        else break;
+    }
+}
+static void Oagin_AndroidNativeAppendText(char *buffer, size_t capacity, size_t *used, const char *text)
+{
+    if (!buffer || !used || !text) return;
+    while (*text && *used < capacity) buffer[(*used)++] = *text++;
+}
+static void Oagin_AndroidNativeAppendUnsigned(char *buffer, size_t capacity, size_t *used,
+                                              unsigned long value, unsigned int radix)
+{
+    char reversed[2 * sizeof(unsigned long) + 1];
+    size_t digits = 0;
+    if (!buffer || !used || radix < 2 || radix > 16) return;
+    do {
+        const unsigned int digit = (unsigned int)(value % radix);
+        reversed[digits++] = (char)(digit < 10 ? ('0' + digit) : ('a' + digit - 10));
+        value /= radix;
+    } while (value && digits < sizeof(reversed));
+    while (digits > 0 && *used < capacity) buffer[(*used)++] = reversed[--digits];
+}
+extern "C" void Oagin_AndroidNativeLogInit(void)
+{
+    const char *path = getenv("OAGIN_OPENJK_NATIVE_LOG_FILE");
+    if (oaginAndroidNativeLogFd < 0 && path && path[0]) {
+        oaginAndroidNativeLogFd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW, 0600);
+    }
+    static const char ready[] = "JK2MV_NATIVE_LOG_READY\\n";
+    Oagin_AndroidNativeLogWrite(ready, sizeof(ready) - 1);
+    __android_log_write(ANDROID_LOG_INFO, "OAgin.JK2MV",
+        oaginAndroidNativeLogFd >= 0 ? "Native JK2MV file logging connected to OAgin/Logs/oagin.log"
+                                    : "Native JK2MV file log unavailable; logcat fallback active");
+}
+static void Oagin_AndroidNativeLogConsole(const char *message)
+{
+    if (!message) return;
+    char record[4096];
+    const int formatted = snprintf(record, sizeof(record), "JK2MV_NATIVE %s", message);
+    if (formatted <= 0) return;
+    size_t length = (size_t)formatted;
+    if (length >= sizeof(record)) length = sizeof(record) - 1;
+    if (length == 0) return;
+    if (record[length - 1] != '\\n' && length < sizeof(record)) record[length++] = '\\n';
+    Oagin_AndroidNativeLogWrite(record, length);
+    __android_log_write(ANDROID_LOG_INFO, "OAgin.JK2MV", message);
+}
+extern "C" void Oagin_AndroidNativeLogSignal(int signal, const void *faultAddress)
+{
+    /* Fatal-signal path: bounded local formatting and async-signal-safe write() only. */
+    char record[160];
+    size_t used = 0;
+    Oagin_AndroidNativeAppendText(record, sizeof(record), &used, "OPENJK_NATIVE_SIGNAL signal=");
+    Oagin_AndroidNativeAppendUnsigned(record, sizeof(record), &used,
+            (unsigned long)(unsigned int)signal, 10);
+    Oagin_AndroidNativeAppendText(record, sizeof(record), &used, " fault=0x");
+    Oagin_AndroidNativeAppendUnsigned(record, sizeof(record), &used,
+            (unsigned long)(uintptr_t)faultAddress, 16);
+    if (used < sizeof(record)) record[used++] = '\\n';
+    if (oaginAndroidNativeLogFd >= 0) (void)write(oaginAndroidNativeLogFd, record, used);
+    (void)write(STDERR_FILENO, record, used);
+}
+#endif
+/* OAGIN_ANDROID_NATIVE_LOG_HELPERS */
+""",
+        "OAGIN_ANDROID_NATIVE_LOG_HELPERS")
+    once(sysmain, '\tConsoleLogAppend(msg);\n',
+        '\tConsoleLogAppend(msg);\n#if defined(__ANDROID__)\n\tOagin_AndroidNativeLogConsole(msg);\n#endif\n/* OAGIN_ANDROID_NATIVE_CONSOLE_LOG */\n',
+        "OAGIN_ANDROID_NATIVE_CONSOLE_LOG")
+    once(sysmain, '\tCON_Init();\n\n\t// get the initial time base',
+        '\tCON_Init();\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: console-ready\\n");\n#endif\n\n\t// get the initial time base',
+        "OAGIN_ANDROID_NATIVE_LOG_PHASE_CONSOLE")
+    once(sysmain, '\tCom_Init(commandLine);\n\n\tif ( missingFuncs )',
+        '\tCom_Init(commandLine);\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: common-init-complete\\n");\n#endif\n\n\tif ( missingFuncs )',
+        "OAGIN_ANDROID_NATIVE_LOG_PHASE_COMMON")
 
+    inject(sysunix, '#include <signal.h>\n',
+        '#if defined(__ANDROID__)\nextern "C" void Oagin_AndroidNativeLogInit(void);\nextern "C" void Oagin_AndroidNativeLogSignal(int signal, const void *faultAddress);\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_BRIDGE_DECLARATIONS */\n',
+        "OAGIN_ANDROID_NATIVE_SIGNAL_BRIDGE_DECLARATIONS")
+    inject(sysunix, 'void Sys_PlatformInit( int argc, char *argv[] )\n{\n',
+        '#if defined(__ANDROID__)\n\tOagin_AndroidNativeLogInit();\n#endif\n/* OAGIN_ANDROID_NATIVE_LOG_INIT */\n',
+        "OAGIN_ANDROID_NATIVE_LOG_INIT")
     # Android app process does not start the desktop fork-based crash logger.
     once(sysunix,
         """\tint\t\tcrashfd[2];
@@ -293,6 +388,18 @@ skip_crash:
 """,
         "OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER")
 
+    once(sysunix, '\tucontext_t *ucontext = (ucontext_t *)context;\n',
+        '#if !defined(__ANDROID__)\n\tucontext_t *ucontext = (ucontext_t *)context;\n#else\n\t(void)context;\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_CONTEXT_GUARD */\n',
+        "OAGIN_ANDROID_NATIVE_SIGNAL_CONTEXT_GUARD")
+    once(sysunix, '\t\tbacktrace_t trace = { 0 };\n',
+        '#if !defined(__ANDROID__)\n\t\tbacktrace_t trace = { 0 };\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_TRACE_GUARD */\n',
+        "OAGIN_ANDROID_NATIVE_SIGNAL_TRACE_GUARD")
+    once(sysunix, '\t\tSys_CrashWrite(info, sizeof(*info));\n',
+        '#if defined(__ANDROID__)\n\t\tOagin_AndroidNativeLogSignal(sig, info ? info->si_addr : NULL);\n#else\n\t\tSys_CrashWrite(info, sizeof(*info));\n',
+        "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN")
+    once(sysunix, '\t\tclose(crashlogfd);\n',
+        '\t\tclose(crashlogfd);\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END */\n',
+        "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END")
     # Android modules are System.loadLibrary-preloaded; resolve by SONAME after
     # the usual base/home path lookup. Let this fallback run before returning.
     start = "void *Sys_LoadModuleLibrary("
@@ -544,9 +651,20 @@ endif()
         (root / "src/mvsdk/code/ui/CMakeLists.txt", ["OAGIN_ANDROID_NATIVE_PORT_UI_PREFIX"]),
         (sdk, ["OAGIN_ANDROID_NATIVE_PORT_DISABLE_CROSS_QVM",
                "OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT"]),
-        (sysmain, ["OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN"]),
+        (sysmain, ["OAGIN_ANDROID_NATIVE_PORT_SDL_MAIN",
+                   "OAGIN_ANDROID_NATIVE_STARTUP_LOGGING_INCLUDE",
+                   "OAGIN_ANDROID_NATIVE_STARTUP_LOG_HELPERS",
+                   "OAGIN_ANDROID_NATIVE_CONSOLE_LOG",
+                   "OAGIN_ANDROID_NATIVE_LOG_PHASE_CONSOLE",
+                   "OAGIN_ANDROID_NATIVE_LOG_PHASE_COMMON"]),
         (sysunix, ["OAGIN_ANDROID_NATIVE_PORT_NO_FORK_CRASH_LOGGER",
-                   "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME"]),
+                   "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME",
+                   "OAGIN_ANDROID_NATIVE_SIGNAL_BRIDGE_DECLARATIONS",
+                   "OAGIN_ANDROID_NATIVE_LOG_INIT",
+                   "OAGIN_ANDROID_NATIVE_SIGNAL_CONTEXT_GUARD",
+                   "OAGIN_ANDROID_NATIVE_SIGNAL_TRACE_GUARD",
+                   "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN",
+                   "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END"]),
         (window, ["OAGIN_ANDROID_NATIVE_PORT_GLES_CONTEXT",
                   "OAGIN_ANDROID_NATIVE_PORT_GL4ES_DLSYM_INCLUDE",
                   "OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER",
@@ -561,7 +679,7 @@ endif()
         text = read(path)
         for marker in markers:
             if marker not in text: raise RuntimeError(f"patch verification failed ({marker}): {path}")
-    print("PASS: JK2MV Android patch applied (SDL2, GLES2, private GL4ES proc lookup, optional renderer fallback, native modules, SDL audio, 16 KB alignment).")
+    print("PASS: JK2MV Android patch applied (SDL2, GLES2, GL4ES proc lookup, renderer fallback, OAgin native console/signal diagnostics, native modules, SDL audio, 16 KB alignment).")
 
 if __name__ == "__main__":
     main()

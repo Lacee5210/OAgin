@@ -408,6 +408,29 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GL4ES_PROC_RESOLVER'", verifier)
         self.assertIn("'OAGIN_ANDROID_GL_EXT_COMPILED_VERTEX_ARRAY_FALLBACK'", verifier)
 
+    def test_dedicated_jk2mv_native_console_and_signal_diagnostics_reach_oagin_log(self):
+        patcher = (ROOT / 'tools/patch_jk2mv_android.py').read_text()
+        verifier = (ROOT / 'scripts/verify_openjk_native.sh').read_text()
+        host = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkSdlActivity.java').read_text()
+        diagnostics = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/OpenJkDiagnostics.java').read_text()
+        surface = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLSurface.java').read_text()
+        sdl = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
+
+        self.assertIn('OAGIN_ANDROID_NATIVE_STARTUP_LOGGING', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_CONSOLE_LOG', patcher)
+        self.assertIn('Oagin_AndroidNativeLogConsole(msg)', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN', patcher)
+        self.assertIn('Oagin_AndroidNativeLogSignal(sig, info ? info->si_addr : NULL)', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_LOG_INIT', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN', verifier)
+        self.assertIn('OAGIN_ANDROID_NATIVE_CONSOLE_LOG', verifier)
+        self.assertIn('OAGIN_OPENJK_NATIVE_LOG_FILE', host)
+        self.assertIn('nativeLogFilePath(this)', host)
+        self.assertIn('public static String nativeLogFilePath(Context context)', diagnostics)
+        self.assertIn('OPENJK_SDL_SURFACE_READY', surface)
+        self.assertIn('OPENJK_NATIVE_MAIN_ENTER', sdl)
+
     def test_android_optional_compiled_vertex_arrays_fall_back_without_fatal_error(self):
         for relative in (
             'openjk-runtime/src/main/jni/OpenJK/code/rd-vanilla/tr_init.cpp',
@@ -1122,7 +1145,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
         self.assertEqual(53008205206, artifact_runs['openjk'])
-        self.assertIn("0.5.130", artifact_runs["package_request"])
+        self.assertIn("0.5.131", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
@@ -1140,8 +1163,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 138", app_gradle)
-        self.assertIn("versionName '0.5.130'", app_gradle)
+        self.assertIn("versionCode 139", app_gradle)
+        self.assertIn("versionName '0.5.131'", app_gradle)
 
 
 if __name__ == '__main__':
