@@ -157,3 +157,12 @@ A 2026-12-31 device log showed the Java multiplayer gate rejecting a previously 
 The host now uses `Jk2MvPk3Content` to compare exact relative entry paths and per-file SHA-256 values of the uncompressed payload. It ignores harmless ZIP metadata differences, rejects traversal and case-insensitive duplicates, and bounds the scan to 8,192 entries / 64 MiB. Only an identical internal payload is atomically refreshed. If any path or file bytes differ, the old PK3 is preserved and the gate reports a conflict. Commercial Jedi Outcast game-data PK3s are not touched.
 
 OAgin **0.5.130 / versionCode 138** includes five dedicated JUnit cases and the package workflow runs `:app:testDebugUnitTest` before artifact restoration and APK packaging. The build remains package-only and reuses the already verified OpenJK/JK2MV Core; no native engine rebuild is required. Physical-device validation of the refreshed legacy profile remains a release gate.
+
+
+## OAgin 0.5.130 build result
+
+Package workflow [#1434](https://github.com/Lacee5210/OAgin/actions/runs/53024732177) succeeded on 2026-12-31. The clean source suite passed 674 tests (2 skipped); the explicit `:app:testDebugUnitTest` task completed with `BUILD SUCCESSFUL`. All 13 verified native Cores were restored without rebuilding any Core. The fourteen-runtime SHA-256 inventory, APK manifest, ARM64 ELF closure and 16 KB alignment checks passed.
+
+The integration candidate is [`OAgin-v0.5.130-Android-ARM64-debug.apk`](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk), 220,290,327 bytes, SHA-256 `a97a92dd6512e37f2f7e6235e024e3dae34aacfa05249bcd8cb48a09be607709`. Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53024732177. Stable/latest was not modified.
+
+The remaining acceptance gate is a physical-device retest using the existing affected profile, including confirmation of `OPENJK_JK2MV_ASSETS_REFRESHED` before multiplayer menu/server-browser/server-join checks.

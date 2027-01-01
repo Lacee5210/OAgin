@@ -368,3 +368,27 @@ jedi_outcast_mp_apk_latest=pending
 jedi_outcast_mp_physical_device_validation=pending
 jedi_outcast_mp_commercial_game_data_modified=false
 jedi_outcast_mp_stable_release_modified=false
+
+
+# JK2MV compatibility repair — build completed — 2027-01-01
+
+jedi_outcast_mp_app_version=0.5.130
+jedi_outcast_mp_version_code=138
+jedi_outcast_mp_package_workflow=53024732177
+jedi_outcast_mp_package_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/53024732177
+jedi_outcast_mp_package_status=success
+jedi_outcast_mp_source_regression=674-tests-672-passed-2-skipped
+jedi_outcast_mp_app_junit=:app:testDebugUnitTest-BUILD-SUCCESSFUL
+jedi_outcast_mp_package_13_engine_cores_restored=13
+jedi_outcast_mp_package_engine_cores_rebuilt=0
+jedi_outcast_mp_fourteen_runtime_sha256_inventory=success
+jedi_outcast_mp_apk_elf_16kb_alignment=success
+jedi_outcast_mp_apk_zip_16kb_alignment=success
+jedi_outcast_mp_apk_bytes=220290327
+jedi_outcast_mp_apk_sha256=a97a92dd6512e37f2f7e6235e024e3dae34aacfa05249bcd8cb48a09be607709
+jedi_outcast_mp_apk_release=https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53024732177
+jedi_outcast_mp_apk_download=https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk
+jedi_outcast_mp_checksum_download=https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk.sha256
+jedi_outcast_mp_stable_release_modified=false
+jedi_outcast_mp_physical_device_validation=pending
+jedi_outcast_mp_next_device_checks=install-over-existing-profile;assetsmv-payload-refresh-log;multiplayer-menu;server-browser;real-server-join;controls;audio;pause-resume;relaunch

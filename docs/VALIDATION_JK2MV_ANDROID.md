@@ -262,3 +262,17 @@ The first 0.5.130 source-regression run reported two failures caused only by sta
 ### Device acceptance still required
 
 After the 0.5.130 integration candidate is built, install it over the existing installation/profile that reproduces the error. Confirm that the app logs `OPENJK_JK2MV_ASSETS_REFRESHED` (or `OPENJK_JK2MV_ASSETS_READY` if it was already current), then reaches the JK2MV menu, server browser and a real server join. Also test controls, audio, pause/resume and relaunch. If the gate reports `OPENJK_JK2MV_ASSETS_CONFLICT`, do not delete the file: collect the new `oagin.log` and preserve the conflicting PK3 for diagnosis.
+
+
+## Build result — OAgin 0.5.130 — 2027-01-01
+
+The corrected package workflow [#1434](https://github.com/Lacee5210/OAgin/actions/runs/53024732177) completed successfully. The clean-source regression suite passed **674 tests (2 skipped)**. The added Android host/JUnit task `:app:testDebugUnitTest` completed with `BUILD SUCCESSFUL`. All 13 previously verified native Engine Core archives were restored; no engine Core was rebuilt. The complete fourteen-runtime inventory, APK manifest, ARM64 ELF/dependency closure and 16 KB ELF/ZIP alignment checks passed.
+
+Published integration prerelease: [`oagin-apk-rc-jedi-outcast-mp-53024732177`](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53024732177).
+
+- APK: [`OAgin-v0.5.130-Android-ARM64-debug.apk`](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk)
+- Size: **220,290,327 bytes**
+- SHA-256: `a97a92dd6512e37f2f7e6235e024e3dae34aacfa05249bcd8cb48a09be607709`
+- [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk.sha256)
+
+The stable/latest release was not changed. The new APK has not yet been confirmed on the physical Android phone. Device acceptance must install it over the existing profile and verify the JK2MV refresh log, multiplayer menu, server browser, a real server join, controls, audio, pause/resume and relaunch.
