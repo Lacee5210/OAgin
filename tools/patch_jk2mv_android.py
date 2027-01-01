@@ -323,10 +323,10 @@ extern "C" void Oagin_AndroidNativeLogSignal(int signal, const void *faultAddres
         '\tConsoleLogAppend(msg);\n#if defined(__ANDROID__)\n\tOagin_AndroidNativeLogConsole(msg);\n#endif\n/* OAGIN_ANDROID_NATIVE_CONSOLE_LOG */\n',
         "OAGIN_ANDROID_NATIVE_CONSOLE_LOG")
     once(sysmain, '\tCON_Init();\n\n\t// get the initial time base',
-        '\tCON_Init();\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: console-ready\\n");\n#endif\n\n\t// get the initial time base',
+        '\tCON_Init();\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: console-ready\\n");\n#endif\n/* OAGIN_ANDROID_NATIVE_LOG_PHASE_CONSOLE */\n\n\t// get the initial time base',
         "OAGIN_ANDROID_NATIVE_LOG_PHASE_CONSOLE")
     once(sysmain, '\tCom_Init(commandLine);\n\n\tif ( missingFuncs )',
-        '\tCom_Init(commandLine);\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: common-init-complete\\n");\n#endif\n\n\tif ( missingFuncs )',
+        '\tCom_Init(commandLine);\n#if defined(__ANDROID__)\n\tCom_Printf("OAGIN_JK2MV_STARTUP: common-init-complete\\n");\n#endif\n/* OAGIN_ANDROID_NATIVE_LOG_PHASE_COMMON */\n\n\tif ( missingFuncs )',
         "OAGIN_ANDROID_NATIVE_LOG_PHASE_COMMON")
 
     inject(sysunix, '#include <signal.h>\n',
@@ -395,7 +395,7 @@ skip_crash:
         '#if !defined(__ANDROID__)\n\t\tbacktrace_t trace = { 0 };\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_TRACE_GUARD */\n',
         "OAGIN_ANDROID_NATIVE_SIGNAL_TRACE_GUARD")
     once(sysunix, '\t\tSys_CrashWrite(info, sizeof(*info));\n',
-        '#if defined(__ANDROID__)\n\t\tOagin_AndroidNativeLogSignal(sig, info ? info->si_addr : NULL);\n#else\n\t\tSys_CrashWrite(info, sizeof(*info));\n',
+        '#if defined(__ANDROID__)\n/* OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN */\n\t\tOagin_AndroidNativeLogSignal(sig, info ? info->si_addr : NULL);\n#else\n\t\tSys_CrashWrite(info, sizeof(*info));\n',
         "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN")
     once(sysunix, '\t\tclose(crashlogfd);\n',
         '\t\tclose(crashlogfd);\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END */\n',
