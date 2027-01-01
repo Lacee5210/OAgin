@@ -1,4 +1,4 @@
-engine=openjk
+engine=package
 reason=2026-12-31-jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback
 detail=capability-gated-glow-programs-and-nonfatal-ARB-compilation
-revision=231
+revision=232

@@ -193,3 +193,12 @@ The 0.5.131 device log reached the GL4ES renderer and OpenGL extension setup, th
 The Android patch now creates the optional glow vertex/pixel programs only when `g_bDynamicGlowSupported` is true. Failed Android ARB program compilation is logged, cleaned up and downgraded by disabling only dynamic glow rather than terminating the client. Desktop behavior remains unchanged. The ordinary shader parser and game material shader files are not disabled. Detailed milestone logging brackets the shader initialization phases.
 
 The build matrix selects only OpenJK/JK2MV ARM64. Other engine Core archives remain untouched. App candidate: OAgin 0.5.132 / versionCode 140. Physical-device verification must confirm the new shader-complete markers and multiplayer menu.
+
+
+## JK2MV Dynamic Glow shader SIGABRT correction — OpenJK Core build verified — 2027-01-01
+
+The isolated OpenJK ARM64 Core workflow [#514](https://github.com/Lacee5210/OAgin/actions/runs/53212182012) built successfully. All 676 source tests passed (2 skipped), and JK2MV patcher idempotency was verified. The native patch gates optional Dynamic Glow ARB vertex and fragment programs on the renderer's actual capability result. A program compile error now disables only the optional glow effect and logs the error position on Android; it does not abort the multiplayer client. Normal game/material shader loading remains enabled, and desktop assert behavior is unchanged.
+
+The Core Release is [oagin-engine-openjk-53212182012](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53212182012), archive SHA-256 6cff3763304c531402a2b313d16ced2d579307fd724cf7a56651b22f16f7bbd6. The 19-library ARM64 ELF inventory, dependency closure and 16 KB load alignment checks passed.
+
+No other engine Core was rebuilt. The next step is a package-only OAgin 0.5.132 / versionCode 140 APK build, restoring all thirteen independently built Core archives. Physical-device validation of the shader initialization fix remains pending until that APK is installed.
