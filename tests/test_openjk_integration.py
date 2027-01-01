@@ -417,6 +417,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         sdl = (ROOT / 'openjk-runtime/src/main/java/com/oagin/openjk/sdl/SDLActivity.java').read_text()
 
         self.assertIn('OAGIN_ANDROID_NATIVE_STARTUP_LOGGING', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_LOG_HELPERS', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_LOG_HELPERS', verifier)
         self.assertIn('OAGIN_ANDROID_NATIVE_CONSOLE_LOG', patcher)
         self.assertIn('Oagin_AndroidNativeLogConsole(msg)', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_BEGIN', patcher)

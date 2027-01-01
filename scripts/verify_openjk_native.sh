@@ -111,7 +111,7 @@ source_markers = {
     jk2mv_source / 'src/sys/sys_main.cpp': [
         '#include <SDL_main.h>',
         'OAGIN_ANDROID_NATIVE_STARTUP_LOGGING_INCLUDE',
-        'OAGIN_ANDROID_NATIVE_STARTUP_LOG_HELPERS',
+        'OAGIN_ANDROID_NATIVE_LOG_HELPERS',
         'OAGIN_ANDROID_NATIVE_CONSOLE_LOG',
         'OAGIN_ANDROID_NATIVE_LOG_PHASE_CONSOLE',
         'OAGIN_ANDROID_NATIVE_LOG_PHASE_COMMON',
