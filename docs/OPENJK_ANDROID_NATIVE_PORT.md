@@ -175,3 +175,12 @@ The dedicated JK2MV client now forwards its native console (Sys_Print) to the OA
 Per-engine workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) built only the OpenJK/JK2MV ARM64 Core. All 675 source tests passed (2 skipped); patcher idempotency, SDL_main, multiplayer/menu VM exports, the 19-library native inventory, dependency closure and 16 KB ELF alignment were verified. Core Release: [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980). Archive SHA-256: a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e.
 
 The other twelve Engine Core Releases are retained unchanged. The matrix is now package-only, so the 0.5.131 APK workflow restores all thirteen Core archives without native engine rebuilds. Physical-device launch validation remains pending until the next APK is installed and the new native log output identifies whether the JK2MV engine completes initialization.
+
+
+## Final native diagnostics Core and APK — OAgin 0.5.131 — 2027-01-01
+
+The dedicated JK2MV client now forwards its native console (Sys_Print) to the OAgin log path and Android logcat, and records an Android fatal-signal code/fault address in a signal-safe way. The Java host supplies the guarded log path before SDL starts, and SDL Surface lifecycle/geometry events are recorded.
+
+Per-engine workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) built only the OpenJK/JK2MV ARM64 Core. All 675 source tests passed (2 skipped); patcher idempotency, SDL_main, multiplayer/menu VM exports, the 19-library native inventory, dependency closure and 16 KB ELF alignment were verified. Core Release: [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980). Archive SHA-256: a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e.
+
+The other twelve Engine Core Releases are retained unchanged. The matrix is now package-only, so the 0.5.131 APK workflow restores all thirteen Core archives without native engine rebuilds. Physical-device launch validation remains pending until the next APK is installed and the new native log output identifies whether the JK2MV engine completes initialization.

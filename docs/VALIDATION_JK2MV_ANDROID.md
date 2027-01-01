@@ -295,3 +295,23 @@ a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e
 All other twelve previously verified Engine Core Releases remain unchanged. The artifact manifest now selects this Core run ID, and the build matrix has switched to engine=package. The next workflow restores all thirteen verified Cores and assembles OAgin 0.5.131 / versionCode 139 without rebuilding an engine.
 
 Physical-device validation remains separate: the new Core provides the missing native startup and fatal-signal evidence, but the menu/server-browser experience still requires a new package install and device retest. The next oagin.log should include JK2MV_NATIVE_LOG_READY, JK2MV_NATIVE console lines and OAGIN_JK2MV_STARTUP milestones; if the process faults, it should include OPENJK_NATIVE_SIGNAL and the fault address.
+
+
+## Final diagnostic build and APK — OAgin 0.5.131 — 2027-01-01
+
+The isolated OpenJK/JK2MV native Core workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) completed successfully. It built only the OpenJK/JK2MV ARM64 Core; the JK2MV console and signal diagnostic patch was applied twice and passed idempotency checks. The native verification checked the multiplayer client SDL_main entry point, VM exports, all 19 ARM64 native libraries, dependency closure and 16 KB ELF load-segment alignment.
+
+The combined APK workflow [#1440](https://github.com/Lacee5210/OAgin/actions/runs/53204641225) also completed successfully. It restored the thirteen independently built Core archives without rebuilding any native engine. The clean source suite passed **675 tests (2 skipped)**, and the explicit Android host/JUnit task :app:testDebugUnitTest succeeded. The fourteen runtime SHA-256 inventory, APK library/provenance checks, AArch64 dependency closure and APK ELF/ZIP 16 KB alignment checks all passed.
+
+The new integration candidate is [oagin-apk-rc-jedi-outcast-mp-53204641225](https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53204641225).
+
+- APK: [OAgin-v0.5.131-Android-ARM64-debug.apk](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53204641225/OAgin-v0.5.131-Android-ARM64-debug.apk)
+- Size: **220,293,551 bytes**
+- SHA-256: 06649dd734aab01de17a1d299730598a7fb4fa81682c464e9909fd20398c3456
+- [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53204641225/OAgin-v0.5.131-Android-ARM64-debug.apk.sha256)
+- Native Core: [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980)
+- Native Core SHA-256: a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e
+
+The stable/latest release was not modified. The new APK now includes native JK2MV console logging to the shared OAgin log and logcat, SDL Surface lifecycle events, and Android fatal-signal/fault-address diagnostics.
+
+**Physical-device acceptance remains pending.** Install this APK over the existing installation/profile that reproduces the failure, launch Jedi Outcast Multiplayer, and export the new oagin.log. Check for JK2MV_NATIVE_LOG_READY, JK2MV_NATIVE console lines and OAGIN_JK2MV_STARTUP milestones. If the process faults, the log should contain OPENJK_NATIVE_SIGNAL and the fault address. This is the evidence needed to determine whether multiplayer reaches the menu and, if not, which exact native initialization stage stops.
