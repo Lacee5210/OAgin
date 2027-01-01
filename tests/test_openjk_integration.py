@@ -1143,13 +1143,13 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_jedi_outcast_mp_gl4es_fix_packages_only_verified_openjk_core(self):
         artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
-        self.assertEqual(53008205206, artifact_runs['openjk'])
+        self.assertEqual(53203225980, artifact_runs['openjk'])
         matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
         self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
-        self.assertEqual(53008205206, artifact_runs['openjk'])
+        self.assertEqual(53203225980, artifact_runs['openjk'])
         self.assertIn("0.5.131", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()

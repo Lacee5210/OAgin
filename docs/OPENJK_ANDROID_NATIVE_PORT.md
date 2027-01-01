@@ -166,3 +166,12 @@ Package workflow [#1434](https://github.com/Lacee5210/OAgin/actions/runs/5302473
 The integration candidate is [`OAgin-v0.5.130-Android-ARM64-debug.apk`](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk), 220,290,327 bytes, SHA-256 `a97a92dd6512e37f2f7e6235e024e3dae34aacfa05249bcd8cb48a09be607709`. Release: https://github.com/Lacee5210/OAgin/releases/tag/oagin-apk-rc-jedi-outcast-mp-53024732177. Stable/latest was not modified.
 
 The remaining acceptance gate is a physical-device retest using the existing affected profile, including confirmation of `OPENJK_JK2MV_ASSETS_REFRESHED` before multiplayer menu/server-browser/server-join checks.
+
+
+## Native JK2MV startup diagnostics — OAgin 0.5.131 Core verified
+
+The dedicated JK2MV client now forwards its native console (Sys_Print) to the OAgin log path and Android logcat, and records an Android fatal-signal code/fault address in a signal-safe way. The Java host supplies the guarded log path before SDL starts, and SDL Surface lifecycle/geometry events are recorded.
+
+Per-engine workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) built only the OpenJK/JK2MV ARM64 Core. All 675 source tests passed (2 skipped); patcher idempotency, SDL_main, multiplayer/menu VM exports, the 19-library native inventory, dependency closure and 16 KB ELF alignment were verified. Core Release: [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980). Archive SHA-256: a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e.
+
+The other twelve Engine Core Releases are retained unchanged. The matrix is now package-only, so the 0.5.131 APK workflow restores all thirteen Core archives without native engine rebuilds. Physical-device launch validation remains pending until the next APK is installed and the new native log output identifies whether the JK2MV engine completes initialization.

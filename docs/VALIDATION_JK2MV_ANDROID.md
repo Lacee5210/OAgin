@@ -276,3 +276,22 @@ Published integration prerelease: [`oagin-apk-rc-jedi-outcast-mp-53024732177`](h
 - [SHA-256 sidecar](https://github.com/Lacee5210/OAgin/releases/download/oagin-apk-rc-jedi-outcast-mp-53024732177/OAgin-v0.5.130-Android-ARM64-debug.apk.sha256)
 
 The stable/latest release was not changed. The new APK has not yet been confirmed on the physical Android phone. Device acceptance must install it over the existing profile and verify the JK2MV refresh log, multiplayer menu, server browser, a real server join, controls, audio, pause/resume and relaunch.
+
+
+## JK2MV native startup diagnostics — OpenJK Core verified — 2027-01-01
+
+The latest device log confirmed that the assetsmv.pk3 migration gate, launch validation and handoff now succeed, and Android enters the dedicated libjk2mvmp.so SDL_main. The log stopped at native-main entry: JK2MV native Sys_Print output was only sent to its in-engine console, and the Android build had the desktop fork-based crash logger disabled. Therefore an early native Com_Init, renderer or signal failure could terminate the launch without an actionable record in OAgin oagin.log.
+
+The pinned JK2MV source patch now opens the protected OAgin native log target supplied as OAGIN_OPENJK_NATIVE_LOG_FILE, appends the engine native console messages with the JK2MV_NATIVE prefix, and mirrors them to Android logcat under OAgin.JK2MV. It records the logger handshake JK2MV_NATIVE_LOG_READY and explicit OAGIN_JK2MV_STARTUP milestones after console and common initialization.
+
+The Android fatal-signal path now appends OPENJK_NATIVE_SIGNAL signal=... fault=0x... using bounded local formatting and write() calls from the signal handler, without calling non-async-signal-safe logging APIs. The desktop crash logger path remains unchanged. Java sets the log target before SDL starts the native main thread, and the SDL surface lifecycle reports created/skipped/ready/destroyed states and dimensions.
+
+Isolated per-engine workflow [#510](https://github.com/Lacee5210/OAgin/actions/runs/53203225980) succeeded. The clean source regression suite passed **675 tests (2 skipped)**. The JK2MV patcher applied twice and passed idempotency checks. The native verification confirmed the SDL_main client entry point, multiplayer/menu VM exports, complete native dependency closure, the 19-library AArch64 runtime inventory and 16 KB ELF PT_LOAD alignment.
+
+The verified Core is published as [oagin-engine-openjk-53203225980](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53203225980). Its archive is OAgin-ARM64-openjk-53203225980.tar.gz, 50,065,820 bytes, SHA-256:
+
+a59953dc1572bec879c00340b2f2238c8a3055c9143ba1a396461342d1441b8e
+
+All other twelve previously verified Engine Core Releases remain unchanged. The artifact manifest now selects this Core run ID, and the build matrix has switched to engine=package. The next workflow restores all thirteen verified Cores and assembles OAgin 0.5.131 / versionCode 139 without rebuilding an engine.
+
+Physical-device validation remains separate: the new Core provides the missing native startup and fatal-signal evidence, but the menu/server-browser experience still requires a new package install and device retest. The next oagin.log should include JK2MV_NATIVE_LOG_READY, JK2MV_NATIVE console lines and OAGIN_JK2MV_STARTUP milestones; if the process faults, it should include OPENJK_NATIVE_SIGNAL and the fault address.
