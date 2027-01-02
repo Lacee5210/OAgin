@@ -573,3 +573,9 @@ jedi_outcast_mp_package_1450_root_causes=old-app-version-expectations-and-packag
 jedi_outcast_mp_package_1450_fix=update-app-version-to-0.5.133-versionCode-141-and-restore-Quake4-Core-52516427322-plus-BFG-Core-50660928840-in-package-request
 jedi_outcast_mp_package_1450_apk_assembly_started=false
 jedi_outcast_mp_package_1450_native_engine_rebuilds=0
+
+# 2027-01-02 — OAgin 0.5.133 package version expectation follow-up
+jedi_outcast_mp_package_1451_pending_fixes=terminal-theme-versionCode-and-public-storage-versionCode
+jedi_outcast_mp_package_1451_expected_version=0.5.133
+jedi_outcast_mp_package_1451_expected_version_code=141
+jedi_outcast_mp_package_1451_native_engine_rebuilds=0
