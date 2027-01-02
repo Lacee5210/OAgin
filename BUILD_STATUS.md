@@ -558,3 +558,18 @@ jedi_outcast_mp_corrected_app_version_code=141
 jedi_outcast_mp_package_matrix=package-only
 jedi_outcast_mp_package_workflow=pending
 jedi_outcast_mp_physical_device_validation=pending-user-install-and-multiplayer-retest
+
+
+# 2027-01-02 — OAgin 0.5.133 package regression retry — stale version and artifact request assertions
+
+jedi_outcast_mp_package_1450_workflow=53280841040
+jedi_outcast_mp_package_1450_workflow_url=https://github.com/Lacee5210/OAgin/actions/runs/53280841040
+jedi_outcast_mp_package_1450_gate=failed-before-APK-assembly
+jedi_outcast_mp_package_1450_tests=676
+jedi_outcast_mp_package_1450_passed=670
+jedi_outcast_mp_package_1450_failed=6
+jedi_outcast_mp_package_1450_skipped=2
+jedi_outcast_mp_package_1450_root_causes=old-app-version-expectations-and-package-request-omitted-existing-Quake4-Core-ID
+jedi_outcast_mp_package_1450_fix=update-app-version-to-0.5.133-versionCode-141-and-restore-Quake4-Core-52516427322-plus-BFG-Core-50660928840-in-package-request
+jedi_outcast_mp_package_1450_apk_assembly_started=false
+jedi_outcast_mp_package_1450_native_engine_rebuilds=0
