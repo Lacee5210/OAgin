@@ -1016,13 +1016,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
 '''
         patched = patcher.defer_android_module_load_failures(fixture)
         self.assertEqual(2, patched.count('OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED'))
-        guard_pattern = (
-            r'#if !defined\(__ANDROID__\)\n[ \t]*return NULL; '
-            r'/\* OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED \*/\n#endif'
-        )
-        self.assertEqual(2, len(re.findall(guard_pattern, patched)))
+        lines = patched.splitlines()
+        guarded = sum(1 for i in range(len(lines) - 2)
+                      if lines[i].strip() == '#if !defined(__ANDROID__)'
+                      and lines[i + 1].strip() == 'return NULL; /* OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED */'
+                      and lines[i + 2].strip() == '#endif')
+        self.assertEqual(2, guarded)
         self.assertEqual(patched, patcher.defer_android_module_load_failures(patched))
-        self.assertEqual(2, len(re.findall(r'(?m)^\s*return NULL;', patched)))
+        self.assertEqual(2, sum(1 for line in lines if line.strip().startswith('return NULL;')))
 
     def test_mp_legacy_vm_loader_resolves_preloaded_android_modules_by_soname(self):
         source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
@@ -1141,6 +1142,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn("'if (!library) library = Sys_LoadLibrary(libraryName);'", verifier)
         self.assertIn("'OAGIN_ANDROID_NATIVE_PORT_GAME_DLL_SONAME_FALLBACK'", verifier)
         self.assertIn("'if (!libHandle) libHandle = Sys_LoadAndroidNativeLibrary(filename);'", verifier)
+        self.assertIn("'OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED'", verifier)
+        self.assertIn("both JK2MV module-load failure returns must be guarded", verifier)
 
     def test_android_ndk_version_is_pinned_consistently_across_modules_and_build_script(self):
         required = "28.2.13676358"
