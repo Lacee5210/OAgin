@@ -1,4 +1,4 @@
-engine=openjk
+engine=package
 reason=2027-01-02-jk2mv-menu-module-nativeLibraryDir-loader-fix-verified-openjk-core
-detail=jk2mv-mvOverride-control-flow-fix-both-module-path-failure-returns-Android-deferred-and-verified; rebuild-only-OpenJK-Core; reuse-all-other-engine-cores
-revision=238
+detail=OpenJK-Core-53292263273-published-and-verified; package-OAgin-0.5.134-versionCode-142-without-native-engine-rebuilds
+revision=239

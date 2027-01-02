@@ -1208,14 +1208,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_jedi_outcast_mp_gl4es_fix_packages_only_verified_openjk_core(self):
         artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
-        self.assertEqual(53279764846, artifact_runs['openjk'])
+        self.assertEqual(53292263273, artifact_runs['openjk'])
         matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
         self.assertIn(matrix_engine, ("openjk", "package"))
         self.assertIn('jk2mv-menu-module-nativeLibraryDir-loader-fix', matrix)
-        self.assertEqual(53279764846, artifact_runs['openjk'])
-        self.assertIn("0.5.133", artifact_runs["package_request"])
+        self.assertEqual(53292263273, artifact_runs['openjk'])
+        self.assertIn("0.5.134", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
@@ -1233,8 +1233,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 141", app_gradle)
-        self.assertIn("versionName '0.5.133'", app_gradle)
+        self.assertIn("versionCode 142", app_gradle)
+        self.assertIn("versionName '0.5.134'", app_gradle)
 
 
 if __name__ == '__main__':
