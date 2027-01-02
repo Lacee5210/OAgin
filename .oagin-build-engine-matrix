@@ -1,4 +1,4 @@
 engine=package
-reason=2027-01-02-jk2mv-menu-module-nativeLibraryDir-loader-fix-core-53279764846
-detail=assemble-OAgin-0.5.133-against-verified-OpenJK-Core-only-reuse-other-twelve-engine-cores
-revision=235
+reason=2027-01-02-jk2mv-menu-module-nativeLibraryDir-loader-fix-core-53279764846-stable-latest-v0.5.133
+detail=assemble-OAgin-0.5.133-against-verified-OpenJK-Core-only-reuse-other-twelve-engine-cores; publish-stable-latest
+revision=236
