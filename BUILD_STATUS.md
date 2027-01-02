@@ -579,3 +579,18 @@ jedi_outcast_mp_package_1451_pending_fixes=terminal-theme-versionCode-and-public
 jedi_outcast_mp_package_1451_expected_version=0.5.133
 jedi_outcast_mp_package_1451_expected_version_code=141
 jedi_outcast_mp_package_1451_native_engine_rebuilds=0
+
+# 2027-01-02 — OAgin 0.5.133 stable release published as GitHub Latest
+jedi_outcast_mp_package_workflow_run=53284409041
+jedi_outcast_mp_package_workflow_conclusion=success
+jedi_outcast_mp_stable_release_tag=v0.5.133
+jedi_outcast_mp_stable_release_url=https://github.com/Lacee5210/OAgin/releases/tag/v0.5.133
+jedi_outcast_mp_latest_tag=v0.5.133
+jedi_outcast_mp_latest_verified=true
+jedi_outcast_mp_apk=OAgin-v0.5.133-Android-ARM64-debug.apk
+jedi_outcast_mp_apk_bytes=220294167
+jedi_outcast_mp_apk_sha256=ce75955ce1d28d00f3824ec4e2f468f101656d4f7ebb371c6a84c1149044496e
+jedi_outcast_mp_core_openjk_run=53279764846
+jedi_outcast_mp_native_engine_rebuilds_in_package_workflow=0
+jedi_outcast_mp_full_native_inventory_hash_elf_16kb_verification=passed
+jedi_outcast_mp_physical_device_multiplayer_validation=pending-user-install-and-retest

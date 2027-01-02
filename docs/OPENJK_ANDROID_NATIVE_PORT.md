@@ -214,3 +214,9 @@ The dedicated OpenJK/JK2MV ARM64 Core was rebuilt in isolation by workflow [#517
 The verified Core Release is [oagin-engine-openjk-53279764846](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53279764846). Archive size: 50,061,606 bytes; SHA-256: e77b5d8df1912c1a56a400fb4c8cb4cdc823af278eef7a47e283db0335ebc74f.
 
 All twelve other independently verified Engine Core artifacts remain unchanged. The combined APK is now advanced to OAgin 0.5.133 / versionCode 141 and built with the package-only workflow; no additional native engine compilation is selected. Stable/latest promotion is gated on a complete green APK verification run. Physical-device JK2MV menu, server-browser, network join, controls, audio and lifecycle acceptance remains a separate pending check.
+
+## OAgin 0.5.133 stable GitHub Latest — 2027-01-02
+
+The combined Android ARM64 APK was successfully published as the stable GitHub Release [OAgin 0.5.133](https://github.com/Lacee5210/OAgin/releases/tag/v0.5.133), and GitHub's `/releases/latest` endpoint now resolves to `v0.5.133`. The package workflow [#1453](https://github.com/Lacee5210/OAgin/actions/runs/53284409041) completed with success. APK: `OAgin-v0.5.133-Android-ARM64-debug.apk`, 220,294,167 bytes, SHA-256 `ce75955ce1d28d00f3824ec4e2f468f101656d4f7ebb371c6a84c1149044496e`.
+
+The package uses the independently verified OpenJK/JK2MV Core from workflow [#517](https://github.com/Lacee5210/OAgin/actions/runs/53279764846), and all other Engine Core artifacts were reused unchanged. The final package-only workflow passed the full 14-runtime inventory, native-library SHA-256, AArch64 ELF and 16 KB alignment checks; no native engine was rebuilt during packaging. The physical-device JK2MV multiplayer menu, server-browser, network join, input, audio and lifecycle retest remains a separate validation item.
