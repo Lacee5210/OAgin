@@ -1172,7 +1172,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
 
     def test_jedi_outcast_mp_gl4es_fix_packages_only_verified_openjk_core(self):
         artifact_runs = json.loads((ROOT / '.oagin-engine-artifact-runs.json').read_text())
-        self.assertEqual(53212182012, artifact_runs['openjk'])
+        self.assertEqual(53279764846, artifact_runs['openjk'])
         matrix = (ROOT / '.oagin-build-engine-matrix').read_text()
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
