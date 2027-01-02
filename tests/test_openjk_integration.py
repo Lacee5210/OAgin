@@ -1177,7 +1177,7 @@ class OpenJkIntegrationTests(unittest.TestCase):
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
         self.assertIn(matrix_engine, ("openjk", "package"))
-        self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
+        self.assertIn('jk2mv-menu-module-nativeLibraryDir-loader-fix', matrix)
         self.assertEqual(53212182012, artifact_runs['openjk'])
         self.assertIn("0.5.132", artifact_runs["package_request"])
 
