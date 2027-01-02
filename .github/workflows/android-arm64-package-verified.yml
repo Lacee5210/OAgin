@@ -818,7 +818,7 @@ jobs:
       # The dedicated 0.5.71 release branch is allowed only on its explicit one-time
       # [publish-latest] commit and only while its Gradle version remains exactly 0.5.71.
       - name: Publish stable versioned GitHub Release
-        if: (github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip-latest]')) || (github.ref == 'refs/heads/release/oagin-0.5.71' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest]') && steps.release_asset.outputs.version_name == '0.5.71')
+        if: (github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip-latest]')) || (github.ref == 'refs/heads/release/oagin-0.5.71' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest]') && steps.release_asset.outputs.version_name == '0.5.71') || (github.ref == 'refs/heads/feature/jedi-outcast-multiplayer-android' && github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest]') && steps.release_asset.outputs.version_name == '0.5.133')
         shell: bash
         run: |
           set -euo pipefail

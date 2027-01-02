@@ -1177,9 +1177,9 @@ class OpenJkIntegrationTests(unittest.TestCase):
         matrix_engine = next((line.split("=", 1)[1] for line in matrix.splitlines()
                               if line.startswith("engine=")), "")
         self.assertIn(matrix_engine, ("openjk", "package"))
-        self.assertIn('jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback', matrix)
-        self.assertEqual(53212182012, artifact_runs['openjk'])
-        self.assertIn("0.5.132", artifact_runs["package_request"])
+        self.assertIn('jk2mv-menu-module-nativeLibraryDir-loader-fix', matrix)
+        self.assertEqual(53279764846, artifact_runs['openjk'])
+        self.assertIn("0.5.133", artifact_runs["package_request"])
 
         package_workflow = (ROOT / '.github/workflows/android-arm64-package-verified.yml').read_text()
         per_engine_workflow = (ROOT / '.github/workflows/android-arm64-per-engine.yml').read_text()
@@ -1197,8 +1197,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('Package-only handoff (no native engine build)', per_engine_workflow)
 
         app_gradle = (ROOT / 'app/build.gradle').read_text()
-        self.assertIn("versionCode 140", app_gradle)
-        self.assertIn("versionName '0.5.132'", app_gradle)
+        self.assertIn("versionCode 141", app_gradle)
+        self.assertIn("versionName '0.5.133'", app_gradle)
 
 
 if __name__ == '__main__':

@@ -205,3 +205,12 @@ No other engine Core was rebuilt. The next step is a package-only OAgin 0.5.132 
 
 
 > **2027-01-02 JK2MV menu-load correction:** the OAgin 0.5.132 device log shows that SDL successfully preloads `libjk2mvmenu_arm64.so`, but JK2MV later fails when `VM_Create("jk2mvmenu")` calls `Sys_LoadModuleLibrary()`. Android's linker namespace does not resolve the bare SONAME in that loader path. The Android-only patch now tries the absolute `OAGIN_OPENJK_NATIVE_LIB_DIR/libjk2mvmenu_arm64.so` path first, with the original SONAME lookup retained as fallback. Native source attestation checks this lookup order. Rebuild only the OpenJK/JK2MV Core; all other Engine Cores remain unchanged. Device acceptance and stable/latest promotion remain pending.
+
+
+## JK2MV nativeLibraryDir menu-loader fix — verified Core and 0.5.133 package handoff — 2027-01-02
+
+The dedicated OpenJK/JK2MV ARM64 Core was rebuilt in isolation by workflow [#517](https://github.com/Lacee5210/OAgin/actions/runs/53279764846). The source regression suite passed 676 tests (2 skipped), and the native verifier passed the exact 19-library inventory, ELF64/AArch64 identity, DT_NEEDED closure, SDL_main/vmMain/dllEntry exports and 16 KB PT_LOAD alignment checks. The patch now resolves the JK2MV menu module through the absolute OAGIN_OPENJK_NATIVE_LIB_DIR path before trying a bare SONAME.
+
+The verified Core Release is [oagin-engine-openjk-53279764846](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53279764846). Archive size: 50,061,606 bytes; SHA-256: e77b5d8df1912c1a56a400fb4c8cb4cdc823af278eef7a47e283db0335ebc74f.
+
+All twelve other independently verified Engine Core artifacts remain unchanged. The combined APK is now advanced to OAgin 0.5.133 / versionCode 141 and built with the package-only workflow; no additional native engine compilation is selected. Stable/latest promotion is gated on a complete green APK verification run. Physical-device JK2MV menu, server-browser, network join, controls, audio and lifecycle acceptance remains a separate pending check.
