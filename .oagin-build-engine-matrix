@@ -1,4 +1,4 @@
-engine=package
-reason=2026-12-31-jk2mv-dedicated-gl4es-proc-resolver-and-compiled-array-fallback
-detail=capability-gated-glow-programs-and-nonfatal-ARB-compilation
-revision=232
+engine=openjk
+reason=2027-01-02-jk2mv-menu-module-nativeLibraryDir-loader-fix
+detail=absolute-private-native-library-path-before-Android-SONAME-fallback
+revision=233

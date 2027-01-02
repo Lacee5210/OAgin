@@ -401,15 +401,17 @@ skip_crash:
     once(sysunix, '\t\tclose(crashlogfd);\n',
         '\t\tclose(crashlogfd);\n#endif\n/* OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END */\n',
         "OAGIN_ANDROID_NATIVE_SIGNAL_DIAGNOSTICS_END")
-    # Android modules are System.loadLibrary-preloaded; resolve by SONAME after
-    # the usual base/home path lookup. Let this fallback run before returning.
+    # Android modules are preloaded by SDL/System.loadLibrary(). The Android
+    # linker namespace may not resolve a bare SONAME with dlopen(), so try the
+    # absolute extracted path from nativeLibraryDir before the SONAME fallback.
+    # This is required for JK2MV's explicit mvOverride menu load as well as VMs.
     start = "void *Sys_LoadModuleLibrary("
     text = read(sysunix)
     a = text.find(start)
     b = text.find("\n}\n", a + len(start)) if a >= 0 else -1
     if a < 0 or b < 0: raise RuntimeError("Sys_LoadModuleLibrary body missing")
     body = text[a:b + 3]
-    if "OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME" not in body:
+    if "OAGIN_ANDROID_NATIVE_PORT_MODULE_PRIVATE_PATH" not in body:
         body = body.replace("\t\t\t\treturn NULL;",
             "#if !defined(__ANDROID__)\n\t\t\t\treturn NULL;\n#endif", 1)
         body = body.replace("\t\t\treturn NULL;",
@@ -419,15 +421,41 @@ skip_crash:
 \tif (!libHandle) {
 \t\tchar soname[MAX_QPATH];
 \t\tCom_sprintf(soname, sizeof(soname), "lib%s", filename);
-\t\tlibHandle = dlopen(soname, RTLD_NOW);
+\t\tconst char *nativeDir = getenv("OAGIN_OPENJK_NATIVE_LIB_DIR");
+\t\tif (nativeDir && nativeDir[0]) {
+\t\t\tchar nativePath[MAX_OSPATH];
+\t\t\tCom_sprintf(nativePath, sizeof(nativePath), "%s/%s", nativeDir, soname);
+\t\t\tlibHandle = dlopen(nativePath, RTLD_NOW | RTLD_LOCAL);
+\t\t\tif (!libHandle) {
+\t\t\t\tCom_DPrintf("Loading Android native module %s failed: %s\\n", nativePath, dlerror());
+\t\t\t}
+\t\t}
+\t\tif (!libHandle) {
+\t\t\tlibHandle = dlopen(soname, RTLD_NOW | RTLD_LOCAL);
+\t\t\tif (!libHandle) {
+\t\t\t\tCom_DPrintf("Loading Android module SONAME %s failed: %s\\n", soname, dlerror());
+\t\t\t}
+\t\t}
 \t}
 \tif (!libHandle) return NULL;
 #endif
+\t/* OAGIN_ANDROID_NATIVE_PORT_MODULE_PRIVATE_PATH */
 \t/* OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME */
 """
         if anchor not in body: raise RuntimeError("module loader dlsym anchor missing")
         body = body.replace(anchor, fallback + anchor, 1)
         write(sysunix, text[:a] + body + text[b + 3:])
+    else:
+        required_loader_fragments = (
+            'getenv("OAGIN_OPENJK_NATIVE_LIB_DIR")',
+            'dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)',
+            'dlopen(soname, RTLD_NOW | RTLD_LOCAL)',
+        )
+        for fragment in required_loader_fragments:
+            if fragment not in body:
+                raise RuntimeError("Android module loader patch is incomplete: " + fragment)
+        if body.index("dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)") > body.index("dlopen(soname, RTLD_NOW | RTLD_LOCAL)"):
+            raise RuntimeError("Android module loader must try nativeLibraryDir before the SONAME fallback")
 
     # The desktop OpenGL/OpenAL/SDL dependency region stays intact for desktop.
     s = read(src)

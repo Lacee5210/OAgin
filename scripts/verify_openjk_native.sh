@@ -101,6 +101,7 @@ source_markers = {
     ],
     jk2mv_source / 'src/sys/sys_unix.cpp': [
         'OAGIN_ANDROID_NATIVE_PORT_MODULE_SONAME',
+        'OAGIN_ANDROID_NATIVE_PORT_MODULE_PRIVATE_PATH',
         'OAGIN_ANDROID_NATIVE_SIGNAL_BRIDGE_DECLARATIONS',
         'OAGIN_ANDROID_NATIVE_LOG_INIT',
         'OAGIN_ANDROID_NATIVE_SIGNAL_CONTEXT_GUARD',
@@ -203,6 +204,23 @@ for path, markers in source_markers.items():
         if marker not in text:
             relative = path.relative_to(source) if path.is_relative_to(source) else path
             raise SystemExit(f'ERROR: Android source patch is incomplete: {relative}: {marker}')
+
+# Verify that JK2MV can actually reopen SDL-preloaded modules from the extracted
+# Android nativeLibraryDir; a bare SONAME fallback alone is insufficient on
+# devices whose linker namespace does not search that directory.
+jk2mv_loader = (jk2mv_source / 'src/sys/sys_unix.cpp').read_text(encoding='utf-8')
+loader_fragments = (
+    'getenv("OAGIN_OPENJK_NATIVE_LIB_DIR")',
+    'Com_sprintf(nativePath, sizeof(nativePath), "%s/%s", nativeDir, soname)',
+    'dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)',
+    'dlopen(soname, RTLD_NOW | RTLD_LOCAL)',
+)
+for fragment in loader_fragments:
+    if fragment not in jk2mv_loader:
+        raise SystemExit(f'ERROR: JK2MV Android module loader contract is incomplete: {fragment}')
+if jk2mv_loader.index('dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)') > jk2mv_loader.index('dlopen(soname, RTLD_NOW | RTLD_LOCAL)'):
+    raise SystemExit('ERROR: JK2MV must resolve the absolute nativeLibraryDir path before trying a bare SONAME.')
+print('PASS: JK2MV Android VM modules resolve from the extracted nativeLibraryDir before the SONAME fallback.')
 
 expected = {
     'libOJK2.so', 'libGL.so', 'libjagame.so', 'librdsp-vanilla.so', 'libopenjk_sp.so',

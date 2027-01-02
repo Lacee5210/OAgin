@@ -202,3 +202,6 @@ The isolated OpenJK ARM64 Core workflow [#514](https://github.com/Lacee5210/OAgi
 The Core Release is [oagin-engine-openjk-53212182012](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53212182012), archive SHA-256 6cff3763304c531402a2b313d16ced2d579307fd724cf7a56651b22f16f7bbd6. The 19-library ARM64 ELF inventory, dependency closure and 16 KB load alignment checks passed.
 
 No other engine Core was rebuilt. The next step is a package-only OAgin 0.5.132 / versionCode 140 APK build, restoring all thirteen independently built Core archives. Physical-device validation of the shader initialization fix remains pending until that APK is installed.
+
+
+> **2027-01-02 JK2MV menu-load correction:** the OAgin 0.5.132 device log shows that SDL successfully preloads `libjk2mvmenu_arm64.so`, but JK2MV later fails when `VM_Create("jk2mvmenu")` calls `Sys_LoadModuleLibrary()`. Android's linker namespace does not resolve the bare SONAME in that loader path. The Android-only patch now tries the absolute `OAGIN_OPENJK_NATIVE_LIB_DIR/libjk2mvmenu_arm64.so` path first, with the original SONAME lookup retained as fallback. Native source attestation checks this lookup order. Rebuild only the OpenJK/JK2MV Core; all other Engine Cores remain unchanged. Device acceptance and stable/latest promotion remain pending.

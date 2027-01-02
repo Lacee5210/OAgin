@@ -340,3 +340,17 @@ The isolated OpenJK/JK2MV ARM64 Core workflow [#514](https://github.com/Lacee521
 The native Core's SDL_main client entry point, 19-library AArch64 runtime inventory, dependency closure and 16 KB ELF PT_LOAD alignment checks passed. The verified Core Release is [oagin-engine-openjk-53212182012](https://github.com/Lacee5210/OAgin/releases/tag/oagin-engine-openjk-53212182012). Archive: OAgin-ARM64-openjk-53212182012.tar.gz, 50,066,736 bytes. SHA-256: 6cff3763304c531402a2b313d16ced2d579307fd724cf7a56651b22f16f7bbd6.
 
 Only the OpenJK/JK2MV Core was rebuilt. The other twelve previously verified Engine Core Releases remain unchanged. The artifact manifest now selects run 53212182012; the build matrix has switched to engine=package for OAgin 0.5.132 / versionCode 140. The combined APK remains pending package-only assembly and verification.
+
+
+## Device diagnosis — JK2MV menu module nativeLibraryDir resolution — 2027-01-02
+
+The OAgin 0.5.132-debug device log confirms that the Android launch gate and JK2MV SDL host start, all seven requested libraries are preloaded, the native main object resolves to the extracted app-private library directory, game data is scanned, GL4ES and the GLES context initialize, the Dynamic Glow shader fallback completes, and SDL audio initializes. The final engine messages are:
+
+`Loading library file jk2mvmenu.`
+`Failed loading library file: jk2mvmenu`
+
+The pinned JK2MV source calls `VM_Create("jk2mvmenu", qtrue, ..., VMI_NATIVE)` from `CL_InitUI()`. Its `Sys_LoadModuleLibrary()` builds `jk2mvmenu_arm64.so`, searches the game base/home paths for that module, and then tries a bare `libjk2mvmenu_arm64.so` SONAME. OAgin had already preloaded the library using SDL's `System.loadLibrary()`, but Android's linker namespace did not resolve the bare SONAME in this path. This explains why the Java preload succeeds while JK2MV's subsequent explicit menu load fails.
+
+The targeted Android-only fix now reads `OAGIN_OPENJK_NATIVE_LIB_DIR`, tries `dlopen(<nativeLibraryDir>/libjk2mvmenu_arm64.so, RTLD_NOW | RTLD_LOCAL)` first, logs its failure reason, and retains the bare SONAME lookup as a fallback. The desktop module-loading behavior is unchanged. The native verifier now refuses to attest a JK2MV build unless the absolute-path lookup is present and ordered before the SONAME fallback; source regressions check the same contract.
+
+The next build selects **only the OpenJK/JK2MV ARM64 Core**. All other verified Engine Core releases are immutable and reused. The OAgin 0.5.132 APK candidate remains a non-latest prerelease until the corrected APK is installed on the target device and the JK2MV menu, server browser, real server connection, controls, audio and lifecycle are verified. No stable/latest release is promoted from the failing 0.5.132 device build.

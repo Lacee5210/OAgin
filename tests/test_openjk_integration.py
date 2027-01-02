@@ -117,6 +117,14 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_OUTPUT_ROOT', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_NO_QVM_ASSET_DEPENDENCY', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PREFIX', patcher)
+        self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MODULE_PRIVATE_PATH', patcher)
+        self.assertIn('getenv("OAGIN_OPENJK_NATIVE_LIB_DIR")', patcher)
+        self.assertIn('dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)', patcher)
+        self.assertIn('dlopen(soname, RTLD_NOW | RTLD_LOCAL)', patcher)
+        self.assertLess(
+            patcher.index('dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)'),
+            patcher.index('dlopen(soname, RTLD_NOW | RTLD_LOCAL)'),
+        )
         self.assertIn('PREFIX "lib"', patcher)
         self.assertIn('OAGIN_JK2MV_SOURCE_DIR=${jk2mvSource.absolutePath}', (ROOT / 'openjk-runtime/build.gradle').read_text())
         cmake_gate = (ROOT / 'scripts/verify_openjk_cmake_configure.sh').read_text()

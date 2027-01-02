@@ -504,3 +504,20 @@ jedi_outcast_mp_app_version=0.5.132
 jedi_outcast_mp_version_code=140
 jedi_outcast_mp_apk_status=pending
 jedi_outcast_mp_physical_device_validation=pending
+
+
+# 2027-01-02 — JK2MV menu module load failure and targeted Core rebuild
+
+jedi_outcast_mp_latest_device_app_version=0.5.132
+jedi_outcast_mp_latest_device_version_code=140
+jedi_outcast_mp_latest_device_failure=JK2MV-VM_Create-jk2mvmenu-Sys_LoadModuleLibrary-dlopen-failed
+jedi_outcast_mp_latest_device_loaded_modules=SDL-preloaded-seven-libraries-including-libjk2mvmenu_arm64.so
+jedi_outcast_mp_latest_device_renderer_audio=GL4ES-GLES2-DynamicGlow-fallback-and-SDL-audio-initialized
+jedi_outcast_mp_module_loader_root_cause=bare-SONAME-dlopen-does-not-resolve-preloaded-module-through-Android-linker-namespace
+jedi_outcast_mp_module_loader_fix=absolute-nativeLibraryDir-path-first-then-bare-SONAME-fallback
+jedi_outcast_mp_module_loader_environment=OAGIN_OPENJK_NATIVE_LIB_DIR
+jedi_outcast_mp_module_loader_verifier=requires-absolute-path-lookup-before-SONAME-fallback
+jedi_outcast_mp_native_rebuild_scope=openjk-only
+jedi_outcast_mp_other_engine_cores_rebuilt=0
+jedi_outcast_mp_stable_latest_release_modified=false
+jedi_outcast_mp_corrected_apk_device_validation=pending
