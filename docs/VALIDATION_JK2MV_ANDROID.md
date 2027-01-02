@@ -366,3 +366,17 @@ The independently published Core Release is [oagin-engine-openjk-53279764846](ht
 ## Package regression gate retry — OAgin 0.5.133 version and artifact request — 2027-01-02
 
 The first package-only workflow for OAgin 0.5.133 [#1450](https://github.com/Lacee5210/OAgin/actions/runs/53280841040) completed source checkout and syntax checks, then ran 676 regression tests: **670 passed, 6 failed, 2 skipped**. The failures were stale test contracts rather than engine/runtime defects: four tests still expected app version 0.5.132 / versionCode 140, and the BFG/Quake 4 package tests required the existing Quake 4 Core run ID `52516427322` in the package request. The app is intentionally bumped to 0.5.133 / versionCode 141 for this release. The package manifest now retains both immutable Quake 4 Core `52516427322` and DOOM 3 BFG Core `50660928840` while selecting the new OpenJK Core `53279764846`. The six expectations are updated; no APK assembly or native engine compilation occurred in the failed package gate.
+
+
+## Device diagnosis — JK2MV mvOverride early-return bypass — 2027-01-02
+
+The OAgin 0.5.133 device log confirms that the updated APK reaches the dedicated JK2MV SDL client, sets \`OAGIN_OPENJK_NATIVE_LIB_DIR\` before \`SDL_main\`, loads the purchased Jedi Outcast archives, initializes the GL4ES/GLES renderer and starts SDL audio. The last engine messages remain:
+
+\`Loading library file jk2mvmenu.\`
+\`Failed loading library file: jk2mvmenu\`
+
+A second review of the pinned JK2MV \`Sys_LoadModuleLibrary()\` and the Android patcher found a control-flow defect in the earlier nativeLibraryDir fix. The first Python string replacement matched the four-tab early return in the ordinary base/home-path branch. The following three-tab replacement then matched the last three tabs of that already-rewritten line, nesting a second Android guard around the first return instead of modifying the separate three-tab return in the \`mvOverride\` branch. That second return remained unconditional. JK2MV opens \`jk2mvmenu\` through \`VM_Create(..., mvOverride=true, ...)\`, so it returned before reaching the newly added absolute-path \`dlopen\` fallback. The previous native verifier checked that the fallback strings existed and were ordered, but did not check that both early returns could reach them.
+
+The patcher now matches the two upstream diagnostic/return pairs as complete lines, preserves their indentation, wraps each return independently in \`#if !defined(__ANDROID__)\`, and verifies exactly two idempotency markers on every pass. The Android fallback now records the requested module, \`mvOverride\` state, nativeLibraryDir attempt, SONAME fallback, and concrete \`dlopen\` errors through the JK2MV native console. The native verifier extracts the actual \`Sys_LoadModuleLibrary()\` body and requires both original path-failure returns to be desktop-only and located before the Android fallback. A focused Python regression executes the helper against both indentation forms and runs it twice to verify idempotency.
+
+The next native build is restricted to the OpenJK/JK2MV ARM64 Core. No other engine Core is to be rebuilt. A verified Core and a newly versioned combined APK are still required; physical-device acceptance must then confirm the JK2MV menu, server browser and a real multiplayer connection. The current device log does not yet prove that the menu or multiplayer gameplay works.

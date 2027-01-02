@@ -1,4 +1,6 @@
 import hashlib
+import importlib.util
+import re
 import json
 import os
 import pathlib
@@ -121,6 +123,8 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('getenv("OAGIN_OPENJK_NATIVE_LIB_DIR")', patcher)
         self.assertIn('dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)', patcher)
         self.assertIn('dlopen(soname, RTLD_NOW | RTLD_LOCAL)', patcher)
+        self.assertIn('OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED', patcher)
+        self.assertIn('OAGIN_JK2MV_MODULE_LOAD', patcher)
         self.assertLess(
             patcher.index('dlopen(nativePath, RTLD_NOW | RTLD_LOCAL)'),
             patcher.index('dlopen(soname, RTLD_NOW | RTLD_LOCAL)'),
@@ -990,6 +994,35 @@ class OpenJkIntegrationTests(unittest.TestCase):
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER', patcher)
         self.assertIn('OAGIN_ANDROID_NATIVE_PORT_MP3_NO_OSS_HEADER', source)
         self.assertIn('#if !defined(__ANDROID__)\n#include <sys/soundcard.h>\n#endif', source)
+
+    def test_jk2mv_loader_defers_both_original_returns_on_android_idempotently(self):
+        patcher_path = ROOT / 'tools/patch_jk2mv_android.py'
+        spec = importlib.util.spec_from_file_location('oagin_jk2mv_android_patcher', patcher_path)
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        patcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(patcher)
+
+        fixture = r'''void *Sys_LoadModuleLibrary(...) {
+    if (!mvOverride) {
+        Com_DPrintf(" failed: %s\n", dlerror());
+            return NULL;
+    } else {
+        Com_DPrintf(" failed: %s\n", dlerror());
+            return NULL;
+    }
+    dllEntry(...);
+}
+'''
+        patched = patcher.defer_android_module_load_failures(fixture)
+        self.assertEqual(2, patched.count('OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED'))
+        guard_pattern = (
+            r'#if !defined\(__ANDROID__\)\n[ \t]*return NULL; '
+            r'/\* OAGIN_ANDROID_MODULE_LOAD_FAILURE_DEFERRED \*/\n#endif'
+        )
+        self.assertEqual(2, len(re.findall(guard_pattern, patched)))
+        self.assertEqual(patched, patcher.defer_android_module_load_failures(patched))
+        self.assertEqual(2, len(re.findall(r'(?m)^\s*return NULL;', patched)))
 
     def test_mp_legacy_vm_loader_resolves_preloaded_android_modules_by_soname(self):
         source = (ROOT / 'openjk-runtime/src/main/jni/OpenJK/shared/sys/sys_main.cpp').read_text()
